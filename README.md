@@ -25,6 +25,9 @@
 | 路径 | 内容 |
 |---|---|
 | `docs/requirements/` | 产品需求文档（需求聚合体） |
+| `GLOSSARY.md` | 业务术语表，术语的唯一定义处，PRD 引用它 |
+| `docs/adr/` | 已确认且难以回退的决定（按需创建） |
+| `docs/agents/` | 技能配置：issue tracker、triage 标签、领域文档规则 |
 | `docs/sources/` | 事实源：用户陈述的整理记录、合同条文索引 |
 | `docs/standard/revisions.md` | 实践标准（白皮书）的修订记录 |
 | `evals/golden/` | 金标测试集：构建标准、用例路径清单、开发集题目 |

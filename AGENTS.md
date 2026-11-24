@@ -16,10 +16,32 @@
 - 用户有新的业务陈述时，先记入事实源，再同步更新 PRD；两者不一致时以用户陈述为准。
 - PRD 中的每条需求都标注出处。用户确认的内容、合同条文、Agent 的推断（标“待确认”）分别标记；不把推断写成已确认。
 - 不纳入 `/Users/mac/workspace/留学申请/` 下的材料。
+- 业务术语的唯一定义处是根目录 `GLOSSARY.md`；PRD 引用它，不另写定义。用户确认新术语或修改含义时，先改 `GLOSSARY.md`，再同步 PRD。
+- `docs/adr/` 只记用户已确认且难以回退的决定。访谈结论仍记 `questions.md`，白皮书修订仍记 `revisions.md`，不在 ADR 中重复。
 
 ## 工作顺序
 
 按 README 中的工作顺序推进：梳理需求 → 金标测试集 → 业务本体模型标准 → 按金标消费效果选择承载与消费形态 → 回头调整。前一步经用户确认后，再进入下一步，不跳步。不预先设定大一统的标准或消费方式；尚未开始建模和编码。
+
+## 技能使用
+
+本项目是文档项目，只用技能流程中与需求、建模相关的部分，与上面的工作顺序对应：
+
+| 工作 | 技能 | 落盘位置 |
+|---|---|---|
+| 需求访谈、金标和模型标准的讨论 | `/grill-with-docs`（`/grilling`） | 结论记 `questions.md`，术语记 `GLOSSARY.md` |
+| 术语对齐、重名消歧 | `/domain-modeling` | `GLOSSARY.md`；难回退的决定记 `docs/adr/` |
+| 查外部资料 | `/research` | 带出处的 Markdown，存放位置先问用户（不放 `external-docs/`，那里不是事实源） |
+| 选择承载与消费形态 | `/prototype` | 用金标比较消费效果，结论回写 PRD 和 `questions.md` |
+| 金标不通过、需要回头调整 | `/diagnosing-bugs` 的思路 | 先定位原因，再改模型或金标 |
+| 审阅文档改动 | `/code-review`（Spec 轴对照 PRD） | 审阅结论不另建文档 |
+| 向业务方收集缺口信息 | `/to-questionnaire` | 回答记入事实源 |
+
+- 暂不使用 `/to-spec`、`/to-tickets`、`/implement`、`/tdd`：PRD 已是需求文档，尚无代码。开始建模或编码、任务变多时再启用，并先告知用户。
+- 阶段交接：每个工作步骤经用户确认后，才进入下一步。需要换会话时用 `/handoff`。
+- Issue tracker：本地 markdown，位于 `.scratch/<feature>/`，当前阶段不拆工单。见 `docs/agents/issue-tracker.md`。
+- Triage 标签：使用默认五个标签。见 `docs/agents/triage-labels.md`。
+- 领域文档：single-context，根目录 `GLOSSARY.md` + `docs/adr/`。见 `docs/agents/domain.md`。
 
 ## 实践标准的修订
 
