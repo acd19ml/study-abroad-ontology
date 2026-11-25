@@ -170,13 +170,13 @@ tr.is-hot td { background: #FBEFE8 !important; }
 </head>
 <body id="top">
 <div class="page">
-<nav aria-label="章节目录"><span class="label">目录 / CONTENTS</span><div class="links"><a href="#about">01　关于本标准</a><a href="#terms">02　术语与定义</a><a href="#principles">03　核心原则</a><a href="#architecture">04　总体架构</a><a href="#model">05　业务世界模型规范</a><a href="#agent">06　Agent 友好架构规范</a><a href="#code">07　模型与代码</a><a href="#reverse">　7.6–7.10　从代码到模型</a><a href="#workflow">08　从 0 到 1 实践流程</a><a href="#iteration">　8.1–8.7　迭代方式</a><a href="#brownfield">　8.8　存量产品路径</a><a href="#roles">09　角色与职责</a><a href="#metrics">10　度量体系</a><a href="#antipatterns">11　反模式与风险</a><a href="#case">12　贯穿案例</a><a href="#appendix">附录　模板与检查表</a><a href="#revisions">修订记录</a><a href="#top">↑ 返回顶部</a></div></nav>
+<nav aria-label="章节目录"><span class="label">目录 / CONTENTS</span><div class="links"><a href="#about">01　关于本标准</a><a href="#terms">02　术语与定义</a><a href="#principles">03　核心原则</a><a href="#architecture">04　总体架构</a><a href="#model">05　业务世界模型规范</a><a href="#agent">06　Agent 友好架构规范</a><a href="#code">07　模型与代码</a><a href="#reverse">　7.6–7.10　从代码到模型</a><a href="#workflow">08　从 0 到 1 实践流程</a><a href="#iteration">　8.1–8.7　迭代方式</a><a href="#brownfield">　8.8　存量产品路径</a><a href="#roles">09　角色与职责</a><a href="#metrics">10　度量体系</a><a href="#antipatterns">11　反模式与风险</a><a href="#case">12　贯穿案例</a><a href="#appendix">附录　模板与检查表</a><a href="#app-attr">　附录 D　属性级采集矩阵</a><a href="#revisions">修订记录</a><a href="#top">↑ 返回顶部</a></div></nav>
 <main>
 <header>
 <div class="eyebrow">实践标准 / 草案</div>
 <h1>业务世界模型驱动的<span>Agent 友好开发实践标准</span></h1>
 <p class="sub">从 0 到 1 落地一个业务场景：构建新产品，或在成熟产品上构建语义层</p>
-<div class="meta"><span>2026-10-30</span><span>@Ollie</span><span>12 章 · 附录 A–C</span><span>v1.4 · 2026-11-25 修订</span></div>
+<div class="meta"><span>2026-10-30</span><span>@Ollie</span><span>12 章 · 附录 A–D</span><span>v1.5 · 2026-11-25 修订</span></div>
 </header>
 <section id="about"><h2>1　关于本标准</h2><hr class="rule">
 <p>本标准规定一线团队如何以业务世界模型为单一权威源，在一个业务场景内完成从建模、代码生成或语义采集，到 agent 运行和反馈演化的 0 到 1 落地。它覆盖两种情形：从 0 到 1 构建产品（新建路径）；在已有的成熟产品上从 0 到 1 构建语义层并产生价值（存量路径）【v1.3】。</p>
@@ -936,7 +936,7 @@ generated/              # 投影输出，禁止手改</code></pre>
 </tbody></table></div>
 
 <h4>采集矩阵</h4>
-<p>矩阵按元素类型列出主来源、辅助来源和必须由人补的部分；实施方可以按需细化到属性。</p>
+<p>矩阵按元素类型列出主来源、辅助来源和必须由人补的部分，供阅读和规划。采集执行以属性为单位：每个属性的采集类别、来源和置信度上限见附录 D【v1.5】。</p>
 <div class="table-wrap" role="region" aria-label="采集矩阵表格" tabindex="0"><table class="panel-table"><thead><tr>
 <th scope="col">模型信息</th>
 <th scope="col">主来源</th>
@@ -953,7 +953,8 @@ generated/              # 投影输出，禁止手改</code></pre>
 <tr><td>策略</td><td>S7 消息消费、定时任务</td><td>S1</td><td>时限要求</td></tr>
 <tr><td>角色</td><td>S6</td><td>S8</td><td>业务职责、agent 可执行的范围</td></tr>
 <tr><td>人工决策点</td><td>—</td><td>S7 人工审批节点；S9 人工处理记录（只作线索）</td><td>判断指引，全部由人补</td></tr>
-<tr><td>目标、指标</td><td>—</td><td>S8；S10 报表</td><td>全部由人补</td></tr>
+<tr><td>目标</td><td>—</td><td>S8</td><td>全部由人补</td></tr>
+<tr><td>指标【v1.5】</td><td>S10 报表的查询逻辑</td><td>S8</td><td>口径确认、关联目标</td></tr>
 <tr><td>业务功能</td><td>S2 菜单与路由；S6 功能点</td><td>S8 手册目录</td><td>边界确认</td></tr>
 <tr><td>技术资产（接口、数据结构、页面、消息、集成、权限点）</td><td>S3、S4、S2、S7、S7、S6</td><td>S1；S10</td><td>—</td></tr>
 <tr><td>异常诊断</td><td>S1 抛出点与错误码</td><td>S9；S10 出现频次</td><td>解决方案</td></tr>
@@ -962,7 +963,7 @@ generated/              # 投影输出，禁止手改</code></pre>
 <ul>
 <li>业务语言主要来自界面文案、字段注释和多语言资源，而不是代码中的标识符。打破没有语义层的现状，首先依靠这三类来源。</li>
 <li>测试和变更历史最接近“应当怎样”：测试断言写的是预期行为，变更历史记录了改动理由。区分“规则还是缺陷”时，应当优先参考它们，而不只读实现代码。</li>
-<li>“必须由人补的部分”是正向接管的接口点：逆向采集只能把模型推进到这一列之前，这一列由业务方接管。约束强度、人工决策点、目标与指标不得从代码推断。</li>
+<li>“必须由人补的部分”是正向接管的接口点：逆向采集只能把模型推进到这一列之前，这一列由业务方接管，到属性级即附录 D 中的设计决定和只能由人给两类属性【v1.5】。约束强度、人工决策点的判断指引、目标不得从代码推断；指标口径可以从报表起草，必须由业务方确认。</li>
 <li>工单与用户提问有两个用途：决定先采集哪些内容；作为验收问题的题源。</li>
 </ul>
 
@@ -973,6 +974,7 @@ generated/              # 投影输出，禁止手改</code></pre>
 <li><strong>聚合</strong>：跨资产聚类，形成业务功能、对象分组和对象关系，人工确认边界；置信度为待确认。</li>
 <li><strong>人工</strong>：采集矩阵最后一列的内容正向建模（第 5 章），按 5.2 有事实源才能变为 active。</li>
 <li><strong>运行校正</strong>：运行数据只用于校正调用关系、决定先采集哪些内容，不单独成为元素。</li>
+<li>每个属性按附录 D 的采集类别选择采集方式：可解析的用解析，可归纳的用归纳，设计决定和只能由人给的走人工【v1.5】。</li>
 <li>命令锚定哪些接口、执行等级和执行上限属于设计决定，可以根据采集结果起草，必须由人批准。工具由命令生成（6.2）。</li>
 </ul>
 
@@ -1007,6 +1009,7 @@ generated/              # 投影输出，禁止手改</code></pre>
 <ul>
 <li>证据必须落到每条结论，而不只落到元素。证据应当锚定到符号（类、方法、配置键），行号只作辅助。</li>
 <li>每条采集结论必须带置信度，取已解析、有证据的推断、待确认、待采集四者之一。</li>
+<li>一条结论是某个元素某个属性的值。结论的置信度不得超过该属性采集类别的上限（附录 D）【v1.5】。</li>
 <li>没有证据的内容不得写成结论。归纳出来的编码（如错误码）必须与代码中真实存在的编码区分标记。</li>
 <li>证据只证明“代码这样做”，不证明“业务应当这样做”，不能代替事实源。</li>
 <li>agent 回答所依据的结论为待确认或待采集时，必须说明这一点，不得当作已确认的事实使用。</li>
@@ -2024,14 +2027,95 @@ feat:      { name, scope, members: [&lt;元素或技术资产 ID&gt;] }</code></
 <li>运行记录已切换为新的模型版本号</li>
 <li>回滚方案已确认</li>
 </ul>
+<h3 id="app-attr">D　属性级采集矩阵（存量路径）【v1.5】</h3>
+<div class="callout"><p><strong>理论草案。</strong>本附录把 7.6 的采集矩阵细化到属性，还没有实践依据，将按实践修订。</p></div>
+<p>属性清单取 5.1 的必填属性；存量扩展包的元素取附录 A 骨架中的字段，不另设属性。来源代号见 7.6。</p>
+<p>每个属性属于以下一种采集类别，类别决定该属性采集结论的置信度上限（7.8）：</p>
+<div class="table-wrap" role="region" aria-label="采集类别表格" tabindex="0"><table class="panel-table"><thead><tr>
+<th scope="col">采集类别</th>
+<th scope="col">含义</th>
+<th scope="col">置信度上限</th>
+</tr></thead><tbody>
+<tr><td>可解析</td><td>从结构化来源确定性解析</td><td>已解析</td></tr>
+<tr><td>可归纳</td><td>程序分析定位证据，大模型归纳成业务语言</td><td>有证据的推断</td></tr>
+<tr><td>设计决定</td><td>可以根据采集结果起草，必须由人批准</td><td>待确认（只作草稿）</td></tr>
+<tr><td>只能由人给</td><td>来源中没有，或来源只能提供线索</td><td>待确认；没有线索时为待采集</td></tr>
+<tr><td>治理属性</td><td>通用字段 <code>id</code>、<code>status</code>、<code>owner</code>、<code>since</code>、<code>refs</code>，以及 <code>evidence</code>，由流水线和评审流程产生</td><td>不适用，不属于采集对象</td></tr>
+</tbody></table></div>
+<ul>
+<li>表中的类别按主来源确定。同一属性改用其他来源采集时，可解析与可归纳之间可以互换，见“说明”列；设计决定和只能由人给两类不随来源改变。</li>
+<li>设计决定和只能由人给两类属性，就是 7.6 所说的正向接管的接口点。人批准或补充后，按 5.2 指向事实源，才能变为 active。</li>
+</ul>
+<div class="table-wrap" role="region" aria-label="属性级采集矩阵表格" tabindex="0"><table class="panel-table"><thead><tr>
+<th scope="col">元素</th>
+<th scope="col">属性</th>
+<th scope="col">采集类别</th>
+<th scope="col">来源</th>
+<th scope="col">说明</th>
+</tr></thead><tbody>
+<tr><td>目标</td><td>名称、描述</td><td>只能由人给</td><td>S8 只作线索</td><td>—</td></tr>
+<tr><td></td><td>负责人</td><td>只能由人给</td><td>—</td><td>—</td></tr>
+<tr><td>指标</td><td>名称、统计对象或事件</td><td>可归纳</td><td>S10 报表；S8</td><td>—</td></tr>
+<tr><td></td><td>口径</td><td>可归纳</td><td>S10 报表的查询逻辑</td><td>起草后由业务方确认口径是否正确</td></tr>
+<tr><td></td><td>关联目标</td><td>只能由人给</td><td>—</td><td>—</td></tr>
+<tr><td>限界上下文</td><td>名称、范围说明</td><td>设计决定</td><td>S1 模块或服务划分；S2 菜单；S8</td><td>按 7.6 的聚合方式起草</td></tr>
+<tr><td>业务对象</td><td>名称、属性名称与类型</td><td>可解析</td><td>S4；S2 界面文案</td><td>—</td></tr>
+<tr><td></td><td>属性的业务含义</td><td>可解析</td><td>S4 字段注释；S2 界面文案与多语言资源</td><td>没有注释和文案时为可归纳</td></tr>
+<tr><td></td><td>所属聚合</td><td>可归纳</td><td>S1 事务边界</td><td>—</td></tr>
+<tr><td>关系</td><td>源、目标、基数</td><td>可解析</td><td>S4 外键与唯一约束</td><td>没有外键时从 S1 关联查询归纳</td></tr>
+<tr><td></td><td>类型（组合、引用、关联）</td><td>设计决定</td><td>S1 级联删除与生命周期</td><td>—</td></tr>
+<tr><td>状态</td><td>所属对象、状态列表</td><td>可解析</td><td>S4 状态字段、枚举与快码</td><td>—</td></tr>
+<tr><td></td><td>合法转换</td><td>可归纳</td><td>S1 状态赋值点；S7 审批流；S12</td><td>业务方确认转换是否完整</td></tr>
+<tr><td>聚合</td><td>根对象、成员对象</td><td>可归纳</td><td>S1 事务边界</td><td>—</td></tr>
+<tr><td></td><td>不变量</td><td>可归纳</td><td>S1 事务内校验；S12</td><td>不变量对应的规则，其约束强度只能由人给</td></tr>
+<tr><td>命令</td><td>参数</td><td>可解析</td><td>S3 写接口</td><td>—</td></tr>
+<tr><td></td><td>执行角色</td><td>可解析</td><td>S6 操作权限</td><td>—</td></tr>
+<tr><td></td><td>所属聚合根、前置状态、状态转换、产生事件</td><td>可归纳</td><td>S1；S7</td><td>—</td></tr>
+<tr><td></td><td>执行等级</td><td>设计决定</td><td>—</td><td>见 6.1；只有执行等级已确认的命令才生成执行类工具（6.2）</td></tr>
+<tr><td>事件</td><td>携带数据</td><td>可解析</td><td>S7 消息结构；S4 业务事件表</td><td>—</td></tr>
+<tr><td></td><td>产生命令</td><td>可归纳</td><td>S1 发送消息处</td><td>—</td></tr>
+<tr><td>规则</td><td>条件</td><td>可解析</td><td>S5 规则配置</td><td>来自 S1 校验代码、S12 断言时为可归纳</td></tr>
+<tr><td></td><td>作用对象、动作</td><td>可归纳</td><td>S1；S12；S9 报错</td><td>—</td></tr>
+<tr><td></td><td>来源</td><td>可归纳</td><td>S11；S8</td><td>没有记录时只能由人给</td></tr>
+<tr><td></td><td>约束强度</td><td>只能由人给</td><td>—</td><td>例外情况同样只能由人给</td></tr>
+<tr><td>策略</td><td>触发事件</td><td>可解析</td><td>S7 消息订阅</td><td>—</td></tr>
+<tr><td></td><td>目标命令</td><td>可归纳</td><td>S1 消费逻辑；S7 定时任务</td><td>—</td></tr>
+<tr><td></td><td>时限要求</td><td>只能由人给</td><td>S7 定时配置只作线索</td><td>—</td></tr>
+<tr><td>角色</td><td>名称</td><td>可解析</td><td>S6</td><td>—</td></tr>
+<tr><td></td><td>类型（人或 agent）</td><td>设计决定</td><td>—</td><td>—</td></tr>
+<tr><td></td><td>可执行命令</td><td>可归纳</td><td>S6 权限点经接口锚定到命令</td><td>agent 角色的可执行命令为设计决定</td></tr>
+<tr><td>人工决策点</td><td>所在命令或规则、负责角色</td><td>可归纳</td><td>S7 人工审批节点；S9 只作线索</td><td>—</td></tr>
+<tr><td></td><td>判断指引</td><td>只能由人给</td><td>—</td><td>—</td></tr>
+<tr><td>实现映射（锚定）</td><td>命令锚定的接口</td><td>设计决定</td><td>S3；S1</td><td>见 7.6 采集方式</td></tr>
+<tr><td></td><td>其他锚定（对象与表、属性与字段、页面入口与命令）</td><td>可归纳</td><td>S4；S2；S1</td><td>—</td></tr>
+<tr><td>接口 api</td><td>名称、契约、权限点</td><td>可解析</td><td>S3；S6</td><td>—</td></tr>
+<tr><td></td><td>读写的对象</td><td>可归纳</td><td>S1</td><td>—</td></tr>
+<tr><td></td><td>异常的问题与原因</td><td>可归纳</td><td>S1 抛出点与错误码；S9；S10</td><td>原因引用规则 ID（5.6）</td></tr>
+<tr><td></td><td>异常的解决方案</td><td>只能由人给</td><td>S9 处理记录只作线索</td><td>—</td></tr>
+<tr><td>数据结构 tbl</td><td>名称、字段</td><td>可解析</td><td>S4</td><td>—</td></tr>
+<tr><td></td><td>字段对应的对象属性</td><td>可归纳</td><td>S4 字段注释；S2</td><td>—</td></tr>
+<tr><td>页面 page</td><td>名称、区域</td><td>可解析</td><td>S2</td><td>—</td></tr>
+<tr><td></td><td>入口对应的命令</td><td>可归纳</td><td>S2 按钮与调用的接口</td><td>—</td></tr>
+<tr><td>消息 msg</td><td>名称、生产者、消费者、携带数据</td><td>可解析</td><td>S7</td><td>—</td></tr>
+<tr><td></td><td>对应的事件</td><td>可归纳</td><td>S7；S1</td><td>—</td></tr>
+<tr><td>集成 intg</td><td>系统、机制、使用的接口或消息、字段映射</td><td>可解析</td><td>S7 集成平台配置</td><td>—</td></tr>
+<tr><td>权限点 perm</td><td>编码、绑定的接口或页面</td><td>可解析</td><td>S6</td><td>—</td></tr>
+<tr><td>业务功能 feat</td><td>名称</td><td>可解析</td><td>S2 菜单与路由；S6 功能点</td><td>—</td></tr>
+<tr><td></td><td>范围、成员</td><td>设计决定</td><td>S2；S6；S8 手册目录</td><td>按 7.6 的聚合方式起草，人工确认边界</td></tr>
+</tbody></table></div>
 </section>
 <section id="revisions"><h2>修订记录</h2><hr class="rule">
-<p>本标准在实践中持续修订。修订条目先记入项目的修订记录（<code>docs/standard/revisions.md</code>），采纳后成批写入本文。正文中标注【v1.1】【v1.2】【v1.3】【v1.4】的位置为对应版本的修订内容。没有实践依据的内容，可以经用户采纳后先作为理论草案写入，正文标明“理论草案”，随实践修订【v1.3】。</p>
+<p>本标准在实践中持续修订。修订条目先记入项目的修订记录（<code>docs/standard/revisions.md</code>），采纳后成批写入本文。正文中标注【v1.1】【v1.2】【v1.3】【v1.4】【v1.5】的位置为对应版本的修订内容。没有实践依据的内容，可以经用户采纳后先作为理论草案写入，正文标明“理论草案”，随实践修订【v1.3】。</p>
 <div class="table-wrap" role="region" aria-label="修订记录表格" tabindex="0"><table class="panel-table"><thead><tr>
 <th scope="col">版本</th>
 <th scope="col">日期</th>
 <th scope="col">内容</th>
 </tr></thead><tbody>
+<tr>
+<td>v1.5</td>
+<td>2026-11-25</td>
+<td>新增附录 D 属性级采集矩阵：属性清单取 5.1 必填属性和附录 A 扩展包字段；每个属性分为可解析、可归纳、设计决定、只能由人给四种采集类别，另列治理属性；类别决定结论的置信度上限。7.6 采集矩阵保留元素级供阅读，指标单列；采集方式按属性类别选择（7.6）；结论置信度不得超过属性类别上限（7.8）。理论草案，待实践验证</td>
+</tr>
 <tr>
 <td>v1.4</td>
 <td>2026-11-25</td>
