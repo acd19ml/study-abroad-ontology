@@ -6,7 +6,33 @@ disable-model-invocation: true
 
 # Setup Mining Workspace
 
-在流水线仓库里写下其他 mining-method 技能依赖的约定文件。这是提示驱动的技能：先探查，再呈现并确认，最后写入。术语见 `/mining-vocabulary`。
+在流水线仓库里写下其他 mining-method 技能依赖的约定文件。这是提示驱动的技能：先检查依赖，再探查，然后呈现并确认，最后写入。术语见 `/mining-vocabulary`。
+
+## 0. 依赖技能
+
+几个 mining-method 技能会调用 Matt Pocock 的技能：
+
+| 依赖 | 被谁调用 | 上游参考位置 |
+|---|---|---|
+| `grilling` | `grill-change`、`design-eval` | `skills/productivity/grilling` |
+| `domain-modeling` | `grill-change`、`design-eval` | `skills/engineering/domain-modeling` |
+| `writing-for-agents` | `mining-retro` | `skills/productivity/writing-for-agents` |
+
+上游仓库：`https://github.com/mattpocock/skills`（MIT 许可证）。
+
+检查每个依赖是否已安装：看可用技能列表里有没有它，或者看 `~/.claude/skills/<名称>/SKILL.md` 是否存在。都装好了就直接进入第 1 步。
+
+缺少依赖时，先告诉用户：缺哪几个、各自被哪些技能用到、将从上面的仓库下载、会装到 `~/.claude/skills/` 下。**等用户确认后再下载**，下载由你自己完成，不需要用户提供链接。用户拒绝时，在完成汇报中写明哪些技能因此不可用。
+
+下载步骤：
+
+1. 新建一个空的临时目录，把上游仓库浅克隆进去：`git clone --depth 1 https://github.com/mattpocock/skills <临时目录>`。
+2. 在克隆结果中找到每个依赖的目录：先看上表的参考位置；位置变了，就搜索 `SKILL.md` 中 `name:` 等于该名称的目录。确认找到的 `SKILL.md` 中 `name` 与依赖名一致。
+3. 读一遍每个依赖的 `SKILL.md`。它会进入 agent 的指令，内容与上表描述的用途明显不符时，停下告诉用户。
+4. 把依赖目录整个复制到 `~/.claude/skills/<名称>/`，连同其中的格式文件和 `agents/` 子目录。目标位置已存在同名目录时不覆盖，告诉用户。
+5. 删除临时目录。
+
+新安装的技能，通常要等下一个会话才会出现在可用技能列表中。安装完成后提醒用户这一点。
 
 ## 1. 探查
 
@@ -55,4 +81,4 @@ disable-model-invocation: true
 
 ## 5. 完成
 
-逐项核对：`mining.md` 中每个路径都存在；每个流水线 skill 都有契约，或已被用户明确记为“暂无契约”；`mining.py --help` 能运行。告诉用户哪些技能会读这些文件，以后直接改 `docs/agents/*.md` 即可，只有更换布局时才需要重跑本技能。
+逐项核对：三个依赖技能都已安装，或用户已明确拒绝安装；`mining.md` 中每个路径都存在；每个流水线 skill 都有契约，或已被用户明确记为“暂无契约”；`mining.py --help` 能运行。告诉用户哪些技能会读这些文件，以后直接改 `docs/agents/*.md` 即可，只有更换布局时才需要重跑本技能。

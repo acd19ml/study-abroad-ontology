@@ -7,7 +7,7 @@ dest="${CLAUDE_SKILLS_DIR:-$HOME/.claude/skills}"
 dry=0
 [[ "${1:-}" == "--dry-run" ]] && dry=1
 
-mkdir -p "$dest"
+(( dry )) || mkdir -p "$dest"
 for dir in "$here"/*/; do
   name="$(basename "$dir")"
   [[ -f "$dir/SKILL.md" ]] || continue
@@ -22,4 +22,9 @@ for dir in "$here"/*/; do
     ln -s "${dir%/}" "$target"
     echo "已链接：$name"
   fi
+done
+
+# 检查依赖的 Matt Pocock 技能；缺少时提示，由 /setup-mining-workspace 经确认后下载
+for dep in grilling domain-modeling writing-for-agents; do
+  [[ -f "$dest/$dep/SKILL.md" ]] || echo "缺少依赖技能：${dep}（运行 /setup-mining-workspace 时会说明并在你确认后下载）"
 done
