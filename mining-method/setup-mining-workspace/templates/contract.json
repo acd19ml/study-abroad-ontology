@@ -1,0 +1,15 @@
+{
+  "skill": "mine-business-objects",
+  "consumes": ["metamodel", "db-init"],
+  "writes_tables": ["metagraph_node", "metagraph_relation"],
+  "produces": {
+    "classes": ["BUSINESS_OBJECT"],
+    "node_fields": ["name", "description", "aliases", "business_object_code", "source_evidence"],
+    "metadata_keys": {
+      "BUSINESS_OBJECT": ["owner_module"]
+    },
+    "relations": [
+      {"from": "BUSINESS_OBJECT", "to": "BUSINESS_ENTITY"}
+    ]
+  }
+}

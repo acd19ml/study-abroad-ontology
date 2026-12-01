@@ -1,0 +1,45 @@
+---
+name: mining-toolkit
+description: 语义挖掘流水线的确定性工具包：元模型差异、契约差异与影响闭包、台账对账、证据校验、多来源交叉、评分、主线与提案逐条对比、稳定性、抽样。其他 mining-method 技能要运行 `mm` 命令、或要查快照、契约、台账、金标、及格线的文件格式时加载。
+---
+
+# Mining Toolkit
+
+本技能的目录记为 `<本目录>`。各 mining-method 技能中的 **`mm`** 指：
+
+```
+python3 <本目录>/scripts/mining.py
+```
+
+只依赖 Python 3.10 及以上版本的标准库，无需安装。所有子命令都输出 JSON 到标准输出；加 `--md <路径>` 会另写一份 Markdown 摘要，便于给人看。用于把关的子命令，在未通过时退出码为 1。
+
+## 子命令
+
+| 子命令 | 用途 | 把关 |
+|---|---|---|
+| `metamodel-diff <旧快照> <新快照>` | 比较两版元模型，给每处变更分类 | |
+| `impact <差异> --contract ... --no-contract ...` | 元模型差异 × 契约 = 受影响的 skill | |
+| `contract-diff --old <目录> --new <目录> [--changed <skill>]` | 新旧契约对比：拓扑变化分类、产出重叠、环、影响闭包 | 有环或产出重叠时 |
+| `ledger <台账> [--db <db>]` | 台账对账：候选都有终态，终态与 db 一致 | 是 |
+| `check-evidence <db> --repo <代码库>` | 证据指向的代码真实存在 | 是 |
+| `crosscheck --source 名=路径 --db 名=路径 ...` | 多个独立来源的共识、分歧、估计覆盖率 | |
+| `score <db> --gold <金标> [--bar <及格线>]` | 按金标或埋点评分，对照及格线 | 给了 `--bar` 时 |
+| `compare --a <db...> --b <db...> --gold <金标>` | 主线与提案各 N 次运行，按多数原则逐条对比收益和退化 | 给了 `--fail-on-loss` 时 |
+| `stale --report <base.json...> --contracts <目录> --changed <skill>` | 评测基点变化后，按影响闭包交集找出失效的报告和需要重测的 skill | 有失效时 |
+| `stability <db...>` | 多次运行中时有时无的条目 | |
+| `run-diff <旧 db> <新 db>` | 两次运行之间按业务键的原始差异 | |
+| `sample <db> --per-class <k> --seed <s>` | 按类随机抽样，供人抽查 | |
+
+每个子命令的参数见 `mm <子命令> --help`。
+
+## 文件格式
+
+快照、契约、证据、台账、参照来源、埋点、金标、及格线、提案包、评测基点、迁移记录的格式见 [FORMATS.md](FORMATS.md)。
+
+## 自检
+
+```
+python3 -m unittest discover -b -s <本目录>/scripts/tests
+```
+
+工具输出与预期不符时，先运行自检。自检失败说明工具本身有问题，停下告诉用户，不要绕过工具手工计算。
