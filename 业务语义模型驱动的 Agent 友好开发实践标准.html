@@ -338,7 +338,7 @@ nav .grp { display: block; font-family: var(--mono); font-size: 11px; letter-spa
 <marker id="ar-ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#B85C3E"/></marker></defs>
 <!-- 构建时 -->
 <rect x="8" y="8" width="844" height="210" rx="12" fill="#5C7CA3" fill-opacity=".05" stroke="#5C7CA3" stroke-opacity=".5" stroke-width="1.5"/>
-<text x="26" y="34" font-size="14" font-weight="600" fill="#5C7CA3">构建时</text>
+<text x="38" y="34" font-size="14" font-weight="600" fill="#5C7CA3">构建时</text>
 <g text-anchor="middle">
 <rect x="30" y="48" width="190" height="54" rx="8" fill="#FFFFFF" stroke="#87867F" stroke-width="1.5" stroke-dasharray="5 4"/>
 <text x="125" y="71" font-size="13" font-weight="600">非结构化知识</text>
@@ -372,7 +372,7 @@ nav .grp { display: block; font-family: var(--mono); font-size: 11px; letter-spa
 </g>
 <!-- 运行时 -->
 <rect x="8" y="250" width="844" height="206" rx="12" fill="#788C5D" fill-opacity=".06" stroke="#788C5D" stroke-opacity=".6" stroke-width="1.5"/>
-<text x="26" y="276" font-size="14" font-weight="600" fill="#788C5D">运行时</text>
+<text x="38" y="276" font-size="14" font-weight="600" fill="#788C5D">运行时</text>
 <g text-anchor="middle">
 <rect x="50" y="290" width="200" height="56" rx="8" fill="#FFFFFF" stroke="#788C5D" stroke-width="1.5"/>
 <text x="150" y="313" font-size="13" font-weight="600">业务 agent</text>
@@ -427,7 +427,7 @@ nav .grp { display: block; font-family: var(--mono); font-size: 11px; letter-spa
 <text x="430" y="185" text-anchor="middle" font-size="16" font-weight="600" style="fill:#FAF9F5">业务语义模型</text>
 <text x="430" y="207" text-anchor="middle" font-size="12" style="fill:#E3DACC">轴：越完整，三个轮转得越快</text>
 <g font-size="13">
-<rect x="300" y="14" width="260" height="104" rx="12" fill="#5C7CA3" fill-opacity=".08" stroke="#5C7CA3" stroke-width="1.5"/>
+<rect x="270" y="14" width="320" height="104" rx="12" fill="#5C7CA3" fill-opacity=".08" stroke="#5C7CA3" stroke-width="1.5"/>
 <text x="430" y="40" text-anchor="middle" font-size="14" font-weight="600" fill="#5C7CA3">研发轮</text>
 <text x="430" y="64" text-anchor="middle">改模型 → 算影响 → 生成 → 只重测受影响部分</text>
 <text x="430" y="86" text-anchor="middle" fill="#3D3D3A" font-size="12">改动越便宜，越多业务变化进入模型</text>
@@ -446,7 +446,7 @@ nav .grp { display: block; font-family: var(--mono); font-size: 11px; letter-spa
 <g stroke="#B85C3E" stroke-width="1.5" fill="none" marker-end="url(#ar-f)">
 <path d="M430,120 L430,148"/><path d="M330,232 L240,248"/><path d="M530,232 L620,248"/>
 <path d="M306,320 C380,360 480,360 552,320" stroke-dasharray="5 4"/>
-<path d="M300,96 C200,110 150,180 150,246" stroke-dasharray="5 4"/>
+<path d="M270,96 C190,110 150,180 150,246" stroke-dasharray="5 4"/>
 </g>
 <g font-size="11" fill="#B85C3E">
 <text x="430" y="374" text-anchor="middle">运行数据喂给信任轮，放权后又产生更多运行数据</text>
@@ -1732,7 +1732,7 @@ generated/              # 投影输出，禁止手改</code></pre>
 <section id="operations"><h2>12　运营与回流</h2><hr class="rule">
 <p>场景上线以后，飞轮能不能转，取决于运营：问题能不能从真实使用中收上来、分清楚、变成模型的改动，并证明改完更好。本章规定这条链路。它展开了阶段 6、7（10.1），对新建路径和存量路径都适用。</p>
 <figure class="fig" aria-labelledby="cap-ops">
-<svg viewBox="0 0 860 210" role="img" aria-label="运营链路：服务、采集、定期分析、形成需求、落到模型、生成、验证发布、对比，回到服务">
+<svg viewBox="0 0 860 184" role="img" aria-label="运营链路：服务、采集、定期分析、形成需求、落到模型、生成、验证发布、对比，回到服务">
 <defs><marker id="ar-o" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#87867F"/></marker>
 <marker id="ar-oc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#B85C3E"/></marker></defs>
 <g font-size="13" font-weight="600" text-anchor="middle">
@@ -1749,7 +1749,7 @@ generated/              # 投影输出，禁止手改</code></pre>
 <path d="M100,68 L114,68"/><path d="M206,68 L220,68"/><path d="M312,68 L326,68"/><path d="M418,68 L432,68"/><path d="M530,68 L544,68"/><path d="M636,68 L650,68"/><path d="M742,68 L756,68"/>
 </g>
 <path d="M804,98 C804,170 55,170 55,100" stroke="#B85C3E" stroke-width="1.5" fill="none" stroke-dasharray="5 4" marker-end="url(#ar-oc)"/>
-<text x="430" y="160" font-size="11" fill="#B85C3E" text-anchor="middle">进入下一圈</text>
+<text x="430" y="172" font-size="11" fill="#B85C3E" text-anchor="middle">进入下一圈</text>
 <g font-size="11" fill="#87867F" text-anchor="middle"><text x="161" y="122">agent 自动</text><text x="373" y="122">业务方定优先级</text><text x="482" y="122">业务方批准改动</text><text x="697" y="122">越权 0 次</text></g>
 <text x="10" y="24" font-size="12" class="mono" fill="#3D3D3A">运营链路 · 每一圈都留下更完整的模型和更多的验收问题</text>
 </svg>
