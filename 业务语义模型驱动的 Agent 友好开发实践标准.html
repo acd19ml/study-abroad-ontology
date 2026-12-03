@@ -101,16 +101,16 @@ footer a { display: inline-block; margin-top: 10px; }
 .btn:hover { border-color: var(--clay); color: var(--clay-d); }
 .btn[aria-pressed="true"] { background: var(--slate); border-color: var(--slate); color: var(--ivory); }
 .tag { display: inline-block; font: 500 11px/1.4 var(--mono); padding: 2px 8px; border-radius: var(--radius-pill); border: 1px solid currentColor; margin: 0 4px 3px 0; white-space: nowrap; }
-.tag.src { color: var(--gray-700); } .tag.der { color: var(--info); } .tag.ref { color: var(--warning); } .tag.ver { color: var(--olive); }
-.tag.disc { color: var(--olive); } .tag.deli { color: var(--info); } .tag.eval { color: var(--clay-d); } .tag.all { color: var(--gray-700); } .tag.long { color: var(--gray-500); }
+.tag.src { color: var(--gray-700); } .tag.der { color: var(--info); } .tag.ref { color: var(--gray-700); border-style: dotted; } .tag.ver { color: var(--warning); }
+.tag.disc { color: var(--warning); } .tag.deli { color: var(--info); } .tag.eval { color: var(--clay-d); } .tag.all { color: var(--gray-700); } .tag.long { color: var(--gray-500); }
 tr.is-hidden { display: none; }
 tr.is-hot td { background: #FBEFE8 !important; }
 .pipeline { counter-reset: step; display: grid; gap: 10px; margin: 20px 0 8px; }
 .pipeline .track-head { font-family: var(--mono); font-size: 12px; letter-spacing: .04em; padding: 10px 0 2px; display: flex; align-items: center; gap: 10px; }
 .pipeline .track-head:after { content: ""; flex: 1; border-top: 1px dashed var(--gray-300); }
-.pipeline .track-head.disc { color: var(--olive); } .pipeline .track-head.deli { color: var(--info); } .pipeline .track-head.back { color: var(--clay-d); }
+.pipeline .track-head.disc { color: var(--warning); } .pipeline .track-head.deli { color: var(--info); } .pipeline .track-head.back { color: var(--olive); }
 .step { counter-increment: step; background: var(--white); border: var(--border); border-radius: var(--radius-row); border-left: 4px solid var(--gray-300); }
-.step.disc { border-left-color: var(--olive); } .step.deli { border-left-color: var(--info); } .step.back { border-left-color: var(--clay); }
+.step.disc { border-left-color: var(--warning); } .step.deli { border-left-color: var(--info); } .step.back { border-left-color: var(--olive); }
 .step > summary { list-style: none; cursor: pointer; padding: 12px 16px; display: grid; grid-template-columns: 34px auto minmax(0,1fr) auto; gap: 14px; align-items: baseline; }
 .step > summary::-webkit-details-marker { display: none; }
 .step > summary:before { content: "S" counter(step); font: 500 12px/1 var(--mono); color: var(--gray-500); }
@@ -333,7 +333,7 @@ nav .grp { display: block; font-family: var(--mono); font-size: 11px; letter-spa
 <h3 id="arch-runtime">4.1　构建时与运行时</h3>
 <p>Agent 友好架构以业务语义模型为单一权威源，划定业务、确定性、人机、生成四类边界，以可验证的契约约束 AI 参与系统的构建与运行，使系统在成本可控的前提下满足业务目标，并通过模型的演进实现系统的演进。</p>
 <figure class="fig" aria-labelledby="cap-arch">
-<svg viewBox="0 0 860 464" role="img" aria-label="构建时与运行时：模型源经校验和生成，得到同一版本的全部投影并整体部署；运行时 agent 经控制层调用业务系统，运行记录和人工修正以模型变更提案回到模型源">
+<svg viewBox="0 0 860 482" role="img" aria-label="构建时与运行时：模型源经校验和生成，得到同一版本的全部投影并整体部署；运行时 agent 经控制层调用业务系统，运行记录和人工修正以模型变更提案回到模型源">
 <defs><marker id="ar-a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#87867F"/></marker>
 <marker id="ar-ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#B85C3E"/></marker></defs>
 <!-- 构建时 -->
@@ -371,7 +371,7 @@ nav .grp { display: block; font-family: var(--mono); font-size: 11px; letter-spa
 <text x="723" y="240">整体部署</text>
 </g>
 <!-- 运行时 -->
-<rect x="8" y="250" width="844" height="206" rx="12" fill="#788C5D" fill-opacity=".06" stroke="#788C5D" stroke-opacity=".6" stroke-width="1.5"/>
+<rect x="8" y="250" width="844" height="222" rx="12" fill="#788C5D" fill-opacity=".06" stroke="#788C5D" stroke-opacity=".6" stroke-width="1.5"/>
 <text x="38" y="276" font-size="14" font-weight="600" fill="#788C5D">运行时</text>
 <g text-anchor="middle">
 <rect x="50" y="290" width="200" height="56" rx="8" fill="#FFFFFF" stroke="#788C5D" stroke-width="1.5"/>
@@ -387,11 +387,14 @@ nav .grp { display: block; font-family: var(--mono); font-size: 11px; letter-spa
 <text x="430" y="406" font-size="13" font-weight="600">运行记录与人工修正</text>
 <text x="430" y="425" font-size="11" fill="#3D3D3A">带模型版本和经过的元素（12.1）</text>
 </g>
+<!-- 存量路径：语义采集 -->
+<path d="M760,346 L760,458 L14,458 L14,186 L28,186" stroke="#87867F" stroke-width="1.5" stroke-dasharray="2 4" fill="none" marker-end="url(#ar-a)"/>
+<text x="600" y="452" text-anchor="middle" font-size="11" fill="#87867F">存量路径：语义采集、语义差异（第 8 章）</text>
 <!-- 回流 -->
 <path d="M290,411 L24,411 L24,167 L28,167" stroke="#B85C3E" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-end="url(#ar-ac)"/>
 <text x="157" y="402" text-anchor="middle" font-size="11" fill="#B85C3E">模型变更提案，评审后合入（14.3）</text>
 </svg>
-<figcaption id="cap-arch">图 4-A　构建时与运行时。蓝色为构建时，绿色为运行时，虚线箭头为回流；存量路径中，业务系统是原有系统，投影不含领域代码（第 11 章）。</figcaption>
+<figcaption id="cap-arch">图 4-A　构建时与运行时。蓝色为构建时，绿色为运行时，橙色虚线为回流，灰色点线为存量路径从代码采集语义；存量路径中，业务系统是原有系统，投影不含领域代码（第 11 章）。</figcaption>
 </figure>
 
 <p>构建时，模型源经校验后一次性生成全部投影并整体部署；运行时，agent 经控制层调用业务系统，每次调用都留下带模型版本的运行记录；运行记录和人工修正以模型变更提案的形式回到模型源。</p>
@@ -437,20 +440,20 @@ nav .grp { display: block; font-family: var(--mono); font-size: 11px; letter-spa
 <text x="161" y="300" text-anchor="middle">agent 依据模型干活 → 缺口按元素记录</text>
 <text x="161" y="322" text-anchor="middle">→ 回改模型 → agent 自己能处理更多</text>
 <text x="161" y="346" text-anchor="middle" fill="#87867F" font-size="11">观察：自主完成比例上升</text>
-<rect x="554" y="250" width="290" height="112" rx="12" fill="#D97757" fill-opacity=".08" stroke="#D97757" stroke-width="1.5"/>
-<text x="699" y="276" text-anchor="middle" font-size="14" font-weight="600" fill="#B85C3E">信任轮</text>
+<rect x="554" y="250" width="290" height="112" rx="12" fill="#C78E3F" fill-opacity=".08" stroke="#C78E3F" stroke-width="1.5"/>
+<text x="699" y="276" text-anchor="middle" font-size="14" font-weight="600" fill="#9A6B2B">信任轮</text>
 <text x="699" y="300" text-anchor="middle">验收问题越全、验证越可靠</text>
 <text x="699" y="322" text-anchor="middle">→ 敢提升执行等级 → 运行数据更多</text>
 <text x="699" y="346" text-anchor="middle" fill="#87867F" font-size="11">观察：提升执行等级的操作数增加</text>
 </g>
 <g stroke="#B85C3E" stroke-width="1.5" fill="none" marker-end="url(#ar-f)">
 <path d="M430,120 L430,148"/><path d="M330,232 L240,248"/><path d="M530,232 L620,248"/>
-<path d="M306,320 C380,360 480,360 552,320" stroke-dasharray="5 4"/>
-<path d="M270,96 C190,110 150,180 150,246" stroke-dasharray="5 4"/>
+<path d="M308,320 C380,360 480,360 550,320" stroke-dasharray="5 4" marker-start="url(#ar-f)"/>
+<path d="M150,248 C150,180 190,110 268,96" stroke-dasharray="5 4"/>
 </g>
 <g font-size="11" fill="#B85C3E">
-<text x="430" y="374" text-anchor="middle">运行数据喂给信任轮，放权后又产生更多运行数据</text>
-<text x="140" y="170" text-anchor="end">新版本投入运行</text>
+<text x="430" y="374" text-anchor="middle">运行数据支撑放权，放权后运行数据更多</text>
+<text x="140" y="170" text-anchor="end">缺口变成模型改动</text>
 </g>
 </svg>
 <figcaption id="cap-flywheel">图 4-B　飞轮。三个轮绕同一根轴转：研发轮让改动变便宜，运行轮指出该改什么，信任轮决定能放手多少。</figcaption>
@@ -1210,7 +1213,7 @@ generated/              # 投影输出，禁止手改</code></pre>
 <dt>存量路径</dt><dd>检验“能执行”：在测试环境中用验收问题里的代查、代操作题调用由命令生成的工具，执行类工具用沙箱或预演。指标为一次生成即可用的比例、人工修补次数（每次记为一个模型缺口）、权限判断正确率、未登记的写入路径数；通过条件为越权 0、未登记的写入路径 0、修补暴露的缺口已回写模型，其余阈值写入场景画布。按目标价值级别（11.1）决定是否适用：目标只有第 1 级时不适用；目标包含第 2、3 级时检验“能执行”；目标包含第 4 级时检验“能辅助开发”，即从代码仓历史中取真实变更，对比带模型上下文和只读代码仓两种情况下的影响分析召回率与准确率，以及需要额外说明的次数，不劣于只读代码仓基线即通过</dd></dl></div></div>
 <div class="rung"><div class="lv"><b>4</b>运行</div><div class="content"><h4>能演进<small>阶段 6、7</small></h4>
 <dl><dt>问题</dt><dd>上线后，模型能否跟上业务变化</dd>
-<dt>方法</dt><dd>按第 15 章采集指标；定期复盘</dd>
+<dt>方法</dt><dd>按第 12 章运营，按第 15 章采集指标；定期复盘</dd>
 <dt>指标</dt><dd>人工推翻率、未覆盖情形数、变更放大系数（一次需求变更要改动的元素、题目和文件数）、反馈从记录到模型发布的周期</dd>
 <dt>通过</dt><dd>趋势不劣化，目标值写入场景画布</dd></dl></div></div>
 </div>
@@ -1229,37 +1232,38 @@ generated/              # 投影输出，禁止手改</code></pre>
 <p>新建路径和存量路径都按阶段 0 至 7 推进，本章的迭代方式对两者通用；存量路径在各阶段的差异见 11.3，上线后的运营见第 12 章。</p>
 <h3 id="stages">10.1　八个阶段</h3>
 <figure class="fig" aria-labelledby="cap-stages">
-<svg viewBox="0 0 860 300" role="img" aria-label="实践流程：阶段 0 场景选定、1 业务发现、2 建模、3 架构决策、4 生成与实现、5 验证、6 上线运行、7 反馈演化；阶段 7 的反馈回到建模，发布模型 v2">
+<svg viewBox="0 0 860 300" role="img" aria-label="实践流程：阶段 0 场景选定、1 业务发现、2 建模、3 架构决策、4 生成与实现、5 验证、6 上线运行、7 反馈演化；阶段 7 的反馈回到发现轨，先成题再改模型，发布模型 v2">
 <defs><marker id="ar-w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#87867F"/></marker>
 <marker id="ar-wc" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#B85C3E"/></marker></defs>
 <g text-anchor="middle">
 <rect x="20" y="60" width="180" height="64" rx="8" fill="#FFFFFF" stroke="#87867F" stroke-width="1.5"/>
 <text x="110" y="84" font-size="11" fill="#87867F">阶段 0 · 每个场景一次</text><text x="110" y="108" font-size="14" font-weight="600">场景选定</text>
-<rect x="230" y="60" width="180" height="64" rx="8" fill="#788C5D" fill-opacity=".08" stroke="#788C5D" stroke-width="1.5"/>
-<text x="320" y="84" font-size="11" fill="#788C5D">阶段 1 · 发现轨</text><text x="320" y="108" font-size="14" font-weight="600">业务发现</text>
-<rect x="440" y="60" width="180" height="64" rx="8" fill="#788C5D" fill-opacity=".08" stroke="#788C5D" stroke-width="1.5"/>
-<text x="530" y="84" font-size="11" fill="#788C5D">阶段 2 · 发现轨</text><text x="530" y="108" font-size="14" font-weight="600">建模</text>
+<rect x="230" y="60" width="180" height="64" rx="8" fill="#C78E3F" fill-opacity=".08" stroke="#C78E3F" stroke-width="1.5"/>
+<text x="320" y="84" font-size="11" fill="#9A6B2B">阶段 1 · 发现轨</text><text x="320" y="108" font-size="14" font-weight="600">业务发现</text>
+<rect x="440" y="60" width="180" height="64" rx="8" fill="#C78E3F" fill-opacity=".08" stroke="#C78E3F" stroke-width="1.5"/>
+<text x="530" y="84" font-size="11" fill="#9A6B2B">阶段 2 · 发现轨</text><text x="530" y="108" font-size="14" font-weight="600">建模</text>
 <rect x="650" y="60" width="180" height="64" rx="8" fill="#5C7CA3" fill-opacity=".08" stroke="#5C7CA3" stroke-width="1.5"/>
 <text x="740" y="84" font-size="11" fill="#5C7CA3">阶段 3 · 交付轨</text><text x="740" y="108" font-size="14" font-weight="600">架构决策</text>
 <rect x="20" y="190" width="180" height="64" rx="8" fill="#5C7CA3" fill-opacity=".08" stroke="#5C7CA3" stroke-width="1.5"/>
 <text x="110" y="214" font-size="11" fill="#5C7CA3">阶段 4 · 交付轨</text><text x="110" y="238" font-size="14" font-weight="600">生成与实现</text>
 <rect x="230" y="190" width="180" height="64" rx="8" fill="#5C7CA3" fill-opacity=".08" stroke="#5C7CA3" stroke-width="1.5"/>
 <text x="320" y="214" font-size="11" fill="#5C7CA3">阶段 5 · 交付轨</text><text x="320" y="238" font-size="14" font-weight="600">验证</text>
-<rect x="440" y="190" width="180" height="64" rx="8" fill="#D97757" fill-opacity=".08" stroke="#D97757" stroke-width="1.5"/>
-<text x="530" y="214" font-size="11" fill="#B85C3E">阶段 6 · 回流</text><text x="530" y="238" font-size="14" font-weight="600">上线运行</text>
-<rect x="650" y="190" width="180" height="64" rx="8" fill="#D97757" fill-opacity=".14" stroke="#D97757" stroke-width="2.5"/>
-<text x="740" y="214" font-size="11" fill="#B85C3E">阶段 7 · 回流</text><text x="740" y="238" font-size="14" font-weight="600">反馈演化</text>
+<rect x="440" y="190" width="180" height="64" rx="8" fill="#788C5D" fill-opacity=".08" stroke="#788C5D" stroke-width="1.5"/>
+<text x="530" y="214" font-size="11" fill="#788C5D">阶段 6 · 回流</text><text x="530" y="238" font-size="14" font-weight="600">上线运行</text>
+<rect x="650" y="190" width="180" height="64" rx="8" fill="#788C5D" fill-opacity=".14" stroke="#788C5D" stroke-width="2.5"/>
+<text x="740" y="214" font-size="11" fill="#788C5D">阶段 7 · 回流</text><text x="740" y="238" font-size="14" font-weight="600">反馈演化</text>
 </g>
 <g stroke="#87867F" stroke-width="1.5" fill="none" marker-end="url(#ar-w)">
 <path d="M200,92 L228,92"/><path d="M410,92 L438,92"/><path d="M620,92 L648,92"/>
 <path d="M740,124 L740,157 L110,157 L110,188"/>
 <path d="M200,222 L228,222"/><path d="M410,222 L438,222"/><path d="M620,222 L648,222"/>
 </g>
-<path d="M830,222 L848,222 L848,30 L530,30 L530,58" stroke="#B85C3E" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-end="url(#ar-wc)"/>
-<text x="690" y="22" text-anchor="middle" font-size="11" fill="#B85C3E">反馈回流到建模，发布模型 v2，即完成闭环（4.2）</text>
+<path d="M246,50 L246,44 L604,44 L604,50" stroke="#C78E3F" stroke-width="1.5" fill="none"/>
+<path d="M830,222 L848,222 L848,30 L425,30 L425,42" stroke="#B85C3E" stroke-width="1.5" stroke-dasharray="5 4" fill="none" marker-end="url(#ar-wc)"/>
+<text x="636" y="22" text-anchor="middle" font-size="11" fill="#B85C3E">反馈回到发现轨：先成题（阶段 1），再改模型（阶段 2）；发布模型 v2 即完成闭环（4.2）</text>
 <text x="20" y="284" font-size="11" fill="#87867F">每个箭头处，上一阶段的通过标准必须全部满足，并由该阶段的批准角色确认（14.2）</text>
 </svg>
-<figcaption id="cap-stages">图 10-A　实践流程：8 个阶段，1 个反馈闭环。绿色为发现轨，蓝色为交付轨，橙色为回流，与 10.2 一致；虚线为回流。</figcaption>
+<figcaption id="cap-stages">图 10-A　实践流程：8 个阶段，1 个反馈闭环。黄色为发现轨，蓝色为交付轨，绿色为上线后的运行与反馈（10.2 中的回流），橙色虚线为回流。</figcaption>
 </figure>
 <p>阶段 0 至 6 依次通关；阶段 7 把运行中的知识带回建模，形成之后每一轮迭代的入口。</p>
 <article class="stage" id="stage-0"><div class="stage-label">阶段 0</div><h3>场景选定</h3>
@@ -1442,18 +1446,18 @@ generated/              # 投影输出，禁止手改</code></pre>
 <text x="192" y="22" text-anchor="middle">迭代 1</text><text x="337" y="22" text-anchor="middle">迭代 2</text><text x="482" y="22" text-anchor="middle">迭代 3</text><text x="627" y="22" text-anchor="middle">迭代 4</text><text x="772" y="22" text-anchor="middle">迭代 5</text>
 </g>
 <g stroke="#D1CFC5" stroke-width="1"><line x1="265" y1="32" x2="265" y2="270"/><line x1="410" y1="32" x2="410" y2="270"/><line x1="555" y1="32" x2="555" y2="270"/><line x1="700" y1="32" x2="700" y2="270"/></g>
-<rect x="120" y="44" width="725" height="84" rx="10" fill="#788C5D" fill-opacity=".08"/>
+<rect x="120" y="44" width="725" height="84" rx="10" fill="#C78E3F" fill-opacity=".08"/>
 <rect x="120" y="178" width="725" height="84" rx="10" fill="#5C7CA3" fill-opacity=".08"/>
-<text x="10" y="80" font-size="14" font-weight="600" fill="#788C5D">发现轨</text>
+<text x="10" y="80" font-size="14" font-weight="600" fill="#9A6B2B">发现轨</text>
 <text x="10" y="98" font-size="11" fill="#3D3D3A">阶段 1、2</text>
 <text x="10" y="214" font-size="14" font-weight="600" fill="#5C7CA3">交付轨</text>
 <text x="10" y="232" font-size="11" fill="#3D3D3A">阶段 3–5</text>
 <g font-size="12">
-<rect x="128" y="62" width="129" height="48" rx="7" fill="#FFFFFF" stroke="#788C5D" stroke-width="1.5"/><text x="192" y="82" text-anchor="middle" font-weight="600">S1 首个切片</text><text x="192" y="100" text-anchor="middle" font-size="11" fill="#3D3D3A">需求·验收题·模型</text>
-<rect x="273" y="62" width="129" height="48" rx="7" fill="#FFFFFF" stroke="#788C5D" stroke-width="1.5"/><text x="337" y="82" text-anchor="middle" font-weight="600">S2</text><text x="337" y="100" text-anchor="middle" font-size="11" fill="#3D3D3A">+ S1 回流</text>
-<rect x="418" y="62" width="129" height="48" rx="7" fill="#FFFFFF" stroke="#788C5D" stroke-width="1.5"/><text x="482" y="82" text-anchor="middle" font-weight="600">S3</text><text x="482" y="100" text-anchor="middle" font-size="11" fill="#3D3D3A">+ S2 回流</text>
-<rect x="563" y="62" width="129" height="48" rx="7" fill="#FFFFFF" stroke="#788C5D" stroke-width="1.5"/><text x="627" y="82" text-anchor="middle" font-weight="600">S4</text><text x="627" y="100" text-anchor="middle" font-size="11" fill="#3D3D3A">+ S3 回流</text>
-<rect x="708" y="62" width="129" height="48" rx="7" fill="#FFFFFF" stroke="#788C5D" stroke-width="1.5"/><text x="772" y="82" text-anchor="middle" font-weight="600">S5</text><text x="772" y="100" text-anchor="middle" font-size="11" fill="#3D3D3A">…</text>
+<rect x="128" y="62" width="129" height="48" rx="7" fill="#FFFFFF" stroke="#C78E3F" stroke-width="1.5"/><text x="192" y="82" text-anchor="middle" font-weight="600">S1 首个切片</text><text x="192" y="100" text-anchor="middle" font-size="11" fill="#3D3D3A">需求·验收题·模型</text>
+<rect x="273" y="62" width="129" height="48" rx="7" fill="#FFFFFF" stroke="#C78E3F" stroke-width="1.5"/><text x="337" y="82" text-anchor="middle" font-weight="600">S2</text><text x="337" y="100" text-anchor="middle" font-size="11" fill="#3D3D3A">新故事</text>
+<rect x="418" y="62" width="129" height="48" rx="7" fill="#FFFFFF" stroke="#C78E3F" stroke-width="1.5"/><text x="482" y="82" text-anchor="middle" font-weight="600">S3</text><text x="482" y="100" text-anchor="middle" font-size="11" fill="#3D3D3A">+ S1 回流</text>
+<rect x="563" y="62" width="129" height="48" rx="7" fill="#FFFFFF" stroke="#C78E3F" stroke-width="1.5"/><text x="627" y="82" text-anchor="middle" font-weight="600">S4</text><text x="627" y="100" text-anchor="middle" font-size="11" fill="#3D3D3A">+ S2 回流</text>
+<rect x="708" y="62" width="129" height="48" rx="7" fill="#FFFFFF" stroke="#C78E3F" stroke-width="1.5"/><text x="772" y="82" text-anchor="middle" font-weight="600">S5</text><text x="772" y="100" text-anchor="middle" font-size="11" fill="#3D3D3A">+ S3 回流</text>
 <rect x="273" y="196" width="129" height="48" rx="7" fill="#FFFFFF" stroke="#5C7CA3" stroke-width="1.5"/><text x="337" y="216" text-anchor="middle" font-weight="600">S1 交付</text><text x="337" y="234" text-anchor="middle" font-size="11" fill="#3D3D3A">ADR·生成·验证</text>
 <rect x="418" y="196" width="129" height="48" rx="7" fill="#FFFFFF" stroke="#5C7CA3" stroke-width="1.5"/><text x="482" y="216" text-anchor="middle" font-weight="600">S2 交付</text>
 <rect x="563" y="196" width="129" height="48" rx="7" fill="#FFFFFF" stroke="#5C7CA3" stroke-width="1.5"/><text x="627" y="216" text-anchor="middle" font-weight="600">S3 交付</text>
@@ -1472,7 +1476,7 @@ generated/              # 投影输出，禁止手改</code></pre>
 <text x="555" y="302" font-size="11" fill="#B85C3E" text-anchor="middle">元模型冻结（示例：连续两个切片未新增元素类型）</text>
 <text x="130" y="302" font-size="11" fill="#87867F">发现轨最多领先交付轨一个切片</text>
 </svg>
-<figcaption id="cap-lanes">图 10-B　双轨与纵向切片。◆ 为“模型就绪”门（10.4）；虚线为回流。迭代长度由实施方约定，图中位置为示意。</figcaption>
+<figcaption id="cap-lanes">图 10-B　双轨与纵向切片。黄色为发现轨，蓝色为交付轨；◆ 为“模型就绪”门（10.4）；橙色虚线为回流：切片交付后的试用反馈进入再下一个切片的发现轨。迭代长度由实施方约定，图中位置为示意。</figcaption>
 </figure>
 <div class="table-wrap" role="region" aria-label="阶段在迭代中的位置" tabindex="0"><table class="panel-table"><thead><tr>
 <th scope="col">阶段</th><th scope="col">所在轨道</th><th scope="col">执行频率</th><th scope="col">说明</th>
@@ -1605,15 +1609,15 @@ generated/              # 投影输出，禁止手改</code></pre>
 <g class="node" tabindex="0" data-art="facts"><rect x="16" y="40" width="150" height="44" rx="8" fill="#F0EEE6" stroke="#87867F" stroke-width="1.5"/><text x="91" y="67" text-anchor="middle">事实源</text></g>
 <g class="node" tabindex="0" data-art="prd"><rect x="16" y="179" width="150" height="44" rx="8" fill="#F0EEE6" stroke="#87867F" stroke-width="1.5"/><text x="91" y="206" text-anchor="middle">需求文档</text></g>
 <g class="node" tabindex="0" data-art="runlog"><rect x="16" y="318" width="150" height="44" rx="8" fill="#FFFFFF" stroke="#788C5D" stroke-width="1.5"/><text x="91" y="345" text-anchor="middle">运行记录</text></g>
-<g class="node" tabindex="0" data-art="golden"><rect x="250" y="40" width="160" height="44" rx="8" fill="#FFFFFF" stroke="#788C5D" stroke-width="1.5"/><text x="330" y="67" text-anchor="middle">验收问题集</text></g>
+<g class="node" tabindex="0" data-art="golden"><rect x="250" y="40" width="160" height="44" rx="8" fill="#FFFFFF" stroke="#C78E3F" stroke-width="1.5"/><text x="330" y="67" text-anchor="middle">验收问题集</text></g>
 <g class="node" tabindex="0" data-art="proto"><rect x="450" y="40" width="160" height="44" rx="8" fill="#FFFFFF" stroke="#5C7CA3" stroke-width="1.5"/><text x="530" y="67" text-anchor="middle">UI 与原型</text></g>
 <g class="node" tabindex="0" data-art="code"><rect x="694" y="110" width="150" height="44" rx="8" fill="#FFFFFF" stroke="#5C7CA3" stroke-width="1.5"/><text x="769" y="137" text-anchor="middle">代码生成区</text></g>
 <g class="node" tabindex="0" data-art="ia"><rect x="694" y="179" width="150" height="44" rx="8" fill="#FFFFFF" stroke="#5C7CA3" stroke-width="1.5"/><text x="769" y="206" text-anchor="middle">信息架构</text></g>
 <g class="node" tabindex="0" data-art="tests"><rect x="694" y="248" width="150" height="44" rx="8" fill="#FFFFFF" stroke="#5C7CA3" stroke-width="1.5"/><text x="769" y="275" text-anchor="middle">测试</text></g>
-<g class="node" tabindex="0" data-art="proposal"><rect x="228" y="318" width="130" height="44" rx="8" fill="#FFFFFF" stroke="#C78E3F" stroke-width="1.5"/><text x="293" y="345" text-anchor="middle">技术提案</text></g>
-<g class="node" tabindex="0" data-art="adr"><rect x="368" y="318" width="124" height="44" rx="8" fill="#FFFFFF" stroke="#C78E3F" stroke-width="1.5"/><text x="430" y="345" text-anchor="middle">ADR</text></g>
-<g class="node" tabindex="0" data-art="aa"><rect x="502" y="318" width="130" height="44" rx="8" fill="#FFFFFF" stroke="#C78E3F" stroke-width="1.5"/><text x="567" y="345" text-anchor="middle">应用架构</text></g>
-<g class="node" tabindex="0" data-art="ext"><rect x="694" y="318" width="150" height="44" rx="8" fill="#FFFFFF" stroke="#C78E3F" stroke-width="1.5"/><text x="769" y="345" text-anchor="middle">实现设计·扩展点</text></g>
+<g class="node" tabindex="0" data-art="proposal"><rect x="228" y="318" width="130" height="44" rx="8" fill="#FFFFFF" stroke="#87867F" stroke-width="1.5" stroke-dasharray="2 3"/><text x="293" y="345" text-anchor="middle">技术提案</text></g>
+<g class="node" tabindex="0" data-art="adr"><rect x="368" y="318" width="124" height="44" rx="8" fill="#FFFFFF" stroke="#87867F" stroke-width="1.5" stroke-dasharray="2 3"/><text x="430" y="345" text-anchor="middle">ADR</text></g>
+<g class="node" tabindex="0" data-art="aa"><rect x="502" y="318" width="130" height="44" rx="8" fill="#FFFFFF" stroke="#87867F" stroke-width="1.5" stroke-dasharray="2 3"/><text x="567" y="345" text-anchor="middle">应用架构</text></g>
+<g class="node" tabindex="0" data-art="ext"><rect x="694" y="318" width="150" height="44" rx="8" fill="#FFFFFF" stroke="#87867F" stroke-width="1.5" stroke-dasharray="2 3"/><text x="769" y="345" text-anchor="middle">实现设计·扩展点</text></g>
 </g>
 <g stroke="#87867F" stroke-width="1.5" fill="none" marker-end="url(#ar-h)">
 <path d="M91,84 L91,177"/>
@@ -1622,20 +1626,20 @@ generated/              # 投影输出，禁止手改</code></pre>
 <path d="M540,180 L692,134"/><path d="M540,201 L692,201"/><path d="M540,222 L692,268"/>
 <path d="M480,160 L520,86"/>
 </g>
-<g stroke="#788C5D" stroke-width="1.5" fill="none" stroke-dasharray="5 4" marker-end="url(#ar-h)">
+<g stroke="#C78E3F" stroke-width="1.5" fill="none" stroke-dasharray="5 4" marker-end="url(#ar-h)">
 <path d="M345,84 L390,158"/>
-<path d="M166,330 L330,244"/>
 </g>
-<g stroke="#C78E3F" stroke-width="1.5" fill="none" stroke-dasharray="2 4" marker-end="url(#ar-h)">
+<path d="M166,330 L330,244" stroke="#B85C3E" stroke-width="1.5" fill="none" stroke-dasharray="5 4" marker-end="url(#ar-h)"/>
+<g stroke="#87867F" stroke-width="1.5" fill="none" stroke-dasharray="2 4" marker-end="url(#ar-h)">
 <path d="M293,316 L380,246"/><path d="M430,316 L430,246"/><path d="M567,316 L480,246"/><path d="M694,330 L540,236"/>
 </g>
 <g font-size="11" fill="#3D3D3A">
 <text x="98" y="136">整理</text><text x="232" y="194">派生</text><text x="172" y="124">出题</text>
-<text x="600" y="150">生成</text><text x="372" y="118" fill="#788C5D">检验</text><text x="236" y="296" fill="#788C5D">反馈 → 变更提案</text>
-<text x="508" y="122">投影</text><text x="437" y="286" fill="#C78E3F">引用元素 ID</text>
+<text x="600" y="150">生成</text><text x="372" y="118" fill="#9A6B2B">检验</text><text x="16" y="306" fill="#B85C3E">反馈 → 先成题 → 变更提案</text>
+<text x="508" y="122">投影</text><text x="437" y="286" fill="#87867F">引用元素 ID</text>
 </g>
 </svg>
-<figcaption id="cap-hub">图 10-C　开发产物与模型的连接。实线为派生或生成，绿色虚线为验证，黄色点线为引用。</figcaption>
+<figcaption id="cap-hub">图 10-C　开发产物与模型的连接。灰底为来源，实线为派生或生成，黄色虚线为验证，灰色点线为引用，橙色虚线为回流（运行反馈先写成验收问题，再形成变更提案）。</figcaption>
 </figure>
 <div class="toolbar" role="group" aria-label="按关系筛选"><span class="label">筛选</span>
 <button type="button" class="btn" data-rel="all" aria-pressed="true">全部</button><button type="button" class="btn" data-rel="src" aria-pressed="false">来源</button><button type="button" class="btn" data-rel="der" aria-pressed="false">派生</button><button type="button" class="btn" data-rel="ref" aria-pressed="false">引用</button><button type="button" class="btn" data-rel="ver" aria-pressed="false">验证</button></div>
@@ -1743,7 +1747,7 @@ generated/              # 投影输出，禁止手改</code></pre>
 <rect x="434" y="40" width="96" height="56" rx="8" fill="#FFFFFF" stroke="#C78E3F" stroke-width="1.5"/><text x="482" y="64">⑤ 落到模型</text><text x="482" y="84" font-size="11" font-weight="400" fill="#3D3D3A">先成题再改</text>
 <rect x="546" y="40" width="90" height="56" rx="8" fill="#FFFFFF" stroke="#5C7CA3" stroke-width="1.5"/><text x="591" y="64">⑥ 生成</text><text x="591" y="84" font-size="11" font-weight="400" fill="#3D3D3A">投影·扩展点</text>
 <rect x="652" y="40" width="90" height="56" rx="8" fill="#FFFFFF" stroke="#5C7CA3" stroke-width="1.5"/><text x="697" y="64">⑦ 发布</text><text x="697" y="84" font-size="11" font-weight="400" fill="#3D3D3A">回归·新版本</text>
-<rect x="758" y="40" width="92" height="56" rx="8" fill="#FFFFFF" stroke="#D97757" stroke-width="1.5"/><text x="804" y="64">⑧ 对比</text><text x="804" y="84" font-size="11" font-weight="400" fill="#3D3D3A">新旧版本</text>
+<rect x="758" y="40" width="92" height="56" rx="8" fill="#FFFFFF" stroke="#788C5D" stroke-width="1.5"/><text x="804" y="64">⑧ 对比</text><text x="804" y="84" font-size="11" font-weight="400" fill="#3D3D3A">新旧版本</text>
 </g>
 <g stroke="#87867F" stroke-width="1.5" fill="none" marker-end="url(#ar-o)">
 <path d="M100,68 L114,68"/><path d="M206,68 L220,68"/><path d="M312,68 L326,68"/><path d="M418,68 L432,68"/><path d="M530,68 L544,68"/><path d="M636,68 L650,68"/><path d="M742,68 L756,68"/>
@@ -1753,7 +1757,7 @@ generated/              # 投影输出，禁止手改</code></pre>
 <g font-size="11" fill="#87867F" text-anchor="middle"><text x="161" y="122">agent 自动</text><text x="373" y="122">业务方定优先级</text><text x="482" y="122">业务方批准改动</text><text x="697" y="122">越权 0 次</text></g>
 <text x="10" y="24" font-size="12" class="mono" fill="#3D3D3A">运营链路 · 每一圈都留下更完整的模型和更多的验收问题</text>
 </svg>
-<figcaption id="cap-ops">图 12-A　运营链路。绿色为运营侧，黄色为需求与模型，蓝色为交付；每个节点的做法见 12.1–12.6。</figcaption>
+<figcaption id="cap-ops">图 12-A　运营链路。绿色为运营侧，黄色为需求与模型，蓝色为交付，橙色虚线为回流；每个节点的做法见 12.1–12.6。</figcaption>
 </figure>
 
 <h3 id="ops-service">12.1　服务与运行记录</h3>
@@ -2160,7 +2164,7 @@ generated/              # 投影输出，禁止手改</code></pre>
 <div class="ylab">影响低</div><div class="cell c1" data-cell="l-l"></div><div class="cell c2" data-cell="l-m"></div><div class="cell c3" data-cell="l-h"></div>
 <div></div><div class="xlab">可能性低</div><div class="xlab">中</div><div class="xlab">高</div>
 </div>
-<div class="heat-note"><p><strong>颜色越深越优先处理。</strong>右上角两项（R1 按题建模、R6 在代码里补规则）要从首个切片就开始防范；其次是影响高的 R2、R3、R15，以及可能性高的 R9、R11。</p><p>“长期”类风险与服务对象视图、多租户有关，在这些需求进入切片之前只需在 ADR 中预留，不必提前实现。</p><p id="risk-pick" aria-live="polite"></p></div>
+<div class="heat-note"><p><strong>颜色越深越优先处理。</strong>右上角两项（R1 按题建模、R6 在代码里补规则）要从首个切片就开始防范；其次是影响高的 R2、R3、R15、R16，以及可能性高的 R9、R11。</p><p>“长期”类风险与服务对象视图、多租户有关，在这些需求进入切片之前只需在 ADR 中预留，不必提前实现。</p><p id="risk-pick" aria-live="polite"></p></div>
 </div>
 <div class="table-wrap" role="region" aria-label="风险登记表" tabindex="0"><table class="panel-table" id="risk-table"><thead><tr>
 <th scope="col">编号</th><th scope="col">风险</th><th scope="col">轨道</th><th scope="col">早期信号</th><th scope="col">对策</th>
