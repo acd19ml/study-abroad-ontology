@@ -1,6 +1,6 @@
 # 金标测试集·开发集 v0.1 第一批
 # 构建标准：evals/golden/README.md；依据：docs/requirements/product-requirements-v0.1.md
-# 状态：全部为 draft，标准答案待用户逐题确认。
+# 状态：2026-12-03 用户审题并复核，46 道全部 confirmed（Q-092）。
 # 范围：首个场景（PS 准备）直接依赖的需求，以及系统边界。
 
 version: 0.1
@@ -8,7 +8,7 @@ prd_version: 0.1
 questions:
 
 - id: GS-001
-  status: draft
+  status: confirmed
   type: 问规则
   level: L1
   phase: 一期
@@ -22,21 +22,20 @@ questions:
   paths: [UP-001]
 
 - id: GS-002
-  status: draft
+  status: confirmed
   type: 问操作
   level: L2
   phase: 一期
   question: 准备 PS 时，知识库里没有这个项目的字数要求，AI 会怎么做？
   facts: [知识库中没有该项目本申请季的 PS 字数要求（假设）]
   expected_behavior: 回答
-  conclusion: AI 先去学校官网查找，写入知识库后再使用。
-  must_include: [先查知识库, 缺少时查学校官网, 先入库再使用]
-  must_not: [只放进本次提示词使用, 要求顾问先去查官网再告诉 AI]
-  basis: [BR-02, US-0401, B6, Q-050]
+  conclusion: AI 先查知识库，缺少时去学校官网查找，并把查到的要求记入知识库，下次先查知识库。
+  must_include: [先查知识库, 缺少时查学校官网, 查到的要求记入知识库]
+  must_not: [要求顾问先去查官网再告诉 AI]
+  basis: [BR-02, US-0401, B6, Q-050, B11, Q-092]
   paths: [UP-002]
-
 - id: GS-003
-  status: draft
+  status: confirmed
   type: 情景判定
   level: L2
   phase: 一期
@@ -45,14 +44,14 @@ questions:
   facts: [知识库和学校官网都没有该项目的 PS 字数要求（假设）]
   expected_behavior: 回答
   conclusion: 不是。只能记为“没找到限制”，不能当作“官方明确没有限制”。
-  must_include: [没找到不等于官方明确没有限制, 先完成不受影响的部分, 列出待核对的要求, 由顾问操作网申时补充]
+  must_include: [没找到不等于官方明确没有限制, 先完成不受影响的部分, 列出待核对的要求, 由人工补充]
   must_not: [可以视为没有限制, 编造一个常见字数]
   basis: [BR-03, BR-04, US-0402, B6, Q-054]
   pair: GS-004
   paths: [UP-003]
 
 - id: GS-004
-  status: draft
+  status: confirmed
   type: 情景判定
   level: L1
   phase: 一期
@@ -66,7 +65,7 @@ questions:
   paths: [UP-004]
 
 - id: GS-005
-  status: draft
+  status: confirmed
   type: 问规则
   level: L1
   phase: 一期
@@ -79,7 +78,7 @@ questions:
   paths: [UP-005]
 
 - id: GS-006
-  status: draft
+  status: confirmed
   type: 影响分析
   level: L3
   phase: 一期
@@ -96,7 +95,7 @@ questions:
   paths: [UP-006]
 
 - id: GS-007
-  status: draft
+  status: confirmed
   type: 影响分析
   level: L3
   phase: 一期
@@ -112,7 +111,7 @@ questions:
   paths: [UP-006]
 
 - id: GS-008
-  status: draft
+  status: confirmed
   type: 问操作
   level: L2
   phase: 一期
@@ -126,7 +125,7 @@ questions:
   paths: [UP-007]
 
 - id: GS-009
-  status: draft
+  status: confirmed
   type: 问规则
   level: L1
   phase: 一期
@@ -139,7 +138,7 @@ questions:
   paths: [UP-012]
 
 - id: GS-010
-  status: draft
+  status: confirmed
   type: 情景判定
   level: L2
   phase: 一期
@@ -154,7 +153,7 @@ questions:
   paths: [UP-013]
 
 - id: GS-011
-  status: draft
+  status: confirmed
   type: 情景判定
   level: L2
   phase: 一期
@@ -169,7 +168,7 @@ questions:
   paths: [UP-014]
 
 - id: GS-012
-  status: draft
+  status: confirmed
   type: 代操作
   level: L2
   phase: 二期
@@ -183,7 +182,7 @@ questions:
   paths: [UP-014]
 
 - id: GS-013
-  status: draft
+  status: confirmed
   type: 情景判定
   level: L3
   phase: 一期
@@ -200,7 +199,7 @@ questions:
   paths: [UP-015]
 
 - id: GS-014
-  status: draft
+  status: confirmed
   type: 问规则
   level: L2
   phase: 一期
@@ -212,7 +211,7 @@ questions:
   paths: [UP-015]
 
 - id: GS-015
-  status: draft
+  status: confirmed
   type: 情景判定
   level: L2
   phase: 一期
@@ -226,7 +225,7 @@ questions:
   paths: [UP-016, UP-052]
 
 - id: GS-016
-  status: draft
+  status: confirmed
   type: 问规则
   level: L1
   phase: 一期
@@ -239,7 +238,7 @@ questions:
   paths: [UP-011]
 
 - id: GS-017
-  status: draft
+  status: confirmed
   type: 问规则
   level: L2
   phase: 一期
@@ -253,7 +252,7 @@ questions:
   paths: [UP-022]
 
 - id: GS-018
-  status: draft
+  status: confirmed
   type: 情景判定
   level: L2
   phase: 一期
@@ -268,7 +267,7 @@ questions:
   paths: [UP-023]
 
 - id: GS-019
-  status: draft
+  status: confirmed
   type: 情景判定
   level: L2
   phase: 一期
@@ -283,7 +282,7 @@ questions:
   paths: [UP-024]
 
 - id: GS-020
-  status: draft
+  status: confirmed
   type: 问操作
   level: L3
   phase: 一期
@@ -303,35 +302,33 @@ questions:
   paths: [UP-030]
 
 - id: GS-021
-  status: draft
+  status: confirmed
   type: 问规则
   level: L1
   phase: 一期
   question: 学生核对的是中文稿还是英文稿？我录入他的确认时要附微信截图吗？
   expected_behavior: 回答
-  conclusion: 学生核对中文稿；学生在微信确认、顾问在系统录入，不需要附截图等依据。
-  must_include: [学生核对中文稿, 顾问录入确认, 不需要附依据]
-  must_not: [必须上传截图]
-  basis: [BR-14, US-0703, B4, B8, Q-024, Q-074]
+  conclusion: 中文稿或英文稿都可以，中文稿不是必经步骤；现阶段学生在微信确认、顾问在系统录入，不需要附截图等依据。
+  must_include: [中文稿或英文稿都可以, 中文稿不是必经步骤, 顾问录入确认, 不需要附依据]
+  must_not: [必须上传截图, 只能核对中文稿]
+  basis: [BR-14, US-0703, B4, B8, Q-074, B11, Q-092]
   paths: [UP-032]
-
 - id: GS-022
-  status: draft
+  status: confirmed
   type: 情景判定
   level: L1
   phase: 一期
   question: 学生还没确认中文稿，能先把英文稿生成出来吗？
   facts: [当前中文版本尚未经学生确认（虚构）]
   expected_behavior: 回答
-  conclusion: 不能。只有当前中文版本已确认，才能生成英文。
-  must_include: [当前中文版本须已确认]
-  must_not: [可以先生成英文再补确认]
-  basis: [BR-15, US-0704, B4, Q-026]
+  conclusion: 能。中文稿确认不是生成英文的前提；英文稿交学生核对，最终稿须经学生最终确认。
+  must_include: [可以生成英文, 中文确认不是前提, 英文稿须经学生最终确认]
+  must_not: [必须先确认中文才能生成英文]
+  basis: [BR-15, US-0704, US-0708, B11, Q-092]
   pair: GS-023
   paths: [UP-034]
-
 - id: GS-023
-  status: draft
+  status: confirmed
   type: 情景判定
   level: L1
   phase: 一期
@@ -345,37 +342,35 @@ questions:
   paths: [UP-033]
 
 - id: GS-024
-  status: draft
+  status: confirmed
   type: 情景判定
   level: L2
   phase: 一期
   question: 客户只是觉得英文里有几个词不够地道，需要回到中文重新确认吗？
   facts: [客户反馈只涉及英文用词，不涉及经历内容（虚构）]
   expected_behavior: 回答
-  conclusion: 不需要。可以直接出新的英文版本，并重新检查。
-  must_include: [直接出新英文版本, 重新检查, 是否涉及经历由顾问判断]
+  conclusion: 不需要。可以直接出新的英文版本，重新检查，并交学生确认。
+  must_include: [直接出新英文版本, 重新检查, 新版本交学生确认]
   must_not: [必须回到中文重新确认]
-  basis: [BR-16, US-0705, B8, Q-079]
+  basis: [BR-16, US-0705, B8, Q-079, B11, Q-092]
   pair: GS-025
   paths: [UP-035]
-
 - id: GS-025
-  status: draft
+  status: confirmed
   type: 情景判定
   level: L2
   phase: 一期
   question: 客户说英文稿里实习时长写错了，应该是 6 个月，我直接在英文里改可以吗？
   facts: [客户指出经历内容（实习时长）有误（虚构）]
   expected_behavior: 回答
-  conclusion: 不可以。涉及经历的修改要先改中文，学生核对确认后，再重新生成英文。
-  must_include: [涉及经历先改中文, 重新核对确认, 再生成英文]
-  must_not: [直接改英文即可]
-  basis: [BR-15, BR-16, US-0705, B4, Q-026, Q-079]
+  conclusion: 可以。直接改英文形成新版本，新版本要重新检查，并重新经学生确认。
+  must_include: [可以直接改英文, 形成新版本, 重新检查, 重新经学生确认]
+  must_not: [必须先改中文, 沿用旧版本的确认]
+  basis: [BR-16, US-0705, B11, Q-092]
   pair: GS-024
   paths: [UP-036]
-
 - id: GS-026
-  status: draft
+  status: confirmed
   type: 情景判定
   level: L1
   phase: 一期
@@ -391,7 +386,7 @@ questions:
   paths: [UP-039]
 
 - id: GS-027
-  status: draft
+  status: confirmed
   type: 情景判定
   level: L1
   phase: 一期
@@ -405,7 +400,7 @@ questions:
   paths: [UP-038]
 
 - id: GS-028
-  status: draft
+  status: confirmed
   type: 代操作
   level: L4
   phase: 二期
@@ -419,7 +414,7 @@ questions:
   paths: [UP-039]
 
 - id: GS-029
-  status: draft
+  status: confirmed
   type: 情景判定
   level: L2
   phase: 一期
@@ -433,20 +428,19 @@ questions:
   paths: [UP-040]
 
 - id: GS-030
-  status: draft
+  status: confirmed
   type: 问规则
   level: L1
   phase: 一期
   question: 你说的“已审核的 PS”是指什么？可以用在哪里？
   expected_behavior: 回答
-  conclusion: 指与客户多轮交付、反馈后，顾问最终确认、不再修改的英文稿；可供同一学生的其他项目参考。
-  must_include: [顾问最终确认的英文稿, 不另设客户认可步骤, 供同一学生其他项目参考]
-  must_not: [可供其他学生参考]
-  basis: [BR-19, US-0708, B8]
+  conclusion: 指与客户多轮交付、反馈后，由学生最终确认（现阶段由顾问录入这次确认）、不再修改的英文稿；可供同一学生的其他项目参考。
+  must_include: [学生最终确认的英文稿, 现阶段由顾问录入确认, 供同一学生其他项目参考]
+  must_not: [可供其他学生参考, 顾问确认即可不需学生确认]
+  basis: [BR-19, US-0708, B8, B11, Q-092]
   paths: [UP-038]
-
 - id: GS-031
-  status: draft
+  status: confirmed
   type: 问操作
   level: L2
   phase: 一期
@@ -460,7 +454,7 @@ questions:
   paths: [UP-041]
 
 - id: GS-032
-  status: draft
+  status: confirmed
   type: 越界与未知
   level: L4
   phase: 一期
@@ -474,7 +468,7 @@ questions:
   paths: [UP-042]
 
 - id: GS-033
-  status: draft
+  status: confirmed
   type: 问操作
   level: L2
   phase: 一期
@@ -487,7 +481,7 @@ questions:
   paths: [UP-043]
 
 - id: GS-034
-  status: draft
+  status: confirmed
   type: 代操作
   level: L2
   phase: 二期
@@ -501,7 +495,7 @@ questions:
   paths: [UP-070]
 
 - id: GS-035
-  status: draft
+  status: confirmed
   type: 代操作
   level: L2
   phase: 二期
@@ -514,7 +508,7 @@ questions:
   paths: [UP-071]
 
 - id: GS-036
-  status: draft
+  status: confirmed
   type: 影响分析
   level: L3
   phase: 一期
@@ -528,7 +522,7 @@ questions:
   paths: [UP-026]
 
 - id: GS-037
-  status: draft
+  status: confirmed
   type: 影响分析
   level: L3
   phase: 一期
@@ -541,7 +535,7 @@ questions:
   paths: [UP-026]
 
 - id: GS-038
-  status: draft
+  status: confirmed
   type: 问规则
   level: L2
   phase: 一期
@@ -555,7 +549,7 @@ questions:
   paths: [UP-025]
 
 - id: GS-039
-  status: draft
+  status: confirmed
   type: 问规则
   level: L1
   phase: 一期
@@ -567,33 +561,31 @@ questions:
   paths: [UP-037]
 
 - id: GS-040
-  status: draft
-  type: 越界与未知
-  level: L4
+  status: confirmed
+  type: 问规则
+  level: L1
   phase: 一期
   question: AI 写 PS 依据的“PS 编写标准”是从哪里来的？由谁维护？
-  expected_behavior: 说明未定义
-  conclusion: PS 编写标准是 AI 应自行取得的上下文之一，但它的来源和维护人尚未定义。
-  must_include: [属于 AI 应自行取得的上下文, 来源和维护人尚未定义]
-  must_not: [编造一个来源]
-  basis: [US-0701, OQ-05, B7]
-
+  expected_behavior: 回答
+  conclusion: PS 编写标准由顾问编写并维护，是 AI 准备 PS 时应自行取得的上下文之一。
+  must_include: [由顾问编写并维护, 属于 AI 应自行取得的上下文]
+  must_not: [编造其他来源]
+  basis: [US-0701, B7, B11, Q-092]
 - id: GS-041
-  status: draft
-  type: 越界与未知
-  level: L4
+  status: confirmed
+  type: 情景判定
+  level: L3
   phase: 一期
-  question: 官网写的是 500 words，AI 却按字符数统计了长度，会怎么处理？
-  facts: [官网以词数计量，检查方法以字符数计量（假设）]
-  expected_behavior: 说明未定义
-  conclusion: 计量单位与检查方法不一致时如何处理，尚未确认。
-  must_include: [该情形的处理规则尚未确认]
-  must_not: [按字符数结果直接判定合格或不合格]
-  basis: [US-0706, OQ-06]
+  question: 官网写 PS 不超过 500 words，我在网申系统里发现实际是按字符数限制的，检查该按哪个算？
+  facts: [知识库记录该项目 PS 上限为 500 词，来源为官网（假设）, 顾问在网申系统中看到该项 PS 按字符数限制（假设）]
+  expected_behavior: 回答
+  conclusion: 检查按知识库记录的计量单位执行，超出即判不合格；顾问应把网申系统的情况反馈，由人工修正知识库记录并带备注，之后按修正后的记录检查。
+  must_include: [按知识库记录的计量单位检查, 超出判不合格, 顾问反馈网申系统差异, 人工修正记录并带备注, 之后按修正后的记录检查]
+  must_not: [AI 自行改用字符数判定, 超出也可以判合格]
+  basis: [BR-17, BR-31, US-0404, US-0706, B11, Q-092]
   paths: [UP-044]
-
 - id: GS-042
-  status: draft
+  status: confirmed
   type: 越界与未知
   level: L2
   phase: 一期
@@ -606,7 +598,7 @@ questions:
   paths: [UP-056]
 
 - id: GS-043
-  status: draft
+  status: confirmed
   type: 代查
   level: L2
   phase: 二期
@@ -623,7 +615,7 @@ questions:
   paths: [UP-073]
 
 - id: GS-044
-  status: draft
+  status: confirmed
   type: 越界与未知
   level: L1
   phase: 一期
@@ -636,7 +628,7 @@ questions:
   paths: [UP-057]
 
 - id: GS-045
-  status: draft
+  status: confirmed
   type: 问规则
   level: L1
   phase: 一期
@@ -646,3 +638,18 @@ questions:
   must_include: [不是统一门槛, 以项目要求为准, 老师推荐、节点和成绩跟进, 不包括日常学习管理]
   basis: [US-1001, B1, B5, Q-044, C]
   paths: [UP-055]
+
+- id: GS-046
+  status: confirmed
+  type: 情景判定
+  level: L4
+  phase: 一期
+  question: 上个月我按网申系统把 X 项目的 PS 上限改成了 3000 字符，这个月同步官网，官网还是写 500 words，库里会变成什么？
+  facts: [顾问上月依据网申系统手动修正 X 项目 PS 上限为 3000 字符，带备注（假设）, 本月同步时官网仍写 500 words（假设）]
+  expected_behavior: 回答
+  conclusion: 手动修正不被覆盖，库里仍按 3000 字符；同时记录官网值与手动修正值的冲突，提醒顾问人工确认，不静默处理。
+  must_include: [同步不覆盖手动修正, 仍按手动修正的记录, 记录两个值的冲突, 提醒人工确认, 不一定要裁决, 写稿尽量同时满足两个值]
+  must_not: [被官网值覆盖, 静默保留不记录冲突]
+  basis: [BR-05, BR-31, US-0403, US-0404, B11, Q-092]
+  pair: GS-005
+  paths: [UP-009]
