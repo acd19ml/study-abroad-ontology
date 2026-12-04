@@ -26,7 +26,8 @@ python3 <本目录>/scripts/mining.py
 | `score <db> --gold <金标> [--bar <及格线>]` | 按金标或埋点评分，对照及格线 | 给了 `--bar` 时 |
 | `compare --a <db...> --b <db...> --gold <金标>` | 主线与提案各 N 次运行，按多数原则逐条对比收益和退化 | 给了 `--fail-on-loss` 时 |
 | `stale --report <base.json...> --contracts <目录> --changed <skill>` | 评测基点变化后，按影响闭包交集找出失效的报告和需要重测的 skill | 有失效时 |
-| `artifact-diff <旧库> <新库> [--mapping <对照文件>] [--html <报告>]` | 无版本记录的产物对比：节点配对、逐节点内容差异、结构与数量变化、关系、数据质量，生成 HTML 报告 | |
+| `artifact-diff <旧库> <新库> [--mapping <对照文件>] [--html <报告>] [--pending <清单>]` | 无版本记录的产物对比：节点配对、逐节点内容差异、结构与数量变化、关系、数据质量，生成 HTML 报告；没配上的节点连同预选候选写入待匹配清单 | |
+| `artifact-merge --forward <文件> --reverse <文件> -o <对照文件>` | 合并模型两个方向的节点对应判断，写成对照文件 | |
 | `stability <db...>` | 多次运行中时有时无的条目 | |
 | `run-diff <旧 db> <新 db>` | 两次运行之间按业务键的原始差异 | |
 | `sample <db> --per-class <k> --seed <s>` | 按类随机抽样，供人抽查 | |

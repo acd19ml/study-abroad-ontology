@@ -15,6 +15,7 @@
   compare         主线与提案各 N 次运行，按多数原则逐条对比收益与退化
   stale           评测基点变化后，按影响闭包交集找出失效的报告和需要重测的 skill
   artifact-diff   无版本记录的两个 db 产物对比：节点配对、逐节点内容差异、结构与数量变化、HTML 报告
+  artifact-merge  合并模型两个方向的节点对应判断，写成 artifact-diff 的对照文件
 
 所有子命令输出 JSON 到标准输出；--md 另写一份 Markdown 摘要。
 术语见 mining-vocabulary 技能。
@@ -1325,13 +1326,28 @@ def main(argv=None) -> int:
     sp.add_argument("--ignore", action="append", default=[], metavar="路径", help="不算差异的路径前缀，可重复")
     sp.add_argument("--html", help="写 HTML 报告到此路径")
     sp.add_argument("--summary", help="写进 HTML 报告开头的结论（纯文本或简单 Markdown）")
-    sp.add_argument("--pending", help="把口径变化的类中未配对的节点写到此路径，供模型做关联匹配")
+    sp.add_argument("--pending", help="把没配上的节点及其候选写到此路径，供模型判断对应")
     sp.add_argument("--json", dest="json_out", help="完整结果写到此路径，不输出到标准输出")
     for k, v in artifact_diff.DEFAULTS.items():
         sp.add_argument("--" + k.replace("_", "-"), type=type(v), help=f"默认 {v}")
     common(sp, scoped=False)
 
+    sp = sub.add_parser("artifact-merge", help="合并模型两个方向的节点对应判断，写成对照文件")
+    sp.add_argument("--forward", required=True, help="正向判断（对新库节点）的 JSON 文件，可重复", action="append")
+    sp.add_argument("--reverse", required=True, help="反向判断（对旧库节点）的 JSON 文件，可重复", action="append")
+    sp.add_argument("--existing", help="已有的对照文件，条目原样保留")
+    sp.add_argument("-o", "--out", required=True, help="写出的对照文件")
+
     a = p.parse_args(argv)
+    if a.cmd == "artifact-merge":
+        fw = [x for f in a.forward for x in load_json(f)]
+        rv = [x for f in a.reverse for x in load_json(f)]
+        ex = artifact_diff.load_mapping(a.existing) if a.existing else []
+        out = artifact_diff.merge_matches(fw, rv, ex)
+        Path(a.out).write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
+        c = Counter((m["kind"], m["confidence"]) for m in out[len(ex):])
+        print(f"写出 {len(out)} 条（新增 {len(out) - len(ex)}）：" + "，".join(f"{k} {cf} {n}" for (k, cf), n in sorted(c.items())))
+        return 0
     if a.cmd == "artifact-diff":
         ad = artifact_diff
         d = ad.artifact_diff(a.db_a, a.db_b, a.node_table, a.rel_table,
@@ -1343,7 +1359,8 @@ def main(argv=None) -> int:
         if a.pending:
             Path(a.pending).write_text(json.dumps(ad.pending(d), ensure_ascii=False, indent=2), encoding="utf-8")
         if a.json_out:
-            Path(a.json_out).write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
+            lean = {**d, "matching": {"groups": d.get("matching", {}).get("groups", [])}} if "matching" in d else d
+            Path(a.json_out).write_text(json.dumps(lean, ensure_ascii=False, indent=2), encoding="utf-8")
             if a.md:
                 Path(a.md).write_text(ad.md(d), encoding="utf-8")
         else:

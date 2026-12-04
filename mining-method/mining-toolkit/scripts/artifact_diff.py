@@ -2,8 +2,8 @@
 
 两个已挖掘的 db，挖掘时的元模型和 skill 版本都不可考，只能从产物本身对齐，逐节点比较内容。
 计算顺序：
-  认表 → 节点配对（业务键 → 对照文件 → 规范化 code）→ 识别口径变化的类
-  → 结构表（各类的路径与填充率，识别改名和动态键区）→ 逐节点内容差异 → 关系 → 数量总览 → 质量提示。
+  认表 → 节点配对（业务键 → 对照文件 → 规范化 code）→ 没配上的节点分组、预选候选（交给模型判断）
+  → 标出口径变化的类（只是说明）→ 结构表（各类的路径与填充率，识别改名和动态键区）→ 逐节点内容差异 → 关系 → 数量总览 → 质量提示。
 后一步依赖前一步的配对结果。
 """
 from __future__ import annotations
@@ -21,7 +21,9 @@ DEFAULTS = {
     "min_agreement": 0.9,   # 改名：已配对节点上，旧路径与新路径取值一致的比例下限
     "min_pairs": 5,         # 改名：参与比较的已配对节点数下限
     "min_distinct": 3,      # 改名：旧路径至少有几种不同取值，防止状态、布尔这类值误判
-    "scope_overlap": 0.1,   # 口径变化：配上的节点数 / 两边较少一方的节点数，低于此值视为口径变化
+    "scope_overlap": 0.1,   # 口径变化（只作说明）：配上的节点数 / 两边较少一方的节点数，低于此值标为口径变化
+    "cand_k": 5,            # 每个没配上的节点最多给模型几个候选
+    "cand_common": 0.5,     # 预选候选时，出现在两库超过此比例节点里的词不算
     "dyn_min_keys": 20,     # 动态键区：一个对象位置上至少有多少种不同的键
     "dyn_max_share": 0.2,   # 动态键区：每个键平均出现在多少比例的对象里（越低越像数据而不是字段名）
     "max_entries": 300,     # 每个节点最多保留多少条差异，其余只计数
@@ -32,7 +34,7 @@ SYSTEM_COLUMNS = {"metagraph_id", "metagraph_rel_id", "source_metagraph_id", "ta
                   "created_by", "creation_date", "last_updated_by", "last_update_date", "delete_flag"}
 ID_FIELDS = ("code", "id", "entityCode", "key", "sourceAttrCode", "name")
 STATUS_NAMES = {"changed": "内容有变化", "evidence_only": "只有证据变化", "unchanged": "无变化",
-                "only_a": "只在旧库", "only_b": "只在新库", "related": "口径对应（模型推断）"}
+                "only_a": "只在旧库", "only_b": "只在新库", "related": "关联（模型推断）"}
 HOW_NAMES = {"key": "业务键相同", "mapping": "对照文件", "normalized": "code 规范化后相同"}
 BOUNDARY = [
     "本报告只描述两个库的差异，不判断哪个对：没有版本记录，也没有标准答案可对照。",
@@ -234,14 +236,10 @@ def _neighbors(side: dict) -> dict:
 
 
 def scope_changes(a, b, pr, opts) -> list[dict]:
-    """两边 code 几乎不重合的类：很可能是换了一种东西来挖（口径变化），需要关联匹配。"""
+    """两边 code 几乎不重合的类：很可能是换了一种东西来挖。只作说明，不决定哪些节点交给模型。"""
     ca = Counter(_cls(k) for k in a["nodes"])
     cb = Counter(_cls(k) for k in b["nodes"])
     paired = Counter(_cls(k) for k in pr["pairs"])
-    hit_b = {v["b"] for v in pr["pairs"].values()}
-    rel_a = {m["a"] for m in pr["related"]}
-    rel_b = {m["b"] for m in pr["related"]}
-    nba, nbb = _neighbors(a), _neighbors(b)
     out = []
     for c in sorted(ca.keys() & cb.keys()):
         overlap = paired[c] / min(ca[c], cb[c])
@@ -249,21 +247,178 @@ def scope_changes(a, b, pr, opts) -> list[dict]:
             continue
         ta = Counter(t for k in a["nodes"] if _cls(k) == c for t in _source_types(a["nodes"][k]))
         tb = Counter(t for k in b["nodes"] if _cls(k) == c for t in _source_types(b["nodes"][k]))
-
-        def brief(side, k, nb):
-            n = side["nodes"][k]
-            return {"key": k, "name": _clip(n.get("name"), 200), "description": _clip(n.get("description"), 400),
-                    "neighbors": sorted(nb.get(k, ()))[:15]}
-
         out.append({"class": c, "count_a": ca[c], "count_b": cb[c], "paired": paired[c],
                     "overlap": round(overlap, 4), "source_types_a": dict(ta), "source_types_b": dict(tb),
                     "source_changed": set(ta) != set(tb),
-                    "related_links": sum(1 for m in pr["related"] if _cls(m["a"]) == c),
-                    "unmatched_a": [brief(a, k, nba) for k in sorted(a["nodes"])
-                                    if _cls(k) == c and k not in pr["pairs"] and k not in rel_a],
-                    "unmatched_b": [brief(b, k, nbb) for k in sorted(b["nodes"])
-                                    if _cls(k) == c and k not in hit_b and k not in rel_b]})
+                    "related_links": sum(1 for m in pr["related"] if _cls(m["a"]) == c)})
     return out
+
+
+# ---------- 没配上的节点：分组与候选 ----------
+
+CROSS = "跨类"
+
+
+def residue_groups(a, b, pr) -> list[dict]:
+    """没配上、也不在对照文件里的节点，分组交给模型判断。
+    同一个类两边都有剩余，自成一组；只有一边有剩余的类（包括整类消失或新增的类）合成一个跨类组，
+    这样类改了名也能对上。"""
+    hit_b = {v["b"] for v in pr["pairs"].values()}
+    rel_a = {m["a"] for m in pr["related"]}
+    rel_b = {m["b"] for m in pr["related"]}
+    ra, rb = defaultdict(list), defaultdict(list)
+    for k in sorted(a["nodes"]):
+        if k not in pr["pairs"] and k not in rel_a:
+            ra[_cls(k)].append(k)
+    for k in sorted(b["nodes"]):
+        if k not in hit_b and k not in rel_b:
+            rb[_cls(k)].append(k)
+    groups = [{"group": c, "a": ra[c], "b": rb[c]} for c in sorted(ra.keys() & rb.keys())]
+    xa = [k for c in sorted(ra.keys() - rb.keys()) for k in ra[c]]
+    xb = [k for c in sorted(rb.keys() - ra.keys()) for k in rb[c]]
+    if xa and xb:
+        groups.append({"group": CROSS, "a": xa, "b": xb})
+    return groups
+
+
+def _words(text: str) -> set:
+    """切词：驼峰、下划线、标点处断开；中文取相邻两字。"""
+    text = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", text)
+    text = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", text).lower()
+    out = {w for w in re.findall(r"[a-z]{2,}|[0-9]{2,}", text)}
+    for run in re.findall(r"[一-鿿]+", text):
+        out |= {run} if len(run) == 1 else {run[i:i + 2] for i in range(len(run) - 1)}
+    return out
+
+
+def _texts(key: str, n: dict) -> tuple[str, str]:
+    """(用来切词的文字, 用来查“提到对方 code”的全文)。全文含 metadata 里的标量值，截到 4000 字。"""
+    code = key.split(":", 1)[1]
+    head = " ".join(str(x) for x in (code, n.get("name"), n.get("description")) if not _empty(x))
+    meta = " ".join(_flat_simple(n.get("metadata_content")).values()) if isinstance(n.get("metadata_content"), dict) else ""
+    return head, (head + " " + meta)[:4000].lower()
+
+
+def candidates(a, b, pr, groups, opts) -> dict:
+    """为每个没配上的节点在同组的另一边预选候选，只是缩小范围，对不对由模型判断。
+    依据三样：名称、描述、code 里的共同词（按稀有程度加权）；一方的文字里直接出现了另一方的 code；
+    已配上的共同邻居。"""
+    import math
+    nba, nbb = _neighbors(a), _neighbors(b)
+    a2b = {ka: v["b"] for ka, v in pr["pairs"].items()}
+    out = {}
+    # 词的稀有程度按两个库的全部节点算，组很小时也不失真
+    df, total = Counter(), 0
+    for side in (a, b):
+        for k, n in side["nodes"].items():
+            df.update(_words(_texts(k, n)[0]))
+            total += 1
+    idf = {w: math.log(total / d) for w, d in df.items() if d / total <= opts["cand_common"] and d < total}
+    for g in groups:
+        words, full, codes = {}, {}, {}
+        for side, keys in (("a", g["a"]), ("b", g["b"])):
+            nodes = (a if side == "a" else b)["nodes"]
+            for k in keys:
+                head, blob = _texts(k, nodes[k])
+                words[(side, k)], full[(side, k)] = _words(head), blob
+                c = k.split(":", 1)[1].lower()
+                codes[(side, k)] = c if len(c) >= 4 else None
+        vec = {sk: {w: idf[w] for w in ws if w in idf} for sk, ws in words.items()}
+        norm = {sk: math.sqrt(sum(x * x for x in v.values())) or 1.0 for sk, v in vec.items()}
+        post = defaultdict(list)
+        for k in g["b"]:
+            for w in vec[("b", k)]:
+                post[w].append(k)
+        nb_a = {k: {a2b[x] for x in nba.get(k, ()) if x in a2b} for k in g["a"]}
+        nb_b = {k: set(nbb.get(k, ())) for k in g["b"]}
+        scores = defaultdict(dict)  # (ka, kb) -> 依据
+        for ka in g["a"]:
+            acc = Counter()
+            for w, x in vec[("a", ka)].items():
+                for kb in post[w]:
+                    acc[kb] += x * vec[("b", kb)][w]
+            for kb, dot in acc.items():
+                scores[(ka, kb)]["text"] = dot / norm[("a", ka)] / norm[("b", kb)]
+            for kb in g["b"]:
+                if codes[("b", kb)] and codes[("b", kb)] in full[("a", ka)] or \
+                        codes[("a", ka)] and codes[("a", ka)] in full[("b", kb)]:
+                    scores[(ka, kb)]["mention"] = True
+                shared = nb_a[ka] & nb_b[kb]
+                if shared:
+                    scores[(ka, kb)]["neighbors"] = sorted(shared)[:5]
+
+        def info(ka, kb, ev):
+            sw = sorted(set(vec[("a", ka)]) & set(vec[("b", kb)]), key=lambda w: -idf[w])[:6]
+            sc = ev.get("text", 0) + (1 if ev.get("mention") else 0) + 0.2 * min(len(ev.get("neighbors", [])), 3)
+            return round(sc, 3), {"score": round(sc, 3), "shared_words": sw, "mentions_code": bool(ev.get("mention")),
+                                  "shared_neighbors": ev.get("neighbors", [])}
+
+        by_a, by_b = defaultdict(list), defaultdict(list)
+        for (ka, kb), ev in scores.items():
+            sc, d = info(ka, kb, ev)
+            if sc > 0:
+                by_a[ka].append((sc, kb, d))
+                by_b[kb].append((sc, ka, d))
+        k = opts["cand_k"]
+        for ka in g["a"]:
+            out[("a", ka)] = [{"key": kb, **d} for sc, kb, d in sorted(by_a[ka], key=lambda x: (-x[0], x[1]))[:k]]
+        for kb in g["b"]:
+            out[("b", kb)] = [{"key": ka, **d} for sc, ka, d in sorted(by_b[kb], key=lambda x: (-x[0], x[1]))[:k]]
+    return out
+
+
+def matching(a, b, pr, opts) -> dict:
+    """待模型判断的清单：forward 是新库节点（各自的候选在旧库），reverse 是旧库节点。每条自成一体，可以切片分批。"""
+    groups = residue_groups(a, b, pr)
+    cand = candidates(a, b, pr, groups, opts)
+    nba, nbb = _neighbors(a), _neighbors(b)
+
+    def brief(side, k, nb, n=400):
+        node = side["nodes"][k]
+        return {"key": k, "name": _clip(node.get("name"), 200), "description": _clip(node.get("description"), n),
+                "source_types": sorted(_source_types(node)), "neighbors": sorted(nb.get(k, ()))[:15]}
+
+    fwd, rev, summary = [], [], []
+    for g in groups:
+        for k in g["b"]:
+            fwd.append({"group": g["group"], **brief(b, k, nbb), "candidates": [
+                {**brief(a, c["key"], nba, 200), **{x: y for x, y in c.items() if x != "key"}} for c in cand[("b", k)]]})
+        for k in g["a"]:
+            rev.append({"group": g["group"], **brief(a, k, nba), "candidates": [
+                {**brief(b, c["key"], nbb, 200), **{x: y for x, y in c.items() if x != "key"}} for c in cand[("a", k)]]})
+        summary.append({"group": g["group"], "classes_a": sorted({_cls(k) for k in g["a"]}),
+                        "classes_b": sorted({_cls(k) for k in g["b"]}), "a": len(g["a"]), "b": len(g["b"]),
+                        "a_with_candidates": sum(1 for k in g["a"] if cand[("a", k)]),
+                        "b_with_candidates": sum(1 for k in g["b"] if cand[("b", k)])})
+    return {"groups": summary, "forward": fwd, "reverse": rev}
+
+
+def merge_matches(forward: list, reverse: list, existing: list | None = None) -> list[dict]:
+    """合并模型两个方向的判断，写成对照文件的条目。
+    每条判断 {"a", "b", "kind": "same"|"related", "reason"}。两个方向都选中的标“疑似（两次一致）”，
+    只有一个方向选中的标“疑似（不稳定）”。只有两个方向都判为 same、且两边各自只有这一个 same 时才记 same，
+    其余记 related。已有对照文件里出现过的节点对原样保留，不覆盖。"""
+    existing = list(existing or [])
+    seen = {(m["a"], m["b"]) for m in existing}
+    taken_a = {m["a"] for m in existing if m.get("kind", "same") == "same"}
+    taken_b = {m["b"] for m in existing if m.get("kind", "same") == "same"}
+    got = defaultdict(dict)
+    for direction, items in (("forward", forward), ("reverse", reverse)):
+        for x in items:
+            if not x.get("a") or not x.get("b"):
+                continue
+            got[(x["a"], x["b"])][direction] = {"kind": x.get("kind", "related"), "reason": x.get("reason", "")}
+    same = {p for p, d in got.items() if len(d) == 2 and all(v["kind"] == "same" for v in d.values())}
+    ca, cb = Counter(p[0] for p in same), Counter(p[1] for p in same)
+    out = []
+    for (ka, kb), d in sorted(got.items()):
+        if (ka, kb) in seen:
+            continue
+        one_to_one = (ka, kb) in same and ca[ka] == 1 and cb[kb] == 1 and ka not in taken_a and kb not in taken_b
+        reason = "；".join(f"{'正向' if k == 'forward' else '反向'}：{v['reason']}" for k, v in sorted(d.items()) if v["reason"])
+        out.append({"a": ka, "b": kb, "kind": "same" if one_to_one else "related", "source": "model",
+                    "confidence": "疑似（两次一致）" if len(d) == 2 else "疑似（不稳定）", "reason": reason})
+    return existing + out
 
 
 # ---------- 结构（路径） ----------
@@ -588,6 +743,7 @@ def artifact_diff(db_a: str, db_b: str, node_table=None, rel_table=None, mapping
     r["pairing"] = {"by": dict(Counter(v["how"] for v in pairs.values())), "ambiguous": pr["ambiguous"],
                     "mapping_issues": pr["issues"], "related": len(pr["related"])}
     r["scope_changes"] = scope_changes(a, b, pr, opts)
+    r["matching"] = matching(a, b, pr, opts)
     renames_list = detect_renames(a, b, pairs, opts)
     renames = {x["from"]: x["to"] for x in renames_list}
     r["renames"] = renames_list
@@ -652,10 +808,8 @@ def artifact_diff(db_a: str, db_b: str, node_table=None, rel_table=None, mapping
 
 
 def pending(r: dict) -> dict:
-    """口径变化的类里还没配上的节点，交给模型做关联匹配。"""
-    return {"classes": [{"class": s["class"], "source_types_a": s["source_types_a"],
-                         "source_types_b": s["source_types_b"], "a": s["unmatched_a"], "b": s["unmatched_b"]}
-                        for s in r.get("scope_changes", []) if s["unmatched_a"] and s["unmatched_b"]]}
+    """没配上的节点及其候选，交给模型判断。"""
+    return r.get("matching", {"groups": [], "forward": [], "reverse": []})
 
 
 # ---------- Markdown 摘要（给 agent 读，避免读整份 JSON） ----------
@@ -672,18 +826,25 @@ def md(r: dict) -> str:
         return "\n".join(L + ["", "**无法比较**：" + "；".join(r["blocked"])]) + "\n"
     p = r["pairing"]
     L += ["", "## 配对", "", "、".join(f"{HOW_NAMES[k]} {v}" for k, v in p["by"].items()) +
-          f"；对照文件中的口径对应 {p['related']} 条；规范化后有歧义 {len(p['ambiguous'])} 组；对照文件问题 {len(p['mapping_issues'])} 条。"]
-    L += ["", "## 数量总览", "", "| 类 | 旧 | 新 | 增减 | 配上 | 内容有变化 | 只有证据变化 | 无变化 | 只在旧库 | 只在新库 | 口径对应 |",
+          f"；对照文件中的关联 {p['related']} 条；规范化后有歧义 {len(p['ambiguous'])} 组；对照文件问题 {len(p['mapping_issues'])} 条。"]
+    L += ["", "## 数量总览", "", "| 类 | 旧 | 新 | 增减 | 配上 | 内容有变化 | 只有证据变化 | 无变化 | 只在旧库 | 只在新库 | 关联 旧/新 |",
           "|---|---|---|---|---|---|---|---|---|---|---|"]
     for o in r["overview"]:
         mark = "（口径变化）" if o["scope_changed"] else ""
         L.append(f"| {o['class']}{mark} | {o['count_a']} | {o['count_b']} | {o['delta']:+d} | {o['paired']} | {o['changed']} | "
                  f"{o['evidence_only']} | {o['unchanged']} | {o['only_a']} | {o['only_b']} | {o['related_a']}/{o['related_b']} |")
     if r["scope_changes"]:
-        L += ["", "## 口径变化的类", ""]
+        L += ["", "## 口径变化的类（说明）", ""]
         for s in r["scope_changes"]:
             L.append(f"- {s['class']}：旧 {s['count_a']}、新 {s['count_b']}，配上 {s['paired']}（{_pct(s['overlap'])}）；"
-                     f"证据来源 {s['source_types_a']} → {s['source_types_b']}；未配对 旧 {len(s['unmatched_a'])}、新 {len(s['unmatched_b'])}")
+                     f"证据来源 {s['source_types_a']} → {s['source_types_b']}")
+    mg = r["matching"]["groups"]
+    if mg:
+        L += ["", "## 待模型判断的节点（pending）", "", "| 组 | 旧库的类 | 新库的类 | 旧 | 新 | 旧有候选 | 新有候选 |", "|---|---|---|---|---|---|---|"]
+        for g in mg:
+            L.append(f"| {g['group']} | {'、'.join(g['classes_a'])} | {'、'.join(g['classes_b'])} | {g['a']} | {g['b']} | "
+                     f"{g['a_with_candidates']} | {g['b_with_candidates']} |")
+        L.append(f"\n合计：正向（新库节点）{sum(g['b'] for g in mg)} 条，反向（旧库节点）{sum(g['a'] for g in mg)} 条。")
     if r["renames"]:
         L += ["", "## 改名的路径", ""] + [f"- `{x['from']}` → `{x['to']}`（{x['pairs']} 对，一致率 {_pct(x['agreement'])}）"
                                        for x in r["renames"]]
@@ -812,7 +973,7 @@ function body(n) {
   let h = '';
   if (n.pair && n.pair.reason) h += `<p class="muted">配对依据：${esc(n.pair.source)}，${esc(n.pair.confidence)}。${esc(n.pair.reason)}</p>`;
   if (n.brief) h += '<table><tbody>' + Object.entries(n.brief).map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('') + '</tbody></table>';
-  if (n.links && n.links.length) h += '<h3>口径对应（模型推断，未经确认）</h3><ul class="links">' + n.links.map(l =>
+  if (n.links && n.links.length) h += '<h3>关联（模型推断，未经确认）</h3><ul class="links">' + n.links.map(l =>
     `<li><code>${esc(l.key)}</code> <span class="tag warn">${esc(l.confidence)}</span> <span class="muted">${esc(l.source)}</span><br>${esc(l.reason)}</li>`).join('') + '</ul>';
   const es = n.entries.filter(e => S.ev || !e.evidence);
   if (es.length) {
@@ -882,10 +1043,10 @@ def to_html(r: dict, summary: str | None = None) -> str:
     # 数量总览
     tot = r["totals"]
     H.append('<section class="card"><h2>数量总览</h2><p class="muted">点数字可跳到对应节点。“配上”指两边确认是同一个节点；'
-             '“口径对应”指两边是不同口径下互相关联的节点，由模型推断。</p><table><thead><tr><th>类</th><th class="n">旧库</th>'
+             '“关联”指两边不是同一个节点、但互相对应（例如换了口径），由模型推断。</p><table><thead><tr><th>类</th><th class="n">旧库</th>'
              '<th class="n">新库</th><th class="n">增减</th><th class="n">配上</th><th class="n">内容有变化</th>'
              '<th class="n">只有证据变化</th><th class="n">无变化</th><th class="n">只在旧库</th><th class="n">只在新库</th>'
-             '<th class="n">口径对应 旧/新</th></tr></thead><tbody>')
+             '<th class="n">关联 旧/新</th></tr></thead><tbody>')
     for o in r["overview"]:
         c = o["class"]
         flag = ' <span class="tag warn">口径变化</span>' if o["scope_changed"] else ""
@@ -909,9 +1070,9 @@ def to_html(r: dict, summary: str | None = None) -> str:
     # 口径变化
     if r["scope_changes"]:
         H.append('<section class="card"><h2>口径变化的类</h2><p class="muted">这些类两边的 code 几乎对不上，'
-                 '很可能是换了一种东西来挖，不是同一批节点改了内容。两边节点只能按关联来对应。</p><table><thead><tr>'
+                 '很可能是换了一种东西来挖，不是同一批节点改了内容。</p><table><thead><tr>'
                  '<th>类</th><th class="n">旧库</th><th class="n">新库</th><th class="n">配上</th><th>证据来源 旧 → 新</th>'
-                 '<th class="n">口径对应</th></tr></thead><tbody>')
+                 '<th class="n">关联</th></tr></thead><tbody>')
         for s in r["scope_changes"]:
             H.append(f"<tr><td><b>{_e(s['class'])}</b></td><td class='n'>{s['count_a']}</td><td class='n'>{s['count_b']}</td>"
                      f"<td class='n'>{s['paired']}</td><td>{_e(s['source_types_a'])} → {_e(s['source_types_b'])}</td>"

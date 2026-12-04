@@ -75,7 +75,7 @@ disable-model-invocation: true
 
 手上有两个已挖好的 db，不知道各自用什么版本挖的，想看清两个库差在哪：
 
-**`/compare-artifacts`**：跑 `mm artifact-diff`，生成 HTML 差异报告：各类数量变化、每个节点改了什么、结构和关系的变化。口径换了的类由模型做关联匹配，标为疑似。它只描述，不判对错。两次有版本记录的运行之间，用 `mm run-diff`。
+**`/compare-artifacts`**：跑 `mm artifact-diff`，生成 HTML 差异报告：各类数量变化、每个节点改了什么、结构和关系的变化。没配上的节点由模型从预选的候选里判断对应，标为疑似。它只描述，不判对错。两次有版本记录的运行之间，用 `mm run-diff`。
 
 ## 词汇层
 

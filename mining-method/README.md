@@ -29,7 +29,7 @@
 | `ask-mining` | 手动 | 路由：现在该用哪个技能 |
 | `setup-mining-workspace` | 手动 | 在流水线仓库中写下约定文件，首次使用前运行一次 |
 | `mining-vocabulary` | 模型可调用 | 术语的唯一定义处 |
-| `mining-toolkit` | 模型可调用 | 确定性工具包（`mm` 命令，13 个子命令）和文件格式 |
+| `mining-toolkit` | 模型可调用 | 确定性工具包（`mm` 命令，14 个子命令）和文件格式 |
 | `design-eval` | 手动 | 为一个挖掘 skill 设计评测：按阶段选参照来源，定规则和指标 |
 | `metamodel-impact` | 手动 | 元模型差异 → 影响报告（确定性） |
 | `grill-change` | 手动 | 就语义变化、无人产出等条目追问 |

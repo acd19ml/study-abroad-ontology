@@ -510,7 +510,9 @@ class TestArtifactDiff(Base):
                {"cls": "Page", "code": "p1", "desc": "订单列表页面，展示全部订单"},
                {"cls": "Page", "code": "p2", "ev": {"path": "a.vue", "start_line": 3}},
                {"cls": "MQ", "code": "AConsumer_begin", "desc": "消费开票消息", "ev": code_ev},
-               {"cls": "MQ", "code": "BProcessor_process", "desc": "处理回写", "ev": code_ev}]
+               {"cls": "MQ", "code": "BProcessor_process", "desc": "处理回写", "ev": code_ev},
+               {"cls": "Job", "code": "InvoiceSync", "desc": "invoice sync job"}]
+        old[5]["meta"] = {"topic": "T_TOPIC_1"}
         old += [{"cls": "API", "code": f"s{i}", "meta": {"owner": f"u{i}"}} for i in range(1, 6)]
         new = [{"cls": "API", "code": "svc_get", "meta": {"mainEntities": [
                     {"entityCode": "E3", "readWrite": "R"}, {"entityCode": "E2", "readWrite": "RW"},
@@ -523,11 +525,14 @@ class TestArtifactDiff(Base):
                     "get": {"operationId": f"op{i}"}}}}}} for i in range(1, 6)]
         new += [{"cls": "MQ", "code": f"T_TOPIC_{i}", "name": "无需分析", "desc": f"topic {i}",
                  "meta": {"messageBody": []}, "ev": excel_ev} for i in range(6)]
+        new += [{"cls": "Task", "code": "invoice_sync", "desc": "发票同步 invoice"}]
         a, b = str(self.tmp / "a.db"), str(self.tmp / "b.db")
         if Path(a).exists():
             return a, b
-        make_abec(a, old, [("API:svc_get", "Page:p1", "调用"), ("Page:p1", "Page:p2", "跳转")])
-        make_abec(b, new, [("API:svc_get", "Page:p1", None), ("API:svc_get", "Page:p2", "新连线")], id_base=500)
+        make_abec(a, old, [("API:svc_get", "Page:p1", "调用"), ("Page:p1", "Page:p2", "跳转"),
+                           ("Job:InvoiceSync", "Page:p1", None)])
+        make_abec(b, new, [("API:svc_get", "Page:p1", None), ("API:svc_get", "Page:p2", "新连线"),
+                           ("Task:invoice_sync", "Page:p1", None)], id_base=500)
         return a, b
 
     def run_diff(self, **kw):
@@ -574,19 +579,55 @@ class TestArtifactDiff(Base):
         p1 = self.node(self.run_diff(ignore=["application_code"]), "Page:p1")
         self.assertEqual([e["path"] for e in p1["entries"]], ["description"])
 
-    def test_scope_change_and_related_mapping(self):
-        d = self.run_diff()
-        mq = next(s for s in d["scope_changes"] if s["class"] == "MQ")
+    def test_scope_change_is_only_a_note(self):
+        mq = next(s for s in self.run_diff()["scope_changes"] if s["class"] == "MQ")
         self.assertEqual((mq["source_types_a"], mq["source_types_b"]), ({"code": 2}, {"excel": 6}))
-        pend = mm.artifact_diff.pending(d)["classes"][0]
-        self.assertEqual((len(pend["a"]), len(pend["b"])), (2, 6))
-        mapping = [{"a": "MQ:AConsumer_begin", "b": "MQ:T_TOPIC_1", "kind": "related", "source": "model",
-                    "confidence": "疑似（两次一致）", "reason": "都与开票有关"}]
-        d = self.run_diff(mapping=mapping)
+
+    def test_pending_covers_every_unpaired_node(self):
+        d = self.run_diff()
+        pend = mm.artifact_diff.pending(d)
+        groups = {g["group"]: (g["a"], g["b"]) for g in pend["groups"]}
+        # 同类剩余：API（不是口径变化，也要判断）、MQ；只在一边的类合成跨类组
+        self.assertEqual(groups["API"], (1, 1))
+        self.assertEqual(groups["MQ"], (2, 6))
+        self.assertEqual(groups[mm.artifact_diff.CROSS], (1, 1))
+        self.assertEqual({x["key"] for x in pend["reverse"]},
+                         {"API:DF_old", "MQ:AConsumer_begin", "MQ:BProcessor_process", "Job:InvoiceSync"})
+        self.assertEqual(len(pend["forward"]), 8)
+
+    def test_candidates_use_words_mentions_and_neighbors(self):
+        pend = mm.artifact_diff.pending(self.run_diff())
+        rev = {x["key"]: x for x in pend["reverse"]}
+        top = rev["MQ:AConsumer_begin"]["candidates"][0]
+        self.assertEqual(top["key"], "MQ:T_TOPIC_1")       # 旧消费者的 metadata 里写着这个 topic
+        self.assertTrue(top["mentions_code"])
+        job = rev["Job:InvoiceSync"]["candidates"][0]     # 类改了名：Job → Task
+        self.assertEqual(job["key"], "Task:invoice_sync")
+        self.assertIn("invoice", job["shared_words"])
+        self.assertEqual(job["shared_neighbors"], ["Page:p1"])
+        self.assertLessEqual(len(rev["MQ:BProcessor_process"]["candidates"]), 5)
+
+    def test_merge_and_related_mapping(self):
+        ad = mm.artifact_diff
+        fw = [{"a": "MQ:AConsumer_begin", "b": "MQ:T_TOPIC_1", "kind": "related", "reason": "代码里订阅了它"},
+              {"a": "Job:InvoiceSync", "b": "Task:invoice_sync", "kind": "same", "reason": "同名"},
+              {"a": "API:DF_old", "b": "API:new_only", "kind": "same", "reason": "猜的"}]
+        rv = [{"a": "MQ:AConsumer_begin", "b": "MQ:T_TOPIC_1", "kind": "related", "reason": "订阅"},
+              {"a": "Job:InvoiceSync", "b": "Task:invoice_sync", "kind": "same", "reason": "同名同邻居"}]
+        existing = [{"a": "MQ:BProcessor_process", "b": "MQ:T_TOPIC_2", "kind": "related", "source": "人工",
+                     "confidence": "confirmed", "reason": ""}]
+        m = {(x["a"], x["b"]): x for x in ad.merge_matches(fw, rv, existing)}
+        self.assertEqual(m[("MQ:BProcessor_process", "MQ:T_TOPIC_2")]["confidence"], "confirmed")
+        self.assertEqual((m[("Job:InvoiceSync", "Task:invoice_sync")]["kind"],
+                          m[("Job:InvoiceSync", "Task:invoice_sync")]["confidence"]), ("same", "疑似（两次一致）"))
+        self.assertEqual((m[("API:DF_old", "API:new_only")]["kind"],
+                          m[("API:DF_old", "API:new_only")]["confidence"]), ("related", "疑似（不稳定）"))
+        d = self.run_diff(mapping=list(m.values()))
+        self.assertEqual(self.node(d, "Job:InvoiceSync")["b"], "Task:invoice_sync")   # same 参与逐节点比较
         n = self.node(d, "MQ:AConsumer_begin")
         self.assertEqual((n["status"], n["links"][0]["key"]), ("related", "MQ:T_TOPIC_1"))
         self.assertEqual(self.node(d, "MQ:T_TOPIC_1")["status"], "related")
-        self.assertEqual(len(mm.artifact_diff.pending(d)["classes"][0]["a"]), 1)
+        self.assertNotIn("MQ:AConsumer_begin", {x["key"] for x in mm.artifact_diff.pending(d)["reverse"]})
 
     def test_relations_per_node(self):
         d = self.run_diff()
@@ -626,5 +667,11 @@ class TestArtifactDiff(Base):
         self.assertIn("MQ 口径换了", page)
         self.assertEqual(page.count("</script>"), 2)
         self.assertIn("nodes", json.loads(out["json"].read_text(encoding="utf-8")))
-        self.assertIn("口径变化的类", out["md"].read_text(encoding="utf-8"))
-        self.assertEqual(json.loads(pend.read_text(encoding="utf-8"))["classes"][0]["class"], "MQ")
+        self.assertIn("待模型判断的节点", out["md"].read_text(encoding="utf-8"))
+        self.assertEqual(len(json.loads(pend.read_text(encoding="utf-8"))["reverse"]), 4)
+        self.assertNotIn("forward", json.loads(out["json"].read_text(encoding="utf-8"))["matching"])
+        fw, rv, mp = self.tmp / "fw.json", self.tmp / "rv.json", self.tmp / "mapping.json"
+        fw.write_text(json.dumps([{"a": "Job:InvoiceSync", "b": "Task:invoice_sync", "kind": "same"}]), encoding="utf-8")
+        rv.write_text("[]", encoding="utf-8")
+        self.assertEqual(mm.main(["artifact-merge", "--forward", str(fw), "--reverse", str(rv), "-o", str(mp)]), 0)
+        self.assertEqual(json.loads(mp.read_text(encoding="utf-8"))[0]["confidence"], "疑似（不稳定）")

@@ -133,7 +133,7 @@ JSON 对象或对象数组。`path` 相对代码库根目录；行号从 1 开�
 
 | 字段 | 含义 |
 |---|---|
-| `kind` | `same`：同一个节点，配对后逐字段比较；`related`：口径对应，只并排展示，可以一对多、多对一。默认 `same` |
+| `kind` | `same`：同一个节点，配对后逐字段比较；`related`：不是同一个节点但互相对应（例如换了口径），只并排展示，可以一对多、多对一。默认 `same` |
 | `source` | 对应关系从哪来：`model`、`人工`、`excel`、`消息平台`、`代码搜索` 等 |
 | `confidence` | `confirmed`，或 `疑似（两次一致）`、`疑似（不稳定）` |
 | `reason` | 依据，一句话 |
@@ -142,19 +142,43 @@ JSON 对象或对象数组。`path` 相对代码库根目录；行号从 1 开�
 
 ## 待匹配清单（`artifact-diff --pending`）
 
-口径变化的类中，两边还没配上、也不在对照文件里的节点，供模型做关联匹配：
+所有还没配上、也不在对照文件里的节点，各带预选的候选，供模型判断对应：
 
 ```json
-{"classes": [{"class": "MQ", "source_types_a": {"code": 395}, "source_types_b": {"excel": 124},
-  "a": [{"key": "MQ:AIApprovalReasonConsumer_begin", "name": "…", "description": "…", "neighbors": ["Entity:…"]}],
-  "b": [{"key": "MQ:T_CFS_APPLY_TO_EACCOUNTING", "name": "…", "description": "…", "neighbors": ["Entity:…"]}]}]}
+{"groups": [{"group": "MQ", "classes_a": ["MQ"], "classes_b": ["MQ"], "a": 395, "b": 124,
+             "a_with_candidates": 380, "b_with_candidates": 120},
+            {"group": "跨类", "classes_a": ["Job"], "classes_b": ["Task"], "a": 12, "b": 15, "…": "…"}],
+ "forward": [{"group": "MQ", "key": "MQ:T_CFS_APPLY_TO_EACCOUNTING", "name": "…", "description": "…",
+              "source_types": ["excel"], "neighbors": ["Entity:…"],
+              "candidates": [{"key": "MQ:AIApprovalReasonConsumer_begin", "name": "…", "description": "…",
+                              "source_types": ["code"], "neighbors": ["…"], "score": 1.42,
+                              "shared_words": ["eaccounting", "apply"], "mentions_code": true,
+                              "shared_neighbors": ["Entity:…"]}]}],
+ "reverse": [{"group": "MQ", "key": "MQ:AIApprovalReasonConsumer_begin", "…": "…", "candidates": ["…"]}]}
 ```
+
+- 分组：同一个类两边都有剩余的自成一组；只在一边有剩余的类合成一个“跨类”组（`group` 为 `跨类`），类改了名也能对上。
+- `forward` 是新库节点，候选在旧库；`reverse` 是旧库节点，候选在新库。每条自成一体，可以切片分批。
+- 候选按三样依据打分：名称、描述、code 里的共同词，按词在两个库中的稀有程度加权；一方的文字（含 metadata 里的值）直接写着另一方的 code（`mentions_code`，加 1 分）；已配上的共同邻居（每个加 0.2 分，最多 3 个）。每个节点最多 5 个（`--cand-k`）。
+- `diff.json` 里只保留 `groups`，不含 `forward` 和 `reverse`。
+
+## 模型判断（`artifact-merge` 的输入）
+
+正向、反向各一个或多个文件，每个是 JSON 数组：
+
+```json
+[{"a": "MQ:AIApprovalReasonConsumer_begin", "b": "MQ:T_CFS_APPLY_TO_EACCOUNTING", "kind": "related",
+  "reason": "消费者 metadata 里写着这个 topic"}]
+```
+
+`mm artifact-merge` 把两个方向合并成对照文件：两个方向都选中的标 `疑似（两次一致）`，只有一个方向选中的标 `疑似（不稳定）`；两个方向都判为 `same` 且两边都只有这一个对应时记为 `same`，其余记为 `related`；`--existing` 里的条目原样保留。
 
 ## `artifact-diff` 的阈值
 
 都是参数，默认值见 `mm artifact-diff --help`：
 - 改名：已配对节点上一致率至少 0.9（`--min-agreement`），至少 5 对（`--min-pairs`），旧值至少 3 种（`--min-distinct`，防止状态、布尔这类值误判）。
-- 口径变化：配上的节点不到两边较少一方的 10%（`--scope-overlap`）。
+- 口径变化（只作说明，不决定哪些节点交给模型）：配上的节点不到两边较少一方的 10%（`--scope-overlap`）。
+- 候选：每个节点最多 5 个（`--cand-k`）；出现在两库一半以上节点里的词不参与打分（`--cand-common`）。
 - 动态键区：一个对象位置上至少 20 种键（`--dyn-min-keys`），且每个键平均只出现在不到 20% 的对象里（`--dyn-max-share`）。
 
 改过阈值的，在结论里写明。
