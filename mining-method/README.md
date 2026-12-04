@@ -42,7 +42,7 @@
 | `review-run` | 手动 | 人裁决分歧、抽查产出，接受或打回 |
 | `diagnose-mining` | 模型可调用 | 按阶段把质量问题归入错误类型，定位修改位置 |
 | `mining-retro` | 手动 | 复盘，改进开发环境 |
-| `compare-artifacts` | 手动 | 两个没有版本记录的 db：写旧库 → 新库对照表 |
+| `compare-artifacts` | 手动 | 两个没有版本记录的 db：生成 HTML 差异报告，细化到每个节点 |
 
 `grill-change` 和 `design-eval` 依赖 Matt Pocock 的 `grilling` 和 `domain-modeling`，`mining-retro` 依赖 `writing-for-agents`（上游仓库 `mattpocock/skills`，MIT 许可证）。本包不收录它们；运行 `/setup-mining-workspace` 时会检查，缺少的话说明情况，经你确认后由 agent 从 GitHub 下载安装。
 

@@ -120,15 +120,44 @@ JSON 对象或对象数组。`path` 相对代码库根目录；行号从 1 开�
 
 某个指标无法计算（分母为 0）时视为未达标，说明需要补参照。
 
-## 依赖清单（`artifact-diff --uses`）
+## 对照文件（`artifact-diff --mapping`）
 
-用库的人读哪些东西。三项都可选；字段写列名，metadata 键写成 `metadata_content.<键>`。
+节点对应关系，JSON 数组或 JSONL。`a` 是旧库业务键，`b` 是新库业务键，写成 `<class_code>:<code>`。
 
 ```json
-{"classes": ["BUSINESS_OBJECT"], "fields": ["name", "metadata_content.owner_module"], "tables": ["metagraph_node"]}
+[{"a": "MQ:AIApprovalReasonConsumer_begin", "b": "MQ:T_CFS_APPLY_TO_EACCOUNTING", "kind": "related",
+  "source": "model", "confidence": "疑似（两次一致）", "reason": "两边都写到杂收推送 eaccounting"},
+ {"a": "API:ICommUserService_findUser", "b": "API:API-CommUserServiceFindUser", "kind": "same",
+  "source": "人工", "confidence": "confirmed", "reason": "同一接口换了写法"}]
 ```
 
-`artifact-diff` 的判定阈值都是参数，默认值：一致率 0.9（`--min-agreement`）、至少 5 对已对齐条目（`--min-pairs`）、旧值至少 3 种（`--min-distinct`，防止状态、布尔这类列误判为改名）、类改名要求 80% 的条目流向同一新类（`--class-share`）、填充率下降 0.3 以上提示（`--fill-drop`）。改过阈值的，在差异说明中写明。
+| 字段 | 含义 |
+|---|---|
+| `kind` | `same`：同一个节点，配对后逐字段比较；`related`：口径对应，只并排展示，可以一对多、多对一。默认 `same` |
+| `source` | 对应关系从哪来：`model`、`人工`、`excel`、`消息平台`、`代码搜索` 等 |
+| `confidence` | `confirmed`，或 `疑似（两次一致）`、`疑似（不稳定）` |
+| `reason` | 依据，一句话 |
+
+键不在库里的条目、和已有配对冲突的 `same` 条目不会被使用，列在输出的 `pairing.mapping_issues` 里。
+
+## 待匹配清单（`artifact-diff --pending`）
+
+口径变化的类中，两边还没配上、也不在对照文件里的节点，供模型做关联匹配：
+
+```json
+{"classes": [{"class": "MQ", "source_types_a": {"code": 395}, "source_types_b": {"excel": 124},
+  "a": [{"key": "MQ:AIApprovalReasonConsumer_begin", "name": "…", "description": "…", "neighbors": ["Entity:…"]}],
+  "b": [{"key": "MQ:T_CFS_APPLY_TO_EACCOUNTING", "name": "…", "description": "…", "neighbors": ["Entity:…"]}]}]}
+```
+
+## `artifact-diff` 的阈值
+
+都是参数，默认值见 `mm artifact-diff --help`：
+- 改名：已配对节点上一致率至少 0.9（`--min-agreement`），至少 5 对（`--min-pairs`），旧值至少 3 种（`--min-distinct`，防止状态、布尔这类值误判）。
+- 口径变化：配上的节点不到两边较少一方的 10%（`--scope-overlap`）。
+- 动态键区：一个对象位置上至少 20 种键（`--dyn-min-keys`），且每个键平均只出现在不到 20% 的对象里（`--dyn-max-share`）。
+
+改过阈值的，在结论里写明。
 
 ## 运行 `runs/<运行号>/run.json`
 

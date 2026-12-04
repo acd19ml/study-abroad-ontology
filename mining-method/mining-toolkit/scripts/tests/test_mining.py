@@ -463,121 +463,168 @@ if __name__ == "__main__":
     unittest.main()
 
 
-REL_TYPED = DDL.replace("description TEXT NOT NULL, metadata_content TEXT NOT NULL DEFAULT '{}', delete_flag",
-                        "description TEXT NOT NULL, relation_type TEXT, metadata_content TEXT NOT NULL DEFAULT '{}', delete_flag")
-DDL_OLD = REL_TYPED
-DDL_NEW = REL_TYPED.replace("tags TEXT,", "labels TEXT,")
+
+ABEC_DDL = """
+CREATE TABLE abec_semantic_metagraph_t (
+  metagraph_id INTEGER PRIMARY KEY, code TEXT NOT NULL, name TEXT NOT NULL, name_en TEXT, class_code TEXT NOT NULL,
+  category TEXT NOT NULL, aliases TEXT NOT NULL, tags TEXT, description TEXT, metadata_content TEXT NOT NULL,
+  application_code TEXT NOT NULL, business_object_code TEXT NOT NULL, source_evidence TEXT, status TEXT NOT NULL,
+  delete_flag TEXT NOT NULL, created_by INTEGER NOT NULL, creation_date TEXT NOT NULL, last_updated_by INTEGER NOT NULL,
+  last_update_date TEXT NOT NULL, renter_id INTEGER NOT NULL);
+CREATE TABLE abec_semantic_metagraph_relation_t (
+  metagraph_rel_id INTEGER PRIMARY KEY, source_metagraph_id INTEGER NOT NULL, target_metagraph_id INTEGER NOT NULL,
+  description TEXT, metadata_content TEXT NOT NULL, delete_flag TEXT NOT NULL, created_by INTEGER NOT NULL,
+  creation_date TEXT NOT NULL, last_updated_by INTEGER NOT NULL, last_update_date TEXT NOT NULL, renter_id INTEGER NOT NULL);
+"""
+
+
+def make_abec(path, nodes, rels=(), id_base=1):
+    """nodes: [{cls, code, name?, desc?, meta?, ev?, app?}]；rels: [(源键, 目标键, 描述)]。id 从 id_base 起，模拟两库 id 不同。"""
+    con = sqlite3.connect(path)
+    con.executescript(ABEC_DDL)
+    ids = {}
+    for i, n in enumerate(nodes):
+        mid = id_base + i
+        ids[f"{n['cls']}:{n['code']}"] = mid
+        con.execute("INSERT INTO abec_semantic_metagraph_t VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (mid, n["code"], n.get("name", n["code"]), None, n["cls"], "DEFAULT", "[]", None, n.get("desc"),
+                     json.dumps(n.get("meta", {}), ensure_ascii=False), n.get("app", "CFS"), "BO",
+                     json.dumps(n["ev"], ensure_ascii=False) if n.get("ev") else None, "DRAFT", "N", 0, "d", 0, "d", 1))
+    for j, (s, t, desc) in enumerate(rels, 1):
+        con.execute("INSERT INTO abec_semantic_metagraph_relation_t VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                    (j, ids[s], ids[t], desc, "{}", "N", 0, "d", 0, "d", 1))
+    con.commit()
+    con.close()
 
 
 class TestArtifactDiff(Base):
-    """两个没有版本记录的库：旧库 a，新库 b。"""
+    """两个没有版本记录的库：旧库 a，新库 b。表名与真实库一致，需要自动识别。"""
 
     def build(self):
+        code_ev = {"sourceType": "code", "path": "src/X.java"}
+        excel_ev = {"sourceType": "excel", "file": "资产.xlsx", "sheet": "MQ"}
+        old = [{"cls": "API", "code": "svc_get", "meta": {"mainEntities": [
+                    {"entityCode": "E1", "readWrite": "R"}, {"entityCode": "E2", "readWrite": "W"}]}},
+               {"cls": "API", "code": "CommUserService_findUserByuserId", "desc": "查用户"},
+               {"cls": "API", "code": "DF_old"},
+               {"cls": "Page", "code": "p1", "desc": "订单列表页面，展示全部订单"},
+               {"cls": "Page", "code": "p2", "ev": {"path": "a.vue", "start_line": 3}},
+               {"cls": "MQ", "code": "AConsumer_begin", "desc": "消费开票消息", "ev": code_ev},
+               {"cls": "MQ", "code": "BProcessor_process", "desc": "处理回写", "ev": code_ev}]
+        old += [{"cls": "API", "code": f"s{i}", "meta": {"owner": f"u{i}"}} for i in range(1, 6)]
+        new = [{"cls": "API", "code": "svc_get", "meta": {"mainEntities": [
+                    {"entityCode": "E3", "readWrite": "R"}, {"entityCode": "E2", "readWrite": "RW"},
+                    {"entityCode": "E1", "readWrite": "R"}]}},
+               {"cls": "API", "code": "API-CommUserServiceFindUserByuserId", "desc": "查用户"},
+               {"cls": "API", "code": "new_only"},
+               {"cls": "Page", "code": "p1", "desc": "订单列表页，展示全部订单", "app": "ERP"},
+               {"cls": "Page", "code": "p2", "ev": {"path": "a.vue", "start_line": 40}}]
+        new += [{"cls": "API", "code": f"s{i}", "meta": {"ownerTeam": f"u{i}", "schema": {"paths": {f"/api/s{i}": {
+                    "get": {"operationId": f"op{i}"}}}}}} for i in range(1, 6)]
+        new += [{"cls": "MQ", "code": f"T_TOPIC_{i}", "name": "无需分析", "desc": f"topic {i}",
+                 "meta": {"messageBody": []}, "ev": excel_ev} for i in range(6)]
         a, b = str(self.tmp / "a.db"), str(self.tmp / "b.db")
-        old, new = [], []
-        for i in range(1, 7):
-            old.append({"cls": "BO", "code": f"o{i}", "cols": {"tags": f"t{i}", "description": "订单" if i != 1 else "旧口径"},
-                        "meta": {"owner": f"u{i}", "path": f"dom{i}/p{i}", "legacy": "", "secret": f"s{i}"}})
-            new.append({"cls": "BO", "code": f"o{i}", "cols": {"labels": f"t{i}", "description": "订单"},
-                        "meta": {"owner_team": f"u{i}", "domain": f"dom{i}", "person": f"p{i}"}})
-        old += [{"cls": "BE", "code": "x1"}, {"cls": "BE", "code": "x2"},
-                {"cls": "BO", "code": "line_v1", "name": "订单项", "ev": json.dumps({"path": "src/Line.java", "start_line": 3})},
-                {"cls": "BO", "code": "gone"}, {"cls": "BE", "code": "x2"}]  # 最后一条：旧库重复业务键
-        new += [{"cls": "ENT", "code": "x1"}, {"cls": "ENT", "code": "x2"},
-                {"cls": "BO", "code": "line_v2", "name": "订单项", "ev": json.dumps({"path": "src/Line.java", "start_line": 40})},
-                {"cls": "BO", "code": "fresh"}]
-        make_db(a, old, [("BO:o2", "BO:o3", "has"), ("BO:o3", "BO:o4", "has")], ddl=DDL_OLD)
-        make_db(b, new, [("BO:o2", "BO:o3", "owns"), ("BO:o3", "BO:o4", "owns"), ("BO:o2", 999, "owns")], ddl=DDL_NEW)
+        if Path(a).exists():
+            return a, b
+        make_abec(a, old, [("API:svc_get", "Page:p1", "调用"), ("Page:p1", "Page:p2", "跳转")])
+        make_abec(b, new, [("API:svc_get", "Page:p1", None), ("API:svc_get", "Page:p2", "新连线")], id_base=500)
         return a, b
 
-    def field(self, d, name):
-        return next(r for r in d["fields"]["rows"] if r["field"] == name)
+    def run_diff(self, **kw):
+        a, b = self.build()
+        return mm.artifact_diff.artifact_diff(a, b, dyn_min_keys=3, **kw)
 
-    def test_alignment_and_probe(self):
-        d = mm.artifact_diff(*self.build())
-        p = d["probe"]
-        self.assertEqual(p["aligned_by"], {"key": 6, "code": 2, "content": 1})
-        self.assertEqual(p["path"], ["key", "code", "content"])
-        self.assertFalse(p["low_confidence"])
-        self.assertEqual(d["alignment"]["pairs"]["BO:line_v1"], ["BO:line_v2", "content"])  # 行号不同不影响
+    def node(self, d, key):
+        return next(n for n in d["nodes"] if key in (n["a"], n["b"]))
 
-    def test_class_drift_is_rename(self):
-        d = mm.artifact_diff(*self.build())
-        be = next(c for c in d["classes"]["rows"] if c["class"] == "BE")
-        self.assertEqual((be["status"], be["to"]), ("renamed", "ENT"))
-        self.assertNotIn("ENT", [c["class"] for c in d["classes"]["rows"]])  # 改名目标不重复报“新增”
-        self.assertEqual(be["count_b"], 2)
-        self.assertFalse([f for f in d["findings"] if f["layer"] == "item" and f["subject"] == "BE"])  # 不重复报搬家
-        self.assertNotIn("source_evidence", [v["field"] for v in d["values"]])  # 行号变化不算值变化
+    def test_tables_and_pairing(self):
+        d = self.run_diff()
+        self.assertEqual(d["tables"]["node_table"], ["abec_semantic_metagraph_t"] * 2)
+        self.assertEqual(d["tables"]["rel_table"], ["abec_semantic_metagraph_relation_t"] * 2)
+        n = self.node(d, "API:CommUserService_findUserByuserId")
+        self.assertEqual((n["b"], n["how"]), ("API:API-CommUserServiceFindUserByuserId", "normalized"))
+        self.assertEqual(self.node(d, "API:DF_old")["status"], "only_a")
+        self.assertEqual(self.node(d, "API:new_only")["status"], "only_b")
 
-    def test_field_mapping(self):
-        d = mm.artifact_diff(*self.build())
-        self.assertEqual(self.field(d, "tags")["status"], "renamed")
-        self.assertEqual(self.field(d, "tags")["to"], "labels")
-        self.assertEqual(self.field(d, "metadata_content.owner")["to"], "metadata_content.owner_team")
-        split = self.field(d, "metadata_content.path")
-        self.assertEqual((split["status"], sorted(split["to"])),
-                         ("split", ["metadata_content.domain", "metadata_content.person"]))
-        self.assertEqual(self.field(d, "metadata_content.secret")["status"], "removed")
-        self.assertEqual(self.field(d, "metadata_content.legacy")["status"], "removed-empty")
+    def test_array_elements_matched_by_identity(self):
+        paths = {e["path"]: e for e in self.node(self.run_diff(), "API:svc_get")["entries"]}
+        self.assertEqual(paths["metadata_content.mainEntities[entityCode=E2].readWrite"]["after"], "RW")
+        self.assertEqual(paths["metadata_content.mainEntities[entityCode=E3]"]["op"], "added")
+        self.assertNotIn("metadata_content.mainEntities[entityCode=E1].readWrite", paths)  # 只是换了位置
 
-    def test_levels(self):
-        d = mm.artifact_diff(*self.build())
-        level = {(f["layer"], f["subject"]): f["level"] for f in d["findings"] if f["layer"] != "item"}
-        self.assertEqual(level[("field", "metadata_content.secret")], "breaking")
-        self.assertEqual(level[("field", "metadata_content.legacy")], "info")  # 本来全空，不报警
-        self.assertEqual(level[("field", "tags")], "adapt")
-        self.assertEqual(level[("class", "BE")], "adapt")
-        gone = next(f for f in d["findings"] if f["layer"] == "item" and "找不到对应" in f["detail"])
-        self.assertEqual((gone["subject"], gone["level"]), ("BO", "breaking"))  # BO:gone 没有对应
-        self.assertEqual(level[("relation", "关系类型 has")], "adapt")
+    def test_rename_and_dynamic_region(self):
+        d = self.run_diff()
+        self.assertIn({"from": "metadata_content.owner", "to": "metadata_content.ownerTeam", "agreement": 1.0, "pairs": 5},
+                      d["renames"])
+        s1 = self.node(d, "API:s1")
+        self.assertTrue(any(e["op"] == "renamed" and e["quiet"] for e in s1["entries"]))
+        api = d["structure"]["API"]
+        self.assertIn("metadata_content.schema.paths.<*>", [x["path"] for x in api["dynamic"]])
+        self.assertIn("metadata_content.schema.paths.<*>.get.operationId", [x["path"] for x in api["rows"]])
+        owner = next(x for x in api["rows"] if x["path"] == "metadata_content.owner")
+        self.assertEqual((owner["status"], owner["to"]), ("renamed", "metadata_content.ownerTeam"))
 
-    def test_values_relations_integrity(self):
-        d = mm.artifact_diff(*self.build())
-        desc = next(v for v in d["values"] if v["field"] == "description")
-        self.assertEqual((desc["changed"], desc["samples"][0]["before"]), (1, "旧口径"))
-        self.assertEqual(d["relations"]["type_renamed"], [{"type_a": "has", "type_b": "owns", "share": 1.0}])
-        self.assertEqual(d["integrity"]["a"]["duplicate_keys"], ["BE:x2"])
-        self.assertEqual(d["integrity"]["b"]["dangling_relations"], 1)
-        bo = next(i for i in d["items"] if i["class"] == "BO")
-        self.assertEqual((bo["removed"], bo["suspect"], bo["added"]), (1, 1, 1))
+    def test_content_and_evidence_status(self):
+        d = self.run_diff()
+        p1 = self.node(d, "Page:p1")
+        self.assertEqual(p1["status"], "changed")
+        self.assertEqual({e["path"] for e in p1["entries"]}, {"description", "application_code"})
+        self.assertEqual(self.node(d, "Page:p2")["status"], "evidence_only")
+        self.assertEqual(self.node(d, "API:CommUserService_findUserByuserId")["entries"][0]["path"], "code")
+        p1 = self.node(self.run_diff(ignore=["application_code"]), "Page:p1")
+        self.assertEqual([e["path"] for e in p1["entries"]], ["description"])
 
-    def test_schema_layer(self):
-        d = mm.artifact_diff(*self.build())
-        node = d["schema"]["common"]["metagraph_node"]
-        self.assertEqual([c["column"] for c in node["only_a"]], ["tags"])
-        self.assertEqual([c["column"] for c in node["only_b"]], ["labels"])
+    def test_scope_change_and_related_mapping(self):
+        d = self.run_diff()
+        mq = next(s for s in d["scope_changes"] if s["class"] == "MQ")
+        self.assertEqual((mq["source_types_a"], mq["source_types_b"]), ({"code": 2}, {"excel": 6}))
+        pend = mm.artifact_diff.pending(d)["classes"][0]
+        self.assertEqual((len(pend["a"]), len(pend["b"])), (2, 6))
+        mapping = [{"a": "MQ:AConsumer_begin", "b": "MQ:T_TOPIC_1", "kind": "related", "source": "model",
+                    "confidence": "疑似（两次一致）", "reason": "都与开票有关"}]
+        d = self.run_diff(mapping=mapping)
+        n = self.node(d, "MQ:AConsumer_begin")
+        self.assertEqual((n["status"], n["links"][0]["key"]), ("related", "MQ:T_TOPIC_1"))
+        self.assertEqual(self.node(d, "MQ:T_TOPIC_1")["status"], "related")
+        self.assertEqual(len(mm.artifact_diff.pending(d)["classes"][0]["a"]), 1)
 
-    def test_uses_downgrades_untouched(self):
-        d = mm.artifact_diff(*self.build(), uses={"fields": ["tags"]})
-        level = {(f["layer"], f["subject"]): f["level"] for f in d["findings"]}
-        self.assertEqual(level[("field", "tags")], "adapt")
-        self.assertEqual(level[("field", "metadata_content.secret")], "info")
+    def test_relations_per_node(self):
+        d = self.run_diff()
+        fates = {(r["other"], r["fate"]) for r in self.node(d, "API:svc_get")["rels"]}
+        self.assertEqual(fates, {("Page:p1", "changed"), ("Page:p2", "added")})
+        self.assertIn(("Page:p2", "removed"), {(r["other"], r["fate"]) for r in self.node(d, "Page:p1")["rels"]})
 
-    def test_low_overlap_and_scope(self):
+    def test_overview_and_quality(self):
+        d = self.run_diff()
+        api = next(o for o in d["overview"] if o["class"] == "API")
+        self.assertEqual((api["count_a"], api["count_b"], api["by_key"], api["by_normalized"], api["only_a"], api["only_b"]),
+                         (8, 8, 6, 1, 1, 1))
+        mq = next(o for o in d["overview"] if o["class"] == "MQ")
+        self.assertTrue(mq["scope_changed"])
+        q = d["quality"]["b"]
+        self.assertEqual((q["placeholders"][0]["class"], q["placeholders"][0]["value"]), ("MQ", "无需分析"))
+        self.assertEqual(q["empty_structures"][0]["class"], "MQ")
+
+    def test_blocked_without_node_table(self):
         a, b = str(self.tmp / "a.db"), str(self.tmp / "b.db")
-        make_db(a, [{"cls": "BO", "code": f"a{i}"} for i in range(4)])
-        make_db(b, [{"cls": "BO", "code": f"b{i}"} for i in range(4)])
-        d = mm.artifact_diff(a, b)
-        self.assertTrue(d["probe"]["low_confidence"])
-        self.assertEqual(d["scope"]["a"]["values"]["application_code"], {"APP": 4})
-        self.assertEqual(mm.artifact_diff(a, b, filters_b=[("application_code", "OTHER")])["probe"]["count_b"], 0)
-
-    def test_blocked_when_key_columns_missing(self):
-        a, b = str(self.tmp / "a.db"), str(self.tmp / "b.db")
-        make_db(a, [{"cls": "BO", "code": "x"}])
+        make_abec(a, [{"cls": "API", "code": "x"}])
         con = sqlite3.connect(b)
         con.execute("CREATE TABLE other (id INTEGER)")
         con.close()
-        d = mm.artifact_diff(a, b)
-        self.assertTrue(d["blocked"])
-        self.assertEqual(d["schema"]["tables_only_a"], ["metagraph_node", "metagraph_relation"])
+        self.assertTrue(mm.artifact_diff.artifact_diff(a, b)["blocked"])
 
-    def test_cli(self):
+    def test_cli_writes_html_pending_json(self):
         a, b = self.build()
-        md = self.tmp / "r.md"
-        self.assertEqual(mm.main(["artifact-diff", a, b, "--md", str(md), "--min-pairs", "3"]), 0)
-        text = md.read_text(encoding="utf-8")
-        self.assertIn("## 新库没有对应", text)
-        self.assertIn("改读 labels", text)
-        self.assertIn("本报告只描述两个库的差异", text)
+        out = {k: self.tmp / f"r.{k}" for k in ("html", "json", "md")}
+        pend, summ = self.tmp / "pending.json", self.tmp / "s.md"
+        summ.write_text("- MQ 口径换了", encoding="utf-8")
+        code = mm.main(["artifact-diff", a, b, "--html", str(out["html"]), "--json", str(out["json"]), "--md", str(out["md"]),
+                        "--pending", str(pend), "--summary", str(summ), "--dyn-min-keys", "3"])
+        self.assertEqual(code, 0)
+        page = out["html"].read_text(encoding="utf-8")
+        self.assertIn("数量总览", page)
+        self.assertIn("MQ 口径换了", page)
+        self.assertEqual(page.count("</script>"), 2)
+        self.assertIn("nodes", json.loads(out["json"].read_text(encoding="utf-8")))
+        self.assertIn("口径变化的类", out["md"].read_text(encoding="utf-8"))
+        self.assertEqual(json.loads(pend.read_text(encoding="utf-8"))["classes"][0]["class"], "MQ")
