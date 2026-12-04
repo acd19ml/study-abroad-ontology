@@ -29,7 +29,7 @@
 | `ask-mining` | 手动 | 路由：现在该用哪个技能 |
 | `setup-mining-workspace` | 手动 | 在流水线仓库中写下约定文件，首次使用前运行一次 |
 | `mining-vocabulary` | 模型可调用 | 术语的唯一定义处 |
-| `mining-toolkit` | 模型可调用 | 确定性工具包（`mm` 命令，12 个子命令）和文件格式 |
+| `mining-toolkit` | 模型可调用 | 确定性工具包（`mm` 命令，13 个子命令）和文件格式 |
 | `design-eval` | 手动 | 为一个挖掘 skill 设计评测：按阶段选参照来源，定规则和指标 |
 | `metamodel-impact` | 手动 | 元模型差异 → 影响报告（确定性） |
 | `grill-change` | 手动 | 就语义变化、无人产出等条目追问 |
@@ -42,6 +42,7 @@
 | `review-run` | 手动 | 人裁决分歧、抽查产出，接受或打回 |
 | `diagnose-mining` | 模型可调用 | 按阶段把质量问题归入错误类型，定位修改位置 |
 | `mining-retro` | 手动 | 复盘，改进开发环境 |
+| `compare-artifacts` | 手动 | 两个没有版本记录的 db：写旧库 → 新库对照表 |
 
 `grill-change` 和 `design-eval` 依赖 Matt Pocock 的 `grilling` 和 `domain-modeling`，`mining-retro` 依赖 `writing-for-agents`（上游仓库 `mattpocock/skills`，MIT 许可证）。本包不收录它们；运行 `/setup-mining-workspace` 时会检查，缺少的话说明情况，经你确认后由 agent 从 GitHub 下载安装。
 

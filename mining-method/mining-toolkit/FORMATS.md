@@ -120,6 +120,16 @@ JSON 对象或对象数组。`path` 相对代码库根目录；行号从 1 开�
 
 某个指标无法计算（分母为 0）时视为未达标，说明需要补参照。
 
+## 依赖清单（`artifact-diff --uses`）
+
+用库的人读哪些东西。三项都可选；字段写列名，metadata 键写成 `metadata_content.<键>`。
+
+```json
+{"classes": ["BUSINESS_OBJECT"], "fields": ["name", "metadata_content.owner_module"], "tables": ["metagraph_node"]}
+```
+
+`artifact-diff` 的判定阈值都是参数，默认值：一致率 0.9（`--min-agreement`）、至少 5 对已对齐条目（`--min-pairs`）、旧值至少 3 种（`--min-distinct`，防止状态、布尔这类列误判为改名）、类改名要求 80% 的条目流向同一新类（`--class-share`）、填充率下降 0.3 以上提示（`--fill-drop`）。改过阈值的，在差异说明中写明。
+
 ## 运行 `runs/<运行号>/run.json`
 
 ```json

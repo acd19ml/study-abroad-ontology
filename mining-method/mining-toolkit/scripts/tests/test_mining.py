@@ -25,9 +25,10 @@ CREATE TABLE metagraph_relation (
 """
 
 
-def make_db(path, nodes, rels=(), deleted=()):
+def make_db(path, nodes, rels=(), deleted=(), ddl=None):
+    """ddl 可覆盖表结构，让两个库在表、列层面不同；节点的 cols 覆盖或补充列值；关系可带第三项类型。"""
     con = sqlite3.connect(path)
-    con.executescript(DDL)
+    con.executescript(ddl or DDL)
     ids = {}
     for i, n in enumerate(nodes, 1):
         row = {"name": n.get("name", n["code"]), "category": "C", "application_code": "APP",
@@ -35,13 +36,19 @@ def make_db(path, nodes, rels=(), deleted=()):
                "renter_id": 1, "metadata_content": json.dumps(n.get("meta", {})),
                "source_evidence": n.get("ev"), "delete_flag": "Y" if n["code"] in deleted else "N",
                "class_code": n["cls"], "code": n["code"], "metagraph_id": i}
+        row.update(n.get("cols", {}))
         con.execute(f"INSERT INTO metagraph_node ({','.join(row)}) VALUES ({','.join('?' * len(row))})",
                     list(row.values()))
         ids[f"{n['cls']}:{n['code']}"] = i
-    for j, (s, t) in enumerate(rels, 1):
-        con.execute("INSERT INTO metagraph_relation (metagraph_rel_id, source_metagraph_id, target_metagraph_id,"
-                    " description, creation_date, last_update_date, renter_id) VALUES (?,?,?,?,?,?,?)",
-                    (j, ids[s], ids[t], "r", "d", "d", 1))
+    for j, rel in enumerate(rels, 1):
+        s, t = rel[0], rel[1]
+        sid = ids[s] if isinstance(s, str) else s  # 整数表示直接写入的 id，可用来造悬空关系
+        tid = ids[t] if isinstance(t, str) else t
+        extra = {"relation_type": rel[2]} if len(rel) > 2 else {}
+        row = {"metagraph_rel_id": j, "source_metagraph_id": sid, "target_metagraph_id": tid, "description": "r",
+               "creation_date": "d", "last_update_date": "d", "renter_id": 1, **extra}
+        con.execute(f"INSERT INTO metagraph_relation ({','.join(row)}) VALUES ({','.join('?' * len(row))})",
+                    list(row.values()))
     con.commit()
     con.close()
 
@@ -454,3 +461,123 @@ class TestStale(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+REL_TYPED = DDL.replace("description TEXT NOT NULL, metadata_content TEXT NOT NULL DEFAULT '{}', delete_flag",
+                        "description TEXT NOT NULL, relation_type TEXT, metadata_content TEXT NOT NULL DEFAULT '{}', delete_flag")
+DDL_OLD = REL_TYPED
+DDL_NEW = REL_TYPED.replace("tags TEXT,", "labels TEXT,")
+
+
+class TestArtifactDiff(Base):
+    """两个没有版本记录的库：旧库 a，新库 b。"""
+
+    def build(self):
+        a, b = str(self.tmp / "a.db"), str(self.tmp / "b.db")
+        old, new = [], []
+        for i in range(1, 7):
+            old.append({"cls": "BO", "code": f"o{i}", "cols": {"tags": f"t{i}", "description": "订单" if i != 1 else "旧口径"},
+                        "meta": {"owner": f"u{i}", "path": f"dom{i}/p{i}", "legacy": "", "secret": f"s{i}"}})
+            new.append({"cls": "BO", "code": f"o{i}", "cols": {"labels": f"t{i}", "description": "订单"},
+                        "meta": {"owner_team": f"u{i}", "domain": f"dom{i}", "person": f"p{i}"}})
+        old += [{"cls": "BE", "code": "x1"}, {"cls": "BE", "code": "x2"},
+                {"cls": "BO", "code": "line_v1", "name": "订单项", "ev": json.dumps({"path": "src/Line.java", "start_line": 3})},
+                {"cls": "BO", "code": "gone"}, {"cls": "BE", "code": "x2"}]  # 最后一条：旧库重复业务键
+        new += [{"cls": "ENT", "code": "x1"}, {"cls": "ENT", "code": "x2"},
+                {"cls": "BO", "code": "line_v2", "name": "订单项", "ev": json.dumps({"path": "src/Line.java", "start_line": 40})},
+                {"cls": "BO", "code": "fresh"}]
+        make_db(a, old, [("BO:o2", "BO:o3", "has"), ("BO:o3", "BO:o4", "has")], ddl=DDL_OLD)
+        make_db(b, new, [("BO:o2", "BO:o3", "owns"), ("BO:o3", "BO:o4", "owns"), ("BO:o2", 999, "owns")], ddl=DDL_NEW)
+        return a, b
+
+    def field(self, d, name):
+        return next(r for r in d["fields"]["rows"] if r["field"] == name)
+
+    def test_alignment_and_probe(self):
+        d = mm.artifact_diff(*self.build())
+        p = d["probe"]
+        self.assertEqual(p["aligned_by"], {"key": 6, "code": 2, "content": 1})
+        self.assertEqual(p["path"], ["key", "code", "content"])
+        self.assertFalse(p["low_confidence"])
+        self.assertEqual(d["alignment"]["pairs"]["BO:line_v1"], ["BO:line_v2", "content"])  # 行号不同不影响
+
+    def test_class_drift_is_rename(self):
+        d = mm.artifact_diff(*self.build())
+        be = next(c for c in d["classes"]["rows"] if c["class"] == "BE")
+        self.assertEqual((be["status"], be["to"]), ("renamed", "ENT"))
+        self.assertNotIn("ENT", [c["class"] for c in d["classes"]["rows"]])  # 改名目标不重复报“新增”
+        self.assertEqual(be["count_b"], 2)
+        self.assertFalse([f for f in d["findings"] if f["layer"] == "item" and f["subject"] == "BE"])  # 不重复报搬家
+        self.assertNotIn("source_evidence", [v["field"] for v in d["values"]])  # 行号变化不算值变化
+
+    def test_field_mapping(self):
+        d = mm.artifact_diff(*self.build())
+        self.assertEqual(self.field(d, "tags")["status"], "renamed")
+        self.assertEqual(self.field(d, "tags")["to"], "labels")
+        self.assertEqual(self.field(d, "metadata_content.owner")["to"], "metadata_content.owner_team")
+        split = self.field(d, "metadata_content.path")
+        self.assertEqual((split["status"], sorted(split["to"])),
+                         ("split", ["metadata_content.domain", "metadata_content.person"]))
+        self.assertEqual(self.field(d, "metadata_content.secret")["status"], "removed")
+        self.assertEqual(self.field(d, "metadata_content.legacy")["status"], "removed-empty")
+
+    def test_levels(self):
+        d = mm.artifact_diff(*self.build())
+        level = {(f["layer"], f["subject"]): f["level"] for f in d["findings"] if f["layer"] != "item"}
+        self.assertEqual(level[("field", "metadata_content.secret")], "breaking")
+        self.assertEqual(level[("field", "metadata_content.legacy")], "info")  # 本来全空，不报警
+        self.assertEqual(level[("field", "tags")], "adapt")
+        self.assertEqual(level[("class", "BE")], "adapt")
+        gone = next(f for f in d["findings"] if f["layer"] == "item" and "找不到对应" in f["detail"])
+        self.assertEqual((gone["subject"], gone["level"]), ("BO", "breaking"))  # BO:gone 没有对应
+        self.assertEqual(level[("relation", "关系类型 has")], "adapt")
+
+    def test_values_relations_integrity(self):
+        d = mm.artifact_diff(*self.build())
+        desc = next(v for v in d["values"] if v["field"] == "description")
+        self.assertEqual((desc["changed"], desc["samples"][0]["before"]), (1, "旧口径"))
+        self.assertEqual(d["relations"]["type_renamed"], [{"type_a": "has", "type_b": "owns", "share": 1.0}])
+        self.assertEqual(d["integrity"]["a"]["duplicate_keys"], ["BE:x2"])
+        self.assertEqual(d["integrity"]["b"]["dangling_relations"], 1)
+        bo = next(i for i in d["items"] if i["class"] == "BO")
+        self.assertEqual((bo["removed"], bo["suspect"], bo["added"]), (1, 1, 1))
+
+    def test_schema_layer(self):
+        d = mm.artifact_diff(*self.build())
+        node = d["schema"]["common"]["metagraph_node"]
+        self.assertEqual([c["column"] for c in node["only_a"]], ["tags"])
+        self.assertEqual([c["column"] for c in node["only_b"]], ["labels"])
+
+    def test_uses_downgrades_untouched(self):
+        d = mm.artifact_diff(*self.build(), uses={"fields": ["tags"]})
+        level = {(f["layer"], f["subject"]): f["level"] for f in d["findings"]}
+        self.assertEqual(level[("field", "tags")], "adapt")
+        self.assertEqual(level[("field", "metadata_content.secret")], "info")
+
+    def test_low_overlap_and_scope(self):
+        a, b = str(self.tmp / "a.db"), str(self.tmp / "b.db")
+        make_db(a, [{"cls": "BO", "code": f"a{i}"} for i in range(4)])
+        make_db(b, [{"cls": "BO", "code": f"b{i}"} for i in range(4)])
+        d = mm.artifact_diff(a, b)
+        self.assertTrue(d["probe"]["low_confidence"])
+        self.assertEqual(d["scope"]["a"]["values"]["application_code"], {"APP": 4})
+        self.assertEqual(mm.artifact_diff(a, b, filters_b=[("application_code", "OTHER")])["probe"]["count_b"], 0)
+
+    def test_blocked_when_key_columns_missing(self):
+        a, b = str(self.tmp / "a.db"), str(self.tmp / "b.db")
+        make_db(a, [{"cls": "BO", "code": "x"}])
+        con = sqlite3.connect(b)
+        con.execute("CREATE TABLE other (id INTEGER)")
+        con.close()
+        d = mm.artifact_diff(a, b)
+        self.assertTrue(d["blocked"])
+        self.assertEqual(d["schema"]["tables_only_a"], ["metagraph_node", "metagraph_relation"])
+
+    def test_cli(self):
+        a, b = self.build()
+        md = self.tmp / "r.md"
+        self.assertEqual(mm.main(["artifact-diff", a, b, "--md", str(md), "--min-pairs", "3"]), 0)
+        text = md.read_text(encoding="utf-8")
+        self.assertIn("## 新库没有对应", text)
+        self.assertIn("改读 labels", text)
+        self.assertIn("本报告只描述两个库的差异", text)
