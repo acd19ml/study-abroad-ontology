@@ -15,33 +15,39 @@ mining-method 开发技能从本文件读取路径和命令。术语见 `/mining
 - 拉取：运行 `metamodel-sync`，命令 `<命令>`
 - 当前生效版本：记在 `metamodel/CURRENT`
 
+## 目的与事实
+
+- 目的：`human/`，入口 `human/README.md`，每个 skill 一张目的卡 `human/skills/<skill>.md`，只经用户确认修改
+- 事实：`atlas/`，每个 skill 一张事实卡 `atlas/skills/<skill>.md`；依赖图和执行顺序 `atlas/graph.md`；契约 `atlas/contracts/<skill>/contract.json`
+
 ## 流水线
 
-| skill | 目录 | 上游产物 | 写入 | 契约 | 负责人 |
-|---|---|---|---|---|---|
-| metamodel-sync | <路径> | 元模型平台 | `metamodel/<版本>/` | 无需 | <人> |
-| db-init | <路径> | 元模型快照 | 建库、全部写入的关口 | <路径> | <人> |
-| <挖掘 skill> | <路径> | <上游> | 经 db-init 写入 | <路径> | <人> |
+| skill | 目录 | 负责人 |
+|---|---|---|
+| metamodel-sync | <路径> | <人> |
+| db-init | <路径> | <人> |
+| <挖掘 skill> | <路径> | <人> |
 
-流水线负责人：<人>。跨 skill 的取舍、规则、产出重叠由流水线负责人决定。
+流水线负责人：<人>。跨 skill 的取舍、产出重叠、定位决定由流水线负责人决定。
 
-依赖顺序（上游在前）：metamodel-sync → db-init → <...>
+上下游关系和执行顺序见 `atlas/graph.md`，不在这里重复。
 
 ## 运行
 
 - 单个 skill：`<命令>`，产出 db：`<路径>`
 - 整条流水线：`<命令>`
 - 台账：<写在哪里>，格式见 `/mining-toolkit` 的 `FORMATS.md`
-- 运行目录：`runs/<运行号>/`，内含 `run.json`（元模型版本、各 skill 版本、代码库提交、样本名）、`output.db`、`ledger.jsonl`
+- 运行目录：`runs/<运行号>/`，内含 `run.json`（元模型版本、各 skill 版本、代码库提交、样本名）、`output.db`、`ledger.jsonl`；逐步运行时另有 `steps/<序号>-<skill>.db`
+- 基线：<运行号>，代码库 <路径与提交>，<日期> 由用户接受。各 skill 的已知问题记在目的卡里
 
 ## 评测
 
-- 评测计划：`evals/plans/<skill>.md`，由 `/design-eval` 建立
-- 每次评测的重复次数：<默认 3>
+- 每次运行的重复次数：<默认 3>
+- 中间轮次可用的切片：<目录或模块的子集；最后一轮在基线所用的完整库上跑>
 
-| 样本 | 代码风格 | 代码库与提交 | 参照来源文件 | 埋点 | 共识金标 |
-|---|---|---|---|---|---|
-| <名称> | <风格> | `evals/fixtures/<名称>/` | `evals/sources/<名称>/<来源>.json` | `evals/seeds/<名称>/` | `evals/gold/<名称>/gold.json` |
+| 代码库 | 路径与提交 | 回归集 | 加强手段（可选） |
+|---|---|---|---|
+| <名称> | <路径>@<提交> | `evals/regression/<名称>.json` | `evals/plans/<skill>.md`、`evals/sources/<名称>/`、`evals/seeds/<名称>/` |
 
 ## 提案
 
@@ -51,5 +57,6 @@ mining-method 开发技能从本文件读取路径和命令。术语见 `/mining
 
 ## 变更
 
-- 每次元模型变更一个目录：`changes/<变更号>/`，内含 `impact.json`、`impact.md`、`decisions.md`、`brief.md`、`tickets/`
-- 变更号：`<日期>-<元模型版本>`
+- 每次改动一个目录：`changes/<变更号>/`，由 `/plan-change` 建立，内含 `brief.md`、`tickets/`、`log/`、`reports/`；元模型变更另有 `impact.json`、`impact.md`、`migration.md`
+- 变更号：`<日期>-<短名>`；元模型变更用 `<日期>-<元模型版本>`
+- 回归集：`evals/regression/<代码库>.json`，由 `/review-diff` 写入

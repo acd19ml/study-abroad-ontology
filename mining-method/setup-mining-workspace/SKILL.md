@@ -1,21 +1,27 @@
 ---
 name: setup-mining-workspace
-description: 为语义挖掘流水线仓库配置 mining-method 开发技能：元模型快照位置、流水线依赖、评测布局、运行命令、自主等级。首次使用其他 mining-method 技能前运行一次。
+description: 在已有的语义挖掘流水线仓库上建立 mining-method 工作区：摸清各 skill 的实际产出和依赖、在完整库上跑出基线、和用户写下每个 skill 的目的卡。首次使用其他 mining-method 技能前运行一次。
 disable-model-invocation: true
 ---
 
 # Setup Mining Workspace
 
-在流水线仓库里写下其他 mining-method 技能依赖的约定文件。这是提示驱动的技能：先检查依赖，再探查，然后呈现并确认，最后写入。术语见 `/mining-vocabulary`。
+流水线是存量的：skill 已经存在，散落着，编排可能过时，库里看不出哪个节点由哪个 skill 写入。本技能把它整理成三样东西：
+
+- **事实**（`atlas/`）：每个 skill 实际读什么、写什么，依赖图和执行顺序。由你查清，不问用户。
+- **基线**：按依赖图在用户给的完整库上跑出的一次运行，用户接受它作为以后对比的起点。
+- **目的**（`human/`）：每个 skill 为什么存在、什么算好。由用户说出，你只起草和对照。
+
+以后判断一次改动是变好还是变坏，就是拿它相对基线的差异去对照目的卡。术语见 `/mining-vocabulary`；`mm` 由 `/mining-toolkit` 提供，先加载它并运行自检。
+
+**事实问代码，目的问用户。** 读文件、跑命令能得到的，自己去得到；只有“为什么存在、什么算好、怎么取舍”交给用户。
 
 ## 0. 依赖技能
 
-几个 mining-method 技能会调用 Matt Pocock 的技能：
+`mining-retro` 会调用 Matt Pocock 的技能：
 
 | 依赖 | 被谁调用 | 上游参考位置 |
 |---|---|---|
-| `grilling` | `grill-change`、`design-eval` | `skills/productivity/grilling` |
-| `domain-modeling` | `grill-change`、`design-eval` | `skills/engineering/domain-modeling` |
 | `writing-for-agents` | `mining-retro` | `skills/productivity/writing-for-agents` |
 
 上游仓库：`https://github.com/mattpocock/skills`（MIT 许可证）。
@@ -34,51 +40,93 @@ disable-model-invocation: true
 
 新安装的技能，通常要等下一个会话才会出现在可用技能列表中。安装完成后提醒用户这一点。
 
-## 1. 探查
 
-读仓库现状，不做假设：
+## 1. 盘点
 
-- `AGENTS.md` / `CLAUDE.md`：是否已有 `## Mining method` 段落。
-- `docs/agents/`：本技能以前的产物是否已存在。存在则本次是更新，逐项对比后只改有变化的部分。
-- 流水线 skill 的位置：找出 `metamodel-sync`、`db init` 和各挖掘 skill 的目录，以及每个目录下是否有 `contract.json`。
-- 元模型快照：`metamodel-sync` 的产物写在哪里，格式是什么。打开最新一份确认它的形状。
-- 运行方式：流水线怎么执行（编排脚本、`claude -p`、Makefile 等），单个 skill 能否单独运行，产出的 db 写到哪里。
-- 已有的金标、测试样本、评分脚本。
-- 工具包：加载 `/mining-toolkit`，按其说明运行自检，确认 `mm` 可用。
+找出：流水线 skill 的全部目录（`metamodel-sync`、`db init` 和各挖掘 skill），编排脚本，元模型快照，已有的 db，已有的 `contract.json`、金标和评测文件，`AGENTS.md` / `CLAUDE.md` 中是否已有 `## Mining method` 段落，`human/`、`atlas/` 是否已存在（存在则本次是更新，只改有变化的部分）。
 
-## 2. 呈现并逐节确认
+完成标准：一张清单，每个 skill 一行：目录、入口文件、旧编排里的位置（没有就写“未编排”）。
 
-汇总已有和缺失，然后按节提问，一节一个回答。每节先给建议，用户一个字就能接受；探查已经确定的节直接跳过。
+## 2. 事实卡
 
-**A. 元模型快照。** 快照目录和版本命名规则。`mm metamodel-diff` 读 `schema.json`（表结构，形如 `db init` 消费的结构）和可选的 `classes.json`（类与属性定义）。快照格式不同时，问用户：写一个转换脚本放进仓库，还是改 `/mining-toolkit` 的读取逻辑。
+每个 skill 交给一个子 agent，只读这一个 skill 的目录和它直接调用的脚本，按 [事实卡模板](templates/fact-card.md) 返回一张卡，写入 `atlas/skills/<skill>.md`。主会话只读事实卡，不读 skill 原文；某处需要细节时，再派子 agent 去查那一处。
 
-**B. 流水线依赖。** 列出每个 skill 的上游产物和下游消费者，画成依赖图，请用户确认。`db init` 是所有写入的唯一入口，放在图的根部。
+事实卡这时只有“静态”一栏：从指令、脚本、旧契约读出的读写对象。每条注明出处（文件和行）。旧编排、旧契约、SKILL.md 中的描述都只作为声明记下，可能已经过时。
 
-**C. 契约。** 对每个缺少 `contract.json` 的 skill，按 [contract.json 模板](templates/contract.json) 起草，请用户逐个确认。契约缺失的 skill 会被影响分析当作“影响未知”。
+完成标准：每个 skill 都有事实卡；每张卡的“读”“写”两栏都有内容，或写明查不到的原因。
 
-**D. 评测布局。** 建议默认使用 [mining.md 模板](templates/mining.md) 中“评测”一节的布局：评测计划、样本、参照来源文件、埋点、共识金标各有固定位置。样本按代码风格选，每种风格一个，先选最常见的那种。各 skill 的评测计划之后由 `/design-eval` 逐个建立，这里只建目录。
+## 3. 推断依赖图
 
-**E. 运行命令。** 记下如何对一个样本运行单个 skill 和整条流水线、产出 db 的路径、台账写在哪里。没有台账时，“未看见”“流转丢失”“误拒”无法区分，提醒用户这一点。
+只用事实卡推断，不采用旧编排的顺序：
 
-**F. 协作。** 流水线是否由多人开发？是的话，为每个 skill 指定负责人，并指定流水线负责人；确认提案的提交方式（建议一个提案一个分支，通过合并请求提交，按队列合并）。只有一个人开发时，所有负责人都填同一个人，以后再分。
+- A 写某个类、B 读这个类，或 B 读 A 产出的文件 → A 在 B 之前。
+- 两个 skill 写同一个类 → 记为重叠。
+- 写出的类既没有 skill 读、也不在当前元模型里 → 记为孤立。
+- 出现环，或顺序无法确定 → 记为待定，第 4 步用运行解决。
 
-**G. 自主等级。** 展示 [autonomy.md 模板](templates/autonomy.md) 的默认映射，问用户要调整哪些行。审阅人只有一个时，建议把机械类改动放宽到 L0、把差异报告做精简。
+按 [依赖图模板](templates/graph.md) 写入 `atlas/graph.md`：图、拓扑分层的执行顺序、重叠、孤立、待定，以及与旧编排的差异。
 
-## 3. 确认草稿
+## 4. 在完整库上逐步运行
 
-把要写入的内容整体给用户看，允许修改：
+向用户要完整库的路径，并说明这次运行的规模（skill 数、预计耗时和花费）。用户同意后：
 
-- `AGENTS.md`（或 `CLAUDE.md`）中的 `## Mining method` 段落，按 [agents-block.md](templates/agents-block.md)
-- `docs/agents/mining.md`，按 [mining.md](templates/mining.md)
-- `docs/agents/autonomy.md`，按 [autonomy.md](templates/autonomy.md)
-- 多人开发时：仓库根目录的 `CONTRIBUTING.md`，按 [CONTRIBUTING.md](templates/CONTRIBUTING.md)；已有 `CONTRIBUTING.md` 时，把模板内容合并成其中的一节
-- 新起草的 `contract.json`
+1. 记录运行三元组：元模型版本、各 skill 的提交、代码库提交，写入 `runs/<运行号>/run.json`。
+2. 按第 3 步的执行顺序，一次只运行一个 skill。`db init` 之后、每个 skill 之后，把 db 复制一份快照：`runs/<运行号>/steps/<序号>-<skill>.db`。
+3. 相邻两份快照用 `mm artifact-diff <前一份> <后一份> --md <…>.md --json <…>.json` 比较，只读 `--md` 摘要。新增的节点和关系就是这个 skill 的写入；内容被改的节点说明它改写了上游的产出，删除的节点说明它删了别人的东西。后两种是隐式耦合，在事实卡中显著标出。
+4. 某一步失败或产出为空：查原因。缺少上游时，说明依赖图漏了一条边：修图，从这一步续跑，前面的快照保留。原因不在依赖上的，记入事实卡，继续下一个 skill。
 
-## 4. 写入
+运行完成后：
 
-- 选文件：`CLAUDE.md` 存在就改它，否则改 `AGENTS.md`，都不存在就问用户。已有 `## Mining method` 段落时原地更新，不追加重复段落，不动周围内容。
-- 创建 `changes/`、`runs/`、`evals/`、`proposals/` 目录（各放一个 `.gitkeep`）。`runs/` 下的 db 体积大，问用户是否加入 `.gitignore`。
+- 把实测的写入回填到每张事实卡的“实测”一栏（每类的节点数、字段和 metadata 键的填充率、关系类型）。静态与实测不一致的地方，以实测为准，并在卡上标出。
+- 由实测写入生成契约，写入 `atlas/contracts/<skill>/contract.json`，格式见 `/mining-toolkit` 的 `FORMATS.md`，`consumes` 取自修正后的依赖图。
+- 更新 `atlas/graph.md`：标明哪些边经运行验证、哪些是修补的。
 
-## 5. 完成
+完成标准：每个 skill 都跑过一次，或写明跑不起来的原因；每张事实卡都有实测一栏；执行顺序完整跑通一遍。最后一份快照就是**基线候选**。
 
-逐项核对：三个依赖技能都已安装，或用户已明确拒绝安装；`mining.md` 中每个路径都存在；每个流水线 skill 都有契约，或已被用户明确记为“暂无契约”；`mining.py --help` 能运行。告诉用户哪些技能会读这些文件，以后直接改 `docs/agents/*.md` 即可，只有更换布局时才需要重跑本技能。
+## 5. 目的卡
+
+一个 skill 一张，按 [目的卡模板](templates/purpose-card.md) 写入 `human/skills/<skill>.md`。顺序：从依赖图的上游往下游。
+
+对每个 skill：
+
+1. 给用户看事实卡的一句话摘要，以及从它的实测写入中随机抽的 3～5 条产出，用业务语言描述，帮用户回忆它是做什么的。
+2. 问模板里的问题：它为什么存在、一条好的产出什么样、什么明显是错的、取舍时偏向多还是偏向准、什么不归它管。一次问一节，每节先给你的猜测，用户改或接受。
+3. 用户说不清的，写进卡里的“我判断不了”，附默认做法，不追问到底。
+4. 对照用户说的目的和实测：产出里违背目的的、目的提到但没产出的，列给用户确认，确认的写进“已知问题”。
+5. 请用户接受基线：以第 4 步的运行作为这个 skill 的起点，连同已知问题一起。
+
+目的由用户说出；事实卡和抽样只用来唤起回忆和做对照。你起草的句子在用户确认前标“待确认”。
+
+完成标准：每个 skill 都有目的卡，卡里每节都由用户确认，或标为“我判断不了”并有默认做法；基线已被接受，或写明用户不接受的理由。
+
+## 6. 定位候选
+
+对照依赖图和目的卡，找出合并、拆分、弃用的候选：
+
+| 动作 | 事实上的信号 | 目的上的信号 |
+|---|---|---|
+| 合并 | 两个 skill 写同一类，产出大量重合（用 `mm artifact-diff` 配对两者的写入，给出共有和各自独有的数量与样例）；A 的产出只有 B 在读 | 两张卡的“为什么存在”说的是同一件事 |
+| 拆分 | 一个 skill 写几类互不相关的对象，发现方式也不同 | 一张卡里有两个不相干的目的 |
+| 弃用 | 运行中产出为空；写出的类不在当前元模型里；产出被另一个 skill 完全覆盖 | 用户说不出它为什么存在，或它的目的不在 `human/README.md` 的当前目标里 |
+
+流水线内部没人读某个 skill 的产出，不代表它没用：最终产物交给消费方，挖掘这边看不到消费。有没有用，以 `human/README.md` 中用户写的目标为准。
+
+每个候选按 [待答问题模板](templates/inbox.md) 写入 `human/inbox.md`，不在本次讨论。用户以后按当前重点挑着处理，结论写进 `human/decisions.md`，执行时作为一次改动，走基线对比。
+
+## 7. 写约定文件
+
+整体给用户看，允许修改，然后写入：
+
+- `human/README.md`，按 [模板](templates/human-readme.md)：目标和当前重点由用户说，对象流动的简图从依赖图生成。
+- `human/decisions.md`：一个空的决定日志，标题加一行说明“用户的定位决定和理由，按日期追加”。
+- `AGENTS.md`（或 `CLAUDE.md`）中的 `## Mining method` 段落，按 [agents-block.md](templates/agents-block.md)。`CLAUDE.md` 存在就改它，否则改 `AGENTS.md`，都不存在就问用户；已有该段落时原地更新。
+- `docs/agents/mining.md`，按 [mining.md](templates/mining.md)：路径和命令取自第 1～4 步，问用户的只有负责人。
+- `docs/agents/autonomy.md`，按 [autonomy.md](templates/autonomy.md)，问用户要调整哪些行。
+- 多人开发时，仓库根目录的 `CONTRIBUTING.md`，按 [CONTRIBUTING.md](templates/CONTRIBUTING.md)；已有时合并成其中一节。
+- `runs/` 下的 db 体积大，问用户是否加入 `.gitignore`。
+
+## 8. 完成
+
+逐项核对：依赖技能已安装或用户已拒绝；每个 skill 有事实卡、契约和目的卡；`atlas/graph.md` 的执行顺序完整跑通过；基线已接受；`mining.md` 中每个路径都存在。
+
+向用户汇报：基线运行号、重叠和孤立的数量、`human/inbox.md` 里的候选数。告诉用户以后从 `human/README.md` 读起，目的卡只经用户确认才修改。
