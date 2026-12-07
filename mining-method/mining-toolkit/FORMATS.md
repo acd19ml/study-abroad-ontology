@@ -26,7 +26,7 @@
 
 元模型平台的实际格式不同时，写一个转换脚本把它转成以上形状，不改工具包。
 
-## 契约 `contract.json`
+## 契约 `atlas/contracts/<skill>/contract.json`
 
 见 `setup-mining-workspace/templates/contract.json`。字段：
 
@@ -41,7 +41,7 @@
 | `produces.metadata_keys` | 按类列出写入 `metadata_content` 的键 |
 | `produces.relations` | 产出的关系，`{"from": 类, "to": 类}` |
 
-契约只描述 skill 产出什么。怎么评测写在评测计划 `evals/plans/<skill>.md` 中。
+契约只描述 skill 读什么、产出什么，由 `/setup-mining-workspace` 从实测写入生成。`contract-diff` 和 `stale` 在给定目录下按文件名 `contract.json` 查找，所以每个契约放在以 skill 命名的子目录里。
 
 ## 证据 `source_evidence`
 
@@ -63,9 +63,9 @@ JSON 对象或对象数组。`path` 相对代码库根目录；行号从 1 开�
 
 `stored` 必须带 `key`（即业务键），`ledger --db` 用它与 db 对账。
 
-## 参照来源文件 `evals/sources/<样本>/<来源>.json`
+## 加强手段的条目文件 `evals/sources/<代码库>/<手段名>.json`
 
-每个参照来源（外部事实的导出、独立的发现方法）各输出一份业务键列表，供 `crosscheck` 使用。也可以写成 `"CLASS:code"` 字符串的列表。
+可选。每个加强手段（外部清单、独立的发现方法）各输出一份业务键列表，供 `crosscheck` 使用，由 `/design-eval` 接入。也可以写成 `"CLASS:code"` 字符串的列表。
 
 ```json
 [{"class_code": "BUSINESS_OBJECT", "code": "order"}]
@@ -73,41 +73,39 @@ JSON 对象或对象数组。`path` 相对代码库根目录；行号从 1 开�
 
 `score --candidates` 也接受这个格式，用来计算某一个来源的覆盖率。
 
-## 埋点 `evals/seeds/<样本>/`
+## 埋点 `evals/seeds/<代码库>/`
 
-样本副本中植入的已知对象。为了让 `score` 直接计算埋点召回率，期望结果写成只含正例的金标格式：`seeds.json`。每条注明它代表哪种写法：
+可选。代码库副本中植入的已知对象。为了让 `score` 直接计算埋点召回率，期望结果写成只含正例的金标格式：`seeds.json`。每条注明它代表哪种写法：
 
 ```json
 {"nodes": {"positive": [{"class_code": "BUSINESS_OBJECT", "code": "seed_wrapped_send", "pattern": "经封装工具类调用"}]}}
 ```
 
-## 金标 `gold.json`
+## 回归集 `evals/regression/<代码库>.json`（金标格式）
 
-金标是共识金标：多个独立来源的共识，加上人的裁决。正例必须产出，反例不得产出。`fields` 列出要核对的字段，`metadata_content` 的键写成 `metadata_content.<键>`。
+回归集是判过的差异条目累积而成的，由 `/review-diff` 写入，格式就是工具包的金标格式：凡是参数名为 `--gold` 的地方都传它。正例必须产出，反例不得产出。`fields` 列出要核对的字段，`metadata_content` 的键写成 `metadata_content.<键>`。
 
-每条注明来源和依据。`score` 会忽略这两个字段，它们供人和 `/grill-change` 使用：
+每条注明来源和依据。`score` 会忽略这两个字段，它们供人和 `/review-diff` 使用：
 
 | 字段 | 取值 |
 |---|---|
-| `source` | `consensus`（独立来源一致）、`adjudicated`（人裁决分歧）、`external`（外部事实）、`rule-example`（规则示例）、`spot-check`（抽查） |
-| `basis` | 依据的规则条目和元模型版本，例如 `"R3@v12"`。元模型口径变化后，按这个字段找出可能失效的条目 |
+| `source` | `human`（用户判定）、`purpose`（agent 依据目的卡判定、经用户接受审阅结果）、`spot-check`（抽查）；加强手段接入后还可能有 `external`、`seed` |
+| `basis` | 依据的目的卡条目和提交，例如 `"mq-channel#明显是错的@a1b2c3d"`。目的卡或元模型口径变化后，按这个字段找出可能失效的条目 |
 
 ```json
 {"nodes": {
-   "positive": [{"class_code": "BUSINESS_OBJECT", "code": "order", "source": "consensus", "basis": "R1@v12",
+   "positive": [{"class_code": "BUSINESS_OBJECT", "code": "order", "source": "human", "basis": "business-object#一条好的产出@a1b2c3d",
                  "fields": {"name": "订单", "metadata_content.owner_module": "trade"}}],
-   "negative": [{"class_code": "BUSINESS_OBJECT", "code": "string_utils", "source": "rule-example", "basis": "R3@v12",
+   "negative": [{"class_code": "BUSINESS_OBJECT", "code": "string_utils", "source": "purpose", "basis": "business-object#明显是错的@a1b2c3d",
                  "reason": "工具类，不是业务对象"}]},
  "relations": {
    "positive": [{"source": ["BUSINESS_OBJECT", "order"], "target": ["BUSINESS_ENTITY", "order_line"]}],
    "negative": []}}
 ```
 
-`gold-proposals.json` 格式相同，每条可以加 `"confirmed": true`。
+## 及格线（可选）
 
-## 及格线 `bars/<skill>.json`
-
-按评测手段分节。`score` 一节可以直接传给 `score --bar`，其余各节由 `/evolve-skill` 逐项对照。
+主循环不使用及格线，改动的好坏由差异审阅决定。需要一个数字门槛时（例如在 CI 中），`score --bar` 仍然接受下面的格式，其中 `score` 一节可以直接传入。
 
 ```json
 {"score": {"recall": 0.9, "precision_judged": 0.95, "field_accuracy": 0.9,
@@ -118,7 +116,7 @@ JSON 对象或对象数组。`path` 相对代码库根目录；行号从 1 开�
  "stability": 0.9}
 ```
 
-某个指标无法计算（分母为 0）时视为未达标，说明需要补参照。
+某个指标无法计算（分母为 0）时视为未达标。
 
 ## 对照文件（`artifact-diff --mapping`）
 
@@ -187,12 +185,12 @@ JSON 对象或对象数组。`path` 相对代码库根目录；行号从 1 开�
 
 ```json
 {"metamodel_version": "v12", "skills": {"db-init": "<提交>", "mine-business-objects": "<提交>"},
- "repo_commit": "<提交>", "fixture": "<样本名>", "attempt": 1}
+ "repo_commit": "<提交>", "fixture": "<代码库名>", "attempt": 1}
 ```
 
-## 评测计划 `evals/plans/<skill>.md`
+## 加强手段记录 `evals/plans/<skill>.md`
 
-由 `/design-eval` 写入，模板见该技能。
+可选，由 `/design-eval` 写入，模板见该技能。
 
 ## 提案包 `proposal.md`
 
@@ -204,16 +202,16 @@ JSON 对象或对象数组。`path` 相对代码库根目录；行号从 1 开�
 - 提交人：<名字>
 - 基于主线提交：<提交号>
 - 改动的 skill：<列表>
-- 类型：skill 改动 / 参照或规则改动（两者不能混在一个提案里）
+- 类型：skill 改动 / 判断依据改动（目的卡、回归集、加强手段；两者不能混在一个提案里）
 
 ## 改动与假设
-| 编号 | 改动 | 文件 | 假设：会让哪些条目从什么错误变为正确 | 能否单独生效 |
+| 编号 | 改动 | 文件 | 假设：会让哪个已知问题消失、哪类差异出现或消失；对照目的卡的哪一条 | 能否单独生效 |
 
 ## 契约变化
 `mm contract-diff` 的摘要
 
 ## 自测
-样本、运行次数、`compare` 摘要（只作参考，系统会重跑）
+代码库切片、运行次数、`compare` 摘要、差异模式各一句话（只作参考，系统会重跑）
 ```
 
 ## 评测基点 `base.json`
@@ -224,7 +222,7 @@ JSON 对象或对象数组。`path` 相对代码库根目录；行号从 1 开�
 {"metamodel_version": "v12",
  "mainline_commit": "<报告评测时主线的提交>",
  "branch_commit": "<被评测分支的提交>",
- "fixtures": {"<样本名>": "<样本代码库的提交>"},
+ "fixtures": {"<代码库名>": "<代码库的提交>"},
  "closure": ["<本报告评测覆盖的 skill>"]}
 ```
 

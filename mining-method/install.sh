@@ -25,6 +25,6 @@ for dir in "$here"/*/; do
 done
 
 # 检查依赖的 Matt Pocock 技能；缺少时提示，由 /setup-mining-workspace 经确认后下载
-for dep in grilling domain-modeling writing-for-agents; do
+for dep in writing-for-agents; do
   [[ -f "$dest/$dep/SKILL.md" ]] || echo "缺少依赖技能：${dep}（运行 /setup-mining-workspace 时会说明并在你确认后下载）"
 done

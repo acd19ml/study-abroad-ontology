@@ -25,13 +25,13 @@ disable-model-invocation: true
 迁移分支开出以来，主线改动了哪些 skill：
 
 ```
-mm contract-diff --old <开出迁移时的主线> --new <最新主线> --changed <实现有改动的 skill ...> > changes/<变更号>/mainline-drift.json
+mm contract-diff --old <开出迁移时的主线检出目录>/atlas/contracts --new <最新主线检出目录>/atlas/contracts --changed <实现有改动的 skill ...> > changes/<变更号>/mainline-drift.json
 ```
 
 实现有改动的 skill，用 `git diff --stat <开出时的主线>..<最新主线>` 按目录找出。再用迁移分支上所有评审报告的评测基点，算出哪些报告失效：
 
 ```
-mm stale --report changes/<变更号>/reports/*/base.json --contracts <迁移分支检出目录> \
+mm stale --report changes/<变更号>/reports/*/base.json --contracts <迁移分支检出目录>/atlas/contracts \
   --from-contract-diff changes/<变更号>/mainline-drift.json --changed <变基冲突涉及的 skill ...> \
   --target '<目标基点 JSON>' --md changes/<变更号>/stale.md
 ```
@@ -40,14 +40,15 @@ mm stale --report changes/<变更号>/reports/*/base.json --contracts <迁移分
 
 ## 3. 重测
 
-对每份失效的报告，在迁移分支上按 `/evolve-skill` 第 1 步的方式重测其中需要重测的 skill，逐项对照及格线。主线上合并过、但在新参照下从没评测过的提案，也在这一步按新参照评测。
+对每份失效的报告，在迁移分支上按 `/evolve-skill` 第 1～3 步重跑其中需要重测的 skill，取相对迁移基线的差异并对照目的卡自审。主线上合并过、但在新元模型下从没评测过的提案，也在这一步评测。
 
-- 全部达标：继续。
-- 有未达标的：为它开一张新卡，回到 `/evolve-skill`。本次不切换。
+- 没有变坏、也没有判不了的模式：继续。
+- 有判不了的模式：交 `/review-diff`，用户回答后再判断。
+- 有变坏的模式或回归集退化：为它开一张新卡，回到 `/evolve-skill`。本次不切换。
 
 ## 4. 全量冒烟
 
-契约可能没写全，交集计算就会漏掉一些下游。所以无论交集算出来是什么，都让流水线中的每个 skill 在一个样本上跑一次，只检查 `mm ledger` 和 `mm check-evidence`。成本很低，专门用来兜住契约的遗漏。有任何失败都停下，并把它记为契约缺口，供 `/mining-retro` 使用。
+契约可能没写全，交集计算就会漏掉一些下游。所以无论交集算出来是什么，都让流水线中的每个 skill 在一个切片上按 `atlas/graph.md` 的执行顺序跑一次，只检查 `mm check-evidence`，有台账时加上 `mm ledger`。成本很低，专门用来兜住契约的遗漏。有任何失败都停下，把它记为契约缺口，修正事实卡和依赖图，供 `/mining-retro` 使用。
 
 ## 5. 切换（L3）
 
@@ -58,4 +59,4 @@ mm stale --report changes/<变更号>/reports/*/base.json --contracts <迁移分
 - `migration.md` 的状态改为“已切换”。
 - 合并队列中正在评审的提案：基点已经变化，在报告中标记为需要重新评测。
 
-完成标准：`stale.md` 中每份失效的报告都已重测并达标；冒烟全部通过；`metamodel/CURRENT` 和主线代码在同一个提交里指向新版本。切换完成后，建议运行 `/mining-retro`。
+完成标准：`stale.md` 中每份失效的报告都已重测，差异中没有变坏或判不了的模式；冒烟全部通过；`metamodel/CURRENT` 和主线代码在同一个提交里指向新版本。切换完成后，建议运行 `/mining-retro`。

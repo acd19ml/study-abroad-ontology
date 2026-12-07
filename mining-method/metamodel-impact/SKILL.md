@@ -24,7 +24,7 @@ disable-model-invocation: true
 ```
 mm metamodel-diff metamodel/<旧> metamodel/<新> --md changes/<变更号>/diff.md > changes/<变更号>/diff.json
 mm impact changes/<变更号>/diff.json \
-  --contract <每个 contract.json> ... --no-contract <每个无契约的 skill> ... \
+  --contract atlas/contracts/<skill>/contract.json ... --no-contract <每个无契约的 skill> ... \
   --md changes/<变更号>/impact.md > changes/<变更号>/impact.json
 ```
 
@@ -56,4 +56,4 @@ mm impact changes/<变更号>/diff.json \
 
 从最新主线开出 `migrate/<变更号>` 分支，按 `/mining-toolkit` 的 `FORMATS.md` 写入 `changes/<变更号>/migration.md`，状态为“进行中”。主线停留在旧元模型上，照常接受提案、照常用于生产。
 
-下一步：有需要人判断的条目就走 `/grill-change`，没有就直接 `/to-change-brief`。这一步不更新 `metamodel/CURRENT`；迁移的全部卡片完成后，由 `/cutover-metamodel` 切换。
+下一步：`/plan-change`，以本次 `impact.json` 为触发。需要人判断的条目在那里按 inbox 的格式问用户。这一步不更新 `metamodel/CURRENT`；迁移的全部卡片完成后，由 `/cutover-metamodel` 切换。
