@@ -60,7 +60,7 @@ mining-method 开发技能从本文件读取路径和命令。术语见 `/mining
 
 | 代码库 | 路径与提交 | 结论用例 | 加强手段（可选） |
 |---|---|---|---|
-| <名称> | <路径>@<提交> | `evals/cases/<名称>.json` | `evals/plans/<skill>.md`、`evals/sources/<名称>/`、`evals/seeds/<名称>/` |
+| <名称> | <路径>@<提交> | `evals/cases/<名称>.json` | `evals/plans/<语义类别>.md`、`evals/sources/<名称>/`、`evals/seeds/<名称>/` |
 
 ## 与消费侧的约定
 

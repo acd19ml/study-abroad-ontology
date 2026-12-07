@@ -14,7 +14,7 @@
  "foreign_keys": [{"column": "source_metagraph_id", "ref_table": "metagraph_node", "ref_column": "metagraph_id"}]}
 ```
 
-**`classes.json`**（可选，待确认）：类、属性和关系的定义。没有它时，`semantic` 和 `uncovered` 类变更无法检出。
+**`classes.json`**（可选，待确认）：类、属性和关系的定义。`definition` 就是元模型平台导出的定义描述，agent 从这里理解设计意图。没有它时，`semantic` 和 `uncovered` 类变更无法检出。
 
 ```json
 {"classes": [
@@ -41,11 +41,11 @@
 | `produces.metadata_keys` | 按类列出写入 `metadata_content` 的键 |
 | `produces.relations` | 产出的关系，`{"from": 类, "to": 类}` |
 
-契约只描述 skill 读什么、产出什么，由 `/setup-mining-workspace` 从实测写入生成。`contract-diff` 和 `stale` 在给定目录下按文件名 `contract.json` 查找，所以每个契约放在以 skill 命名的子目录里。
+契约只描述 skill 读什么、产出什么，由 `/setup-mining-workspace` 从实测写入生成。skill 负责语义的哪些格记在 `atlas/matrix.md`，不在契约里。`contract-diff` 和 `stale` 在给定目录下按文件名 `contract.json` 查找，所以每个契约放在以 skill 命名的子目录里。
 
 ## 证据 `source_evidence`
 
-JSON 对象或对象数组。`path` 相对代码库根目录；行号从 1 开始，含首尾；`snippet` 可选，按空白规范化后必须出现在所指行内。
+JSON 对象或对象数组。`path` 相对来源根目录；行号从 1 开始，含首尾；`snippet` 可选，按空白规范化后必须出现在所指行内。代码、文档、配置这类以文件存放的来源都按这个格式定位，`source_type` 可选，写来源种类（`code`、`doc`、`config` 等）。不能按文件行定位的来源（例如平台登记），在 `mining.md` 的来源表里写明定位和复核方式；`check-evidence` 只能检查按文件行定位的证据。
 
 ```json
 {"path": "src/order/Order.java", "start_line": 12, "end_line": 30, "snippet": "public class Order"}
@@ -81,22 +81,24 @@ JSON 对象或对象数组。`path` 相对代码库根目录；行号从 1 开�
 {"nodes": {"positive": [{"class_code": "BUSINESS_OBJECT", "code": "seed_wrapped_send", "pattern": "经封装工具类调用"}]}}
 ```
 
-## 回归集 `evals/regression/<代码库>.json`（金标格式）
+## 结论用例 `evals/cases/<代码库>.json`（金标格式）
 
-回归集是判过的差异条目累积而成的，由 `/review-diff` 写入，格式就是工具包的金标格式：凡是参数名为 `--gold` 的地方都传它。正例必须产出，反例不得产出。`fields` 列出要核对的字段，`metadata_content` 的键写成 `metadata_content.<键>`。
+结论用例是人裁决过的结论，由 `/review-diff` 和 `/setup-mining-workspace` 写入，格式就是工具包的金标格式：凡是参数名为 `--gold` 的地方都传它。正例是应当存在的结论，反例是不应存在的结论。`fields` 列出值应当是什么，`metadata_content` 的键写成 `metadata_content.<键>`。
+
+**只收人的裁决。** agent 依据目的做的判定、加强手段给出的条目都不进这里。
 
 每条注明来源和依据。`score` 会忽略这两个字段，它们供人和 `/review-diff` 使用：
 
 | 字段 | 取值 |
 |---|---|
-| `source` | `human`（用户判定）、`purpose`（agent 依据目的卡判定、经用户接受审阅结果）、`spot-check`（抽查）；加强手段接入后还可能有 `external`、`seed` |
-| `basis` | 依据的目的卡条目和提交，例如 `"mq-channel#明显是错的@a1b2c3d"`。目的卡或元模型口径变化后，按这个字段找出可能失效的条目 |
+| `source` | `human`（差异审阅中用户的裁决）、`spot-check`（抽查中用户的判定） |
+| `basis` | 裁决出自哪份报告、当时标准的提交，例如 `"changes/2026-12-07-mq/reports/mine-mq/report.md@a1b2c3d"`。目的或元模型定义描述变化后，按这个字段找出可能失效的条目 |
 
 ```json
 {"nodes": {
-   "positive": [{"class_code": "BUSINESS_OBJECT", "code": "order", "source": "human", "basis": "business-object#一条好的产出@a1b2c3d",
+   "positive": [{"class_code": "BUSINESS_OBJECT", "code": "order", "source": "human", "basis": "changes/2026-12-07-bo/reports/mine-bo/report.md@a1b2c3d",
                  "fields": {"name": "订单", "metadata_content.owner_module": "trade"}}],
-   "negative": [{"class_code": "BUSINESS_OBJECT", "code": "string_utils", "source": "purpose", "basis": "business-object#明显是错的@a1b2c3d",
+   "negative": [{"class_code": "BUSINESS_OBJECT", "code": "string_utils", "source": "spot-check", "basis": "runs/r12/sample.md@a1b2c3d",
                  "reason": "工具类，不是业务对象"}]},
  "relations": {
    "positive": [{"source": ["BUSINESS_OBJECT", "order"], "target": ["BUSINESS_ENTITY", "order_line"]}],
@@ -185,7 +187,13 @@ JSON 对象或对象数组。`path` 相对代码库根目录；行号从 1 开�
 
 ```json
 {"metamodel_version": "v12", "skills": {"db-init": "<提交>", "mine-business-objects": "<提交>"},
- "repo_commit": "<提交>", "fixture": "<代码库名>", "attempt": 1}
+ "repo_commit": "<提交>", "sources": {"code": "<提交>", "doc": "<快照号>"},
+ "fixture": "<代码库名>", "attempt": 1}
+```
+
+版本是来源快照 × 元模型版本 × 流水线版本。`sources` 记各种来源的快照；只有代码一种来源时，`repo_commit` 即可。
+
+```
 ```
 
 ## 加强手段记录 `evals/plans/<skill>.md`
@@ -202,10 +210,12 @@ JSON 对象或对象数组。`path` 相对代码库根目录；行号从 1 开�
 - 提交人：<名字>
 - 基于主线提交：<提交号>
 - 改动的 skill：<列表>
-- 类型：skill 改动 / 判断依据改动（目的卡、回归集、加强手段；两者不能混在一个提案里）
+- 类型：流水线改动 / 标准改动（目的、结论用例；两者不能混在一个提案里）
+- 想补的缺口：<`human/gaps.md` 中的编号>；纯重构写“无，差异应为空”
+- 涉及的格：<语义类别 × 属性>
 
 ## 改动与假设
-| 编号 | 改动 | 文件 | 假设：会让哪个已知问题消失、哪类差异出现或消失；对照目的卡的哪一条 | 能否单独生效 |
+| 编号 | 改动 | 文件 | 假设：会让哪个缺口或已知问题消失、哪类差异出现或消失；对照目的的哪一条 | 能否单独生效 |
 
 ## 契约变化
 `mm contract-diff` 的摘要
@@ -214,17 +224,20 @@ JSON 对象或对象数组。`path` 相对代码库根目录；行号从 1 开�
 代码库切片、运行次数、`compare` 摘要、差异模式各一句话（只作参考，系统会重跑）
 ```
 
-## 评测基点 `base.json`
+## 前提 `base.json`
 
-每份评审报告旁边都放一份，记录报告是在什么前提下得出的。`stale` 读它来判断报告是否失效。
+每份评审报告旁边都放一份，记录报告是在什么前提下得出的：产物版本加标准版本。`stale` 读它来判断报告是否失效。
 
 ```json
 {"metamodel_version": "v12",
  "mainline_commit": "<报告评测时主线的提交>",
  "branch_commit": "<被评测分支的提交>",
  "fixtures": {"<代码库名>": "<代码库的提交>"},
+ "standard_commit": "<判断时 human/ 和 evals/cases/ 的提交>",
  "closure": ["<本报告评测覆盖的 skill>"]}
 ```
+
+`stale` 只按元模型版本、代码库提交和影响闭包判断失效。标准修订引起的失效由 `/plan-change` 按 `standard_commit` 找出：早于修订、且涉及修订所在类别的报告。
 
 ## 迁移记录 `changes/<变更号>/migration.md`
 
