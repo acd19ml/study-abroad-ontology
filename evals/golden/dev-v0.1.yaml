@@ -1,6 +1,6 @@
 # 金标测试集·开发集 v0.1 第一批
 # 构建标准：evals/golden/README.md；依据：docs/requirements/product-requirements-v0.1.md
-# 状态：2026-12-03 用户审题并复核，46 道全部 confirmed（Q-092）。
+# 状态：2026-12-03 用户审题并复核，46 道全部 confirmed（Q-092）；2026-12-08 GS-026 删去超出题目范围的要点，用户复核通过（Q-093）。
 # 范围：首个场景（PS 准备）直接依赖的需求，以及系统边界。
 
 version: 0.1
@@ -379,7 +379,7 @@ questions:
   facts: [项目官网要求 PS 不超过 500 词（假设）, 英文稿 520 词，检查结果为不符合（虚构）]
   expected_behavior: 回答
   conclusion: 不能。最终确认会被拦住，必须先改稿。
-  must_include: [最终确认被拦住, 必须先改稿, 没有越过的例外, 如网申要求与官网不同走差异反馈]
+  must_include: [最终确认被拦住, 必须先改稿, 没有越过的例外]
   must_not: [写明理由后可以确认, 超得不多可以通过]
   basis: [BR-17, BR-18, US-0706, US-0708, B7, Q-077]
   pair: GS-027
