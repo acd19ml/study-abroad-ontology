@@ -3,3 +3,6 @@ __pycache__/
 .venv/
 .DS_Store
 external-docs/
+
+# 基线运行器的密钥
+evals/baseline/.env
