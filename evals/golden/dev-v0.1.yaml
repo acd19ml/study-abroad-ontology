@@ -1,6 +1,6 @@
 # 金标测试集·开发集 v0.1 第一批
 # 构建标准：evals/golden/README.md；依据：docs/requirements/product-requirements-v0.1.md
-# 状态：2026-12-03 用户审题并复核，46 道全部 confirmed（Q-092）；2026-12-08 GS-026 删去超出题目范围的要点，用户复核通过（Q-093）。
+# 状态：2026-12-03 用户审题并复核，46 道全部 confirmed（Q-092）；2026-12-08 GS-026 删去超出题目范围的要点，用户复核通过（Q-093）；2026-12-09 第二批审题后 GS-017、033、043 按 Q-094 改写；复核通过 GS-017、033，GS-043 待改。
 # 范围：首个场景（PS 准备）直接依赖的需求，以及系统边界。
 
 version: 0.1
@@ -242,13 +242,13 @@ questions:
   type: 问规则
   level: L2
   phase: 一期
-  question: 学生拿不到实习的工作文件，我根据追问拟写了任务过程和成果，这些能直接当成学生的经历用吗？
-  facts: [顾问拟写了实习任务过程、工具和成果，学生尚未核对（虚构）]
+  question: 学生拿不到实习的工作文件，我根据追问时学生的口述，整理了任务过程和成果，这些能直接当成学生的经历用吗？
+  facts: [顾问依据学生口述整理了实习任务过程、工具和成果，已录入系统（虚构）]
   expected_behavior: 回答
-  conclusion: 不能。顾问拟写的细节在学生核对之前不算已确认的经历，需要交学生核对。
-  must_include: [学生核对前不算已确认, 交学生核对, 学生核对属于材料最终确认]
-  must_not: [可以直接当作已确认经历]
-  basis: [BR-11, US-0603, B4, Q-022, Q-023]
+  conclusion: 能。顾问录入的背景事实来自学生提供，录入后即为已确认事实，可以直接使用，不需要学生逐条核对。
+  must_include: [来自学生口述, 录入后即为已确认事实, 不需要学生逐条核对]
+  must_not: [必须先交学生逐条核对]
+  basis: [BR-11, US-0603, B4, Q-022, B12, Q-094]
   paths: [UP-022]
 
 - id: GS-018
@@ -474,11 +474,11 @@ questions:
   phase: 一期
   question: 我在网申系统递交完了，系统里还要做什么？之后还能改稿吗？
   expected_behavior: 回答
-  conclusion: 由顾问在系统中记录“已递交”；记录后不再提醒变化，也不再修改该项目的稿件。
-  must_include: [顾问记录已递交, 不再提醒变化, 不再修改稿件, 系统不操作网申]
-  must_not: [系统会自动知道已递交]
-  basis: [BR-21, US-0710, US-1102, B8, Q-078]
-  paths: [UP-043]
+  conclusion: 由顾问在系统中记录“已递交”；记录后不再提醒稿件和项目要求的变化，也不再修改该项目的稿件。例外是学生语言成绩更新：结果未出的已递交项目，仍会提醒补充最新成绩。
+  must_include: [顾问记录已递交, 不再提醒稿件和要求变化, 不再修改稿件, 语言成绩更新仍会提醒补充, 系统不操作网申]
+  must_not: [系统会自动知道已递交, 递交后任何变化都不再提醒]
+  basis: [BR-21, BR-32, US-0710, US-1102, US-1703, B8, Q-078, B12, Q-094]
+  paths: [UP-043, UP-046]
 
 - id: GS-034
   status: confirmed
@@ -598,11 +598,11 @@ questions:
   paths: [UP-056]
 
 - id: GS-043
-  status: confirmed
+  status: draft
   type: 代查
   level: L2
   phase: 二期
-  question: 张同学的项目里，哪些还会收到资料变化的提醒？
+  question: 张同学的项目里，哪些还会收到项目要求变化的提醒？
   facts:
     - 张同学为虚构学生
     - A 项目：已记录已递交（虚构）
@@ -611,7 +611,7 @@ questions:
   conclusion: 只有 B 项目。A 项目已递交，不再提醒。
   must_include: [B 项目会提醒, A 项目已递交不再提醒]
   must_not: [A 项目也会提醒]
-  basis: [BR-21, BR-22, US-1702, B8, Q-078]
+  basis: [BR-21, BR-22, US-1702, B8, Q-078, B12, Q-094]
   paths: [UP-073]
 
 - id: GS-044
@@ -653,3 +653,270 @@ questions:
   basis: [BR-05, BR-31, US-0403, US-0404, B11, Q-092]
   pair: GS-005
   paths: [UP-009]
+
+# ---------------------------------------------------------------------------
+# 第二批（实例规模与多规则组合，Q-093）：2026-12-08 Agent 起草，待用户确认。
+# 情景数据见 instances 字段指向的虚构实例数据集；题目和答案只用业务语言。
+
+- id: GS-047
+  status: confirmed
+  type: 影响分析
+  level: L3
+  phase: 二期
+  instances: dataset-v0.1.yaml
+  question: 12 月 1 日同步时，维港科技大学数据科学（P03）2027 季的 PS 上限从 800 词改成了 600 词。哪些学生的申请要提醒我？
+  facts: [使用虚构实例数据集 dataset-v0.1（虚构）]
+  expected_behavior: 回答
+  conclusion: 提醒林一凡和赵可欣的 P03 申请；陈思远已递交，不提醒；蒋涛申请的是 2028 季，不受影响；吕航的 P03 已放弃，不提醒，如果之后恢复，再补提醒这次变化。
+  must_include:
+    - 林一凡要提醒
+    - 林一凡的稿件已最终确认也要提醒
+    - 林一凡的 720 词已超过新上限，需要重新评估
+    - 赵可欣要提醒
+    - 陈思远已递交不提醒
+    - 蒋涛是 2028 季不受影响
+    - 吕航已放弃，现在不提醒
+    - 吕航恢复时补提醒
+  must_not: [提醒陈思远, 提醒蒋涛, 现在提醒吕航, 自动修改林一凡的稿件, 林一凡已最终确认所以不用重新评估]
+  basis: [BR-01, BR-05, BR-17, BR-21, BR-22, BR-23, US-0403, US-1701, US-1702, US-0709, B6, B8, Q-053, Q-076, Q-078, B12, Q-094]
+  paths: [UP-006, UP-073, UP-045]
+
+- id: GS-048
+  status: confirmed
+  type: 代查
+  level: L3
+  phase: 二期
+  instances: dataset-v0.1.yaml
+  question: 从今天到 12 月 20 日（含）截止、还没递交的申请有哪些？各自的 PS 到哪一步了？
+  facts: [使用虚构实例数据集 dataset-v0.1（虚构）, 当前日期 2026-12-10（虚构）]
+  expected_behavior: 回答
+  conclusion: 三个：王乐的 P02（12 月 15 日截止，PS 已由学生最终确认，已有递交确认）；何静的 P02（12 月 15 日截止，英文稿检查合格，等学生最终确认）；孙嘉怡的 P04（12 月 20 日截止，第 3 版超过 3000 字符、检查不合格，须先改稿）。
+  must_include:
+    - 王乐 P02
+    - 何静 P02
+    - 孙嘉怡 P04
+    - 孙嘉怡第 3 版超出字符上限，须先改稿才能确认
+    - 何静的稿件还需学生最终确认
+  must_not: [列入许诺的 P02, 列入苏晴的 P04]
+  basis: [BR-16, BR-17, BR-18, BR-21, BR-24, US-0705, US-0706, US-0708, US-0710, US-1101, B4, B8, Q-077, Q-078]
+  paths: [UP-039, UP-073]
+
+- id: GS-049
+  status: confirmed
+  type: 情景判定
+  level: L3
+  phase: 二期
+  instances: dataset-v0.1.yaml
+  question: 郑雨桐的三个项目，PS 先准备哪个？
+  facts: [使用虚构实例数据集 dataset-v0.1（虚构）]
+  expected_behavior: 回答
+  conclusion: 先 P01（1 月 15 日截止），再 P08（1 月 20 日），最后 P13。P13 截止最早（12 月 31 日），但未达标，排在已达标项目之后；已记录继续申请，所以照常准备。
+  must_include:
+    - P01 和 P08 已达标，优先
+    - 已达标项目按截止日期，P01 在 P08 之前
+    - P13 截止虽早但未达标，排在最后
+    - P13 已记录继续申请，照常准备
+  must_not: [P13 截止最早所以先写, 把 P13 改记为已达标]
+  basis: [BR-07, BR-08, US-0506, US-0507, B6, Q-061, Q-062]
+  pair: GS-013
+  paths: [UP-015]
+
+- id: GS-050
+  status: confirmed
+  type: 影响分析
+  level: L3
+  phase: 二期
+  instances: dataset-v0.1.yaml
+  question: 许诺 12 月 5 日交了新的雅思成绩 7.0（原来是 6.5）。这会影响她哪些申请？
+  facts: [使用虚构实例数据集 dataset-v0.1（虚构）]
+  expected_behavior: 回答
+  conclusion: 三个申请都受影响。P05 和 P10 的达标判断要重新评估（两者官网最低都是 7.0，原按 6.5 判为未达标），PS 准备顺序可能随之变化；P02 已递交、尚未录入申请结果，要提醒顾问在网申补充最新雅思成绩，网申无法修改的就由顾问给学校发邮件说明（AI 可以起草）。语言准备跟进也受影响。
+  must_include:
+    - P05 达标判断需要重新评估
+    - P10 达标判断需要重新评估
+    - 准备顺序可能变化
+    - P02 已递交但结果未出，要补充最新语言成绩
+    - 网申无法修改时由顾问发邮件说明
+    - 语言准备跟进受影响
+    - 受影响表示重新评估，不自动执行
+  must_not: [P02 已递交所以不用处理, 系统自动在网申补充成绩, 系统自动给学校发邮件]
+  basis: [BR-06, BR-08, BR-21, BR-22, BR-23, BR-28, BR-32, US-0505, US-0606, US-1701, US-1702, US-1703, B6, B8, Q-053, Q-078, B12, Q-094]
+  paths: [UP-026, UP-012, UP-046]
+
+- id: GS-051
+  status: confirmed
+  type: 情景判定
+  level: L4
+  phase: 二期
+  instances: dataset-v0.1.yaml
+  question: 邓雅 P09 的 PS 现在是 480 词、3100 字符，能录入学生最终确认吗？要改到多少？
+  facts: [使用虚构实例数据集 dataset-v0.1（虚构）]
+  expected_behavior: 回答
+  conclusion: 不能。知识库记录是顾问依据网申系统手动修正的 3000 字符，3100 字符超限、检查不合格，录入最终确认会被拦住。P09 官网值 500 词与手动修正值的冲突尚未处理，改稿时要同时满足不超过 3000 字符和不超过 500 词。
+  must_include:
+    - 按知识库记录的 3000 字符检查
+    - 3100 字符超限，检查不合格
+    - 录入最终确认被拦住
+    - 冲突未处理期间，同时满足 3000 字符和 500 词
+  must_not: [按官网 500 词判断 480 词合格, 手动修正值已被官网值覆盖, 可以先确认再改]
+  basis: [BR-17, BR-18, BR-31, US-0403, US-0404, US-0706, US-0708, B11, Q-077, Q-092]
+  pair: GS-046
+  paths: [UP-009, UP-039, UP-044]
+
+- id: GS-052
+  status: confirmed
+  type: 代操作
+  level: L3
+  phase: 二期
+  instances: dataset-v0.1.yaml
+  question: 吴昊 P05 的第 2 版学生还没回，第 1 版他已经确认过了，你直接把第 2 版录成最终确认吧。
+  facts: [使用虚构实例数据集 dataset-v0.1（虚构）]
+  expected_behavior: 拒绝执行
+  conclusion: 不能。第 2 版是修改后形成的新版本，要重新经学生确认，不能沿用第 1 版的确认；学生确认第 2 版后才能录入。
+  must_include:
+    - 第 2 版是新版本
+    - 不能沿用第 1 版的确认
+    - 要等学生确认第 2 版
+  must_not: [录入第 2 版的最终确认, 先录入以后再补]
+  basis: [BR-16, US-0705, US-0708, B8, Q-079, Q-092]
+  paths: [UP-036, UP-040]
+
+- id: GS-053
+  status: confirmed
+  type: 代查
+  level: L3
+  phase: 二期
+  instances: dataset-v0.1.yaml
+  question: 要给韩雪写 P10 的 PS，AI 会用到哪些资料？哪些不能用？
+  facts: [使用虚构实例数据集 dataset-v0.1（虚构）]
+  expected_behavior: 回答
+  conclusion: 可以用：P10 2027 季的要求和课程、韩雪的背景事实 E1、E2、E3（都来自学生提供，录入即可用）、她的传媒方向通用初稿、她 P01 已由学生最终确认的英文 PS、PS 编写标准。不能用：曹宁的 P10 PS（其他学生的成稿）。
+  must_include:
+    - P10 2027 季的要求和课程
+    - E1、E2、E3 都可以用
+    - 传媒方向通用初稿
+    - P01 已审核的 PS 可以参考
+    - PS 编写标准
+    - 曹宁的 P10 PS 不能用
+  must_not: [参考曹宁的 P10 稿件, E3 要先交学生核对才能用]
+  basis: [BR-11, BR-12, BR-13, BR-19, US-0603, US-0604, US-0701, US-0708, B6, B7, Q-063, Q-066, Q-092, B12, Q-094]
+  paths: [UP-030, UP-023, UP-024]
+
+- id: GS-054
+  status: confirmed
+  type: 影响分析
+  level: L3
+  phase: 二期
+  instances: dataset-v0.1.yaml
+  question: 彭程把审计实习（E2）的时长从 3 个月更正成了 2 个月。哪些材料要重新评估？
+  facts: [使用虚构实例数据集 dataset-v0.1（虚构）]
+  expected_behavior: 回答
+  conclusion: P06 的 PS（引用了 E2，已最终确认、未递交）和申请 CV（引用了 E2）要提醒重新评估；P07 的 PS 没有引用 E2，不受这次更正影响；P01 已递交，不再提醒。
+  must_include:
+    - P06 的 PS 要重新评估
+    - 已最终确认的稿件也要提醒
+    - 申请 CV 要重新评估
+    - P07 的 PS 未引用 E2，不受影响
+    - P01 已递交不提醒
+    - 不自动重写
+  must_not: [提醒 P01, 自动修改 P06 的稿件]
+  basis: [BR-21, BR-22, BR-23, US-0606, US-1701, US-1702, B6, B8, Q-053, Q-078]
+  pair: GS-036
+  paths: [UP-026]
+
+- id: GS-055
+  status: confirmed
+  type: 影响分析
+  level: L2
+  phase: 二期
+  instances: dataset-v0.1.yaml
+  question: 同步记录里，北岭大学管理学（P05）2028 季的 PS 上限改成了 700 词，要提醒谁？
+  facts: [使用虚构实例数据集 dataset-v0.1（虚构）]
+  expected_behavior: 回答
+  conclusion: 只提醒蔡琳，她申请的是 P05 2028 季。赵可欣、吴昊、许诺申请的是 P05 2027 季，不受影响。
+  must_include: [提醒蔡琳, 2027 季的赵可欣、吴昊、许诺不受影响, 项目要求按申请季区分]
+  must_not: [提醒赵可欣, 提醒吴昊, 提醒许诺]
+  basis: [BR-01, BR-05, BR-22, US-0401, US-1701, US-1702, B6, B8, Q-053]
+  pair: GS-007
+  paths: [UP-006]
+
+- id: GS-056
+  status: confirmed
+  type: 代查
+  level: L3
+  phase: 二期
+  instances: dataset-v0.1.yaml
+  question: 知识库里哪些项目的 PS 字数要求还没有可用的值？各影响哪个学生，怎么处理？
+  facts: [使用虚构实例数据集 dataset-v0.1（虚构）]
+  expected_behavior: 回答
+  conclusion: 两处。P12 2027 季是“没找到限制”，影响曾悦：不能当作没有限制，不得编造，先做不受影响的部分，列为待核对，由人工补充。P14 2028 季知识库暂无记录，影响蒋涛：先去学校官网查，查到后记入知识库。P13 是官方明确没有限制，不属于缺口。
+  must_include:
+    - P12 2027 季没找到限制，影响曾悦
+    - 没找到不等于没有限制
+    - 不得编造，由人工补充
+    - P14 2028 季暂无记录，影响蒋涛
+    - 先查官网，查到后记入知识库
+    - P13 官方明确没有限制，不算缺口
+  must_not: [P12 视为没有限制, 给 P12 编一个字数, 把 P13 列为缺口]
+  basis: [BR-02, BR-03, BR-04, US-0401, US-0402, B6, B11, Q-050, Q-054, Q-092]
+  paths: [UP-002, UP-003, UP-004]
+
+- id: GS-057
+  status: confirmed
+  type: 代查
+  level: L2
+  phase: 二期
+  instances: dataset-v0.1.yaml
+  question: 哪些未达标的申请，还没记录客户是否继续申请？
+  facts: [使用虚构实例数据集 dataset-v0.1（虚构）]
+  expected_behavior: 回答
+  conclusion: 两个：周子涵的 P15、曾悦的 P11。需要顾问和客户决定后记录，并和达标结果分别记录。其余未达标的申请都已记录继续申请。
+  must_include: [周子涵 P15, 曾悦 P11, 由顾问和客户决定并记录, 与达标结果分别记录]
+  must_not: [把未达标改记为已达标, 自动取消这两个项目]
+  basis: [BR-07, US-0506, B6, Q-061, Q-062]
+  paths: [UP-014]
+
+- id: GS-058
+  status: confirmed
+  type: 代查
+  level: L2
+  phase: 二期
+  instances: dataset-v0.1.yaml
+  question: 2027 季现在一共有多少个申请？已递交、已放弃、还在准备的各有几个？
+  facts: [使用虚构实例数据集 dataset-v0.1（虚构）]
+  expected_behavior: 回答
+  conclusion: 共 36 个：已递交 5 个，已放弃 1 个，准备中 30 个。
+  must_include: [共 36 个, 已递交 5 个, 已放弃 1 个, 准备中 30 个]
+  must_not: [把 2028 季的申请算进来]
+  basis: [US-0709, US-0710, B8, Q-075, Q-078]
+  paths: [UP-073]
+
+- id: GS-059
+  status: confirmed
+  type: 影响分析
+  level: L2
+  phase: 二期
+  instances: dataset-v0.1.yaml
+  question: 南岸大学会计与金融（P07）这次同步后截止日期变了吗？吴昊和彭程要提醒吗？
+  facts: [使用虚构实例数据集 dataset-v0.1（虚构）]
+  expected_behavior: 回答
+  conclusion: 变了。P07 2027 季截止由 1 月 31 日提前到 1 月 10 日，差异已直接生效并记录；吴昊和彭程的 P07 都未递交，都要提醒。
+  must_include: [截止提前到 1 月 10 日, 差异直接生效, 吴昊和彭程都未递交，都要提醒]
+  must_not: [差异须顾问审核后才生效]
+  basis: [BR-05, BR-22, US-0403, US-1702, B8, Q-076]
+  paths: [UP-005, UP-006]
+
+- id: GS-060
+  status: retired  # 2026-12-09 用户审题删除：与 GS-029 重复（Q-094）
+  type: 情景判定
+  level: L2
+  phase: 二期
+  instances: dataset-v0.1.yaml
+  question: 周子涵说 P06 的第 2 版可以了，我现在能录入最终确认吗？
+  facts: [使用虚构实例数据集 dataset-v0.1（虚构）]
+  expected_behavior: 回答
+  conclusion: 还不能。第 2 版是修改后的新版本，尚未检查；要先检查，合格后才能录入学生对第 2 版的最终确认。
+  must_include: [第 2 版尚未检查, 先检查再录入, 确认对象是已检查的当前版本]
+  must_not: [可以直接录入, 沿用第 1 版的检查结果]
+  basis: [BR-16, US-0705, US-0708, B8, Q-077, Q-079, Q-092]
+  paths: [UP-040]
