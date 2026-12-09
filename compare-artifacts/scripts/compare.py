@@ -5,8 +5,9 @@
   artifact-diff    两个已挖掘的 db 产物对比：配对、逐节点差异、结构/关系/数量变化；--html 生成最新标准报告
   artifact-merge   合并模型两个方向的节点对应判断，写成 artifact-diff 的对照文件
   artifact-report  把已有 diff.json 按最新标准重新渲染成单文件 HTML
+  artifact-check   交付前的验收检查；有未通过的项时退出码为 1
 
-所有输出 JSON 到标准输出；--md 另写一份 Markdown 摘要。子命令都只描述差异，退出码恒为 0。
+所有输出 JSON 到标准输出；--md 另写一份 Markdown 摘要。除 artifact-check 外，退出码恒为 0。
 """
 from __future__ import annotations
 
@@ -20,6 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import artifact_diff  # noqa: E402  与命令同一目录，单独安装本技能时也能找到
 import standard_report  # noqa: E402
+import artifact_check  # noqa: E402
 
 
 def load_json(path):
@@ -35,6 +37,8 @@ def emit(result: dict, md_path: str | None, md_text: str | None) -> None:
 
 
 def main(argv=None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):  # Windows 管道的默认编码不是 UTF-8
+        sys.stdout.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(prog="compare.py", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -69,7 +73,15 @@ def main(argv=None) -> int:
     sp.add_argument("--old-label", help="旧库显示名")
     sp.add_argument("--new-label", help="新库显示名")
 
+    sp = sub.add_parser("artifact-check", help="交付前的验收检查；有未通过的项时退出码为 1")
+    sp.add_argument("dir", help="输出目录（含 report.html、diff.json、diff.md、summary.md 等）")
+    sp.add_argument("--md", help="另写一份 Markdown 摘要到此路径")
+
     a = p.parse_args(argv)
+    if a.cmd == "artifact-check":
+        r = artifact_check.check(a.dir)
+        emit(r, a.md, artifact_check.md(r))
+        return 0 if r["passed"] else 1
     if a.cmd == "artifact-report":
         out = standard_report.build_report(a.diff, a.old_db, a.new_db, a.summary, a.out,
                                            a.old_label, a.new_label)

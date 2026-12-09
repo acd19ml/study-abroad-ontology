@@ -475,8 +475,8 @@ __STRUCT__
 </section>
 <div class="foot">只描述差异，不判断哪个对；两个库的元模型和 skill 版本不可考，本报告不推测版本。“仅旧库”只表示新库找不到，可能是代码删了，也可能是这次没挖到，分不出来。<br>
 数据来源：ca artifact-diff 生成的 diff.json（配对、结构、关系、质量）+ mapping.json（模型对应）+ 两个库原始行（逐字段比较）。<br>
-口径说明：①“内容变化 / 仅证据变化”按 JSON 解析后逐字段比较，数组优先按 code/name/key 等稳定键配对，仅键序/空格不同的“格式差异”不计入（本页没有整节点只有格式差异的情况，0 个）；②旧库部分数组以 JSON 字符串存（双重编码），已解析后比较；③单值超过 200 字符、每节点超过 28 条差异时聚合展示，未列出的标“另有 N 处”（全页共 __FOOT_MORE__ 处），完整明细见 diff.json。<br>
-与 summary/diff.md 的差异：本页“内容变化 + 仅证据变化”合计更大（本页 __FOOT_SUB__，diff.md 内容变化 __FOOT_CHANGED__ + 仅证据变化 __FOOT_EVID__）；结论文字以 diff.md 口径为准。本页“业务键同一节点”只算业务键相同或 code 规范化（__PAIRED_STRUCT__）；artifact-diff 的同一节点总数 __PAIRED_MM__ 含模型判断为同一节点 __SAME_MODEL__，本页将其与模型判断为不同节点但对应分开。模型对应为模型推断，未经确认。</div>
+口径说明：①“内容变化 / 仅证据变化”按 JSON 解析后逐字段比较，数组按元素的标识配对（优先 code/id/key/name），仅键序/空格不同的“格式差异”不计入；②以 JSON 字符串存放的值（包括嵌套的 JSON 字符串）先解析再比较；③不同 class_code 的节点类型不同、不可比，不做模型对照，只按“仅旧库/仅新库”展示；④单值超过 200 字符、每节点超过 28 条差异时聚合展示，未列出的标“另有 N 处”（全页共 __FOOT_MORE__ 处），完整明细见 diff.json。<br>
+与 summary/diff.md 的差异：本页按解析后的逐字段比较统计“内容变化 + 仅证据变化”，合计 __FOOT_SUB__；diff.md 的口径是内容变化 __FOOT_CHANGED__ + 仅证据变化 __FOOT_EVID__，两者可能不同；结论文字以 diff.md 口径为准。本页“业务键同一节点”只算业务键相同或 code 规范化（__PAIRED_STRUCT__）；artifact-diff 的同一节点总数 __PAIRED_MM__ 含模型判断为同一节点 __SAME_MODEL__，本页将其与模型判断为不同节点但对应分开。模型对应为模型推断，未经确认。</div>
 </main><nav class="toc" aria-label="目录">
 <div class="toctitle">目录</div>
 <a href="#concl">结论</a>

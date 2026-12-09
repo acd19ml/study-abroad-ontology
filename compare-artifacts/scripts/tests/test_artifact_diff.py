@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import artifact_diff as ad  # noqa: E402
 import compare  # noqa: E402
+import artifact_check as ad_check  # noqa: E402
 
 
 class Base(unittest.TestCase):
@@ -262,6 +263,78 @@ class TestAnySchema(Base):
 
     def node_entries(self, d, key):
         return next(n for n in d["nodes"] if key in (n["a"], n["b"]))["entries"]
+
+
+class TestCheck(Base):
+    """artifact-check：按技能的步骤走完一遍应当全部通过，每种问题都能查出来。"""
+
+    def run_all(self):
+        a, b = TestArtifactDiff.build(self)
+        out = Path(tempfile.mkdtemp(dir=self.tmp))
+        run = lambda *args: compare.main(list(args))
+        run("artifact-diff", a, b, "--json", str(out / "diff.json"), "--md", str(out / "diff.md"),
+            "--pending", str(out / "pending.json"), "--dyn-min-keys", "3")
+        pend = json.loads((out / "pending.json").read_text(encoding="utf-8"))
+        (out / "matches").mkdir()
+        fw = [{"a": None, "b": x["key"], "reason": "没有把握"} for x in pend["forward"]]
+        fw[[x["key"] for x in pend["forward"]].index("MQ:T_TOPIC_1")] = \
+            {"a": "MQ:AConsumer_begin", "b": "MQ:T_TOPIC_1", "kind": "related", "reason": "写着对方 code"}
+        rv = [{"a": x["key"], "b": None, "reason": "没有把握"} for x in pend["reverse"]]
+        rv[[x["key"] for x in pend["reverse"]].index("MQ:AConsumer_begin")] = \
+            {"a": "MQ:AConsumer_begin", "b": "MQ:T_TOPIC_1", "kind": "related", "reason": "写着对方 code"}
+        (out / "matches/forward-01.json").write_text(json.dumps(fw), encoding="utf-8")
+        (out / "matches/reverse-01.json").write_text(json.dumps(rv), encoding="utf-8")
+        run("artifact-merge", "--forward", str(out / "matches/forward-01.json"),
+            "--reverse", str(out / "matches/reverse-01.json"), "-o", str(out / "mapping.json"))
+        run("artifact-diff", a, b, "--mapping", str(out / "mapping.json"), "--json", str(out / "diff.json"),
+            "--md", str(out / "diff.md"), "--dyn-min-keys", "3")
+        tot = json.loads((out / "diff.json").read_text(encoding="utf-8"))["totals"]
+        (out / "summary.md").write_text(
+            f"1. 总体：旧库 {tot['count_a']} 个节点，新库 {tot['count_b']} 个。\n"
+            "2. MQ 换了口径：旧库是消费者，新库是 topic。\n"
+            "3. 模型判断：1 对对应，两次一致。\n", encoding="utf-8")
+        run("artifact-report", "--diff", str(out / "diff.json"), "--old-db", a, "--new-db", b,
+            "--summary", str(out / "summary.md"), "--out", str(out / "report.html"))
+        return out, a, b
+
+    def failed(self, out):
+        return {c["id"] for c in ad_check.check(str(out))["checks"] if not c["ok"]}
+
+    def test_full_run_passes(self):
+        out, _, _ = self.run_all()
+        r = ad_check.check(str(out))
+        self.assertTrue(r["passed"], [c for c in r["checks"] if not c["ok"]])
+        self.assertEqual(compare.main(["artifact-check", str(out)]), 0)
+
+    def test_each_problem_is_caught(self):
+        out, a, b = self.run_all()
+        s = out / "summary.md"
+        s.write_text("## 结论\n- 旧库 9999 个节点\n", encoding="utf-8")
+        self.assertTrue({"summary_format", "summary_numbers"} <= self.failed(out))
+        self.assertEqual(compare.main(["artifact-check", str(out)]), 1)
+
+        out, a, b = self.run_all()
+        fw = out / "matches/forward-01.json"
+        fw.write_text(json.dumps(json.loads(fw.read_text(encoding="utf-8"))[1:]), encoding="utf-8")
+        self.assertIn("matching_complete", self.failed(out))
+
+        out, a, b = self.run_all()
+        m = json.loads((out / "mapping.json").read_text(encoding="utf-8"))
+        m.append({"a": "API:DF_old", "b": "MQ:T_TOPIC_2", "kind": "related", "source": "model",
+                  "confidence": "疑似（不稳定）", "reason": ""})
+        (out / "mapping.json").write_text(json.dumps(m, ensure_ascii=False), encoding="utf-8")
+        self.assertIn("no_cross_class", self.failed(out))
+
+        out, a, b = self.run_all()   # 忘了带对照文件重跑
+        compare.main(["artifact-diff", a, b, "--json", str(out / "diff.json"), "--md", str(out / "diff.md"),
+                      "--dyn-min-keys", "3"])
+        self.assertIn("diff_has_mapping", self.failed(out))
+
+        out, a, b = self.run_all()
+        h = out / "report.html"
+        h.write_text(h.read_text(encoding="utf-8").replace("</head>", '<script src="https://x.test/a.js"></script></head>'),
+                     encoding="utf-8")
+        self.assertIn("report_file", self.failed(out))
 
 
 if __name__ == "__main__":

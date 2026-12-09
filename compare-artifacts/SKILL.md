@@ -126,12 +126,18 @@ ca artifact-report --diff <目录>/diff.json --old-db <旧库> --new-db <新库>
 
 顺序不能跳：对照文件 → 重跑 diff → 读这次的 `diff.md` → 写结论 → `artifact-report`。跳一步，报告和结论的数字就会对不上。中间文件 `_diff_view_data.json` 可以保留，以后重新生成报告用。
 
-沙箱里的 headless 浏览器常常起不来，检查页面脚本用 `node --check` 加一个最小的 DOM stub。报告应满足的标准和验收清单见 [REPORT-STANDARD.md](REPORT-STANDARD.md)，报告看起来不对时对照它排查。
+然后验收：
 
-完成标准：`report.html` 是单个文件，体积 ≤30MB，页面脚本检查无报错，页面里有结论、总览、字段值变化统计、字段值变化明细四个板块的标题。
+1. 跑 `ca artifact-check <目录> --md <目录>/check.md`。它检查报告是否自包含、体积是否超限、四个板块是否齐全、报告数字是否来自这次的 `diff.json`、`diff.json` 是否带上了对照文件、有没有跨类对应、结论的条数格式和数字出处、待判断的节点是否每条都判断过。有未通过的项，按 `check.md` 的说明回到对应的步骤补做，再从那一步往后重走。
+2. **你能操作浏览器时**，按 [references/browser-check.md](references/browser-check.md) 逐项检查页面。有不通过的，停下告诉用户。
+3. **不能操作浏览器时**，跳过上一条，在交付时说明页面未经浏览器检查。
+
+报告本身有问题（脚本报错、页面数据不对）时停下告诉用户，`report.html` 一律由脚本生成。
+
+完成标准：`artifact-check` 全部通过；浏览器检查做完，或已记下没做的原因。
 
 ## 6. 交付
 
 告诉用户 `report.html` 的路径和内容，以及 `mapping.json`、`diff.json` 的用途：对照文件里的模型推断，经人确认后把 `confidence` 改成 `confirmed`，下次对比直接用；`diff.json` 是全部明细。再用三五句话复述最重要的结论。
 
-完成标准：路径、口径、模型推断的确认方式、最重要的结论都已说明。
+完成标准：路径、口径、模型推断的确认方式、最重要的结论都已说明；没做浏览器检查的，已经说明。

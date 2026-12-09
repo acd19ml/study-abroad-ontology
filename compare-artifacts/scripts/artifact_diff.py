@@ -860,6 +860,10 @@ def md(r: dict) -> str:
         mark = "（口径变化）" if o["scope_changed"] else ""
         L.append(f"| {o['class']}{mark} | {o['count_a']} | {o['count_b']} | {o['delta']:+d} | {o['paired']} | {o['changed']} | "
                  f"{o['evidence_only']} | {o['unchanged']} | {o['only_a']} | {o['only_b']} | {o['related_a']}/{o['related_b']} |")
+    t = r.get("totals") or {}
+    if t:
+        L.append(f"| **合计** | {t['count_a']} | {t['count_b']} | {t['delta']:+d} | {t['paired']} | {t['changed']} | "
+                 f"{t['evidence_only']} | {t['unchanged']} | {t['only_a']} | {t['only_b']} | {t['related_a']}/{t['related_b']} |")
     if r["scope_changes"]:
         L += ["", "## 口径变化的类（说明）", ""]
         for s in r["scope_changes"]:
