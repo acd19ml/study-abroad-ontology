@@ -1,4 +1,4 @@
-"""compare-artifacts 脚本的测试（artifact_diff.py 和 compare.py）。运行：python3 -m unittest discover -b -s <本技能目录>/scripts/tests"""
+"""compare-artifacts 脚本的测试，放在技能目录之外，不随技能安装。运行：python3 -m unittest discover -b -s compare-artifacts-tests"""
 import json
 import sqlite3
 import sys
@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "compare-artifacts" / "scripts"))
 import artifact_diff as ad  # noqa: E402
 import compare  # noqa: E402
 import artifact_check as ad_check  # noqa: E402
