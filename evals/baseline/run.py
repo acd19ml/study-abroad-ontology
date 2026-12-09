@@ -29,6 +29,7 @@ import yaml
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 GOLDEN = ROOT / "evals/golden/dev-v0.1.yaml"
+INSTANCES = ROOT / "evals/golden/instances"
 CONTEXT_FILES = {
     "prd": ROOT / "docs/requirements/product-requirements-v0.1.md",
     "glossary": ROOT / "GLOSSARY.md",
@@ -136,8 +137,8 @@ def chat(ep: Endpoint, system: str, user: str, *, temperature: float | None, max
 
 # ---------- 数据 ----------
 
-def load_questions(ids: list[str] | None, limit: int | None) -> list[dict]:
-    qs = [q for q in yaml.safe_load(GOLDEN.read_text(encoding="utf-8"))["questions"] if q["status"] == "confirmed"]
+def load_questions(ids: list[str] | None, limit: int | None, statuses=("confirmed",)) -> list[dict]:
+    qs = [q for q in yaml.safe_load(GOLDEN.read_text(encoding="utf-8"))["questions"] if q["status"] in statuses]
     if ids:
         qs = [q for q in qs if q["id"] in ids]
     return qs[:limit] if limit else qs
@@ -155,6 +156,10 @@ def question_text(q: dict) -> str:
     s = q["question"]
     if q.get("facts"):
         s = "情景：\n" + "\n".join(f"- {f}" for f in q["facts"]) + "\n\n问题：" + s
+    if q.get("instances"):  # 实例题：附上虚构实例数据（业务系统中的当前数据）
+        p = INSTANCES / q["instances"]
+        s = (f"<document path=\"{p.relative_to(ROOT)}\" note=\"业务系统当前数据（虚构）\">\n"
+             f"{p.read_text(encoding='utf-8')}\n</document>\n\n{s}")
     return s
 
 
@@ -183,7 +188,7 @@ def stage_answer(run: Path, cfg: dict, ep: Endpoint, args) -> None:
     out = Appender(run / "answers.jsonl")
     done = {(r["id"], r["rep"]) for r in read_jsonl(run / "answers.jsonl") if "error" not in r}
     system = ANSWER_SYSTEM.format(context=build_context(cfg["context"]))
-    jobs = [(q, rep) for q in load_questions(cfg["ids"], cfg["limit"]) for rep in range(cfg["reps"])
+    jobs = [(q, rep) for q in load_questions(cfg["ids"], cfg["limit"], cfg.get("statuses", ["confirmed"])) for rep in range(cfg["reps"])
             if (q["id"], rep) not in done]
     print(f"答题：待跑 {len(jobs)} 次（已完成 {len(done)}）")
 
@@ -205,7 +210,7 @@ def stage_answer(run: Path, cfg: dict, ep: Endpoint, args) -> None:
 def stage_judge(run: Path, cfg: dict, ep: Endpoint, args) -> None:
     out = Appender(run / "judgments.jsonl")
     done = {(r["id"], r["rep"]) for r in read_jsonl(run / "judgments.jsonl") if "error" not in r}
-    qmap = {q["id"]: q for q in load_questions(cfg["ids"], cfg["limit"])}
+    qmap = {q["id"]: q for q in load_questions(cfg["ids"], cfg["limit"], cfg.get("statuses", ["confirmed"]))}
     answers = {(r["id"], r["rep"]): r for r in read_jsonl(run / "answers.jsonl") if "error" not in r}
     hint = "" if not cfg["judge_with_prd"] else "需要判断条目是否等价时，查阅下面附的 PRD。"
     system = JUDGE_SYSTEM.format(basis_hint=hint)
@@ -250,7 +255,7 @@ def score(q: dict, v: dict, answer_text: str) -> dict:
 
 
 def stage_report(run: Path, cfg: dict, ans_ep: Endpoint, judge_ep: Endpoint) -> None:
-    qmap = {q["id"]: q for q in load_questions(cfg["ids"], cfg["limit"])}
+    qmap = {q["id"]: q for q in load_questions(cfg["ids"], cfg["limit"], cfg.get("statuses", ["confirmed"]))}
     answers = {(r["id"], r["rep"]): r for r in read_jsonl(run / "answers.jsonl") if "error" not in r}
     judgments = {(r["id"], r["rep"]): r for r in read_jsonl(run / "judgments.jsonl") if "error" not in r}
     rows = []
@@ -345,6 +350,8 @@ def main() -> None:
     ap.add_argument("--ids", nargs="*", help="只跑这些题，例如 GS-001 GS-041")
     ap.add_argument("--limit", type=int, help="只跑前 N 道题")
     ap.add_argument("--reps", type=int, default=3, help="每题运行次数，默认 3")
+    ap.add_argument("--status", nargs="+", default=["confirmed"], choices=["confirmed", "draft"],
+                    help="纳入哪些状态的题；默认只考已确认的题")
     ap.add_argument("--context", nargs="+", default=["prd", "glossary"], choices=list(CONTEXT_FILES))
     ap.add_argument("--temperature", type=float, default=None, help="答题温度；默认不传，用服务端默认值")
     ap.add_argument("--no-judge-prd", action="store_true", help="裁判不附 PRD（省钱，但依据等价判断变粗）")
@@ -361,18 +368,19 @@ def main() -> None:
     if (run / "config.json").exists():  # 续跑：沿用原参数
         cfg = json.loads((run / "config.json").read_text(encoding="utf-8"))
     else:
-        cfg = {"ids": args.ids, "limit": args.limit, "reps": args.reps, "context": args.context,
+        cfg = {"ids": args.ids, "limit": args.limit, "statuses": args.status, "reps": args.reps, "context": args.context,
                "temperature": args.temperature, "judge_with_prd": not args.no_judge_prd,
                "answer_model": ans_ep.model, "judge_model": judge_ep.model,
                "golden": str(GOLDEN.relative_to(ROOT)), "created": dt.datetime.now().isoformat(timespec="seconds")}
 
     if args.stage == "estimate":
-        qs = load_questions(cfg["ids"], cfg["limit"])
+        qs = load_questions(cfg["ids"], cfg["limit"], cfg.get("statuses", ["confirmed"]))
         ctx = len(ANSWER_SYSTEM.format(context=build_context(cfg["context"])))
         jctx = len(JUDGE_SYSTEM) + (len(build_context(["prd"])) if cfg["judge_with_prd"] else 0)
         # 中文约 1 字 ≈ 1 token（偏保守）；输出按每次 600 token 估
         n = len(qs) * cfg["reps"]
-        ans_in, judge_in, out_tok = n * (ctx + 150), n * (jctx + 1200), n * 600
+        qlen = sum(len(question_text(q)) for q in qs) * cfg["reps"]  # 实例题会附上整份实例数据
+        ans_in, judge_in, out_tok = n * ctx + qlen, n * (jctx + 1050) + qlen, n * 600
         print(f"题目 {len(qs)} 道 × {cfg['reps']} 次 = {n} 次答题 + {n} 次评分")
         print(f"答题系统提示约 {ctx:,} 字符；评分系统提示约 {jctx:,} 字符")
         print(f"粗估 token：答题输入 {ans_in:,}，评分输入 {judge_in:,}，输出合计 {2 * out_tok:,}")

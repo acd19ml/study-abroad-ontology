@@ -25,7 +25,9 @@ python3 evals/baseline/run.py all --run 20261208-153000     # 中断后续跑，
 
 也可以分阶段：`answer`（答题）、`judge`（评分）、`report`（汇总，不调用接口）。
 
-常用参数：`--ids GS-001 GS-041` 只跑指定题；`--reps` 每题次数；`--context prd` 只给 PRD；`--no-judge-prd` 裁判不附 PRD；`--workers` 并发数。
+常用参数：`--ids GS-001 GS-041` 只跑指定题；`--status confirmed draft` 把草稿题也纳入（默认只考已确认的题）；`--reps` 每题次数；`--context prd` 只给 PRD；`--no-judge-prd` 裁判不附 PRD；`--workers` 并发数。
+
+带 `instances` 字段的实例题，答题和评分时会把 `evals/golden/instances/` 下对应的虚构实例数据整份附在问题前面，作为业务系统的当前数据。
 
 ## 输出
 
