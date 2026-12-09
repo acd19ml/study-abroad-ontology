@@ -12,7 +12,7 @@ disable-model-invocation: true
 - **标准**（`human/`、`evals/cases/`）：每个语义类别要什么、缺什么。由用户说出和裁决，你只起草和对照。
 - **外部**（`metamodel/`、`feedback/`）：元模型平台导出、消费侧的缺口反馈。只读，原样保存。
 
-完成后有一个用户接受的**基线**，以后每次改动拿它相对基线的差异去对照目的判断。术语见 `/mining-vocabulary`；`mm` 由 `/mining-toolkit` 提供，先加载它并运行自检。
+完成后有一个用户接受的**基线**，以后每次改动拿它相对基线的差异去对照目的判断。术语见 `/mining-vocabulary`；契约等文件格式见 `/mining-toolkit` 的 `FORMATS.md`。本技能的目录记为 `<本目录>`，快照比较用它自带的 `scripts/snapshot_diff.py`（只依赖 Python 3.10 及以上版本的标准库），开始前运行自检：`python3 -m unittest discover -b -s <本目录>/scripts/tests`。
 
 **事实自己查，标准问用户。** 读文件、跑命令、读元模型定义描述能得到的，自己去得到；向用户提问只限于术语表“人与 agent 的分工”中人做的三类事。
 
@@ -86,12 +86,12 @@ disable-model-invocation: true
 
 1. 记录版本：来源快照、元模型版本、各 skill 的提交，写入 `runs/<运行号>/run.json`。
 2. 按第 3 步的执行顺序，一次只运行一个 skill。`db init` 之后、每个 skill 之后，把 db 复制一份快照：`runs/<运行号>/steps/<序号>-<skill>.db`。
-3. 相邻两份快照用 `mm artifact-diff <前一份> <后一份> --md <…>.md --json <…>.json` 比较，只读 `--md` 摘要。新增的节点和关系就是这个 skill 的写入，这是当前的**出处记录**；内容被改的节点说明它改写了上游的产出，删除的节点说明它删了别人的东西。后两种是隐式耦合，在事实卡中显著标出。
+3. 相邻两份快照用 `python3 <本目录>/scripts/snapshot_diff.py diff <前一份> <后一份> --skill <skill> --json runs/<运行号>/steps/<序号>-<skill>.diff.json --md <同名>.md` 比较（Windows 上用 `py` 代替 `python3`），只读 `--md` 摘要。两份快照之间只跑了这一个 skill，所以只按业务键配对，code 不同就是不同节点。新增的节点和关系就是这个 skill 的写入，这是当前的**出处记录**；内容被改的节点说明它改写了上游的产出，删除的节点说明它删了别人的东西。后两种是隐式耦合，在事实卡中显著标出。
 4. 某一步失败或产出为空：查原因。缺少上游时，说明依赖图漏了一条边：修图，从这一步续跑，前面的快照保留。原因不在依赖上的，记入事实卡，继续下一个 skill。
 
 运行完成后：
 
-- 把实测的写入回填到每张事实卡的“实测”一栏（每类的节点数、属性和 metadata 键的填充率、关系类型、证据的来源种类）。静态与实测不一致的地方，以实测为准，并在卡上标出。
+- 把实测的写入回填到每张事实卡的“实测”一栏（每类的节点数、属性和 metadata 键的填充率、关系类型、证据的来源种类），数据取自各步 diff 结果的 `measured`；关系类型按新增关系的类对（源类 → 目标类）记。静态与实测不一致的地方，以实测为准，并在卡上标出。
 - 由实测写入生成契约，写入 `atlas/contracts/<skill>/contract.json`，格式见 `/mining-toolkit` 的 `FORMATS.md`，`consumes` 取自修正后的依赖图。
 - 更新 `atlas/graph.md`：标明哪些边经运行验证、哪些是修补的。
 
@@ -138,7 +138,7 @@ disable-model-invocation: true
 
 ## 9. 定位候选
 
-对照采集矩阵和目的，找出合并、拆分、弃用的候选，判断标准见术语表“定位”。合并候选用 `mm artifact-diff` 配对两个 skill 的写入，给出共有和各自独有的数量与样例。
+对照采集矩阵和目的，找出合并、拆分、弃用的候选，判断标准见术语表“定位”。合并候选用 `python3 <本目录>/scripts/snapshot_diff.py overlap <A 的 diff.json> <B 的 diff.json> --md <…>.md` 比较两个 skill 在第 4 步的写入（新增或改写的节点），按类给出共有和各自独有的数量与样例。
 
 每个候选按 [待答问题模板](templates/inbox.md) 写入 `human/inbox.md`，不在本次讨论。用户以后按当前重点挑着处理，结论写进 `human/decisions.md`，执行时作为一次改动，按定位决定触发主循环。
 

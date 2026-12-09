@@ -1,4 +1,6 @@
-"""无版本记录的产物对比（mining.py artifact-diff 的实现）。只用标准库。
+"""无版本记录的产物对比（compare.py artifact-diff 的实现）。只用标准库。
+
+compare-artifacts 技能专用，命令入口是同目录的 compare.py。
 
 两个已挖掘的 db，挖掘时的元模型和 skill 版本都不可考，只能从产物本身对齐，逐节点比较内容。
 计算顺序：
@@ -32,7 +34,7 @@ DEFAULTS = {
 }
 SYSTEM_COLUMNS = {"metagraph_id", "metagraph_rel_id", "source_metagraph_id", "target_metagraph_id",
                   "created_by", "creation_date", "last_updated_by", "last_update_date", "delete_flag"}
-ID_FIELDS = ("code", "id", "entityCode", "key", "sourceAttrCode", "name")
+ID_FIELDS = ("code", "id", "key", "name")  # 优先用这几个；都不合适时，用两边每个元素都有且取值各不相同的其他字段
 STATUS_NAMES = {"changed": "内容有变化", "evidence_only": "只有证据变化", "unchanged": "无变化",
                 "only_a": "只在旧库", "only_b": "只在新库", "related": "关联（模型推断）"}
 HOW_NAMES = {"key": "业务键相同", "mapping": "对照文件", "normalized": "code 规范化后相同"}
@@ -40,6 +42,7 @@ BOUNDARY = [
     "本报告只描述两个库的差异，不判断哪个对：没有版本记录，也没有标准答案可对照。",
     "“只在旧库”只表示新库里找不到，可能是产品代码删了，也可能是这次没挖到，本报告分不出来。",
     "两个库挖掘时用的元模型和 skill 版本不可考，本报告不推测版本。",
+    "不同 class_code 的节点不做模型对照：节点类型不同，不可比；跨类节点只按“只在旧库/只在新库”展示。",
 ]
 
 
@@ -163,7 +166,7 @@ def _cls(key: str) -> str:
 # ---------- 配对 ----------
 
 def norm_code(cls: str, code: str) -> str:
-    """去掉类名前缀，忽略大小写和标点：CommUserService_findUserByuserId 与 API-CommUserServiceFindUserByuserId 相同。"""
+    """去掉类名前缀，忽略大小写和标点：类 X 下的 OrderService_getById 与 X-OrderServiceGetById 相同。"""
     c = code.lower()
     for sep in ("-", "_", ".", ":"):
         if c.startswith(cls.lower() + sep):
@@ -195,6 +198,8 @@ def pair_nodes(a: dict, b: dict, mapping: list[dict]) -> dict:
     for m in mapping:
         if m["a"] not in ka or m["b"] not in kb:
             issues.append({**m, "problem": "键不在库中"})
+        elif _cls(m["a"]) != _cls(m["b"]):
+            issues.append({**m, "problem": "跨类节点不可比，不使用"})
         elif m["kind"] == "related":
             related.append(m)
         elif m["a"] in pairs or m["b"] in used_b:
@@ -256,13 +261,10 @@ def scope_changes(a, b, pr, opts) -> list[dict]:
 
 # ---------- 没配上的节点：分组与候选 ----------
 
-CROSS = "跨类"
-
 
 def residue_groups(a, b, pr) -> list[dict]:
     """没配上、也不在对照文件里的节点，分组交给模型判断。
-    同一个类两边都有剩余，自成一组；只有一边有剩余的类（包括整类消失或新增的类）合成一个跨类组，
-    这样类改了名也能对上。"""
+    只把同一个类两边都有剩余的自成一组；不同 class_code 的节点类型不同、不可比，不生成跨类组。"""
     hit_b = {v["b"] for v in pr["pairs"].values()}
     rel_a = {m["a"] for m in pr["related"]}
     rel_b = {m["b"] for m in pr["related"]}
@@ -273,12 +275,7 @@ def residue_groups(a, b, pr) -> list[dict]:
     for k in sorted(b["nodes"]):
         if k not in hit_b and k not in rel_b:
             rb[_cls(k)].append(k)
-    groups = [{"group": c, "a": ra[c], "b": rb[c]} for c in sorted(ra.keys() & rb.keys())]
-    xa = [k for c in sorted(ra.keys() - rb.keys()) for k in ra[c]]
-    xb = [k for c in sorted(rb.keys() - ra.keys()) for k in rb[c]]
-    if xa and xb:
-        groups.append({"group": CROSS, "a": xa, "b": xb})
-    return groups
+    return [{"group": c, "a": ra[c], "b": rb[c]} for c in sorted(ra.keys() & rb.keys())]
 
 
 def _words(text: str) -> set:
@@ -397,8 +394,9 @@ def merge_matches(forward: list, reverse: list, existing: list | None = None) ->
     """合并模型两个方向的判断，写成对照文件的条目。
     每条判断 {"a", "b", "kind": "same"|"related", "reason"}。两个方向都选中的标“疑似（两次一致）”，
     只有一个方向选中的标“疑似（不稳定）”。只有两个方向都判为 same、且两边各自只有这一个 same 时才记 same，
-    其余记 related。已有对照文件里出现过的节点对原样保留，不覆盖。"""
-    existing = list(existing or [])
+    其余记 related。已有对照文件里出现过的节点对原样保留，不覆盖。
+    不同 class_code 的节点不做对照：这类判断和已有条目直接丢弃，不写入对照文件。"""
+    existing = [m for m in (existing or []) if _cls(m["a"]) == _cls(m["b"])]
     seen = {(m["a"], m["b"]) for m in existing}
     taken_a = {m["a"] for m in existing if m.get("kind", "same") == "same"}
     taken_b = {m["b"] for m in existing if m.get("kind", "same") == "same"}
@@ -406,6 +404,8 @@ def merge_matches(forward: list, reverse: list, existing: list | None = None) ->
     for direction, items in (("forward", forward), ("reverse", reverse)):
         for x in items:
             if not x.get("a") or not x.get("b"):
+                continue
+            if _cls(x["a"]) != _cls(x["b"]):
                 continue
             got[(x["a"], x["b"])][direction] = {"kind": x.get("kind", "related"), "reason": x.get("reason", "")}
     same = {p for p, d in got.items() if len(d) == 2 and all(v["kind"] == "same" for v in d.values())}
@@ -556,7 +556,10 @@ def _id_field(xa: list, xb: list):
     for f in ID_FIELDS:
         if f in ok:
             return f
-    return sorted(ok)[0] if ok else None
+    # 其余候选里，取两边取值重合最多的：标识的值在两边应当保留下来
+    def kept(f):
+        return len({_scalar(e[f]) for e in xa} & {_scalar(e[f]) for e in xb})
+    return min(ok, key=lambda f: (-kept(f), f)) if ok else None
 
 
 def diff_tree(x, y, path, out: list):
@@ -784,6 +787,30 @@ def artifact_diff(db_a: str, db_b: str, node_table=None, rel_table=None, mapping
                       "links": links_b.get(kb, []), "entries": [], "total": 0, "rels": rel_nodes.get(("b", kb), [])})
     r["nodes"] = nodes
 
+    # 模型判断的节点对应：同一 class_code 才收；跨类节点不可比，不做对照。
+    model_pairs = []
+    for m in pr["related"]:
+        na, nb = a["nodes"].get(m["a"], {}), b["nodes"].get(m["b"], {})
+        model_pairs.append({
+            "a": m["a"], "b": m["b"], "kind": "related",
+            "cls_a": _cls(m["a"]), "cls_b": _cls(m["b"]),
+            "name_a": _clip(na.get("name"), 200), "name_b": _clip(nb.get("name"), 200),
+            "desc_a": _clip(na.get("description"), 240), "desc_b": _clip(nb.get("description"), 240),
+            "source": m["source"], "confidence": m["confidence"], "reason": m["reason"]})
+    for ka, v in pairs.items():
+        if v.get("how") != "mapping":
+            continue
+        kb = v["b"]
+        na, nb = a["nodes"].get(ka, {}), b["nodes"].get(kb, {})
+        model_pairs.append({
+            "a": ka, "b": kb, "kind": "same",
+            "cls_a": _cls(ka), "cls_b": _cls(kb),
+            "name_a": _clip(na.get("name"), 200), "name_b": _clip(nb.get("name"), 200),
+            "desc_a": _clip(na.get("description"), 240), "desc_b": _clip(nb.get("description"), 240),
+            "source": v.get("source", "model"), "confidence": v.get("confidence", ""), "reason": v.get("reason", "")})
+    model_pairs.sort(key=lambda x: (x["a"], x["b"]))
+    r["model_pairs"] = model_pairs
+
     ca = Counter(_cls(k) for k in a["nodes"])
     cb = Counter(_cls(k) for k in b["nodes"])
     st = defaultdict(Counter)
@@ -926,6 +953,24 @@ input[type=search]{min-width:240px}.muted{color:var(--muted)}.diff-del{backgroun
 .diff-add{background:var(--add);color:var(--add-fg)}.val{white-space:pre-wrap;word-break:break-all;max-height:240px;overflow:auto;
 font:12px/1.5 ui-monospace,Menlo,monospace}tr.quiet td{color:var(--muted)}button{font:inherit;padding:6px 14px;border:1px solid var(--line);
 border-radius:6px;background:#fff;cursor:pointer}.links li{margin:4px 0}.bar{display:inline-block;height:8px;background:var(--accent);border-radius:4px;vertical-align:middle}
+details.card>summary{list-style:none;display:flex;justify-content:space-between;align-items:center;gap:12px}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary::marker{content:""}
+details.card>summary h2{margin:0}
+.foldhint{font-size:12px;color:var(--muted);white-space:nowrap}
+.foldhint::after{content:"点击展开 ▾"}details[open]>summary .foldhint::after{content:"点击收起 ▴"}
+.sectools{display:flex;justify-content:flex-end;gap:8px;margin:2px 0 8px}
+.sectools button{padding:4px 12px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer}
+.pair{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0;background:#fff}
+.pair .row{display:grid;grid-template-columns:1fr 110px 1fr;gap:10px;align-items:stretch}
+.side{border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-width:0}
+.side.old{background:#fdf4ee}.side.new{background:#f1f8f3}
+.side .lbl{font-size:11px;letter-spacing:.08em;color:var(--muted)}
+.side .k{font:12px/1.4 ui-monospace,Menlo,monospace;word-break:break-all;margin-top:2px}
+.side .nm{font-weight:600;margin-top:2px;font-size:13px}
+.side .ds{color:var(--muted);font-size:12px;margin-top:3px;max-height:4.5em;overflow:hidden}
+.mid{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;text-align:center}
+.pair .why{font-size:12px;color:var(--muted);margin-top:6px}
 """
 
 JS = r"""
@@ -934,6 +979,46 @@ const S = {cls: '', status: 'diff', q: '', ev: false, shown: 100};
 const NAMES = D.status_names, HOW = D.how_names;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const val = v => v === null || v === undefined ? '' : (typeof v === 'string' ? v : JSON.stringify(v));
+const MP = D.model_pairs || [];
+const PS = {oldCls: '', newCls: '', kind: '', conf: '', q: '', shown: 20};
+function pairCls(k) { return String(k || '').split(':')[0]; }
+function pairMatch(p) {
+  if (PS.oldCls && p.cls_a !== PS.oldCls) return false;
+  if (PS.newCls && p.cls_b !== PS.newCls) return false;
+  if (PS.kind && p.kind !== PS.kind) return false;
+  if (PS.conf === 'two' && p.confidence.indexOf('两次一致') < 0) return false;
+  if (PS.conf === 'one' && p.confidence.indexOf('不稳定') < 0) return false;
+  if (PS.q) {
+    const q = PS.q.toLowerCase();
+    if (![p.a, p.b, p.name_a, p.name_b, p.reason].some(x => x && String(x).toLowerCase().includes(q))) return false;
+  }
+  return true;
+}
+function pairCard(p) {
+  const kind = `<span class="tag ${p.kind}">${p.kind === 'same' ? 'same · 同一节点' : 'related · 对应关系'}</span>`;
+  const conf = p.confidence ? `<span class="tag warn">${esc(p.confidence)}</span>` : '';
+  const side = (which, key, name, desc) => `<div class="side ${which}"><div class="lbl">${which === 'old' ? '旧库' : '新库'}</div>` +
+    `<div class="k">${esc(key)}</div><div class="nm">${esc(name || '')}</div><div class="ds">${esc(desc || '（无描述）')}</div></div>`;
+  return `<div class="pair"><div class="row">` + side('old', p.a, p.name_a, p.desc_a) +
+    `<div class="mid">${kind}${conf}<div>↔</div></div>` + side('new', p.b, p.name_b, p.desc_b) +
+    `</div><div class="why">依据：${esc(p.reason || '（无）')}</div></div>`;
+}
+function renderPairs() {
+  const list = MP.filter(pairMatch);
+  document.getElementById('pairs').innerHTML = list.slice(0, PS.shown).map(pairCard).join('') || '<p class="muted">没有符合条件的对应关系。</p>';
+  document.getElementById('pcount').textContent = `共 ${list.length} 条，显示 ${Math.min(PS.shown, list.length)} 条`;
+  const two = MP.filter(p => (p.confidence || '').indexOf('两次一致') >= 0).length;
+  document.getElementById('pairstat').textContent = `· 共 ${MP.length} 条（两次一致 ${two}，只有一侧 ${MP.length - two}）`;
+}
+function fillPairFilters() {
+  const build = (side, label) => {
+    const cs = [...new Set(MP.map(p => side === 'a' ? p.cls_a : p.cls_b))].filter(Boolean).sort();
+    const cnt = c => MP.filter(p => (side === 'a' ? p.cls_a : p.cls_b) === c).length;
+    return `<option value="">${label}</option>` + cs.map(c => `<option value="${esc(c)}">${esc(c)}（${cnt(c)}）</option>`).join('');
+  };
+  document.getElementById('pold').innerHTML = build('a', '全部旧库类型');
+  document.getElementById('pnew').innerHTML = build('b', '全部新库类型');
+}
 function textDiff(a, b) {
   // 字符级对比：旧值里标出删掉的字，新值里标出新增的字
   if (a.length > 1500 || b.length > 1500) return null;
@@ -982,6 +1067,7 @@ function body(n) {
   } else if (n.entries.length) h += '<p class="muted">只有证据变化，勾选“显示证据变化”查看。</p>';
   if (n.rels && n.rels.length) h += '<h3>连线</h3><table><tbody>' + n.rels.map(r =>
     `<tr><td>${r.dir === 'out' ? '→' : '←'} <code>${esc(r.other)}</code></td><td>${FATE[r.fate]}</td><td>${r.changes.map(c => `<code>${esc(c.path)}</code>`).join('，')}</td></tr>`).join('') + '</tbody></table>';
+  else if (n.rel_count) h += `<p class="muted">另有 ${n.rel_count} 条连线变化未列出，见 diff.json。</p>`;
   return h || '<p class="muted">没有更多内容。</p>';
 }
 function match(n) {
@@ -1013,13 +1099,36 @@ document.getElementById('status').onchange = e => { S.status = e.target.value; S
 document.getElementById('q').oninput = e => { S.q = e.target.value.trim(); S.shown = 100; render(); };
 document.getElementById('ev').onchange = e => { S.ev = e.target.checked; render(); };
 document.getElementById('more').onclick = () => { S.shown += 200; render(); };
+document.getElementById('foldall').onclick = () => { document.querySelectorAll('details.card').forEach(d => { d.open = false; }); };
+document.getElementById('openall').onclick = () => { document.querySelectorAll('details.card').forEach(d => { d.open = true; }); };
+document.getElementById('pkind').onchange = e => { PS.kind = e.target.value; PS.shown = 20; renderPairs(); };
+document.getElementById('pconf').onchange = e => { PS.conf = e.target.value; PS.shown = 20; renderPairs(); };
+document.getElementById('pold').onchange = e => { PS.oldCls = e.target.value; PS.shown = 20; renderPairs(); };
+document.getElementById('pnew').onchange = e => { PS.newCls = e.target.value; PS.shown = 20; renderPairs(); };
+document.getElementById('pq').oninput = e => { PS.q = e.target.value.trim(); PS.shown = 20; renderPairs(); };
+document.getElementById('pmore').onclick = () => { PS.shown += 40; renderPairs(); };
 document.querySelectorAll('[data-goto]').forEach(a => a.addEventListener('click', ev => {
   ev.preventDefault(); S.cls = a.dataset.goto; S.status = a.dataset.status || 'diff'; clsSel.value = S.cls;
   document.getElementById('status').value = S.status; S.shown = 100; render();
   document.getElementById('detail').scrollIntoView({behavior: 'smooth'});
 }));
+fillPairFilters();
 render();
+renderPairs();
 """
+
+
+def _fold_sections(html: str) -> str:
+    """把每个顶层 card 变成可折叠的 details，标题保留，默认展开。"""
+    def repl(m):
+        attrs = m.group(1).strip()
+        body = m.group(2)
+        h = re.match(r"\s*<h2[^>]*>(.*?)</h2>", body, re.S)
+        title = h.group(1) if h else "详情"
+        rest = body[h.end():] if h else body
+        return ('<details class="card"%s open><summary><h2>%s</h2><span class="foldhint"></span></summary>'
+                '<div>%s</div></details>' % ((" " + attrs) if attrs else "", title, rest))
+    return re.sub(r'<section class="card"([^>]*)>([\s\S]*?)</section>', repl, html)
 
 
 def _num(x, cls_name="", goto=None, status=None) -> str:
@@ -1034,10 +1143,11 @@ def to_html(r: dict, summary: str | None = None) -> str:
     H = [f'<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
          f'<title>{_e(title)}</title><style>{CSS}</style></head><body><main>',
          f'<h1>{_e(title)}</h1><div class="sub">旧库 <code>{_e(r["a"])}</code> → 新库 <code>{_e(r["b"])}</code></div>',
+         '<div class="sectools"><button id="foldall" type="button">全部折叠</button><button id="openall" type="button">全部展开</button></div>',
          '<section class="card"><h2>先读这里</h2><ul>' + "".join(f"<li>{_e(x)}</li>" for x in BOUNDARY) + "</ul></section>"]
     if r["blocked"]:
         H.append('<section class="card"><h2>无法比较</h2><p>' + _e("；".join(r["blocked"])) + "</p></section></main></body></html>")
-        return "".join(H)
+        return _fold_sections("".join(H))
     H.append(_summary_html(summary))
 
     # 数量总览
@@ -1079,6 +1189,22 @@ def to_html(r: dict, summary: str | None = None) -> str:
                      f"<td class='n'>{s['related_links']}</td></tr>")
         H.append("</tbody></table></section>")
 
+    # 模型判断的对应
+    H.append('<section class="card" id="pairs-sec"><h2>模型判断的对应 <span id="pairstat" class="muted"></span></h2>'
+             '<p class="muted">两边 code 对不上、由模型判断出来的对应。左栏旧库对象，右栏新库对象；'
+             'same = 同一个东西换了写法，related = 不是同一个但互相对应。模型推断，未经确认。'
+             '不同 class_code 的节点类型不同、不可比，不做对照。</p>'
+             '<div class="controls">'
+             '<select id="pkind"><option value="">全部类型</option><option value="same">same（同一节点）</option>'
+             '<option value="related">related（对应关系）</option></select>'
+             '<select id="pconf"><option value="">全部置信度</option><option value="two">两次一致</option>'
+             '<option value="one">只有一侧判断</option></select>'
+             '<select id="pold"><option value="">全部旧库类型</option></select>'
+             '<select id="pnew"><option value="">全部新库类型</option></select>'
+             '<input id="pq" type="search" placeholder="搜索 code、名称或依据">'
+             '<span id="pcount" class="muted"></span></div><div id="pairs"></div>'
+             '<p><button id="pmore">再显示 20 条</button></p></section>')
+
     # 结构
     H.append('<section class="card"><h2>结构变化</h2><p class="muted">按类列出各个字段路径在两个库里的填充率（有值的节点占比）。'
              '数组下标记为 <code>[]</code>；键名本身是数据的位置（如接口路径、模型名）记为 <code>&lt;*&gt;</code>。'
@@ -1118,7 +1244,7 @@ def to_html(r: dict, summary: str | None = None) -> str:
     opts = "".join(f'<option value="{k}">{v}</option>' for k, v in
                    [("diff", "有差异的（默认）")] + list(STATUS_NAMES.items()) + [("all", "全部")])
     H.append('<section class="card" id="detail"><h2>节点明细</h2><div class="controls">'
-             '<select id="cls"><option value="">全部类</option></select>'
+             '<select id="cls"><option value="">全部节点类型</option></select>'
              f'<select id="status">{opts}</select><input id="q" type="search" placeholder="搜索 code 或名称">'
              '<label><input id="ev" type="checkbox"> 显示证据变化</label><span id="count" class="muted"></span></div>'
              '<div id="nodes"></div><p><button id="more">再显示 200 个</button></p></section>')
@@ -1161,7 +1287,15 @@ def to_html(r: dict, summary: str | None = None) -> str:
                      f"节点的 <code>metadata_content</code> 只有空结构，例如 <code>{_e(x['example'])}</code>。</p>")
     H.append("</section>")
 
-    data = {"nodes": r["nodes"], "status_names": STATUS_NAMES, "how_names": HOW_NAMES}
+    # 页面数据只嵌入每个节点前 6 条差异，控制单文件体积；完整明细在 diff.json。
+    data_nodes = []
+    for n in r["nodes"]:
+        nn = {k: v for k, v in n.items() if k != "rels"}
+        nn["entries"] = list(n.get("entries") or [])[:6]
+        nn["rel_count"] = len(n.get("rels") or [])
+        data_nodes.append(nn)
+    data = {"nodes": data_nodes, "status_names": STATUS_NAMES, "how_names": HOW_NAMES,
+            "model_pairs": r.get("model_pairs") or []}
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
-    H.append(f'</main><script id="data" type="application/json">{blob}</script><script>{JS}</script></body></html>')
-    return "".join(H)
+    page = _fold_sections("".join(H))
+    return page + f'</main><script id="data" type="application/json">{blob}</script><script>{JS}</script></body></html>'

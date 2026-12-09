@@ -31,7 +31,7 @@
 | `ask-mining` | 手动 | 路由：现在该走哪条路线 |
 | `setup-mining-workspace` | 手动 | 摸清来源和存量 skill 的实际读写，建采集矩阵，在完整库上跑出基线，按语义类别写下目的，登记缺口 |
 | `mining-vocabulary` | 模型可调用 | 术语的唯一定义处 |
-| `mining-toolkit` | 模型可调用 | 确定性工具包（`mm` 命令，14 个子命令）和文件格式 |
+| `mining-toolkit` | 模型可调用 | 确定性工具包（`mm` 命令，12 个子命令）和文件格式 |
 | `plan-change` | 手动 | 从一个触发出发：经采集矩阵算范围和花费，问用户，写简报，按依赖拆卡 |
 | `evolve-skill` | 手动 | 按卡改进一个 skill：复用基线、预算内假设驱动、取差异、对照目的自审 |
 | `review-diff` | 手动 | 用户裁决和抽检差异模式，接受或打回；写回结论用例和目的，更新基线并交付，记录消费侧回报 |
@@ -42,7 +42,6 @@
 | `assess-proposal` | 手动 | 评审提案：闭包差异、按需消融、借鉴、关卡 |
 | `mining-retro` | 手动 | 复盘：汇总向上回流的材料，改进目的、采集矩阵、定位和开发环境 |
 | `design-eval` | 手动 | 可选：接入埋点、外部清单等加强手段 |
-| `compare-artifacts` | 手动 | 两个没有版本记录的 db：生成 HTML 差异报告，细化到每个节点 |
 
 `mining-retro` 依赖 Matt Pocock 的 `writing-for-agents`（上游仓库 `mattpocock/skills`，MIT 许可证）。本包不收录它；运行 `/setup-mining-workspace` 时会检查，缺少的话说明情况，经你确认后由 agent 从 GitHub 下载安装；内网访问不了 GitHub 时，agent 会给出下载地址，由你自己下载后放进技能目录。
 
@@ -51,6 +50,8 @@
 安装时，每个技能目录是单独放进 agent 的技能目录（如 `~/.claude/skills/`）的，技能之间不能靠相对路径共享文件。所以工具包本身做成了技能 `mining-toolkit`：脚本在它的 `scripts/` 下，格式文档在它的目录里。其他技能需要运行命令时先加载它，加载后就能得到它的目录。各技能中的 `mm` 指 `python3 <mining-toolkit 目录>/scripts/mining.py`（Windows 上用 `py` 代替 `python3`）。
 
 工具包只依赖 Python 3.10 及以上版本的标准库，无需安装依赖。在 CI 这类没有 agent 的环境中，直接按上面的路径调用即可。
+
+只服务于一个技能的脚本不放进工具包，放在该技能自己的 `scripts/` 下，测试也随它走，例如 `setup-mining-workspace` 的 `snapshot_diff.py`（相邻快照的差异、skill 写入的重叠）。这样改一个技能的脚本不会影响别的技能。
 
 ## 安装
 
