@@ -1229,6 +1229,8 @@ def md_stale(d: dict) -> str:
 # ---------- CLI ----------
 
 def main(argv=None) -> int:
+    if hasattr(sys.stdout, "reconfigure"):  # Windows 管道的默认编码不是 UTF-8，中文和特殊字符会报错
+        sys.stdout.reconfigure(encoding="utf-8")
     p = argparse.ArgumentParser(prog="mining.py", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)

@@ -6,7 +6,7 @@ mining-method 开发技能从本文件读取路径和命令。术语见 `/mining
 
 命令中的 `mm` 由 `/mining-toolkit` 技能提供，文件格式见该技能的 `FORMATS.md`。
 
-- 在 CI 等没有 agent 的环境中运行时，`mm` 指：`python3 <mining-toolkit 安装目录>/scripts/mining.py`
+- 在 CI 等没有 agent 的环境中运行时，`mm` 指：`python3 <mining-toolkit 安装目录>/scripts/mining.py`（Windows 上用 `py` 代替 `python3`）
 
 ## 元模型
 

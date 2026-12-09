@@ -13,7 +13,7 @@
 | 名字 | 是什么 |
 |---|---|
 | **metagraph-skills** | 语义挖掘流水线本身：`metamodel-sync` 拉取元模型，`db init` 建库并把关全部写入，各挖掘 skill 从代码、文档等来源中采集业务语义，写入语义图 |
-| **mining-method** | 开发和维护这条流水线的**方法论**，以一套 Claude Code 技能的形式落地。也就是本包 |
+| **mining-method** | 开发和维护这条流水线的**方法论**，以一套 agent 技能的形式落地，适用于 Claude Code、cac 和 dsh。也就是本包 |
 
 mining-method 不负责挖掘。它回答的是另一类问题：
 
@@ -110,23 +110,27 @@ agent 不会问你“这个字段是什么意思”：那是元模型的事。�
 
 ### 4.1 安装
 
-**让 agent 来装**（推荐）。在 Claude Code 里对 agent 说：
+支持三个 coding agent：Claude Code（`claude`）、`cac`、`dsh`，技能分别装到 `~/.claude/skills/`、`~/.cac/skills/`、`~/.dsh/skills/`。安装脚本不猜你在用哪个，必须用 `--agent` 指明。macOS、Linux、Windows 通用。
 
-> 安装 https://github.com/acd19ml/study-abroad-ontology/tree/main/mining-method 里的技能：把每个含 `SKILL.md` 的子目录整个放进 `~/.claude/skills/`，保持目录名不变，然后运行 mining-toolkit 的自检。
+**让 agent 来装**（推荐）。在你正在用的 agent 里对它说：
+
+> 克隆 https://github.com/acd19ml/study-abroad-ontology ，进入 mining-method，用 `python3 install.py --agent <你自己：claude、cac 或 dsh>` 把各技能装进你自己的技能目录（Windows 上用 `py` 代替 `python3`），然后运行它最后打印的自检命令。
 
 **手动安装：**
 
 ```bash
 git clone https://github.com/acd19ml/study-abroad-ontology.git
 cd study-abroad-ontology/mining-method
-./install.sh --dry-run   # 先看看会做什么
-./install.sh             # 把各技能链接到 ~/.claude/skills/
+python3 install.py --agent cac --dry-run   # 先看看会做什么
+python3 install.py --agent cac             # 把各技能链接到 ~/.cac/skills/
 python3 -m unittest discover -b -s mining-toolkit/scripts/tests   # 自检
 ```
 
-`install.sh` 用的是符号链接，克隆下来的目录不要删除或移动。工具包只需要 Python 3.10 及以上版本，不用装任何依赖。
+Windows 上把 `python3` 换成 `py`。
 
-`mining-retro` 会用到 Matt Pocock 的 `writing-for-agents`。不用自己去找：运行 `/setup-mining-workspace` 时会检查，缺少的话先说明，**你确认后**由 agent 从 GitHub 下载安装。新装的技能一般要开一个新会话才能用。
+`install.py` 默认用链接（Windows 上是目录联接，不需要管理员权限），克隆下来的目录不要删除或移动，`git pull` 后技能随之更新。不想用链接就加 `--copy`，更新时重跑一次。工具包只需要 Python 3.10 及以上版本，不用装任何依赖。
+
+`mining-retro` 会用到 Matt Pocock 的 `writing-for-agents`。不用自己去找：运行 `/setup-mining-workspace` 时会检查，缺少的话先说明，**你确认后**由 agent 从 GitHub 下载安装。公司内网访问不了 GitHub 时，agent 会给出下载地址和放置位置，由你在能上外网的电脑上下载后复制进去。新装的技能一般要开一个新会话才能用。
 
 ### 4.2 在流水线仓库上运行 setup
 

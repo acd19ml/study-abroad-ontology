@@ -44,24 +44,30 @@
 | `design-eval` | 手动 | 可选：接入埋点、外部清单等加强手段 |
 | `compare-artifacts` | 手动 | 两个没有版本记录的 db：生成 HTML 差异报告，细化到每个节点 |
 
-`mining-retro` 依赖 Matt Pocock 的 `writing-for-agents`（上游仓库 `mattpocock/skills`，MIT 许可证）。本包不收录它；运行 `/setup-mining-workspace` 时会检查，缺少的话说明情况，经你确认后由 agent 从 GitHub 下载安装。
+`mining-retro` 依赖 Matt Pocock 的 `writing-for-agents`（上游仓库 `mattpocock/skills`，MIT 许可证）。本包不收录它；运行 `/setup-mining-workspace` 时会检查，缺少的话说明情况，经你确认后由 agent 从 GitHub 下载安装；内网访问不了 GitHub 时，agent 会给出下载地址，由你自己下载后放进技能目录。
 
 ## 工具包为什么是一个技能
 
-安装时，每个技能目录是单独放进 `~/.claude/skills/` 的，技能之间不能靠相对路径共享文件。所以工具包本身做成了技能 `mining-toolkit`：脚本在它的 `scripts/` 下，格式文档在它的目录里。其他技能需要运行命令时先加载它，加载后就能得到它的目录。各技能中的 `mm` 指 `python3 <mining-toolkit 目录>/scripts/mining.py`。
+安装时，每个技能目录是单独放进 agent 的技能目录（如 `~/.claude/skills/`）的，技能之间不能靠相对路径共享文件。所以工具包本身做成了技能 `mining-toolkit`：脚本在它的 `scripts/` 下，格式文档在它的目录里。其他技能需要运行命令时先加载它，加载后就能得到它的目录。各技能中的 `mm` 指 `python3 <mining-toolkit 目录>/scripts/mining.py`（Windows 上用 `py` 代替 `python3`）。
 
 工具包只依赖 Python 3.10 及以上版本的标准库，无需安装依赖。在 CI 这类没有 agent 的环境中，直接按上面的路径调用即可。
 
 ## 安装
 
-**交给 agent 安装时**，告诉它：把本目录下每个含 `SKILL.md` 的子目录，整个放进 `~/.claude/skills/`（保持目录名不变，子目录里的 `scripts/` 和 `templates/` 也要一起带上），然后运行 `mining-toolkit` 的自检。
+支持三个 coding agent：Claude Code（`claude`，装到 `~/.claude/skills/`）、`cac`（`~/.cac/skills/`）、`dsh`（`~/.dsh/skills/`）。安装脚本不猜你在用哪个，必须用 `--agent` 指明。macOS、Linux、Windows 通用。
+
+**交给 agent 安装时**，在你正在用的 agent 里告诉它：克隆本仓库，用 `python3 install.py --agent <你自己：claude、cac 或 dsh>` 把各技能装进你自己的技能目录（Windows 上用 `py` 代替 `python3`），然后运行它最后打印的自检命令。
 
 **手动安装时**：
 
 ```
-./install.sh            # 把各技能链接到 ~/.claude/skills/
-./install.sh --dry-run  # 只显示将要做什么
+python3 install.py --agent cac --dry-run   # 只显示将要做什么
+python3 install.py --agent cac             # 把各技能链接到 ~/.cac/skills/
 python3 -m unittest discover -b -s mining-toolkit/scripts/tests   # 自检
+
+# Windows（PowerShell 或 cmd）
+py install.py --agent dsh
+py -m unittest discover -b -s mining-toolkit\scripts\tests
 ```
 
 安装后，在流水线仓库中运行 `/setup-mining-workspace`。

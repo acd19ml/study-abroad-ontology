@@ -11,6 +11,8 @@ description: 语义挖掘流水线的确定性工具包：元模型差异、契�
 python3 <本目录>/scripts/mining.py
 ```
 
+Windows 上用 `py` 代替 `python3`（命令找不到时再试 `python`），下文同。
+
 只依赖 Python 3.10 及以上版本的标准库，无需安装。所有子命令都输出 JSON 到标准输出；加 `--md <路径>` 会另写一份 Markdown 摘要，便于给人看。用于把关的子命令，在未通过时退出码为 1。
 
 ## 子命令

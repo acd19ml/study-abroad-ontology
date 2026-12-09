@@ -20,23 +20,32 @@ disable-model-invocation: true
 
 `mining-retro` 会调用 Matt Pocock 的技能：
 
-| 依赖 | 被谁调用 | 上游参考位置 |
-|---|---|---|
-| `writing-for-agents` | `mining-retro` | `skills/productivity/writing-for-agents` |
+| 依赖 | 被谁调用 | 上游参考位置 | 网页地址 |
+|---|---|---|---|
+| `writing-for-agents` | `mining-retro` | `skills/productivity/writing-for-agents` | https://github.com/mattpocock/skills/tree/main/skills/productivity/writing-for-agents |
 
 上游仓库：`https://github.com/mattpocock/skills`（MIT 许可证）。
 
-检查每个依赖是否已安装：看可用技能列表里有没有它，或者看 `~/.claude/skills/<名称>/SKILL.md` 是否存在。都装好了就直接进入第 1 步。
+检查每个依赖是否已安装：看可用技能列表里有没有它，或者看你的技能目录（Claude Code 是 `~/.claude/skills/`，cac 是 `~/.cac/skills/`，dsh 是 `~/.dsh/skills/`）下的 `<名称>/SKILL.md` 是否存在。都装好了就直接进入第 1 步。
 
-缺少依赖时，先告诉用户：缺哪几个、各自被哪些技能用到、将从上面的仓库下载、会装到 `~/.claude/skills/` 下。**等用户确认后再下载**，下载由你自己完成，不需要用户提供链接。用户拒绝时，在完成汇报中写明哪些技能因此不可用。
+缺少依赖时，先告诉用户：缺哪几个、各自被哪些技能用到、将从上面的仓库下载、会装到你的技能目录下。**等用户确认后再下载**，下载由你自己完成，不需要用户提供链接。用户拒绝时，在完成汇报中写明哪些技能因此不可用。
 
 下载步骤：
 
 1. 新建一个空的临时目录，把上游仓库浅克隆进去：`git clone --depth 1 https://github.com/mattpocock/skills <临时目录>`。
 2. 在克隆结果中找到每个依赖的目录：先看上表的参考位置；位置变了，就搜索 `SKILL.md` 中 `name:` 等于该名称的目录。确认找到的 `SKILL.md` 中 `name` 与依赖名一致。
 3. 读一遍每个依赖的 `SKILL.md`。它会进入 agent 的指令，内容与上表描述的用途明显不符时，停下告诉用户。
-4. 把依赖目录整个复制到 `~/.claude/skills/<名称>/`，连同其中的格式文件和 `agents/` 子目录。目标位置已存在同名目录时不覆盖，告诉用户。
+4. 把依赖目录整个复制到你的技能目录下的 `<名称>/`，连同其中的格式文件和 `agents/` 子目录。目标位置已存在同名目录时不覆盖，告诉用户。
 5. 删除临时目录。
+
+**拉不下来时**（例如公司内网访问不了 GitHub，克隆失败或超时），不要反复重试，改为让用户自己下载。把下面的内容告诉用户，其中技能目录换成用户正在用的那个 agent 的实际路径：
+
+- 缺哪几个依赖，各自被哪些技能用到。
+- 下载地址：上表中每个依赖的网页地址；整个仓库的压缩包是 https://github.com/mattpocock/skills/archive/refs/heads/main.zip 。在能上外网的电脑上打开即可下载。
+- 安装方法：解压后，找到依赖所在的目录（参考上表的位置；找不到时，找 `SKILL.md` 里 `name:` 等于依赖名的目录），把整个目录复制到技能目录下，目录名保持为依赖名。例如 `~/.cac/skills/writing-for-agents/SKILL.md`；Windows 上 `~` 指 `C:\Users\<用户名>`。
+- 装好后告诉你，或者开一个新会话。
+
+用户说装好后，按上面检查是否已安装的方法核对，并读一遍它的 `SKILL.md`，做第 3 步的检查。用户暂时装不了的，在完成汇报中写明哪些技能因此不可用，其余步骤照常进行。
 
 新安装的技能，通常要等下一个会话才会出现在可用技能列表中。安装完成后提醒用户这一点。
 
