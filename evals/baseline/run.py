@@ -180,6 +180,23 @@ def sha(text: str) -> str:
     return hashlib.sha1(text.encode("utf-8")).hexdigest()[:12]
 
 
+def standard(q: dict) -> dict:
+    return {k: q.get(k) for k in ("expected_behavior", "conclusion", "must_include", "must_not", "basis")}
+
+
+def judge_key(q: dict, answer_text: str) -> str:
+    return sha(answer_text + json.dumps(standard(q), ensure_ascii=False, sort_keys=True))
+
+
+def judgment_current(j: dict, q: dict, a: dict) -> bool:
+    """评分是否仍对应当前的回答和标准答案；任一改过就要重评。早期记录缺少摘要，按能核对的部分判断。"""
+    if "key_sha" in j:
+        return j["key_sha"] == judge_key(q, a["text"])
+    if "answer_sha" in j:
+        return j["answer_sha"] == sha(a["text"])
+    return True
+
+
 class Appender:
     def __init__(self, p: Path):
         self.p, self.lock = p, threading.Lock()
@@ -199,15 +216,17 @@ def parse_json(text: str) -> dict:
 
 def stage_answer(run: Path, cfg: dict, ep: Endpoint, args) -> None:
     out = Appender(run / "answers.jsonl")
-    done = set(latest_ok(run / "answers.jsonl"))
+    qs = load_questions(cfg["ids"], cfg["limit"], cfg.get("statuses", ["confirmed"]))
+    qsha = {q["id"]: sha(question_text(q)) for q in qs}
+    # 题面改过（摘要不同）的要重答；早期记录没有摘要，视为未改
+    done = {k for k, a in latest_ok(run / "answers.jsonl").items() if a.get("q_sha", qsha.get(k[0])) == qsha.get(k[0])}
     system = ANSWER_SYSTEM.format(context=build_context(cfg["context"]))
-    jobs = [(q, rep) for q in load_questions(cfg["ids"], cfg["limit"], cfg.get("statuses", ["confirmed"])) for rep in range(cfg["reps"])
-            if (q["id"], rep) not in done]
+    jobs = [(q, rep) for q in qs for rep in range(cfg["reps"]) if (q["id"], rep) not in done]
     print(f"答题：待跑 {len(jobs)} 次（已完成 {len(done)}）")
 
     def work(job):
         q, rep = job
-        rec = {"id": q["id"], "rep": rep, "model": ep.model}
+        rec = {"id": q["id"], "rep": rep, "model": ep.model, "q_sha": qsha[q["id"]]}
         try:
             rec.update(chat(ep, system, question_text(q), temperature=cfg["temperature"],
                             max_tokens=args.max_tokens, timeout=args.timeout))
@@ -228,7 +247,7 @@ def stage_judge(run: Path, cfg: dict, ep: Endpoint, args) -> None:
     answers = latest_ok(run / "answers.jsonl")
     # 评分对应的回答被重跑过（摘要不同），旧评分作废；早期记录没有摘要，视为对应
     done = {k for k, j in latest_ok(run / "judgments.jsonl").items()
-            if k in answers and j.get("answer_sha", sha(answers[k]["text"])) == sha(answers[k]["text"])}
+            if k in answers and k[0] in qmap and judgment_current(j, qmap[k[0]], answers[k])}
     hint = "" if not cfg["judge_with_prd"] else "需要判断条目是否等价时，查阅下面附的 PRD。"
     system = JUDGE_SYSTEM.format(basis_hint=hint)
     if cfg["judge_with_prd"]:
@@ -238,10 +257,10 @@ def stage_judge(run: Path, cfg: dict, ep: Endpoint, args) -> None:
 
     def work(a):
         q = qmap[a["id"]]
-        std = {k: q.get(k) for k in ("expected_behavior", "conclusion", "must_include", "must_not", "basis")}
+        std = standard(q)
         user = (f"【题目】\n{question_text(q)}\n\n【标准答案】\n{json.dumps(std, ensure_ascii=False, indent=1)}"
                 f"\n\n【待评回答】\n{a['text']}")
-        rec = {"id": a["id"], "rep": a["rep"], "model": ep.model, "answer_sha": sha(a["text"])}
+        rec = {"id": a["id"], "rep": a["rep"], "model": ep.model, "key_sha": judge_key(q, a["text"])}
         try:
             r = chat(ep, system, user, temperature=0, max_tokens=args.max_tokens, timeout=args.timeout)
             rec.update(usage=r["usage"], raw=r["text"])
@@ -275,7 +294,7 @@ def stage_report(run: Path, cfg: dict, ans_ep: Endpoint, judge_ep: Endpoint) -> 
     qmap = {q["id"]: q for q in load_questions(cfg["ids"], cfg["limit"], cfg.get("statuses", ["confirmed"]))}
     answers = latest_ok(run / "answers.jsonl")
     judgments = {k: j for k, j in latest_ok(run / "judgments.jsonl").items()
-                 if k in answers and j.get("answer_sha", sha(answers[k]["text"])) == sha(answers[k]["text"])}
+                 if k in answers and k[0] in qmap and judgment_current(j, qmap[k[0]], answers[k])}
     rows = []
     for k, j in sorted(judgments.items()):
         if k in answers and k[0] in qmap:

@@ -19,9 +19,11 @@ cp evals/baseline/.env.example evals/baseline/.env   # 填写地址、密钥、�
 ```sh
 python3 evals/baseline/run.py estimate                      # 只估算，不调用接口
 python3 evals/baseline/run.py all --limit 2 --reps 1        # 试跑
-python3 evals/baseline/run.py all                           # 全量：46 道 × 3 次
-python3 evals/baseline/run.py all --run 20261208-153000     # 中断后续跑，已完成的不重跑
+python3 evals/baseline/run.py all                           # 全量：已确认的题 × 3 次
+python3 evals/baseline/run.py all --run 20261208-153000     # 续跑：已完成且没变的不重跑
 ```
+
+续跑时，空回答（多为推理用尽 `--max-tokens`）、题面改过的回答、回答或标准答案改过的评分，会自动重做。记录文件只追加，同一题同一次以最后一条为准；要手动作废某条，追加一条带 `error` 的记录即可。`--max-tokens` 含推理 token，默认 16384。
 
 也可以分阶段：`answer`（答题）、`judge`（评分）、`report`（汇总，不调用接口）。
 
@@ -51,4 +53,4 @@ python3 evals/baseline/run.py all --run 20261208-153000     # 中断后续跑，
 ## 限制
 
 - 只考开发集，不含留出集，也不用 `variants` 中的其他问法。
-- 题目的问法与 PRD 同出一源，得分可能偏高；留出集用来检查这一点。
+- 题目的问法与 PRD 同出一源，得分可能偏高。用户判断开发集就是自己平时的问法，留出集暂不启用（2026-12-10）。
