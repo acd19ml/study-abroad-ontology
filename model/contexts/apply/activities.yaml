@@ -231,7 +231,7 @@ activities:
 
 - id: act.apply.record_background_fact
   name: 录入背景事实
-  status: draft
+  status: active
   flow: flow.apply.background
   capability: cap.apply.background_facts
   inputs: [学生上传的文件或口述]
@@ -246,7 +246,7 @@ activities:
 
 - id: act.apply.correct_background_fact
   name: 更正背景事实
-  status: draft
+  status: active
   flow: flow.apply.background
   capability: cap.apply.background_facts
   inputs: [obj.apply.background_fact]
@@ -261,7 +261,7 @@ activities:
 
 - id: act.apply.resolve_material_conflict
   name: 核对资料矛盾
-  status: draft
+  status: active
   flow: flow.apply.background
   capability: cap.apply.background_facts
   inputs: [互相矛盾的客户材料]
@@ -379,7 +379,7 @@ activities:
 
 - id: act.apply.assess_change_impact
   name: 评估变化影响并提醒
-  status: draft
+  status: active
   flow: flow.apply.change_reminder
   capability: cap.apply.change_alert
   inputs: [变化（背景事实、成绩或项目要求）]
@@ -397,7 +397,7 @@ activities:
 
 - id: act.apply.draft_school_email
   name: 起草学校邮件
-  status: draft
+  status: active
   flow: flow.apply.change_reminder
   capability: cap.apply.change_alert
   inputs: [obj.apply.application, 最新语言成绩]
@@ -414,7 +414,7 @@ events:
 
 - { id: evt.apply.requirement_changed, status: active, name: 项目要求已变化, source: [act.apply.sync_official_site, act.apply.record_manual_correction], payload: [项目, 申请季, 要求项, 旧值, 新值, 时间], refs: [BR-05, US-0403-AC3] }
 - { id: evt.apply.conflict_found, status: active, name: 发现要求冲突, source: [act.apply.sync_official_site], payload: [项目要求, 官网值, 手动修正值], refs: [BR-31] }
-- { id: evt.apply.background_fact_changed, status: draft, name: 背景事实已补充或更正, source: [act.apply.record_background_fact, act.apply.correct_background_fact], payload: [学生, 背景事实编号, 类别, 旧内容, 新内容], description: 类别为语言成绩时即语言成绩更新, refs: [US-0606] }
+- { id: evt.apply.background_fact_changed, status: active, name: 背景事实已补充或更正, source: [act.apply.record_background_fact, act.apply.correct_background_fact], payload: [学生, 背景事实编号, 类别, 旧内容, 新内容], description: 类别为语言成绩时即语言成绩更新, refs: [US-0606] }
 - { id: evt.apply.ps_checked, status: active, name: PS 已检查, source: [act.apply.check_ps], payload: [PS 版本, 检查结果, 来源], refs: [US-0706, US-0705-AC7] }
 - { id: evt.apply.application_submitted, status: active, name: 申请已递交, source: [act.apply.record_submitted], payload: [申请], refs: [US-0710] }
 - { id: evt.apply.application_restored, status: active, name: 申请已恢复, source: [act.apply.restore_application], payload: [申请, 放弃期间], refs: [US-0709-AC4] }

@@ -9,7 +9,7 @@ roles:
   description: 用户本人，系统唯一使用者；负责咨询、制作材料、录入学生和客户的确认、网申递交
   executes: [act.apply.record_manual_correction, act.apply.confirm_conflict, act.apply.recommend_programs, act.apply.record_intention, act.apply.record_continue_decision, act.apply.send_checklist, act.apply.record_checklist_confirmation, act.apply.replace_checklist_material, act.apply.record_submitted, act.apply.abandon_application, act.apply.restore_application, act.apply.record_result, act.apply.record_background_fact, act.apply.correct_background_fact, act.apply.upload_student_edit, act.apply.record_student_review, act.apply.record_final_confirmation]
   confirms: []
-  chooses: [plan.apply.supplement_online, plan.apply.supplement_by_email, plan.apply.keep_both, plan.apply.update_correction, plan.apply.accept_student_edit, plan.apply.revise_student_edit]
+  chooses: [plan.apply.supplement_online, plan.apply.supplement_by_email, plan.apply.keep_both, plan.apply.update_correction]
   refs: [B8, GLOSSARY]
 
 - id: role.apply.ai_assistant

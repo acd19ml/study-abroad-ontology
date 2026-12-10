@@ -151,7 +151,7 @@ rules:
 
 - id: rule.apply.material_conflict
   name: 资料矛盾解释不了交顾问
-  status: draft
+  status: active
   kind: constraint
   strength: normative
   applies_to: act.apply.resolve_material_conflict
@@ -231,7 +231,7 @@ rules:
 
 - id: rule.apply.reassess_only
   name: 变化只触发重新评估
-  status: draft
+  status: active
   kind: constraint
   strength: normative
   applies_to: act.apply.assess_change_impact
@@ -242,7 +242,7 @@ rules:
 
 - id: rule.apply.remind_consultant_only
   name: 提醒只发给顾问
-  status: draft
+  status: active
   untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   kind: constraint
   strength: normative
@@ -264,14 +264,14 @@ policies:
 
 - id: pol.apply.remind_on_change
   name: 变化即评估并提醒
-  status: draft
+  status: active
   trigger: [evt.apply.background_fact_changed, evt.apply.requirement_changed]
   then: act.apply.assess_change_impact
   refs: [BR-22, US-0606-AC2, US-0403-AC3, US-1702]
 
 - id: pol.apply.rejudge_eligibility
   name: 依据变化时重新判断达标
-  status: draft
+  status: active
   trigger: [evt.apply.background_fact_changed, evt.apply.requirement_changed]
   when: 变化涉及成绩或最低申请条件，且 申请.还没递交 = 是
   then: act.apply.judge_eligibility
@@ -279,7 +279,7 @@ policies:
 
 - id: pol.apply.language_score_supplement
   name: 已递交项目补充语言成绩
-  status: draft
+  status: active
   trigger: evt.apply.background_fact_changed
   when: 背景事实.类别 = 语言成绩，申请.状态 = 已递交，且 申请.申请结果 未录入（等待结果）
   then: scn.apply.language_score_supplement
@@ -287,7 +287,7 @@ policies:
 
 - id: pol.apply.remind_on_restore
   name: 恢复时补提醒
-  status: draft
+  status: active
   trigger: evt.apply.application_restored
   when: 放弃期间有变化
   then: act.apply.assess_change_impact
@@ -295,7 +295,7 @@ policies:
 
 - id: pol.apply.unfinished_ps_for_failed_student_edit
   name: 学生自改稿未通过规则检查
-  status: draft
+  status: active
   untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   trigger: evt.apply.ps_checked
   when: PS 版本.来源 = 学生自改，且 PS 版本.状态 = 检查不合格

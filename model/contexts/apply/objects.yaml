@@ -166,7 +166,7 @@ objects:
 
 - id: obj.apply.student
   name: 学生
-  status: draft
+  status: active
   description: 申请人，服务对象；不操作系统（GLOSSARY“申请人”）。
   identity: [学生]
   attributes:
@@ -180,7 +180,7 @@ objects:
 
 - id: obj.apply.background_fact
   name: 背景事实
-  status: draft
+  status: active
   description: 学生提供（上传的文件或口述）、由顾问录入的经历、成绩等事实；录入即为已确认事实，不需要学生逐条核对。
   identity: [学生, 编号]
   attributes:
@@ -209,7 +209,7 @@ objects:
 
 - id: obj.apply.client_material
   name: 客户材料
-  status: draft
+  status: active
   description: 客户提供的材料，如成绩单、在读证明、雅思成绩单；客户已有的 CV、PS 作为参考稿，与顾问要制作的文书分开追踪。
   identity: [学生, 材料名称, 版本]
   attributes:
@@ -411,7 +411,7 @@ objects:
 
 - id: obj.apply.other_document
   name: 其他文书
-  status: draft
+  status: active
   description: CV、推荐信草稿、入学面试问答稿。本模型只建到“引用了哪些背景事实”，供影响分析使用；其制作流程不在本次范围（Q-098）。
   identity: [学生, 文书类型, 适用申请]
   attributes:
@@ -423,7 +423,7 @@ objects:
 
 - id: obj.apply.language_followup
   name: 语言准备跟进
-  status: draft
+  status: active
   description: 雅思老师推荐、报考节点和成绩跟进；不包括日常学习管理。本模型只建到“受语言成绩变化影响”。
   identity: [学生]
   refs: [US-1001, US-1701-AC2, GLOSSARY]
@@ -432,7 +432,7 @@ objects:
 
 - id: obj.apply.change
   name: 变化
-  status: draft
+  status: active
   description: 需要评估影响的一次变化：背景补充或更正、成绩变化、项目要求变化。由事件产生。
   identity: [来源事件, 时间]
   attributes:
@@ -449,7 +449,7 @@ objects:
 
 - id: obj.apply.reminder
   name: 提醒
-  status: draft
+  status: active
   description: 发给顾问的提醒：哪个变化、哪些申请和内容需要重新评估。只发给顾问，不对客户或学校发送。
   identity: [变化, 申请]
   attributes:
@@ -565,7 +565,7 @@ facts:
 
 - id: fact.apply.should_remind
   name: 是否要提醒
-  status: draft
+  status: active
   of: rel.apply.change_affects_application
   values: [提醒, 不提醒, 恢复时补提醒]
   rule: >-
@@ -584,24 +584,24 @@ relations:
 - { id: rel.apply.requirement_has_corrections, status: active, name: 要求的手动修正, from: obj.apply.program_requirement, to: obj.apply.manual_correction, kind: composition, cardinality: "1:n", refs: [BR-31] }
 - { id: rel.apply.requirement_has_conflicts, status: active, name: 要求的冲突记录, from: obj.apply.program_requirement, to: obj.apply.requirement_conflict, kind: composition, cardinality: "1:n", refs: [BR-31] }
 - { id: rel.apply.requirement_has_changes, status: active, name: 要求的差异记录, from: obj.apply.program_requirement, to: obj.apply.requirement_change, kind: composition, cardinality: "1:n", refs: [BR-05] }
-- { id: rel.apply.student_has_facts, status: draft, name: 学生的背景事实, from: obj.apply.student, to: obj.apply.background_fact, kind: composition, cardinality: "1:n", refs: [BR-11, BR-12] }
-- { id: rel.apply.student_has_materials, status: draft, name: 学生的客户材料, from: obj.apply.student, to: obj.apply.client_material, kind: composition, cardinality: "1:n", refs: [US-0601] }
-- { id: rel.apply.student_has_recommendations, status: draft, name: 学生的项目建议, from: obj.apply.student, to: obj.apply.program_recommendation, kind: composition, cardinality: "1:n", refs: [US-0501] }
-- { id: rel.apply.generic_draft_of_student, status: draft, name: 方向通用初稿属于学生, from: obj.apply.ps_document, to: obj.apply.student, kind: reference, cardinality: "n:1", description: 只用于稿件类型为方向通用初稿的 PS 稿件；PS 稿件单独成为一致性边界（与申请之间用引用），见 application_has_ps, refs: [US-0702-AC1] }
-- { id: rel.apply.student_has_other_documents, status: draft, name: 学生的其他文书, from: obj.apply.student, to: obj.apply.other_document, kind: composition, cardinality: "1:n", refs: [US-1701-AC1] }
-- { id: rel.apply.student_has_language_followup, status: draft, name: 学生的语言准备跟进, from: obj.apply.student, to: obj.apply.language_followup, kind: composition, cardinality: "1:1", refs: [US-1001] }
-- { id: rel.apply.application_of_student, status: draft, name: 申请属于学生, from: obj.apply.application, to: obj.apply.student, kind: reference, cardinality: "n:1", refs: [US-1103] }
+- { id: rel.apply.student_has_facts, status: active, name: 学生的背景事实, from: obj.apply.student, to: obj.apply.background_fact, kind: composition, cardinality: "1:n", refs: [BR-11, BR-12] }
+- { id: rel.apply.student_has_materials, status: active, name: 学生的客户材料, from: obj.apply.student, to: obj.apply.client_material, kind: composition, cardinality: "1:n", refs: [US-0601] }
+- { id: rel.apply.student_has_recommendations, status: active, name: 学生的项目建议, from: obj.apply.student, to: obj.apply.program_recommendation, kind: composition, cardinality: "1:n", refs: [US-0501] }
+- { id: rel.apply.generic_draft_of_student, status: active, name: 方向通用初稿属于学生, from: obj.apply.ps_document, to: obj.apply.student, kind: reference, cardinality: "n:1", description: 只用于稿件类型为方向通用初稿的 PS 稿件；PS 稿件单独成为一致性边界（与申请之间用引用），见 application_has_ps, refs: [US-0702-AC1] }
+- { id: rel.apply.student_has_other_documents, status: active, name: 学生的其他文书, from: obj.apply.student, to: obj.apply.other_document, kind: composition, cardinality: "1:n", refs: [US-1701-AC1] }
+- { id: rel.apply.student_has_language_followup, status: active, name: 学生的语言准备跟进, from: obj.apply.student, to: obj.apply.language_followup, kind: composition, cardinality: "1:1", refs: [US-1001] }
+- { id: rel.apply.application_of_student, status: active, name: 申请属于学生, from: obj.apply.application, to: obj.apply.student, kind: reference, cardinality: "n:1", refs: [US-1103] }
 - { id: rel.apply.application_uses_requirement, status: active, name: 申请适用的要求, from: obj.apply.application, to: obj.apply.program_requirement, kind: reference, cardinality: "n:1", description: 按申请的项目、申请季和所选分支确定；其他申请季的要求与它无关, refs: [BR-01, US-0401-AC3, US-1701-AC3] }
 - { id: rel.apply.application_has_checklist, status: active, name: 申请的材料清单, from: obj.apply.application, to: obj.apply.material_checklist, kind: composition, cardinality: "1:0..1", refs: [US-1101] }
 - { id: rel.apply.checklist_has_items, status: active, name: 清单的各项, from: obj.apply.material_checklist, to: obj.apply.checklist_item, kind: composition, cardinality: "1:n", refs: [US-1101-AC6] }
 - { id: rel.apply.application_has_ps, status: active, name: 申请的项目最终稿, from: obj.apply.ps_document, to: obj.apply.application, kind: reference, cardinality: "1:1", description: 一个项目一篇 PS，有分支的按所选分支定制。用引用而不用组合：PS 的起草、检查、确认不需要与申请状态在同一次活动内保持一致，跨对象的要求（已递交不再改稿、改稿后清单项重新确认）由前置条件和“更换清单项材料”处理, refs: [BR-33, US-0702-AC1, US-0702-AC2] }
 - { id: rel.apply.document_has_versions, status: active, name: 稿件的版本, from: obj.apply.ps_document, to: obj.apply.ps_version, kind: composition, cardinality: "1:n", refs: [US-0705] }
 - { id: rel.apply.item_refers_version, status: active, name: 清单项对应的最终版本, from: obj.apply.checklist_item, to: obj.apply.ps_version, kind: reference, cardinality: "n:1", description: PS 一项对应学生已最终确认的版本；其他材料的版本对象不在本次范围, refs: [US-1101-AC1, US-1101-AC7] }
-- { id: rel.apply.version_cites_facts, status: draft, name: 稿件引用的背景事实, from: obj.apply.ps_version, to: obj.apply.background_fact, kind: reference, cardinality: "n:m", description: 更正某条事实时，只影响引用了它的稿件, refs: [US-1701-AC1, US-0604] }
+- { id: rel.apply.version_cites_facts, status: active, name: 稿件引用的背景事实, from: obj.apply.ps_version, to: obj.apply.background_fact, kind: reference, cardinality: "n:m", description: 更正某条事实时，只影响引用了它的稿件, refs: [US-1701-AC1, US-0604] }
 - { id: rel.apply.version_refers_reviewed_ps, status: active, name: 参考的已审核 PS, from: obj.apply.ps_version, to: obj.apply.ps_version, kind: reference, cardinality: "n:m", description: 只能是同一学生其他项目的已审核的 PS, refs: [BR-13, BR-19, US-0701-AC1] }
 - { id: rel.apply.version_refers_generic_draft, status: active, name: 参考的方向通用初稿, from: obj.apply.ps_version, to: obj.apply.ps_document, kind: reference, cardinality: "n:0..1", refs: [US-0701-AC1, US-0702-AC3] }
 - { id: rel.apply.version_uses_standard, status: active, name: 依据的 PS 编写标准, from: obj.apply.ps_version, to: obj.apply.ps_writing_standard, kind: reference, cardinality: "n:1", refs: [US-0701-AC1] }
-- { id: rel.apply.other_document_cites_facts, status: draft, name: 其他文书引用的背景事实, from: obj.apply.other_document, to: obj.apply.background_fact, kind: reference, cardinality: "n:m", refs: [US-1701-AC1] }
+- { id: rel.apply.other_document_cites_facts, status: active, name: 其他文书引用的背景事实, from: obj.apply.other_document, to: obj.apply.background_fact, kind: reference, cardinality: "n:m", refs: [US-1701-AC1] }
 - { id: rel.apply.recommendation_uses_requirement, status: active, name: 项目建议依据的要求, from: obj.apply.program_recommendation, to: obj.apply.program_requirement, kind: reference, cardinality: "n:1", refs: [US-0501, US-1701-AC2] }
-- { id: rel.apply.change_affects_application, status: draft, name: 变化影响的申请, from: obj.apply.change, to: obj.apply.application, kind: association, cardinality: "n:m", description: 个人变化影响本人的申请；项目要求变化影响适用该要求（项目、申请季）的所有申请, refs: [US-1701-AC3, US-1701-AC4] }
-- { id: rel.apply.reminder_for_change, status: draft, name: 提醒对应的变化, from: obj.apply.reminder, to: obj.apply.change, kind: reference, cardinality: "n:1", refs: [US-1702] }
+- { id: rel.apply.change_affects_application, status: active, name: 变化影响的申请, from: obj.apply.change, to: obj.apply.application, kind: association, cardinality: "n:m", description: 个人变化影响本人的申请；项目要求变化影响适用该要求（项目、申请季）的所有申请, refs: [US-1701-AC3, US-1701-AC4] }
+- { id: rel.apply.reminder_for_change, status: active, name: 提醒对应的变化, from: obj.apply.reminder, to: obj.apply.change, kind: reference, cardinality: "n:1", refs: [US-1702] }
