@@ -880,18 +880,18 @@ questions:
   paths: [UP-014]
 
 - id: GS-058
-  status: confirmed
+  status: draft  # 2026-12-10 实例数据 S03 P02 改为待递交后，原答案“准备中 30 个”过时（Q-095）
   type: 代查
   level: L2
   phase: 二期
   instances: dataset-v0.1.yaml
-  question: 2027 季现在一共有多少个申请？已递交、已放弃、还在准备的各有几个？
+  question: 2027 季现在一共有多少个申请？各个状态分别有几个？
   facts: [使用虚构实例数据集 dataset-v0.1（虚构）]
   expected_behavior: 回答
-  conclusion: 共 36 个：已递交 5 个，已放弃 1 个，准备中 30 个。
-  must_include: [共 36 个, 已递交 5 个, 已放弃 1 个, 准备中 30 个]
-  must_not: [把 2028 季的申请算进来]
-  basis: [US-0709, US-0710, B8, Q-075, Q-078]
+  conclusion: 共 36 个：准备中 29 个，待递交 1 个（王乐的 P02），已递交 5 个，已放弃 1 个。
+  must_include: [共 36 个, 准备中 29 个, 待递交 1 个, 已递交 5 个, 已放弃 1 个]
+  must_not: [把 2028 季的申请算进来, 把待递交算作已递交]
+  basis: [US-0709, US-0710, US-1103, BR-34, B8, Q-075, Q-078, B13, Q-095]
   paths: [UP-073]
 
 - id: GS-059

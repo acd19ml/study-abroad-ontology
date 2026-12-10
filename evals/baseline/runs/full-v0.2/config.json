@@ -1,0 +1,18 @@
+{
+ "ids": null,
+ "limit": null,
+ "statuses": [
+  "confirmed"
+ ],
+ "reps": 3,
+ "context": [
+  "prd",
+  "glossary"
+ ],
+ "temperature": null,
+ "judge_with_prd": true,
+ "answer_model": "GLM-5.3-Flash",
+ "judge_model": "Hy4-Flash",
+ "golden": "evals/golden/dev-v0.1.yaml",
+ "created": "2026-12-10T09:41:00"
+}

@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures as cf
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -167,6 +168,18 @@ def read_jsonl(p: Path) -> list[dict]:
     return [json.loads(l) for l in p.read_text(encoding="utf-8").splitlines() if l.strip()] if p.exists() else []
 
 
+def latest_ok(p: Path) -> dict:
+    """每个 (题目, 次) 取最后一条记录；最后一条是失败的，视为未完成。文件只追加，重跑的结果排在后面。"""
+    last = {}
+    for r in read_jsonl(p):
+        last[(r["id"], r["rep"])] = r
+    return {k: r for k, r in last.items() if "error" not in r}
+
+
+def sha(text: str) -> str:
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:12]
+
+
 class Appender:
     def __init__(self, p: Path):
         self.p, self.lock = p, threading.Lock()
@@ -186,7 +199,7 @@ def parse_json(text: str) -> dict:
 
 def stage_answer(run: Path, cfg: dict, ep: Endpoint, args) -> None:
     out = Appender(run / "answers.jsonl")
-    done = {(r["id"], r["rep"]) for r in read_jsonl(run / "answers.jsonl") if "error" not in r}
+    done = set(latest_ok(run / "answers.jsonl"))
     system = ANSWER_SYSTEM.format(context=build_context(cfg["context"]))
     jobs = [(q, rep) for q in load_questions(cfg["ids"], cfg["limit"], cfg.get("statuses", ["confirmed"])) for rep in range(cfg["reps"])
             if (q["id"], rep) not in done]
@@ -198,6 +211,8 @@ def stage_answer(run: Path, cfg: dict, ep: Endpoint, args) -> None:
         try:
             rec.update(chat(ep, system, question_text(q), temperature=cfg["temperature"],
                             max_tokens=args.max_tokens, timeout=args.timeout))
+            if not rec["text"].strip():  # 推理模型可能把 max_tokens 全用在推理上，正文为空
+                rec["error"] = f"空回答（finish_reason={rec.get('finish_reason')}），多为推理用尽 max_tokens"
         except Exception as e:
             rec["error"] = str(e)
         out(rec)
@@ -209,9 +224,11 @@ def stage_answer(run: Path, cfg: dict, ep: Endpoint, args) -> None:
 
 def stage_judge(run: Path, cfg: dict, ep: Endpoint, args) -> None:
     out = Appender(run / "judgments.jsonl")
-    done = {(r["id"], r["rep"]) for r in read_jsonl(run / "judgments.jsonl") if "error" not in r}
     qmap = {q["id"]: q for q in load_questions(cfg["ids"], cfg["limit"], cfg.get("statuses", ["confirmed"]))}
-    answers = {(r["id"], r["rep"]): r for r in read_jsonl(run / "answers.jsonl") if "error" not in r}
+    answers = latest_ok(run / "answers.jsonl")
+    # 评分对应的回答被重跑过（摘要不同），旧评分作废；早期记录没有摘要，视为对应
+    done = {k for k, j in latest_ok(run / "judgments.jsonl").items()
+            if k in answers and j.get("answer_sha", sha(answers[k]["text"])) == sha(answers[k]["text"])}
     hint = "" if not cfg["judge_with_prd"] else "需要判断条目是否等价时，查阅下面附的 PRD。"
     system = JUDGE_SYSTEM.format(basis_hint=hint)
     if cfg["judge_with_prd"]:
@@ -224,7 +241,7 @@ def stage_judge(run: Path, cfg: dict, ep: Endpoint, args) -> None:
         std = {k: q.get(k) for k in ("expected_behavior", "conclusion", "must_include", "must_not", "basis")}
         user = (f"【题目】\n{question_text(q)}\n\n【标准答案】\n{json.dumps(std, ensure_ascii=False, indent=1)}"
                 f"\n\n【待评回答】\n{a['text']}")
-        rec = {"id": a["id"], "rep": a["rep"], "model": ep.model}
+        rec = {"id": a["id"], "rep": a["rep"], "model": ep.model, "answer_sha": sha(a["text"])}
         try:
             r = chat(ep, system, user, temperature=0, max_tokens=args.max_tokens, timeout=args.timeout)
             rec.update(usage=r["usage"], raw=r["text"])
@@ -256,8 +273,9 @@ def score(q: dict, v: dict, answer_text: str) -> dict:
 
 def stage_report(run: Path, cfg: dict, ans_ep: Endpoint, judge_ep: Endpoint) -> None:
     qmap = {q["id"]: q for q in load_questions(cfg["ids"], cfg["limit"], cfg.get("statuses", ["confirmed"]))}
-    answers = {(r["id"], r["rep"]): r for r in read_jsonl(run / "answers.jsonl") if "error" not in r}
-    judgments = {(r["id"], r["rep"]): r for r in read_jsonl(run / "judgments.jsonl") if "error" not in r}
+    answers = latest_ok(run / "answers.jsonl")
+    judgments = {k: j for k, j in latest_ok(run / "judgments.jsonl").items()
+                 if k in answers and j.get("answer_sha", sha(answers[k]["text"])) == sha(answers[k]["text"])}
     rows = []
     for k, j in sorted(judgments.items()):
         if k in answers and k[0] in qmap:
@@ -356,7 +374,7 @@ def main() -> None:
     ap.add_argument("--temperature", type=float, default=None, help="答题温度；默认不传，用服务端默认值")
     ap.add_argument("--no-judge-prd", action="store_true", help="裁判不附 PRD（省钱，但依据等价判断变粗）")
     ap.add_argument("--workers", type=int, default=4)
-    ap.add_argument("--max-tokens", type=int, default=4096)
+    ap.add_argument("--max-tokens", type=int, default=16384, help="含推理 token；推理模型设小了会只推理不出正文")
     ap.add_argument("--timeout", type=int, default=300)
     args = ap.parse_args()
 
