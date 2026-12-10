@@ -1,0 +1,212 @@
+# 限界上下文、价值流、业务能力、业务流
+
+contexts:
+
+- id: ctx.apply
+  name: 留学申请咨询
+  status: draft
+  scope: 个人留学申请咨询服务，单一上下文；术语见 GLOSSARY.md
+  refs: [README, Q-098]
+
+value_streams:
+
+- id: vs.apply.full_service
+  name: 留学申请全程服务
+  status: draft
+  outcome: 学生拿到全部已申请院校的最终结果，并完成其后 12 个月的求职服务
+  flows: [flow.apply.school_planning, flow.apply.requirement_maintenance, flow.apply.background, flow.apply.ps_preparation, flow.apply.application, flow.apply.change_reminder]
+  refs: [US-1601-AC3, C, B1, B5]
+
+flows:
+
+- id: flow.apply.school_planning
+  name: 选校规划
+  status: draft
+  value_stream: vs.apply.full_service
+  main_object: obj.apply.student
+  activities: [act.apply.recommend_programs]
+  start: null
+  end: null
+  refs: [US-0501, US-0502, US-0503]
+
+- id: flow.apply.requirement_maintenance
+  name: 项目要求维护
+  status: draft
+  value_stream: vs.apply.full_service
+  main_object: obj.apply.program
+  activities: [act.apply.query_requirement, act.apply.sync_official_site, act.apply.record_manual_correction, act.apply.confirm_conflict]
+  start: null
+  end: null
+  refs: [US-0401, US-0403, US-0404]
+
+- id: flow.apply.background
+  name: 背景事实收集
+  status: draft
+  value_stream: vs.apply.full_service
+  main_object: obj.apply.student
+  activities: [act.apply.record_background_fact, act.apply.correct_background_fact, act.apply.resolve_material_conflict]
+  start: null
+  end: null
+  refs: [US-0602, US-0603, US-0605, US-0606]
+
+- id: flow.apply.ps_preparation
+  name: PS 准备
+  status: draft
+  value_stream: vs.apply.full_service
+  main_object: obj.apply.ps_document
+  activities: [act.apply.draft_ps, act.apply.check_ps, act.apply.submit_for_review, act.apply.record_student_review, act.apply.revise_ps, act.apply.upload_student_edit, act.apply.record_final_confirmation]
+  start: obj.apply.ps_version/待检查
+  end: obj.apply.ps_version/学生已最终确认
+  refs: [US-0701, US-0705, US-0706, US-0708]
+
+- id: flow.apply.application
+  name: 单个项目的申请
+  status: draft
+  value_stream: vs.apply.full_service
+  main_object: obj.apply.application
+  activities: [act.apply.record_intention, act.apply.judge_eligibility, act.apply.record_continue_decision, act.apply.send_checklist, act.apply.record_checklist_confirmation, act.apply.replace_checklist_material, act.apply.record_submitted, act.apply.record_result, act.apply.abandon_application, act.apply.restore_application]
+  start: obj.apply.application/准备中
+  end: obj.apply.application/已递交
+  refs: [US-1103, US-1101, US-1104]
+
+- id: flow.apply.change_reminder
+  name: 变化影响与提醒
+  status: draft
+  value_stream: vs.apply.full_service
+  main_object: obj.apply.change
+  activities: [act.apply.assess_change_impact, act.apply.draft_school_email]
+  start: null
+  end: null
+  refs: [US-1701, US-1702, US-1703]
+
+capabilities:
+
+# ---------- 建模的能力 ----------
+
+- id: cap.apply.program_knowledge
+  name: 项目知识库管理
+  status: draft
+  description: 获取、记录和维护学校官网的项目要求（E04）
+  boundary: 只用学校官网信息；不主动登录网申系统比对，网申中的差异由顾问反馈
+  refs: [US-0401, US-0404-AC1, BR-01]
+
+- id: cap.apply.school_planning
+  name: 选校与申请规划
+  status: draft
+  description: 项目建议表、申请时间表、客户选择、达标判断、PS 准备优先级（E05）
+  boundary: 不承诺录取结果；不设量化的“最好”标准；客户换方向或换项目不重新协商、不加费，但不外推到跨申请季或合同外服务
+  refs: [US-0501, US-0502, US-0508, B3, C]
+
+- id: cap.apply.background_facts
+  name: 背景事实管理
+  status: draft
+  description: 客户材料、背景挖掘、事实录入、矛盾核对与复用（E06）
+  boundary: 系统不读取微信、不自动给客户发消息，沟通内容由顾问录入；不要求客户先填完整资料表
+  refs: [US-0601, US-0602, BR-28]
+
+- id: cap.apply.writing
+  name: 文书写作与检查
+  status: draft
+  description: PS 的起草、检查、版本与确认（E07）；CV、推荐信、面试问答稿只建到引用背景事实的关系
+  boundary: 系统不读取微信，学生的确认由顾问录入；系统建成后由学生在系统中确认（长期，OQ-19）
+  refs: [US-0701, US-0708-AC1, BR-28]
+
+- id: cap.apply.submission
+  name: 递交管理
+  status: draft
+  description: 材料清单确认、申请状态、记录已递交、申请结果（E11）
+  boundary: 系统不操作学校网申系统、不代为递交，递交由顾问手动完成后在系统中记录；系统不自动更新申请结果
+  refs: [US-1101, US-1103, US-1104, BR-28, B6, Q-078]
+
+- id: cap.apply.change_alert
+  name: 变化影响提醒
+  status: draft
+  description: 评估变化影响、提醒顾问（E17）
+  boundary: 只提醒顾问，不自动重写或执行，不给学校或客户发送邮件或消息
+  refs: [US-1701, BR-23, BR-27, BR-28]
+
+# ---------- 只登记边界的能力（不展开，Q-098） ----------
+
+- id: cap.apply.presales
+  name: 获客与售前咨询
+  status: draft
+  description: 话术、专业可信度、签约前首版建议（E01）
+  boundary: 没有往届录取案例不影响建议和投递（BR-10）
+  refs: [US-0103, BR-10]
+
+- id: cap.apply.contract
+  name: 需求诊断与签约
+  status: draft
+  description: 时间不足客户的诊断、服务范围与价格（E02）
+  boundary: 未展开
+  refs: [E02]
+
+- id: cap.apply.career_exploration
+  name: 职业探索与持续咨询
+  status: draft
+  description: 贯穿全程的职业探索与答疑（E03）
+  boundary: 未展开
+  refs: [E03]
+
+- id: cap.apply.cv
+  name: CV 准备
+  status: draft
+  description: E08；本模型只建到 CV 引用的背景事实
+  boundary: 未展开
+  refs: [E08]
+
+- id: cap.apply.recommendation_letter
+  name: 推荐信协作
+  status: draft
+  description: E09；推荐信由推荐人审核、修改、签字或自行上传
+  boundary: 未展开
+  refs: [E09]
+
+- id: cap.apply.language
+  name: 语言准备跟进
+  status: draft
+  description: 雅思老师推荐、申请节点和成绩跟进（E10）
+  boundary: 不包括语言的日常学习管理；雅思不是所有项目统一的网申门槛，以各项目要求为准
+  refs: [US-1001, B1, B5, Q-044, C]
+
+- id: cap.apply.mailbox
+  name: 申请邮箱与账号管理
+  status: draft
+  description: E12
+  boundary: 未展开
+  refs: [E12]
+
+- id: cap.apply.school_mail
+  name: 学校邮件识别与待办
+  status: draft
+  description: E13；邮件中未写明的截止时间保持未知，提醒和待办只发给顾问
+  boundary: 系统不代为发送邮件
+  refs: [E13, BR-26, BR-27]
+
+- id: cap.apply.interview
+  name: 入学面试准备
+  status: draft
+  description: 入学面试问答稿（E14）
+  boundary: 不提供模拟面试、陪练
+  refs: [E14, B5]
+
+- id: cap.apply.post_offer
+  name: 录取后事务
+  status: draft
+  description: 留位费提醒、协助补交材料（E15）
+  boundary: 只包括留位费提醒和补交材料，其他录取后事务（如签证）不提供；系统不代为发送邮件；涉及客户意愿或承诺的学校沟通先取得客户决定
+  refs: [US-1501, BR-30, B5, Q-046, Q-048]
+
+- id: cap.apply.career_service
+  name: 求职服务
+  status: draft
+  description: 申请结果后 12 个月：职业方向建议、公开招聘平台使用指导、求职简历修改、面试准备；申请期另有实习辅导（E16）
+  boundary: 申请期和求职期都不提供岗位搜集、私人内推或资源牵线、投递计划；不承诺求职结果
+  refs: [US-1601, US-1602, B3, Q-012, Q-017, Q-068, C]
+
+- id: cap.apply.ai_assistant
+  name: AI 业务助手
+  status: draft
+  description: 问规则、问操作（第一版只读）；代查、代操作在业务系统建成后提供（E18）
+  boundary: 回答只依据业务知识，超出范围明确说明“未覆盖”
+  refs: [US-1801, US-1802]

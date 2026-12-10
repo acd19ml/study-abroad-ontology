@@ -1,0 +1,45 @@
+# 业务术语。定义的唯一出处是根目录 GLOSSARY.md（AGENTS.md），这里只登记术语与模型元素的对应，不重复定义。
+
+terms:
+
+- { id: term.apply.t01, name: 申请人, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.student }
+- { id: term.apply.t02, name: 家长, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY] }
+- { id: term.apply.t03, name: 顾问, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: role.apply.consultant }
+- { id: term.apply.t04, name: 推荐人, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY] }
+- { id: term.apply.t05, name: 申请项目, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.program }
+- { id: term.apply.t06, name: 候选项目清单, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY] }
+- { id: term.apply.t07, name: 项目建议表, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.program_recommendation }
+- { id: term.apply.t08, name: 申请机会判断, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY] }
+- { id: term.apply.t09, name: 项目分支, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.program/分支选项 }
+- { id: term.apply.t10, name: 最低申请标准, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.program_requirement/最低申请条件 }
+- { id: term.apply.t11, name: 方向适合理由, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY] }
+- { id: term.apply.t12, name: 申请时间表, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: rule.apply.timeline_order }
+- { id: term.apply.t13, name: 项目材料要求, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY] }
+- { id: term.apply.t14, name: 项目知识库（项目要求库）, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.program_requirement }
+- { id: term.apply.t15, name: 申请意向, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.program_recommendation/客户选择 }
+- { id: term.apply.t16, name: 递交确认, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: act.apply.record_checklist_confirmation }
+- { id: term.apply.t17, name: 材料清单, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.material_checklist }
+- { id: term.apply.t18, name: 申请状态, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.application }
+- { id: term.apply.t19, name: 持续咨询, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY] }
+- { id: term.apply.t20, name: 语言准备跟进, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.language_followup }
+- { id: term.apply.t21, name: 入学面试问答稿, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.other_document/文书类型 }
+- { id: term.apply.t22, name: 求职服务, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY] }
+- { id: term.apply.t23, name: 公开投递路径指导, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY] }
+- { id: term.apply.t24, name: 个人资源引荐, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY] }
+- { id: term.apply.t25, name: 递交材料清单, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.program_requirement/材料要求 }
+- { id: term.apply.t26, name: 客户材料收集清单, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.client_material }
+- { id: term.apply.t27, name: 背景素材, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.background_fact }
+- { id: term.apply.t28, name: 背景挖掘方案, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY] }
+- { id: term.apply.t29, name: 参考稿, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.client_material/用途 }
+- { id: term.apply.t30, name: 文书交付稿, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY] }
+- { id: term.apply.t31, name: 中文核对稿, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.ps_version/语言 }
+- { id: term.apply.t32, name: PS 通用初稿, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.ps_document/稿件类型 }
+- { id: term.apply.t33, name: PS 项目最终递交稿, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.ps_document/稿件类型 }
+- { id: term.apply.t34, name: 英文生成稿, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.ps_version/语言 }
+- { id: term.apply.t35, name: 已审核的 PS, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: fact.apply.reviewed_ps }
+- { id: term.apply.t36, name: PS 编写标准, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.ps_writing_standard }
+- { id: term.apply.t37, name: 推荐信草稿, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.other_document/文书类型 }
+- { id: term.apply.t38, name: 申请专用邮箱, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY] }
+- { id: term.apply.t39, name: 学校网申账号, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY] }
+- { id: term.apply.t40, name: 邮件事件分类, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY] }
+- { id: term.apply.t41, name: 顾问待办, status: draft, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.reminder }

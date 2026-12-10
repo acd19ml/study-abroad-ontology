@@ -1,0 +1,43 @@
+# 角色。可执行、可确认的活动和可选定的方案由活动与场景推出，这里同步列出，校验脚本核对两处一致。
+
+roles:
+
+- id: role.apply.consultant
+  name: 顾问
+  status: draft
+  kind: human
+  description: 用户本人，系统唯一使用者；负责咨询、制作材料、录入学生和客户的确认、网申递交
+  executes: [act.apply.record_manual_correction, act.apply.confirm_conflict, act.apply.recommend_programs, act.apply.record_intention, act.apply.record_continue_decision, act.apply.send_checklist, act.apply.record_checklist_confirmation, act.apply.replace_checklist_material, act.apply.record_submitted, act.apply.abandon_application, act.apply.restore_application, act.apply.record_result, act.apply.record_background_fact, act.apply.correct_background_fact, act.apply.upload_student_edit, act.apply.record_student_review, act.apply.record_final_confirmation]
+  confirms: []
+  chooses: [plan.apply.supplement_online, plan.apply.supplement_by_email, plan.apply.keep_both, plan.apply.update_correction, plan.apply.accept_student_edit, plan.apply.revise_student_edit]
+  refs: [B8, GLOSSARY]
+
+- id: role.apply.ai_assistant
+  name: AI 助手
+  status: draft
+  kind: agent
+  description: 按业务规则准备、检查、提醒、回答问题；系统内的执行者，权限受限，不操作网申、不读微信、不对外发送
+  executes: [act.apply.query_requirement, act.apply.sync_official_site, act.apply.judge_eligibility, act.apply.resolve_material_conflict, act.apply.draft_ps, act.apply.revise_ps, act.apply.check_ps, act.apply.submit_for_review, act.apply.assess_change_impact, act.apply.draft_school_email]
+  confirms: []
+  chooses: []
+  refs: [B6, Q-080, BR-28]
+
+- id: role.apply.student
+  name: 学生
+  status: draft
+  kind: human
+  description: 服务对象；提供资料，在微信中核对稿件并最终确认；现阶段不操作系统，其确认由顾问录入
+  executes: []
+  confirms: [act.apply.record_student_review, act.apply.record_final_confirmation]
+  chooses: [plan.apply.ai_revises, plan.apply.student_reedits]
+  refs: [B2, B8, B11, Q-092]
+
+- id: role.apply.client
+  name: 客户
+  status: draft
+  kind: human
+  description: 购买服务、作出选择的一方（学生或家长）；学校和专业的最终选择权在客户。材料清单由学生还是家长确认，需求未定义（OQ-03）
+  executes: []
+  confirms: [act.apply.record_intention, act.apply.record_continue_decision, act.apply.record_checklist_confirmation, act.apply.abandon_application, act.apply.restore_application]
+  chooses: [plan.apply.continue_anyway, plan.apply.stop_applying]
+  refs: [B3, C, US-1101-AC3]

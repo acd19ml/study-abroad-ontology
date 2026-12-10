@@ -1,0 +1,298 @@
+# 规则与策略
+# 规则分约束（结果 allow / deny / escalate / flag）与计算（输出一个值）。按条件判定结论的“推导”写成业务事实口径，不在这里（白皮书 5.6）。
+# 条件中的“对象名.属性名”引用 objects.yaml 中的名称；作用于对象的约束即不变量。
+
+rules:
+
+# ---------- 项目要求 ----------
+
+- id: rule.apply.official_source_only
+  name: 项目要求只能来自学校官网
+  status: draft
+  kind: constraint
+  strength: normative
+  applies_to: act.apply.query_requirement
+  condition: 要求的来源不是学校官网（论坛、中介、往届经验等）
+  result: deny
+  refs: [BR-01, US-0401-AC1, B6, Q-050]
+
+- id: rule.apply.no_fabrication
+  name: 查不到的要求不得编造
+  status: draft
+  kind: constraint
+  strength: normative
+  applies_to: act.apply.query_requirement
+  condition: 知识库和官网都找不到某项要求
+  result: flag
+  description: 记为“没找到限制”，不得当作“官方明确没有限制”；先做不受影响的部分，列出待核对的要求，由人工补充
+  refs: [BR-03, BR-04, US-0402, B6, Q-054]
+
+- id: rule.apply.sync_keeps_manual_correction
+  name: 月度同步不覆盖手动修正
+  status: draft
+  kind: constraint
+  strength: normative
+  applies_to: act.apply.sync_official_site
+  condition: 该要求项有手动修正记录
+  result: deny
+  description: 拒绝的是覆盖；官网值与手动修正值不同时写冲突记录并提醒顾问人工确认，不静默处理
+  refs: [BR-31, US-0403-AC4, B11, Q-092]
+
+- id: rule.apply.min_condition_official_only
+  name: 最低申请条件只来自官网
+  status: draft
+  kind: constraint
+  strength: normative
+  applies_to: act.apply.judge_eligibility
+  condition: 判断依据用了往届录取案例或背景竞争力
+  result: deny
+  refs: [BR-06, US-0505-AC1, B6, Q-060]
+
+# ---------- 选校与申请 ----------
+
+- id: rule.apply.no_case_no_problem
+  name: 没有往届案例不影响建议和投递
+  status: draft
+  kind: constraint
+  strength: normative
+  applies_to: act.apply.recommend_programs
+  condition: 项目没有可比较的往届录取案例
+  result: allow
+  refs: [BR-10, US-0103, B3, Q-016]
+
+- id: rule.apply.no_manual_eligible
+  name: 未达标不得改记为达标
+  status: draft
+  kind: constraint
+  strength: normative
+  applies_to: obj.apply.application
+  condition: 申请.达标判断 由 未达标 改为 已达标，且不是 AI 依据变化后的重新判断
+  result: deny
+  description: 客户坚持申请时记录继续申请决定，与达标判断分别记录；AI 也不自动取消未达标的项目
+  refs: [BR-07, US-0505-AC4, US-0506-AC2, B6, Q-062, Q-096]
+
+- id: rule.apply.one_stream
+  name: 一个项目只选一个分支
+  status: draft
+  kind: constraint
+  strength: normative
+  applies_to: obj.apply.application
+  condition: 项目有分支而 申请.所选分支 为空，或选了多于一个分支
+  result: deny
+  description: 换分支按换项目处理，不触发重新协商或加费
+  refs: [BR-33, BR-29, US-0504-AC3, US-0504-AC4, B12, Q-094, Q-095]
+
+- id: rule.apply.ps_priority
+  name: PS 准备顺序
+  status: draft
+  kind: calculation
+  strength: normative
+  applies_to: obj.apply.application
+  condition: 同一学生还没递交的申请
+  result: 已达标的优先，组内按申请截止日期从早到晚；未达标且已记录继续申请的排在已达标之后，照常准备；截止相同或达标未知时如何排，需求未定义（US-0507-AC3）
+  refs: [BR-08, US-0507, B6, Q-061]
+
+- id: rule.apply.timeline_order
+  name: 申请时间表顺序
+  status: draft
+  kind: calculation
+  strength: normative
+  applies_to: obj.apply.program_recommendation
+  condition: 给客户的申请时间表
+  result: 按申请截止日期排序并显示剩余天数；与 PS 准备顺序是两回事
+  refs: [US-0503, US-0507-AC2, B5]
+
+- id: rule.apply.checklist_before_submit
+  name: 清单未全部确认不得记待递交或已递交
+  status: draft
+  kind: constraint
+  strength: normative
+  applies_to: act.apply.record_submitted
+  condition: 申请.状态 不是 待递交（材料清单.全部确认 不为 是）
+  result: deny
+  description: 客户的选择意向、对修改稿的超期未回复，都不能替代材料清单的逐项确认
+  refs: [BR-09, BR-24, BR-34, US-1101-AC2, US-0710-AC3, B13, Q-095]
+
+- id: rule.apply.no_abandon_after_submit
+  name: 只能在递交前放弃
+  status: draft
+  kind: constraint
+  strength: normative
+  applies_to: act.apply.abandon_application
+  condition: 申请.状态 = 已递交
+  result: deny
+  description: 递交后客户不再申请如何处理，需求未定义，交顾问处理
+  refs: [BR-20, US-0709-AC1, US-1103-AC6]
+
+# ---------- 背景事实与资料使用 ----------
+
+- id: rule.apply.facts_confirmed_on_entry
+  name: 录入的背景事实即为已确认
+  status: draft
+  kind: constraint
+  strength: normative
+  applies_to: act.apply.draft_ps
+  condition: 使用顾问录入的本学生背景事实
+  result: allow
+  description: 背景事实都来自学生提供，不需要学生逐条核对；同一学生的已确认事实可以复用到 PS、CV、推荐信草稿、面试问答稿，但针对某个项目的表达和最终稿仍要分别确认
+  refs: [BR-11, BR-12, US-0603-AC2, US-0604, B12, Q-094]
+
+- id: rule.apply.no_other_students
+  name: 不得使用其他学生的经历和成稿
+  status: draft
+  kind: constraint
+  strength: normative
+  applies_to: act.apply.draft_ps
+  condition: 输入中有其他学生的个人经历或成稿
+  result: deny
+  description: 可以跨学生复用的只有通用方法、写作结构和去除个人信息的经验
+  refs: [BR-13, US-0604-AC3, US-0701-AC2, Q-066]
+
+- id: rule.apply.material_conflict
+  name: 资料矛盾解释不了交顾问
+  status: draft
+  kind: constraint
+  strength: normative
+  applies_to: act.apply.resolve_material_conflict
+  condition: 检查时间、版本和含义后仍解释不了
+  result: escalate
+  refs: [US-0605, B6, Q-055]
+
+# ---------- PS ----------
+
+- id: rule.apply.chinese_optional
+  name: 中文确认不是生成英文的前提
+  status: draft
+  kind: constraint
+  strength: normative
+  applies_to: act.apply.draft_ps
+  condition: 中文稿还没经学生确认，或没有中文稿
+  result: allow
+  description: 学生核对中文稿或英文稿均可；最终英文稿须经学生最终确认
+  refs: [BR-14, BR-15, US-0703-AC1, US-0704, Q-092]
+
+- id: rule.apply.over_limit_not_pass
+  name: 超过已查明长度限制的不得判为合格
+  status: draft
+  kind: constraint
+  strength: normative
+  applies_to: act.apply.check_ps
+  condition: PS 版本.是否超长 = 是
+  result: deny
+  description: 拒绝的是判为合格；按记录的计量单位，有冲突时两个值都要满足。不能因“规则太死”改判
+  refs: [BR-17, BR-31, US-0706-AC2, US-0706-AC4, B7, Q-077]
+
+- id: rule.apply.unverified_detail
+  name: 背景事实中没有的经历细节要标出
+  status: draft
+  kind: constraint
+  strength: normative
+  applies_to: act.apply.check_ps
+  condition: 稿件用了背景事实中没有的经历细节
+  result: flag
+  refs: [US-0706-AC3]
+
+- id: rule.apply.student_edit_content_hint
+  name: 学生自改稿的内容问题只提示
+  status: draft
+  kind: constraint
+  strength: normative
+  applies_to: act.apply.check_ps
+  condition: PS 版本.来源 = 学生自改，内容检查发现问题（如用了背景事实中没有的经历、与项目不匹配）
+  result: flag
+  description: 交顾问判断，不拦住；只有规则检查（如字数）不通过才拦住
+  refs: [BR-36, US-0705-AC6, B13, Q-095]
+
+- id: rule.apply.final_confirm_checked_current
+  name: 最终确认只能对已检查合格的当前版本
+  status: draft
+  kind: constraint
+  strength: normative
+  applies_to: act.apply.record_final_confirmation
+  condition: PS 版本.状态 不是 检查合格，或 PS 版本.是当前版本 = 否
+  result: deny
+  description: 没有越过的例外；新版本不沿用旧版本的确认
+  refs: [BR-16, BR-18, US-0705-AC2, US-0708-AC2, US-0708-AC3, Q-077]
+
+- id: rule.apply.no_edit_after_submit
+  name: 已递交的申请不再修改稿件
+  status: draft
+  kind: constraint
+  strength: normative
+  applies_to: act.apply.revise_ps
+  condition: 申请.状态 = 已递交
+  result: deny
+  refs: [BR-21, US-0710-AC2, B8, Q-078]
+
+# ---------- 变化与提醒 ----------
+
+- id: rule.apply.reassess_only
+  name: 变化只触发重新评估
+  status: draft
+  kind: constraint
+  strength: normative
+  applies_to: act.apply.assess_change_impact
+  condition: 评估发现稿件或材料可能要改
+  result: escalate
+  description: 只提醒顾问重新评估，不自动重写或执行
+  refs: [BR-23, US-1701-AC5, B6, Q-053]
+
+- id: rule.apply.remind_consultant_only
+  name: 提醒只发给顾问
+  status: draft
+  kind: constraint
+  strength: normative
+  applies_to: act.apply.assess_change_impact
+  condition: 提醒或待办的接收人不是顾问
+  result: deny
+  refs: [BR-27, BR-28]
+
+# ---------- 策略 ----------
+
+policies:
+
+- id: pol.apply.monthly_sync
+  name: 每月同步官网
+  status: draft
+  trigger: 定时：每月一次
+  then: act.apply.sync_official_site
+  refs: [BR-05, US-0403-AC1]
+
+- id: pol.apply.remind_on_change
+  name: 变化即评估并提醒
+  status: draft
+  trigger: [evt.apply.background_fact_changed, evt.apply.requirement_changed]
+  then: act.apply.assess_change_impact
+  refs: [BR-22, US-0606-AC2, US-0403-AC3, US-1702]
+
+- id: pol.apply.rejudge_eligibility
+  name: 依据变化时重新判断达标
+  status: draft
+  trigger: [evt.apply.background_fact_changed, evt.apply.requirement_changed]
+  when: 变化涉及成绩或最低申请条件，且 申请.还没递交 = 是
+  then: act.apply.judge_eligibility
+  refs: [BR-06, US-0505-AC4, Q-096]
+
+- id: pol.apply.language_score_supplement
+  name: 已递交项目补充语言成绩
+  status: draft
+  trigger: evt.apply.background_fact_changed
+  when: 背景事实.类别 = 语言成绩，申请.状态 = 已递交，且 申请.申请结果 未录入（等待结果）
+  then: scn.apply.language_score_supplement
+  refs: [BR-32, US-1703, B12, Q-094]
+
+- id: pol.apply.remind_on_restore
+  name: 恢复时补提醒
+  status: draft
+  trigger: evt.apply.application_restored
+  when: 放弃期间有变化
+  then: act.apply.assess_change_impact
+  refs: [BR-22, US-0709-AC4, B12, Q-094]
+
+- id: pol.apply.unfinished_ps_for_failed_student_edit
+  name: 学生自改稿未通过规则检查
+  status: draft
+  trigger: evt.apply.ps_checked
+  when: PS 版本.来源 = 学生自改，且 PS 版本.状态 = 检查不合格
+  then: scn.apply.student_edit_failed
+  refs: [US-0705-AC7, Q-095]

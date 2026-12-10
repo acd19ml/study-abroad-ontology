@@ -1,0 +1,328 @@
+#!/usr/bin/env python3
+"""业务语义模型校验（白皮书 v3.0 第 5.8 节）与金标依据覆盖率。
+
+不调用大模型，没有费用。用法：
+    python3 model/validate.py            # 校验模型；有依据链文件时一并统计覆盖率
+退出码：有错误时为 1。
+"""
+import pathlib
+import re
+import sys
+
+import yaml
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+MODEL = ROOT / "model" / "contexts"
+PRD = ROOT / "docs" / "requirements" / "product-requirements-v0.1.md"
+QUESTIONS = ROOT / "docs" / "scenarios" / "first-scenario" / "questions.md"
+GOLDEN = ROOT / "evals" / "golden" / "dev-v0.1.yaml"
+EVIDENCE = ROOT / "evals" / "golden" / "evidence-dev-v0.1.yaml"
+
+PREFIX = r"(?:ctx|vs|cap|flow|act|role|obj|rel|fact|rule|pol|evt|term|scope|scn|plan|tool)"
+ID_RE = re.compile(rf"^{PREFIX}\.[a-z0-9_]+(?:\.[a-z0-9_]+)?(?:/.+)?$")
+SECTIONS = {
+    "contexts": "context", "value_streams": "value_stream", "flows": "flow", "capabilities": "capability",
+    "activities": "activity", "events": "event", "roles": "role", "objects": "object", "facts": "fact",
+    "relations": "relation", "rules": "rule", "policies": "policy", "scenes": "scene", "terms": "term",
+}
+REQUIRED = {
+    "context": ["name", "scope"],
+    "value_stream": ["name", "outcome", "flows"],
+    "capability": ["name", "description", "boundary"],
+    "flow": ["name", "value_stream", "main_object", "activities"],
+    "activity": ["name", "flow", "capability", "inputs", "outputs", "pre", "post", "role"],
+    "role": ["name", "kind", "executes", "confirms", "chooses"],
+    "object": ["name", "identity"],
+    "relation": ["name", "from", "to", "kind", "cardinality"],
+    "fact": ["name", "of", "values", "rule", "when_missing", "retained"],
+    "rule": ["name", "kind", "strength", "applies_to", "condition", "result"],
+    "policy": ["name", "trigger", "then"],
+    "event": ["name", "source", "payload"],
+    "term": ["name", "definition"],
+    "scene": ["name", "recognize", "plans"],
+    "plan": ["name", "applies_when", "tradeoff", "chosen_by"],
+}
+
+errors, warnings = [], []
+
+
+def err(check, msg):
+    errors.append((check, msg))
+
+
+def load():
+    els = {}
+    for f in sorted(MODEL.rglob("*.yaml")):
+        data = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+        for sec, items in data.items():
+            typ = SECTIONS.get(sec)
+            if typ is None:
+                err("结构", f"{f.name}: 未知的分节 {sec}")
+                continue
+            for e in items or []:
+                e["_type"], e["_file"] = typ, f.name
+                if e["id"] in els:
+                    err("结构", f"重复的 ID {e['id']}")
+                els[e["id"]] = e
+                for p in e.get("plans", []) if typ == "scene" else []:
+                    p["_type"], p["_file"], p["scene"] = "plan", f.name, e["id"]
+                    els[p["id"]] = p
+    return els
+
+
+def iter_ids(v):
+    if isinstance(v, str):
+        for tok in re.split(r"[\s,，;；]+", v):
+            if ID_RE.match(tok):
+                yield tok
+    elif isinstance(v, list):
+        for x in v:
+            yield from iter_ids(x)
+    elif isinstance(v, dict):
+        for k, x in v.items():
+            if not k.startswith("_") and k not in ("refs", "id"):
+                yield from iter_ids(x)
+
+
+def member_names(o):
+    names = {a["name"] for a in o.get("attributes", [])}
+    if o.get("states"):
+        names.add("状态")
+    return names
+
+
+def main():
+    els = load()
+    objs = {e["id"]: e for e in els.values() if e["_type"] == "object"}
+    facts = {e["id"]: e for e in els.values() if e["_type"] == "fact"}
+    for f in facts.values():
+        if f["of"] in objs:
+            objs[f["of"]].setdefault("_facts", set()).add(f["name"])
+    by_name = {}
+    for o in objs.values():
+        by_name[o["name"]] = member_names(o) | o.get("_facts", set())
+
+    # 1 结构
+    for e in els.values():
+        for k in REQUIRED.get(e["_type"], []):
+            if k not in e or e[k] in ("", []) and k not in ("executes", "confirms", "chooses"):
+                err("结构", f"{e['id']} 缺少 {k}")
+        if not ID_RE.match(e["id"]):
+            err("结构", f"ID 格式不符：{e['id']}")
+        if e.get("status") not in ("draft", "active", "deprecated"):
+            err("结构", f"{e['id']} 状态取值不合法：{e.get('status')}")
+        if not e.get("refs"):
+            err("结构", f"{e['id']} 缺少 refs（5.3）")
+
+    # 2 引用完整
+    for e in els.values():
+        for ref in iter_ids(e):
+            base, _, member = ref.partition("/")
+            tgt = els.get(base)
+            if tgt is None:
+                err("引用完整", f"{e['id']} 引用了不存在的 {ref}")
+            elif tgt.get("status") == "deprecated":
+                err("引用完整", f"{e['id']} 引用了已废弃的 {ref}")
+            elif member and tgt["_type"] == "object":
+                ok = member in member_names(tgt) or member in (tgt.get("states") or {}).get("values", [])
+                if not ok:
+                    err("引用完整", f"{e['id']} 引用了 {base} 上不存在的 {member}")
+
+    # 3 组合封装
+    parent = {}
+    for r in els.values():
+        if r["_type"] == "relation" and r["kind"] == "composition":
+            if r["to"] in parent:
+                err("组合封装", f"{r['to']} 被多个对象组合")
+            parent[r["to"]] = r["from"]
+    def ancestors(o):
+        seen = []
+        while o in parent:
+            o = parent[o]
+            if o in seen:
+                err("组合封装", f"组合成环：{o}")
+                break
+            seen.append(o)
+        return seen
+    for a in (e for e in els.values() if e["_type"] == "activity"):
+        flow = els.get(a["flow"])
+        if not flow:
+            continue
+        if a["id"] not in flow["activities"]:
+            err("组合封装", f"{a['id']} 未列在 {flow['id']} 的活动中")
+        for out in a["outputs"]:
+            if out in parent:
+                chain = ancestors(out)
+                if flow["main_object"] not in chain:
+                    err("组合封装", f"{a['id']} 改变组合成员 {out}，但所在业务流的主对象 {flow['main_object']} 不是其所属对象 {chain}")
+    for f in (e for e in els.values() if e["_type"] == "flow"):
+        for x in f["activities"]:
+            if els.get(x, {}).get("flow") != f["id"]:
+                err("组合封装", f"{f['id']} 列出的 {x} 的 flow 字段不一致")
+        for k in ("start", "end"):
+            v = f.get(k)
+            if v:
+                o, _, st = v.partition("/")
+                if o != f["main_object"] and f["main_object"] not in ancestors(o):
+                    err("结构", f"{f['id']} 的 {k} 不在主对象及其组合成员上")
+                elif st not in (objs[o].get("states") or {}).get("values", []):
+                    err("结构", f"{f['id']} 的 {k} 不是 {o} 的状态")
+
+    # 4 状态闭合
+    for o in objs.values():
+        st = o.get("states")
+        if not st:
+            continue
+        vals, reach = st["values"], set()
+        for t in st["transitions"]:
+            if t["by"] not in els:
+                err("状态闭合", f"{o['id']} 的转换 {t['from']}→{t['to']} 没有存在的触发活动")
+            for s in (t["from"], t["to"]):
+                if s is not None and s not in vals:
+                    err("状态闭合", f"{o['id']} 的转换用了未定义的状态 {s}")
+        frontier = {t["to"] for t in st["transitions"] if t["from"] is None}
+        while frontier:
+            reach |= frontier
+            frontier = {t["to"] for t in st["transitions"] if t["from"] in reach} - reach
+        for s in set(vals) - reach:
+            err("状态闭合", f"{o['id']} 的状态 {s} 不可达")
+
+    # 5 规则完整
+    for r in (e for e in els.values() if e["_type"] == "rule"):
+        if r["kind"] not in ("constraint", "calculation"):
+            err("规则完整", f"{r['id']} 类型不合法")
+        if r["strength"] not in ("normative", "reference"):
+            err("规则完整", f"{r['id']} 约束强度不合法")
+        if r["kind"] == "constraint" and r["strength"] == "normative" and r["result"] not in ("allow", "deny", "escalate", "flag"):
+            err("规则完整", f"{r['id']} 规范性约束的结果不合法：{r['result']}")
+
+    # 6 概念引用、7 事实可判定：文本中的“对象名.成员名”
+    names = sorted(by_name, key=len, reverse=True)
+    def check_text(owner, text):
+        if not isinstance(text, str):
+            return
+        if re.search(r"\b[a-z]+_[a-z_]+\b", text):
+            err("概念引用", f"{owner} 的条件或口径疑似含表名、字段名：{text}")
+        for n in names:
+            for m in re.finditer(re.escape(n) + r"\.", text):
+                rest = text[m.end():]
+                if not any(rest.startswith(x) for x in by_name[n]):
+                    err("概念引用", f"{owner} 引用了 {n} 上不存在的成员：{n}.{rest[:12]}")
+    for e in els.values():
+        for k in ("condition", "rule", "pre", "when", "recognize", "applies_when"):
+            check_text(e["id"], e.get(k))
+        for t in (e.get("states") or {}).get("transitions", []):
+            check_text(e["id"], t.get("when"))
+        for x in (e.get("post") or {}).get("attributes", []) if e["_type"] == "activity" else []:
+            o, _, m = x.partition(".")
+            if o not in by_name or m not in by_name[o]:
+                err("概念引用", f"{e['id']} 写入的 {x} 不存在")
+
+    # 8 角色覆盖
+    for a in (e for e in els.values() if e["_type"] == "activity"):
+        if a["role"] not in els or els[a["role"]]["_type"] != "role":
+            err("角色覆盖", f"{a['id']} 没有有效的执行角色")
+        if a["id"] not in els.get(a["role"], {}).get("executes", []):
+            err("角色覆盖", f"{a['role']} 的 executes 未列出 {a['id']}")
+        if a.get("confirmed_by") and a["id"] not in els.get(a["confirmed_by"], {}).get("confirms", []):
+            err("角色覆盖", f"{a['confirmed_by']} 的 confirms 未列出 {a['id']}")
+        for ev in (a.get("post") or {}).get("emits", []):
+            if a["id"] not in els.get(ev, {}).get("source", []):
+                err("引用完整", f"{ev} 的 source 未列出 {a['id']}")
+    for p in (e for e in els.values() if e["_type"] == "plan"):
+        role = els.get(p["chosen_by"], {})
+        if role.get("kind") == "human" and not p.get("guidance"):
+            err("角色覆盖", f"{p['id']} 由人选定但没有判断指引")
+        if p["id"] not in role.get("chooses", []):
+            err("角色覆盖", f"{p['chosen_by']} 的 chooses 未列出 {p['id']}")
+    for ro in (e for e in els.values() if e["_type"] == "role"):
+        for x in ro["executes"]:
+            if els.get(x, {}).get("role") != ro["id"]:
+                err("角色覆盖", f"{ro['id']} 列出的 {x} 的执行角色不是它")
+    for po in (e for e in els.values() if e["_type"] == "policy"):
+        on = po["trigger"] if isinstance(po["trigger"], list) else [po["trigger"]]
+        for x in on:
+            if not (x.startswith("定时") or els.get(x, {}).get("_type") == "event"):
+                err("结构", f"{po['id']} 的触发既不是事件也不是定时：{x}")
+        if els.get(po["then"], {}).get("_type") not in ("activity", "scene"):
+            err("结构", f"{po['id']} 要做的事不是业务活动或决策场景")
+
+    # 出处存在
+    prd = PRD.read_text(encoding="utf-8")
+    qtext = QUESTIONS.read_text(encoding="utf-8")
+    for e in els.values():
+        for r in e.get("refs", []):
+            r = str(r)
+            m = re.match(r"^(US-\d{4})(?:-AC(\d+))?$", r)
+            if m:
+                i = prd.find(f"**{m.group(1)}")
+                if i < 0:
+                    err("出处", f"{e['id']} 的出处 {r} 在 PRD 中不存在")
+                elif m.group(2):
+                    j = prd.find("\n**US-", i + 5)
+                    if f"AC{m.group(2)}" not in prd[i:j]:
+                        err("出处", f"{e['id']} 的出处 {r} 在 PRD 中没有该验收标准")
+            elif re.match(r"^BR-\d+$", r) and f"| {r} |" not in prd:
+                err("出处", f"{e['id']} 的出处 {r} 在 PRD 中不存在")
+            elif re.match(r"^Q-\d+$", r) and f"## {r}：" not in qtext and f"## {r}:" not in qtext:
+                err("出处", f"{e['id']} 的出处 {r} 在 questions.md 中不存在")
+
+    # 9 锚点覆盖：本项目不建锚点（Q-098），跳过
+    warnings.append("锚点覆盖：本项目不建锚点（Q-098），未检查")
+
+    counts = {}
+    for e in els.values():
+        counts[e["_type"]] = counts.get(e["_type"], 0) + 1
+    print("元素数：" + "，".join(f"{k} {v}" for k, v in sorted(counts.items())))
+
+    # 依据覆盖率
+    if EVIDENCE.exists():
+        gold = yaml.safe_load(GOLDEN.read_text(encoding="utf-8"))
+        gold = gold if isinstance(gold, list) else gold["questions"]
+        confirmed = [q["id"] for q in gold if q.get("status") == "confirmed"]
+        ev = yaml.safe_load(EVIDENCE.read_text(encoding="utf-8"))["chains"]
+        evmap = {c["id"]: c for c in ev}
+        covered, gaps = 0, []
+        for qid in confirmed:
+            c = evmap.get(qid)
+            if not c:
+                gaps.append(f"{qid} 没有依据链")
+                continue
+            bad = [x for x in c.get("elements", []) if x.partition("/")[0] not in els]
+            if bad:
+                err("依据链", f"{qid} 引用了不存在的元素 {bad}")
+            if c.get("gap"):
+                gaps.append(f"{qid} 缺口（{c['gap']['kind']}）：{c['gap']['note']}")
+            elif c.get("elements") and not bad:
+                covered += 1
+        # 依据链直接引用的元素，加上它们结构上依赖的元素（所属对象、业务流、能力、角色、场景、关系两端）
+        used = {x.partition('/')[0] for c in ev for x in c.get("elements", [])}
+        frontier = set(used)
+        while frontier:
+            nxt = set()
+            for x in frontier:
+                e = els.get(x, {})
+                for k in ("of", "flow", "capability", "role", "confirmed_by", "value_stream", "main_object", "scene", "from", "to", "applies_to", "chosen_by", "then"):
+                    v = e.get(k)
+                    if isinstance(v, str) and v.partition("/")[0] in els:
+                        nxt.add(v.partition("/")[0])
+            frontier = nxt - used
+            used |= nxt
+        unused = sorted(e for e in els if els[e]["_type"] not in ("term", "context") and e not in used)
+        print(f"依据覆盖率：{covered}/{len(confirmed)}（{covered / len(confirmed):.0%}）")
+        for g in gaps:
+            print("  缺口：" + g)
+        print(f"没有任何题目用到的元素（{len(unused)}）：" + "，".join(unused))
+    else:
+        print("依据链文件不存在，未统计覆盖率")
+
+    for w in warnings:
+        print("提示：" + w)
+    for c, m in errors:
+        print(f"[{c}] {m}")
+    print(f"错误 {len(errors)} 条")
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

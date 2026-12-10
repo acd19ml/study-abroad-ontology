@@ -1,0 +1,416 @@
+# 业务活动与事件
+# 状态转换写在对象的状态上（objects.yaml），活动只写前置条件、写入的属性和产生的事件，避免两处重复。
+# 前置条件、条件中的“对象名.属性名”引用 objects.yaml 中的对象名称与其状态、记录属性、业务事实名称。
+
+activities:
+
+# ---------- 项目要求维护 ----------
+
+- id: act.apply.query_requirement
+  name: 查询项目要求
+  status: draft
+  flow: flow.apply.requirement_maintenance
+  capability: cap.apply.program_knowledge
+  inputs: [项目, 申请季]
+  outputs: [obj.apply.program_requirement]
+  pre: —
+  post:
+    effect: 先查知识库；缺少才去学校官网查找，把查到的要求（含分支选项和各分支要求）记入知识库，下次先查知识库。官网也找不到的记为“没找到限制”，不编造，先做不受影响的部分并列出待核对的要求
+    attributes: [项目要求.PS 长度要求确定程度, 项目要求.PS 长度上限, 项目要求.PS 计量单位, 项目要求.来源, 申请项目.分支选项]
+  role: role.apply.ai_assistant
+  refs: [BR-01, BR-02, BR-04, US-0401, US-0402, B6, Q-050, Q-054]
+
+- id: act.apply.sync_official_site
+  name: 月度同步官网
+  status: draft
+  flow: flow.apply.requirement_maintenance
+  capability: cap.apply.program_knowledge
+  inputs: [库中全部项目要求]
+  outputs: [obj.apply.requirement_change, obj.apply.requirement_conflict]
+  pre: —
+  post:
+    effect: 覆盖库中全部项目、按申请季区分；差异直接生效，不需要先审核，并写差异记录。有手动修正的要求项不覆盖；官网值与手动修正值不同时写冲突记录并提醒顾问人工确认
+    attributes: [差异记录.旧值, 差异记录.新值, 冲突记录.官网值, 冲突记录.手动修正值]
+    emits: [evt.apply.requirement_changed, evt.apply.conflict_found]
+  role: role.apply.ai_assistant
+  refs: [BR-05, BR-31, US-0403, B8, Q-076, B11, Q-092]
+
+- id: act.apply.record_manual_correction
+  name: 录入手动修正
+  status: draft
+  flow: flow.apply.requirement_maintenance
+  capability: cap.apply.program_knowledge
+  inputs: [顾问在网申系统发现的差异]
+  outputs: [obj.apply.manual_correction]
+  pre: —
+  post:
+    effect: 顾问反馈网申系统与知识库不一致的要求后，修改或补充知识库并留下带备注的修正记录（来源网申系统、修正人、时间），此后以它为准
+    attributes: [手动修正记录.修正值, 手动修正记录.来源, 手动修正记录.修正人, 手动修正记录.修正时间]
+    emits: [evt.apply.requirement_changed]
+  role: role.apply.consultant
+  refs: [US-0404, BR-31, B6, Q-051, B11, Q-092]
+
+- id: act.apply.confirm_conflict
+  name: 人工确认冲突
+  status: draft
+  flow: flow.apply.requirement_maintenance
+  capability: cap.apply.program_knowledge
+  inputs: [obj.apply.requirement_conflict]
+  outputs: [obj.apply.requirement_conflict]
+  pre: —
+  post:
+    effect: 记录顾问的确认；不一定裁决哪个值正确，冲突记录保留
+    attributes: [冲突记录.人工确认]
+  role: role.apply.consultant
+  refs: [BR-31, US-0403-AC4]
+
+# ---------- 选校与申请 ----------
+
+- id: act.apply.recommend_programs
+  name: 提出项目建议
+  status: draft
+  flow: flow.apply.school_planning
+  capability: cap.apply.school_planning
+  inputs: [学生背景, 项目要求]
+  outputs: [obj.apply.program_recommendation]
+  pre: —
+  post:
+    effect: 先按学生背景判断有机会申请的学校范围，再找符合需求的专业；给出项目建议表和按截止日期排序、显示剩余天数的申请时间表
+    attributes: [项目建议.匹配度]
+  role: role.apply.consultant
+  refs: [US-0501, US-0502, US-0503, BR-10]
+
+- id: act.apply.record_intention
+  name: 记录选择意向
+  status: draft
+  flow: flow.apply.application
+  capability: cap.apply.school_planning
+  inputs: [obj.apply.program_recommendation]
+  outputs: [obj.apply.application]
+  pre: 项目有分支时，同时确认一个所选分支
+  post:
+    effect: 客户选择申请的项目建立申请，状态为准备中；选择意向只用于安排准备，不是递交授权
+    attributes: [项目建议.客户选择, 申请.所选分支]
+  role: role.apply.consultant
+  confirmed_by: role.apply.client
+  refs: [US-0504, BR-09, BR-33, B5, Q-040, Q-095]
+
+- id: act.apply.judge_eligibility
+  name: 判断达标
+  status: draft
+  flow: flow.apply.application
+  capability: cap.apply.school_planning
+  inputs: [学生的成绩类背景事实, obj.apply.program_requirement]
+  outputs: [fact.apply.eligibility]
+  pre: —
+  post:
+    effect: 对照官网最低申请条件判断，连同依据记录；判断不了保持未知。依据变化时按同样口径重新判断并提醒顾问，顾问不需要逐条确认
+  role: role.apply.ai_assistant
+  refs: [BR-06, US-0505, B6, Q-060, Q-096]
+
+- id: act.apply.record_continue_decision
+  name: 记录继续申请决定
+  status: draft
+  flow: flow.apply.application
+  capability: cap.apply.school_planning
+  inputs: [obj.apply.application]
+  outputs: [obj.apply.application]
+  pre: 申请.达标判断 = 未达标
+  post:
+    effect: 记录未达标原因和顾问与客户的决定；不改变达标判断
+    attributes: [申请.继续申请决定, 申请.未达标原因]
+  role: role.apply.consultant
+  confirmed_by: role.apply.client
+  refs: [BR-07, US-0506, B6, Q-061, Q-062]
+
+- id: act.apply.send_checklist
+  name: 发出材料清单
+  status: draft
+  flow: flow.apply.application
+  capability: cap.apply.submission
+  inputs: [obj.apply.application]
+  outputs: [obj.apply.material_checklist]
+  pre: 申请.材料已全部定稿 = 是；申请.状态 = 准备中
+  post:
+    effect: 按项目要求列出全部材料（PS 具体到定稿版本），有分支的所选分支也列一项；顾问在微信中发给客户
+    attributes: [清单项.材料, 清单项.最终版本]
+  role: role.apply.consultant
+  refs: [BR-24, US-1101-AC1, US-1101-AC5, US-1101-AC6, US-1101-AC7, B13, Q-095]
+
+- id: act.apply.record_checklist_confirmation
+  name: 录入清单项确认
+  status: draft
+  flow: flow.apply.application
+  capability: cap.apply.submission
+  inputs: [obj.apply.checklist_item]
+  outputs: [obj.apply.checklist_item]
+  pre: —
+  post:
+    effect: 客户在微信中逐项回复确认，顾问逐项录入；全部确认后申请记为待递交
+    attributes: [清单项.确认日期]
+  role: role.apply.consultant
+  confirmed_by: role.apply.client
+  refs: [BR-24, US-1101-AC5, US-1103-AC2, Q-095]
+
+- id: act.apply.replace_checklist_material
+  name: 更换清单项材料
+  status: draft
+  flow: flow.apply.application
+  capability: cap.apply.submission
+  inputs: [obj.apply.checklist_item, 新的最终版本]
+  outputs: [obj.apply.checklist_item]
+  pre: 已发出材料清单，申请.还没递交 = 是
+  post:
+    effect: 清单确认后、递交前某项材料又改了，这一项换成新的最终版本、确认失效，要重新确认；其他项的确认保留。待递交的申请退回准备中
+    attributes: [清单项.最终版本, 清单项.确认日期]
+  role: role.apply.consultant
+  refs: [BR-35, US-1101-AC8, US-1103-AC4, Q-095]
+
+- id: act.apply.record_submitted
+  name: 记录已递交
+  status: draft
+  flow: flow.apply.application
+  capability: cap.apply.submission
+  inputs: [obj.apply.application]
+  outputs: [obj.apply.application]
+  pre: 申请.状态 = 待递交
+  post:
+    effect: 顾问在网申系统手动递交后在系统中确认记录。之后不再提醒稿件和项目要求的变化，也不再修改该项目的稿件；语言成绩更新除外
+    emits: [evt.apply.application_submitted]
+  role: role.apply.consultant
+  refs: [BR-21, BR-34, US-0710, US-1102, US-1103-AC3, B8, Q-078, Q-095]
+
+- id: act.apply.abandon_application
+  name: 记录放弃
+  status: draft
+  flow: flow.apply.application
+  capability: cap.apply.submission
+  inputs: [obj.apply.application]
+  outputs: [obj.apply.application]
+  pre: 申请.还没递交 = 是
+  post:
+    effect: 递交前任何时候都可以放弃，不记原因；记下放弃前状态。放弃与未达标后的选择是两件事
+    attributes: [申请.放弃前状态]
+  role: role.apply.consultant
+  confirmed_by: role.apply.client
+  refs: [BR-20, US-0709, US-1103-AC5, B8, Q-075]
+
+- id: act.apply.restore_application
+  name: 恢复申请
+  status: draft
+  flow: flow.apply.application
+  capability: cap.apply.submission
+  inputs: [obj.apply.application]
+  outputs: [obj.apply.application]
+  pre: 申请.状态 = 已放弃
+  post:
+    effect: 回到放弃前的状态和进度，不重新开始，原有确认继续有效；补提醒放弃期间的变化，导致材料要改的按更换清单项材料处理
+    emits: [evt.apply.application_restored]
+  role: role.apply.consultant
+  confirmed_by: role.apply.client
+  refs: [BR-20, BR-22, US-0709, US-1103-AC5, B12, Q-094]
+
+- id: act.apply.record_result
+  name: 录入申请结果
+  status: draft
+  flow: flow.apply.application
+  capability: cap.apply.submission
+  inputs: [obj.apply.application]
+  outputs: [obj.apply.application]
+  pre: 申请.状态 = 已递交
+  post:
+    effect: 录入录取（含有条件录取）或被拒；候补、面试邀请记为申请进展，不算结果；系统不自动更新结果
+    attributes: [申请.申请结果, 申请.申请进展]
+  role: role.apply.consultant
+  refs: [BR-37, US-1104, B12, Q-094, Q-095]
+
+# ---------- 背景事实 ----------
+
+- id: act.apply.record_background_fact
+  name: 录入背景事实
+  status: draft
+  flow: flow.apply.background
+  capability: cap.apply.background_facts
+  inputs: [学生上传的文件或口述]
+  outputs: [obj.apply.background_fact]
+  pre: —
+  post:
+    effect: 顾问把学生提供的内容（含追问得到的口述细节）整理录入；录入即为已确认事实，可以直接使用，不需要学生逐条核对。补充新经历、成绩变化也用这个活动
+    attributes: [背景事实.类别, 背景事实.内容, 背景事实.来源]
+    emits: [evt.apply.background_fact_changed]
+  role: role.apply.consultant
+  refs: [BR-11, US-0602, US-0603, US-0606, B4, Q-022, B12, Q-094]
+
+- id: act.apply.correct_background_fact
+  name: 更正背景事实
+  status: draft
+  flow: flow.apply.background
+  capability: cap.apply.background_facts
+  inputs: [obj.apply.background_fact]
+  outputs: [obj.apply.background_fact]
+  pre: —
+  post:
+    effect: 更正已有事实并保留更正记录
+    attributes: [背景事实.内容, 背景事实.更正记录]
+    emits: [evt.apply.background_fact_changed]
+  role: role.apply.consultant
+  refs: [US-0606, B6, Q-052]
+
+- id: act.apply.resolve_material_conflict
+  name: 核对资料矛盾
+  status: draft
+  flow: flow.apply.background
+  capability: cap.apply.background_facts
+  inputs: [互相矛盾的客户材料]
+  outputs: [待顾问核对的差异]
+  pre: —
+  post:
+    effect: 先检查时间、版本和具体含义；仍解释不了，列出原话和差异交顾问核对，其他不受影响的内容继续准备
+  role: role.apply.ai_assistant
+  refs: [US-0605, B6, Q-055]
+
+# ---------- PS 准备 ----------
+
+- id: act.apply.draft_ps
+  name: 起草 PS
+  status: draft
+  flow: flow.apply.ps_preparation
+  capability: cap.apply.writing
+  inputs: [项目要求和课程, 本学生的已确认背景事实和素材, 方向通用初稿（如有）, 本学生其他项目的已审核的 PS, PS 编写标准, 已确认的中文稿（如有）]
+  outputs: [obj.apply.ps_version]
+  pre: 申请.还没递交 = 是
+  post:
+    effect: AI 自己取得上述资料，缺少的明确列出、不编造；不取其他学生的 PS。可以直接起草英文稿，也可以依据已确认的中文稿生成英文；中文确认不是前提。有分支的按所选分支定制；要求存在冲突时尽量同时满足两个值
+    attributes: [PS 版本.语言, PS 版本.来源]
+  role: role.apply.ai_assistant
+  refs: [US-0701, US-0702, US-0704, BR-13, BR-15, BR-19, BR-31, BR-33, B6, B7, Q-063, Q-066, Q-092]
+
+- id: act.apply.revise_ps
+  name: 修改 PS
+  status: draft
+  flow: flow.apply.ps_preparation
+  capability: cap.apply.writing
+  inputs: [obj.apply.ps_version, 学生或顾问的反馈]
+  outputs: [obj.apply.ps_version]
+  pre: 申请.还没递交 = 是
+  post:
+    effect: 涉及经历内容或只涉及英文措辞的修改，都可以直接改英文，不必回到中文；形成新版本，要重新检查并重新经学生确认
+    attributes: [PS 版本.来源]
+  role: role.apply.ai_assistant
+  refs: [BR-16, US-0705-AC1, US-0705-AC2, US-0705-AC7, B8, Q-079, Q-092]
+
+- id: act.apply.upload_student_edit
+  name: 上传学生自改稿
+  status: draft
+  flow: flow.apply.ps_preparation
+  capability: cap.apply.writing
+  inputs: [学生在微信发回的稿件]
+  outputs: [obj.apply.ps_version]
+  pre: 申请.还没递交 = 是
+  post:
+    effect: 作为新版本上传并注明学生自改；同样要检查
+    attributes: [PS 版本.来源]
+  role: role.apply.consultant
+  refs: [US-0705-AC4, US-0705-AC5, BR-16, BR-36, B13, Q-095]
+
+- id: act.apply.check_ps
+  name: 检查 PS
+  status: draft
+  flow: flow.apply.ps_preparation
+  capability: cap.apply.writing
+  inputs: [obj.apply.ps_version, obj.apply.program_requirement]
+  outputs: [obj.apply.ps_version]
+  pre: PS 版本.状态 = 待检查
+  post:
+    effect: 检查题目回应、字数和格式、背景真实、项目匹配、语言与结构。长度按记录的计量单位检查，超出即不合格；要求不可用时列为待核对。用了背景事实中没有的经历细节要标出。学生自改稿的内容问题只提示，交顾问判断
+    attributes: [PS 版本.长度, PS 版本.检查记录]
+    emits: [evt.apply.ps_checked]
+  role: role.apply.ai_assistant
+  refs: [US-0706, BR-17, BR-36, C, B7, Q-077, B11, Q-092]
+
+- id: act.apply.submit_for_review
+  name: 交顾问确认
+  status: draft
+  flow: flow.apply.ps_preparation
+  capability: cap.apply.writing
+  inputs: [obj.apply.ps_version]
+  outputs: [obj.apply.ps_version]
+  pre: —
+  post:
+    effect: 附上采用的关键要求及出处、使用的客户背景依据、检查结果、需要顾问决定的具体问题
+    attributes: [PS 版本.交付说明]
+  role: role.apply.ai_assistant
+  refs: [US-0707, B6, Q-056]
+
+- id: act.apply.record_student_review
+  name: 录入学生核对确认
+  status: draft
+  flow: flow.apply.ps_preparation
+  capability: cap.apply.writing
+  inputs: [obj.apply.ps_version]
+  outputs: [obj.apply.ps_version]
+  pre: —
+  post:
+    effect: 学生在微信中核对中文稿或英文稿，顾问录入，不需要附截图；确认对应这一个版本
+    attributes: [PS 版本.学生核对确认]
+  role: role.apply.consultant
+  confirmed_by: role.apply.student
+  refs: [BR-14, US-0703, B4, B8, Q-074, Q-092]
+
+- id: act.apply.record_final_confirmation
+  name: 录入学生最终确认
+  status: draft
+  flow: flow.apply.ps_preparation
+  capability: cap.apply.writing
+  inputs: [obj.apply.ps_version]
+  outputs: [obj.apply.ps_version]
+  pre: PS 版本.状态 = 检查合格；PS 版本.是当前版本 = 是
+  post:
+    effect: 学生在微信中最终确认，顾问录入，不需要附依据；确认的英文版本即已审核的 PS
+  role: role.apply.consultant
+  confirmed_by: role.apply.student
+  refs: [BR-15, BR-18, BR-19, US-0708, B8, Q-077, Q-092]
+
+# ---------- 变化与提醒 ----------
+
+- id: act.apply.assess_change_impact
+  name: 评估变化影响并提醒
+  status: draft
+  flow: flow.apply.change_reminder
+  capability: cap.apply.change_alert
+  inputs: [变化（背景事实、成绩或项目要求）]
+  outputs: [obj.apply.change, obj.apply.reminder]
+  pre: —
+  post:
+    effect: >-
+      按关系追溯受影响的内容：新经历影响该学生的背景、素材、相关判断与建议，以及引用该经历的 PS、CV、推荐信草稿、面试问答稿；
+      成绩变化影响成绩材料、达标判断、相关项目建议和引用成绩的稿件，语言成绩还影响语言准备跟进；
+      项目要求变化影响适用该项目和申请季的所有申请及其材料、稿件、检查依据和准备安排。
+      按“是否要提醒”过滤后只提醒顾问；只触发重新评估，不自动重写或执行
+    attributes: [变化.变化类型, 提醒.受影响的内容, 提醒.是否补提醒]
+  role: role.apply.ai_assistant
+  refs: [US-1701, US-1702, BR-22, BR-23, BR-27, B6, B8, Q-053, Q-078]
+
+- id: act.apply.draft_school_email
+  name: 起草学校邮件
+  status: draft
+  flow: flow.apply.change_reminder
+  capability: cap.apply.change_alert
+  inputs: [obj.apply.application, 最新语言成绩]
+  outputs: [邮件草稿]
+  pre: 申请.状态 = 已递交
+  post:
+    effect: 网申递交后无法修改时，起草给该校负责部门的说明邮件；由顾问发送，系统不发送。补充成绩属于既有事实说明，不需要先取得客户决定
+  role: role.apply.ai_assistant
+  refs: [BR-28, BR-32, US-1703-AC2, US-1703-AC4, B12, Q-094]
+
+# ---------- 事件 ----------
+
+events:
+
+- { id: evt.apply.requirement_changed, status: draft, name: 项目要求已变化, source: [act.apply.sync_official_site, act.apply.record_manual_correction], payload: [项目, 申请季, 要求项, 旧值, 新值, 时间], refs: [BR-05, US-0403-AC3] }
+- { id: evt.apply.conflict_found, status: draft, name: 发现要求冲突, source: [act.apply.sync_official_site], payload: [项目要求, 官网值, 手动修正值], refs: [BR-31] }
+- { id: evt.apply.background_fact_changed, status: draft, name: 背景事实已补充或更正, source: [act.apply.record_background_fact, act.apply.correct_background_fact], payload: [学生, 背景事实编号, 类别, 旧内容, 新内容], description: 类别为语言成绩时即语言成绩更新, refs: [US-0606] }
+- { id: evt.apply.ps_checked, status: draft, name: PS 已检查, source: [act.apply.check_ps], payload: [PS 版本, 检查结果, 来源], refs: [US-0706, US-0705-AC7] }
+- { id: evt.apply.application_submitted, status: draft, name: 申请已递交, source: [act.apply.record_submitted], payload: [申请], refs: [US-0710] }
+- { id: evt.apply.application_restored, status: draft, name: 申请已恢复, source: [act.apply.restore_application], payload: [申请, 放弃期间], refs: [US-0709-AC4] }

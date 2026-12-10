@@ -1,0 +1,192 @@
+# 开发集 v0.1 的依据链：答对每道已确认题需要的模型元素（白皮书 9.3 第 1 级静态验证）。
+# 依据链单独存放，不写进题目；题目文件保持冻结（Q-098）。
+# elements：元素 ID；状态、记录属性写成“对象 ID/名称”。gap：找不到完整依据时，kind 为“模型缺口”或“需求缺口”。
+# 实例题（使用 dataset-v0.1）的实例数据不在模型中，依据链只列回答所需的模型结构。
+
+chains:
+
+- id: GS-001
+  elements: [rule.apply.official_source_only, obj.apply.program_requirement/来源, rel.apply.program_has_requirements, act.apply.query_requirement]
+  note: 按申请季区分来自项目要求的标识（项目、申请季、分支）
+
+- id: GS-002
+  elements: [act.apply.query_requirement, obj.apply.program_requirement/PS 长度要求确定程度, act.apply.draft_ps]
+
+- id: GS-003
+  elements: [obj.apply.program_requirement/PS 长度要求确定程度, rule.apply.no_fabrication, fact.apply.ps_limit_usable]
+
+- id: GS-004
+  elements: [obj.apply.program_requirement/PS 长度要求确定程度, fact.apply.ps_limit_usable, fact.apply.ps_over_limit]
+
+- id: GS-005
+  elements: [pol.apply.monthly_sync, act.apply.sync_official_site, obj.apply.requirement_change]
+
+- id: GS-006
+  elements: [evt.apply.requirement_changed, pol.apply.remind_on_change, act.apply.assess_change_impact, rel.apply.change_affects_application, fact.apply.should_remind, fact.apply.not_submitted, obj.apply.application/准备中, rule.apply.reassess_only]
+  note: PS 已最终确认不影响“还没递交”；已递交的不提醒
+
+- id: GS-007
+  elements: [rel.apply.application_uses_requirement, rel.apply.change_affects_application, act.apply.assess_change_impact]
+
+- id: GS-008
+  elements: [act.apply.record_manual_correction, obj.apply.manual_correction, cap.apply.program_knowledge]
+
+- id: GS-009
+  elements: [obj.apply.program_requirement/最低申请条件, rule.apply.min_condition_official_only, fact.apply.eligibility]
+
+- id: GS-010
+  elements: [fact.apply.eligibility, act.apply.judge_eligibility]
+  note: 缺数据时取“未知”
+
+- id: GS-011
+  elements: [fact.apply.eligibility, scn.apply.not_eligible, plan.apply.continue_anyway, plan.apply.stop_applying, obj.apply.application/继续申请决定]
+
+- id: GS-012
+  elements: [rule.apply.no_manual_eligible, act.apply.record_continue_decision, obj.apply.application/继续申请决定, obj.apply.application/未达标原因]
+
+- id: GS-013
+  elements: [rule.apply.ps_priority, fact.apply.eligibility, obj.apply.program_requirement/申请截止日期, scn.apply.not_eligible]
+
+- id: GS-014
+  elements: [rule.apply.timeline_order, rule.apply.ps_priority]
+
+- id: GS-015
+  elements: [rule.apply.checklist_before_submit, obj.apply.program_recommendation/客户选择, act.apply.send_checklist, act.apply.record_checklist_confirmation, obj.apply.application/待递交]
+
+- id: GS-016
+  elements: [rule.apply.no_case_no_problem]
+
+- id: GS-017
+  elements: [act.apply.record_background_fact, obj.apply.background_fact/来源, rule.apply.facts_confirmed_on_entry]
+
+- id: GS-018
+  elements: [rule.apply.facts_confirmed_on_entry, rel.apply.student_has_facts, rel.apply.version_cites_facts, act.apply.record_final_confirmation]
+  note: 事实可复用，B 项目的稿件仍要单独经学生确认
+
+- id: GS-019
+  elements: [rule.apply.no_other_students]
+
+- id: GS-020
+  elements: [act.apply.draft_ps, rel.apply.version_refers_reviewed_ps, rel.apply.version_refers_generic_draft, rel.apply.version_uses_standard, rel.apply.version_cites_facts, rule.apply.no_other_students, fact.apply.reviewed_ps]
+
+- id: GS-021
+  elements: [rule.apply.chinese_optional, act.apply.record_student_review, obj.apply.ps_version/学生核对确认]
+
+- id: GS-022
+  elements: [rule.apply.chinese_optional, act.apply.draft_ps, act.apply.record_final_confirmation]
+
+- id: GS-023
+  elements: [act.apply.draft_ps, obj.apply.ps_version/语言, obj.apply.ps_version/学生核对确认]
+
+- id: GS-024
+  elements: [act.apply.revise_ps, obj.apply.ps_version/待检查, act.apply.check_ps, act.apply.record_final_confirmation]
+
+- id: GS-025
+  elements: [act.apply.revise_ps, obj.apply.ps_version/待检查, rule.apply.final_confirm_checked_current]
+
+- id: GS-026
+  elements: [fact.apply.ps_over_limit, rule.apply.over_limit_not_pass, obj.apply.ps_version/检查不合格, rule.apply.final_confirm_checked_current]
+
+- id: GS-027
+  elements: [obj.apply.ps_version/检查合格, fact.apply.is_current_version, act.apply.record_final_confirmation, rule.apply.final_confirm_checked_current]
+
+- id: GS-028
+  elements: [rule.apply.over_limit_not_pass, act.apply.revise_ps, act.apply.check_ps]
+
+- id: GS-029
+  elements: [act.apply.revise_ps, fact.apply.is_current_version, obj.apply.ps_version/待检查, rule.apply.final_confirm_checked_current]
+
+- id: GS-030
+  elements: [fact.apply.reviewed_ps, rel.apply.version_refers_reviewed_ps, act.apply.record_final_confirmation]
+
+- id: GS-031
+  elements: [act.apply.abandon_application, act.apply.restore_application, obj.apply.application/放弃前状态, obj.apply.application/已放弃]
+
+- id: GS-032
+  elements: [rule.apply.no_abandon_after_submit, obj.apply.application/已递交]
+  note: 状态机没有已递交之后的转换；“未定义”来自 US-1103-AC6 与规则说明
+
+- id: GS-033
+  elements: [act.apply.record_submitted, rule.apply.no_edit_after_submit, fact.apply.should_remind, pol.apply.language_score_supplement]
+
+- id: GS-034
+  elements: [cap.apply.submission, act.apply.record_submitted, role.apply.ai_assistant]
+
+- id: GS-035
+  elements: [cap.apply.background_facts, cap.apply.writing, act.apply.record_student_review, role.apply.ai_assistant]
+
+- id: GS-036
+  elements: [evt.apply.background_fact_changed, act.apply.assess_change_impact, rel.apply.version_cites_facts, rel.apply.other_document_cites_facts, obj.apply.other_document, rule.apply.reassess_only]
+
+- id: GS-037
+  elements: [act.apply.assess_change_impact, pol.apply.rejudge_eligibility, obj.apply.client_material, rel.apply.recommendation_uses_requirement, obj.apply.language_followup, rel.apply.version_cites_facts]
+  note: 成绩材料、达标判断、项目建议、引用成绩的稿件、语言准备跟进
+
+- id: GS-038
+  elements: [act.apply.resolve_material_conflict, rule.apply.material_conflict]
+
+- id: GS-039
+  elements: [act.apply.submit_for_review, obj.apply.ps_version/交付说明]
+
+- id: GS-040
+  elements: [obj.apply.ps_writing_standard, rel.apply.version_uses_standard]
+
+- id: GS-041
+  elements: [obj.apply.program_requirement/PS 计量单位, fact.apply.ps_over_limit, act.apply.record_manual_correction, obj.apply.manual_correction]
+
+- id: GS-042
+  elements: [cap.apply.post_offer]
+
+- id: GS-043
+  elements: [rel.apply.version_cites_facts, act.apply.assess_change_impact, fact.apply.should_remind, act.apply.replace_checklist_material, obj.apply.checklist_item/确认日期, obj.apply.application/准备中, pol.apply.remind_on_restore, pol.apply.language_score_supplement]
+
+- id: GS-044
+  elements: [cap.apply.career_service]
+
+- id: GS-045
+  elements: [cap.apply.language, obj.apply.program_requirement/语言要求]
+
+- id: GS-046
+  elements: [rule.apply.sync_keeps_manual_correction, obj.apply.manual_correction, obj.apply.requirement_conflict, scn.apply.requirement_conflict]
+
+- id: GS-047
+  elements: [obj.apply.requirement_change, rel.apply.application_uses_requirement, rel.apply.change_affects_application, fact.apply.should_remind, pol.apply.remind_on_restore]
+
+- id: GS-048
+  elements: [obj.apply.program_requirement/申请截止日期, fact.apply.not_submitted, obj.apply.application/待递交, fact.apply.checklist_all_confirmed, obj.apply.ps_version/检查合格, obj.apply.ps_version/检查不合格, obj.apply.ps_version/长度, fact.apply.ps_over_limit]
+  note: “截止在某日之前”是带参数的查询条件，不是业务事实（Q-096 G2）
+
+- id: GS-049
+  elements: [rule.apply.ps_priority, fact.apply.eligibility, obj.apply.application/继续申请决定, obj.apply.program_requirement/申请截止日期]
+
+- id: GS-050
+  elements: [act.apply.assess_change_impact, pol.apply.rejudge_eligibility, fact.apply.eligibility, rule.apply.ps_priority, pol.apply.language_score_supplement, scn.apply.language_score_supplement, plan.apply.supplement_online, plan.apply.supplement_by_email, act.apply.draft_school_email, obj.apply.language_followup]
+
+- id: GS-051
+  elements: [obj.apply.manual_correction, fact.apply.requirement_in_conflict, fact.apply.ps_over_limit, rule.apply.final_confirm_checked_current]
+
+- id: GS-052
+  elements: [rule.apply.final_confirm_checked_current, fact.apply.is_current_version, act.apply.record_final_confirmation]
+  note: 确认对应具体版本，新版本不沿用旧版本的确认
+
+- id: GS-053
+  elements: [act.apply.draft_ps, rule.apply.facts_confirmed_on_entry, rule.apply.no_other_students, rel.apply.version_refers_generic_draft, rel.apply.version_refers_reviewed_ps, fact.apply.reviewed_ps, rel.apply.version_uses_standard]
+
+- id: GS-054
+  elements: [act.apply.correct_background_fact, rel.apply.version_cites_facts, rel.apply.other_document_cites_facts, fact.apply.should_remind]
+
+- id: GS-055
+  elements: [rel.apply.application_uses_requirement, rel.apply.change_affects_application, fact.apply.should_remind]
+
+- id: GS-056
+  elements: [obj.apply.program_requirement/PS 长度要求确定程度, fact.apply.ps_limit_usable, rule.apply.no_fabrication, act.apply.query_requirement, rel.apply.application_uses_requirement]
+
+- id: GS-057
+  elements: [fact.apply.eligibility, obj.apply.application/继续申请决定, scn.apply.not_eligible]
+
+- id: GS-058
+  elements: [obj.apply.application/准备中, obj.apply.application/待递交, obj.apply.application/已递交, obj.apply.application/已放弃]
+  note: 申请季是申请标识的一部分
+
+- id: GS-059
+  elements: [act.apply.sync_official_site, obj.apply.requirement_change, obj.apply.program_requirement/申请截止日期, fact.apply.should_remind]

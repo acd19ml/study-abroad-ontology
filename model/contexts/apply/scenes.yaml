@@ -1,0 +1,130 @@
+# L2 决策场景与方案
+# 只为“有多条路可选”的情形建决策场景；只有一条正确路径的由 L1 规则判定（白皮书 5.6）。
+# 选定角色是人时必须写判断指引。
+
+scenes:
+
+- id: scn.apply.language_score_supplement
+  name: 已递交项目补充语言成绩
+  status: draft
+  recognize: 背景事实.类别 = 语言成绩 的更新，申请.状态 = 已递交，且 申请.申请结果 未录入（等待结果）
+  plans:
+    - id: plan.apply.supplement_online
+      name: 在网申系统补充成绩
+      status: draft
+      applies_when: 网申递交后仍能修改
+      tradeoff: 直接、学校系统内可见；由顾问在网申系统操作，系统不操作网申
+      chosen_by: role.apply.consultant
+      guidance: 先看该校网申系统递交后能否补充或修改语言成绩
+      then: null
+      refs: [BR-32, BR-28, US-1703-AC1]
+    - id: plan.apply.supplement_by_email
+      name: 发邮件说明并补充
+      status: draft
+      applies_when: 网申递交后无法修改
+      tradeoff: 需要找到该校负责部门；AI 起草，顾问发送
+      chosen_by: role.apply.consultant
+      guidance: 补充成绩属于既有事实说明，不需要先取得客户决定
+      then: act.apply.draft_school_email
+      refs: [BR-32, US-1703-AC2, US-1703-AC4]
+  refs: [BR-32, US-1703, B12, Q-094]
+
+- id: scn.apply.not_eligible
+  name: 未达标后是否继续申请
+  status: draft
+  recognize: 申请.达标判断 = 未达标，且 申请.继续申请决定 未录入
+  plans:
+    - id: plan.apply.continue_anyway
+      name: 继续申请
+      status: draft
+      applies_when: 客户仍坚持申请
+      tradeoff: 尊重客户选择；达标判断保持未达标，PS 准备顺序排在已达标项目之后
+      chosen_by: role.apply.client
+      guidance: 由顾问和客户决定；学校和专业的最终选择权在客户。记录未达标原因和最终选择
+      then: act.apply.record_continue_decision
+      refs: [BR-07, US-0506, B3, Q-062]
+    - id: plan.apply.stop_applying
+      name: 不再申请
+      status: draft
+      applies_when: 客户决定不申请该项目
+      tradeoff: 与达标判断分别记录
+      chosen_by: role.apply.client
+      guidance: 同上；AI 不自动取消该项目
+      then: act.apply.record_continue_decision
+      refs: [BR-07, US-0506-AC2]
+  refs: [BR-07, US-0506, B6, Q-061, Q-062]
+
+- id: scn.apply.requirement_conflict
+  name: 官网值与手动修正值冲突
+  status: draft
+  recognize: 项目要求.要求存在冲突 = 是，且 冲突记录.人工确认 未录入
+  plans:
+    - id: plan.apply.keep_both
+      name: 保留冲突，写稿同时满足两个值
+      status: draft
+      applies_when: 暂时无法判断哪个值正确
+      tradeoff: 稿件可能写得更短；不需要裁决
+      chosen_by: role.apply.consultant
+      guidance: 人工确认不一定要裁决哪个值正确，冲突记录保留
+      then: act.apply.confirm_conflict
+      refs: [BR-31, US-0403-AC4]
+    - id: plan.apply.update_correction
+      name: 核实后更新手动修正
+      status: draft
+      applies_when: 顾问在网申系统核实了实际要求
+      tradeoff: 之后按更新后的记录检查
+      chosen_by: role.apply.consultant
+      guidance: 按网申反馈的流程录入，带备注（推断：需求只写了“不强制裁决”，未写裁决后的做法，待确认）
+      then: act.apply.record_manual_correction
+      refs: [BR-31, US-0404]
+  refs: [BR-31, US-0403-AC4, B11, Q-092]
+
+- id: scn.apply.student_edit_failed
+  name: 学生自改稿未通过规则检查
+  status: draft
+  recognize: PS 版本.来源 = 学生自改，且 PS 版本.状态 = 检查不合格
+  plans:
+    - id: plan.apply.ai_revises
+      name: AI 起草修改版
+      status: draft
+      applies_when: 学生希望由顾问修改
+      tradeoff: 由顾问交学生确认
+      chosen_by: role.apply.student
+      guidance: 由学生选择；顾问在微信中询问
+      then: act.apply.revise_ps
+      refs: [US-0705-AC7, Q-095]
+    - id: plan.apply.student_reedits
+      name: 学生自己再改
+      status: draft
+      applies_when: 学生希望自己再改
+      tradeoff: 发回后作为新版本上传并再次检查
+      chosen_by: role.apply.student
+      guidance: 同上
+      then: act.apply.upload_student_edit
+      refs: [US-0705-AC7, Q-095]
+  refs: [US-0705-AC7, BR-36, B13, Q-095]
+
+- id: scn.apply.student_edit_content_hint
+  name: 学生自改稿有内容提示
+  status: draft
+  recognize: PS 版本.来源 = 学生自改，PS 版本.状态 = 检查合格，且 PS 版本.检查记录 中有内容提示
+  plans:
+    - id: plan.apply.accept_student_edit
+      name: 按学生稿继续
+      status: draft
+      applies_when: 顾问判断内容提示不影响递交
+      tradeoff: 尊重学生自己的表达
+      chosen_by: role.apply.consultant
+      guidance: 内容检查只提示、不拦住；看提示是否涉及背景事实中没有的经历或与项目不匹配
+      then: act.apply.record_final_confirmation
+      refs: [BR-36, US-0705-AC6]
+    - id: plan.apply.revise_student_edit
+      name: 修改后再交学生确认
+      status: draft
+      applies_when: 顾问判断需要修改
+      tradeoff: 多一轮确认
+      chosen_by: role.apply.consultant
+      guidance: 同上
+      then: act.apply.revise_ps
+      refs: [BR-36, US-0705-AC6]
+  refs: [BR-36, US-0705-AC6, B13, Q-095]

@@ -1,0 +1,36 @@
+# 业务语义模型（草稿）
+
+首个场景的业务语义模型，按[统一元模型 v0.1](../docs/standard/metamodel-draft-v0.1.md)和白皮书 v3.0 第 5 章编写。范围、载体、验证和审阅方式见 `questions.md` 的 Q-098。
+
+- 全部元素目前为 `draft`，分三批经用户审阅后改为 `active`。
+- 元素的 `refs` 指向 PRD 编号（`BR-nn`、`US-nnnn`、`US-nnnn-ACn`）和事实源（`Bnn`、`Q-nnn`、`C`）。模型不是新的事实源：内容都从 PRD 推出，推断处在说明中标“待确认”。
+- 术语的定义只在根目录 `GLOSSARY.md`，`terms.yaml` 只登记术语与元素的对应。
+- YAML 是第三步的草稿载体；用什么形态承载和消费，第四步用金标比较后再定。
+
+## 文件
+
+| 文件 | 内容 |
+|---|---|
+| `contexts/apply/value.yaml` | 限界上下文、价值流、业务流、业务能力（含只登记边界的能力） |
+| `contexts/apply/objects.yaml` | 业务对象（状态、记录属性）、业务事实、对象关系 |
+| `contexts/apply/activities.yaml` | 业务活动、事件 |
+| `contexts/apply/rules.yaml` | 规则（约束、计算）、策略 |
+| `contexts/apply/scenes.yaml` | L2 决策场景与方案 |
+| `contexts/apply/roles.yaml` | 角色 |
+| `contexts/apply/terms.yaml` | 术语与元素的对应 |
+| `validate.py` | 白皮书 5.8 的校验，以及金标依据覆盖率 |
+
+## 写法约定
+
+- 状态转换只写在对象的 `states` 上，活动不重复写；活动的 `post.attributes` 列出写入的记录属性。
+- 状态、记录属性以“对象 ID/名称”引用，如 `obj.apply.application/待递交`。
+- 条件、口径、前置条件中的“对象名称.成员名称”（如 `申请.状态`、`PS 版本.是否超长`）必须是该对象的状态、记录属性或业务事实，由校验脚本检查。
+- 依据链在 `evals/golden/evidence-dev-v0.1.yaml`，与题目分开存放。
+
+## 校验
+
+```
+python3 model/validate.py
+```
+
+不调用大模型，没有费用。检查结构、引用完整、组合封装、状态闭合、规则完整、概念引用、事实可判定、角色覆盖、出处是否存在于 PRD 和 `questions.md`，并统计依据覆盖率和没有题目用到的元素。锚点覆盖不检查（本项目不建锚点）。

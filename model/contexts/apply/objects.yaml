@@ -1,0 +1,606 @@
+# 业务对象（含状态、记录属性、业务事实）与对象关系
+# 元模型：统一元模型 v0.1（docs/standard/metamodel-draft-v0.1.md）；白皮书 v3.0 第 5 章、附录 A
+# 状态、记录属性以“对象 ID/名称”标识，不单设 ID。全部元素为草稿，待用户分批审阅（Q-098）。
+
+objects:
+
+# ---------- 项目与项目要求（E04） ----------
+
+- id: obj.apply.program
+  name: 申请项目
+  status: draft
+  description: 某所院校的具体硕士招生项目（GLOSSARY“申请项目”）。
+  identity: [学校, 项目名称]
+  attributes:
+    - name: 分支选项
+      type: 列表
+      meaning: 项目下可选的分支（stream），从学校官网提取；没有分支的项目为空
+      when_empty: 项目没有分支
+      recorded_by: role.apply.ai_assistant
+      refs: [US-0401-AC4, BR-33, B12, Q-094]
+  refs: [US-0401, GLOSSARY]
+
+- id: obj.apply.program_requirement
+  name: 项目要求
+  status: draft
+  description: 某项目某申请季（有分支的按分支）的官方要求，结构化记录在项目知识库中。申请季是标识的一部分，不是作用域（Q-096 G3）。
+  identity: [项目, 申请季, 分支]
+  attributes:
+    - name: 申请截止日期
+      type: 日期
+      meaning: 官网公布的申请截止日期
+      when_empty: 暂无记录
+      recorded_by: role.apply.ai_assistant
+      refs: [US-0501-AC1, US-0503]
+    - name: 最低申请条件
+      type: 文本
+      meaning: 学校官网明确写出的申请条件（如均分、语言成绩）；往届录取案例和背景竞争力不算
+      when_empty: 暂无记录，达标判断为未知
+      recorded_by: role.apply.ai_assistant
+      refs: [BR-06, US-0505-AC1, B6, Q-060]
+    - name: 语言要求
+      type: 文本
+      meaning: 该项目对语言成绩的要求；雅思不是所有项目的统一门槛，以各项目要求为准
+      when_empty: 暂无记录
+      recorded_by: role.apply.ai_assistant
+      refs: [US-1001-AC2]
+    - name: 课程
+      type: 文本
+      meaning: 官网的课程介绍，写 PS 时使用
+      recorded_by: role.apply.ai_assistant
+      refs: [US-0701-AC1]
+    - name: 材料要求
+      type: 列表
+      meaning: 该项目要求递交的材料，如 PS、CV、推荐信、成绩单、语言成绩；材料清单按它列出
+      recorded_by: role.apply.ai_assistant
+      refs: [US-1101-AC6]
+    - name: PS 长度上限
+      type: 数值
+      meaning: PS 的长度上限，配合计量单位使用
+      when_empty: 见“PS 长度要求确定程度”
+      recorded_by: role.apply.ai_assistant
+      refs: [US-0706-AC2, US-0706-AC4]
+    - name: PS 计量单位
+      type: 枚举
+      values: [词数, 字符数]
+      meaning: 长度检查按此单位执行
+      recorded_by: role.apply.ai_assistant
+      refs: [US-0706-AC4, B11, Q-092]
+    - name: PS 长度要求确定程度
+      type: 枚举
+      values: [已查明, 没找到限制, 官方明确没有限制, 暂无记录]
+      meaning: 已查明：官网写明了上限；没找到限制：查了知识库和官网都没找到，不等于没有限制；官方明确没有限制：官网写明不限；暂无记录：还没查过
+      when_empty: 暂无记录
+      recorded_by: role.apply.ai_assistant
+      refs: [BR-03, BR-04, US-0402-AC1, B6, Q-054]
+    - name: 来源
+      type: 文本
+      meaning: 学校官网的页面；要求只能来自学校官网
+      recorded_by: role.apply.ai_assistant
+      refs: [BR-01, US-0401-AC1]
+  facts: [fact.apply.ps_limit_usable, fact.apply.requirement_in_conflict]
+  refs: [US-0401, US-0402, US-0403, GLOSSARY]
+
+- id: obj.apply.manual_correction
+  name: 手动修正记录
+  status: draft
+  description: 顾问依据网申系统对某项要求所做的修正，带备注；此后以它为准，月度同步不覆盖。
+  identity: [项目要求, 修正的要求项]
+  attributes:
+    - name: 修正的要求项
+      type: 文本
+      meaning: 被修正的是哪一项要求，如 PS 长度上限、PS 计量单位
+      recorded_by: role.apply.consultant
+    - name: 修正值
+      type: 文本
+      meaning: 修正后的值；检查和写稿以它为准
+      recorded_by: role.apply.consultant
+    - name: 来源
+      type: 枚举
+      values: [网申系统]
+      meaning: 修正依据的来源
+      recorded_by: role.apply.consultant
+    - name: 修正人
+      type: 角色
+      recorded_by: role.apply.consultant
+    - name: 修正时间
+      type: 日期
+      recorded_by: role.apply.consultant
+  refs: [BR-31, US-0404-AC2, US-0404-AC3, B11, Q-092]
+
+- id: obj.apply.requirement_conflict
+  name: 冲突记录
+  status: draft
+  description: 月度同步时官网值与手动修正值不同而记下的冲突；人工确认后仍保留。
+  identity: [项目要求, 要求项, 发现时间]
+  attributes:
+    - name: 官网值
+      type: 文本
+      recorded_by: role.apply.ai_assistant
+    - name: 手动修正值
+      type: 文本
+      recorded_by: role.apply.ai_assistant
+    - name: 来源与时间
+      type: 文本
+      meaning: 两个值各自的来源和时间
+      recorded_by: role.apply.ai_assistant
+    - name: 人工确认
+      type: 文本
+      meaning: 顾问确认的结果和时间；不一定裁决哪个值正确
+      when_empty: 未确认
+      recorded_by: role.apply.consultant
+  refs: [BR-31, US-0403-AC4, B11, Q-092]
+
+- id: obj.apply.requirement_change
+  name: 差异记录
+  status: draft
+  description: 月度同步发现官网差异时留下的记录；差异直接生效，不需要先审核。
+  identity: [项目要求, 要求项, 同步时间]
+  attributes:
+    - name: 要求项
+      type: 文本
+      recorded_by: role.apply.ai_assistant
+    - name: 旧值
+      type: 文本
+      recorded_by: role.apply.ai_assistant
+    - name: 新值
+      type: 文本
+      recorded_by: role.apply.ai_assistant
+    - name: 同步时间
+      type: 日期
+      recorded_by: role.apply.ai_assistant
+  refs: [BR-05, US-0403-AC2, B8, Q-076]
+
+- id: obj.apply.ps_writing_standard
+  name: PS 编写标准
+  status: draft
+  description: 由顾问编写并维护的 PS 写作要求，是 AI 准备 PS 时自行取得的上下文之一。
+  identity: [版本]
+  attributes:
+    - name: 内容
+      type: 文本
+      recorded_by: role.apply.consultant
+  refs: [US-0701-AC1, B11, Q-092, GLOSSARY]
+
+# ---------- 学生与背景事实（E06） ----------
+
+- id: obj.apply.student
+  name: 学生
+  status: draft
+  description: 申请人，服务对象；不操作系统（GLOSSARY“申请人”）。
+  identity: [学生]
+  attributes:
+    - name: 学业状态
+      type: 枚举
+      values: [本科在读, 已毕业]
+      meaning: 决定客户材料收集清单（已毕业需要毕业证）
+      recorded_by: role.apply.consultant
+      refs: [US-0601-AC2]
+  refs: [GLOSSARY]
+
+- id: obj.apply.background_fact
+  name: 背景事实
+  status: draft
+  description: 学生提供（上传的文件或口述）、由顾问录入的经历、成绩等事实；录入即为已确认事实，不需要学生逐条核对。
+  identity: [学生, 编号]
+  attributes:
+    - name: 类别
+      type: 枚举
+      values: [经历, 成绩, 语言成绩, 其他]
+      meaning: 语言成绩单列，是因为已递交项目只对语言成绩更新提醒补充（BR-32）
+      recorded_by: role.apply.consultant
+    - name: 内容
+      type: 文本
+      meaning: 事实本身，如实习的任务过程、工具、成果、起止时间，或成绩的数值
+      recorded_by: role.apply.consultant
+      refs: [US-0603-AC1]
+    - name: 来源
+      type: 枚举
+      values: [学生上传的文件, 学生口述]
+      recorded_by: role.apply.consultant
+      refs: [BR-11, US-0603-AC2]
+    - name: 更正记录
+      type: 列表
+      meaning: 补充或更正的时间、旧内容、新内容
+      when_empty: 没有更正过
+      recorded_by: role.apply.consultant
+      refs: [US-0606]
+  refs: [BR-11, US-0603, US-0606, B4, Q-022, B12, Q-094]
+
+- id: obj.apply.client_material
+  name: 客户材料
+  status: draft
+  description: 客户提供的材料，如成绩单、在读证明、雅思成绩单；客户已有的 CV、PS 作为参考稿，与顾问要制作的文书分开追踪。
+  identity: [学生, 材料名称, 版本]
+  attributes:
+    - name: 材料名称
+      type: 文本
+      meaning: 按客户材料收集清单（现行十项，已毕业另需毕业证）
+      recorded_by: role.apply.consultant
+      refs: [US-0601-AC1, US-0601-AC2]
+    - name: 用途
+      type: 枚举
+      values: [申请材料, 参考稿]
+      recorded_by: role.apply.consultant
+      refs: [US-0601-AC3]
+  refs: [US-0601, US-0605]
+
+# ---------- 选校与申请（E05、E11） ----------
+
+- id: obj.apply.program_recommendation
+  name: 项目建议
+  status: draft
+  description: 项目建议表中给某学生的一个项目（15 个字段），供客户选择是否申请。
+  identity: [学生, 项目, 申请季]
+  attributes:
+    - name: 匹配度
+      type: 文本
+      meaning: 申请机会判断与方向适合理由，定性判断加依据，不打分；个人匹配判断不当作学校官方信息
+      recorded_by: role.apply.consultant
+      refs: [US-0501-AC2, US-0501-AC3]
+    - name: 客户选择
+      type: 枚举
+      values: [申请, 不申请]
+      meaning: 客户对该项目是否申请的选择意向；只用于安排准备，不等于递交授权
+      when_empty: 客户还没选择
+      recorded_by: role.apply.consultant
+      refs: [US-0504-AC1, US-0504-AC2, BR-09]
+  refs: [US-0501, US-0502, US-0503, US-0504]
+
+- id: obj.apply.application
+  name: 申请
+  status: draft
+  description: 某学生对某项目某申请季的一次申请，首个场景的核心对象。
+  identity: [学生, 项目, 申请季]
+  attributes:
+    - name: 所选分支
+      type: 文本
+      meaning: 项目有分支时，客户确认申请时一并确认的唯一分支
+      when_empty: 项目没有分支
+      recorded_by: role.apply.consultant
+      refs: [BR-33, US-0504-AC3, Q-095]
+    - name: 继续申请决定
+      type: 枚举
+      values: [继续申请, 不再申请]
+      meaning: 未达标后顾问和客户的决定，与达标判断分别记录；不改变达标判断、官网条件和学生事实
+      when_empty: 还没决定
+      recorded_by: role.apply.consultant
+      refs: [BR-07, US-0506-AC1, US-0506-AC3]
+    - name: 未达标原因
+      type: 文本
+      meaning: 记录继续申请决定时一并记录
+      recorded_by: role.apply.consultant
+      refs: [US-0506-AC1]
+    - name: 放弃前状态
+      type: 枚举
+      values: [准备中, 待递交]
+      meaning: 恢复时回到这个状态，原有确认继续有效
+      when_empty: 没有放弃过
+      recorded_by: act.apply.abandon_application
+      refs: [BR-20, US-1103-AC5]
+    - name: 申请结果
+      type: 枚举
+      values: [录取, 被拒]
+      meaning: 录取含有条件录取；只在已递交后由顾问录入
+      when_empty: 等待结果
+      recorded_by: role.apply.consultant
+      refs: [BR-37, US-1104-AC1, US-1104-AC2, Q-095]
+    - name: 申请进展
+      type: 列表
+      meaning: 候补、面试邀请等过程记录，不算申请结果
+      recorded_by: role.apply.consultant
+      refs: [US-1104-AC3]
+  states:
+    values: [准备中, 待递交, 已递交, 已放弃]
+    initial: 准备中
+    transitions:
+      - { from: null, to: 准备中, by: act.apply.record_intention, refs: [US-1103-AC1] }
+      - { from: 准备中, to: 待递交, by: act.apply.record_checklist_confirmation, when: 材料清单.全部确认 = 是, refs: [BR-34, US-1103-AC2] }
+      - { from: 待递交, to: 已递交, by: act.apply.record_submitted, refs: [BR-34, US-1103-AC3, US-0710-AC3] }
+      - { from: 待递交, to: 准备中, by: act.apply.replace_checklist_material, refs: [BR-35, US-1103-AC4] }
+      - { from: 准备中, to: 已放弃, by: act.apply.abandon_application, refs: [BR-20, US-1103-AC5] }
+      - { from: 待递交, to: 已放弃, by: act.apply.abandon_application, refs: [BR-20, US-1103-AC5] }
+      - { from: 已放弃, to: 准备中, by: act.apply.restore_application, when: 申请.放弃前状态 = 准备中, refs: [BR-20, US-1103-AC5] }
+      - { from: 已放弃, to: 待递交, by: act.apply.restore_application, when: 申请.放弃前状态 = 待递交, refs: [BR-20, US-1103-AC5] }
+    note: 已递交是终点，没有撤回或递交后放弃的转换；递交后客户不再申请怎么处理，需求未定义（US-1103-AC6）。
+  facts: [fact.apply.eligibility, fact.apply.not_submitted, fact.apply.materials_finalized]
+  refs: [US-1103, US-1104, US-0504, GLOSSARY]
+
+- id: obj.apply.material_checklist
+  name: 材料清单
+  status: draft
+  description: 递交某项目前发给客户逐项确认的清单，按项目要求列出全部最终材料；有分支的，所选分支也列为一项。
+  identity: [申请]
+  facts: [fact.apply.checklist_all_confirmed]
+  refs: [BR-24, US-1101, B13, Q-095, GLOSSARY]
+
+- id: obj.apply.checklist_item
+  name: 清单项
+  status: draft
+  description: 材料清单中的一项，对应一份材料的最终版本（PS 具体到定稿版本）或所选分支。
+  identity: [材料清单, 材料]
+  attributes:
+    - name: 材料
+      type: 文本
+      meaning: 如 PS、CV、推荐信、成绩单、语言成绩、所选分支
+      recorded_by: act.apply.send_checklist
+      refs: [US-1101-AC6]
+    - name: 最终版本
+      type: 引用
+      meaning: 这一项对应的最终版本；PS 为学生已最终确认的版本
+      recorded_by: act.apply.send_checklist
+      refs: [US-1101-AC7]
+    - name: 确认日期
+      type: 日期
+      meaning: 客户确认这一项的日期，由顾问录入；这一项的材料换了版本，确认失效、清空
+      when_empty: 未确认
+      recorded_by: role.apply.consultant
+      refs: [US-1101-AC5, US-1101-AC8]
+  refs: [US-1101, B13, Q-095]
+
+# ---------- PS 与其他文书（E07，以及影响分析用到的 E08、E09、E14） ----------
+
+- id: obj.apply.ps_document
+  name: PS 稿件
+  status: draft
+  description: 一篇 PS。项目最终稿属于一个申请（一个项目一篇，有分支的按所选分支定制）；方向通用初稿属于学生的某个申请方向，不是必经步骤。
+  identity: [所属申请或学生与方向]
+  attributes:
+    - name: 稿件类型
+      type: 枚举
+      values: [项目最终稿, 方向通用初稿]
+      recorded_by: role.apply.consultant
+      refs: [US-0702-AC1, US-0702-AC3]
+    - name: 方向
+      type: 文本
+      meaning: 方向通用初稿所属的申请方向（“方向”暂不建对象，Q-096 G4）
+      recorded_by: role.apply.consultant
+  refs: [US-0702, GLOSSARY]
+
+- id: obj.apply.ps_version
+  name: PS 版本
+  status: draft
+  description: PS 稿件的一个版本。修改即形成新版本；新版本要重新检查、重新经学生确认，不沿用旧版本的确认。
+  identity: [PS 稿件, 版本号]
+  attributes:
+    - name: 语言
+      type: 枚举
+      values: [中文, 英文]
+      meaning: 中文稿是可选的核对稿；递交的是英文稿
+      recorded_by: act.apply.draft_ps
+      refs: [US-0703-AC1, US-0704]
+    - name: 来源
+      type: 枚举
+      values: [AI 起草, 依据反馈修改, 学生自改]
+      meaning: 学生自改稿由顾问上传并注明
+      recorded_by: role.apply.consultant
+      refs: [US-0705-AC3, US-0705-AC5]
+    - name: 长度
+      type: 数值
+      meaning: 词数和字符数都记录
+      recorded_by: act.apply.check_ps
+    - name: 检查记录
+      type: 文本
+      meaning: 规则检查结果（不合格的原因，如超长）和内容提示（如用了背景事实中没有的经历、与项目不匹配）；内容提示只提示，不拦住
+      recorded_by: act.apply.check_ps
+      refs: [US-0706-AC1, US-0706-AC3, BR-36]
+    - name: 学生核对确认
+      type: 日期
+      meaning: 学生核对这一版（中文或英文）并确认内容属实，由顾问录入，不需要附截图；确认对应这一个版本
+      when_empty: 学生还没核对确认
+      recorded_by: role.apply.consultant
+      refs: [BR-14, US-0703-AC2, US-0703-AC3]
+    - name: 交付说明
+      type: 文本
+      meaning: 交顾问确认时附上的采用的关键要求及出处、使用的背景依据、检查结果、需要顾问决定的问题
+      recorded_by: act.apply.submit_for_review
+      refs: [US-0707-AC1]
+  states:
+    values: [待检查, 检查合格, 检查不合格, 学生已最终确认]
+    initial: 待检查
+    transitions:
+      - { from: null, to: 待检查, by: act.apply.draft_ps, refs: [BR-16] }
+      - { from: null, to: 待检查, by: act.apply.revise_ps, refs: [BR-16, US-0705-AC2] }
+      - { from: null, to: 待检查, by: act.apply.upload_student_edit, refs: [BR-16, US-0705-AC4] }
+      - { from: 待检查, to: 检查合格, by: act.apply.check_ps, when: PS 版本.是否超长 = 否, refs: [US-0706] }
+      - { from: 待检查, to: 检查不合格, by: act.apply.check_ps, refs: [BR-17, US-0706-AC2] }
+      - { from: 检查合格, to: 学生已最终确认, by: act.apply.record_final_confirmation, when: PS 版本.是当前版本 = 是, refs: [BR-18, US-0708-AC3] }
+    note: 每个版本只经历一次检查；修改不改变旧版本的状态，而是形成新版本（从“待检查”开始）。
+  facts: [fact.apply.ps_over_limit, fact.apply.is_current_version, fact.apply.reviewed_ps]
+  refs: [US-0705, US-0706, US-0708, GLOSSARY]
+
+- id: obj.apply.other_document
+  name: 其他文书
+  status: draft
+  description: CV、推荐信草稿、入学面试问答稿。本模型只建到“引用了哪些背景事实”，供影响分析使用；其制作流程不在本次范围（Q-098）。
+  identity: [学生, 文书类型, 适用申请]
+  attributes:
+    - name: 文书类型
+      type: 枚举
+      values: [CV, 推荐信草稿, 面试问答稿]
+      recorded_by: role.apply.consultant
+  refs: [US-1701-AC1, US-0604-AC1]
+
+- id: obj.apply.language_followup
+  name: 语言准备跟进
+  status: draft
+  description: 雅思老师推荐、报考节点和成绩跟进；不包括日常学习管理。本模型只建到“受语言成绩变化影响”。
+  identity: [学生]
+  refs: [US-1001, US-1701-AC2, GLOSSARY]
+
+# ---------- 变化与提醒（E17） ----------
+
+- id: obj.apply.change
+  name: 变化
+  status: draft
+  description: 需要评估影响的一次变化：背景补充或更正、成绩变化、项目要求变化。由事件产生。
+  identity: [来源事件, 时间]
+  attributes:
+    - name: 变化类型
+      type: 枚举
+      values: [背景补充或更正, 成绩变化, 语言成绩更新, 项目要求变化]
+      recorded_by: act.apply.assess_change_impact
+      refs: [US-1701]
+    - name: 内容
+      type: 文本
+      meaning: 变了什么，引用背景事实或差异记录
+      recorded_by: act.apply.assess_change_impact
+  refs: [US-1701, US-0606]
+
+- id: obj.apply.reminder
+  name: 提醒
+  status: draft
+  description: 发给顾问的提醒：哪个变化、哪些申请和内容需要重新评估。只发给顾问，不对客户或学校发送。
+  identity: [变化, 申请]
+  attributes:
+    - name: 受影响的内容
+      type: 列表
+      meaning: 需要重新评估的稿件、判断、建议等；“受影响”表示重新评估，不等于重写
+      recorded_by: act.apply.assess_change_impact
+      refs: [US-1701-AC5]
+    - name: 是否补提醒
+      type: 枚举
+      values: [是, 否]
+      meaning: 申请恢复时补提醒放弃期间发生的变化
+      recorded_by: act.apply.assess_change_impact
+      refs: [BR-22, US-0709-AC4]
+  refs: [BR-22, BR-27, US-1702]
+
+# ---------- 业务事实 ----------
+
+facts:
+
+- id: fact.apply.ps_limit_usable
+  name: PS 长度要求可用
+  status: draft
+  of: obj.apply.program_requirement
+  values: [可用, 不可用]
+  rule: 项目要求.PS 长度要求确定程度 为 已查明 或 官方明确没有限制 时可用；有手动修正记录的，按修正值
+  when_missing: 不可用
+  retained: false
+  refs: [BR-03, BR-04, US-0402, US-0404-AC3]
+
+- id: fact.apply.requirement_in_conflict
+  name: 要求存在冲突
+  status: draft
+  of: obj.apply.program_requirement
+  values: [是, 否]
+  rule: 该项目要求有冲突记录（官网值与手动修正值不同）；冲突记录在人工确认后仍保留，写稿尽量同时满足两个值
+  when_missing: 否
+  retained: false
+  refs: [BR-31, US-0403-AC4]
+
+- id: fact.apply.eligibility
+  name: 达标判断
+  status: draft
+  of: obj.apply.application
+  values: [已达标, 未达标, 未知]
+  rule: 学生的成绩类背景事实对照该申请（申请季、分支）适用的项目要求.最低申请条件；只用官网条件
+  when_missing: 未知
+  retained: true
+  basis: [所用的学生成绩（背景事实编号）, 所用的项目要求（项目、申请季）]
+  rejudge_on: [evt.apply.background_fact_changed, evt.apply.requirement_changed]
+  refs: [BR-06, US-0505, B6, Q-060, Q-096]
+
+- id: fact.apply.not_submitted
+  name: 还没递交
+  status: draft
+  of: obj.apply.application
+  values: [是, 否]
+  rule: 申请.状态 为 准备中 或 待递交
+  when_missing: 否
+  retained: false
+  refs: [BR-22, BR-34]
+
+- id: fact.apply.materials_finalized
+  name: 材料已全部定稿
+  status: draft
+  of: obj.apply.application
+  values: [是, 否]
+  rule: 项目要求.材料要求 列出的每项材料都有最终版本；PS 一项为 PS 版本.已审核的 PS = 是；其他材料的定稿方式不在本次范围
+  when_missing: 否
+  retained: false
+  refs: [US-1101-AC7, Q-095]
+
+- id: fact.apply.checklist_all_confirmed
+  name: 全部确认
+  status: draft
+  of: obj.apply.material_checklist
+  values: [是, 否]
+  rule: 每个清单项.确认日期 都已录入
+  when_missing: 否
+  retained: false
+  refs: [BR-34, US-1101, US-1103-AC2]
+
+- id: fact.apply.ps_over_limit
+  name: 是否超长
+  status: draft
+  of: obj.apply.ps_version
+  values: [是, 否, 不判定]
+  rule: PS 版本.长度 按 项目要求.PS 计量单位 与 项目要求.PS 长度上限 比较（有手动修正的按修正值）；要求存在冲突时两个值都要满足，任一超出即为是；官方明确没有限制时为否
+  when_missing: 不判定（要求不可用，列为待核对）
+  retained: true
+  refs: [BR-17, BR-31, US-0706-AC2, US-0706-AC4, B11, Q-092]
+
+- id: fact.apply.is_current_version
+  name: 是当前版本
+  status: draft
+  of: obj.apply.ps_version
+  values: [是, 否]
+  rule: 是该 PS 稿件版本号最大的版本
+  when_missing: 否
+  retained: false
+  refs: [US-0708-AC3, BR-16]
+
+- id: fact.apply.reviewed_ps
+  name: 已审核的 PS
+  status: draft
+  of: obj.apply.ps_version
+  values: [是, 否]
+  rule: PS 版本.状态 为 学生已最终确认，且 PS 版本.语言 为 英文
+  when_missing: 否
+  retained: false
+  refs: [BR-19, US-0708-AC4, GLOSSARY]
+
+- id: fact.apply.should_remind
+  name: 是否要提醒
+  status: draft
+  of: rel.apply.change_affects_application
+  values: [提醒, 不提醒, 恢复时补提醒]
+  rule: >-
+    申请.还没递交 = 是 时提醒（含 PS 已最终确认、尚未递交的）；
+    申请.状态 = 已放弃 时不提醒，恢复时补提醒；
+    申请.状态 = 已递交 时不提醒，只有 变化.变化类型 = 语言成绩更新 且 申请.申请结果 未录入（等待结果）时提醒补充成绩
+  when_missing: 不提醒
+  retained: false
+  refs: [BR-21, BR-22, BR-32, US-1702, US-1703, US-0709-AC4, B12, Q-094]
+
+# ---------- 对象关系 ----------
+
+relations:
+
+- { id: rel.apply.program_has_requirements, status: draft, name: 项目有各申请季的要求, from: obj.apply.program, to: obj.apply.program_requirement, kind: composition, cardinality: "1:n", refs: [BR-01, US-0401-AC3] }
+- { id: rel.apply.requirement_has_corrections, status: draft, name: 要求的手动修正, from: obj.apply.program_requirement, to: obj.apply.manual_correction, kind: composition, cardinality: "1:n", refs: [BR-31] }
+- { id: rel.apply.requirement_has_conflicts, status: draft, name: 要求的冲突记录, from: obj.apply.program_requirement, to: obj.apply.requirement_conflict, kind: composition, cardinality: "1:n", refs: [BR-31] }
+- { id: rel.apply.requirement_has_changes, status: draft, name: 要求的差异记录, from: obj.apply.program_requirement, to: obj.apply.requirement_change, kind: composition, cardinality: "1:n", refs: [BR-05] }
+- { id: rel.apply.student_has_facts, status: draft, name: 学生的背景事实, from: obj.apply.student, to: obj.apply.background_fact, kind: composition, cardinality: "1:n", refs: [BR-11, BR-12] }
+- { id: rel.apply.student_has_materials, status: draft, name: 学生的客户材料, from: obj.apply.student, to: obj.apply.client_material, kind: composition, cardinality: "1:n", refs: [US-0601] }
+- { id: rel.apply.student_has_recommendations, status: draft, name: 学生的项目建议, from: obj.apply.student, to: obj.apply.program_recommendation, kind: composition, cardinality: "1:n", refs: [US-0501] }
+- { id: rel.apply.generic_draft_of_student, status: draft, name: 方向通用初稿属于学生, from: obj.apply.ps_document, to: obj.apply.student, kind: reference, cardinality: "n:1", description: 只用于稿件类型为方向通用初稿的 PS 稿件；PS 稿件单独成为一致性边界（与申请之间用引用），见 application_has_ps, refs: [US-0702-AC1] }
+- { id: rel.apply.student_has_other_documents, status: draft, name: 学生的其他文书, from: obj.apply.student, to: obj.apply.other_document, kind: composition, cardinality: "1:n", refs: [US-1701-AC1] }
+- { id: rel.apply.student_has_language_followup, status: draft, name: 学生的语言准备跟进, from: obj.apply.student, to: obj.apply.language_followup, kind: composition, cardinality: "1:1", refs: [US-1001] }
+- { id: rel.apply.application_of_student, status: draft, name: 申请属于学生, from: obj.apply.application, to: obj.apply.student, kind: reference, cardinality: "n:1", refs: [US-1103] }
+- { id: rel.apply.application_uses_requirement, status: draft, name: 申请适用的要求, from: obj.apply.application, to: obj.apply.program_requirement, kind: reference, cardinality: "n:1", description: 按申请的项目、申请季和所选分支确定；其他申请季的要求与它无关, refs: [BR-01, US-0401-AC3, US-1701-AC3] }
+- { id: rel.apply.application_has_checklist, status: draft, name: 申请的材料清单, from: obj.apply.application, to: obj.apply.material_checklist, kind: composition, cardinality: "1:0..1", refs: [US-1101] }
+- { id: rel.apply.checklist_has_items, status: draft, name: 清单的各项, from: obj.apply.material_checklist, to: obj.apply.checklist_item, kind: composition, cardinality: "1:n", refs: [US-1101-AC6] }
+- { id: rel.apply.application_has_ps, status: draft, name: 申请的项目最终稿, from: obj.apply.ps_document, to: obj.apply.application, kind: reference, cardinality: "1:1", description: 一个项目一篇 PS，有分支的按所选分支定制。用引用而不用组合：PS 的起草、检查、确认不需要与申请状态在同一次活动内保持一致，跨对象的要求（已递交不再改稿、改稿后清单项重新确认）由前置条件和“更换清单项材料”处理, refs: [BR-33, US-0702-AC1, US-0702-AC2] }
+- { id: rel.apply.document_has_versions, status: draft, name: 稿件的版本, from: obj.apply.ps_document, to: obj.apply.ps_version, kind: composition, cardinality: "1:n", refs: [US-0705] }
+- { id: rel.apply.item_refers_version, status: draft, name: 清单项对应的最终版本, from: obj.apply.checklist_item, to: obj.apply.ps_version, kind: reference, cardinality: "n:1", description: PS 一项对应学生已最终确认的版本；其他材料的版本对象不在本次范围, refs: [US-1101-AC1, US-1101-AC7] }
+- { id: rel.apply.version_cites_facts, status: draft, name: 稿件引用的背景事实, from: obj.apply.ps_version, to: obj.apply.background_fact, kind: reference, cardinality: "n:m", description: 更正某条事实时，只影响引用了它的稿件, refs: [US-1701-AC1, US-0604] }
+- { id: rel.apply.version_refers_reviewed_ps, status: draft, name: 参考的已审核 PS, from: obj.apply.ps_version, to: obj.apply.ps_version, kind: reference, cardinality: "n:m", description: 只能是同一学生其他项目的已审核的 PS, refs: [BR-13, BR-19, US-0701-AC1] }
+- { id: rel.apply.version_refers_generic_draft, status: draft, name: 参考的方向通用初稿, from: obj.apply.ps_version, to: obj.apply.ps_document, kind: reference, cardinality: "n:0..1", refs: [US-0701-AC1, US-0702-AC3] }
+- { id: rel.apply.version_uses_standard, status: draft, name: 依据的 PS 编写标准, from: obj.apply.ps_version, to: obj.apply.ps_writing_standard, kind: reference, cardinality: "n:1", refs: [US-0701-AC1] }
+- { id: rel.apply.other_document_cites_facts, status: draft, name: 其他文书引用的背景事实, from: obj.apply.other_document, to: obj.apply.background_fact, kind: reference, cardinality: "n:m", refs: [US-1701-AC1] }
+- { id: rel.apply.recommendation_uses_requirement, status: draft, name: 项目建议依据的要求, from: obj.apply.program_recommendation, to: obj.apply.program_requirement, kind: reference, cardinality: "n:1", refs: [US-0501, US-1701-AC2] }
+- { id: rel.apply.change_affects_application, status: draft, name: 变化影响的申请, from: obj.apply.change, to: obj.apply.application, kind: association, cardinality: "n:m", description: 个人变化影响本人的申请；项目要求变化影响适用该要求（项目、申请季）的所有申请, refs: [US-1701-AC3, US-1701-AC4] }
+- { id: rel.apply.reminder_for_change, status: draft, name: 提醒对应的变化, from: obj.apply.reminder, to: obj.apply.change, kind: reference, cardinality: "n:1", refs: [US-1702] }
