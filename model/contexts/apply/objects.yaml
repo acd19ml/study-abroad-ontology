@@ -8,7 +8,7 @@ objects:
 
 - id: obj.apply.program
   name: 申请项目
-  status: draft
+  status: active
   description: 某所院校的具体硕士招生项目（GLOSSARY“申请项目”）。
   identity: [学校, 项目名称]
   attributes:
@@ -22,7 +22,7 @@ objects:
 
 - id: obj.apply.program_requirement
   name: 项目要求
-  status: draft
+  status: active
   description: 某项目某申请季（有分支的按分支）的官方要求，结构化记录在项目知识库中。申请季是标识的一部分，不是作用域（Q-096 G3）。
   identity: [项目, 申请季, 分支]
   attributes:
@@ -83,7 +83,7 @@ objects:
 
 - id: obj.apply.manual_correction
   name: 手动修正记录
-  status: draft
+  status: active
   description: 顾问依据网申系统对某项要求所做的修正，带备注；此后以它为准，月度同步不覆盖。
   identity: [项目要求, 修正的要求项]
   attributes:
@@ -110,7 +110,7 @@ objects:
 
 - id: obj.apply.requirement_conflict
   name: 冲突记录
-  status: draft
+  status: active
   description: 月度同步时官网值与手动修正值不同而记下的冲突；人工确认后仍保留。
   identity: [项目要求, 要求项, 发现时间]
   attributes:
@@ -133,7 +133,7 @@ objects:
 
 - id: obj.apply.requirement_change
   name: 差异记录
-  status: draft
+  status: active
   description: 月度同步发现官网差异时留下的记录；差异直接生效，不需要先审核。
   identity: [项目要求, 要求项, 同步时间]
   attributes:
@@ -153,7 +153,7 @@ objects:
 
 - id: obj.apply.ps_writing_standard
   name: PS 编写标准
-  status: draft
+  status: active
   description: 由顾问编写并维护的 PS 写作要求，是 AI 准备 PS 时自行取得的上下文之一。
   identity: [版本]
   attributes:
@@ -229,7 +229,7 @@ objects:
 
 - id: obj.apply.program_recommendation
   name: 项目建议
-  status: draft
+  status: active
   description: 项目建议表中给某学生的一个项目（15 个字段），供客户选择是否申请。
   identity: [学生, 项目, 申请季]
   attributes:
@@ -249,7 +249,7 @@ objects:
 
 - id: obj.apply.application
   name: 申请
-  status: draft
+  status: active
   description: 某学生对某项目某申请季的一次申请，首个场景的核心对象。
   identity: [学生, 项目, 申请季]
   attributes:
@@ -308,7 +308,7 @@ objects:
 
 - id: obj.apply.material_checklist
   name: 材料清单
-  status: draft
+  status: active
   description: 递交某项目前发给客户逐项确认的清单，按项目要求列出全部最终材料；有分支的，所选分支也列为一项。
   identity: [申请]
   facts: [fact.apply.checklist_all_confirmed]
@@ -316,7 +316,7 @@ objects:
 
 - id: obj.apply.checklist_item
   name: 清单项
-  status: draft
+  status: active
   description: 材料清单中的一项，对应一份材料的最终版本（PS 具体到定稿版本）或所选分支。
   identity: [材料清单, 材料]
   attributes:
@@ -342,7 +342,7 @@ objects:
 
 - id: obj.apply.ps_document
   name: PS 稿件
-  status: draft
+  status: active
   description: 一篇 PS。项目最终稿属于一个申请（一个项目一篇，有分支的按所选分支定制）；方向通用初稿属于学生的某个申请方向，不是必经步骤。
   identity: [所属申请或学生与方向]
   attributes:
@@ -359,7 +359,7 @@ objects:
 
 - id: obj.apply.ps_version
   name: PS 版本
-  status: draft
+  status: active
   description: PS 稿件的一个版本。修改即形成新版本；新版本要重新检查、重新经学生确认，不沿用旧版本的确认。
   identity: [PS 稿件, 版本号]
   attributes:
@@ -472,7 +472,7 @@ facts:
 
 - id: fact.apply.ps_limit_usable
   name: PS 长度要求可用
-  status: draft
+  status: active
   of: obj.apply.program_requirement
   values: [可用, 不可用]
   rule: 项目要求.PS 长度要求确定程度 为 已查明 或 官方明确没有限制 时可用；有手动修正记录的，按修正值
@@ -482,7 +482,7 @@ facts:
 
 - id: fact.apply.requirement_in_conflict
   name: 要求存在冲突
-  status: draft
+  status: active
   of: obj.apply.program_requirement
   values: [是, 否]
   rule: 该项目要求有冲突记录（官网值与手动修正值不同）；冲突记录在人工确认后仍保留，写稿尽量同时满足两个值
@@ -492,7 +492,7 @@ facts:
 
 - id: fact.apply.eligibility
   name: 达标判断
-  status: draft
+  status: active
   of: obj.apply.application
   values: [已达标, 未达标, 未知]
   rule: 学生的成绩类背景事实对照该申请（申请季、分支）适用的项目要求.最低申请条件；只用官网条件
@@ -504,7 +504,7 @@ facts:
 
 - id: fact.apply.not_submitted
   name: 还没递交
-  status: draft
+  status: active
   of: obj.apply.application
   values: [是, 否]
   rule: 申请.状态 为 准备中 或 待递交
@@ -514,7 +514,8 @@ facts:
 
 - id: fact.apply.materials_finalized
   name: 材料已全部定稿
-  status: draft
+  status: active
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   of: obj.apply.application
   values: [是, 否]
   rule: 项目要求.材料要求 列出的每项材料都有最终版本；PS 一项为 PS 版本.已审核的 PS = 是；其他材料的定稿方式不在本次范围
@@ -524,7 +525,7 @@ facts:
 
 - id: fact.apply.checklist_all_confirmed
   name: 全部确认
-  status: draft
+  status: active
   of: obj.apply.material_checklist
   values: [是, 否]
   rule: 每个清单项.确认日期 都已录入
@@ -534,7 +535,7 @@ facts:
 
 - id: fact.apply.ps_over_limit
   name: 是否超长
-  status: draft
+  status: active
   of: obj.apply.ps_version
   values: [是, 否, 不判定]
   rule: PS 版本.长度 按 项目要求.PS 计量单位 与 项目要求.PS 长度上限 比较（有手动修正的按修正值）；要求存在冲突时两个值都要满足，任一超出即为是；官方明确没有限制时为否
@@ -544,7 +545,7 @@ facts:
 
 - id: fact.apply.is_current_version
   name: 是当前版本
-  status: draft
+  status: active
   of: obj.apply.ps_version
   values: [是, 否]
   rule: 是该 PS 稿件版本号最大的版本
@@ -554,7 +555,7 @@ facts:
 
 - id: fact.apply.reviewed_ps
   name: 已审核的 PS
-  status: draft
+  status: active
   of: obj.apply.ps_version
   values: [是, 否]
   rule: PS 版本.状态 为 学生已最终确认，且 PS 版本.语言 为 英文
@@ -579,10 +580,10 @@ facts:
 
 relations:
 
-- { id: rel.apply.program_has_requirements, status: draft, name: 项目有各申请季的要求, from: obj.apply.program, to: obj.apply.program_requirement, kind: composition, cardinality: "1:n", refs: [BR-01, US-0401-AC3] }
-- { id: rel.apply.requirement_has_corrections, status: draft, name: 要求的手动修正, from: obj.apply.program_requirement, to: obj.apply.manual_correction, kind: composition, cardinality: "1:n", refs: [BR-31] }
-- { id: rel.apply.requirement_has_conflicts, status: draft, name: 要求的冲突记录, from: obj.apply.program_requirement, to: obj.apply.requirement_conflict, kind: composition, cardinality: "1:n", refs: [BR-31] }
-- { id: rel.apply.requirement_has_changes, status: draft, name: 要求的差异记录, from: obj.apply.program_requirement, to: obj.apply.requirement_change, kind: composition, cardinality: "1:n", refs: [BR-05] }
+- { id: rel.apply.program_has_requirements, status: active, name: 项目有各申请季的要求, from: obj.apply.program, to: obj.apply.program_requirement, kind: composition, cardinality: "1:n", refs: [BR-01, US-0401-AC3] }
+- { id: rel.apply.requirement_has_corrections, status: active, name: 要求的手动修正, from: obj.apply.program_requirement, to: obj.apply.manual_correction, kind: composition, cardinality: "1:n", refs: [BR-31] }
+- { id: rel.apply.requirement_has_conflicts, status: active, name: 要求的冲突记录, from: obj.apply.program_requirement, to: obj.apply.requirement_conflict, kind: composition, cardinality: "1:n", refs: [BR-31] }
+- { id: rel.apply.requirement_has_changes, status: active, name: 要求的差异记录, from: obj.apply.program_requirement, to: obj.apply.requirement_change, kind: composition, cardinality: "1:n", refs: [BR-05] }
 - { id: rel.apply.student_has_facts, status: draft, name: 学生的背景事实, from: obj.apply.student, to: obj.apply.background_fact, kind: composition, cardinality: "1:n", refs: [BR-11, BR-12] }
 - { id: rel.apply.student_has_materials, status: draft, name: 学生的客户材料, from: obj.apply.student, to: obj.apply.client_material, kind: composition, cardinality: "1:n", refs: [US-0601] }
 - { id: rel.apply.student_has_recommendations, status: draft, name: 学生的项目建议, from: obj.apply.student, to: obj.apply.program_recommendation, kind: composition, cardinality: "1:n", refs: [US-0501] }
@@ -590,17 +591,17 @@ relations:
 - { id: rel.apply.student_has_other_documents, status: draft, name: 学生的其他文书, from: obj.apply.student, to: obj.apply.other_document, kind: composition, cardinality: "1:n", refs: [US-1701-AC1] }
 - { id: rel.apply.student_has_language_followup, status: draft, name: 学生的语言准备跟进, from: obj.apply.student, to: obj.apply.language_followup, kind: composition, cardinality: "1:1", refs: [US-1001] }
 - { id: rel.apply.application_of_student, status: draft, name: 申请属于学生, from: obj.apply.application, to: obj.apply.student, kind: reference, cardinality: "n:1", refs: [US-1103] }
-- { id: rel.apply.application_uses_requirement, status: draft, name: 申请适用的要求, from: obj.apply.application, to: obj.apply.program_requirement, kind: reference, cardinality: "n:1", description: 按申请的项目、申请季和所选分支确定；其他申请季的要求与它无关, refs: [BR-01, US-0401-AC3, US-1701-AC3] }
-- { id: rel.apply.application_has_checklist, status: draft, name: 申请的材料清单, from: obj.apply.application, to: obj.apply.material_checklist, kind: composition, cardinality: "1:0..1", refs: [US-1101] }
-- { id: rel.apply.checklist_has_items, status: draft, name: 清单的各项, from: obj.apply.material_checklist, to: obj.apply.checklist_item, kind: composition, cardinality: "1:n", refs: [US-1101-AC6] }
-- { id: rel.apply.application_has_ps, status: draft, name: 申请的项目最终稿, from: obj.apply.ps_document, to: obj.apply.application, kind: reference, cardinality: "1:1", description: 一个项目一篇 PS，有分支的按所选分支定制。用引用而不用组合：PS 的起草、检查、确认不需要与申请状态在同一次活动内保持一致，跨对象的要求（已递交不再改稿、改稿后清单项重新确认）由前置条件和“更换清单项材料”处理, refs: [BR-33, US-0702-AC1, US-0702-AC2] }
-- { id: rel.apply.document_has_versions, status: draft, name: 稿件的版本, from: obj.apply.ps_document, to: obj.apply.ps_version, kind: composition, cardinality: "1:n", refs: [US-0705] }
-- { id: rel.apply.item_refers_version, status: draft, name: 清单项对应的最终版本, from: obj.apply.checklist_item, to: obj.apply.ps_version, kind: reference, cardinality: "n:1", description: PS 一项对应学生已最终确认的版本；其他材料的版本对象不在本次范围, refs: [US-1101-AC1, US-1101-AC7] }
+- { id: rel.apply.application_uses_requirement, status: active, name: 申请适用的要求, from: obj.apply.application, to: obj.apply.program_requirement, kind: reference, cardinality: "n:1", description: 按申请的项目、申请季和所选分支确定；其他申请季的要求与它无关, refs: [BR-01, US-0401-AC3, US-1701-AC3] }
+- { id: rel.apply.application_has_checklist, status: active, name: 申请的材料清单, from: obj.apply.application, to: obj.apply.material_checklist, kind: composition, cardinality: "1:0..1", refs: [US-1101] }
+- { id: rel.apply.checklist_has_items, status: active, name: 清单的各项, from: obj.apply.material_checklist, to: obj.apply.checklist_item, kind: composition, cardinality: "1:n", refs: [US-1101-AC6] }
+- { id: rel.apply.application_has_ps, status: active, name: 申请的项目最终稿, from: obj.apply.ps_document, to: obj.apply.application, kind: reference, cardinality: "1:1", description: 一个项目一篇 PS，有分支的按所选分支定制。用引用而不用组合：PS 的起草、检查、确认不需要与申请状态在同一次活动内保持一致，跨对象的要求（已递交不再改稿、改稿后清单项重新确认）由前置条件和“更换清单项材料”处理, refs: [BR-33, US-0702-AC1, US-0702-AC2] }
+- { id: rel.apply.document_has_versions, status: active, name: 稿件的版本, from: obj.apply.ps_document, to: obj.apply.ps_version, kind: composition, cardinality: "1:n", refs: [US-0705] }
+- { id: rel.apply.item_refers_version, status: active, name: 清单项对应的最终版本, from: obj.apply.checklist_item, to: obj.apply.ps_version, kind: reference, cardinality: "n:1", description: PS 一项对应学生已最终确认的版本；其他材料的版本对象不在本次范围, refs: [US-1101-AC1, US-1101-AC7] }
 - { id: rel.apply.version_cites_facts, status: draft, name: 稿件引用的背景事实, from: obj.apply.ps_version, to: obj.apply.background_fact, kind: reference, cardinality: "n:m", description: 更正某条事实时，只影响引用了它的稿件, refs: [US-1701-AC1, US-0604] }
-- { id: rel.apply.version_refers_reviewed_ps, status: draft, name: 参考的已审核 PS, from: obj.apply.ps_version, to: obj.apply.ps_version, kind: reference, cardinality: "n:m", description: 只能是同一学生其他项目的已审核的 PS, refs: [BR-13, BR-19, US-0701-AC1] }
-- { id: rel.apply.version_refers_generic_draft, status: draft, name: 参考的方向通用初稿, from: obj.apply.ps_version, to: obj.apply.ps_document, kind: reference, cardinality: "n:0..1", refs: [US-0701-AC1, US-0702-AC3] }
-- { id: rel.apply.version_uses_standard, status: draft, name: 依据的 PS 编写标准, from: obj.apply.ps_version, to: obj.apply.ps_writing_standard, kind: reference, cardinality: "n:1", refs: [US-0701-AC1] }
+- { id: rel.apply.version_refers_reviewed_ps, status: active, name: 参考的已审核 PS, from: obj.apply.ps_version, to: obj.apply.ps_version, kind: reference, cardinality: "n:m", description: 只能是同一学生其他项目的已审核的 PS, refs: [BR-13, BR-19, US-0701-AC1] }
+- { id: rel.apply.version_refers_generic_draft, status: active, name: 参考的方向通用初稿, from: obj.apply.ps_version, to: obj.apply.ps_document, kind: reference, cardinality: "n:0..1", refs: [US-0701-AC1, US-0702-AC3] }
+- { id: rel.apply.version_uses_standard, status: active, name: 依据的 PS 编写标准, from: obj.apply.ps_version, to: obj.apply.ps_writing_standard, kind: reference, cardinality: "n:1", refs: [US-0701-AC1] }
 - { id: rel.apply.other_document_cites_facts, status: draft, name: 其他文书引用的背景事实, from: obj.apply.other_document, to: obj.apply.background_fact, kind: reference, cardinality: "n:m", refs: [US-1701-AC1] }
-- { id: rel.apply.recommendation_uses_requirement, status: draft, name: 项目建议依据的要求, from: obj.apply.program_recommendation, to: obj.apply.program_requirement, kind: reference, cardinality: "n:1", refs: [US-0501, US-1701-AC2] }
+- { id: rel.apply.recommendation_uses_requirement, status: active, name: 项目建议依据的要求, from: obj.apply.program_recommendation, to: obj.apply.program_requirement, kind: reference, cardinality: "n:1", refs: [US-0501, US-1701-AC2] }
 - { id: rel.apply.change_affects_application, status: draft, name: 变化影响的申请, from: obj.apply.change, to: obj.apply.application, kind: association, cardinality: "n:m", description: 个人变化影响本人的申请；项目要求变化影响适用该要求（项目、申请季）的所有申请, refs: [US-1701-AC3, US-1701-AC4] }
 - { id: rel.apply.reminder_for_change, status: draft, name: 提醒对应的变化, from: obj.apply.reminder, to: obj.apply.change, kind: reference, cardinality: "n:1", refs: [US-1702] }

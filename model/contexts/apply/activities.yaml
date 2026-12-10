@@ -8,7 +8,7 @@ activities:
 
 - id: act.apply.query_requirement
   name: 查询项目要求
-  status: draft
+  status: active
   flow: flow.apply.requirement_maintenance
   capability: cap.apply.program_knowledge
   inputs: [项目, 申请季]
@@ -22,7 +22,7 @@ activities:
 
 - id: act.apply.sync_official_site
   name: 月度同步官网
-  status: draft
+  status: active
   flow: flow.apply.requirement_maintenance
   capability: cap.apply.program_knowledge
   inputs: [库中全部项目要求]
@@ -37,7 +37,7 @@ activities:
 
 - id: act.apply.record_manual_correction
   name: 录入手动修正
-  status: draft
+  status: active
   flow: flow.apply.requirement_maintenance
   capability: cap.apply.program_knowledge
   inputs: [顾问在网申系统发现的差异]
@@ -52,7 +52,8 @@ activities:
 
 - id: act.apply.confirm_conflict
   name: 人工确认冲突
-  status: draft
+  status: active
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   flow: flow.apply.requirement_maintenance
   capability: cap.apply.program_knowledge
   inputs: [obj.apply.requirement_conflict]
@@ -68,7 +69,7 @@ activities:
 
 - id: act.apply.recommend_programs
   name: 提出项目建议
-  status: draft
+  status: active
   flow: flow.apply.school_planning
   capability: cap.apply.school_planning
   inputs: [学生背景, 项目要求]
@@ -82,7 +83,8 @@ activities:
 
 - id: act.apply.record_intention
   name: 记录选择意向
-  status: draft
+  status: active
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   flow: flow.apply.application
   capability: cap.apply.school_planning
   inputs: [obj.apply.program_recommendation]
@@ -97,7 +99,7 @@ activities:
 
 - id: act.apply.judge_eligibility
   name: 判断达标
-  status: draft
+  status: active
   flow: flow.apply.application
   capability: cap.apply.school_planning
   inputs: [学生的成绩类背景事实, obj.apply.program_requirement]
@@ -110,7 +112,7 @@ activities:
 
 - id: act.apply.record_continue_decision
   name: 记录继续申请决定
-  status: draft
+  status: active
   flow: flow.apply.application
   capability: cap.apply.school_planning
   inputs: [obj.apply.application]
@@ -125,7 +127,7 @@ activities:
 
 - id: act.apply.send_checklist
   name: 发出材料清单
-  status: draft
+  status: active
   flow: flow.apply.application
   capability: cap.apply.submission
   inputs: [obj.apply.application]
@@ -139,7 +141,7 @@ activities:
 
 - id: act.apply.record_checklist_confirmation
   name: 录入清单项确认
-  status: draft
+  status: active
   flow: flow.apply.application
   capability: cap.apply.submission
   inputs: [obj.apply.checklist_item]
@@ -154,7 +156,7 @@ activities:
 
 - id: act.apply.replace_checklist_material
   name: 更换清单项材料
-  status: draft
+  status: active
   flow: flow.apply.application
   capability: cap.apply.submission
   inputs: [obj.apply.checklist_item, 新的最终版本]
@@ -168,7 +170,7 @@ activities:
 
 - id: act.apply.record_submitted
   name: 记录已递交
-  status: draft
+  status: active
   flow: flow.apply.application
   capability: cap.apply.submission
   inputs: [obj.apply.application]
@@ -182,7 +184,7 @@ activities:
 
 - id: act.apply.abandon_application
   name: 记录放弃
-  status: draft
+  status: active
   flow: flow.apply.application
   capability: cap.apply.submission
   inputs: [obj.apply.application]
@@ -197,7 +199,7 @@ activities:
 
 - id: act.apply.restore_application
   name: 恢复申请
-  status: draft
+  status: active
   flow: flow.apply.application
   capability: cap.apply.submission
   inputs: [obj.apply.application]
@@ -212,7 +214,8 @@ activities:
 
 - id: act.apply.record_result
   name: 录入申请结果
-  status: draft
+  status: active
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   flow: flow.apply.application
   capability: cap.apply.submission
   inputs: [obj.apply.application]
@@ -273,7 +276,7 @@ activities:
 
 - id: act.apply.draft_ps
   name: 起草 PS
-  status: draft
+  status: active
   flow: flow.apply.ps_preparation
   capability: cap.apply.writing
   inputs: [项目要求和课程, 本学生的已确认背景事实和素材, 方向通用初稿（如有）, 本学生其他项目的已审核的 PS, PS 编写标准, 已确认的中文稿（如有）]
@@ -287,7 +290,7 @@ activities:
 
 - id: act.apply.revise_ps
   name: 修改 PS
-  status: draft
+  status: active
   flow: flow.apply.ps_preparation
   capability: cap.apply.writing
   inputs: [obj.apply.ps_version, 学生或顾问的反馈]
@@ -301,7 +304,8 @@ activities:
 
 - id: act.apply.upload_student_edit
   name: 上传学生自改稿
-  status: draft
+  status: active
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   flow: flow.apply.ps_preparation
   capability: cap.apply.writing
   inputs: [学生在微信发回的稿件]
@@ -315,7 +319,7 @@ activities:
 
 - id: act.apply.check_ps
   name: 检查 PS
-  status: draft
+  status: active
   flow: flow.apply.ps_preparation
   capability: cap.apply.writing
   inputs: [obj.apply.ps_version, obj.apply.program_requirement]
@@ -330,7 +334,7 @@ activities:
 
 - id: act.apply.submit_for_review
   name: 交顾问确认
-  status: draft
+  status: active
   flow: flow.apply.ps_preparation
   capability: cap.apply.writing
   inputs: [obj.apply.ps_version]
@@ -344,7 +348,7 @@ activities:
 
 - id: act.apply.record_student_review
   name: 录入学生核对确认
-  status: draft
+  status: active
   flow: flow.apply.ps_preparation
   capability: cap.apply.writing
   inputs: [obj.apply.ps_version]
@@ -359,7 +363,7 @@ activities:
 
 - id: act.apply.record_final_confirmation
   name: 录入学生最终确认
-  status: draft
+  status: active
   flow: flow.apply.ps_preparation
   capability: cap.apply.writing
   inputs: [obj.apply.ps_version]
@@ -408,9 +412,9 @@ activities:
 
 events:
 
-- { id: evt.apply.requirement_changed, status: draft, name: 项目要求已变化, source: [act.apply.sync_official_site, act.apply.record_manual_correction], payload: [项目, 申请季, 要求项, 旧值, 新值, 时间], refs: [BR-05, US-0403-AC3] }
-- { id: evt.apply.conflict_found, status: draft, name: 发现要求冲突, source: [act.apply.sync_official_site], payload: [项目要求, 官网值, 手动修正值], refs: [BR-31] }
+- { id: evt.apply.requirement_changed, status: active, name: 项目要求已变化, source: [act.apply.sync_official_site, act.apply.record_manual_correction], payload: [项目, 申请季, 要求项, 旧值, 新值, 时间], refs: [BR-05, US-0403-AC3] }
+- { id: evt.apply.conflict_found, status: active, name: 发现要求冲突, source: [act.apply.sync_official_site], payload: [项目要求, 官网值, 手动修正值], refs: [BR-31] }
 - { id: evt.apply.background_fact_changed, status: draft, name: 背景事实已补充或更正, source: [act.apply.record_background_fact, act.apply.correct_background_fact], payload: [学生, 背景事实编号, 类别, 旧内容, 新内容], description: 类别为语言成绩时即语言成绩更新, refs: [US-0606] }
-- { id: evt.apply.ps_checked, status: draft, name: PS 已检查, source: [act.apply.check_ps], payload: [PS 版本, 检查结果, 来源], refs: [US-0706, US-0705-AC7] }
-- { id: evt.apply.application_submitted, status: draft, name: 申请已递交, source: [act.apply.record_submitted], payload: [申请], refs: [US-0710] }
-- { id: evt.apply.application_restored, status: draft, name: 申请已恢复, source: [act.apply.restore_application], payload: [申请, 放弃期间], refs: [US-0709-AC4] }
+- { id: evt.apply.ps_checked, status: active, name: PS 已检查, source: [act.apply.check_ps], payload: [PS 版本, 检查结果, 来源], refs: [US-0706, US-0705-AC7] }
+- { id: evt.apply.application_submitted, status: active, name: 申请已递交, source: [act.apply.record_submitted], payload: [申请], refs: [US-0710] }
+- { id: evt.apply.application_restored, status: active, name: 申请已恢复, source: [act.apply.restore_application], payload: [申请, 放弃期间], refs: [US-0709-AC4] }

@@ -130,6 +130,7 @@ capabilities:
 - id: cap.apply.presales
   name: 获客与售前咨询
   status: draft
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   description: 话术、专业可信度、签约前首版建议（E01）
   boundary: 没有往届录取案例不影响建议和投递（BR-10）
   refs: [US-0103, BR-10]
@@ -137,6 +138,7 @@ capabilities:
 - id: cap.apply.contract
   name: 需求诊断与签约
   status: draft
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   description: 时间不足客户的诊断、服务范围与价格（E02）
   boundary: 未展开
   refs: [E02]
@@ -144,6 +146,7 @@ capabilities:
 - id: cap.apply.career_exploration
   name: 职业探索与持续咨询
   status: draft
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   description: 贯穿全程的职业探索与答疑（E03）
   boundary: 未展开
   refs: [E03]
@@ -151,6 +154,7 @@ capabilities:
 - id: cap.apply.cv
   name: CV 准备
   status: draft
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   description: E08；本模型只建到 CV 引用的背景事实
   boundary: 未展开
   refs: [E08]
@@ -158,6 +162,7 @@ capabilities:
 - id: cap.apply.recommendation_letter
   name: 推荐信协作
   status: draft
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   description: E09；推荐信由推荐人审核、修改、签字或自行上传
   boundary: 未展开
   refs: [E09]
@@ -172,6 +177,7 @@ capabilities:
 - id: cap.apply.mailbox
   name: 申请邮箱与账号管理
   status: draft
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   description: E12
   boundary: 未展开
   refs: [E12]
@@ -179,6 +185,7 @@ capabilities:
 - id: cap.apply.school_mail
   name: 学校邮件识别与待办
   status: draft
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   description: E13；邮件中未写明的截止时间保持未知，提醒和待办只发给顾问
   boundary: 系统不代为发送邮件
   refs: [E13, BR-26, BR-27]
@@ -186,6 +193,7 @@ capabilities:
 - id: cap.apply.interview
   name: 入学面试准备
   status: draft
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   description: 入学面试问答稿（E14）
   boundary: 不提供模拟面试、陪练
   refs: [E14, B5]
@@ -207,6 +215,7 @@ capabilities:
 - id: cap.apply.ai_assistant
   name: AI 业务助手
   status: draft
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   description: 问规则、问操作（第一版只读）；代查、代操作在业务系统建成后提供（E18）
   boundary: 回答只依据业务知识，超出范围明确说明“未覆盖”
   refs: [US-1801, US-1802]

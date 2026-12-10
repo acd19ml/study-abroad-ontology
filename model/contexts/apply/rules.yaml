@@ -8,7 +8,7 @@ rules:
 
 - id: rule.apply.official_source_only
   name: 项目要求只能来自学校官网
-  status: draft
+  status: active
   kind: constraint
   strength: normative
   applies_to: act.apply.query_requirement
@@ -18,7 +18,7 @@ rules:
 
 - id: rule.apply.no_fabrication
   name: 查不到的要求不得编造
-  status: draft
+  status: active
   kind: constraint
   strength: normative
   applies_to: act.apply.query_requirement
@@ -29,7 +29,7 @@ rules:
 
 - id: rule.apply.sync_keeps_manual_correction
   name: 月度同步不覆盖手动修正
-  status: draft
+  status: active
   kind: constraint
   strength: normative
   applies_to: act.apply.sync_official_site
@@ -40,7 +40,7 @@ rules:
 
 - id: rule.apply.min_condition_official_only
   name: 最低申请条件只来自官网
-  status: draft
+  status: active
   kind: constraint
   strength: normative
   applies_to: act.apply.judge_eligibility
@@ -52,7 +52,7 @@ rules:
 
 - id: rule.apply.no_case_no_problem
   name: 没有往届案例不影响建议和投递
-  status: draft
+  status: active
   kind: constraint
   strength: normative
   applies_to: act.apply.recommend_programs
@@ -62,7 +62,7 @@ rules:
 
 - id: rule.apply.no_manual_eligible
   name: 未达标不得改记为达标
-  status: draft
+  status: active
   kind: constraint
   strength: normative
   applies_to: obj.apply.application
@@ -73,7 +73,8 @@ rules:
 
 - id: rule.apply.one_stream
   name: 一个项目只选一个分支
-  status: draft
+  status: active
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   kind: constraint
   strength: normative
   applies_to: obj.apply.application
@@ -84,7 +85,7 @@ rules:
 
 - id: rule.apply.ps_priority
   name: PS 准备顺序
-  status: draft
+  status: active
   kind: calculation
   strength: normative
   applies_to: obj.apply.application
@@ -94,7 +95,7 @@ rules:
 
 - id: rule.apply.timeline_order
   name: 申请时间表顺序
-  status: draft
+  status: active
   kind: calculation
   strength: normative
   applies_to: obj.apply.program_recommendation
@@ -104,7 +105,7 @@ rules:
 
 - id: rule.apply.checklist_before_submit
   name: 清单未全部确认不得记待递交或已递交
-  status: draft
+  status: active
   kind: constraint
   strength: normative
   applies_to: act.apply.record_submitted
@@ -115,7 +116,7 @@ rules:
 
 - id: rule.apply.no_abandon_after_submit
   name: 只能在递交前放弃
-  status: draft
+  status: active
   kind: constraint
   strength: normative
   applies_to: act.apply.abandon_application
@@ -128,7 +129,7 @@ rules:
 
 - id: rule.apply.facts_confirmed_on_entry
   name: 录入的背景事实即为已确认
-  status: draft
+  status: active
   kind: constraint
   strength: normative
   applies_to: act.apply.draft_ps
@@ -139,7 +140,7 @@ rules:
 
 - id: rule.apply.no_other_students
   name: 不得使用其他学生的经历和成稿
-  status: draft
+  status: active
   kind: constraint
   strength: normative
   applies_to: act.apply.draft_ps
@@ -162,7 +163,7 @@ rules:
 
 - id: rule.apply.chinese_optional
   name: 中文确认不是生成英文的前提
-  status: draft
+  status: active
   kind: constraint
   strength: normative
   applies_to: act.apply.draft_ps
@@ -173,7 +174,7 @@ rules:
 
 - id: rule.apply.over_limit_not_pass
   name: 超过已查明长度限制的不得判为合格
-  status: draft
+  status: active
   kind: constraint
   strength: normative
   applies_to: act.apply.check_ps
@@ -184,7 +185,8 @@ rules:
 
 - id: rule.apply.unverified_detail
   name: 背景事实中没有的经历细节要标出
-  status: draft
+  status: active
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   kind: constraint
   strength: normative
   applies_to: act.apply.check_ps
@@ -194,7 +196,8 @@ rules:
 
 - id: rule.apply.student_edit_content_hint
   name: 学生自改稿的内容问题只提示
-  status: draft
+  status: active
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   kind: constraint
   strength: normative
   applies_to: act.apply.check_ps
@@ -205,7 +208,7 @@ rules:
 
 - id: rule.apply.final_confirm_checked_current
   name: 最终确认只能对已检查合格的当前版本
-  status: draft
+  status: active
   kind: constraint
   strength: normative
   applies_to: act.apply.record_final_confirmation
@@ -216,7 +219,7 @@ rules:
 
 - id: rule.apply.no_edit_after_submit
   name: 已递交的申请不再修改稿件
-  status: draft
+  status: active
   kind: constraint
   strength: normative
   applies_to: act.apply.revise_ps
@@ -240,6 +243,7 @@ rules:
 - id: rule.apply.remind_consultant_only
   name: 提醒只发给顾问
   status: draft
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   kind: constraint
   strength: normative
   applies_to: act.apply.assess_change_impact
@@ -253,7 +257,7 @@ policies:
 
 - id: pol.apply.monthly_sync
   name: 每月同步官网
-  status: draft
+  status: active
   trigger: 定时：每月一次
   then: act.apply.sync_official_site
   refs: [BR-05, US-0403-AC1]
@@ -292,6 +296,7 @@ policies:
 - id: pol.apply.unfinished_ps_for_failed_student_edit
   name: 学生自改稿未通过规则检查
   status: draft
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   trigger: evt.apply.ps_checked
   when: PS 版本.来源 = 学生自改，且 PS 版本.状态 = 检查不合格
   then: scn.apply.student_edit_failed
