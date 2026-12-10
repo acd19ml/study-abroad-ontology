@@ -262,7 +262,7 @@ nav .grp { display: block; font-family: var(--mono); font-size: 11px; letter-spa
 <p>本标准中的术语按下表理解；同一术语在团队文档、模型文件和代码中必须保持同一含义。术语按用途分组。</p>
 <h3 id="terms-model">2.1　模型</h3>
 <div class="table-wrap" role="region" aria-label="模型相关术语" tabindex="0"><table class="panel-table"><thead><tr><th scope="col">术语</th><th scope="col">定义</th></tr></thead><tbody>
-<tr><td>业务语义模型</td><td>对一个业务领域的显式、结构化、版本化描述，包括目标、指标、业务对象、关系、状态、命令、事件、规则、策略、角色及其到实现的映射。v1.6 及以前称“业务世界模型”；改名是为了避免与 AI 领域中学得的、预测环境变化的“世界模型”混淆</td></tr>
+<tr><td>业务语义模型</td><td>对一个业务领域的显式、结构化、版本化描述，按“从语义到行动”分三层：L1 业务语义（价值流、业务能力、业务流、业务活动、业务对象及其状态、记录属性和业务事实、对象关系、规则、策略、事件、角色）、L2 场景方案、L3 工具，以及业务元素到应用和数据资产的锚点（5.1）。v1.6 及以前称“业务世界模型”；改名是为了避免与 AI 领域中学得的、预测环境变化的“世界模型”混淆</td></tr>
 <tr><td>元模型</td><td>规定业务语义模型由哪些元素类型构成、各有哪些属性、允许哪些关系的“模型的语法”。业务语义模型是模型本身，元模型是它的语法，两者不同层：日常改进改的是模型，只有出现模型表达不了的新东西时才改元模型</td></tr>
 <tr><td>事实源</td><td>业务方对业务的陈述，以及业务方提供的原始材料（合同、SOP 等）；模型从事实源派生，业务含义有争议时回到事实源核对</td></tr>
 <tr><td>模型源</td><td>业务语义模型的唯一权威存放位置，所有修改只发生在这里</td></tr>
@@ -273,22 +273,30 @@ nav .grp { display: block; font-family: var(--mono); font-size: 11px; letter-spa
 </tbody></table></div>
 <h3 id="terms-domain">2.2　业务建模</h3>
 <div class="table-wrap" role="region" aria-label="业务建模术语" tabindex="0"><table class="panel-table"><thead><tr><th scope="col">术语</th><th scope="col">定义</th></tr></thead><tbody>
-<tr><td>限界上下文</td><td>一个概念含义保持一致的业务范围；同一词语在不同上下文中可以有不同定义</td></tr>
-<tr><td>业务对象</td><td>业务中有身份、有生命周期的事物，如订单、退款单</td></tr>
-<tr><td>聚合 / 聚合根</td><td>必须作为整体保持一致的一组业务对象；聚合根是外部修改该组对象的唯一入口</td></tr>
-<tr><td>命令</td><td>定义在聚合根上的业务动作，是改变业务状态的唯一方式</td></tr>
-<tr><td>事件</td><td>命令执行后产生的、表示业务事实已经发生的记录</td></tr>
-<tr><td>不变量</td><td>在一个聚合内任何命令执行后都必须成立的规则，违反即拒绝</td></tr>
-<tr><td>策略</td><td>某事件发生后触发另一个聚合命令的跨聚合协调规则，允许最终一致</td></tr>
-<tr><td>业务功能</td><td>产品中已经实现的一组功能，是存量扩展包中的分组元素，用来按功能组织业务元素和技术资产（5.2）</td></tr>
+<tr><td>语义三层</td><td>业务语义模型的分层：L1 业务语义层描述业务是什么样子的，相对稳定、作用域广；L2 场景方案层描述遇到某种情况有哪些做法、由谁来选，承载人的判断，变化较快、作用域小；L3 工具层把业务活动落实为受控的系统调用（5.1）</td></tr>
+<tr><td>限界上下文</td><td>一个概念含义保持一致的业务范围；同一词语在不同上下文中可以有不同定义。模型元素的编号和文件按上下文组织</td></tr>
+<tr><td>作用域</td><td>同一条定义在不同范围（如机构、地域、时间）有差异时，说明差异内容和适用范围的维度；本身就是对象标识一部分的要素不算作用域</td></tr>
+<tr><td>价值流、业务流</td><td>价值流是围绕一项完整业务结果、从发起到达成的端到端过程；业务流是价值流中围绕一个主对象的一段有序业务活动</td></tr>
+<tr><td>业务能力</td><td>可持续交付的一类业务职能；一项能力支撑多个业务活动，可由多个应用承载。能力边界之外即不提供的服务</td></tr>
+<tr><td>业务活动</td><td>有明确目的和可辨识结果的一项业务工作，创建、核验或更新业务对象，是改变业务状态的唯一方式；写明执行角色和确认角色</td></tr>
+<tr><td>业务对象</td><td>可独立识别、持续管理的人、物或单据，如订单、退款单；通过状态、记录属性和业务事实记录变化</td></tr>
+<tr><td>状态、记录属性</td><td>状态是对象在生命周期中所处的阶段，只能通过业务活动改变，决定下一步能做什么业务活动；记录属性是由角色录入的取值，没有转换规则（5.5）</td></tr>
+<tr><td>业务事实</td><td>按口径从状态、记录属性或其他事实判定出的结论，如“是否达标”；指标是汇总口径的业务事实。缺数据时取约定值，不推定（5.6）</td></tr>
+<tr><td>事件</td><td>业务上已经发生的事，由业务活动产生或来自外部</td></tr>
+<tr><td>不变量</td><td>作用于业务对象的约束规则：任何业务活动执行后都必须成立，违反即拒绝（5.5）</td></tr>
+<tr><td>策略</td><td>某事件发生或到达某时间后要做的业务活动或要进入的场景，用于跨对象协调，允许最终一致</td></tr>
+<tr><td>场景、方案</td><td>场景是结合意图和当前业务事实识别出的、有多条路可选的任务类型；方案是场景下可选的处理路径，写明适用条件、取舍和由谁选定（5.6）</td></tr>
+<tr><td>逻辑工具、物理工具</td><td>逻辑工具是业务活动的执行约定（输入、执行条件、回执），由业务活动生成；物理工具是在具体系统中实现逻辑工具的接口或程序（6.2）</td></tr>
+<tr><td>锚点</td><td>业务元素到承载它的应用资产（接口、页面、消息、集成、权限点、特性）和数据资产（表、字段）的对应关系（5.2）</td></tr>
+<tr><td>特性、子特性</td><td>产品中已经实现的一组功能，属于应用锚点，用来按功能组织业务元素和技术资产；子特性只记录某种实现方式专属的内容（5.2）</td></tr>
 </tbody></table></div>
 <h3 id="terms-control">2.3　知识与控制</h3>
 <div class="table-wrap" role="region" aria-label="知识与控制术语" tabindex="0"><table class="panel-table"><thead><tr><th scope="col">术语</th><th scope="col">定义</th></tr></thead><tbody>
 <tr><td>规范性知识</td><td>必须被遵守的规则，由系统强制执行</td></tr>
 <tr><td>参考性知识</td><td>供判断参照的知识，如历史案例、背景说明，允许偏离但须留痕</td></tr>
-<tr><td>人工决策点</td><td>模型中明确标注的、由人而非规则或模型作出判断的位置</td></tr>
+<tr><td>方案选择</td><td>L2 中由指定的人在场景的候选方案中作出选择的位置，必须附判断指引；v2 及以前称“人工决策点”（5.6）</td></tr>
 <tr><td>控制层</td><td>运行时位于 agent 与业务系统之间的组件集合，负责组装上下文、执行硬约束、降级与留痕</td></tr>
-<tr><td>执行等级</td><td>agent 能否直接执行某个命令：自动执行、执行后复核、执行前确认、仅人工四级之一（6.1）</td></tr>
+<tr><td>执行等级</td><td>agent 能否直接执行某个业务活动：自动执行、执行后复核、执行前确认、仅人工四级之一（6.1）</td></tr>
 <tr><td>权威方向</td><td>某类元素与实现不一致时以哪一方为准：以模型为准，或以实现为准；每类元素都必须声明（原则 1）</td></tr>
 <tr><td>运行记录</td><td>agent 每次服务留下的记录，包含模型版本、经过的模型元素（命中的规则、流程节点、接口）和结果；运营分析以它为基础（12.1）</td></tr>
 </tbody></table></div>
@@ -304,9 +312,9 @@ nav .grp { display: block; font-family: var(--mono); font-size: 11px; letter-spa
 <tr><td>发现轨、交付轨</td><td>发现轨负责需求、验收问题和模型，交付轨负责架构决策、生成实现和运行验证；一个切片先过发现轨再进交付轨（10.2）</td></tr>
 <tr><td>闭环</td><td>模型驱动系统运行、运行中产生的知识回到模型、新版本不劣于旧版本，这一圈至少完整走一次；两条路径的回流来源和完成证据不同（4.2）</td></tr>
 <tr><td>飞轮</td><td>研发、运行、信任三个轮围绕模型互相带动：模型越完整，改动越便宜、agent 越自主、验证越可靠，又反过来让模型更完整（4.3）</td></tr>
-<tr><td>知识路径、研发路径</td><td>模型变更发布的两条路径，由影响清单判定。只涉及 agent 运行时读取的知识（规则内容、人工决策点的判断指引、概念定义、参考性知识与案例）的，走知识路径：重新生成规则库、检索索引等投影，验证后发布，不改代码；涉及命令、接口、数据结构、工具或扩展点的，走研发路径，由编码 agent 生成与实现（12.5）</td></tr>
+<tr><td>知识路径、研发路径</td><td>模型变更发布的两条路径，由影响清单判定。只涉及 agent 运行时读取的知识（规则内容、业务事实口径、方案的判断指引、概念定义、参考性知识与案例）的，走知识路径：重新生成规则库、检索索引等投影，验证后发布，不改代码；涉及业务活动的执行约定、接口、数据结构、工具或扩展点的，走研发路径，由编码 agent 生成与实现（12.5）</td></tr>
 <tr><td>运行层</td><td>按元素 ID 归集到模型上的运行数据：调用量、延迟、错误、资源用量和成本；属技术事实，以实现为准，由监控系统产生，不手写进模型源（13.1）</td></tr>
-<tr><td>业务容忍度</td><td>命令的属性：最长可中断时间、可丢失的数据量、预计峰值；属业务决定，只能由人给，接入运行层时必填，是工程方案和压测、容灾验证的判定依据（5.1、13.3）</td></tr>
+<tr><td>业务容忍度</td><td>业务活动的属性：最长可中断时间、可丢失的数据量、预计峰值；属业务决定，只能由人给，接入运行层时必填，是工程方案和压测、容灾验证的判定依据（5.1、13.3）</td></tr>
 </tbody></table></div>
 <h3 id="terms-path">2.6　路径与采集</h3>
 <div class="table-wrap" role="region" aria-label="路径与采集术语" tabindex="0"><table class="panel-table"><thead><tr><th scope="col">术语</th><th scope="col">定义</th></tr></thead><tbody>
@@ -530,121 +538,65 @@ nav .grp { display: block; font-family: var(--mono); font-size: 11px; letter-spa
 <section id="model"><div class="part-label">第二部分 · 规范</div><h2>5　业务语义模型规范</h2><hr class="rule">
 <p>业务语义模型必须按本章的元模型编写，存放在模型源中，并通过 5.8 节的全部校验后方可合入。本标准以 YAML 文件加 Git 作为参考实现；采用其他载体时，必须同时满足单一修改入口、版本可比对、合入需评审、可自动校验四项要求。</p>
 <h3>5.1　元模型分层</h3>
-<p>模型元素分为三层：价值层回答“为什么做”，业务层回答“是什么、怎么做、谁来做”，实现映射层回答“在哪里落地”。</p>
-<div class="table-wrap" role="region" aria-label="元素相关表格" tabindex="0"><table class="panel-table"><thead><tr>
+<p>模型元素按“从语义到行动”分为三层，另加锚点。L1 业务语义层回答“业务是什么样子的”：价值链、业务对象、关系、事实和规则，相对稳定、作用域广。L2 场景方案层回答“遇到这种情况有哪些做法、由谁来选”：承载人的判断，变化较快、作用域小。L3 工具层回答“系统怎样执行”：把业务活动落实为受控的工具调用。锚点把业务元素对应到承载它的应用和数据资产。</p>
+<p>三层按稳定性和变化来源划分：调整方案不改 L1 的定义；底层接口变化时，只要业务活动的约定不变，只需调整 L3 的绑定和锚点。</p>
+<div class="table-wrap" role="region" aria-label="L1 业务语义层元素" tabindex="0"><table class="panel-table"><thead><tr>
+<th scope="col">L1 元素</th>
+<th scope="col">必填属性</th>
+<th scope="col">说明</th>
+</tr></thead><tbody>
+<tr><td>限界上下文</td><td>名称、范围说明</td><td>所有 L1、L2 元素必须归属一个上下文</td></tr>
+<tr><td>价值流</td><td>名称、业务结果、包含的业务流</td><td>围绕一项完整业务结果的端到端过程</td></tr>
+<tr><td>业务能力</td><td>名称、描述、边界</td><td>可持续交付的一类业务职能；边界之外即不提供的服务</td></tr>
+<tr><td>业务流</td><td>所属价值流、主对象、有序的业务活动、起点与终点</td><td>起点和终点用主对象的状态表达</td></tr>
+<tr><td>业务活动</td><td>所属业务流、运用的能力、输入与输出对象、前置条件、后置结果（状态转换、写入的记录属性、产生的事件）、执行角色、确认角色（可为空）、执行等级（执行角色为 agent 时，阶段 3 起必填）、业务容忍度（接入运行层时必填）</td><td>改变业务状态的唯一方式。确认发生在系统之外时，执行角色是录入这次确认的人，确认角色是实际确认的人</td></tr>
+<tr><td>角色</td><td>名称、类型（人或 agent）、可执行和可确认的业务活动</td><td>人或 agent 都可以是角色</td></tr>
+<tr><td>业务对象</td><td>名称、标识、记录属性、状态、业务事实、扩展点（可为空）</td><td>见 5.5</td></tr>
+<tr><td>对象关系</td><td>源、目标、类型、基数</td><td>类型为组合、引用或关联之一，见 5.5</td></tr>
+<tr><td>状态</td><td>所属对象、状态值、合法转换</td><td>每个转换必须由某个业务活动触发；只定义在对象上，以“对象 ID + 状态值”标识，不单设 ID 前缀</td></tr>
+<tr><td>记录属性</td><td>所属对象、名称、类型、取值及含义（含未录入时的含义）、录入角色</td><td>以“对象 ID + 名称”标识；属性须注明业务含义</td></tr>
+<tr><td>业务事实</td><td>所属对象或对象关系、取值、口径、缺数据时的取值、是否留存</td><td>指标是汇总口径的业务事实，见 5.6</td></tr>
+<tr><td>规则</td><td>类型（约束或计算）、作用于、条件、结果、约束强度、来源、作用域（可为空）</td><td>见 5.6</td></tr>
+<tr><td>策略</td><td>触发（事件或定时）、条件、要做的业务活动或要进入的场景、时限</td><td>跨对象协调，允许最终一致</td></tr>
+<tr><td>事件</td><td>来源（业务活动或外部）、携带数据</td><td>供策略、追踪和汇总口径使用</td></tr>
+<tr><td>业务术语</td><td>名称、定义</td><td>统一业务用语，供人和 agent 匹配概念</td></tr>
+<tr><td>作用域</td><td>维度、取值、适用的元素、差异内容</td><td>只用于同一定义在不同范围有差异的情形；本身是对象标识一部分的要素不算作用域</td></tr>
+</tbody></table></div>
+<div class="table-wrap" role="region" aria-label="L2、L3 元素与锚点" tabindex="0"><table class="panel-table"><thead><tr>
 <th scope="col">元素</th>
 <th scope="col">层</th>
 <th scope="col">必填属性</th>
 <th scope="col">说明</th>
 </tr></thead><tbody>
-<tr>
-<td>目标</td>
-<td>价值</td>
-<td>名称、描述、负责人</td>
-<td>场景要达成的业务结果</td>
-</tr>
-<tr>
-<td>指标</td>
-<td>价值</td>
-<td>名称、口径、统计对象或事件、关联目标</td>
-<td>口径必须引用模型中的对象或事件</td>
-</tr>
-<tr>
-<td>限界上下文</td>
-<td>业务</td>
-<td>名称、范围说明</td>
-<td>所有业务层元素必须归属一个上下文</td>
-</tr>
-<tr>
-<td>业务对象</td>
-<td>业务</td>
-<td>名称、属性、所属聚合</td>
-<td>属性须注明业务含义和类型</td>
-</tr>
-<tr>
-<td>关系</td>
-<td>业务</td>
-<td>源、目标、类型、基数</td>
-<td>类型为组合、引用或关联之一</td>
-</tr>
-<tr>
-<td>状态</td>
-<td>业务</td>
-<td>所属对象、状态列表、合法转换</td>
-<td>每个转换必须由某个命令触发；状态隶属于所属对象，以“对象 ID + 状态值”标识，不单设 ID 前缀</td>
-</tr>
-<tr>
-<td>聚合</td>
-<td>业务</td>
-<td>根对象、成员对象、不变量</td>
-<td>见 5.5</td>
-</tr>
-<tr>
-<td>命令</td>
-<td>业务</td>
-<td>所属聚合根、执行角色、参数、前置状态、状态转换、产生事件、执行等级（阶段 3 起必填）、业务容忍度（接入运行层时必填）</td>
-<td>改变业务状态的唯一方式</td>
-</tr>
-<tr>
-<td>事件</td>
-<td>业务</td>
-<td>产生命令、携带数据</td>
-<td>供策略、追踪与指标使用</td>
-</tr>
-<tr>
-<td>规则</td>
-<td>业务</td>
-<td>约束强度、作用对象、条件、动作、来源</td>
-<td>见 5.6</td>
-</tr>
-<tr>
-<td>策略</td>
-<td>业务</td>
-<td>触发事件、目标命令、时限要求</td>
-<td>跨聚合协调，最终一致</td>
-</tr>
-<tr>
-<td>角色</td>
-<td>业务</td>
-<td>名称、类型（人或 agent）、可执行命令</td>
-<td>人或 agent 都可以是角色</td>
-</tr>
-<tr>
-<td>人工决策点</td>
-<td>业务</td>
-<td>所在命令或规则、判断指引、负责角色</td>
-<td>见 5.6</td>
-</tr>
-<tr>
-<td>实现映射</td>
-<td>实现</td>
-<td>模型元素、实现类型、实现位置</td>
-<td>实现类型为表、字段、接口或服务</td>
-</tr>
+<tr><td>场景</td><td>L2</td><td>识别条件（意图加业务事实）、候选方案</td><td>只为有多条路可选的情形建场景，见 5.6</td></tr>
+<tr><td>方案</td><td>L2</td><td>所属场景、适用条件、取舍、选定角色、判断指引（选定角色是人时必填）、选定后执行的业务活动</td><td>选定角色是人时，即方案选择</td></tr>
+<tr><td>逻辑工具</td><td>L3</td><td>对应的业务活动、输入、执行条件、回执</td><td>由业务活动生成，沿用其执行等级和业务容忍度（6.2）</td></tr>
+<tr><td>物理工具</td><td>L3</td><td>对应的逻辑工具、目标系统与版本、参数与回执的转换</td><td>新建路径中是生成的接口；存量路径中绑定到已有接口</td></tr>
+<tr><td>锚点</td><td>锚点</td><td>业务元素、锚点类型、位置</td><td>新建路径中记录生成位置（表、字段、接口、服务）；存量路径中是到已有资产的多对多对应，见 5.2</td></tr>
 </tbody></table></div>
-<p class="muted">价值流、业务能力、业务活动等业务架构元素尚未纳入元模型；是否纳入，按 10.3 S4 的要求，由验收问题证明“没有它就答不对”后再定。</p>
-<h3 id="ext-pack">5.2　存量扩展包</h3>
-<p>以下元素类型只用于存量路径（第 11 章），都是候选。</p>
-<p>新建路径中，接口、表、页面由模型生成（7.1），是投影，不单独建元素。存量路径中，这些技术资产先于模型存在，与业务元素多对多，agent 需要的语义（契约、权限、读写对象、异常、操作入口）也在它们身上，因此在实现层增加以下元素类型：</p>
+<p class="muted">每类元素都必须由验收问题证明“没有它就答不对”才在项目中使用（10.3 S4）；用不到的元素类型可以不建。</p>
+<h3 id="ext-pack">5.2　锚点与存量扩展包</h3>
+<p>锚点分两组：应用锚点（接口、页面、消息、集成、权限点、特性）和数据锚点（数据结构）。新建路径中，这些资产由模型生成（7.1），是投影，锚点只记生成位置，不单独建元素。存量路径中，资产先于模型存在，与业务元素多对多，agent 需要的语义（契约、权限、读写对象、异常、操作入口）也在它们身上，因此以下元素类型作为存量扩展包加入，都是候选：</p>
 <div class="table-wrap" role="region" aria-label="存量扩展包表格" tabindex="0"><table class="panel-table"><thead><tr>
 <th scope="col">元素</th>
-<th scope="col">层</th>
+<th scope="col">锚点组</th>
 <th scope="col">权威方向</th>
 <th scope="col">主要属性</th>
 <th scope="col">证明必要的题型</th>
 </tr></thead><tbody>
-<tr><td>接口</td><td>实现</td><td>以实现为准</td><td>契约、权限点、读写的业务对象、异常诊断</td><td>做某件事要调哪个接口、需要什么权限</td></tr>
-<tr><td>数据结构</td><td>实现</td><td>以实现为准</td><td>表、字段，及其对应的业务对象属性</td><td>代查时数据从哪里取</td></tr>
-<tr><td>页面</td><td>实现</td><td>以实现为准</td><td>区域、字段、操作入口（指向命令）</td><td>在哪里操作</td></tr>
-<tr><td>消息</td><td>实现</td><td>以实现为准</td><td>生产方与消费方、载荷、对应的事件</td><td>为什么下游没有收到</td></tr>
-<tr><td>集成</td><td>实现</td><td>以实现为准</td><td>参与系统、机制、字段映射</td><td>跨系统的问题出在哪一环</td></tr>
-<tr><td>权限点</td><td>实现</td><td>以实现为准</td><td>编码、与接口和页面的绑定</td><td>为什么没有权限、要申请什么权限</td></tr>
-<tr><td>业务功能</td><td>业务</td><td>以模型为准</td><td>名称、范围、成员（业务元素和技术资产）</td><td>某个功能包括什么</td></tr>
+<tr><td>接口</td><td>应用</td><td>以实现为准</td><td>契约、权限点、读写的业务对象、异常诊断</td><td>做某件事要调哪个接口、需要什么权限</td></tr>
+<tr><td>页面</td><td>应用</td><td>以实现为准</td><td>区域、字段、操作入口（指向业务活动）</td><td>在哪里操作</td></tr>
+<tr><td>消息</td><td>应用</td><td>以实现为准</td><td>生产方与消费方、载荷、对应的事件</td><td>为什么下游没有收到</td></tr>
+<tr><td>集成</td><td>应用</td><td>以实现为准</td><td>参与系统、机制、字段映射</td><td>跨系统的问题出在哪一环</td></tr>
+<tr><td>权限点</td><td>应用</td><td>以实现为准</td><td>编码、与接口和页面的绑定</td><td>为什么没有权限、要申请什么权限</td></tr>
+<tr><td>特性、子特性</td><td>应用</td><td>以模型为准</td><td>名称、范围、成员（业务元素和技术资产）；子特性另记所属特性</td><td>某个功能包括什么</td></tr>
+<tr><td>数据结构</td><td>数据</td><td>以实现为准</td><td>表、字段，及其对应的记录属性</td><td>代查时数据从哪里取</td></tr>
 </tbody></table></div>
 <ul>
-<li>存量路径中，实现映射表现为业务元素到技术资产的锚定关系，允许多对多（10.5）。</li>
-<li>同时含有业务含义和表结构的“实体”（常见于外部元模型），应当拆成两部分：业务含义归业务对象的属性，表结构归数据结构。</li>
-<li>业务功能只记录分组，不复制成员的内容；需要时按业务功能组装上下文（6.4）。业务功能是产品中已经实现的功能分组，不等同于业务架构中的业务能力（5.1）。</li>
+<li>存量路径中，锚点允许多对多（10.5）。</li>
+<li>同时含有业务含义和表结构的“实体”（常见于外部元模型），应当拆成两部分：业务含义归业务对象的记录属性和业务事实，表结构归数据结构。</li>
+<li>特性只记录分组，不复制成员的内容；需要时按特性组装上下文（6.4）。子特性只记录某种实现方式专属的内容，公共内容留在所属特性上。特性是产品中已经实现的功能分组，不等同于 L1 的业务能力。</li>
+<li>外部元模型中还有应用或模块、定时任务等资产类型，实践证明需要时再加入。</li>
 <li>扩展包中的每类元素都是候选。实践中，必须有验收问题证明“没有这类元素就答不对”，才正式纳入；证明不了的，从扩展包中删除。</li>
 </ul>
 <h3>5.3　通用属性</h3>
@@ -654,119 +606,117 @@ nav .grp { display: block; font-family: var(--mono); font-size: 11px; letter-spa
 <li><code>status</code>：<code>draft</code>、<code>active</code>、<code>deprecated</code> 之一。废弃元素不得直接删除，必须保留到所有引用清除为止。</li>
 <li><code>owner</code>：对该元素内容负责的角色。</li>
 <li><code>since</code>：首次生效的模型版本。</li>
-<li><code>refs</code>：关联的非结构化知识位置，如 SOP 段落、决策记录、案例，可以为空；但业务层元素由 <code>draft</code> 变为 <code>active</code> 之前，<code>refs</code> 必须至少指向一条事实源，没有事实依据的元素只能保持为提案。</li>
+<li><code>refs</code>：关联的非结构化知识位置，如 SOP 段落、决策记录、案例，可以为空；但 L1、L2 元素由 <code>draft</code> 变为 <code>active</code> 之前，<code>refs</code> 必须至少指向一条事实源，没有事实依据的元素只能保持为提案。</li>
 </ul>
 <h3>5.4　标识规范</h3>
 <ul>
-<li>ID 格式为 <code>&lt;类型前缀&gt;.&lt;上下文&gt;.&lt;名称&gt;</code>，只使用小写英文字母、数字和下划线，例如 <code>cmd.aftersales.approve_refund</code>。</li>
-<li>类型前缀：<code>goal metric ctx obj rel agg cmd evt rule pol role hdp map</code>。存量扩展包另加 <code>api tbl page msg intg perm feat</code>；技术资产的名称部分应当取天然键，如接口标识、表名、页面编码。</li>
+<li>ID 格式为 <code>&lt;类型前缀&gt;.&lt;上下文&gt;.&lt;名称&gt;</code>，只使用小写英文字母、数字和下划线，例如 <code>act.aftersales.approve_refund</code>。</li>
+<li>类型前缀：<code>ctx vs cap flow act role obj rel fact rule pol evt term scope scn plan tool</code>。状态和记录属性隶属于对象，以“对象 ID + 名称”标识，不单设前缀。锚点另加 <code>api tbl page msg intg perm feat</code>；技术资产的名称部分应当取天然键，如接口标识、表名、页面编码。</li>
 <li>ID 一经生效不得修改或复用；改名只改 <code>name</code> 字段。</li>
 <li>中文名称写在 <code>name</code> 字段，供人阅读和 agent 理解。</li>
 </ul>
-<h3>5.5　聚合与读写视图</h3>
+<h3>5.5　业务对象：状态、记录属性、业务事实与组合</h3>
+<p>业务对象通过三类内容记录变化，三者必须分开定义：</p>
+<div class="table-wrap" role="region" aria-label="对象内容的三类" tabindex="0"><table class="panel-table"><thead><tr>
+<th scope="col">类别</th>
+<th scope="col">怎么变</th>
+<th scope="col">判别</th>
+<th scope="col">示例</th>
+</tr></thead><tbody>
+<tr><td>状态</td><td>只能通过业务活动改变，有合法转换</td><td>决定下一步能做什么业务活动；是对象生命周期中的阶段</td><td>退款单：已申请、已批准、已退款</td></tr>
+<tr><td>记录属性</td><td>由角色录入</td><td>没有转换规则；取值可列举时列出全部取值，并写明未录入时的含义</td><td>退款原因、处理结果</td></tr>
+<tr><td>业务事实</td><td>按口径判定，不直接录入</td><td>能由其他数据判定出来的结论</td><td>是否超过退款时限</td></tr>
+</tbody></table></div>
 <ul>
-<li>每个命令必须属于且只属于一个聚合根。</li>
-<li>聚合内部的成员对象不得定义命令；修改成员对象的命令必须定义在根上。</li>
-<li>组合关系只能存在于聚合内部；跨聚合必须使用引用关系，只保存对方 ID。</li>
-<li>必须在一次命令内同步满足的规则，定义为该聚合的不变量；允许延迟满足的跨聚合规则，必须定义为策略。</li>
-<li>关联关系服务于读取，不受聚合边界限制，可以跨聚合定义，用于查询、分析和上下文组装。</li>
-<li>聚合应当尽量小：只有确实需要强一致的对象才放进同一个聚合。</li>
+<li>状态只定义在对象上。外部元模型把状态写在特性的业务逻辑里时，各状态的进入、退出条件对应到对象状态的转换条件；特性只引用对象的状态，不另定义。</li>
+<li>对象关系分三类：组合表示成员属于所属对象，随所属对象存在；引用只保存对方 ID；关联服务于读取，可以跨对象定义，用于查询、分析和上下文组装。</li>
+<li>改变组合成员的业务活动，以所属对象为主对象；成员对象不单独作为业务流的主对象。</li>
+<li>一次业务活动内必须同时满足的条件，定义为作用于对象的约束规则，即不变量；允许延迟满足的跨对象要求，必须定义为策略。</li>
+<li>组合应当尽量小：只有确实需要同时保持一致的对象才用组合；组合不得成环。</li>
+<li>新建路径生成代码时，所属对象及其组合成员构成一个一致性边界（7.1）。这个边界由模型推出，不单独建元素。</li>
 </ul>
-<h3>5.6　规则与人工决策点</h3>
+<h3>5.6　规则、业务事实与场景方案</h3>
 <ul>
+<li>规则分两类：约束，作用于业务活动或业务对象，条件满足时给出结果；计算，如排序、金额，输出一个值。按条件判定某个结论的“推导”不算规则，写成业务事实的口径。</li>
 <li>每条规则必须标注约束强度：<code>normative</code>（规范性）或 <code>reference</code>（参考性）。</li>
-<li>规则条件必须引用模型中的业务概念，如对象属性、状态、事件、指标，不得直接引用数据库表或字段。概念与字段的对应关系写在实现映射中。</li>
-<li>规则条件必须能被机器解析，以便 5.8 的概念引用校验：只引用对象属性、状态、事件、指标或命令参数，用实施方定义的受限表达式书写，表达方式记入架构决策记录。下方示例中的条件为示意写法。</li>
-<li>规范性规则的动作必须取以下值之一：<code>allow</code>、<code>deny</code>、<code>escalate</code>（转人工）、<code>flag</code>（放行并标记复核）。</li>
-<li>“较大”“频繁”“高风险”等模糊措辞必须量化为明确阈值；无法量化时不得写成规则，必须建立人工决策点。</li>
-<li>规则的例外必须逐条枚举；无法穷举时，必须建立人工决策点。</li>
-<li>人工决策点必须包含判断指引：需要考虑的因素、可参考的同类案例、负责角色。</li>
+<li>规则条件和业务事实口径必须引用模型中的业务概念，即状态、记录属性、业务事实、事件或业务活动的输入，不得直接引用数据库表或字段；概念与字段的对应关系写在锚点中。</li>
+<li>条件和口径必须能被机器解析，以便 5.8 的概念引用校验：用实施方定义的受限表达式书写，表达方式记入架构决策记录。下方示例中的条件为示意写法。</li>
+<li>规范性约束的结果必须取以下值之一：<code>allow</code>、<code>deny</code>、<code>escalate</code>（转人工）、<code>flag</code>（放行并标记复核）。</li>
+<li>业务事实缺少判定所需数据时，取约定的值（如“未知”），不得推定。需要留存的业务事实，判定时连同依据一起记录；依据变化时重新判定，并通知相关角色。业务事实只收不带参数的判断，带参数的判断是查询条件。</li>
+<li>策略由事件或定时触发；需要人选择做法时，策略要做的事指向一个场景。</li>
+<li>“较大”“频繁”“高风险”等模糊措辞必须量化为明确阈值；无法量化，或规则的例外无法穷举时，不得写成规则，必须建立场景，由方案的选定角色判断。能枚举的例外逐条写成规则。</li>
+<li>只有一条正确路径的情形，由规则判定，不建场景。</li>
+<li>方案的选定角色是人时，方案必须包含判断指引：需要考虑的因素、可参考的同类案例。</li>
 </ul>
-<pre><code># 示意：一个命令、一条规范性规则、一个人工决策点
-- id: cmd.aftersales.approve_refund
-  type: command
+<pre><code># 示意：一个业务活动、一条约束规则、一个场景及其方案
+- id: act.aftersales.approve_refund
+  type: activity
   name: 批准退款
-  aggregate: agg.aftersales.refund
+  flow: flow.aftersales.refund
+  object: obj.aftersales.refund
   role: role.aftersales.service_agent
-  params: [refund_id, approved_amount]
-  allowed_in: [已申请]
+  inputs: [refund_id, approved_amount]
+  pre: 退款单.状态 = 已申请
   transition: 已申请 -&gt; 已批准
   emits: evt.aftersales.refund_approved
 - id: rule.aftersales.refund_amount_cap
   type: rule
+  kind: constraint
   name: 批准金额不超过订单实付金额
   strength: normative
-  applies_to: cmd.aftersales.approve_refund
+  applies_to: act.aftersales.approve_refund
   condition: approved_amount &gt; 订单.实付金额
-  action: deny
+  result: deny
   refs: [sop.aftersales.v3#4.2]
-- id: hdp.aftersales.special_compensation
-  type: human_decision_point
+- id: scn.aftersales.special_compensation
+  type: scene
   name: 特殊情况补偿
-  at: cmd.aftersales.approve_refund
-  owner: role.aftersales.supervisor
-  guidance: 结合客户历史投诉、实际损失和舆情风险判断；参考案例库中的同类案例</code></pre>
+  recognize: 客户要求超出规则的补偿，且 订单.有投诉 = 是
+  plans:
+    - id: plan.aftersales.extra_compensation
+      name: 额外补偿
+      chosen_by: role.aftersales.supervisor
+      guidance: 结合客户历史投诉、实际损失和舆情风险判断；参考案例库中的同类案例
+      then: act.aftersales.grant_compensation
+    - id: plan.aftersales.standard_only
+      name: 按规则处理
+      chosen_by: role.aftersales.supervisor
+      then: act.aftersales.approve_refund</code></pre>
 <h3>5.7　非结构化知识</h3>
 <ul>
 <li>SOP 原文、背景说明、决策理由、历史案例存放在文档系统或案例库中，不得写入模型源。</li>
 <li>每份非结构化材料必须标注关联的模型元素 ID；模型元素通过 <code>refs</code> 指回。</li>
 <li>同一条知识同时存在编译后的规则和 SOP、外部文档原文时，两者冲突以规则为准，原文必须标注为待更新；规则与业务方本人的陈述（事实源）冲突时，视为模型派生错误，必须修正模型。</li>
-<li>存量路径采集到的自然语言知识分三类处理：异常诊断结构化后挂在接口或规则上，原因对应某条规则时引用规则 ID，不重复描述；操作指导由页面、命令和角色生成，是投影；业务逻辑说明按本节作为非结构化知识，用 <code>refs</code> 关联。</li>
+<li>存量路径采集到的自然语言知识分三类处理：异常诊断结构化后挂在接口或规则上，原因对应某条规则时引用规则 ID，不重复描述；操作指导由页面、业务活动和角色生成，是投影；业务逻辑说明按本节作为非结构化知识，用 <code>refs</code> 关联。</li>
 </ul>
 <h3>5.8　文件组织与校验</h3>
 <pre><code>model/
   meta/                 # 元模型 schema，见附录 A
   contexts/&lt;上下文&gt;/
-    value.yaml          # 目标与指标
-    objects.yaml        # 业务对象、关系、状态
-    aggregates.yaml     # 聚合、命令、事件、不变量
-    rules.yaml          # 规则与人工决策点
-    policies.yaml       # 策略
+    value.yaml          # 价值流、业务能力、业务流
+    objects.yaml        # 业务对象（状态、记录属性、业务事实）、对象关系
+    activities.yaml     # 业务活动、事件
+    rules.yaml          # 规则、策略
+    scenes.yaml         # 场景、方案（L2）
     roles.yaml          # 角色
-    mappings.yaml       # 实现映射
+    terms.yaml          # 业务术语、作用域
+  anchors/              # 锚点
 docs/                   # 非结构化知识，按 ID 关联
-generated/              # 投影输出，禁止手改</code></pre>
+generated/              # 投影输出（含 L3 逻辑工具），禁止手改</code></pre>
 <p>模型的每次合入必须通过以下全部校验：</p>
 <div class="table-wrap" role="region" aria-label="校验项相关表格" tabindex="0"><table class="panel-table"><thead><tr>
 <th scope="col">校验项</th>
 <th scope="col">要求</th>
 </tr></thead><tbody>
-<tr>
-<td>结构</td>
-<td>所有文件符合元模型 schema</td>
-</tr>
-<tr>
-<td>引用完整</td>
-<td>所有 ID 引用指向存在且未废弃的元素</td>
-</tr>
-<tr>
-<td>聚合封装</td>
-<td>每个命令属于一个聚合根；成员对象没有命令；组合关系不跨聚合</td>
-</tr>
-<tr>
-<td>状态闭合</td>
-<td>每个状态转换都有触发命令；没有不可达状态</td>
-</tr>
-<tr>
-<td>规则完整</td>
-<td>每条规则有约束强度、作用对象和来源；规范性规则的动作取值合法</td>
-</tr>
-<tr>
-<td>概念引用</td>
-<td>规则条件只引用模型概念，不含表名或字段名</td>
-</tr>
-<tr>
-<td>指标可算</td>
-<td>每个指标的统计对象或事件都存在</td>
-</tr>
-<tr>
-<td>角色覆盖</td>
-<td>每个命令都有执行角色</td>
-</tr>
-<tr>
-<td>映射覆盖</td>
-<td>每个命令和业务对象至少有一个实现映射，从阶段 4 起强制</td>
-</tr>
+<tr><td>结构</td><td>所有文件符合元模型 schema</td></tr>
+<tr><td>引用完整</td><td>所有 ID 引用指向存在且未废弃的元素</td></tr>
+<tr><td>组合封装</td><td>改变组合成员的业务活动以所属对象为主对象；组合关系不成环</td></tr>
+<tr><td>状态闭合</td><td>每个状态转换都有触发它的业务活动；没有不可达状态</td></tr>
+<tr><td>规则完整</td><td>每条规则有类型、约束强度、作用对象和来源；规范性约束的结果取值合法</td></tr>
+<tr><td>概念引用</td><td>规则条件和业务事实口径只引用模型概念，不含表名或字段名</td></tr>
+<tr><td>事实可判定</td><td>每个业务事实的口径只引用存在的状态、记录属性、事件或其他事实，并写明缺数据时的取值；汇总口径的统计对象或事件存在</td></tr>
+<tr><td>角色覆盖</td><td>每个业务活动都有执行角色；每个方案都有选定角色，选定角色是人时有判断指引</td></tr>
+<tr><td>锚点覆盖</td><td>每个业务活动和业务对象至少有一个锚点，从阶段 4 起强制</td></tr>
 </tbody></table></div>
 </section><section id="agent"><h2>6　Agent 友好架构规范</h2><hr class="rule">
 <p>Agent 友好架构以业务语义模型为单一权威源，划定四类边界，生成投影，并在运行时执行仲裁，让 AI 在可验证的约束内参与系统的构建与运行。</p>
@@ -2433,29 +2383,40 @@ generated/              # 投影输出，禁止手改</code></pre>
 <p>附录中的模板和清单可以直接复制使用，字段含义以第 5 章为准。</p>
 <h3>A　元模型字段速查</h3>
 <pre><code># 每类元素的字段骨架；通用字段 id、status、owner、since、refs 省略
-goal:      { name, description }
-metric:    { name, definition, measures: &lt;obj|evt&gt;, goal }
-context:   { name, scope }
-object:    { name, attributes: [{ name, type, meaning }], aggregate }
-relation:  { from, to, kind: composition|reference|association, cardinality }
-state:     { object, states: [], transitions: [{ from, to, by: &lt;cmd&gt; }] }
-aggregate: { root, members: [], invariants: [&lt;rule&gt;], extension_points: [] }
-command:   { aggregate, role, params: [], allowed_in: [], transition, emits: [&lt;evt&gt;], execution_level, tolerance: { max_downtime, max_data_loss, expected_peak } }
-event:     { produced_by: &lt;cmd&gt;, payload: [] }
-rule:      { strength: normative|reference, applies_to, condition, action: allow|deny|escalate|flag }
-policy:    { on: &lt;evt&gt;, then: &lt;cmd&gt;, deadline }
-role:      { name, kind: human|agent, commands: [] }
-hdp:       { at: &lt;cmd|rule&gt;, owner: &lt;role&gt;, guidance }
-mapping:   { element, impl_kind: table|field|api|service, location }
+# L1 业务语义
+context:    { name, scope }
+vstream:    { name, outcome, flows: [&lt;flow&gt;] }
+capability: { name, description, boundary }
+flow:       { value_stream, main_object: &lt;obj&gt;, activities: [&lt;act&gt;], start: &lt;state&gt;, end: &lt;state&gt; }
+activity:   { flow, capability, inputs: [], outputs: [&lt;obj&gt;], pre, post: { transition, attributes: [], emits: [&lt;evt&gt;] },
+              role, confirmed_by: &lt;role&gt;, next: [&lt;act&gt;], execution_level,
+              tolerance: { max_downtime, max_data_loss, expected_peak } }
+role:       { name, kind: human|agent, executes: [&lt;act&gt;], confirms: [&lt;act&gt;] }
+object:     { name, identity: [], extension_points: [],
+              attributes: [{ name, type, values: [], meaning, when_empty, recorded_by: &lt;role&gt; }],
+              states: { values: [], transitions: [{ from, to, by: &lt;act&gt;, when }] } }
+relation:   { from, to, kind: composition|reference|association, cardinality }
+fact:       { of: &lt;obj|rel&gt;, values: [], rule, when_missing, retained: true|false }
+rule:       { kind: constraint|calculation, strength: normative|reference, applies_to: &lt;act|obj&gt;,
+              condition, result, scope }      # 约束的 result 取 allow|deny|escalate|flag
+policy:     { on: &lt;evt&gt;|schedule, when, then: &lt;act|scn&gt;, deadline }
+event:      { source: &lt;act&gt;|external, payload: [] }
+term:       { name, definition }
+scope:      { dimension, values: [], applies_to: [], differences }
+# L2 场景方案
+scene:      { recognize, plans: [&lt;plan&gt;] }
+plan:       { scene, applies_when, tradeoff, chosen_by: &lt;role&gt;, guidance, then: &lt;act&gt; }
+# L3 工具（由业务活动生成，是投影）
+tool:       { activity, inputs: [], preconditions, receipt, bindings: [{ system, version, target }] }
 
-# 存量扩展包（候选）；anchors 为到业务元素的锚定关系，evidence 见 8.5
-api:       { name, contract, permissions: [&lt;perm&gt;], reads: [&lt;obj&gt;], writes: [&lt;obj&gt;], issues: [{ problem, cause: &lt;rule&gt;|text, resolution }], anchors: [], evidence: [] }
-tbl:       { name, fields: [{ name, attribute: &lt;obj.attr&gt; }], anchors: [], evidence: [] }
-page:      { name, regions: [], entries: [&lt;cmd&gt;], anchors: [], evidence: [] }
-msg:       { name, producer, consumers: [], payload: [], event: &lt;evt&gt;, evidence: [] }
-intg:      { systems: [], mechanism, uses: [&lt;api|msg&gt;], field_mappings: [], evidence: [] }
-perm:      { code, bound_to: [&lt;api|page&gt;], evidence: [] }
-feat:      { name, scope, members: [&lt;元素或技术资产 ID&gt;] }</code></pre>
+# 锚点；新建路径只记生成位置，以下为存量扩展包（候选），anchors 为到业务元素的锚定关系，evidence 见 8.5
+api:        { name, contract, permissions: [&lt;perm&gt;], reads: [&lt;obj&gt;], writes: [&lt;obj&gt;], issues: [{ problem, cause: &lt;rule&gt;|text, resolution }], anchors: [], evidence: [] }
+tbl:        { name, fields: [{ name, attribute: &lt;obj.attr&gt; }], anchors: [], evidence: [] }
+page:       { name, regions: [], entries: [&lt;act&gt;], anchors: [], evidence: [] }
+msg:        { name, producer, consumers: [], payload: [], event: &lt;evt&gt;, evidence: [] }
+intg:       { systems: [], mechanism, uses: [&lt;api|msg&gt;], field_mappings: [], evidence: [] }
+perm:       { code, bound_to: [&lt;api|page&gt;], evidence: [] }
+feat:       { name, scope, parent: &lt;feat&gt;, members: [&lt;元素或技术资产 ID&gt;] }</code></pre>
 <h3>B.1　场景画布</h3>
 <pre><code># 场景画布：&lt;场景名称&gt;
 - 限界上下文：
@@ -2510,7 +2471,7 @@ feat:      { name, scope, members: [&lt;元素或技术资产 ID&gt;] }</code></
 </ul>
 <h3 id="app-attr">D　属性级采集矩阵（存量路径）</h3>
 <p>本附录把 8.2 的采集矩阵细化到属性。</p>
-<p>属性清单取 5.1 的必填属性；存量扩展包的元素取附录 A 骨架中的字段，不另设属性。来源代号见 8.2。</p>
+<p>属性清单取 5.1 的必填属性；锚点和存量扩展包的元素取附录 A 骨架中的字段，不另设属性。L3 逻辑工具由业务活动生成，不是采集对象。来源代号见 8.2。</p>
 <p>每个属性属于以下一种采集类别，类别决定该属性采集结论的置信度上限（8.5）：</p>
 <div class="table-wrap" role="region" aria-label="采集类别表格" tabindex="0"><table class="panel-table"><thead><tr>
 <th scope="col">采集类别</th>
@@ -2534,55 +2495,63 @@ feat:      { name, scope, members: [&lt;元素或技术资产 ID&gt;] }</code></
 <th scope="col">来源</th>
 <th scope="col">说明</th>
 </tr></thead><tbody>
-<tr><td>目标</td><td>名称、描述</td><td>只能由人给</td><td>S8 只作线索</td><td>—</td></tr>
-<tr><td></td><td>负责人</td><td>只能由人给</td><td>—</td><td>—</td></tr>
-<tr><td>指标</td><td>名称、统计对象或事件</td><td>可归纳</td><td>S10 报表；S8</td><td>—</td></tr>
-<tr><td></td><td>口径</td><td>可归纳</td><td>S10 报表的查询逻辑</td><td>起草后由业务方确认口径是否正确</td></tr>
-<tr><td></td><td>关联目标</td><td>只能由人给</td><td>—</td><td>—</td></tr>
 <tr><td>限界上下文</td><td>名称、范围说明</td><td>设计决定</td><td>S1 模块或服务划分；S2 菜单；S8</td><td>按 8.3 的聚合方式起草</td></tr>
-<tr><td>业务对象</td><td>名称、属性名称与类型</td><td>可解析</td><td>S4；S2 界面文案</td><td>—</td></tr>
-<tr><td></td><td>属性的业务含义</td><td>可解析</td><td>S4 字段注释；S2 界面文案与多语言资源</td><td>没有注释和文案时为可归纳</td></tr>
-<tr><td></td><td>所属聚合</td><td>可归纳</td><td>S1 事务边界</td><td>—</td></tr>
-<tr><td>关系</td><td>源、目标、基数</td><td>可解析</td><td>S4 外键与唯一约束</td><td>没有外键时从 S1 关联查询归纳</td></tr>
-<tr><td></td><td>类型（组合、引用、关联）</td><td>设计决定</td><td>S1 级联删除与生命周期</td><td>—</td></tr>
-<tr><td>状态</td><td>所属对象、状态列表</td><td>可解析</td><td>S4 状态字段、枚举与快码</td><td>—</td></tr>
-<tr><td></td><td>合法转换</td><td>可归纳</td><td>S1 状态赋值点；S7 审批流；S12</td><td>业务方确认转换是否完整</td></tr>
-<tr><td>聚合</td><td>根对象、成员对象</td><td>可归纳</td><td>S1 事务边界</td><td>—</td></tr>
-<tr><td></td><td>不变量</td><td>可归纳</td><td>S1 事务内校验；S12</td><td>不变量对应的规则，其约束强度只能由人给</td></tr>
-<tr><td>命令</td><td>参数</td><td>可解析</td><td>S3 写接口</td><td>—</td></tr>
+<tr><td>价值流</td><td>名称、业务结果</td><td>只能由人给</td><td>S8 只作线索</td><td>—</td></tr>
+<tr><td></td><td>包含的业务流</td><td>可归纳</td><td>S8 流程文档；S7 审批流</td><td>—</td></tr>
+<tr><td>业务能力</td><td>名称、描述</td><td>可归纳</td><td>S8；S2 菜单</td><td>企业已有能力地图时为可解析</td></tr>
+<tr><td></td><td>边界</td><td>只能由人给</td><td>—</td><td>—</td></tr>
+<tr><td>业务流</td><td>主对象、有序的业务活动、起点与终点</td><td>可归纳</td><td>S7 审批流与状态机；S1；S8</td><td>业务方确认流程是否完整</td></tr>
+<tr><td>业务活动</td><td>输入</td><td>可解析</td><td>S3 写接口</td><td>—</td></tr>
 <tr><td></td><td>执行角色</td><td>可解析</td><td>S6 操作权限</td><td>—</td></tr>
-<tr><td></td><td>所属聚合根、前置状态、状态转换、产生事件</td><td>可归纳</td><td>S1；S7</td><td>—</td></tr>
-<tr><td></td><td>执行等级</td><td>设计决定</td><td>—</td><td>见 6.1；只有执行等级已确认的命令才生成执行类工具（6.2）</td></tr>
+<tr><td></td><td>确认角色</td><td>可归纳</td><td>S7 人工审批节点</td><td>—</td></tr>
+<tr><td></td><td>前置条件、后置结果（状态转换、写入属性、产生事件）、输出对象</td><td>可归纳</td><td>S1；S7</td><td>—</td></tr>
+<tr><td></td><td>执行等级</td><td>设计决定</td><td>—</td><td>见 6.1；只有执行等级已确认的业务活动才生成执行类逻辑工具（6.2）</td></tr>
 <tr><td></td><td>业务容忍度</td><td>只能由人给</td><td>S10 运行数据只作参考</td><td>接入运行层时必填（13.3）</td></tr>
-<tr><td>事件</td><td>携带数据</td><td>可解析</td><td>S7 消息结构；S4 业务事件表</td><td>—</td></tr>
-<tr><td></td><td>产生命令</td><td>可归纳</td><td>S1 发送消息处</td><td>—</td></tr>
-<tr><td>规则</td><td>条件</td><td>可解析</td><td>S5 规则配置</td><td>来自 S1 校验代码、S12 断言时为可归纳</td></tr>
-<tr><td></td><td>作用对象、动作</td><td>可归纳</td><td>S1；S12；S9 报错</td><td>—</td></tr>
-<tr><td></td><td>来源</td><td>可归纳</td><td>S11；S8</td><td>没有记录时只能由人给</td></tr>
-<tr><td></td><td>约束强度</td><td>只能由人给</td><td>—</td><td>例外情况同样只能由人给</td></tr>
-<tr><td>策略</td><td>触发事件</td><td>可解析</td><td>S7 消息订阅</td><td>—</td></tr>
-<tr><td></td><td>目标命令</td><td>可归纳</td><td>S1 消费逻辑；S7 定时任务</td><td>—</td></tr>
-<tr><td></td><td>时限要求</td><td>只能由人给</td><td>S7 定时配置只作线索</td><td>—</td></tr>
 <tr><td>角色</td><td>名称</td><td>可解析</td><td>S6</td><td>—</td></tr>
 <tr><td></td><td>类型（人或 agent）</td><td>设计决定</td><td>—</td><td>—</td></tr>
-<tr><td></td><td>可执行命令</td><td>可归纳</td><td>S6 权限点经接口锚定到命令</td><td>agent 角色的可执行命令为设计决定</td></tr>
-<tr><td>人工决策点</td><td>所在命令或规则、负责角色</td><td>可归纳</td><td>S7 人工审批节点；S9 只作线索</td><td>—</td></tr>
-<tr><td></td><td>判断指引</td><td>只能由人给</td><td>—</td><td>—</td></tr>
-<tr><td>实现映射（锚定）</td><td>命令锚定的接口</td><td>设计决定</td><td>S3；S1</td><td>见 8.3</td></tr>
-<tr><td></td><td>其他锚定（对象与表、属性与字段、页面入口与命令）</td><td>可归纳</td><td>S4；S2；S1</td><td>—</td></tr>
+<tr><td></td><td>可执行和可确认的业务活动</td><td>可归纳</td><td>S6 权限点经接口锚定到业务活动</td><td>agent 角色可执行的业务活动为设计决定</td></tr>
+<tr><td>业务对象</td><td>名称、标识</td><td>可解析</td><td>S4 主键与唯一约束；S2 界面文案</td><td>—</td></tr>
+<tr><td></td><td>扩展点</td><td>可解析</td><td>S4 扩展字段；S5 配置</td><td>—</td></tr>
+<tr><td>记录属性</td><td>名称、类型、取值</td><td>可解析</td><td>S4 字段、枚举与快码</td><td>—</td></tr>
+<tr><td></td><td>业务含义、未录入时的含义</td><td>可解析</td><td>S4 字段注释；S2 界面文案与多语言资源</td><td>没有注释和文案时为可归纳</td></tr>
+<tr><td></td><td>录入角色</td><td>可归纳</td><td>S2 页面字段；S6</td><td>—</td></tr>
+<tr><td>对象关系</td><td>源、目标、基数</td><td>可解析</td><td>S4 外键与唯一约束</td><td>没有外键时从 S1 关联查询归纳</td></tr>
+<tr><td></td><td>类型（组合、引用、关联）</td><td>设计决定</td><td>S1 级联删除、事务边界与生命周期</td><td>—</td></tr>
+<tr><td>状态</td><td>所属对象、状态值</td><td>可解析</td><td>S4 状态字段、枚举与快码</td><td>状态与记录属性的区分（5.5）为设计决定</td></tr>
+<tr><td></td><td>合法转换</td><td>可归纳</td><td>S1 状态赋值点；S7 审批流；S12</td><td>业务方确认转换是否完整</td></tr>
+<tr><td>业务事实</td><td>名称、取值</td><td>可归纳</td><td>S10 报表；S1 判断逻辑；S8</td><td>—</td></tr>
+<tr><td></td><td>口径、缺数据时的取值</td><td>可归纳</td><td>S10 报表的查询逻辑；S1</td><td>起草后由业务方确认口径是否正确</td></tr>
+<tr><td></td><td>是否留存</td><td>设计决定</td><td>S4 是否有对应字段只作线索</td><td>—</td></tr>
+<tr><td>规则</td><td>条件</td><td>可解析</td><td>S5 规则配置</td><td>来自 S1 校验代码、S12 断言时为可归纳</td></tr>
+<tr><td></td><td>类型、作用对象、结果</td><td>可归纳</td><td>S1；S12；S9 报错</td><td>作用于对象的约束（不变量）来自 S1 事务内校验</td></tr>
+<tr><td></td><td>来源</td><td>可归纳</td><td>S11；S8</td><td>没有记录时只能由人给</td></tr>
+<tr><td></td><td>约束强度</td><td>只能由人给</td><td>—</td><td>例外情况同样只能由人给</td></tr>
+<tr><td></td><td>作用域</td><td>可解析</td><td>S5 租户或组织级配置</td><td>—</td></tr>
+<tr><td>策略</td><td>触发（事件或定时）</td><td>可解析</td><td>S7 消息订阅与定时配置</td><td>—</td></tr>
+<tr><td></td><td>要做的业务活动或场景</td><td>可归纳</td><td>S1 消费逻辑；S7 定时任务</td><td>—</td></tr>
+<tr><td></td><td>时限要求</td><td>只能由人给</td><td>S7 定时配置只作线索</td><td>—</td></tr>
+<tr><td>事件</td><td>携带数据</td><td>可解析</td><td>S7 消息结构；S4 业务事件表</td><td>—</td></tr>
+<tr><td></td><td>来源</td><td>可归纳</td><td>S1 发送消息处</td><td>—</td></tr>
+<tr><td>业务术语</td><td>名称、定义</td><td>可解析</td><td>S8 术语库；S2 多语言资源</td><td>没有术语库时为可归纳</td></tr>
+<tr><td>作用域</td><td>维度、差异内容</td><td>可归纳</td><td>S5 租户或组织级配置；S4 扩展表</td><td>—</td></tr>
+<tr><td>场景</td><td>识别条件、候选方案</td><td>只能由人给</td><td>S9 处理记录、S8 案例只作线索</td><td>—</td></tr>
+<tr><td>方案</td><td>选定角色</td><td>可归纳</td><td>S7 人工审批节点</td><td>—</td></tr>
+<tr><td></td><td>适用条件、取舍、判断指引</td><td>只能由人给</td><td>S9、S8 案例只作线索</td><td>—</td></tr>
+<tr><td>锚点</td><td>业务活动锚定的接口</td><td>设计决定</td><td>S3；S1</td><td>见 8.3</td></tr>
+<tr><td></td><td>其他锚定（对象与表、记录属性与字段、页面入口与业务活动）</td><td>可归纳</td><td>S4；S2；S1</td><td>—</td></tr>
 <tr><td>接口 api</td><td>名称、契约、权限点</td><td>可解析</td><td>S3；S6</td><td>—</td></tr>
 <tr><td></td><td>读写的对象</td><td>可归纳</td><td>S1</td><td>—</td></tr>
 <tr><td></td><td>异常的问题与原因</td><td>可归纳</td><td>S1 抛出点与错误码；S9；S10</td><td>原因引用规则 ID（5.7）</td></tr>
 <tr><td></td><td>异常的解决方案</td><td>只能由人给</td><td>S9 处理记录只作线索</td><td>—</td></tr>
 <tr><td>数据结构 tbl</td><td>名称、字段</td><td>可解析</td><td>S4</td><td>—</td></tr>
-<tr><td></td><td>字段对应的对象属性</td><td>可归纳</td><td>S4 字段注释；S2</td><td>—</td></tr>
+<tr><td></td><td>字段对应的记录属性</td><td>可归纳</td><td>S4 字段注释；S2</td><td>—</td></tr>
 <tr><td>页面 page</td><td>名称、区域</td><td>可解析</td><td>S2</td><td>—</td></tr>
-<tr><td></td><td>入口对应的命令</td><td>可归纳</td><td>S2 按钮与调用的接口</td><td>—</td></tr>
+<tr><td></td><td>入口对应的业务活动</td><td>可归纳</td><td>S2 按钮与调用的接口</td><td>—</td></tr>
 <tr><td>消息 msg</td><td>名称、生产者、消费者、携带数据</td><td>可解析</td><td>S7</td><td>—</td></tr>
 <tr><td></td><td>对应的事件</td><td>可归纳</td><td>S7；S1</td><td>—</td></tr>
 <tr><td>集成 intg</td><td>系统、机制、使用的接口或消息、字段映射</td><td>可解析</td><td>S7 集成平台配置</td><td>—</td></tr>
 <tr><td>权限点 perm</td><td>编码、绑定的接口或页面</td><td>可解析</td><td>S6</td><td>—</td></tr>
-<tr><td>业务功能 feat</td><td>名称</td><td>可解析</td><td>S2 菜单与路由；S6 功能点</td><td>—</td></tr>
+<tr><td>特性 feat</td><td>名称、所属特性</td><td>可解析</td><td>S2 菜单与路由；S6 功能点</td><td>—</td></tr>
 <tr><td></td><td>范围、成员</td><td>设计决定</td><td>S2；S6；S8 手册目录</td><td>按 8.3 的聚合方式起草，人工确认边界</td></tr>
 </tbody></table></div>
 </section><section id="revisions"><h2>修订记录</h2><hr class="rule">
