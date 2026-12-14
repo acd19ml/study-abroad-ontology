@@ -138,6 +138,7 @@ rules:
   condition: 申请.状态 = 已递交
   check: {"any": [["申请.状态", "=", "已递交"]]}
   result: deny
+  description: 业务上不存在递交后客户不再申请的情形
   refs: [BR-20, US-0709-AC1, US-1103-AC6, Q-109]
 
 # ---------- 背景事实与资料使用 ----------
@@ -240,7 +241,7 @@ rules:
   condition: PS 版本.状态 不是 检查合格，或 PS 版本.是当前版本 = 否
   check: {"any": [["PS 版本.状态", "!=", "检查合格"], ["PS 版本.是当前版本", "=", "否"]]}
   result: deny
-  description: 没有越过的例外；新版本不沿用旧版本的确认
+  description: 没有越过的例外
   refs: [BR-16, BR-18, US-0705-AC2, US-0708-AC2, US-0708-AC3, Q-077]
 
 - id: rule.apply.no_edit_after_submit

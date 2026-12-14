@@ -300,7 +300,7 @@ objects:
       - { from: 待递交, to: 已放弃, by: act.apply.abandon_application, refs: [BR-20, US-1103-AC5] }
       - { from: 已放弃, to: 准备中, by: act.apply.restore_application, when: 申请.放弃前状态 = 准备中, refs: [BR-20, US-1103-AC5] }
       - { from: 已放弃, to: 待递交, by: act.apply.restore_application, when: 申请.放弃前状态 = 待递交, refs: [BR-20, US-1103-AC5] }
-    note: 已递交是终点，没有撤回或递交后放弃的转换；业务上不存在递交后客户不再申请的情形（US-1103-AC6、Q-109）。
+    note: 已递交是终点，没有撤回或递交后放弃的转换（US-1103-AC6）。
   refs: [US-1103, US-1104, US-0504, GLOSSARY]
 
 - id: obj.apply.material_checklist
@@ -352,7 +352,7 @@ objects:
 - id: obj.apply.ps_version
   name: PS 版本
   status: active
-  description: PS 稿件的一个版本。修改即形成新版本。
+  description: PS 稿件的一个版本。修改即形成新版本；新版本要重新检查、重新经学生确认，不沿用旧版本的确认。
   identity: [PS 稿件, 版本号]
   attributes:
     - name: 语言
