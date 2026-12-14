@@ -16,7 +16,7 @@ activities:
   pre: —
   post:
     effect: 先查知识库；缺少才去学校官网查找，把查到的要求（含分支选项和各分支要求）记入知识库，下次先查知识库。官网也找不到的记为“没找到限制”
-    attributes: [项目要求.PS 长度要求确定程度, 项目要求.PS 长度上限, 项目要求.PS 计量单位, 项目要求.来源, 申请项目.分支选项]
+    attributes: [项目要求.申请截止日期, 项目要求.最低申请条件, 最低申请条件项.成绩项, 最低申请条件项.最低值, 项目要求.语言要求, 项目要求.课程, 项目要求.材料要求, 项目要求.PS 长度要求确定程度, 项目要求.PS 长度上限, 项目要求.PS 计量单位, 项目要求.来源, 申请项目.分支选项]
   role: role.apply.ai_assistant
   refs: [BR-01, BR-02, BR-04, US-0401, US-0402, B6, Q-050, Q-054]
 
@@ -30,7 +30,7 @@ activities:
   pre: —
   post:
     effect: 覆盖库中全部项目、按申请季区分；差异直接生效，不需要先审核，并写差异记录；官网值与手动修正值不同时写冲突记录并提醒顾问人工确认，不静默处理
-    attributes: [差异记录.旧值, 差异记录.新值, 冲突记录.官网值, 冲突记录.手动修正值]
+    attributes: [项目要求.申请截止日期, 项目要求.最低申请条件, 最低申请条件项.成绩项, 最低申请条件项.最低值, 项目要求.语言要求, 项目要求.课程, 项目要求.材料要求, 项目要求.PS 长度要求确定程度, 项目要求.PS 长度上限, 项目要求.PS 计量单位, 差异记录.要求项, 差异记录.旧值, 差异记录.新值, 差异记录.同步时间, 冲突记录.官网值, 冲突记录.手动修正值, 冲突记录.官网 PS 长度上限, 冲突记录.官网 PS 计量单位, 冲突记录.来源与时间]
     emits: [evt.apply.requirement_changed, evt.apply.conflict_found]
   role: role.apply.ai_assistant
   refs: [BR-05, BR-31, US-0403, B8, Q-076, B11, Q-092]
@@ -45,7 +45,7 @@ activities:
   pre: —
   post:
     effect: 顾问反馈网申系统与知识库不一致的要求后，修改或补充知识库并留下带备注的修正记录（来源网申系统、修正人、时间），此后以它为准
-    attributes: [手动修正记录.修正值, 手动修正记录.来源, 手动修正记录.修正人, 手动修正记录.修正时间]
+    attributes: [手动修正记录.修正的要求项, 手动修正记录.修正值, 手动修正记录.来源, 手动修正记录.修正人, 手动修正记录.修正时间, 项目要求.PS 长度上限, 项目要求.PS 计量单位]
     emits: [evt.apply.requirement_changed]
   role: role.apply.consultant
   refs: [US-0404, BR-31, B6, Q-051, B11, Q-092]
@@ -248,7 +248,7 @@ activities:
   pre: —
   post:
     effect: 顾问把学生提供的内容（含追问得到的口述细节）整理录入；补充新经历、成绩变化也用这个活动
-    attributes: [背景事实.类别, 背景事实.内容, 背景事实.来源]
+    attributes: [背景事实.类别, 背景事实.内容, 背景事实.成绩项, 背景事实.分值, 背景事实.来源]
     emits: [evt.apply.background_fact_changed]
   role: role.apply.consultant
   refs: [BR-11, US-0602, US-0603, US-0606, B4, Q-022, B12, Q-094]
@@ -263,7 +263,7 @@ activities:
   pre: —
   post:
     effect: 更正已有事实并保留更正记录
-    attributes: [背景事实.内容, 背景事实.更正记录]
+    attributes: [背景事实.内容, 背景事实.分值, 背景事实.更正记录]
     emits: [evt.apply.background_fact_changed]
   role: role.apply.consultant
   refs: [US-0606, B6, Q-052]
@@ -405,7 +405,7 @@ activities:
       成绩变化影响成绩材料、达标判断、相关项目建议和引用成绩的稿件，语言成绩还影响语言准备跟进；
       项目要求变化影响适用该项目和申请季的所有申请及其材料、稿件、检查依据和准备安排。
       按“是否要提醒”过滤后提醒
-    attributes: [变化.变化类型, 提醒.受影响的内容, 提醒.是否补提醒]
+    attributes: [变化.变化类型, 变化.内容, 提醒.受影响的内容, 提醒.是否补提醒]
   role: role.apply.ai_assistant
   refs: [US-1701, US-1702, BR-22, BR-23, BR-27, B6, B8, Q-053, Q-078]
 
