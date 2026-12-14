@@ -195,11 +195,13 @@ class Situation3(Situation):
             return self.given[ref]
         f = self.facts.get(ref)
         if f is not None and f.get("expr") is not None:
+            outer, self.missing = self.missing, set()
             v = value_of3(f["expr"], self, local)
+            self.missing = outer
             if v is not None:
                 return v
-        else:
-            self.missing.add(ref)
+        # 业务事实算不出时报告事实本身：调用方可以直接给出它，或按它的口径补充数据
+        self.missing.add(ref)
         raise Missing(ref)
 
 
