@@ -9,7 +9,8 @@
 
 US-0103-AC1:
   - {at: cap.apply.presales, p: 签约前首版建议}
-  - gap: 掌握七类信息（本科院校、专业、成绩、实习经历、目标地区、入学时间、兴趣方向）就能给首版；未知的项保留未知，不作为门槛
+  - {at: cap.apply.presales, p: 未知的项保留为未知，不作为门槛}
+  - {at: cap.apply.presales, p: 掌握七类信息}
 US-0103-AC2:
   - {at: "GLOSSARY:候选项目清单", p: 随了解深入和经历变化调整}
 US-0103-AC3:
@@ -26,7 +27,7 @@ US-0401-AC3:
 US-0401-AC4:
   - {at: "GLOSSARY:项目分支", p: 从学校官网提取并记入项目知识库}
   - {at: act.apply.query_requirement, p: 含分支选项和各分支要求}
-  - gap: 各分支的要求按官网如实记录，不预先判断分支之间是否有差别
+  - {at: act.apply.query_requirement, p: 各分支的要求按官网如实记录，不预先判断分支之间是否有差别}
 US-0402-AC1:
   - {at: "obj.apply.program_requirement/PS 长度要求确定程度", p: 不等于没有限制}
 US-0402-AC2:
@@ -68,16 +69,16 @@ US-0502-AC1:
   - {at: cap.apply.school_planning, p: 不设量化的“最好”标准}
   - {at: cap.apply.school_planning, p: 不承诺录取结果}
 US-0502-AC2:
-  - gap: 用户举过的经验例子（如较低均分、非 985/211）不作为固定排除条件
+  - {at: act.apply.recommend_programs, p: 经验例子（如较低均分、非 985/211）不作为固定排除条件}
 US-0503-AC2:
   - {at: obj.apply.program_recommendation, p: 供客户选择是否申请}
 US-0503-AC3:
-  - gap: 多轮截止或截止未知时申请时间表如何显示，需求未定义（待确认），模型未声明
+  - {at: rule.apply.timeline_order, p: 多轮截止或截止未知时如何显示，需求未定义}
 US-0504-AC1:
   - {at: obj.apply.program_recommendation/客户选择, p: 不等于递交授权}
   - {at: rule.apply.checklist_before_submit, p: 不能替代材料清单的逐项确认}
 US-0504-AC2:
-  - gap: 客户对选校分析的反馈只有“是否选择该项目”，没有单独的“认可 AI 分析”环节
+  - {at: act.apply.record_intention, p: 没有单独认可 AI 分析的环节}
 US-0504-AC3:
   - {at: act.apply.record_intention, p: 同时确认一个所选分支}
   - {at: "GLOSSARY:项目分支", p: 一个项目只能选一个分支}
@@ -111,15 +112,15 @@ US-0508-AC1:
   - {at: cap.apply.school_planning, p: 客户换方向或换项目不重新协商、不加费}
 US-0601-AC1:
   - {at: obj.apply.client_material/材料名称, p: 现行十项}
-  - gap: 十项清单的具体内容（在读证明、成绩单、获奖证书、身份证、雅思成绩单、四六级成绩单、GPA 转换说明、学信网学籍在线验证报告、CV、PS）
+  - {at: obj.apply.client_material/材料名称, p: 学信网学籍在线验证报告}
 US-0601-AC2:
   - {at: obj.apply.client_material/材料名称, p: 已毕业另需毕业证}
 US-0601-AC3:
   - {at: obj.apply.client_material, p: 客户已有的 CV、PS 作为参考稿，与顾问要制作的文书分开追踪}
 US-0601-AC4:
-  - gap: 客户材料收集清单不是各校统一要求；不要求材料收齐才开始服务
+  - {at: obj.apply.client_material, p: 不要求材料收齐才开始服务}
 US-0601-AC5:
-  - gap: 没有获奖、没有四六级、语言成绩未出等情况下材料状态怎么记，需求未定义（待确认），模型未声明
+  - {at: obj.apply.client_material, p: 材料状态怎么记，需求未定义}
 US-0602-AC2:
   - {at: cap.apply.background_facts, p: 系统不读取微信、不自动给客户发消息，沟通内容由顾问录入}
 US-0603-AC1:
@@ -160,7 +161,7 @@ US-0702-AC1:
   - {at: act.apply.draft_ps, p: 有分支的按所选分支定制}
   - {at: rel.apply.application_has_ps, p: 一个项目一篇 PS}
 US-0702-AC2:
-  - gap: 每个已选项目都要准备 PS，这是本服务的必须项
+  - {at: flow.apply.ps_preparation, p: 每个已选项目都要准备 PS}
 US-0702-AC3:
   - {at: obj.apply.ps_document, p: 方向通用初稿不是必经步骤}
 US-0703-AC1:
@@ -185,7 +186,7 @@ US-0705-AC3:
 US-0705-AC4:
   - {at: "GLOSSARY:学生自改稿", p: 形成新版本}
   - {at: "GLOSSARY:学生自改稿", p: 仍要通过规则检查}
-  - gap: 学生确认这一稿不需要再改，它就作为最终稿
+  - {at: act.apply.upload_student_edit, p: 学生确认这一稿不需要再改，它就作为最终稿}
 US-0705-AC5:
   - {at: act.apply.upload_student_edit, p: 作为新版本上传并注明学生自改}
 US-0705-AC6:
@@ -242,7 +243,7 @@ US-1001-AC2:
 US-1101-AC1:
   - {at: "GLOSSARY:材料清单", p: 递交某项目前发给客户逐项确认的清单}
   - {at: rel.apply.item_refers_version, p: PS 一项对应学生已最终确认的版本}
-  - gap: 客户不需要查看顾问的内部台账
+  - {at: act.apply.send_checklist, p: 不需要查看顾问的内部台账}
 US-1101-AC2:
   - {at: rule.apply.checklist_before_submit, p: 客户的选择意向、对修改稿的超期未回复，都不能替代材料清单的逐项确认}
 US-1101-AC3:
@@ -251,7 +252,7 @@ US-1101-AC4:
   - {at: obj.apply.checklist_item, p: 或所选分支}
 US-1101-AC5:
   - {at: act.apply.record_checklist_confirmation, p: 客户在微信中逐项回复确认，顾问逐项录入}
-  - gap: 客户能使用系统后改为客户在系统中自己确认（长期方向，OQ-19）
+  - {at: act.apply.record_checklist_confirmation, p: 改为客户在系统中自己确认}
 US-1101-AC6:
   - {at: obj.apply.checklist_item/材料, p: 如 PS、CV、推荐信、成绩单、语言成绩、所选分支}
 US-1101-AC7:
@@ -263,7 +264,7 @@ US-1101-AC8:
 US-1102-AC1:
   - {at: cap.apply.submission, p: 递交由顾问手动完成后在系统中记录}
 US-1102-AC2:
-  - gap: 一般网申的实际操作者是谁，需求未明确（待确认），模型未声明
+  - {at: act.apply.record_submitted, p: 一般网申的实际操作者是谁，需求未定义}
 US-1103-AC1:
   - {at: obj.apply.application, p: "values: [准备中, 待递交, 已递交, 已放弃]"}
   - {at: act.apply.record_intention, p: 客户选择申请的项目建立申请，状态为准备中}
@@ -293,7 +294,7 @@ US-1501-AC1:
   - {at: cap.apply.post_offer, p: 只包括留位费提醒和补交材料}
 US-1501-AC2:
   - {at: cap.apply.post_offer, p: 涉及客户意愿或承诺的学校沟通先取得客户决定}
-  - gap: 必要时顾问本人可以和学校邮件交涉；一般询问和既有事实说明由顾问处理
+  - {at: cap.apply.post_offer, p: 必要时顾问本人可以和学校邮件交涉}
 US-1501-AC3:
   - {at: cap.apply.school_mail, p: 系统不代为发送邮件}
 US-1601-AC1:
@@ -302,13 +303,13 @@ US-1601-AC2:
   - {at: cap.apply.career_service, p: 不提供岗位搜集、私人内推或资源牵线、投递计划}
 US-1601-AC3:
   - {at: cap.apply.career_service, p: 申请结果后 12 个月}
-  - gap: 收到全部已申请院校的最终结果时第一阶段完成，第二阶段从该日起算
+  - {at: cap.apply.career_service, p: 收到全部已申请院校的最终结果时第一阶段完成}
 US-1601-AC4:
   - {at: "GLOSSARY:求职服务", p: 与留学申请事务分别描述}
 US-1602-AC1:
   - {at: cap.apply.career_service, p: 实习方向建议、投递渠道}
 US-1602-AC2:
-  - gap: 实习辅导各项的完成条件需求未定义（待确认），模型未声明
+  - {at: cap.apply.career_service, p: 实习辅导各项的完成条件，需求未定义}
 US-1701-AC1:
   - {at: act.apply.assess_change_impact, p: 新经历影响该学生的背景、素材、相关判断与建议}
 US-1701-AC2:
@@ -340,8 +341,7 @@ US-1703-AC4:
   - {at: fact.apply.should_remind, p: 只有 变化.变化类型 = 语言成绩更新}
   - {at: plan.apply.supplement_by_email, p: 补充成绩属于既有事实说明，不需要先取得客户决定}
 US-1801-AC1:
-  - {at: cap.apply.ai_assistant, p: 回答只依据业务知识}
-  - gap: 回答附上依据
+  - {at: cap.apply.ai_assistant, p: 回答附上依据，依据只来自业务知识，不编造}
 US-1801-AC2:
   - {at: cap.apply.ai_assistant, p: 第一版只读}
 US-1801-AC3:
@@ -354,7 +354,7 @@ US-1802-AC2:
   - {at: role.apply.ai_assistant, p: 按业务规则准备、检查、提醒、回答问题}
   - nonmodel: 规则由系统强制执行是实现方式，由语义服务的动作检查承载，不是模型内容
 US-1802-AC3:
-  - gap: 哪些操作可以代做、需要什么确认方式，需求未定义（待确认），模型未声明
+  - {at: cap.apply.ai_assistant, p: 需要什么确认方式，需求未定义}
 BR-01:
   - {at: obj.apply.program_requirement/来源, p: 要求只能来自学校官网}
   - {at: obj.apply.program_requirement, p: 某项目某申请季}
@@ -420,7 +420,7 @@ BR-23:
 BR-24:
   - {at: "GLOSSARY:递交确认", p: 按材料清单对拟递交项目}
 BR-25:
-  - gap: 主申请、推荐人自行上传、顾问递交推荐信三种状态分别记录（推荐信能力未展开建模）
+  - {at: cap.apply.recommendation_letter, p: 三种状态分别记录}
 BR-26:
   - {at: cap.apply.school_mail, p: 邮件中未写明的截止时间保持未知}
 BR-27:

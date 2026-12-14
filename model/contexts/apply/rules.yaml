@@ -114,7 +114,7 @@ rules:
   applies_to: obj.apply.program_recommendation
   condition: 给客户的申请时间表
   check: {"among": "申请", "include": ["申请.还没递交", "=", "是"], "order": [{"key": "项目要求.申请截止日期"}]}
-  result: 按申请截止日期排序并显示剩余天数；与 PS 准备顺序是两回事
+  result: 按申请截止日期排序并显示剩余天数；与 PS 准备顺序是两回事。多轮截止或截止未知时如何显示，需求未定义（US-0503-AC3）
   refs: [US-0503, US-0507-AC2, B5]
 
 - id: rule.apply.checklist_before_submit

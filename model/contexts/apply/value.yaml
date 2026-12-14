@@ -57,7 +57,8 @@ flows:
   activities: [act.apply.draft_ps, act.apply.check_ps, act.apply.submit_for_review, act.apply.record_student_review, act.apply.revise_ps, act.apply.upload_student_edit, act.apply.record_final_confirmation]
   start: obj.apply.ps_version/待检查
   end: obj.apply.ps_version/学生已最终确认
-  refs: [US-0701, US-0705, US-0706, US-0708]
+  description: 每个已选项目都要准备 PS，这是本服务的必须项
+  refs: [US-0702-AC2, US-0701, US-0705, US-0706, US-0708]
 
 - id: flow.apply.application
   name: 单个项目的申请
@@ -131,7 +132,7 @@ capabilities:
   name: 获客与售前咨询
   status: active
   untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
-  description: 话术、专业可信度、签约前首版建议（E01）
+  description: 话术、专业可信度、签约前首版建议（E01）。掌握七类信息（本科院校、专业、成绩、实习经历、目标地区、入学时间、兴趣方向）就能给首版，未知的项保留为未知，不作为门槛
   boundary: 没有往届录取案例不影响建议和投递（BR-10）
   refs: [US-0103, BR-10]
 
@@ -163,9 +164,9 @@ capabilities:
   name: 推荐信协作
   status: active
   untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
-  description: E09；推荐信由推荐人审核、修改、签字或自行上传
+  description: E09；推荐信由推荐人审核、修改、签字或自行上传。主申请、推荐人自行上传、顾问递交推荐信三种状态分别记录
   boundary: 未展开
-  refs: [E09]
+  refs: [E09, BR-25]
 
 - id: cap.apply.language
   name: 语言准备跟进
@@ -201,14 +202,14 @@ capabilities:
 - id: cap.apply.post_offer
   name: 录取后事务
   status: active
-  description: 留位费提醒、协助补交材料（E15）
+  description: 留位费提醒、协助补交材料（E15）。必要时顾问本人可以和学校邮件交涉；一般询问和既有事实说明由顾问处理
   boundary: 只包括留位费提醒和补交材料，其他录取后事务（如签证）不提供；涉及客户意愿或承诺的学校沟通先取得客户决定
   refs: [US-1501, BR-30, B5, Q-046, Q-048]
 
 - id: cap.apply.career_service
   name: 求职服务
   status: active
-  description: 申请期的实习辅导：实习方向建议、投递渠道（公开招聘平台、企业官网的使用方法）、招聘软件使用技巧、面试沟通技巧、简历修改（US-1602）；申请结果后 12 个月的求职辅导：职业方向建议、公开招聘平台使用指导、求职简历修改、围绕学生提供的目标岗位准备面试（US-1601）
+  description: 申请期的实习辅导：实习方向建议、投递渠道（公开招聘平台、企业官网的使用方法）、招聘软件使用技巧、面试沟通技巧、简历修改（US-1602）；申请结果后 12 个月的求职辅导：职业方向建议、公开招聘平台使用指导、求职简历修改、围绕学生提供的目标岗位准备面试（US-1601）。收到全部已申请院校的最终结果时第一阶段完成，求职辅导从该日起持续 12 个月。实习辅导各项的完成条件，需求未定义（US-1602-AC2）
   boundary: 申请期和求职期都不提供岗位搜集、私人内推或资源牵线、投递计划；不承诺求职结果
   refs: [US-1601, US-1602, B3, Q-012, Q-017, Q-068, C]
 
@@ -217,5 +218,5 @@ capabilities:
   status: active
   untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   description: 问规则、问操作（第一版只读）；代查、代操作在业务系统建成后提供（E18）
-  boundary: 回答只依据业务知识，超出范围明确说明“未覆盖”
+  boundary: 回答附上依据，依据只来自业务知识，不编造；超出范围明确说明“未覆盖”。代查、代操作中哪些操作可以代做、需要什么确认方式，需求未定义（US-1802-AC3）
   refs: [US-1801, US-1802]

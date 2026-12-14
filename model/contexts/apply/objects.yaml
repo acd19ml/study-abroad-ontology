@@ -201,12 +201,12 @@ objects:
 - id: obj.apply.client_material
   name: 客户材料
   status: active
-  description: 客户提供的材料，如成绩单、在读证明、雅思成绩单；客户已有的 CV、PS 作为参考稿，与顾问要制作的文书分开追踪。
+  description: 客户提供的材料，如成绩单、在读证明、雅思成绩单；客户已有的 CV、PS 作为参考稿，与顾问要制作的文书分开追踪。收集清单不是各校统一要求，不要求材料收齐才开始服务。没有获奖、没有四六级、语言成绩未出等情况下材料状态怎么记，需求未定义（US-0601-AC5）
   identity: [学生, 材料名称, 版本]
   attributes:
     - name: 材料名称
       type: 文本
-      meaning: 按客户材料收集清单（现行十项，已毕业另需毕业证）
+      meaning: 按客户材料收集清单。现行十项：在读证明、成绩单、获奖证书、身份证、雅思成绩单、四六级成绩单、GPA 转换说明、学信网学籍在线验证报告、CV、PS；已毕业另需毕业证
       recorded_by: role.apply.consultant
       refs: [US-0601-AC1, US-0601-AC2]
     - name: 用途
