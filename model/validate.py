@@ -232,6 +232,54 @@ def check_terms(els):
     print(f"术语：{len(terms)} 条，别名 {len(owner)} 个")
 
 
+def check_single_source(els):
+    """一个事实只写一处（Q-109）。
+    属性写入：写入关系只写在活动的 post.attributes；recorded_by 只用于没有已建模活动写入、由角色直接录入的属性。
+    叙述重复：不同元素的说明、效果、含义、边界、口径、指引中相同或高度相似的子句，报警告，由人判断归属。"""
+    import difflib
+    import itertools
+    writers = {}
+    for a in (e for e in els.values() if e["_type"] == "activity"):
+        for x in (a.get("post") or {}).get("attributes") or []:
+            writers.setdefault(x, []).append(a["id"])
+    for o in (e for e in els.values() if e["_type"] == "object"):
+        for at in o.get("attributes") or []:
+            ref, rb = f"{o['name']}.{at['name']}", at.get("recorded_by")
+            if ref in writers and rb:
+                err("一处", f"{ref} 已由 {'、'.join(writers[ref])} 写入，不再写 recorded_by")
+            elif ref not in writers and not rb:
+                err("属性写入", f"{ref} 没有写入它的活动，也没有 recorded_by")
+            elif rb and els.get(rb, {}).get("_type") != "role":
+                err("属性写入", f"{ref} 的 recorded_by 应为角色：{rb}")
+    fields = ("description", "effect", "meaning", "note", "boundary", "rule", "guidance")
+    items = []
+
+    def walk(x, owner):
+        if isinstance(x, dict):
+            oid = x.get("id") or (f"{owner}/{x['name']}" if owner and "name" in x else owner)
+            for k, v in x.items():
+                if k in fields and isinstance(v, str):
+                    items.extend((oid, c.strip()) for c in re.split(r"[；。;]", v) if len(c.strip()) >= 8)
+                elif not k.startswith("_"):
+                    walk(v, oid)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v, owner)
+    for e in els.values():
+        if "/" not in e["id"] and e["_type"] != "plan":
+            walk(e, None)
+    norm = lambda t: re.sub(r"[（(][^）)]*[）)]|[“”\"，,、 ]", "", t)  # noqa: E731
+    dup = []
+    for (a, x), (b, y) in itertools.combinations(items, 2):
+        if a == b:
+            continue
+        nx, ny = norm(x), norm(y)
+        if len(nx) >= 8 and len(ny) >= 8 and difflib.SequenceMatcher(None, nx, ny).ratio() >= 0.6:
+            dup.append(f"{a}「{x[:20]}」~ {b}")
+    if dup:
+        warnings.append(f"疑似重复的叙述（{len(dup)}，确认各自归属后可接受）：" + "；".join(dup))
+
+
 def main():
     els = load()
     objs = {e["id"]: e for e in els.values() if e["_type"] == "object"}
@@ -413,6 +461,7 @@ def main():
 
     verified = check_exprs(els)
     check_terms(els)
+    check_single_source(els)
 
     counts = {}
     for e in els.values():
