@@ -80,7 +80,7 @@ def normalize(e):
     st = e.get("states")
     if st and st.get("values"):
         st["values"], st["_keys"] = split_values(st["values"])
-    if e.get("_type") == "fact" and e.get("values"):
+    if (e.get("_type") == "fact" or str(e.get("id", "")).startswith("fact.")) and e.get("values"):
         e["values"], e["_keys"] = split_values(e["values"])
 
 
