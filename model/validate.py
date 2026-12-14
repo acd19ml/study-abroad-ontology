@@ -279,7 +279,7 @@ def check_single_source(els):
         warnings.append(f"疑似重复的叙述（{len(dup)}，确认各自归属后可接受）：" + "；".join(dup))
 
 
-COVERAGE = ROOT / "model" / "prd-coverage.yaml"
+COVERAGE = ROOT / "model" / "coverage.yaml"
 
 
 def iter_refs(x):
@@ -297,7 +297,7 @@ def iter_refs(x):
 
 def check_prd_coverage(els, prd):
     """PRD 陈述 → 模型位置（白皮书 9.6，Q-110）。只对照 PRD，不对照金标题目：
-    范围内的每条 AC、BR 都在 prd-coverage.yaml 中登记；登记的原文短语仍在所指元素中（删改模型不会悄悄丢掉一条陈述）。
+    范围内的每条 AC、BR 都在 coverage.yaml 中登记；登记的原文短语仍在所指元素中（删改模型不会悄悄丢掉一条陈述）。
     范围：模型元素引用到的用户故事下的全部 AC，以及全部 BR。"""
     if not COVERAGE.exists():
         warnings.append("PRD 覆盖表不存在，未检查")
@@ -316,9 +316,9 @@ def check_prd_coverage(els, prd):
     stories = {r[:7] for r in refs if r.startswith("US-")}
     scope = {s for s in stmts if s[:7] in stories} | brs
     for s in sorted(scope - set(cov)):
-        err("PRD 覆盖", f"{s} 在范围内，但没有登记在 prd-coverage.yaml")
+        err("PRD 覆盖", f"{s} 在范围内，但没有登记在 coverage.yaml")
     for s in sorted(set(cov) - stmts - brs):
-        err("PRD 覆盖", f"prd-coverage.yaml 登记的 {s} 在 PRD 中不存在")
+        err("PRD 覆盖", f"coverage.yaml 登记的 {s} 在 PRD 中不存在")
     gloss = {m.group(1): m.group(0) for m in re.finditer(r"^\*\*(.+?)\*\*:\n(?:.+\n?)+", GLOSSARY.read_text(encoding="utf-8"), re.M)}
     norm = lambda t: re.sub(r'[\s"]', "", t)
 
@@ -349,7 +349,7 @@ def check_prd_coverage(els, prd):
             elif "nonmodel" not in it:
                 err("PRD 覆盖", f"{s} 的条目缺少 at/gap/nonmodel")
     if gaps:
-        warnings.append(f"PRD 陈述中模型尚未表达的部分（{len(gaps)}，见 prd-coverage.yaml 的 gap）：" + "，".join(gaps))
+        warnings.append(f"PRD 陈述中模型尚未表达的部分（{len(gaps)}，见 coverage.yaml 的 gap）：" + "，".join(gaps))
 
 
 def main():
