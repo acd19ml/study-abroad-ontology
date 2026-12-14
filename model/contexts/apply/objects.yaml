@@ -301,7 +301,7 @@ objects:
     - name: 继续申请决定
       type: 枚举
       values: [继续申请, 不再申请]
-      meaning: 未达标后顾问和客户的决定，与达标判断分别记录；不改变达标判断、官网条件和学生事实
+      meaning: 未达标后客户的决定；不改变达标判断、官网条件和学生事实
       when_empty: 还没决定
       recorded_by: role.apply.consultant
       refs: [BR-07, US-0506-AC1, US-0506-AC3]

@@ -42,7 +42,7 @@ scenes:
       applies_when: 客户仍坚持申请
       tradeoff: 尊重客户选择；达标判断保持未达标，PS 准备顺序排在已达标项目之后
       chosen_by: role.apply.client
-      guidance: 由顾问和客户决定；学校和专业的最终选择权在客户。记录未达标原因和最终选择
+      guidance: 记录未达标原因和最终选择
       then: act.apply.record_continue_decision
       refs: [BR-07, US-0506, B3, Q-062]
     - id: plan.apply.stop_applying

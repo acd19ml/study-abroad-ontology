@@ -122,7 +122,7 @@ activities:
   pre: 申请.达标判断 = 未达标
   pre_check: ["申请.达标判断", "=", "未达标"]
   post:
-    effect: 记录未达标原因和顾问与客户的决定；不改变达标判断
+    effect: 记录未达标原因和客户的决定
     attributes: [申请.继续申请决定, 申请.未达标原因]
   role: role.apply.consultant
   confirmed_by: role.apply.client

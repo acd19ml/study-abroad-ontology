@@ -138,8 +138,7 @@ rules:
   condition: 申请.状态 = 已递交
   check: {"any": [["申请.状态", "=", "已递交"]]}
   result: deny
-  description: 业务上不存在递交后客户不再申请的情形（Q-109）
-  refs: [BR-20, US-0709-AC1, US-1103-AC6]
+  refs: [BR-20, US-0709-AC1, US-1103-AC6, Q-109]
 
 # ---------- 背景事实与资料使用 ----------
 
