@@ -21,6 +21,7 @@ QUESTIONS = ROOT / "docs" / "scenarios" / "first-scenario" / "questions.md"
 GOLDEN = ROOT / "evals" / "golden" / "dev-v0.1.yaml"
 EVIDENCE = ROOT / "evals" / "golden" / "evidence-dev-v0.1.yaml"
 CASES = ROOT / "model" / "cases.yaml"
+GLOSSARY = ROOT / "GLOSSARY.md"
 
 PREFIX = r"(?:ctx|vs|cap|flow|act|role|obj|rel|fact|rule|pol|evt|term|scope|scn|plan|tool)"
 ID_RE = re.compile(rf"^{PREFIX}\.[a-z0-9_]+(?:\.[a-z0-9_]+)?(?:/.+)?$")
@@ -84,7 +85,7 @@ def iter_ids(v):
             yield from iter_ids(x)
     elif isinstance(v, dict):
         for k, x in v.items():
-            if not k.startswith("_") and k not in ("refs", "id"):
+            if not k.startswith("_") and k not in ("refs", "id", "maps_to"):  # maps_to 由 check_terms 检查（名称可含空格）
                 yield from iter_ids(x)
 
 
@@ -191,6 +192,42 @@ def check_exprs(els):
     if unconfirmed:
         print(f"  有待确认例题、暂不算已确认的表达式 {len(unconfirmed)} 个")
     return covered - failed - unconfirmed
+
+
+def check_terms(els):
+    """术语与别名（白皮书 5.1、附录 E 的 G2；Q-108）：terms.yaml 的术语在 GLOSSARY.md 中有定义，别名两边一致，
+    一个别名只挂在一个术语上，也不与另一个术语的名称相同。"""
+    text = GLOSSARY.read_text(encoding="utf-8")
+    gloss = {}
+    for m in re.finditer(r"^\*\*(.+?)\*\*:\n(.+)\n(?:别名：(.+)\n)?", text, re.M):
+        gloss[m.group(1)] = [a.strip() for a in m.group(3).split("、")] if m.group(3) else []
+    terms = [e for e in els.values() if e["_type"] == "term"]
+    owner = {}
+    for t in terms:
+        if t["name"] not in gloss:
+            err("术语", f"{t['id']} {t['name']} 在 GLOSSARY.md 中没有定义")
+            continue
+        al = t.get("aliases") or []
+        if sorted(al) != sorted(gloss[t["name"]]):
+            err("术语", f"{t['name']} 的别名与 GLOSSARY.md 不一致：{al} / {gloss[t['name']]}")
+        mp = t.get("maps_to")
+        if mp:
+            eid, _, member = mp.partition("/")
+            e = els.get(eid)
+            if e is None:
+                err("术语", f"{t['name']} 对应的元素 {mp} 不存在")
+            elif member and e["_type"] == "object":
+                vals = {v for a in e.get("attributes", []) for v in (a.get("values") or [])}
+                states = set((e.get("states") or {}).get("values", []))
+                if member not in member_names(e) | vals | states:
+                    err("术语", f"{t['name']} 对应的 {mp} 不是该对象的成员")
+        for a in al:
+            if a in gloss:
+                err("术语", f"别名“{a}”与术语同名")
+            if a in owner:
+                err("术语", f"别名“{a}”同时挂在 {owner[a]} 和 {t['name']} 上")
+            owner[a] = t["name"]
+    print(f"术语：{len(terms)} 条，别名 {len(owner)} 个")
 
 
 def main():
@@ -373,6 +410,7 @@ def main():
     warnings.append("锚点覆盖：目标能力只到读模型（Q-106），未检查")
 
     verified = check_exprs(els)
+    check_terms(els)
 
     counts = {}
     for e in els.values():

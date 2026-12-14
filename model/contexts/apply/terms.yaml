@@ -2,7 +2,7 @@
 
 terms:
 
-- { id: term.apply.t01, name: 申请人, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.student }
+- { id: term.apply.t01, name: 申请人, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.student, aliases: [学生] }
 - { id: term.apply.t02, name: 家长, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }
 - { id: term.apply.t03, name: 顾问, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: role.apply.consultant }
 - { id: term.apply.t04, name: 推荐人, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }
@@ -11,12 +11,12 @@ terms:
 - { id: term.apply.t07, name: 项目建议表, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.program_recommendation }
 - { id: term.apply.t08, name: 申请机会判断, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }
 - { id: term.apply.t09, name: 项目分支, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.program/分支选项 }
-- { id: term.apply.t10, name: 最低申请标准, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.program_requirement/最低申请条件 }
+- { id: term.apply.t10, name: 最低申请标准, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.program_requirement/最低申请条件, aliases: [最低申请条件, 申请条件] }
 - { id: term.apply.t11, name: 方向适合理由, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }
 - { id: term.apply.t12, name: 申请时间表, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: rule.apply.timeline_order }
 - { id: term.apply.t13, name: 项目材料要求, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }
-- { id: term.apply.t14, name: 项目知识库（项目要求库）, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.program_requirement }
-- { id: term.apply.t15, name: 申请意向, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.program_recommendation/客户选择 }
+- { id: term.apply.t14, name: 项目知识库（项目要求库）, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.program_requirement, aliases: [知识库, 项目要求] }
+- { id: term.apply.t15, name: 申请意向, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.program_recommendation/客户选择, aliases: [选择意向, 客户选择] }
 - { id: term.apply.t16, name: 递交确认, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: act.apply.record_checklist_confirmation }
 - { id: term.apply.t17, name: 材料清单, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.material_checklist }
 - { id: term.apply.t18, name: 申请状态, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.application }
@@ -28,18 +28,30 @@ terms:
 - { id: term.apply.t24, name: 个人资源引荐, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }
 - { id: term.apply.t25, name: 递交材料清单, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.program_requirement/材料要求 }
 - { id: term.apply.t26, name: 客户材料收集清单, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.client_material }
-- { id: term.apply.t27, name: 背景素材, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.background_fact }
+- { id: term.apply.t27, name: 背景素材, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }  # 不对应背景事实：素材是证据材料（Q-108）
 - { id: term.apply.t28, name: 背景挖掘方案, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }
 - { id: term.apply.t29, name: 参考稿, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.client_material/用途 }
 - { id: term.apply.t30, name: 文书交付稿, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }
-- { id: term.apply.t31, name: 中文核对稿, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.ps_version/语言 }
-- { id: term.apply.t32, name: PS 通用初稿, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.ps_document/稿件类型 }
-- { id: term.apply.t33, name: PS 项目最终递交稿, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.ps_document/稿件类型 }
-- { id: term.apply.t34, name: 英文生成稿, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.ps_version/语言 }
-- { id: term.apply.t35, name: 已审核的 PS, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: fact.apply.reviewed_ps }
+- { id: term.apply.t31, name: 中文核对稿, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.ps_version/语言, aliases: [中文稿] }
+- { id: term.apply.t32, name: PS 通用初稿, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.ps_document/稿件类型, aliases: [方向通用初稿, 通用初稿] }
+- { id: term.apply.t33, name: PS 项目最终递交稿, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.ps_document/稿件类型, aliases: [项目最终稿, 最终递交稿] }
+- { id: term.apply.t34, name: 英文生成稿, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.ps_version/语言, aliases: [英文稿] }
+- { id: term.apply.t35, name: 已审核的 PS, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: fact.apply.reviewed_ps, aliases: [已定稿的英文 PS] }
 - { id: term.apply.t36, name: PS 编写标准, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.ps_writing_standard }
 - { id: term.apply.t37, name: 推荐信草稿, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.other_document/文书类型 }
 - { id: term.apply.t38, name: 申请专用邮箱, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }
 - { id: term.apply.t39, name: 学校网申账号, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }
 - { id: term.apply.t40, name: 邮件事件分类, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }
-- { id: term.apply.t41, name: 顾问待办, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.reminder }
+- { id: term.apply.t41, name: 顾问待办, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.reminder, aliases: [提醒, 待办] }
+- { id: term.apply.t42, name: 客户, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: role.apply.client }
+- { id: term.apply.t43, name: 手动修正记录, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.manual_correction, aliases: [手动修正, 人工修正] }
+- { id: term.apply.t44, name: 差异记录, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.requirement_change, aliases: [差异变化] }
+- { id: term.apply.t45, name: 每月同步官网, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: pol.apply.monthly_sync, aliases: [月度同步, 每月同步] }
+- { id: term.apply.t46, name: 申请截止日期, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.program_requirement/申请截止日期, aliases: [截止日期, 截止时间] }
+- { id: term.apply.t47, name: PS 长度上限, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.program_requirement/PS 长度上限, aliases: [字数限制, 字数要求, 长度限制] }
+- { id: term.apply.t48, name: 学生最终确认, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: act.apply.record_final_confirmation, aliases: [定稿] }
+- { id: term.apply.t49, name: 继续申请决定, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.application/继续申请决定, aliases: [坚持申请] }
+- { id: term.apply.t50, name: 学生自改稿, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.ps_version/来源, aliases: [自改稿] }
+- { id: term.apply.t51, name: 申请结果, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.application/申请结果, aliases: [录取结果] }
+- { id: term.apply.t52, name: 网申系统, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], aliases: [申请系统] }
+- { id: term.apply.t53, name: 背景事实, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.background_fact }
