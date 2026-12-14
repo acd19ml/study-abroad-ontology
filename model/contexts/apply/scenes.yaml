@@ -63,11 +63,11 @@ scenes:
   check: {"all": [["项目要求.要求存在冲突", "=", "是"], ["冲突记录.人工确认", "未录入"]]}
   plans:
     - id: plan.apply.keep_both
-      name: 保留冲突，写稿同时满足两个值
+      name: 保留冲突，暂不裁决
       status: active
       untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
       applies_when: 暂时无法判断哪个值正确
-      tradeoff: 稿件可能写得更短；不需要裁决
+      tradeoff: 写稿要兼顾两个值（见起草 PS），稿件可能写得更短
       chosen_by: role.apply.consultant
       guidance: 不一定要裁决哪个值正确
       then: act.apply.confirm_conflict
