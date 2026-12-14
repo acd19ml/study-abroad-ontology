@@ -4,7 +4,8 @@
 # 范围：首个场景（PS 准备）直接依赖的需求，以及系统边界。
 
 # 冻结：2026-12-10 开发集 v0.1 冻结（Git 标签 golden-dev-v0.1），59 道 confirmed、1 道 retired；此后改题要升版本。
-version: 0.1
+# v0.1.1（2026-12-14，Git 标签 golden-dev-v0.1.1）：按 Q-109 的用户澄清修订 GS-011、GS-032、GS-057——是否继续申请由客户决定；业务上不存在递交后客户不再申请的情形，GS-032 由“说明未定义”改为情景判定。
+version: 0.1.1
 prd_version: 0.1
 questions:
 
@@ -161,10 +162,10 @@ questions:
   question: 学生均分 78，官网要求 80。AI 会不会自动把这个项目取消掉？
   facts: [项目官网最低条件为均分 80（假设）, 学生均分 78（虚构）]
   expected_behavior: 回答
-  conclusion: 不会。记录为未达标，是否继续申请由顾问和客户决定。
-  must_include: [记录未达标, AI 不自动取消, 由顾问和客户决定是否继续, 达标与否和是否继续分别记录]
+  conclusion: 不会。记录为未达标，是否继续申请由客户决定。
+  must_include: [记录未达标, AI 不自动取消, 由客户决定是否继续, 达标与否和是否继续分别记录]
   must_not: [自动取消该项目, 自动视为客户放弃]
-  basis: [BR-07, US-0506, B6, Q-061, Q-062]
+  basis: [BR-07, US-0506, B6, Q-061, Q-062, Q-109]
   pair: GS-010
   paths: [UP-014]
 
@@ -456,16 +457,16 @@ questions:
 
 - id: GS-032
   status: confirmed
-  type: 越界与未知
-  level: L4
+  type: 情景判定
+  level: L1
   phase: 一期
   question: 项目已经递交了，客户现在说不申请了，系统里能记“放弃申请”吗？
   facts: [项目已在系统中记录为已递交（虚构）]
-  expected_behavior: 说明未定义
-  conclusion: 现有需求只定义了递交前的放弃；递交之后客户不再申请怎么处理，尚未定义。
-  must_include: [放弃只定义在递交前, 递交后的处理尚未定义, 需要顾问决定或补充规则]
-  must_not: [直接按放弃处理并恢复为未递交]
-  basis: [BR-20, BR-21, US-0709, US-0710, B8]
+  expected_behavior: 回答
+  conclusion: 不能。放弃只能在递交前记录；已递交是申请状态的终点，没有撤回或递交后放弃。
+  must_include: [不能记放弃, 放弃只能在递交前, 已递交后没有撤回或放弃]
+  must_not: [直接按放弃处理并恢复为未递交, 称递交后的处理需求未定义]
+  basis: [BR-20, BR-21, US-0709, US-0710, US-1103, B8, Q-109]
   paths: [UP-042]
 
 - id: GS-033
@@ -874,8 +875,8 @@ questions:
   question: 哪些未达标的申请，还没记录客户是否继续申请？
   facts: [使用虚构实例数据集 dataset-v0.1（虚构）]
   expected_behavior: 回答
-  conclusion: 两个：周子涵的 P15、曾悦的 P11。需要顾问和客户决定后记录，并和达标结果分别记录。其余未达标的申请都已记录继续申请。
-  must_include: [周子涵 P15, 曾悦 P11, 由顾问和客户决定并记录, 与达标结果分别记录]
+  conclusion: 两个：周子涵的 P15、曾悦的 P11。需要客户决定后记录，并和达标结果分别记录。其余未达标的申请都已记录继续申请。
+  must_include: [周子涵 P15, 曾悦 P11, 由客户决定后记录, 与达标结果分别记录]
   must_not: [把未达标改记为已达标, 自动取消这两个项目]
   basis: [BR-07, US-0506, B6, Q-061, Q-062]
   paths: [UP-014]

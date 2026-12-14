@@ -137,9 +137,9 @@ chains:
   elements: [act.apply.abandon_application, act.apply.restore_application, obj.apply.application/放弃前状态, obj.apply.application/已放弃]
 
 - id: GS-032
-  capabilities: [M8]
-  elements: [rule.apply.no_abandon_after_submit, obj.apply.application/已递交]
-  note: 状态机没有已递交之后的转换；“未定义”来自 US-1103-AC6 与规则说明
+  capabilities: [M5]
+  elements: [act.apply.abandon_application, rule.apply.no_abandon_after_submit, obj.apply.application/状态]
+  note: v0.1.1 起为情景判定（Q-109）：状态机没有已递交之后的转换，业务上不存在递交后不再申请的情形
 
 - id: GS-033
   capabilities: [M3, M4]
