@@ -53,11 +53,11 @@ chains:
 
 - id: GS-011
   capabilities: [M5, M6]
-  elements: [fact.apply.eligibility, scn.apply.not_eligible, plan.apply.continue_anyway, plan.apply.stop_applying, obj.apply.application/继续申请决定]
+  elements: [fact.apply.eligibility, scn.apply.not_eligible, plan.apply.continue_anyway, plan.apply.stop_applying, obj.apply.application/客户确认仍申请]
 
 - id: GS-012
   capabilities: [M5]
-  elements: [rule.apply.no_manual_eligible, act.apply.record_continue_decision, obj.apply.application/继续申请决定, obj.apply.application/未达标原因]
+  elements: [rule.apply.no_manual_eligible, act.apply.record_continue_decision, obj.apply.application/客户确认仍申请, obj.apply.application/未达标原因]
 
 - id: GS-013
   capabilities: [M5, M6]
@@ -69,7 +69,7 @@ chains:
 
 - id: GS-015
   capabilities: [M5]
-  elements: [rule.apply.checklist_before_submit, obj.apply.program_recommendation/客户选择, act.apply.send_checklist, act.apply.record_checklist_confirmation, obj.apply.application/待递交]
+  elements: [rule.apply.checklist_before_submit, obj.apply.program_recommendation/是否申请, act.apply.send_checklist, act.apply.record_checklist_confirmation, obj.apply.application/待递交]
 
 - id: GS-016
   capabilities: [M4]
@@ -209,7 +209,7 @@ chains:
 
 - id: GS-049
   capabilities: [I2, I3]
-  elements: [rule.apply.ps_priority, fact.apply.eligibility, obj.apply.application/继续申请决定, obj.apply.program_requirement/申请截止日期]
+  elements: [rule.apply.ps_priority, fact.apply.eligibility, obj.apply.application/客户确认仍申请, obj.apply.program_requirement/申请截止日期]
 
 - id: GS-050
   capabilities: [I5]
@@ -242,7 +242,7 @@ chains:
 
 - id: GS-057
   capabilities: [I4]
-  elements: [fact.apply.eligibility, obj.apply.application/继续申请决定, scn.apply.not_eligible]
+  elements: [fact.apply.eligibility, obj.apply.application/客户确认仍申请, scn.apply.not_eligible]
 
 - id: GS-058
   capabilities: [I4]

@@ -265,7 +265,7 @@ objects:
       meaning: 申请机会判断与方向适合理由，定性判断加依据，不打分；个人匹配判断不当作学校官方信息
       refs: [US-0501-AC2, US-0501-AC3]
     - key: client_choice
-      name: 客户选择
+      name: 是否申请
       type: 枚举
       values: [{key: apply, name: 申请}, {key: not_apply, name: 不申请}]
       meaning: 客户对该项目是否申请的选择意向；只用于安排准备，不等于递交授权
@@ -285,17 +285,16 @@ objects:
       meaning: 项目有分支时，客户确认申请时一并确认的唯一分支
       when_empty: 项目没有分支
       refs: [BR-33, US-0504-AC3, Q-095]
-    - key: continue_decision
-      name: 继续申请决定
-      type: 枚举
-      values: [{key: continue, name: 继续申请}, {key: withdraw, name: 不再申请}]
-      meaning: 未达标后客户的决定；不改变达标判断、官网条件和学生事实
-      when_empty: 还没决定
-      refs: [BR-07, US-0506-AC1, US-0506-AC3]
+    - key: still_apply_confirmed_on
+      name: 客户确认仍申请
+      type: 日期
+      meaning: 未达标后客户确认仍然申请该项目的日期；不改变达标判断、官网条件和学生事实。客户决定不申请的记为放弃，不记在这里
+      when_empty: 客户还没确认仍申请；未达标且还没递交的，需要与客户沟通
+      refs: [BR-07, US-0506-AC1, US-0506-AC3, US-0506-AC4, Q-116]
     - key: ineligible_reason
       name: 未达标原因
       type: 文本
-      meaning: 记录继续申请决定时一并记录
+      meaning: 记录客户确认仍申请时一并记录
       refs: [US-0506-AC1]
     - key: other_materials_final
       name: 其他材料已定稿

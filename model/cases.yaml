@@ -76,7 +76,7 @@ cases:
   target: rule.apply.ps_priority
   source: GS-049
   items:
-    - {id: P13, 申请.状态: 准备中, 申请.达标判断: 未达标, 申请.继续申请决定: 继续申请, 项目要求.申请截止日期: "2026-12-31"}
+    - {id: P13, 申请.状态: 准备中, 申请.达标判断: 未达标, 申请.客户确认仍申请: "2026-11-18", 项目要求.申请截止日期: "2026-12-31"}
     - {id: P01, 申请.状态: 准备中, 申请.达标判断: 已达标, 项目要求.申请截止日期: "2027-01-15"}
     - {id: P08, 申请.状态: 准备中, 申请.达标判断: 已达标, 项目要求.申请截止日期: "2027-01-20"}
   expect: [P01, P08, P13]
@@ -93,7 +93,7 @@ cases:
   items:
     - {id: P01, 申请.状态: 准备中, 申请.达标判断: 已达标, 项目要求.申请截止日期: "2027-01-15"}
     - {id: P02, 申请.状态: 已递交, 申请.达标判断: 已达标, 项目要求.申请截止日期: "2027-01-10"}
-    - {id: P03, 申请.状态: 准备中, 申请.达标判断: 未达标, 申请.继续申请决定: 不再申请, 项目要求.申请截止日期: "2027-01-05"}
+    - {id: P03, 申请.状态: 已放弃, 申请.达标判断: 未达标, 项目要求.申请截止日期: "2027-01-05"}
   expect: [P01]
 - id: C-044
   target: rule.apply.timeline_order
@@ -173,8 +173,8 @@ cases:
 
 # ---------- 决策场景的识别条件 ----------
 
-- {id: C-120, target: scn.apply.not_eligible, source: GS-011, given: {申请.达标判断: 未达标, 申请.继续申请决定: null}, expect: 命中}
-- {id: C-121, target: scn.apply.not_eligible, source: GS-049, given: {申请.达标判断: 未达标, 申请.继续申请决定: 继续申请}, expect: 不命中}
+- {id: C-120, target: scn.apply.not_eligible, source: GS-011, given: {申请.达标判断: 未达标, 申请.状态: 准备中, 申请.客户确认仍申请: null}, expect: 命中}
+- {id: C-121, target: scn.apply.not_eligible, source: GS-049, given: {申请.达标判断: 未达标, 申请.状态: 准备中, 申请.客户确认仍申请: "2026-11-18"}, expect: 不命中}
 - id: C-122
   target: scn.apply.requirement_conflict
   source: GS-046

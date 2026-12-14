@@ -16,7 +16,7 @@ terms:
 - { id: term.apply.t12, name: 申请时间表, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: rule.apply.timeline_order }
 - { id: term.apply.t13, name: 项目材料要求, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }
 - { id: term.apply.t14, name: 项目知识库（项目要求库）, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.program_requirement, aliases: [知识库, 项目要求] }
-- { id: term.apply.t15, name: 申请意向, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.program_recommendation/客户选择, aliases: [选择意向, 客户选择] }
+- { id: term.apply.t15, name: 申请意向, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.program_recommendation/是否申请, aliases: [选择意向, 客户选择, 是否申请] }
 - { id: term.apply.t16, name: 递交确认, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: act.apply.record_checklist_confirmation }
 - { id: term.apply.t17, name: 材料清单, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.material_checklist }
 - { id: term.apply.t18, name: 申请状态, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.application }
@@ -50,7 +50,7 @@ terms:
 - { id: term.apply.t46, name: 申请截止日期, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.program_requirement/申请截止日期, aliases: [截止日期, 截止时间] }
 - { id: term.apply.t47, name: PS 长度上限, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.program_requirement/PS 词数上限, aliases: [字数限制, 字数要求, 长度限制] }
 - { id: term.apply.t48, name: 学生最终确认, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: act.apply.record_final_confirmation, aliases: [定稿] }
-- { id: term.apply.t49, name: 继续申请决定, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.application/继续申请决定, aliases: [坚持申请] }
+- { id: term.apply.t49, name: 客户确认仍申请, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108, Q-116], maps_to: obj.apply.application/客户确认仍申请, aliases: [坚持申请, 继续申请] }
 - { id: term.apply.t50, name: 学生自改稿, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.ps_version/来源, aliases: [自改稿] }
 - { id: term.apply.t51, name: 申请结果, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.application/申请结果, aliases: [录取结果] }
 - { id: term.apply.t52, name: 网申系统, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], aliases: [申请系统] }

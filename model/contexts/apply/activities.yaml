@@ -88,7 +88,7 @@ activities:
   params: {"所选分支数": {"by": "调用方输入"}}
   post:
     effect: 客户选择申请的项目建立申请，状态为准备中。客户对选校分析的反馈只有是否选择该项目，没有单独认可 AI 分析的环节
-    attributes: [项目建议.客户选择, 申请.所选分支]
+    attributes: [项目建议.是否申请, 申请.所选分支]
   role: role.apply.consultant
   confirmed_by: role.apply.client
   refs: [US-0504, BR-09, BR-33, B5, Q-040, Q-095]
@@ -106,7 +106,7 @@ activities:
   refs: [BR-06, US-0505, B6, Q-060, Q-096]
 
 - id: act.apply.record_continue_decision
-  name: 记录继续申请决定
+  name: 记录客户确认仍申请
   status: active
   capability: cap.apply.school_planning
   inputs: [obj.apply.application]
@@ -114,11 +114,11 @@ activities:
   pre: 申请.达标判断 = 未达标
   pre_check: ["申请.达标判断", "=", "未达标"]
   post:
-    effect: 记录未达标原因和客户的决定
-    attributes: [申请.继续申请决定, 申请.未达标原因]
+    effect: 客户决定仍申请时，记录客户确认和未达标原因；客户决定不申请的，记录放弃（见“记录放弃”）
+    attributes: [申请.客户确认仍申请, 申请.未达标原因]
   role: role.apply.consultant
   confirmed_by: role.apply.client
-  refs: [BR-07, US-0506, B6, Q-061, Q-062]
+  refs: [BR-07, US-0506, B6, Q-061, Q-062, Q-116]
 
 - id: act.apply.send_checklist
   name: 发出材料清单
@@ -185,11 +185,11 @@ activities:
   pre: 申请.还没递交 = 是
   pre_check: ["申请.还没递交", "=", "是"]
   post:
-    effect: 递交前任何时候都可以放弃，不记原因；记下放弃前状态。放弃与未达标后的选择是两件事
+    effect: 递交前任何时候都可以放弃，不记原因；记下放弃前状态。未达标后客户决定不申请的，同样记为放弃
     attributes: [申请.放弃前状态]
   role: role.apply.consultant
   confirmed_by: role.apply.client
-  refs: [BR-20, US-0709, US-1103-AC5, B8, Q-075]
+  refs: [BR-20, US-0709, US-1103-AC5, US-0506-AC1, B8, Q-075, Q-116]
 
 - id: act.apply.restore_application
   name: 恢复申请

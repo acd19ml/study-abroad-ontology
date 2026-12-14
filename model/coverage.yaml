@@ -75,7 +75,7 @@ US-0503-AC2:
 US-0503-AC3:
   - {at: cap.apply.school_planning, p: 尚未定义：申请时间表遇到多轮截止或截止未知时如何显示}
 US-0504-AC1:
-  - {at: obj.apply.program_recommendation/客户选择, p: 不等于递交授权}
+  - {at: obj.apply.program_recommendation/是否申请, p: 不等于递交授权}
   - {at: rule.apply.checklist_before_submit, p: 不能替代材料清单的逐项确认}
 US-0504-AC2:
   - {at: act.apply.record_intention, p: 没有单独认可 AI 分析的环节}
@@ -96,12 +96,16 @@ US-0505-AC4:
   - {at: act.apply.judge_eligibility, p: 依据变化时按同样口径重新判断并提醒顾问，顾问不需要逐条确认}
   - {at: rule.apply.no_manual_eligible, p: 且不是 AI 依据变化后的重新判断}
 US-0506-AC1:
-  - {at: act.apply.record_continue_decision, p: 记录未达标原因和客户的决定}
+  - {at: act.apply.record_continue_decision, p: 客户决定仍申请时，记录客户确认和未达标原因}
+  - {at: plan.apply.stop_applying, p: 记为放弃，与中途放弃相同，以后可以恢复}
 US-0506-AC2:
   - {at: rule.apply.no_manual_eligible, p: AI 也不自动取消未达标的项目}
 US-0506-AC3:
   - {at: rule.apply.no_manual_eligible, p: 与达标判断分别记录}
-  - {at: obj.apply.application/继续申请决定, p: 不改变达标判断、官网条件和学生事实}
+  - {at: obj.apply.application/客户确认仍申请, p: 不改变达标判断、官网条件和学生事实}
+US-0506-AC4:
+  - {at: scn.apply.not_eligible, p: 申请.还没递交 = 是，且 申请.客户确认仍申请 未录入}
+  - {at: obj.apply.application/客户确认仍申请, p: 未达标且还没递交的，需要与客户沟通}
 US-0507-AC1:
   - {at: rule.apply.ps_priority, p: 已达标的优先，组内按申请截止日期从早到晚}
 US-0507-AC2:
@@ -224,7 +228,7 @@ US-0709-AC1:
 US-0709-AC2:
   - {at: act.apply.restore_application, p: 回到放弃前的状态和进度，不重新开始}
 US-0709-AC3:
-  - {at: act.apply.abandon_application, p: 放弃与未达标后的选择是两件事}
+  - {at: act.apply.abandon_application, p: 未达标后客户决定不申请的，同样记为放弃}
 US-0709-AC4:
   - {at: fact.apply.should_remind, p: 申请.状态 = 已放弃 时不提醒，恢复时补提醒}
   - {at: obj.apply.reminder/是否补提醒, p: 申请恢复时补提醒放弃期间发生的变化}
@@ -374,11 +378,11 @@ BR-06:
   - {at: act.apply.judge_eligibility, p: 依据变化时按同样口径重新判断并提醒顾问，顾问不需要逐条确认}
 BR-07:
   - {at: rule.apply.no_manual_eligible, p: 申请.达标判断 由 未达标 改为 已达标}
-  - {at: rule.apply.no_manual_eligible, p: 客户坚持申请时记录继续申请决定，与达标判断分别记录}
+  - {at: rule.apply.no_manual_eligible, p: 客户坚持申请时记录客户确认仍申请，与达标判断分别记录}
 BR-08:
   - {at: rule.apply.ps_priority, p: 已达标的优先，组内按申请截止日期从早到晚}
 BR-09:
-  - {at: obj.apply.program_recommendation/客户选择, p: 不等于递交授权}
+  - {at: obj.apply.program_recommendation/是否申请, p: 不等于递交授权}
 BR-10:
   - {at: cap.apply.presales, p: 没有往届录取案例不影响建议和投递}
 BR-11:

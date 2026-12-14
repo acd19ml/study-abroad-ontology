@@ -31,13 +31,13 @@ scenes:
   refs: [BR-32, US-1703, B12, Q-094]
 
 - id: scn.apply.not_eligible
-  name: 未达标后是否继续申请
+  name: 未达标后是否仍申请
   status: active
-  recognize: 申请.达标判断 = 未达标，且 申请.继续申请决定 未录入
-  check: {"all": [["申请.达标判断", "=", "未达标"], ["申请.继续申请决定", "未录入"]]}
+  recognize: 申请.达标判断 = 未达标，申请.还没递交 = 是，且 申请.客户确认仍申请 未录入
+  check: {"all": [["申请.达标判断", "=", "未达标"], ["申请.还没递交", "=", "是"], ["申请.客户确认仍申请", "未录入"]]}
   plans:
     - id: plan.apply.continue_anyway
-      name: 继续申请
+      name: 仍申请
       status: active
       applies_when: 客户仍坚持申请
       tradeoff: 尊重客户选择；达标判断保持未达标，PS 准备顺序排在已达标项目之后
@@ -46,14 +46,14 @@ scenes:
       then: act.apply.record_continue_decision
       refs: [BR-07, US-0506, B3, Q-062]
     - id: plan.apply.stop_applying
-      name: 不再申请
+      name: 不申请
       status: active
       applies_when: 客户决定不申请该项目
-      tradeoff: 与达标判断分别记录
+      tradeoff: 记为放弃，与中途放弃相同，以后可以恢复；达标判断不变
       chosen_by: role.apply.client
       guidance: 按客户意愿（见“客户”）
-      then: act.apply.record_continue_decision
-      refs: [BR-07, US-0506-AC2]
+      then: act.apply.abandon_application
+      refs: [BR-07, BR-20, US-0506-AC1, US-0709-AC3, Q-116]
   refs: [BR-07, US-0506, B6, Q-061, Q-062]
 
 - id: scn.apply.requirement_conflict
