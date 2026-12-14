@@ -295,6 +295,29 @@ def iter_refs(x):
             yield from iter_refs(v)
 
 
+def load_glossary():
+    return {m.group(1): m.group(0) for m in re.finditer(r"^\*\*(.+?)\*\*:\n(?:.+\n?)+", GLOSSARY.read_text(encoding="utf-8"), re.M)}
+
+
+def norm_anchor(t):
+    return re.sub(r'[\s"]', "", t)
+
+
+def anchor_text(els, gloss, at):
+    """锚点所指元素的全文：元素 ID、对象ID/属性名，或 GLOSSARY:术语名。不存在时返回 None。"""
+    if at.startswith("GLOSSARY:"):
+        return gloss.get(at[9:])
+    oid, _, attr = at.partition("/")
+    e = els.get(oid)
+    if e is None:
+        return None
+    if attr:
+        e = next((a for a in e.get("attributes") or [] if isinstance(a, dict) and a.get("name") == attr), None)
+        if e is None:
+            return None
+    return json.dumps({k: v for k, v in e.items() if not k.startswith("_")}, ensure_ascii=False)
+
+
 def check_prd_coverage(els, prd):
     """PRD 陈述 → 模型位置（白皮书 9.6，Q-110）。只对照 PRD，不对照金标题目：
     范围内的每条 AC、BR 都在 coverage.yaml 中登记；登记的原文短语仍在所指元素中（删改模型不会悄悄丢掉一条陈述）。
@@ -319,21 +342,11 @@ def check_prd_coverage(els, prd):
         err("PRD 覆盖", f"{s} 在范围内，但没有登记在 coverage.yaml")
     for s in sorted(set(cov) - stmts - brs):
         err("PRD 覆盖", f"coverage.yaml 登记的 {s} 在 PRD 中不存在")
-    gloss = {m.group(1): m.group(0) for m in re.finditer(r"^\*\*(.+?)\*\*:\n(?:.+\n?)+", GLOSSARY.read_text(encoding="utf-8"), re.M)}
-    norm = lambda t: re.sub(r'[\s"]', "", t)
+    gloss = load_glossary()
+    norm = norm_anchor
 
     def text(at):
-        if at.startswith("GLOSSARY:"):
-            return gloss.get(at[9:])
-        oid, _, attr = at.partition("/")
-        e = els.get(oid)
-        if e is None:
-            return None
-        if attr:
-            e = next((a for a in e.get("attributes") or [] if isinstance(a, dict) and a.get("name") == attr), None)
-            if e is None:
-                return None
-        return json.dumps({k: v for k, v in e.items() if not k.startswith("_")}, ensure_ascii=False)
+        return anchor_text(els, gloss, at)
 
     gaps = []
     for s, items in cov.items():
