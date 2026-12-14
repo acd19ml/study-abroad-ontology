@@ -57,6 +57,33 @@ def err(check, msg):
     errors.append((check, msg))
 
 
+KEY_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+
+
+def split_values(vals):
+    """取值写成 [{key, name}] 时，拆成名称列表和 名称→编号（ADR 0002）。照旧写成名称列表的，编号为空。"""
+    names, keys = [], {}
+    for v in vals or []:
+        if isinstance(v, dict):
+            names.append(v.get("name"))
+            keys[v.get("name")] = v.get("key")
+        else:
+            names.append(v)
+    return names, keys
+
+
+def normalize(e):
+    """读入后把带编号的取值还原成名称列表，编号放在 _keys，业务代码照旧按名称读取。"""
+    for a in e.get("attributes") or []:
+        if a.get("values"):
+            a["values"], a["_keys"] = split_values(a["values"])
+    st = e.get("states")
+    if st and st.get("values"):
+        st["values"], st["_keys"] = split_values(st["values"])
+    if e.get("_type") == "fact" and e.get("values"):
+        e["values"], e["_keys"] = split_values(e["values"])
+
+
 def load():
     els = {}
     for f in sorted(MODEL.rglob("*.yaml")):
@@ -71,6 +98,7 @@ def load():
                 if e["id"] in els:
                     err("结构", f"重复的 ID {e['id']}")
                 els[e["id"]] = e
+                normalize(e)
                 for p in e.get("plans", []) if typ == "scene" else []:
                     p["_type"], p["_file"], p["scene"] = "plan", f.name, e["id"]
                     els[p["id"]] = p
@@ -335,6 +363,47 @@ def check_undefined_in_boundary(els):
                 err("未定义归属", f"{e['id']}.{'.'.join(path)} 写了“未定义”：写在所属业务能力的边界中，并写明所指的事项")
 
 
+def check_member_keys(els):
+    """成员稳定编号（白皮书 5.4，ADR 0002）：记录属性、状态、枚举取值、留存事实的取值都有编号；
+    写法合法；所属范围内唯一；不复用退役编号。"""
+    def vals(owner, label, values, keys):
+        seen = set()
+        for v in values:
+            k = keys.get(v)
+            if not k:
+                err("成员编号", f"{owner} 的{label}取值“{v}”没有编号")
+            elif not KEY_RE.match(k):
+                err("成员编号", f"{owner} 的{label}取值“{v}”编号写法不合法：{k}")
+            elif k in seen:
+                err("成员编号", f"{owner} 的{label}取值编号重复：{k}")
+            seen.add(k)
+    for e in els.values():
+        if e["_type"] == "object":
+            retired = set(e.get("retired_keys") or [])
+            seen = set()
+            for a in e.get("attributes") or []:
+                k = a.get("key")
+                if not k:
+                    err("成员编号", f"{e['id']} 的记录属性“{a['name']}”没有编号")
+                    continue
+                if not KEY_RE.match(k):
+                    err("成员编号", f"{e['id']}/{k} 写法不合法")
+                if k in seen or k == "status":
+                    err("成员编号", f"{e['id']} 内编号重复：{k}")
+                if k in retired:
+                    err("成员编号", f"{e['id']}/{k} 复用了退役编号")
+                seen.add(k)
+                if a.get("type") == "枚举":
+                    vals(f"{e['id']}/{k}", "", a.get("values") or [], a.get("_keys") or {})
+            st = e.get("states")
+            if st:
+                if st.get("key") != "status":
+                    err("成员编号", f"{e['id']} 的状态集合编号应为 status")
+                vals(f"{e['id']}/status", "状态", st.get("values") or [], st.get("_keys") or {})
+        elif e["_type"] == "fact" and e.get("retained"):
+            vals(e["id"], "", e.get("values") or [], e.get("_keys") or {})
+
+
 def check_capability_scope(els):
     """业务能力的说明就是它的范围（browse 作为“范围”展示），要写明范围，不以“见某术语”的引用代替（C38）。"""
     for e in els.values():
@@ -575,6 +644,7 @@ def main():
     check_single_source(els)
     check_prd_coverage(els, prd)
     check_capability_scope(els)
+    check_member_keys(els)
     check_undefined_in_boundary(els)
 
     counts = {}

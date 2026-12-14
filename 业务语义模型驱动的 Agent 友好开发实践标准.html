@@ -179,7 +179,7 @@ nav .grp { display: block; font-family: var(--mono); font-size: 11px; letter-spa
 <div class="eyebrow">实践标准 / 草案</div>
 <h1>业务语义模型驱动的<span>Agent 友好开发实践标准</span></h1>
 <p class="sub">让业务知识成为可验证的资产，让研发和运营围绕它形成飞轮：构建新产品，或在成熟产品上构建语义层</p>
-<div class="meta"><span>2026-10-30</span><span>@Ollie</span><span>17 章 · 附录 A–E</span><span>v3.8 · 2026-12-14 修订</span></div>
+<div class="meta"><span>2026-10-30</span><span>@Ollie</span><span>17 章 · 附录 A–E</span><span>v3.9 · 2026-12-14 修订</span></div>
 </header>
 <section id="about"><div class="part-label">第一部分 · 为什么，是什么</div><h2>1　关于本标准</h2><hr class="rule">
 <h3 id="about-problem">1.1　要解决的问题</h3>
@@ -320,6 +320,7 @@ nav .grp { display: block; font-family: var(--mono); font-size: 11px; letter-spa
 <tr><td>发现轨、交付轨</td><td>发现轨负责需求、验收问题和模型，交付轨负责架构决策、生成实现和运行验证；一个切片先过发现轨再进交付轨（10.2）</td></tr>
 <tr><td>闭环</td><td>模型驱动系统运行、运行中产生的知识回到模型、新版本不劣于旧版本，这一圈至少完整走一次；两条路径的回流来源和完成证据不同（4.2）</td></tr>
 <tr><td>飞轮</td><td>研发、运行、信任三个轮围绕模型互相带动：模型越完整，改动越便宜、agent 越自主、验证越可靠，又反过来让模型更完整（4.3）</td></tr>
+<tr><td>变更类别</td><td>模型变更按对已存数据和生成结构的影响分为叙述、新增、收紧、废弃、改义、结构六类，由差异工具比较两个模型版本算出；收紧、废弃、改义、结构类须附迁移声明（7.6）</td></tr>
 <tr><td>知识路径、研发路径</td><td>模型变更发布的两条路径，由影响清单判定。只涉及 agent 运行时读取的知识（规则内容、业务事实口径、方案的判断指引、概念定义、参考性知识与案例）的，走知识路径：重新生成规则库、检索索引等投影，验证后发布，不改代码；涉及业务活动的执行约定、接口、数据结构、工具或扩展点的，走研发路径，由编码 agent 生成与实现（12.5）</td></tr>
 <tr><td>运行层</td><td>按元素 ID 归集到模型上的运行数据：调用量、延迟、错误、资源用量和成本；属技术事实，以实现为准，由监控系统产生，不手写进模型源（13.1）</td></tr>
 <tr><td>业务容忍度</td><td>业务活动的属性：最长可中断时间、可丢失的数据量、预计峰值；属业务决定，只能由人给，接入运行层时必填，是工程方案和压测、容灾验证的判定依据（5.1、13.3）</td></tr>
@@ -565,9 +566,9 @@ nav .grp { display: block; font-family: var(--mono); font-size: 11px; letter-spa
 <tr><td>角色</td><td>名称、类型（人或 agent）</td><td>人或 agent 都可以是角色。可执行、可确认的业务活动和可选定的方案，由业务活动的执行角色、确认角色和方案的选定角色推出，不在角色上重复列出</td></tr>
 <tr><td>业务对象</td><td>名称、标识、记录属性、状态、扩展点（可为空）</td><td>见 5.5。对象的业务事实由业务事实的所属对象推出，不在对象上重复列出</td></tr>
 <tr><td>对象关系</td><td>源、目标、类型、基数</td><td>类型为组合、引用或关联之一，见 5.5</td></tr>
-<tr><td>状态</td><td>所属对象、状态值、合法转换</td><td>每个转换必须由某个业务活动触发；只定义在对象上，以“对象 ID + 状态值”标识，不单设 ID 前缀</td></tr>
-<tr><td>记录属性</td><td>所属对象、名称、类型、取值及含义（含未录入时的含义）、录入角色（只在没有业务活动写入它时填写）</td><td>以“对象 ID + 名称”标识；属性须注明业务含义；由哪个业务活动写入，写在业务活动的后置结果中</td></tr>
-<tr><td>业务事实</td><td>所属对象或对象关系、取值、口径、缺数据时的取值、是否留存</td><td>指标是汇总口径的业务事实，见 5.6</td></tr>
+<tr><td>状态</td><td>所属对象、状态值（编号和名称）、合法转换</td><td>每个转换必须由某个业务活动触发；只定义在对象上，不单设 ID 前缀，以“对象 ID + 状态编号”标识（5.4）</td></tr>
+<tr><td>记录属性</td><td>所属对象、编号、名称、类型、取值（编号和名称）及含义（含未录入时的含义）、录入角色（只在没有业务活动写入它时填写）</td><td>以“对象 ID + 属性编号”标识（5.4）；属性须注明业务含义；由哪个业务活动写入，写在业务活动的后置结果中</td></tr>
+<tr><td>业务事实</td><td>所属对象或对象关系、取值（留存的事实，取值带编号）、口径、缺数据时的取值、是否留存</td><td>指标是汇总口径的业务事实，见 5.6</td></tr>
 <tr><td>规则</td><td>类型（约束或计算）、作用于、条件、结果、约束强度、来源、作用域（可为空）</td><td>见 5.6</td></tr>
 <tr><td>策略</td><td>触发（事件或定时）、条件、要做的业务活动或要进入的决策场景、时限</td><td>跨对象协调，允许最终一致</td></tr>
 <tr><td>事件</td><td>是否来自外部、携带数据</td><td>供策略、追踪和汇总口径使用。由哪些业务活动产生，由业务活动的“产生的事件”推出</td></tr>
@@ -638,9 +639,11 @@ nav .grp { display: block; font-family: var(--mono); font-size: 11px; letter-spa
 <h3>5.4　标识规范</h3>
 <ul>
 <li>ID 格式为 <code>&lt;类型前缀&gt;.&lt;上下文&gt;.&lt;名称&gt;</code>，只使用小写英文字母、数字和下划线，例如 <code>act.aftersales.approve_refund</code>。</li>
-<li>类型前缀：<code>ctx vs cap flow act role obj rel fact rule pol evt term scope scn plan tool</code>。状态和记录属性隶属于对象，以“对象 ID + 名称”标识，不单设前缀。锚点另加 <code>api tbl page msg intg perm feat</code>；技术资产的名称部分应当取天然键，如接口标识、表名、页面编码。</li>
-<li>ID 一经生效不得修改或复用；改名只改 <code>name</code> 字段。</li>
-<li>中文名称写在 <code>name</code> 字段，供人阅读和 agent 理解。</li>
+<li>类型前缀：<code>ctx vs cap flow act role obj rel fact rule pol evt term scope scn plan tool</code>。锚点另加 <code>api tbl page msg intg perm feat</code>；技术资产的名称部分应当取天然键，如接口标识、表名、页面编码。</li>
+<li>对象的成员不单设前缀，但各有稳定编号 <code>key</code>：记录属性、状态、枚举属性的每个取值、留存的业务事实的每个取值。编号的写法同 ID 的名称部分，在所属对象内唯一（取值在所属属性或事实内唯一）。机器使用的完整写法是 <code>&lt;对象 ID&gt;/&lt;属性编号&gt;</code>，取值为 <code>&lt;对象 ID&gt;/&lt;属性编号&gt;=&lt;取值编号&gt;</code>，状态为 <code>&lt;对象 ID&gt;/status=&lt;状态编号&gt;</code>，例如 <code>obj.aftersales.refund/status=approved</code>。不留存的业务事实不落库，取值不设编号。</li>
+<li>ID 和成员编号一经生效不得修改或复用；改名只改 <code>name</code> 字段。成员编号的“生效”指首次按它生成数据结构的模型版本，此前可以调整。退役的成员编号记在所属对象的 <code>retired_keys</code> 中，不得再用。</li>
+<li>含义变了就换编号：计量方式、单位或取值含义发生变化的，是新的成员，旧成员按废弃处理（7.6）。</li>
+<li>中文名称写在 <code>name</code> 字段，供人阅读和 agent 理解。模型中给人和 agent 读的地方，包括文字叙述和受限表达式，用名称引用成员，由校验解析到编号；生成物、锚点和运行记录只用 ID 和编号，不用名称，因此改名不改变任何生成的结构。</li>
 </ul>
 <h3>5.5　业务对象：状态、记录属性、业务事实与组合</h3>
 <p>业务对象通过三类内容记录变化，三者必须分开定义：</p>
@@ -730,6 +733,7 @@ nav .grp { display: block; font-family: var(--mono); font-size: 11px; letter-spa
     roles.yaml          # 角色
     terms.yaml          # 业务术语、作用域
   coverage.yaml         # 需求陈述 → 元素与原文短语（9.6）
+  migrations/           # 收紧、废弃、改义、结构类变更的迁移声明（7.6）
   anchors/              # 锚点（存量路径采集的；新建路径的锚点由生成器写入 generated/）
 generator/              # 生成器，按工程约定（架构决策记录）编写
 docs/                   # 非结构化知识，按 ID 关联
@@ -751,6 +755,10 @@ generated/              # 投影输出（含 L3 工具和新建路径的锚点�
 <tr><td>一处</td><td>不同元素的叙述中相同或高度相似的句子报警告；确认各自写的是本元素所属的内容（5.3）后才可接受</td></tr>
 <tr><td>能力范围</td><td>每个业务能力的说明写明它包括什么，不只是对术语的引用（5.3）</td></tr>
 <tr><td>需求覆盖</td><td>范围内的每条需求陈述都登记了表达它的元素和该元素中的原文短语，或登记为模型缺口、非业务语义；登记的原文短语仍在所指元素中（9.6）</td></tr>
+<tr><td>成员编号</td><td>每个记录属性、状态、枚举取值、留存事实的取值都有编号；写法合法；所属范围内唯一；不复用退役编号（5.4）</td></tr>
+<tr><td>编号不变</td><td>与上一个发布版本相比，已生效的 ID 和成员编号没有被修改或复用</td></tr>
+<tr><td>变更分类</td><td>差异工具按两个版本的差异算出变更类别；类别为收紧、废弃、改义、结构的，有对应的迁移声明（7.6）</td></tr>
+<tr><td>外部引用</td><td>模型之外引用元素的地方（验收问题的依据链、锚点、运行记录）所引的元素和成员都存在，或指向已废弃而未删除的元素和成员；运行记录和锚点用 ID 和成员编号，给人读的依据链可以用名称，由校验解析到编号</td></tr>
 <tr><td>锚点覆盖</td><td>每个业务活动和业务对象至少有一个锚点；目标能力包含系统落点、读实例或写实例时，从阶段 4 起强制</td></tr>
 </tbody></table></div>
 </section><section id="agent"><h2>6　Agent 友好架构规范</h2><hr class="rule">
@@ -995,6 +1003,7 @@ generated/              # 投影输出（含 L3 工具和新建路径的锚点�
 <li>同一模型版本生成的全部投影必须作为一个整体发布，不得部分更新。</li>
 <li>运行时必须锁定所用的模型版本，每条运行记录必须包含模型版本号。</li>
 <li>回滚以模型版本为单位进行。</li>
+<li>整体发布保证同一版本的投影之间没有不一致；跨版本留下来的只有三样：已存的业务数据，模型之外对元素的引用（运行记录、反馈、验收问题的依据链、锚点），以及手写的扩展点代码。模型变更时怎样处理这三样，见 7.6。</li>
 </ul>
 </section><section id="code"><h2>7　从模型到代码</h2><hr class="rule">
 <p>本章用于新建路径，规定从模型到代码的方向；存量路径中从代码到模型的方向见第 8 章。同一个场景可以同时用到两个方向，例如在存量系统上新增独立模块。</p>
@@ -1045,6 +1054,7 @@ generated/              # 投影输出（含 L3 工具和新建路径的锚点�
 <tr><td>无旁路写入</td><td>代码中不存在模型之外的业务状态写入路径</td></tr>
 <tr><td>生成测试通过</td><td>约束规则、状态转换、权限测试，以及 10.7 各层的确定性测试全部通过</td></tr>
 <tr><td>规则同源</td><td>控制层规则库与领域代码中的检查来自同一模型版本</td></tr>
+<tr><td>迁移往返</td><td>有迁移声明的，用样例数据按迁移映射迁移，再按新模型读出，与预期一致；迁移可重复执行（7.6）</td></tr>
 </tbody></table></div>
 <h3>7.4　编码 agent 使用规范</h3>
 <ul>
@@ -1055,13 +1065,33 @@ generated/              # 投影输出（含 L3 工具和新建路径的锚点�
 </ul>
 <h3>7.5　从模型变更到代码上线</h3>
 <ol>
-<li>提交模型变更提案。</li>
+<li>提交模型变更提案，写明变更类别；收紧、废弃、改义、结构类附迁移声明（7.6）。</li>
 <li>模型校验通过，按第 14 章完成评审并合入。</li>
-<li>重新生成全部投影。</li>
+<li>重新生成全部投影；有迁移声明的，同时生成数据迁移脚本。</li>
 <li>影响清单涉及业务活动的执行约定、接口、数据结构、工具或扩展点时，补充或调整受影响的扩展点代码；只涉及知识时没有这一步，即知识路径（12.5）。</li>
 <li>持续集成全部检查通过。</li>
 <li>整体发布新的模型版本。</li>
 </ol>
+<h3>7.6　模型演进</h3>
+<p>同一版本的投影整体发布（6.8），跨版本要处理的只有已存的业务数据、模型之外对元素的引用和手写的扩展点代码。后两样分别靠 ID 和成员编号不变（5.4）、扩展点签名变化时生成器列出受影响的手写文件（7.2）；已存数据按变更类别处理。</p>
+<p>每次模型变更归入下表的一类或几类。类别由差异工具比较两个模型版本算出，不靠申报；提案中的声明只能比算出的更严。</p>
+<div class="table-wrap" role="region" aria-label="模型变更类别" tabindex="0"><table class="panel-table"><thead><tr>
+<th scope="col">类别</th>
+<th scope="col">例子</th>
+<th scope="col">生成物</th>
+<th scope="col">已存数据</th>
+<th scope="col">要求</th>
+</tr></thead><tbody>
+<tr><td>叙述</td><td>改名称、说明、含义、判断指引</td><td>只变显示文字和工具描述</td><td>不变</td><td>可走知识路径（12.5）</td></tr>
+<tr><td>新增</td><td>新对象、新的可选属性、新取值、新状态、新业务活动、新的引用或关联关系</td><td>新增表、列、接口、页面字段</td><td>不变；新列允许为空</td><td>兼容，不需迁移</td></tr>
+<tr><td>收紧</td><td>属性改为必填，新增约束规则或前置条件，缩小取值范围</td><td>校验变严</td><td>存量数据可能违反</td><td>迁移声明写明违反的存量实例怎样查出、怎样处理：补值、修正数据，或只约束新的写入</td></tr>
+<tr><td>废弃</td><td>属性、取值、状态、元素不再使用</td><td>禁止写入，保留读取，页面不再显示</td><td>保留</td><td>状态改为 deprecated；引用和数据都清理后才删除，编号退役（5.4）</td></tr>
+<tr><td>改义</td><td>拆分、合并属性，单位或取值含义变化</td><td>新成员的结构；旧成员废弃</td><td>要迁移</td><td>迁移声明写明映射：旧值怎样转成新值，能写成受限表达式的写成表达式（5.6）；用样例数据做往返测试（7.3）</td></tr>
+<tr><td>结构</td><td>关系类型或基数变化（如引用改组合、一对一改一对多），删除状态转换</td><td>一致性边界或状态机变化</td><td>可能要迁移，可能有实例停在原状态</td><td>同“改义”，另写明受影响实例的查询和处理；在架构决策记录中记录</td></tr>
+</tbody></table></div>
+<p>修改或复用已生效的 ID、成员编号不属于任何一类，不允许（5.4）。</p>
+<p>例：把“长度上限”加“计量单位”两个属性改成“词数上限”“字符数上限”两个属性，属于改义。新增两个成员，废弃旧的两个；迁移映射写明：计量单位为词数的，原上限转为词数上限；为字符数的，转为字符数上限。</p>
+<p>迁移声明放在模型源的 <code>migrations/</code> 下，按模型版本组织（5.8）；迁移脚本由生成器按声明产出，与其他投影一起发布。成员编号生效之前（首次生成数据结构之前）的变更没有存量数据，不需要迁移声明。</p>
 </section>
 <section id="reverse"><h2>8　从代码到模型：语义采集</h2><hr class="rule">
 <p>本章用于存量路径（第 11 章），规定怎样从成熟产品的代码和制品中把语义采集进模型。新建路径中，模型从事实源正向建立，不需要本章。</p>
@@ -2188,6 +2218,7 @@ generated/              # 投影输出（含 L3 工具和新建路径的锚点�
 <ul>
 <li>模型变更必须通过评审合入，不得直接提交到主分支。</li>
 <li>评审时应当附带生成器输出的影响清单：受影响的业务活动、规则、投影和手写文件；影响清单同时决定改动走知识路径还是研发路径（12.5）。</li>
+<li>提案写明变更类别（7.6），由差异工具核对；收紧、废弃、改义、结构类附迁移声明。</li>
 <li>业务方可以用自然语言提出变更，由知识编译或起草 agent 转写为变更提案，业务方确认前后对比后合入。</li>
 </ul>
 <div class="table-wrap" role="region" aria-label="变更内容相关表格" tabindex="0"><table class="panel-table"><thead><tr>
@@ -2208,6 +2239,7 @@ generated/              # 投影输出（含 L3 工具和新建路径的锚点�
 </tr>
 <tr><td>受限表达式（条件和口径的形式化）</td><td>业务方确认正反例题的答案（5.6）</td></tr>
 <tr><td>工程约定</td><td>工程实现；涉及人机边界的，另须业务方</td></tr>
+<tr><td>迁移声明（收紧、改义、结构类的存量数据处理）</td><td>工程实现与业务方</td></tr>
 <tr>
 <td>锚点（存量路径；新建路径的锚点由生成器产出，随工程约定批准）</td>
 <td>数据承载或工程实现</td>
@@ -2578,10 +2610,11 @@ activity:   { capability, inputs: [], outputs: [&lt;obj&gt;], pre: { text, expr 
               tolerance: { max_downtime, max_data_loss, expected_peak } }
 role:       { name, kind: human|agent }                       # 可执行、可确认的活动由 activity.role、confirmed_by 反推
 object:     { name, identity: [], extension_points: [],
-              attributes: [{ name, type, values: [], meaning, when_empty, recorded_by: &lt;role&gt; }],   # recorded_by 只在没有业务活动写入时填写
-              states: { values: [], transitions: [{ from, to, by: &lt;act&gt;, when }] } }
+              attributes: [{ key, name, type, values: [{ key, name }], meaning, when_empty, recorded_by: &lt;role&gt; }],   # recorded_by 只在没有业务活动写入时填写
+              states: { key: status, values: [{ key, name }], transitions: [{ from, to, by: &lt;act&gt;, when }] },
+              retired_keys: [] }                              # key 为稳定编号，生效后不改、不复用（5.4）
 relation:   { from, to, kind: composition|reference|association, cardinality }
-fact:       { of: &lt;obj|rel&gt;, values: [], rule: { text, expr }, when_missing, retained: true|false }
+fact:       { of: &lt;obj|rel&gt;, values: [], rule: { text, expr }, when_missing, retained: true|false }   # 留存的事实，values 写成 [{ key, name }]
 rule:       { kind: constraint|calculation, strength: normative|reference, applies_to: &lt;act|obj&gt;,
               condition: { text, expr }, result, scope }      # 约束的 result 取 allow|deny|escalate|flag
 # 条件、前置条件、口径都写成 { text, expr }：text 为文字，expr 为受限表达式，由正反例题对齐（5.6）
@@ -2594,6 +2627,8 @@ scene:      { recognize, plans: [&lt;plan&gt;] }
 plan:       { scene, applies_when, tradeoff, chosen_by: &lt;role&gt;, guidance, then: &lt;act&gt; }
 # L3 工具（由业务活动生成，是投影）
 tool:       { activity, inputs: [], preconditions, receipt, bindings: [{ system, version, target }] }
+# 迁移声明（7.6），放在 migrations/&lt;模型版本&gt;.yaml
+migration:  { kind: 收紧|废弃|改义|结构, deprecate: [], add: [], mapping: { &lt;新编号&gt;: &lt;受限表达式&gt; }, affected: &lt;受限表达式&gt;, handling }
 
 # 锚点；新建路径只记生成位置，以下为存量扩展包（候选），anchors 为到业务元素的锚定关系，evidence 见 8.5
 api:        { name, contract, permissions: [&lt;perm&gt;], reads: [&lt;obj&gt;], writes: [&lt;obj&gt;], issues: [{ problem, cause: &lt;rule&gt;|text, resolution }], anchors: [], evidence: [] }
@@ -2928,6 +2963,11 @@ feat:       { name, scope, parent: &lt;feat&gt;, members: [&lt;元素或技术�
 <th scope="col">日期</th>
 <th scope="col">内容</th>
 </tr></thead><tbody>
+<tr>
+<td>v3.9</td>
+<td>2026-12-14</td>
+<td>5.4 对象的成员（记录属性、状态、枚举取值、留存事实的取值）各有稳定编号，生效后不改、不复用，改名只改名称，含义变化换编号；生成物、锚点、运行记录只用 ID 和编号。新增 7.6 模型演进：整体发布后跨版本留下的只有已存数据、模型外的引用和手写扩展点；变更分叙述、新增、收紧、废弃、改义、结构六类，由差异工具算出，收紧以上附迁移声明并做往返测试。5.1、5.8（成员编号、编号不变、变更分类、外部引用校验，migrations/ 目录）、6.8、7.3（迁移往返）、7.5、14.3、术语表和附录 A 相应修改。依据：成员以名称标识时，每次措辞调整都会变成数据结构变更；进入交付轨前需要规定模型演进时应用架构和信息架构怎样跟着演进（C39、C40）。</td>
+</tr>
 <tr>
 <td>v3.8</td>
 <td>2026-12-14</td>

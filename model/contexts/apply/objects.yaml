@@ -12,7 +12,8 @@ objects:
   description: 某所院校的具体硕士招生项目（GLOSSARY“申请项目”）。
   identity: [学校, 项目名称]
   attributes:
-    - name: 分支选项
+    - key: streams
+      name: 分支选项
       type: 列表
       meaning: 没有分支的项目为空
       when_empty: 项目没有分支
@@ -25,45 +26,54 @@ objects:
   description: 某项目某申请季（有分支的按分支）的官方要求，结构化记录在项目知识库中。申请季是标识的一部分，不是作用域（Q-096 G3）。
   identity: [项目, 申请季, 分支]
   attributes:
-    - name: 申请截止日期
+    - key: deadline
+      name: 申请截止日期
       type: 日期
       when_empty: 暂无记录
       refs: [US-0501-AC1, US-0503]
-    - name: 最低申请条件
+    - key: min_requirements
+      name: 最低申请条件
       type: 文本
       meaning: 学校官网明确写出的申请条件（如均分、语言成绩）；往届录取案例和背景竞争力不算
       when_empty: 暂无记录，达标判断为未知
       refs: [BR-06, US-0505-AC1, B6, Q-060]
-    - name: 语言要求
+    - key: language_requirement
+      name: 语言要求
       type: 文本
       meaning: 该项目对语言成绩的要求；雅思不是所有项目的统一门槛，以各项目要求为准
       when_empty: 暂无记录
       refs: [US-1001-AC2]
-    - name: 课程
+    - key: curriculum
+      name: 课程
       type: 文本
       meaning: 官网的课程介绍，写 PS 时使用
       refs: [US-0701-AC1]
-    - name: 材料要求
+    - key: required_materials
+      name: 材料要求
       type: 列表
       meaning: 该项目要求递交的材料，如 PS、CV、推荐信、成绩单、语言成绩；材料清单按它列出
       refs: [US-1101-AC6]
-    - name: PS 词数上限
+    - key: ps_word_limit
+      name: PS 词数上限
       type: 数值
       meaning: 正文不超过的词数。有手动修正的，以修正值为准，官网值留在冲突记录中
       when_empty: 没有词数上限，或见“PS 长度要求确定程度”
       refs: [US-0706-AC2, US-0706-AC4, Q-107, Q-111]
-    - name: PS 字符数上限
+    - key: ps_char_limit
+      name: PS 字符数上限
       type: 数值
       meaning: 正文不超过的字符数；官网上常常看不到，由顾问依据网申系统手动补充。字符数以网申系统的计数为准
       when_empty: 没有字符数上限（有的学校没有）
       refs: [US-0404-AC2, US-0706-AC4, B11, Q-111]
-    - name: PS 长度要求确定程度
+    - key: ps_limit_certainty
+      name: PS 长度要求确定程度
       type: 枚举
-      values: [已查明, 没找到限制, 官方明确没有限制, 暂无记录]
+      values: [{key: found, name: 已查明}, {key: not_found, name: 没找到限制}, {key: officially_unlimited, name: 官方明确没有限制}, {key: not_queried, name: 暂无记录}]
       meaning: 已查明：词数上限或字符数上限至少记录了一项；没找到限制：查了知识库和官网都没找到，不等于没有限制；官方明确没有限制：官网写明不限；暂无记录：还没查过
       when_empty: 暂无记录
       refs: [BR-03, BR-04, US-0402-AC1, B6, Q-054]
-    - name: 来源
+    - key: source_page
+      name: 来源
       type: 文本
       meaning: 学校官网的页面；要求只能来自学校官网
       refs: [BR-01, US-0401-AC1]
@@ -75,10 +85,12 @@ objects:
   description: 项目要求.最低申请条件 按成绩项逐项记录的结构化形式，供系统计算达标判断；最低申请条件仍保留官网原文。
   identity: [项目要求, 成绩项]
   attributes:
-    - name: 成绩项
+    - key: score_item
+      name: 成绩项
       type: 文本
       meaning: 如均分、雅思总分；与背景事实的成绩项对应
-    - name: 最低值
+    - key: min_value
+      name: 最低值
       type: 数值
   refs: [BR-06, US-0505-AC1, Q-060, Q-107]
 
@@ -88,19 +100,24 @@ objects:
   description: 顾问依据网申系统对项目要求所做的修正或补充，如补充官网上没有的 PS 字符数上限。
   identity: [项目要求, 修正的要求项]
   attributes:
-    - name: 修正的要求项
+    - key: corrected_item
+      name: 修正的要求项
       type: 文本
       meaning: 被修正或补充的是哪一项要求，如 PS 词数上限、PS 字符数上限
-    - name: 修正值
+    - key: corrected_value
+      name: 修正值
       type: 文本
       meaning: 修正或补充后的值；检查和写稿以它为准
-    - name: 来源
+    - key: source
+      name: 来源
       type: 枚举
-      values: [网申系统]
+      values: [{key: online_application, name: 网申系统}]
       meaning: 修正依据的来源
-    - name: 修正人
+    - key: corrected_by
+      name: 修正人
       type: 角色
-    - name: 修正时间
+    - key: corrected_at
+      name: 修正时间
       type: 日期
   refs: [BR-31, US-0404-AC2, US-0404-AC3, B11, Q-092]
 
@@ -110,14 +127,18 @@ objects:
   description: 月度同步时同一项要求的官网值与手动修正值不同而记下的冲突，如官网 500 词、网申 600 词；手动补充官网上没有的要求项不是冲突。人工确认后仍保留。
   identity: [项目要求, 要求项, 发现时间]
   attributes:
-    - name: 官网值
+    - key: official_value
+      name: 官网值
       type: 文本
-    - name: 手动修正值
+    - key: manual_value
+      name: 手动修正值
       type: 文本
-    - name: 来源与时间
+    - key: sources_and_times
+      name: 来源与时间
       type: 文本
       meaning: 两个值各自的来源和时间
-    - name: 人工确认
+    - key: human_confirmation
+      name: 人工确认
       type: 文本
       meaning: 顾问确认的结果和时间
       when_empty: 未确认
@@ -128,13 +149,17 @@ objects:
   status: active
   identity: [项目要求, 要求项, 同步时间]
   attributes:
-    - name: 要求项
+    - key: item
+      name: 要求项
       type: 文本
-    - name: 旧值
+    - key: old_value
+      name: 旧值
       type: 文本
-    - name: 新值
+    - key: new_value
+      name: 新值
       type: 文本
-    - name: 同步时间
+    - key: synced_at
+      name: 同步时间
       type: 日期
   refs: [BR-05, US-0403-AC2, B8, Q-076]
 
@@ -143,7 +168,8 @@ objects:
   status: active
   identity: [版本]
   attributes:
-    - name: 内容
+    - key: content
+      name: 内容
       type: 文本
       recorded_by: role.apply.consultant
   refs: [US-0701-AC1, B11, Q-092, GLOSSARY]
@@ -156,9 +182,10 @@ objects:
   description: 申请人，服务对象；不操作系统（GLOSSARY“申请人”）。
   identity: [学生]
   attributes:
-    - name: 学业状态
+    - key: study_status
+      name: 学业状态
       type: 枚举
-      values: [本科在读, 已毕业]
+      values: [{key: undergraduate, name: 本科在读}, {key: graduated, name: 已毕业}]
       meaning: 决定客户材料收集清单
       recorded_by: role.apply.consultant
       refs: [US-0601-AC2]
@@ -169,29 +196,35 @@ objects:
   status: active
   identity: [学生, 编号]
   attributes:
-    - name: 类别
+    - key: category
+      name: 类别
       type: 枚举
-      values: [经历, 成绩, 语言成绩, 其他]
+      values: [{key: experience, name: 经历}, {key: grade, name: 成绩}, {key: language_score, name: 语言成绩}, {key: other, name: 其他}]
       meaning: 语言成绩单列，是因为已递交项目只对语言成绩更新提醒补充（BR-32）
-    - name: 内容
+    - key: content
+      name: 内容
       type: 文本
       meaning: 事实本身，如实习的任务过程、工具、成果、起止时间，或成绩的数值
       refs: [US-0603-AC1]
-    - name: 成绩项
+    - key: score_item
+      name: 成绩项
       type: 文本
       meaning: 类别为成绩或语言成绩时填写，如均分、雅思总分；与最低申请条件项的成绩项对应
       when_empty: 不是成绩类事实
       refs: [BR-06, US-0505, Q-107]
-    - name: 分值
+    - key: score
+      name: 分值
       type: 数值
       meaning: 类别为成绩或语言成绩时填写；更正后记最新的值，旧值见更正记录
       when_empty: 不是成绩类事实
       refs: [BR-06, US-0505, Q-107]
-    - name: 来源
+    - key: source
+      name: 来源
       type: 枚举
-      values: [学生上传的文件, 学生口述]
+      values: [{key: student_file, name: 学生上传的文件}, {key: student_verbal, name: 学生口述}]
       refs: [BR-11, US-0603-AC2]
-    - name: 更正记录
+    - key: corrections
+      name: 更正记录
       type: 列表
       meaning: 补充或更正的时间、旧内容、新内容
       when_empty: 没有更正过
@@ -204,14 +237,16 @@ objects:
   description: 客户提供的材料，如成绩单、在读证明、雅思成绩单；客户已有的 CV、PS 作为参考稿，与顾问要制作的文书分开追踪。收集清单不是各校统一要求，不要求材料收齐才开始服务。
   identity: [学生, 材料名称, 版本]
   attributes:
-    - name: 材料名称
+    - key: material_name
+      name: 材料名称
       type: 文本
       meaning: 按客户材料收集清单。现行十项：在读证明、成绩单、获奖证书、身份证、雅思成绩单、四六级成绩单、GPA 转换说明、学信网学籍在线验证报告、CV、PS；已毕业另需毕业证
       recorded_by: role.apply.consultant
       refs: [US-0601-AC1, US-0601-AC2]
-    - name: 用途
+    - key: usage
+      name: 用途
       type: 枚举
-      values: [申请材料, 参考稿]
+      values: [{key: application_material, name: 申请材料}, {key: reference_draft, name: 参考稿}]
       recorded_by: role.apply.consultant
       refs: [US-0601-AC3]
   refs: [US-0601, US-0605]
@@ -224,13 +259,15 @@ objects:
   description: 项目建议表中给某学生的一个项目（15 个字段），供客户选择是否申请。
   identity: [学生, 项目, 申请季]
   attributes:
-    - name: 匹配度
+    - key: fit
+      name: 匹配度
       type: 文本
       meaning: 申请机会判断与方向适合理由，定性判断加依据，不打分；个人匹配判断不当作学校官方信息
       refs: [US-0501-AC2, US-0501-AC3]
-    - name: 客户选择
+    - key: client_choice
+      name: 客户选择
       type: 枚举
-      values: [申请, 不申请]
+      values: [{key: apply, name: 申请}, {key: not_apply, name: 不申请}]
       meaning: 客户对该项目是否申请的选择意向；只用于安排准备，不等于递交授权
       when_empty: 客户还没选择
       refs: [US-0504-AC1, US-0504-AC2, BR-09]
@@ -242,45 +279,53 @@ objects:
   description: 某学生对某项目某申请季的一次申请，首个场景的核心对象。
   identity: [学生, 项目, 申请季]
   attributes:
-    - name: 所选分支
+    - key: selected_stream
+      name: 所选分支
       type: 文本
       meaning: 项目有分支时，客户确认申请时一并确认的唯一分支
       when_empty: 项目没有分支
       refs: [BR-33, US-0504-AC3, Q-095]
-    - name: 继续申请决定
+    - key: continue_decision
+      name: 继续申请决定
       type: 枚举
-      values: [继续申请, 不再申请]
+      values: [{key: continue, name: 继续申请}, {key: withdraw, name: 不再申请}]
       meaning: 未达标后客户的决定；不改变达标判断、官网条件和学生事实
       when_empty: 还没决定
       refs: [BR-07, US-0506-AC1, US-0506-AC3]
-    - name: 未达标原因
+    - key: ineligible_reason
+      name: 未达标原因
       type: 文本
       meaning: 记录继续申请决定时一并记录
       refs: [US-0506-AC1]
-    - name: 其他材料已定稿
+    - key: other_materials_final
+      name: 其他材料已定稿
       type: 枚举
-      values: [是, 否]
+      values: [{key: "yes", name: 是}, {key: "no", name: 否}]
       meaning: PS 以外的材料是否都已定稿，由顾问在发出材料清单前确认；其他材料的定稿方式不在本次范围
       when_empty: 否
       recorded_by: role.apply.consultant
       refs: [US-1101-AC7, Q-095, Q-107]
-    - name: 放弃前状态
+    - key: status_before_abandon
+      name: 放弃前状态
       type: 枚举
-      values: [准备中, 待递交]
+      values: [{key: preparing, name: 准备中}, {key: ready_to_submit, name: 待递交}]
       meaning: 恢复时回到这个状态，原有确认继续有效
       when_empty: 没有放弃过
       refs: [BR-20, US-1103-AC5]
-    - name: 申请结果
+    - key: result
+      name: 申请结果
       type: 枚举
-      values: [录取, 被拒]
+      values: [{key: admitted, name: 录取}, {key: rejected, name: 被拒}]
       when_empty: 等待结果
       refs: [BR-37, US-1104-AC1, US-1104-AC2, Q-095]
-    - name: 申请进展
+    - key: progress
+      name: 申请进展
       type: 列表
       meaning: 候补、面试邀请等过程记录，不算申请结果
       refs: [US-1104-AC3]
   states:
-    values: [准备中, 待递交, 已递交, 已放弃]
+    key: status
+    values: [{key: preparing, name: 准备中}, {key: ready_to_submit, name: 待递交}, {key: submitted, name: 已递交}, {key: abandoned, name: 已放弃}]
     initial: 准备中
     transitions:
       - { from: null, to: 准备中, by: act.apply.record_intention, refs: [US-1103-AC1] }
@@ -306,15 +351,18 @@ objects:
   description: 材料清单中的一项，对应一份材料的最终版本（PS 具体到定稿版本）或所选分支。
   identity: [材料清单, 材料]
   attributes:
-    - name: 材料
+    - key: material
+      name: 材料
       type: 文本
       meaning: 如 PS、CV、推荐信、成绩单、语言成绩、所选分支
       refs: [US-1101-AC6]
-    - name: 最终版本
+    - key: final_version
+      name: 最终版本
       type: 引用
       meaning: 这一项对应的最终版本
       refs: [US-1101-AC7]
-    - name: 确认日期
+    - key: confirmed_on
+      name: 确认日期
       type: 日期
       meaning: 客户确认这一项的日期，由顾问录入；这一项的材料换了版本，确认失效、清空
       when_empty: 未确认
@@ -329,12 +377,14 @@ objects:
   description: 一篇 PS。项目最终稿属于一个申请；方向通用初稿不是必经步骤。
   identity: [所属申请或学生与方向]
   attributes:
-    - name: 稿件类型
+    - key: doc_type
+      name: 稿件类型
       type: 枚举
-      values: [项目最终稿, 方向通用初稿]
+      values: [{key: program_final, name: 项目最终稿}, {key: direction_generic, name: 方向通用初稿}]
       recorded_by: role.apply.consultant
       refs: [US-0702-AC1, US-0702-AC3]
-    - name: 方向
+    - key: direction
+      name: 方向
       type: 文本
       meaning: 方向通用初稿所属的申请方向（“方向”暂不建对象，Q-096 G4）
       recorded_by: role.apply.consultant
@@ -346,38 +396,46 @@ objects:
   description: PS 稿件的一个版本。修改即形成新版本；新版本要重新检查、重新经学生确认，不沿用旧版本的确认。
   identity: [PS 稿件, 版本号]
   attributes:
-    - name: 语言
+    - key: language
+      name: 语言
       type: 枚举
-      values: [中文, 英文]
+      values: [{key: zh, name: 中文}, {key: en, name: 英文}]
       meaning: 中文稿是可选的核对稿；递交的是英文稿
       refs: [US-0703-AC1, US-0704]
-    - name: 来源
+    - key: origin
+      name: 来源
       type: 枚举
-      values: [AI 起草, 依据反馈修改, 学生自改]
+      values: [{key: ai_draft, name: AI 起草}, {key: feedback_revision, name: 依据反馈修改}, {key: student_edit, name: 学生自改}]
       meaning: 学生自改稿由顾问上传并注明
       refs: [US-0705-AC3, US-0705-AC5]
-    - name: 词数
+    - key: word_count
+      name: 词数
       type: 数值
       refs: [US-0706-AC4, Q-107]
-    - name: 字符数
+    - key: char_count
+      name: 字符数
       type: 数值
       meaning: 词数和字符数都记录，检查时分别与词数上限、字符数上限比较
       refs: [US-0706-AC4, Q-107]
-    - name: 检查记录
+    - key: check_notes
+      name: 检查记录
       type: 文本
       meaning: 规则检查结果（不合格的原因，如超长）和内容提示（如用了背景事实中没有的经历、与项目不匹配）；内容提示只提示，不拦住
       refs: [US-0706-AC1, US-0706-AC3, BR-36]
-    - name: 学生核对确认
+    - key: student_reviewed_on
+      name: 学生核对确认
       type: 日期
       meaning: 学生核对这一版（中文或英文）并确认内容属实，由顾问录入，不需要附截图；确认对应这一个版本
       when_empty: 学生还没核对确认
       refs: [BR-14, US-0703-AC2, US-0703-AC3]
-    - name: 交付说明
+    - key: delivery_notes
+      name: 交付说明
       type: 文本
       meaning: 交顾问确认时附上的采用的关键要求及出处、使用的背景依据、检查结果、需要顾问决定的问题
       refs: [US-0707-AC1]
   states:
-    values: [待检查, 检查合格, 检查不合格, 学生已最终确认]
+    key: status
+    values: [{key: pending_check, name: 待检查}, {key: check_passed, name: 检查合格}, {key: check_failed, name: 检查不合格}, {key: student_final_confirmed, name: 学生已最终确认}]
     initial: 待检查
     transitions:
       - { from: null, to: 待检查, by: act.apply.draft_ps, refs: [BR-16] }
@@ -395,9 +453,10 @@ objects:
   description: CV、推荐信草稿、入学面试问答稿。本模型只建到“引用了哪些背景事实”，供影响分析使用；其制作流程不在本次范围（Q-098）。
   identity: [学生, 文书类型, 适用申请]
   attributes:
-    - name: 文书类型
+    - key: doc_type
+      name: 文书类型
       type: 枚举
-      values: [CV, 推荐信草稿, 面试问答稿]
+      values: [{key: cv, name: CV}, {key: recommendation_draft, name: 推荐信草稿}, {key: interview_script, name: 面试问答稿}]
       recorded_by: role.apply.consultant
   refs: [US-1701-AC1, US-0604-AC1]
 
@@ -416,11 +475,13 @@ objects:
   description: 需要评估影响的一次变化：背景补充或更正、成绩变化、项目要求变化。由事件产生。
   identity: [来源事件, 时间]
   attributes:
-    - name: 变化类型
+    - key: change_type
+      name: 变化类型
       type: 枚举
-      values: [背景补充或更正, 成绩变化, 语言成绩更新, 项目要求变化]
+      values: [{key: background_update, name: 背景补充或更正}, {key: grade_change, name: 成绩变化}, {key: language_score_update, name: 语言成绩更新}, {key: requirement_change, name: 项目要求变化}]
       refs: [US-1701]
-    - name: 内容
+    - key: content
+      name: 内容
       type: 文本
       meaning: 变了什么，引用背景事实或差异记录
   refs: [US-1701, US-0606]
@@ -431,13 +492,15 @@ objects:
   description: 发给顾问的提醒：哪个变化、哪些申请和内容需要重新评估。只发给顾问，不对客户或学校发送。
   identity: [变化, 申请]
   attributes:
-    - name: 受影响的内容
+    - key: affected_items
+      name: 受影响的内容
       type: 列表
       meaning: 需要重新评估的稿件、判断、建议等；“受影响”表示重新评估，不等于重写
       refs: [US-1701-AC5]
-    - name: 是否补提醒
+    - key: is_catch_up
+      name: 是否补提醒
       type: 枚举
-      values: [是, 否]
+      values: [{key: "yes", name: 是}, {key: "no", name: 否}]
       meaning: 申请恢复时补提醒放弃期间发生的变化
       refs: [BR-22, US-0709-AC4]
   refs: [BR-22, BR-27, US-1702]
@@ -472,7 +535,7 @@ facts:
   name: 达标判断
   status: active
   of: obj.apply.application
-  values: [已达标, 未达标, 未知]
+  values: [{key: eligible, name: 已达标}, {key: ineligible, name: 未达标}, {key: unknown, name: 未知}]
   rule: 学生的成绩类背景事实对照该申请（申请季、分支）适用的项目要求.最低申请条件；只用官网条件
   expr: {"cases": [{"when": {"exists": "项目要求.最低申请条件项", "where": {"exists": "学生.背景事实", "where": {"all": [["背景事实.成绩项", "=", {"ref": "最低申请条件项.成绩项"}], ["背景事实.分值", "<", {"ref": "最低申请条件项.最低值"}]]}}}, "value": "未达标"}, {"when": {"all": [{"exists": "项目要求.最低申请条件项"}, {"every": "项目要求.最低申请条件项", "then": {"exists": "学生.背景事实", "where": {"all": [["背景事实.成绩项", "=", {"ref": "最低申请条件项.成绩项"}], ["背景事实.分值", ">=", {"ref": "最低申请条件项.最低值"}]]}}}]}, "value": "已达标"}], "else": "未知"}
   when_missing: 未知
@@ -519,7 +582,7 @@ facts:
   name: 是否超长
   status: active
   of: obj.apply.ps_version
-  values: [是, 否, 不判定]
+  values: [{key: "yes", name: 是}, {key: "no", name: 否}, {key: undetermined, name: 不判定}]
   rule: PS 版本.词数 超过 项目要求.PS 词数上限，或 PS 版本.字符数 超过 项目要求.PS 字符数上限，任一超出即为是；两项都有记录时都要满足，只有一项的按这一项（有手动修正的按修正值）；官方明确没有限制时为否
   expr: {"cases": [{"when": ["项目要求.PS 长度要求确定程度", "=", "官方明确没有限制"], "value": "否"}, {"when": ["项目要求.PS 长度要求可用", "=", "不可用"], "value": "不判定"}, {"when": {"any": [["PS 版本.词数", ">", {"ref": "项目要求.PS 词数上限"}], ["PS 版本.字符数", ">", {"ref": "项目要求.PS 字符数上限"}]]}, "value": "是"}], "else": "否"}
   when_missing: 不判定（要求不可用，列为待核对）
