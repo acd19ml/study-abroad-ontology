@@ -279,6 +279,79 @@ def check_single_source(els):
         warnings.append(f"疑似重复的叙述（{len(dup)}，确认各自归属后可接受）：" + "；".join(dup))
 
 
+COVERAGE = ROOT / "model" / "prd-coverage.yaml"
+
+
+def iter_refs(x):
+    """元素及其内嵌部分（属性、状态转换、方案）中的全部出处。"""
+    if isinstance(x, dict):
+        for k, v in x.items():
+            if k == "refs":
+                yield from v or []
+            else:
+                yield from iter_refs(v)
+    elif isinstance(x, list):
+        for v in x:
+            yield from iter_refs(v)
+
+
+def check_prd_coverage(els, prd):
+    """PRD 陈述 → 模型位置（白皮书 9.6，Q-110）。只对照 PRD，不对照金标题目：
+    范围内的每条 AC、BR 都在 prd-coverage.yaml 中登记；登记的原文短语仍在所指元素中（删改模型不会悄悄丢掉一条陈述）。
+    范围：模型元素引用到的用户故事下的全部 AC，以及全部 BR。"""
+    if not COVERAGE.exists():
+        warnings.append("PRD 覆盖表不存在，未检查")
+        return
+    cov = yaml.safe_load(COVERAGE.read_text(encoding="utf-8")) or {}
+    stmts, cur = set(), None
+    for line in prd.split("\n"):
+        m = re.match(r"\*\*(US-\d{4})", line)
+        if m:
+            cur = m.group(1)
+        m = re.match(r"- (AC\d+)", line)
+        if m and cur:
+            stmts.add(f"{cur}-{m.group(1)}")
+    brs = set(re.findall(r"^\| (BR-\d+) \|", prd, re.M))
+    refs = {str(r) for e in els.values() for r in iter_refs(e)}
+    stories = {r[:7] for r in refs if r.startswith("US-")}
+    scope = {s for s in stmts if s[:7] in stories} | brs
+    for s in sorted(scope - set(cov)):
+        err("PRD 覆盖", f"{s} 在范围内，但没有登记在 prd-coverage.yaml")
+    for s in sorted(set(cov) - stmts - brs):
+        err("PRD 覆盖", f"prd-coverage.yaml 登记的 {s} 在 PRD 中不存在")
+    gloss = {m.group(1): m.group(0) for m in re.finditer(r"^\*\*(.+?)\*\*:\n(?:.+\n?)+", GLOSSARY.read_text(encoding="utf-8"), re.M)}
+    norm = lambda t: re.sub(r'[\s"]', "", t)
+
+    def text(at):
+        if at.startswith("GLOSSARY:"):
+            return gloss.get(at[9:])
+        oid, _, attr = at.partition("/")
+        e = els.get(oid)
+        if e is None:
+            return None
+        if attr:
+            e = next((a for a in e.get("attributes") or [] if isinstance(a, dict) and a.get("name") == attr), None)
+            if e is None:
+                return None
+        return json.dumps({k: v for k, v in e.items() if not k.startswith("_")}, ensure_ascii=False)
+
+    gaps = []
+    for s, items in cov.items():
+        for it in items or []:
+            if "at" in it:
+                t = text(it["at"])
+                if t is None:
+                    err("PRD 覆盖", f"{s} 指向的 {it['at']} 不存在")
+                elif norm(str(it["p"])) not in norm(t):
+                    err("PRD 覆盖", f"{s} 的短语“{it['p']}”已不在 {it['at']} 中：陈述被删改了，确认它仍有归属后再改覆盖表")
+            elif "gap" in it:
+                gaps.append(s)
+            elif "nonmodel" not in it:
+                err("PRD 覆盖", f"{s} 的条目缺少 at/gap/nonmodel")
+    if gaps:
+        warnings.append(f"PRD 陈述中模型尚未表达的部分（{len(gaps)}，见 prd-coverage.yaml 的 gap）：" + "，".join(gaps))
+
+
 def main():
     els = load()
     objs = {e["id"]: e for e in els.values() if e["_type"] == "object"}
@@ -463,6 +536,7 @@ def main():
     verified = check_exprs(els)
     check_terms(els)
     check_single_source(els)
+    check_prd_coverage(els, prd)
 
     counts = {}
     for e in els.values():

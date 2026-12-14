@@ -1,0 +1,454 @@
+# PRD 陈述 → 模型位置（白皮书 9.6，Q-110）
+# 每条范围内的验收标准（AC）和业务规则（BR）列出表达它的模型元素和该元素中的原文短语。
+# validate.py 检查：短语仍在该元素中（删改模型不会悄悄丢掉一条陈述）；范围内的陈述都已登记。
+#   at: 元素 ID（记录属性写 对象ID/属性名；术语写 GLOSSARY:术语名）  p: 元素中的原文短语
+#   gap: 模型尚未表达的部分（模型缺口，待补）
+#   nonmodel: 不属于业务语义的部分（工程实现、界面形态等），写明理由
+# 范围：模型元素引用到的用户故事下的全部 AC，以及全部 BR。范围外的不登记。
+# 本表只对照 PRD，不对照金标题目。
+
+US-0103-AC1:
+  - {at: cap.apply.presales, p: 签约前首版建议}
+  - gap: 掌握七类信息（本科院校、专业、成绩、实习经历、目标地区、入学时间、兴趣方向）就能给首版；未知的项保留未知，不作为门槛
+US-0103-AC2:
+  - {at: "GLOSSARY:候选项目清单", p: 随了解深入和经历变化调整}
+US-0103-AC3:
+  - {at: cap.apply.presales, p: 没有往届录取案例不影响建议和投递}
+US-0401-AC1:
+  - {at: obj.apply.program_requirement/来源, p: 要求只能来自学校官网}
+  - {at: "GLOSSARY:项目知识库（项目要求库）", p: 结构化保存学校官网项目要求}
+US-0401-AC2:
+  - {at: act.apply.query_requirement, p: 缺少才去学校官网查找}
+  - {at: act.apply.query_requirement, p: 下次先查知识库}
+  - nonmodel: 入库与使用的先后顺序属于工程实现，PRD 明确不作规定
+US-0401-AC3:
+  - {at: obj.apply.program_requirement, p: 某项目某申请季}
+US-0401-AC4:
+  - {at: "GLOSSARY:项目分支", p: 从学校官网提取并记入项目知识库}
+  - {at: act.apply.query_requirement, p: 含分支选项和各分支要求}
+  - gap: 各分支的要求按官网如实记录，不预先判断分支之间是否有差别
+US-0402-AC1:
+  - {at: "obj.apply.program_requirement/PS 长度要求确定程度", p: 不等于没有限制}
+US-0402-AC2:
+  - {at: rule.apply.no_fabrication, p: 查不到的要求不得编造}
+US-0403-AC1:
+  - {at: "GLOSSARY:每月同步官网", p: 每月一次}
+  - {at: act.apply.sync_official_site, p: 覆盖库中全部项目、按申请季区分}
+US-0403-AC2:
+  - {at: act.apply.sync_official_site, p: 差异直接生效}
+  - {at: "GLOSSARY:差异记录", p: 哪个项目、哪项要求、旧值、新值、时间}
+US-0403-AC3:
+  - {at: "GLOSSARY:每月同步官网", p: 与正在准备的申请相关时提醒顾问}
+US-0403-AC4:
+  - {at: rule.apply.sync_keeps_manual_correction, p: 月度同步不覆盖手动修正}
+  - {at: act.apply.sync_official_site, p: 官网值与手动修正值不同时写冲突记录并提醒顾问人工确认，不静默处理}
+  - {at: plan.apply.keep_both, p: 不一定要裁决哪个值正确}
+  - {at: fact.apply.requirement_in_conflict, p: 冲突记录在人工确认后仍保留}
+  - {at: act.apply.draft_ps, p: 要求存在冲突时尽量同时满足两个值}
+US-0404-AC1:
+  - {at: cap.apply.program_knowledge, p: 不主动登录网申系统比对}
+US-0404-AC2:
+  - {at: act.apply.record_manual_correction, p: 修改或补充知识库并留下带备注的修正记录}
+US-0404-AC3:
+  - {at: act.apply.record_manual_correction, p: 来源网申系统、修正人、时间}
+  - {at: fact.apply.ps_limit_usable, p: 有手动修正记录的，按修正值}
+US-0501-AC1:
+  - {at: obj.apply.program_recommendation, p: 15 个字段}
+US-0501-AC2:
+  - {at: obj.apply.program_recommendation/匹配度, p: 申请机会判断与方向适合理由}
+  - {at: obj.apply.program_recommendation/匹配度, p: 定性判断加依据，不打分}
+US-0501-AC3:
+  - {at: obj.apply.program_recommendation/匹配度, p: 个人匹配判断不当作学校官方信息}
+  - {at: rule.apply.min_condition_official_only, p: 往届录取案例}
+US-0502-AC1:
+  - {at: cap.apply.school_planning, p: 不设量化的“最好”标准}
+  - {at: cap.apply.school_planning, p: 不承诺录取结果}
+US-0502-AC2:
+  - gap: 用户举过的经验例子（如较低均分、非 985/211）不作为固定排除条件
+US-0503-AC2:
+  - {at: obj.apply.program_recommendation, p: 供客户选择是否申请}
+US-0503-AC3:
+  - gap: 多轮截止或截止未知时申请时间表如何显示，需求未定义（待确认），模型未声明
+US-0504-AC1:
+  - {at: obj.apply.program_recommendation/客户选择, p: 不等于递交授权}
+  - {at: rule.apply.checklist_before_submit, p: 不能替代材料清单的逐项确认}
+US-0504-AC2:
+  - gap: 客户对选校分析的反馈只有“是否选择该项目”，没有单独的“认可 AI 分析”环节
+US-0504-AC3:
+  - {at: act.apply.record_intention, p: 同时确认一个所选分支}
+  - {at: "GLOSSARY:项目分支", p: 一个项目只能选一个分支}
+US-0504-AC4:
+  - {at: rule.apply.one_stream, p: 换分支按换项目处理}
+US-0505-AC1:
+  - {at: "GLOSSARY:最低申请标准", p: 从官网获取并维护在项目知识库中}
+  - {at: obj.apply.program_requirement/最低申请条件, p: 往届录取案例和背景竞争力不算}
+US-0505-AC2:
+  - {at: act.apply.judge_eligibility, p: 判断不了保持未知}
+US-0505-AC3:
+  - {at: act.apply.judge_eligibility, p: 连同依据记录}
+  - {at: fact.apply.eligibility, p: 学生的成绩类背景事实对照该申请（申请季、分支）适用的项目要求}
+US-0505-AC4:
+  - {at: act.apply.judge_eligibility, p: 依据变化时按同样口径重新判断并提醒顾问，顾问不需要逐条确认}
+  - {at: rule.apply.no_manual_eligible, p: 且不是 AI 依据变化后的重新判断}
+US-0506-AC1:
+  - {at: act.apply.record_continue_decision, p: 记录未达标原因和客户的决定}
+US-0506-AC2:
+  - {at: rule.apply.no_manual_eligible, p: AI 也不自动取消未达标的项目}
+US-0506-AC3:
+  - {at: rule.apply.no_manual_eligible, p: 与达标判断分别记录}
+  - {at: obj.apply.application/继续申请决定, p: 不改变达标判断、官网条件和学生事实}
+US-0507-AC1:
+  - {at: rule.apply.ps_priority, p: 已达标的优先，组内按申请截止日期从早到晚}
+US-0507-AC2:
+  - {at: rule.apply.timeline_order, p: 与 PS 准备顺序是两回事}
+US-0507-AC3:
+  - {at: rule.apply.ps_priority, p: 截止相同或达标未知时如何排，需求未定义}
+US-0508-AC1:
+  - {at: cap.apply.school_planning, p: 客户换方向或换项目不重新协商、不加费}
+US-0601-AC1:
+  - {at: obj.apply.client_material/材料名称, p: 现行十项}
+  - gap: 十项清单的具体内容（在读证明、成绩单、获奖证书、身份证、雅思成绩单、四六级成绩单、GPA 转换说明、学信网学籍在线验证报告、CV、PS）
+US-0601-AC2:
+  - {at: obj.apply.client_material/材料名称, p: 已毕业另需毕业证}
+US-0601-AC3:
+  - {at: obj.apply.client_material, p: 客户已有的 CV、PS 作为参考稿，与顾问要制作的文书分开追踪}
+US-0601-AC4:
+  - gap: 客户材料收集清单不是各校统一要求；不要求材料收齐才开始服务
+US-0601-AC5:
+  - gap: 没有获奖、没有四六级、语言成绩未出等情况下材料状态怎么记，需求未定义（待确认），模型未声明
+US-0602-AC2:
+  - {at: cap.apply.background_facts, p: 系统不读取微信、不自动给客户发消息，沟通内容由顾问录入}
+US-0603-AC1:
+  - {at: act.apply.record_background_fact, p: 含追问得到的口述细节}
+  - {at: obj.apply.background_fact/内容, p: 实习的任务过程、工具、成果}
+US-0603-AC2:
+  - {at: "GLOSSARY:背景事实", p: 录入即为已确认事实，不需要学生逐条核对}
+  - {at: rule.apply.facts_confirmed_on_entry, p: 背景事实都来自学生提供}
+US-0604-AC3:
+  - {at: rule.apply.no_other_students, p: 可以跨学生复用的只有通用方法、写作结构和去除个人信息的经验}
+US-0606-AC1:
+  - {at: act.apply.record_background_fact, p: 补充新经历、成绩变化也用这个活动}
+  - {at: role.apply.student, p: 现阶段不操作系统}
+US-0606-AC2:
+  - {at: cap.apply.change_alert, p: 评估变化影响、提醒顾问}
+US-0503-AC1:
+  - {at: rule.apply.timeline_order, p: 按申请截止日期排序并显示剩余天数}
+US-0508-AC2:
+  - {at: cap.apply.school_planning, p: 不外推到跨申请季或合同外服务}
+US-0602-AC1:
+  - {at: cap.apply.background_facts, p: 不要求客户先填完整资料表}
+US-0604-AC1:
+  - {at: rule.apply.facts_confirmed_on_entry, p: 同一学生的已确认事实可以复用到 PS、CV、推荐信草稿、面试问答稿}
+US-0604-AC2:
+  - {at: rule.apply.facts_confirmed_on_entry, p: 针对某个项目的表达和最终稿仍要分别确认}
+US-0605-AC1:
+  - {at: act.apply.resolve_material_conflict, p: 其他不受影响的内容继续准备}
+US-0701-AC1:
+  - {at: act.apply.draft_ps, p: AI 自己取得上述资料}
+US-0701-AC2:
+  - {at: rule.apply.no_other_students, p: 输入中有其他学生的个人经历或成稿}
+US-0701-AC3:
+  - {at: act.apply.draft_ps, p: 缺少的明确列出、不编造}
+US-0702-AC1:
+  - {at: "GLOSSARY:PS 通用初稿", p: 学生背景事实共用，不同方向分别准备初稿}
+  - {at: obj.apply.ps_document, p: 项目最终稿属于一个申请}
+  - {at: "GLOSSARY:PS 项目最终递交稿", p: 一个任务指定多个项目时分别编写}
+  - {at: act.apply.draft_ps, p: 有分支的按所选分支定制}
+  - {at: rel.apply.application_has_ps, p: 一个项目一篇 PS}
+US-0702-AC2:
+  - gap: 每个已选项目都要准备 PS，这是本服务的必须项
+US-0702-AC3:
+  - {at: obj.apply.ps_document, p: 方向通用初稿不是必经步骤}
+US-0703-AC1:
+  - {at: "GLOSSARY:中文核对稿", p: 可选步骤：学生也可以直接核对英文稿}
+US-0703-AC2:
+  - {at: "GLOSSARY:学生最终确认", p: 现阶段学生在微信中确认，由顾问在系统中录入}
+  - {at: obj.apply.ps_version/学生核对确认, p: 不需要附截图}
+US-0703-AC3:
+  - {at: obj.apply.ps_version/学生核对确认, p: 确认对应这一个版本}
+US-0704-AC1:
+  - {at: act.apply.draft_ps, p: 可以直接起草英文稿，也可以依据已确认的中文稿生成英文}
+US-0704-AC2:
+  - {at: rule.apply.chinese_optional, p: 最终英文稿须经学生最终确认}
+US-0705-AC1:
+  - {at: act.apply.revise_ps, p: 涉及经历内容或只涉及英文措辞的修改，都可以直接改英文，不必回到中文}
+US-0705-AC2:
+  - {at: obj.apply.ps_version, p: 修改即形成新版本}
+  - {at: obj.apply.ps_version, p: 新版本要重新检查、重新经学生确认，不沿用旧版本的确认}
+US-0705-AC3:
+  - {at: plan.apply.ai_revises, p: 学生希望由顾问修改}
+  - {at: plan.apply.student_reedits, p: 学生希望自己再改}
+US-0705-AC4:
+  - {at: "GLOSSARY:学生自改稿", p: 形成新版本}
+  - {at: "GLOSSARY:学生自改稿", p: 仍要通过规则检查}
+  - gap: 学生确认这一稿不需要再改，它就作为最终稿
+US-0705-AC5:
+  - {at: act.apply.upload_student_edit, p: 作为新版本上传并注明学生自改}
+US-0705-AC6:
+  - {at: rule.apply.student_edit_content_hint, p: 交顾问判断，不拦住}
+  - {at: rule.apply.student_edit_content_hint, p: 只有规则检查（如字数）不通过才拦住}
+US-0705-AC7:
+  - {at: plan.apply.ai_revises, p: 由顾问交学生确认}
+  - {at: plan.apply.student_reedits, p: 学生希望自己再改}
+US-0706-AC1:
+  - {at: act.apply.check_ps, p: 检查题目回应、字数和格式、背景真实、项目匹配、语言与结构}
+US-0706-AC2:
+  - {at: rule.apply.over_limit_not_pass, p: 拒绝的是判为合格}
+US-0706-AC3:
+  - {at: rule.apply.unverified_detail, p: 稿件用了背景事实中没有的经历细节}
+US-0706-AC4:
+  - {at: act.apply.check_ps, p: 长度按记录的计量单位检查，超出即不合格}
+  - {at: act.apply.record_manual_correction, p: 项目要求.PS 计量单位}
+  - {at: act.apply.sync_official_site, p: 项目要求.PS 计量单位}
+US-0707-AC1:
+  - {at: obj.apply.ps_version/交付说明, p: 采用的关键要求及出处、使用的背景依据、检查结果、需要顾问决定的问题}
+US-0708-AC1:
+  - {at: act.apply.record_final_confirmation, p: 学生在微信中最终确认，顾问录入，不需要附依据}
+  - {at: cap.apply.writing, p: 系统建成后由学生在系统中确认}
+US-0708-AC2:
+  - {at: rule.apply.final_confirm_checked_current, p: 没有越过的例外}
+US-0708-AC3:
+  - {at: rule.apply.final_confirm_checked_current, p: PS 版本.是当前版本 = 否}
+US-0708-AC4:
+  - {at: "GLOSSARY:已审核的 PS", p: 可供同一学生的其他项目参考}
+  - {at: fact.apply.reviewed_ps, p: PS 版本.状态 为 学生已最终确认}
+US-0709-AC1:
+  - {at: act.apply.abandon_application, p: 递交前任何时候都可以放弃，不记原因}
+US-0709-AC2:
+  - {at: act.apply.restore_application, p: 回到放弃前的状态和进度，不重新开始}
+US-0709-AC3:
+  - {at: act.apply.abandon_application, p: 放弃与未达标后的选择是两件事}
+US-0709-AC4:
+  - {at: fact.apply.should_remind, p: 申请.状态 = 已放弃 时不提醒，恢复时补提醒}
+  - {at: obj.apply.reminder/是否补提醒, p: 申请恢复时补提醒放弃期间发生的变化}
+US-0710-AC1:
+  - {at: act.apply.record_submitted, p: 顾问在网申系统手动递交后在系统中确认记录}
+  - {at: role.apply.ai_assistant, p: 不操作网申}
+US-0710-AC2:
+  - {at: act.apply.record_submitted, p: 之后不再提醒稿件和项目要求的变化，也不再修改该项目的稿件}
+  - {at: act.apply.record_submitted, p: 语言成绩更新除外}
+US-0710-AC3:
+  - {at: act.apply.record_submitted, p: "pre: 申请.状态 = 待递交"}
+US-1001-AC1:
+  - {at: "GLOSSARY:语言准备跟进", p: 不包括日常学习管理}
+US-1001-AC2:
+  - {at: obj.apply.program_requirement/语言要求, p: 雅思不是所有项目的统一门槛，以各项目要求为准}
+US-1101-AC1:
+  - {at: "GLOSSARY:材料清单", p: 递交某项目前发给客户逐项确认的清单}
+  - {at: rel.apply.item_refers_version, p: PS 一项对应学生已最终确认的版本}
+  - gap: 客户不需要查看顾问的内部台账
+US-1101-AC2:
+  - {at: rule.apply.checklist_before_submit, p: 客户的选择意向、对修改稿的超期未回复，都不能替代材料清单的逐项确认}
+US-1101-AC3:
+  - {at: "GLOSSARY:客户", p: 材料清单由学生还是家长确认，需求未定义}
+US-1101-AC4:
+  - {at: obj.apply.checklist_item, p: 或所选分支}
+US-1101-AC5:
+  - {at: act.apply.record_checklist_confirmation, p: 客户在微信中逐项回复确认，顾问逐项录入}
+  - gap: 客户能使用系统后改为客户在系统中自己确认（长期方向，OQ-19）
+US-1101-AC6:
+  - {at: obj.apply.checklist_item/材料, p: 如 PS、CV、推荐信、成绩单、语言成绩、所选分支}
+US-1101-AC7:
+  - {at: act.apply.send_checklist, p: "申请.材料已全部定稿 = 是"}
+  - {at: obj.apply.checklist_item/最终版本, p: 这一项对应的最终版本}
+US-1101-AC8:
+  - {at: act.apply.replace_checklist_material, p: 这一项换成新的最终版本、确认失效，要重新确认}
+  - {at: act.apply.replace_checklist_material, p: 其他项的确认保留}
+US-1102-AC1:
+  - {at: cap.apply.submission, p: 递交由顾问手动完成后在系统中记录}
+US-1102-AC2:
+  - gap: 一般网申的实际操作者是谁，需求未明确（待确认），模型未声明
+US-1103-AC1:
+  - {at: obj.apply.application, p: "values: [准备中, 待递交, 已递交, 已放弃]"}
+  - {at: act.apply.record_intention, p: 客户选择申请的项目建立申请，状态为准备中}
+US-1103-AC2:
+  - {at: obj.apply.application, p: "from: 准备中, to: 待递交, by: act.apply.record_checklist_confirmation, when: 材料清单.全部确认 = 是"}
+US-1103-AC3:
+  - {at: act.apply.record_submitted, p: 顾问在网申系统手动递交后在系统中确认记录}
+  - {at: obj.apply.application, p: "from: 待递交, to: 已递交"}
+US-1103-AC4:
+  - {at: act.apply.replace_checklist_material, p: 待递交的申请退回准备中}
+US-1103-AC5:
+  - {at: act.apply.abandon_application, p: 递交前任何时候都可以放弃}
+  - {at: act.apply.restore_application, p: 原有确认继续有效}
+  - {at: act.apply.restore_application, p: 导致材料要改的按更换清单项材料处理}
+US-1103-AC6:
+  - {at: obj.apply.application, p: 已递交是终点，没有撤回或递交后放弃的转换}
+  - {at: "GLOSSARY:申请状态", p: 申请结果另行记录}
+  - {at: rule.apply.no_abandon_after_submit, p: 业务上不存在递交后客户不再申请的情形}
+US-1104-AC1:
+  - {at: "GLOSSARY:申请状态", p: 录取（含有条件录取）、被拒、等待结果}
+US-1104-AC2:
+  - {at: act.apply.record_result, p: 录入申请结果或申请进展}
+  - {at: "GLOSSARY:申请结果", p: 未录入时为等待结果}
+US-1104-AC3:
+  - {at: obj.apply.application/申请进展, p: 候补、面试邀请等过程记录，不算申请结果}
+US-1501-AC1:
+  - {at: cap.apply.post_offer, p: 只包括留位费提醒和补交材料}
+US-1501-AC2:
+  - {at: cap.apply.post_offer, p: 涉及客户意愿或承诺的学校沟通先取得客户决定}
+  - gap: 必要时顾问本人可以和学校邮件交涉；一般询问和既有事实说明由顾问处理
+US-1501-AC3:
+  - {at: cap.apply.school_mail, p: 系统不代为发送邮件}
+US-1601-AC1:
+  - {at: cap.apply.career_service, p: 职业方向建议、公开招聘平台使用指导、求职简历修改}
+US-1601-AC2:
+  - {at: cap.apply.career_service, p: 不提供岗位搜集、私人内推或资源牵线、投递计划}
+US-1601-AC3:
+  - {at: cap.apply.career_service, p: 申请结果后 12 个月}
+  - gap: 收到全部已申请院校的最终结果时第一阶段完成，第二阶段从该日起算
+US-1601-AC4:
+  - {at: "GLOSSARY:求职服务", p: 与留学申请事务分别描述}
+US-1602-AC1:
+  - {at: cap.apply.career_service, p: 实习方向建议、投递渠道}
+US-1602-AC2:
+  - gap: 实习辅导各项的完成条件需求未定义（待确认），模型未声明
+US-1701-AC1:
+  - {at: act.apply.assess_change_impact, p: 新经历影响该学生的背景、素材、相关判断与建议}
+US-1701-AC2:
+  - {at: act.apply.assess_change_impact, p: 成绩变化影响成绩材料、达标判断、相关项目建议和引用成绩的稿件，语言成绩还影响语言准备跟进}
+US-1701-AC3:
+  - {at: act.apply.assess_change_impact, p: 项目要求变化影响适用该项目和申请季的所有申请及其材料、稿件、检查依据和准备安排}
+US-1701-AC4:
+  - {at: rel.apply.change_affects_application, p: 个人变化影响本人的申请}
+  - {at: rel.apply.change_affects_application, p: 项目要求变化影响适用该要求（项目、申请季）的所有申请}
+US-1701-AC5:
+  - {at: obj.apply.reminder/受影响的内容, p: “受影响”表示重新评估，不等于重写}
+  - {at: rule.apply.reassess_only, p: 不自动重写或执行}
+US-1702-AC1:
+  - {at: fact.apply.should_remind, p: 含 PS 已最终确认、尚未递交的}
+US-1702-AC2:
+  - {at: fact.apply.should_remind, p: 申请.状态 = 已递交 时不提醒}
+  - {at: act.apply.record_submitted, p: 语言成绩更新除外}
+US-1702-AC3:
+  - {at: fact.apply.should_remind, p: 申请.状态 = 已放弃 时不提醒，恢复时补提醒}
+US-1703-AC1:
+  - {at: pol.apply.language_score_supplement, p: 申请.申请结果 未录入（等待结果）}
+US-1703-AC2:
+  - {at: act.apply.draft_school_email, p: 网申递交后无法修改时，起草给该校负责部门的说明邮件}
+  - {at: plan.apply.supplement_by_email, p: AI 起草，顾问发送}
+US-1703-AC3:
+  - {at: fact.apply.should_remind, p: 且 申请.申请结果 未录入（等待结果）时提醒补充成绩}
+  - {at: "GLOSSARY:申请结果", p: 未录入时为等待结果}
+US-1703-AC4:
+  - {at: fact.apply.should_remind, p: 只有 变化.变化类型 = 语言成绩更新}
+  - {at: plan.apply.supplement_by_email, p: 补充成绩属于既有事实说明，不需要先取得客户决定}
+US-1801-AC1:
+  - {at: cap.apply.ai_assistant, p: 回答只依据业务知识}
+  - gap: 回答附上依据
+US-1801-AC2:
+  - {at: cap.apply.ai_assistant, p: 第一版只读}
+US-1801-AC3:
+  - {at: cap.apply.ai_assistant, p: 超出范围明确说明“未覆盖”}
+US-1801-AC4:
+  - nonmodel: 验收指标，由评测（evals/）承载，不是业务语义
+US-1802-AC1:
+  - {at: cap.apply.ai_assistant, p: 代查、代操作在业务系统建成后提供}
+US-1802-AC2:
+  - {at: role.apply.ai_assistant, p: 按业务规则准备、检查、提醒、回答问题}
+  - nonmodel: 规则由系统强制执行是实现方式，由语义服务的动作检查承载，不是模型内容
+US-1802-AC3:
+  - gap: 哪些操作可以代做、需要什么确认方式，需求未定义（待确认），模型未声明
+BR-01:
+  - {at: obj.apply.program_requirement/来源, p: 要求只能来自学校官网}
+  - {at: obj.apply.program_requirement, p: 某项目某申请季}
+BR-02:
+  - {at: act.apply.query_requirement, p: 缺少才去学校官网查找}
+BR-03:
+  - {at: "obj.apply.program_requirement/PS 长度要求确定程度", p: 不等于没有限制}
+BR-04:
+  - {at: rule.apply.no_fabrication, p: 查不到的要求不得编造}
+  - {at: rule.apply.no_fabrication, p: 先做不受影响的部分，列出待核对的要求，由人工补充}
+BR-05:
+  - {at: act.apply.sync_official_site, p: 差异直接生效，不需要先审核，并写差异记录}
+  - {at: rule.apply.sync_keeps_manual_correction, p: 月度同步不覆盖手动修正}
+BR-06:
+  - {at: rule.apply.min_condition_official_only, p: 官网最低申请条件}
+  - {at: act.apply.judge_eligibility, p: 判断不了保持未知}
+  - {at: act.apply.judge_eligibility, p: 依据变化时按同样口径重新判断并提醒顾问，顾问不需要逐条确认}
+BR-07:
+  - {at: rule.apply.no_manual_eligible, p: 申请.达标判断 由 未达标 改为 已达标}
+  - {at: rule.apply.no_manual_eligible, p: 客户坚持申请时记录继续申请决定，与达标判断分别记录}
+BR-08:
+  - {at: rule.apply.ps_priority, p: 已达标的优先，组内按申请截止日期从早到晚}
+BR-09:
+  - {at: obj.apply.program_recommendation/客户选择, p: 不等于递交授权}
+BR-10:
+  - {at: cap.apply.presales, p: 没有往届录取案例不影响建议和投递}
+BR-11:
+  - {at: rule.apply.facts_confirmed_on_entry, p: 背景事实都来自学生提供，不需要学生逐条核对}
+  - {at: "GLOSSARY:背景事实", p: 录入即为已确认事实}
+BR-12:
+  - {at: rule.apply.facts_confirmed_on_entry, p: 同一学生的已确认事实可以复用}
+  - {at: rule.apply.facts_confirmed_on_entry, p: 针对某个项目的表达和最终稿仍要分别确认}
+BR-13:
+  - {at: rule.apply.no_other_students, p: 输入中有其他学生的个人经历或成稿}
+BR-14:
+  - {at: rule.apply.chinese_optional, p: 学生核对中文稿或英文稿均可}
+  - {at: act.apply.record_final_confirmation, p: 不需要附依据}
+BR-15:
+  - {at: act.apply.draft_ps, p: 可以直接起草英文稿}
+  - {at: rule.apply.chinese_optional, p: 最终英文稿须经学生最终确认}
+BR-16:
+  - {at: act.apply.revise_ps, p: 都可以直接改英文}
+  - {at: obj.apply.ps_version, p: 新版本要重新检查、重新经学生确认}
+  - {at: act.apply.upload_student_edit, p: 同样要检查}
+BR-17:
+  - {at: rule.apply.over_limit_not_pass, p: 拒绝的是判为合格}
+BR-18:
+  - {at: rule.apply.final_confirm_checked_current, p: 没有越过的例外}
+BR-19:
+  - {at: "GLOSSARY:已审核的 PS", p: 可供同一学生的其他项目参考}
+BR-20:
+  - {at: act.apply.abandon_application, p: 递交前任何时候都可以放弃，不记原因}
+  - {at: obj.apply.application/放弃前状态, p: 恢复时回到这个状态}
+BR-21:
+  - {at: act.apply.record_submitted, p: 之后不再提醒稿件和项目要求的变化，也不再修改该项目的稿件}
+  - {at: act.apply.record_submitted, p: 语言成绩更新除外}
+BR-22:
+  - {at: fact.apply.should_remind, p: 申请.还没递交 = 是 时提醒}
+  - {at: fact.apply.should_remind, p: 申请.状态 = 已放弃 时不提醒，恢复时补提醒}
+BR-23:
+  - {at: rule.apply.reassess_only, p: 只提醒顾问重新评估，不自动重写或执行}
+BR-24:
+  - {at: "GLOSSARY:递交确认", p: 按材料清单对拟递交项目}
+BR-25:
+  - gap: 主申请、推荐人自行上传、顾问递交推荐信三种状态分别记录（推荐信能力未展开建模）
+BR-26:
+  - {at: cap.apply.school_mail, p: 邮件中未写明的截止时间保持未知}
+BR-27:
+  - {at: cap.apply.school_mail, p: 提醒和待办只发给顾问}
+BR-28:
+  - {at: role.apply.ai_assistant, p: 不操作网申、不读微信、不对外发送}
+BR-29:
+  - {at: cap.apply.school_planning, p: 客户换方向或换项目不重新协商、不加费}
+BR-30:
+  - {at: cap.apply.post_offer, p: 涉及客户意愿或承诺的学校沟通先取得客户决定}
+BR-31:
+  - {at: "GLOSSARY:项目知识库（项目要求库）", p: 每月同步官网时不被覆盖}
+  - {at: act.apply.sync_official_site, p: 不静默处理}
+  - {at: plan.apply.keep_both, p: 不一定要裁决哪个值正确}
+  - {at: act.apply.draft_ps, p: 要求存在冲突时尽量同时满足两个值}
+BR-32:
+  - {at: fact.apply.should_remind, p: 只有 变化.变化类型 = 语言成绩更新 且 申请.申请结果 未录入（等待结果）时提醒补充成绩}
+  - {at: act.apply.draft_school_email, p: 网申递交后无法修改时}
+BR-33:
+  - {at: act.apply.query_requirement, p: 含分支选项和各分支要求}
+  - {at: "GLOSSARY:项目分支", p: 一个项目只能选一个分支}
+  - {at: act.apply.draft_ps, p: 有分支的按所选分支定制}
+  - {at: "GLOSSARY:材料清单", p: 及所选分支}
+  - {at: rule.apply.one_stream, p: 换分支按换项目处理}
+BR-34:
+  - {at: obj.apply.application, p: "values: [准备中, 待递交, 已递交, 已放弃]"}
+  - {at: obj.apply.application, p: "when: 材料清单.全部确认 = 是"}
+  - {at: obj.apply.application, p: "from: 待递交, to: 已递交"}
+BR-35:
+  - {at: act.apply.replace_checklist_material, p: 待递交的申请退回准备中}
+  - {at: act.apply.replace_checklist_material, p: 这一项换成新的最终版本、确认失效，要重新确认}
+BR-36:
+  - {at: rule.apply.student_edit_content_hint, p: 只有规则检查（如字数）不通过才拦住}
+  - {at: rule.apply.student_edit_content_hint, p: 交顾问判断，不拦住}
+BR-37:
+  - {at: "GLOSSARY:申请状态", p: 录取（含有条件录取）、被拒、等待结果}
+  - {at: act.apply.record_result, p: 录入申请结果或申请进展}
+  - {at: obj.apply.application/申请进展, p: 不算申请结果}
