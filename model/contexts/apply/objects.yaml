@@ -56,7 +56,7 @@ objects:
       refs: [US-1101-AC6]
     - name: PS 长度上限
       type: 数值
-      meaning: PS 的长度上限，配合计量单位使用
+      meaning: PS 的长度上限，配合计量单位使用；有手动修正的，记修正后的值（官网值留在冲突记录中，Q-107）
       when_empty: 见“PS 长度要求确定程度”
       recorded_by: role.apply.ai_assistant
       refs: [US-0706-AC2, US-0706-AC4]
@@ -80,6 +80,21 @@ objects:
       refs: [BR-01, US-0401-AC1]
   facts: [fact.apply.ps_limit_usable, fact.apply.requirement_in_conflict]
   refs: [US-0401, US-0402, US-0403, GLOSSARY]
+
+- id: obj.apply.min_condition_item
+  name: 最低申请条件项
+  status: active
+  description: 项目要求.最低申请条件 按成绩项逐项记录的结构化形式，供系统计算达标判断；最低申请条件仍保留官网原文。
+  identity: [项目要求, 成绩项]
+  attributes:
+    - name: 成绩项
+      type: 文本
+      meaning: 如均分、雅思总分；与背景事实的成绩项对应
+      recorded_by: role.apply.ai_assistant
+    - name: 最低值
+      type: 数值
+      recorded_by: role.apply.ai_assistant
+  refs: [BR-06, US-0505-AC1, Q-060, Q-107]
 
 - id: obj.apply.manual_correction
   name: 手动修正记录
@@ -120,6 +135,18 @@ objects:
     - name: 手动修正值
       type: 文本
       recorded_by: role.apply.ai_assistant
+    - name: 官网 PS 长度上限
+      type: 数值
+      meaning: 要求项为 PS 长度时填写，供检查同时满足两个值
+      when_empty: 冲突不涉及 PS 长度
+      recorded_by: role.apply.ai_assistant
+      refs: [BR-31, US-0706-AC4, Q-107]
+    - name: 官网 PS 计量单位
+      type: 枚举
+      values: [词数, 字符数]
+      when_empty: 冲突不涉及 PS 长度
+      recorded_by: role.apply.ai_assistant
+      refs: [BR-31, US-0706-AC4, Q-107]
     - name: 来源与时间
       type: 文本
       meaning: 两个值各自的来源和时间
@@ -194,6 +221,18 @@ objects:
       meaning: 事实本身，如实习的任务过程、工具、成果、起止时间，或成绩的数值
       recorded_by: role.apply.consultant
       refs: [US-0603-AC1]
+    - name: 成绩项
+      type: 文本
+      meaning: 类别为成绩或语言成绩时填写，如均分、雅思总分；与最低申请条件项的成绩项对应
+      when_empty: 不是成绩类事实
+      recorded_by: role.apply.consultant
+      refs: [BR-06, US-0505, Q-107]
+    - name: 分值
+      type: 数值
+      meaning: 类别为成绩或语言成绩时填写；更正后记最新的值，旧值见更正记录
+      when_empty: 不是成绩类事实
+      recorded_by: role.apply.consultant
+      refs: [BR-06, US-0505, Q-107]
     - name: 来源
       type: 枚举
       values: [学生上传的文件, 学生口述]
@@ -271,6 +310,13 @@ objects:
       meaning: 记录继续申请决定时一并记录
       recorded_by: role.apply.consultant
       refs: [US-0506-AC1]
+    - name: 其他材料已定稿
+      type: 枚举
+      values: [是, 否]
+      meaning: PS 以外的材料是否都已定稿，由顾问在发出材料清单前确认；其他材料的定稿方式不在本次范围
+      when_empty: 否
+      recorded_by: role.apply.consultant
+      refs: [US-1101-AC7, Q-095, Q-107]
     - name: 放弃前状态
       type: 枚举
       values: [准备中, 待递交]
@@ -375,10 +421,15 @@ objects:
       meaning: 学生自改稿由顾问上传并注明
       recorded_by: role.apply.consultant
       refs: [US-0705-AC3, US-0705-AC5]
-    - name: 长度
+    - name: 词数
       type: 数值
-      meaning: 词数和字符数都记录
       recorded_by: act.apply.check_ps
+      refs: [US-0706-AC4, Q-107]
+    - name: 字符数
+      type: 数值
+      meaning: 词数和字符数都记录，检查按项目要求的计量单位取其一；有冲突时两个都要用
+      recorded_by: act.apply.check_ps
+      refs: [US-0706-AC4, Q-107]
     - name: 检查记录
       type: 文本
       meaning: 规则检查结果（不合格的原因，如超长）和内容提示（如用了背景事实中没有的经历、与项目不匹配）；内容提示只提示，不拦住
@@ -476,6 +527,7 @@ facts:
   of: obj.apply.program_requirement
   values: [可用, 不可用]
   rule: 项目要求.PS 长度要求确定程度 为 已查明 或 官方明确没有限制 时可用；有手动修正记录的，按修正值
+  expr: {"cases": [{"when": ["项目要求.PS 长度要求确定程度", "in", ["已查明", "官方明确没有限制"]], "value": "可用"}], "else": "不可用"}
   when_missing: 不可用
   retained: false
   refs: [BR-03, BR-04, US-0402, US-0404-AC3]
@@ -486,6 +538,7 @@ facts:
   of: obj.apply.program_requirement
   values: [是, 否]
   rule: 该项目要求有冲突记录（官网值与手动修正值不同）；冲突记录在人工确认后仍保留，写稿尽量同时满足两个值
+  expr: {"cases": [{"when": {"exists": "项目要求.冲突记录"}, "value": "是"}], "else": "否"}
   when_missing: 否
   retained: false
   refs: [BR-31, US-0403-AC4]
@@ -496,6 +549,7 @@ facts:
   of: obj.apply.application
   values: [已达标, 未达标, 未知]
   rule: 学生的成绩类背景事实对照该申请（申请季、分支）适用的项目要求.最低申请条件；只用官网条件
+  expr: {"cases": [{"when": {"exists": "项目要求.最低申请条件项", "where": {"exists": "学生.背景事实", "where": {"all": [["背景事实.成绩项", "=", {"ref": "最低申请条件项.成绩项"}], ["背景事实.分值", "<", {"ref": "最低申请条件项.最低值"}]]}}}, "value": "未达标"}, {"when": {"all": [{"exists": "项目要求.最低申请条件项"}, {"every": "项目要求.最低申请条件项", "then": {"exists": "学生.背景事实", "where": {"all": [["背景事实.成绩项", "=", {"ref": "最低申请条件项.成绩项"}], ["背景事实.分值", ">=", {"ref": "最低申请条件项.最低值"}]]}}}]}, "value": "已达标"}], "else": "未知"}
   when_missing: 未知
   retained: true
   basis: [所用的学生成绩（背景事实编号）, 所用的项目要求（项目、申请季）]
@@ -508,6 +562,7 @@ facts:
   of: obj.apply.application
   values: [是, 否]
   rule: 申请.状态 为 准备中 或 待递交
+  expr: {"cases": [{"when": ["申请.状态", "in", ["准备中", "待递交"]], "value": "是"}], "else": "否"}
   when_missing: 否
   retained: false
   refs: [BR-22, BR-34]
@@ -518,7 +573,8 @@ facts:
   untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   of: obj.apply.application
   values: [是, 否]
-  rule: 项目要求.材料要求 列出的每项材料都有最终版本；PS 一项为 PS 版本.已审核的 PS = 是；其他材料的定稿方式不在本次范围
+  rule: PS 一项为该申请的 PS 稿件有一个版本 已审核的 PS = 是；PS 以外的材料以 申请.其他材料已定稿 为准（由顾问确认，其他材料的定稿方式不在本次范围）
+  expr: {"cases": [{"when": {"all": [["申请.其他材料已定稿", "=", "是"], {"exists": "申请.PS 稿件", "where": {"exists": "PS 稿件.PS 版本", "where": ["PS 版本.已审核的 PS", "=", "是"]}}]}, "value": "是"}], "else": "否"}
   when_missing: 否
   retained: false
   refs: [US-1101-AC7, Q-095]
@@ -529,6 +585,7 @@ facts:
   of: obj.apply.material_checklist
   values: [是, 否]
   rule: 每个清单项.确认日期 都已录入
+  expr: {"cases": [{"when": {"all": [{"exists": "材料清单.清单项"}, {"every": "材料清单.清单项", "then": ["清单项.确认日期", "已录入"]}]}, "value": "是"}], "else": "否"}
   when_missing: 否
   retained: false
   refs: [BR-34, US-1101, US-1103-AC2]
@@ -538,7 +595,8 @@ facts:
   status: active
   of: obj.apply.ps_version
   values: [是, 否, 不判定]
-  rule: PS 版本.长度 按 项目要求.PS 计量单位 与 项目要求.PS 长度上限 比较（有手动修正的按修正值）；要求存在冲突时两个值都要满足，任一超出即为是；官方明确没有限制时为否
+  rule: PS 版本.词数 或 PS 版本.字符数（按 项目要求.PS 计量单位 取其一） 与 项目要求.PS 长度上限 比较（有手动修正的按修正值）；要求存在冲突时两个值都要满足，任一超出即为是；官方明确没有限制时为否
+  expr: {"cases": [{"when": ["项目要求.PS 长度要求确定程度", "=", "官方明确没有限制"], "value": "否"}, {"when": ["项目要求.PS 长度要求可用", "=", "不可用"], "value": "不判定"}, {"when": {"any": [{"all": [["项目要求.PS 计量单位", "=", "词数"], ["PS 版本.词数", ">", {"ref": "项目要求.PS 长度上限"}]]}, {"all": [["项目要求.PS 计量单位", "=", "字符数"], ["PS 版本.字符数", ">", {"ref": "项目要求.PS 长度上限"}]]}]}, "value": "是"}, {"when": {"exists": "项目要求.冲突记录", "where": {"any": [{"all": [["冲突记录.官网 PS 计量单位", "=", "词数"], ["PS 版本.词数", ">", {"ref": "冲突记录.官网 PS 长度上限"}]]}, {"all": [["冲突记录.官网 PS 计量单位", "=", "字符数"], ["PS 版本.字符数", ">", {"ref": "冲突记录.官网 PS 长度上限"}]]}]}}, "value": "是"}], "else": "否"}
   when_missing: 不判定（要求不可用，列为待核对）
   retained: true
   refs: [BR-17, BR-31, US-0706-AC2, US-0706-AC4, B11, Q-092]
@@ -549,6 +607,7 @@ facts:
   of: obj.apply.ps_version
   values: [是, 否]
   rule: 是该 PS 稿件版本号最大的版本
+  expr: {"cases": [{"when": ["PS 版本.版本号", "=", {"max": ["PS 稿件.PS 版本", "PS 版本.版本号"]}], "value": "是"}], "else": "否"}
   when_missing: 否
   retained: false
   refs: [US-0708-AC3, BR-16]
@@ -559,6 +618,7 @@ facts:
   of: obj.apply.ps_version
   values: [是, 否]
   rule: PS 版本.状态 为 学生已最终确认，且 PS 版本.语言 为 英文
+  expr: {"cases": [{"when": {"all": [["PS 版本.状态", "=", "学生已最终确认"], ["PS 版本.语言", "=", "英文"]]}, "value": "是"}], "else": "否"}
   when_missing: 否
   retained: false
   refs: [BR-19, US-0708-AC4, GLOSSARY]
@@ -572,6 +632,7 @@ facts:
     申请.还没递交 = 是 时提醒（含 PS 已最终确认、尚未递交的）；
     申请.状态 = 已放弃 时不提醒，恢复时补提醒；
     申请.状态 = 已递交 时不提醒，只有 变化.变化类型 = 语言成绩更新 且 申请.申请结果 未录入（等待结果）时提醒补充成绩
+  expr: {"cases": [{"when": ["申请.还没递交", "=", "是"], "value": "提醒"}, {"when": ["申请.状态", "=", "已放弃"], "value": "恢复时补提醒"}, {"when": {"all": [["申请.状态", "=", "已递交"], ["变化.变化类型", "=", "语言成绩更新"], ["申请.申请结果", "未录入"]]}, "value": "提醒"}], "else": "不提醒"}
   when_missing: 不提醒
   retained: false
   refs: [BR-21, BR-22, BR-32, US-1702, US-1703, US-0709-AC4, B12, Q-094]
@@ -582,6 +643,7 @@ relations:
 
 - { id: rel.apply.program_has_requirements, status: active, name: 项目有各申请季的要求, from: obj.apply.program, to: obj.apply.program_requirement, kind: composition, cardinality: "1:n", refs: [BR-01, US-0401-AC3] }
 - { id: rel.apply.requirement_has_corrections, status: active, name: 要求的手动修正, from: obj.apply.program_requirement, to: obj.apply.manual_correction, kind: composition, cardinality: "1:n", refs: [BR-31] }
+- { id: rel.apply.requirement_has_min_conditions, status: active, name: 要求的最低申请条件项, from: obj.apply.program_requirement, to: obj.apply.min_condition_item, kind: composition, cardinality: "1:n", refs: [BR-06, Q-107] }
 - { id: rel.apply.requirement_has_conflicts, status: active, name: 要求的冲突记录, from: obj.apply.program_requirement, to: obj.apply.requirement_conflict, kind: composition, cardinality: "1:n", refs: [BR-31] }
 - { id: rel.apply.requirement_has_changes, status: active, name: 要求的差异记录, from: obj.apply.program_requirement, to: obj.apply.requirement_change, kind: composition, cardinality: "1:n", refs: [BR-05] }
 - { id: rel.apply.student_has_facts, status: active, name: 学生的背景事实, from: obj.apply.student, to: obj.apply.background_fact, kind: composition, cardinality: "1:n", refs: [BR-11, BR-12] }

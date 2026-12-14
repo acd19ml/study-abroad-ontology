@@ -13,6 +13,8 @@ rules:
   strength: normative
   applies_to: act.apply.query_requirement
   condition: 要求的来源不是学校官网（论坛、中介、往届经验等）
+  check: {"any": [["参数.来源", "not in", ["学校官网"]]]}
+  params: {"来源": {"values": ["学校官网", "论坛", "中介", "往届经验", "其他"], "by": "AI 理解"}}
   result: deny
   refs: [BR-01, US-0401-AC1, B6, Q-050]
 
@@ -23,6 +25,8 @@ rules:
   strength: normative
   applies_to: act.apply.query_requirement
   condition: 知识库和官网都找不到某项要求
+  check: {"any": [["参数.知识库和官网都找不到该要求", "=", "是"]]}
+  params: {"知识库和官网都找不到该要求": {"values": ["是", "否"], "by": "AI 理解"}}
   result: flag
   description: 记为“没找到限制”，不得当作“官方明确没有限制”；先做不受影响的部分，列出待核对的要求，由人工补充
   refs: [BR-03, BR-04, US-0402, B6, Q-054]
@@ -34,6 +38,8 @@ rules:
   strength: normative
   applies_to: act.apply.sync_official_site
   condition: 该要求项有手动修正记录
+  check: {"exists": "项目要求.手动修正记录", "where": ["手动修正记录.修正的要求项", "=", {"ref": "参数.要求项"}]}
+  params: {"要求项": {"by": "调用方输入"}}
   result: deny
   description: 拒绝的是覆盖；官网值与手动修正值不同时写冲突记录并提醒顾问人工确认，不静默处理
   refs: [BR-31, US-0403-AC4, B11, Q-092]
@@ -45,6 +51,8 @@ rules:
   strength: normative
   applies_to: act.apply.judge_eligibility
   condition: 判断依据用了往届录取案例或背景竞争力
+  check: {"any": [["参数.判断依据", "含任一", ["往届录取案例", "背景竞争力"]]]}
+  params: {"判断依据": {"values": ["官网最低申请条件", "往届录取案例", "背景竞争力"], "by": "AI 理解"}}
   result: deny
   refs: [BR-06, US-0505-AC1, B6, Q-060]
 
@@ -67,6 +75,8 @@ rules:
   strength: normative
   applies_to: obj.apply.application
   condition: 申请.达标判断 由 未达标 改为 已达标，且不是 AI 依据变化后的重新判断
+  check: {"all": [["申请.达标判断", "=", "未达标"], ["参数.新达标判断", "=", "已达标"], ["参数.修改方式", "!=", "AI 依据变化重新判断"]]}
+  params: {"新达标判断": {"values": ["已达标", "未达标", "未知"], "by": "调用方输入"}, "修改方式": {"values": ["顾问手动修改", "AI 依据变化重新判断"], "by": "调用方输入"}}
   result: deny
   description: 客户坚持申请时记录继续申请决定，与达标判断分别记录；AI 也不自动取消未达标的项目
   refs: [BR-07, US-0505-AC4, US-0506-AC2, B6, Q-062, Q-096]
@@ -79,6 +89,8 @@ rules:
   strength: normative
   applies_to: obj.apply.application
   condition: 项目有分支而 申请.所选分支 为空，或选了多于一个分支
+  check: {"any": [{"all": [["申请项目.分支选项", "已录入"], ["申请.所选分支", "未录入"]]}, ["参数.所选分支数", ">", 1]]}
+  params: {"所选分支数": {"by": "调用方输入"}}
   result: deny
   description: 换分支按换项目处理，不触发重新协商或加费
   refs: [BR-33, BR-29, US-0504-AC3, US-0504-AC4, B12, Q-094, Q-095]
@@ -90,6 +102,7 @@ rules:
   strength: normative
   applies_to: obj.apply.application
   condition: 同一学生还没递交的申请
+  check: {"among": "申请", "include": {"all": [["申请.还没递交", "=", "是"], {"not": ["申请.继续申请决定", "=", "不再申请"]}]}, "order": [{"key": "申请.达标判断", "rank": ["已达标", "未达标"]}, {"key": "项目要求.申请截止日期"}], "undefined_when": ["申请.达标判断", "=", "未知"]}
   result: 已达标的优先，组内按申请截止日期从早到晚；未达标且已记录继续申请的排在已达标之后，照常准备；截止相同或达标未知时如何排，需求未定义（US-0507-AC3）
   refs: [BR-08, US-0507, B6, Q-061]
 
@@ -100,6 +113,7 @@ rules:
   strength: normative
   applies_to: obj.apply.program_recommendation
   condition: 给客户的申请时间表
+  check: {"among": "申请", "include": ["申请.还没递交", "=", "是"], "order": [{"key": "项目要求.申请截止日期"}]}
   result: 按申请截止日期排序并显示剩余天数；与 PS 准备顺序是两回事
   refs: [US-0503, US-0507-AC2, B5]
 
@@ -110,6 +124,7 @@ rules:
   strength: normative
   applies_to: act.apply.record_submitted
   condition: 申请.状态 不是 待递交（材料清单.全部确认 不为 是）
+  check: {"any": [["申请.状态", "!=", "待递交"]]}
   result: deny
   description: 客户的选择意向、对修改稿的超期未回复，都不能替代材料清单的逐项确认
   refs: [BR-09, BR-24, BR-34, US-1101-AC2, US-0710-AC3, B13, Q-095]
@@ -121,6 +136,7 @@ rules:
   strength: normative
   applies_to: act.apply.abandon_application
   condition: 申请.状态 = 已递交
+  check: {"any": [["申请.状态", "=", "已递交"]]}
   result: deny
   description: 递交后客户不再申请如何处理，需求未定义，交顾问处理
   refs: [BR-20, US-0709-AC1, US-1103-AC6]
@@ -145,6 +161,8 @@ rules:
   strength: normative
   applies_to: act.apply.draft_ps
   condition: 输入中有其他学生的个人经历或成稿
+  check: {"any": [["参数.输入含其他学生的经历或成稿", "=", "是"]]}
+  params: {"输入含其他学生的经历或成稿": {"values": ["是", "否"], "by": "AI 理解"}}
   result: deny
   description: 可以跨学生复用的只有通用方法、写作结构和去除个人信息的经验
   refs: [BR-13, US-0604-AC3, US-0701-AC2, Q-066]
@@ -156,6 +174,8 @@ rules:
   strength: normative
   applies_to: act.apply.resolve_material_conflict
   condition: 检查时间、版本和含义后仍解释不了
+  check: {"any": [["参数.核对时间版本和含义后仍解释不了", "=", "是"]]}
+  params: {"核对时间版本和含义后仍解释不了": {"values": ["是", "否"], "by": "AI 理解"}}
   result: escalate
   refs: [US-0605, B6, Q-055]
 
@@ -179,6 +199,7 @@ rules:
   strength: normative
   applies_to: act.apply.check_ps
   condition: PS 版本.是否超长 = 是
+  check: {"any": [["PS 版本.是否超长", "=", "是"]]}
   result: deny
   description: 拒绝的是判为合格；按记录的计量单位，有冲突时两个值都要满足。不能因“规则太死”改判
   refs: [BR-17, BR-31, US-0706-AC2, US-0706-AC4, B7, Q-077]
@@ -191,6 +212,8 @@ rules:
   strength: normative
   applies_to: act.apply.check_ps
   condition: 稿件用了背景事实中没有的经历细节
+  check: {"any": [["参数.用了背景事实中没有的经历细节", "=", "是"]]}
+  params: {"用了背景事实中没有的经历细节": {"values": ["是", "否"], "by": "AI 理解"}}
   result: flag
   refs: [US-0706-AC3]
 
@@ -202,6 +225,8 @@ rules:
   strength: normative
   applies_to: act.apply.check_ps
   condition: PS 版本.来源 = 学生自改，内容检查发现问题（如用了背景事实中没有的经历、与项目不匹配）
+  check: {"all": [["PS 版本.来源", "=", "学生自改"], ["参数.内容检查发现问题", "=", "是"]]}
+  params: {"内容检查发现问题": {"values": ["是", "否"], "by": "AI 理解"}}
   result: flag
   description: 交顾问判断，不拦住；只有规则检查（如字数）不通过才拦住
   refs: [BR-36, US-0705-AC6, B13, Q-095]
@@ -213,6 +238,7 @@ rules:
   strength: normative
   applies_to: act.apply.record_final_confirmation
   condition: PS 版本.状态 不是 检查合格，或 PS 版本.是当前版本 = 否
+  check: {"any": [["PS 版本.状态", "!=", "检查合格"], ["PS 版本.是当前版本", "=", "否"]]}
   result: deny
   description: 没有越过的例外；新版本不沿用旧版本的确认
   refs: [BR-16, BR-18, US-0705-AC2, US-0708-AC2, US-0708-AC3, Q-077]
@@ -224,6 +250,7 @@ rules:
   strength: normative
   applies_to: act.apply.revise_ps
   condition: 申请.状态 = 已递交
+  check: {"any": [["申请.状态", "=", "已递交"]]}
   result: deny
   refs: [BR-21, US-0710-AC2, B8, Q-078]
 
@@ -236,6 +263,8 @@ rules:
   strength: normative
   applies_to: act.apply.assess_change_impact
   condition: 评估发现稿件或材料可能要改
+  check: {"any": [["参数.评估发现稿件或材料可能要改", "=", "是"]]}
+  params: {"评估发现稿件或材料可能要改": {"values": ["是", "否"], "by": "AI 理解"}}
   result: escalate
   description: 只提醒顾问重新评估，不自动重写或执行
   refs: [BR-23, US-1701-AC5, B6, Q-053]
@@ -248,6 +277,8 @@ rules:
   strength: normative
   applies_to: act.apply.assess_change_impact
   condition: 提醒或待办的接收人不是顾问
+  check: {"any": [["参数.接收人", "!=", "顾问"]]}
+  params: {"接收人": {"values": ["顾问", "学生", "客户", "其他"], "by": "调用方输入"}}
   result: deny
   refs: [BR-27, BR-28]
 

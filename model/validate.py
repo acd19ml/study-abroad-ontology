@@ -11,12 +11,16 @@ import sys
 
 import yaml
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import expr as X  # noqa: E402
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MODEL = ROOT / "model" / "contexts"
 PRD = ROOT / "docs" / "requirements" / "product-requirements-v0.1.md"
 QUESTIONS = ROOT / "docs" / "scenarios" / "first-scenario" / "questions.md"
 GOLDEN = ROOT / "evals" / "golden" / "dev-v0.1.yaml"
 EVIDENCE = ROOT / "evals" / "golden" / "evidence-dev-v0.1.yaml"
+CASES = ROOT / "model" / "cases.yaml"
 
 PREFIX = r"(?:ctx|vs|cap|flow|act|role|obj|rel|fact|rule|pol|evt|term|scope|scn|plan|tool)"
 ID_RE = re.compile(rf"^{PREFIX}\.[a-z0-9_]+(?:\.[a-z0-9_]+)?(?:/.+)?$")
@@ -89,6 +93,104 @@ def member_names(o):
     if o.get("states"):
         names.add("状态")
     return names
+
+
+def check_exprs(els):
+    """受限表达式（白皮书 5.6、5.8；Q-107）：概念引用可解析；正反例题全部通过；列出仍只有文字的条件和口径。"""
+    objs = {e["name"]: e for e in els.values() if e["_type"] == "object"}
+    vocab = {}
+    for name, o in objs.items():
+        v = member_names(o) | set(o.get("identity", []))
+        v |= {els[f]["name"] for f in o.get("facts", []) if f in els}
+        vocab[name] = v
+    for f in (e for e in els.values() if e["_type"] == "fact"):
+        if f["of"] in els and els[f["of"]]["_type"] == "object":
+            vocab[els[f["of"]]["name"]].add(f["name"])
+    for r in (e for e in els.values() if e["_type"] == "relation"):
+        a, b = els.get(r["from"], {}).get("name"), els.get(r["to"], {}).get("name")
+        if a in vocab and b in vocab:
+            vocab[a].add(b)
+            vocab[b].add(a)
+    facts_by_ref = {}
+    for f in (e for e in els.values() if e["_type"] == "fact"):
+        owner = els.get(f["of"], {})
+        if owner.get("_type") == "object":
+            facts_by_ref[f"{owner['name']}.{f['name']}"] = f
+
+    def resolve(ref, params):
+        head, _, tail = ref.partition(".")
+        if head == "参数":
+            return tail in (params or {})
+        return head in vocab and tail in vocab[head]
+
+    fields = [("rule", "check", "condition"), ("fact", "expr", "rule"), ("activity", "pre_check", "pre"), ("scene", "check", "recognize")]
+    text_only = []
+    for e in els.values():
+        for typ, f, txt in fields:
+            if e["_type"] != typ:
+                continue
+            if f not in e:
+                if typ == "activity" and str(e.get("pre", "")).strip() in ("—", "", "None"):
+                    continue
+                if typ == "rule" and e.get("result") == "allow":
+                    continue  # 放行规则不进控制层，由拦截规则和前置条件的正例题覆盖（Q-107）
+                text_only.append(e["id"])
+                continue
+            try:
+                for ref, _ in X.refs(e[f]):
+                    if not resolve(ref, e.get("params")):
+                        err("受限表达式", f"{e['id']}.{f} 引用了模型中没有的概念 {ref}")
+            except X.ExprError as ex:
+                err("受限表达式", f"{e['id']}.{f}：{ex}")
+    if text_only:
+        warnings.append(f"只有文字、没有受限表达式的条件或口径（{len(text_only)}）：" + "，".join(sorted(text_only)))
+
+    if not CASES.exists():
+        warnings.append("正反例题文件不存在，未运行")
+        return set()
+    cases = yaml.safe_load(CASES.read_text(encoding="utf-8"))["cases"]
+    passed, covered = 0, set()
+    for c in cases:
+        t = els.get(c["target"])
+        if t is None:
+            err("正反例题", f"{c['id']} 的对象 {c['target']} 不存在")
+            continue
+        sit = X.Situation(c.get("given") or {}, facts_by_ref)
+        try:
+            if t["_type"] == "rule" and "among" in t.get("check", {}):
+                got = X.order_of(t["check"], c["items"], sit)
+            elif t["_type"] == "rule":
+                got = t["result"] if X.holds(t["check"], sit) else "不触发"
+            elif t["_type"] == "fact":
+                got = X.value_of(t["expr"], sit)
+            elif t["_type"] == "activity":
+                got = "满足" if X.holds(t["pre_check"], sit) else "不满足"
+            elif t["_type"] == "scene":
+                got = "命中" if X.holds(t["check"], sit) else "不命中"
+            else:
+                err("正反例题", f"{c['id']} 的对象类型 {t['_type']} 不支持")
+                continue
+        except (KeyError, X.ExprError) as ex:
+            err("正反例题", f"{c['id']}：{t['id']} 无法求值（{ex}）")
+            continue
+        if got == c["expect"]:
+            passed += 1
+            covered.add(t["id"])
+        else:
+            err("正反例题", f"{c['id']}（{c.get('source', '')}）：期望 {c['expect']}，算出 {got}")
+    with_expr = [e["id"] for e in els.values() for typ, f, _ in fields if e["_type"] == typ and f in e]
+    print(f"受限表达式：{len(with_expr)} 个；正反例题 {passed}/{len(cases)} 通过")
+    pending = [c["id"] for c in cases if c.get("source") == "待确认"]
+    if pending:
+        print(f"  其中待业务方确认答案的例题 {len(pending)} 道")
+    missing = sorted(set(with_expr) - covered)
+    if missing:
+        warnings.append(f"没有正反例题的表达式（{len(missing)}）：" + "，".join(missing))
+    failed = {c["target"] for c in cases} - covered
+    unconfirmed = {c["target"] for c in cases if c.get("source") == "待确认"}
+    if unconfirmed:
+        print(f"  有待确认例题、暂不算已确认的表达式 {len(unconfirmed)} 个")
+    return covered - failed - unconfirmed
 
 
 def main():
@@ -270,6 +372,8 @@ def main():
     # 9 锚点覆盖：按目标能力决定是否适用（白皮书 5.8）；当前目标能力只到读模型（Q-106），不检查
     warnings.append("锚点覆盖：目标能力只到读模型（Q-106），未检查")
 
+    verified = check_exprs(els)
+
     counts = {}
     for e in els.values():
         counts[e["_type"]] = counts.get(e["_type"], 0) + 1
@@ -324,9 +428,9 @@ def main():
                 for x in chain.get("elements", []):
                     e = els.get(x.partition("/")[0], {})
                     if (e.get("_type") == "rule" and e.get("result") in ("deny", "escalate")) or e.get("_type") == "fact":
-                        if not e.get("check"):
+                        if e["id"] not in verified:
                             need.append(e["id"])
-                return f"未写受限表达式：{', '.join(sorted(set(need)))}" if need else None
+                return f"受限表达式未写、正反例题未通过或答案待确认：{', '.join(sorted(set(need)))}" if need else None
             return None if has_anchor_or_tool else "没有锚点和 L3 工具"
 
         per_cap, unlocked, locked = {}, [], []

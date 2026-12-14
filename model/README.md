@@ -18,7 +18,9 @@
 | `contexts/apply/scenes.yaml` | L2 决策场景与方案 |
 | `contexts/apply/roles.yaml` | 角色 |
 | `contexts/apply/terms.yaml` | 术语与元素的对应 |
-| `validate.py` | 白皮书 5.8 的校验，以及金标依据覆盖率 |
+| `validate.py` | 白皮书 5.8 的校验、正反例题、金标依据覆盖率与能力解锁 |
+| `expr.py` | 受限表达式的求值器（ADR 0001） |
+| `cases.yaml` | 受限表达式的正反例题，由 `validate.py` 运行 |
 
 ## 写法约定
 
@@ -26,6 +28,7 @@
 - 状态、记录属性以“对象 ID/名称”引用，如 `obj.apply.application/待递交`。
 - 条件、口径、前置条件中的“对象名称.成员名称”（如 `申请.状态`、`PS 版本.是否超长`）必须是该对象的状态、记录属性或业务事实，由校验脚本检查。
 - 依据链在 `evals/golden/evidence-dev-v0.1.yaml`，与题目分开存放。
+- 条件和口径同时写文字和受限表达式（`check`、`expr`、`pre_check`），写法见 [ADR 0001](../docs/adr/0001-restricted-expressions.md)；求值器是 `expr.py`，正反例题在 `cases.yaml`（Q-107）。
 
 ## 校验
 

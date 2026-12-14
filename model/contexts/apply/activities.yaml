@@ -90,6 +90,8 @@ activities:
   inputs: [obj.apply.program_recommendation]
   outputs: [obj.apply.application]
   pre: 项目有分支时，同时确认一个所选分支
+  pre_check: {"any": [["申请项目.分支选项", "未录入"], ["参数.所选分支数", "=", 1]]}
+  params: {"所选分支数": {"by": "调用方输入"}}
   post:
     effect: 客户选择申请的项目建立申请，状态为准备中；选择意向只用于安排准备，不是递交授权
     attributes: [项目建议.客户选择, 申请.所选分支]
@@ -118,6 +120,7 @@ activities:
   inputs: [obj.apply.application]
   outputs: [obj.apply.application]
   pre: 申请.达标判断 = 未达标
+  pre_check: ["申请.达标判断", "=", "未达标"]
   post:
     effect: 记录未达标原因和顾问与客户的决定；不改变达标判断
     attributes: [申请.继续申请决定, 申请.未达标原因]
@@ -133,6 +136,7 @@ activities:
   inputs: [obj.apply.application]
   outputs: [obj.apply.material_checklist]
   pre: 申请.材料已全部定稿 = 是；申请.状态 = 准备中
+  pre_check: {"all": [["申请.材料已全部定稿", "=", "是"], ["申请.状态", "=", "准备中"]]}
   post:
     effect: 按项目要求列出全部材料（PS 具体到定稿版本），有分支的所选分支也列一项；顾问在微信中发给客户
     attributes: [清单项.材料, 清单项.最终版本]
@@ -162,6 +166,7 @@ activities:
   inputs: [obj.apply.checklist_item, 新的最终版本]
   outputs: [obj.apply.checklist_item]
   pre: 已发出材料清单，申请.还没递交 = 是
+  pre_check: {"all": [{"exists": "申请.材料清单"}, ["申请.还没递交", "=", "是"]]}
   post:
     effect: 清单确认后、递交前某项材料又改了，这一项换成新的最终版本、确认失效，要重新确认；其他项的确认保留。待递交的申请退回准备中
     attributes: [清单项.最终版本, 清单项.确认日期]
@@ -176,6 +181,7 @@ activities:
   inputs: [obj.apply.application]
   outputs: [obj.apply.application]
   pre: 申请.状态 = 待递交
+  pre_check: ["申请.状态", "=", "待递交"]
   post:
     effect: 顾问在网申系统手动递交后在系统中确认记录。之后不再提醒稿件和项目要求的变化，也不再修改该项目的稿件；语言成绩更新除外
     emits: [evt.apply.application_submitted]
@@ -190,6 +196,7 @@ activities:
   inputs: [obj.apply.application]
   outputs: [obj.apply.application]
   pre: 申请.还没递交 = 是
+  pre_check: ["申请.还没递交", "=", "是"]
   post:
     effect: 递交前任何时候都可以放弃，不记原因；记下放弃前状态。放弃与未达标后的选择是两件事
     attributes: [申请.放弃前状态]
@@ -205,6 +212,7 @@ activities:
   inputs: [obj.apply.application]
   outputs: [obj.apply.application]
   pre: 申请.状态 = 已放弃
+  pre_check: ["申请.状态", "=", "已放弃"]
   post:
     effect: 回到放弃前的状态和进度，不重新开始，原有确认继续有效；补提醒放弃期间的变化，导致材料要改的按更换清单项材料处理
     emits: [evt.apply.application_restored]
@@ -221,6 +229,7 @@ activities:
   inputs: [obj.apply.application]
   outputs: [obj.apply.application]
   pre: 申请.状态 = 已递交
+  pre_check: ["申请.状态", "=", "已递交"]
   post:
     effect: 录入录取（含有条件录取）或被拒；候补、面试邀请记为申请进展，不算结果；系统不自动更新结果
     attributes: [申请.申请结果, 申请.申请进展]
@@ -282,6 +291,7 @@ activities:
   inputs: [项目要求和课程, 本学生的已确认背景事实和素材, 方向通用初稿（如有）, 本学生其他项目的已审核的 PS, PS 编写标准, 已确认的中文稿（如有）]
   outputs: [obj.apply.ps_version]
   pre: 申请.还没递交 = 是
+  pre_check: ["申请.还没递交", "=", "是"]
   post:
     effect: AI 自己取得上述资料，缺少的明确列出、不编造；不取其他学生的 PS。可以直接起草英文稿，也可以依据已确认的中文稿生成英文；中文确认不是前提。有分支的按所选分支定制；要求存在冲突时尽量同时满足两个值
     attributes: [PS 版本.语言, PS 版本.来源]
@@ -296,6 +306,7 @@ activities:
   inputs: [obj.apply.ps_version, 学生或顾问的反馈]
   outputs: [obj.apply.ps_version]
   pre: 申请.还没递交 = 是
+  pre_check: ["申请.还没递交", "=", "是"]
   post:
     effect: 涉及经历内容或只涉及英文措辞的修改，都可以直接改英文，不必回到中文；形成新版本，要重新检查并重新经学生确认
     attributes: [PS 版本.来源]
@@ -311,6 +322,7 @@ activities:
   inputs: [学生在微信发回的稿件]
   outputs: [obj.apply.ps_version]
   pre: 申请.还没递交 = 是
+  pre_check: ["申请.还没递交", "=", "是"]
   post:
     effect: 作为新版本上传并注明学生自改；同样要检查
     attributes: [PS 版本.来源]
@@ -325,9 +337,10 @@ activities:
   inputs: [obj.apply.ps_version, obj.apply.program_requirement]
   outputs: [obj.apply.ps_version]
   pre: PS 版本.状态 = 待检查
+  pre_check: ["PS 版本.状态", "=", "待检查"]
   post:
     effect: 检查题目回应、字数和格式、背景真实、项目匹配、语言与结构。长度按记录的计量单位检查，超出即不合格；要求不可用时列为待核对。用了背景事实中没有的经历细节要标出。学生自改稿的内容问题只提示，交顾问判断
-    attributes: [PS 版本.长度, PS 版本.检查记录]
+    attributes: [PS 版本.词数, PS 版本.字符数, PS 版本.检查记录]
     emits: [evt.apply.ps_checked]
   role: role.apply.ai_assistant
   refs: [US-0706, BR-17, BR-36, C, B7, Q-077, B11, Q-092]
@@ -369,6 +382,7 @@ activities:
   inputs: [obj.apply.ps_version]
   outputs: [obj.apply.ps_version]
   pre: PS 版本.状态 = 检查合格；PS 版本.是当前版本 = 是
+  pre_check: {"all": [["PS 版本.状态", "=", "检查合格"], ["PS 版本.是当前版本", "=", "是"]]}
   post:
     effect: 学生在微信中最终确认，顾问录入，不需要附依据；确认的英文版本即已审核的 PS
   role: role.apply.consultant
@@ -403,6 +417,7 @@ activities:
   inputs: [obj.apply.application, 最新语言成绩]
   outputs: [邮件草稿]
   pre: 申请.状态 = 已递交
+  pre_check: ["申请.状态", "=", "已递交"]
   post:
     effect: 网申递交后无法修改时，起草给该校负责部门的说明邮件；由顾问发送，系统不发送。补充成绩属于既有事实说明，不需要先取得客户决定
   role: role.apply.ai_assistant

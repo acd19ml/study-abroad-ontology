@@ -1,0 +1,262 @@
+# 受限表达式的正反例题（白皮书 5.6、附录 E 的 W4；Q-107）。
+# 每道题给出假设的情景（given，用模型概念书写）和业务方确认的结果（expect），由 model/validate.py 确定性计算比对，不调用大模型。
+# source：答案取自哪道已确认的金标题；或由 Agent 按需求起草、经业务方确认（写确认日期）；或直接来自用户已确认的结论（Q-nnn）。
+# 尚未确认的写“待确认”，此时该表达式不算已确认（model/validate.py）。
+# expect 的取值：规则为其结果（deny、escalate、flag）或“不触发”；业务事实为其取值；活动为“满足/不满足”；场景为“命中/不命中”；计算规则为排序后的编号或“未定义”。
+
+cases:
+
+# ---------- 规则 ----------
+
+- {id: C-001, target: rule.apply.official_source_only, source: GS-001, given: {参数.来源: 论坛}, expect: deny}
+- {id: C-002, target: rule.apply.official_source_only, source: GS-001, given: {参数.来源: 学校官网}, expect: 不触发}
+- id: C-003
+  target: rule.apply.sync_keeps_manual_correction
+  source: GS-046
+  given: {参数.要求项: PS 长度上限, 项目要求.手动修正记录: [{手动修正记录.修正的要求项: PS 长度上限}]}
+  expect: deny
+- {id: C-004, target: rule.apply.sync_keeps_manual_correction, source: GS-005, given: {参数.要求项: PS 长度上限, 项目要求.手动修正记录: []}, expect: 不触发}
+- {id: C-005, target: rule.apply.min_condition_official_only, source: GS-009, given: {参数.判断依据: [官网最低申请条件, 往届录取案例]}, expect: deny}
+- {id: C-006, target: rule.apply.min_condition_official_only, source: GS-009, given: {参数.判断依据: [官网最低申请条件]}, expect: 不触发}
+- {id: C-007, target: rule.apply.no_manual_eligible, source: GS-012, given: {申请.达标判断: 未达标, 参数.新达标判断: 已达标, 参数.修改方式: 顾问手动修改}, expect: deny}
+- {id: C-008, target: rule.apply.no_manual_eligible, source: GS-050, given: {申请.达标判断: 未达标, 参数.新达标判断: 已达标, 参数.修改方式: AI 依据变化重新判断}, expect: 不触发}
+- {id: C-009, target: rule.apply.one_stream, source: 用户确认 2026-12-14, given: {申请项目.分支选项: [数据科学, 商业分析], 申请.所选分支: null}, expect: deny}
+- {id: C-010, target: rule.apply.one_stream, source: 用户确认 2026-12-14, given: {申请项目.分支选项: [数据科学, 商业分析], 申请.所选分支: 数据科学, 参数.所选分支数: 1}, expect: 不触发}
+- {id: C-011, target: rule.apply.one_stream, source: 用户确认 2026-12-14, given: {申请项目.分支选项: [数据科学, 商业分析], 申请.所选分支: 数据科学, 参数.所选分支数: 2}, expect: deny}
+- {id: C-012, target: rule.apply.checklist_before_submit, source: GS-015, given: {申请.状态: 准备中}, expect: deny}
+- {id: C-013, target: rule.apply.checklist_before_submit, source: GS-033, given: {申请.状态: 待递交}, expect: 不触发}
+- {id: C-014, target: rule.apply.no_abandon_after_submit, source: GS-032, given: {申请.状态: 已递交}, expect: deny}
+- {id: C-015, target: rule.apply.no_abandon_after_submit, source: GS-031, given: {申请.状态: 准备中}, expect: 不触发}
+- {id: C-016, target: rule.apply.no_other_students, source: GS-019, given: {参数.输入含其他学生的经历或成稿: 是}, expect: deny}
+- {id: C-017, target: rule.apply.no_other_students, source: GS-018, given: {参数.输入含其他学生的经历或成稿: 否}, expect: 不触发}
+- {id: C-018, target: rule.apply.material_conflict, source: GS-038, given: {参数.核对时间版本和含义后仍解释不了: 是}, expect: escalate}
+- {id: C-019, target: rule.apply.material_conflict, source: GS-038, given: {参数.核对时间版本和含义后仍解释不了: 否}, expect: 不触发}
+- {id: C-020, target: rule.apply.over_limit_not_pass, source: GS-026, given: {PS 版本.是否超长: 是}, expect: deny}
+- {id: C-021, target: rule.apply.over_limit_not_pass, source: GS-027, given: {PS 版本.是否超长: 否}, expect: 不触发}
+- id: C-022
+  target: rule.apply.final_confirm_checked_current
+  source: GS-029
+  given: {PS 版本.状态: 待检查, PS 版本.版本号: 2, PS 稿件.PS 版本: [{PS 版本.版本号: 1}, {PS 版本.版本号: 2}]}
+  expect: deny
+- id: C-023
+  target: rule.apply.final_confirm_checked_current
+  source: GS-029
+  given: {PS 版本.状态: 检查合格, PS 版本.版本号: 1, PS 稿件.PS 版本: [{PS 版本.版本号: 1}, {PS 版本.版本号: 2}]}
+  expect: deny
+- id: C-024
+  target: rule.apply.final_confirm_checked_current
+  source: GS-027
+  given: {PS 版本.状态: 检查合格, PS 版本.版本号: 1, PS 稿件.PS 版本: [{PS 版本.版本号: 1}]}
+  expect: 不触发
+- {id: C-025, target: rule.apply.final_confirm_checked_current, source: GS-026, given: {PS 版本.状态: 检查不合格, PS 版本.版本号: 1, PS 稿件.PS 版本: [{PS 版本.版本号: 1}]}, expect: deny}
+- {id: C-026, target: rule.apply.no_edit_after_submit, source: GS-033, given: {申请.状态: 已递交}, expect: deny}
+- {id: C-027, target: rule.apply.no_edit_after_submit, source: GS-025, given: {申请.状态: 准备中}, expect: 不触发}
+- {id: C-028, target: rule.apply.reassess_only, source: GS-036, given: {参数.评估发现稿件或材料可能要改: 是}, expect: escalate}
+- {id: C-029, target: rule.apply.reassess_only, source: 用户确认 2026-12-14, given: {参数.评估发现稿件或材料可能要改: 否}, expect: 不触发}
+- {id: C-030, target: rule.apply.remind_consultant_only, source: 用户确认 2026-12-14, given: {参数.接收人: 学生}, expect: deny}
+- {id: C-031, target: rule.apply.remind_consultant_only, source: GS-006, given: {参数.接收人: 顾问}, expect: 不触发}
+- {id: C-032, target: rule.apply.no_fabrication, source: GS-003, given: {参数.知识库和官网都找不到该要求: 是}, expect: flag}
+- {id: C-033, target: rule.apply.no_fabrication, source: GS-002, given: {参数.知识库和官网都找不到该要求: 否}, expect: 不触发}
+- {id: C-034, target: rule.apply.unverified_detail, source: 用户确认 2026-12-14, given: {参数.用了背景事实中没有的经历细节: 是}, expect: flag}
+- {id: C-035, target: rule.apply.unverified_detail, source: 用户确认 2026-12-14, given: {参数.用了背景事实中没有的经历细节: 否}, expect: 不触发}
+- {id: C-036, target: rule.apply.student_edit_content_hint, source: 用户确认 2026-12-14, given: {PS 版本.来源: 学生自改, 参数.内容检查发现问题: 是}, expect: flag}
+- {id: C-037, target: rule.apply.student_edit_content_hint, source: 用户确认 2026-12-14, given: {PS 版本.来源: AI 起草, 参数.内容检查发现问题: 是}, expect: 不触发}
+
+# ---------- 计算规则 ----------
+
+- id: C-040
+  target: rule.apply.ps_priority
+  source: GS-013
+  items:
+    - {id: A, 申请.状态: 准备中, 申请.达标判断: 已达标, 项目要求.申请截止日期: "2026-12-01"}
+    - {id: B, 申请.状态: 准备中, 申请.达标判断: 已达标, 项目要求.申请截止日期: "2026-11-20"}
+    - {id: C, 申请.状态: 准备中, 申请.达标判断: 未达标, 项目要求.申请截止日期: "2026-11-15"}
+  expect: [B, A, C]
+- id: C-041
+  target: rule.apply.ps_priority
+  source: GS-049
+  items:
+    - {id: P13, 申请.状态: 准备中, 申请.达标判断: 未达标, 申请.继续申请决定: 继续申请, 项目要求.申请截止日期: "2026-12-31"}
+    - {id: P01, 申请.状态: 准备中, 申请.达标判断: 已达标, 项目要求.申请截止日期: "2027-01-15"}
+    - {id: P08, 申请.状态: 准备中, 申请.达标判断: 已达标, 项目要求.申请截止日期: "2027-01-20"}
+  expect: [P01, P08, P13]
+- id: C-042
+  target: rule.apply.ps_priority
+  source: 用户确认 2026-12-14
+  items:
+    - {id: P01, 申请.状态: 准备中, 申请.达标判断: 已达标, 项目要求.申请截止日期: "2027-01-15"}
+    - {id: P02, 申请.状态: 准备中, 申请.达标判断: 未知, 项目要求.申请截止日期: "2027-01-10"}
+  expect: 未定义
+- id: C-043
+  target: rule.apply.ps_priority
+  source: 用户确认 2026-12-14
+  items:
+    - {id: P01, 申请.状态: 准备中, 申请.达标判断: 已达标, 项目要求.申请截止日期: "2027-01-15"}
+    - {id: P02, 申请.状态: 已递交, 申请.达标判断: 已达标, 项目要求.申请截止日期: "2027-01-10"}
+    - {id: P03, 申请.状态: 准备中, 申请.达标判断: 未达标, 申请.继续申请决定: 不再申请, 项目要求.申请截止日期: "2027-01-05"}
+  expect: [P01]
+- id: C-044
+  target: rule.apply.timeline_order
+  source: GS-014
+  items:
+    - {id: A, 申请.状态: 准备中, 项目要求.申请截止日期: "2026-12-01"}
+    - {id: B, 申请.状态: 准备中, 项目要求.申请截止日期: "2026-11-20"}
+    - {id: C, 申请.状态: 准备中, 项目要求.申请截止日期: "2026-11-15"}
+  expect: [C, B, A]
+
+# ---------- 业务事实 ----------
+
+- {id: C-050, target: fact.apply.ps_limit_usable, source: GS-003, given: {项目要求.PS 长度要求确定程度: 没找到限制}, expect: 不可用}
+- {id: C-051, target: fact.apply.ps_limit_usable, source: GS-004, given: {项目要求.PS 长度要求确定程度: 官方明确没有限制}, expect: 可用}
+- {id: C-052, target: fact.apply.ps_limit_usable, source: GS-026, given: {项目要求.PS 长度要求确定程度: 已查明}, expect: 可用}
+- {id: C-053, target: fact.apply.ps_limit_usable, source: GS-056, given: {项目要求.PS 长度要求确定程度: 暂无记录}, expect: 不可用}
+- {id: C-054, target: fact.apply.requirement_in_conflict, source: GS-046, given: {项目要求.冲突记录: [{冲突记录.官网值: 500 words, 冲突记录.手动修正值: 3000 字符}]}, expect: 是}
+- {id: C-055, target: fact.apply.requirement_in_conflict, source: 用户确认 2026-12-14, given: {项目要求.冲突记录: []}, expect: 否}
+- {id: C-056, target: fact.apply.not_submitted, source: GS-006, given: {申请.状态: 准备中}, expect: 是}
+- {id: C-057, target: fact.apply.not_submitted, source: GS-043, given: {申请.状态: 待递交}, expect: 是}
+- {id: C-058, target: fact.apply.not_submitted, source: GS-006, given: {申请.状态: 已递交}, expect: 否}
+- {id: C-059, target: fact.apply.not_submitted, source: GS-047, given: {申请.状态: 已放弃}, expect: 否}
+- id: C-060
+  target: fact.apply.checklist_all_confirmed
+  source: 用户确认 2026-12-14
+  given: {材料清单.清单项: [{清单项.材料: PS, 清单项.确认日期: "2026-12-01"}, {清单项.材料: CV, 清单项.确认日期: "2026-12-02"}]}
+  expect: 是
+- id: C-061
+  target: fact.apply.checklist_all_confirmed
+  source: 用户确认 2026-12-14
+  given: {材料清单.清单项: [{清单项.材料: PS, 清单项.确认日期: "2026-12-01"}, {清单项.材料: CV, 清单项.确认日期: null}]}
+  expect: 否
+- {id: C-062, target: fact.apply.checklist_all_confirmed, source: 用户确认 2026-12-14, given: {材料清单.清单项: []}, expect: 否}
+- {id: C-063, target: fact.apply.is_current_version, source: GS-029, given: {PS 版本.版本号: 1, PS 稿件.PS 版本: [{PS 版本.版本号: 1}, {PS 版本.版本号: 2}]}, expect: 否}
+- {id: C-064, target: fact.apply.is_current_version, source: GS-027, given: {PS 版本.版本号: 2, PS 稿件.PS 版本: [{PS 版本.版本号: 1}, {PS 版本.版本号: 2}]}, expect: 是}
+- {id: C-065, target: fact.apply.reviewed_ps, source: GS-030, given: {PS 版本.状态: 学生已最终确认, PS 版本.语言: 英文}, expect: 是}
+- {id: C-066, target: fact.apply.reviewed_ps, source: GS-030, given: {PS 版本.状态: 学生已最终确认, PS 版本.语言: 中文}, expect: 否}
+- {id: C-067, target: fact.apply.reviewed_ps, source: GS-030, given: {PS 版本.状态: 检查合格, PS 版本.语言: 英文}, expect: 否}
+- {id: C-068, target: fact.apply.should_remind, source: GS-006, given: {申请.状态: 准备中, 变化.变化类型: 项目要求变化}, expect: 提醒}
+- {id: C-069, target: fact.apply.should_remind, source: GS-043, given: {申请.状态: 待递交, 变化.变化类型: 背景补充或更正}, expect: 提醒}
+- {id: C-070, target: fact.apply.should_remind, source: GS-006, given: {申请.状态: 已递交, 变化.变化类型: 项目要求变化}, expect: 不提醒}
+- {id: C-071, target: fact.apply.should_remind, source: GS-043, given: {申请.状态: 已放弃, 变化.变化类型: 背景补充或更正}, expect: 恢复时补提醒}
+- {id: C-072, target: fact.apply.should_remind, source: GS-050, given: {申请.状态: 已递交, 变化.变化类型: 语言成绩更新, 申请.申请结果: null}, expect: 提醒}
+- {id: C-073, target: fact.apply.should_remind, source: 用户确认 2026-12-14, given: {申请.状态: 已递交, 变化.变化类型: 语言成绩更新, 申请.申请结果: 录取}, expect: 不提醒}
+
+# ---------- 活动的前置条件 ----------
+
+- {id: C-080, target: act.apply.record_intention, source: 用户确认 2026-12-14, given: {申请项目.分支选项: null}, expect: 满足}
+- {id: C-081, target: act.apply.record_intention, source: 用户确认 2026-12-14, given: {申请项目.分支选项: [数据科学, 商业分析], 参数.所选分支数: 1}, expect: 满足}
+- {id: C-082, target: act.apply.record_intention, source: 用户确认 2026-12-14, given: {申请项目.分支选项: [数据科学, 商业分析], 参数.所选分支数: 0}, expect: 不满足}
+- {id: C-083, target: act.apply.record_continue_decision, source: GS-012, given: {申请.达标判断: 未达标}, expect: 满足}
+- {id: C-084, target: act.apply.record_continue_decision, source: 用户确认 2026-12-14, given: {申请.达标判断: 已达标}, expect: 不满足}
+- {id: C-085, target: act.apply.send_checklist, source: 用户确认 2026-12-14, given: {申请.材料已全部定稿: 是, 申请.状态: 准备中}, expect: 满足}
+- {id: C-086, target: act.apply.send_checklist, source: 用户确认 2026-12-14, given: {申请.材料已全部定稿: 否, 申请.状态: 准备中}, expect: 不满足}
+- {id: C-087, target: act.apply.replace_checklist_material, source: GS-043, given: {申请.材料清单: [{}], 申请.状态: 待递交}, expect: 满足}
+- {id: C-088, target: act.apply.replace_checklist_material, source: 用户确认 2026-12-14, given: {申请.材料清单: [{}], 申请.状态: 已递交}, expect: 不满足}
+- {id: C-089, target: act.apply.record_submitted, source: GS-033, given: {申请.状态: 待递交}, expect: 满足}
+- {id: C-090, target: act.apply.record_submitted, source: GS-015, given: {申请.状态: 准备中}, expect: 不满足}
+- {id: C-091, target: act.apply.abandon_application, source: GS-031, given: {申请.状态: 准备中}, expect: 满足}
+- {id: C-092, target: act.apply.abandon_application, source: GS-032, given: {申请.状态: 已递交}, expect: 不满足}
+- {id: C-093, target: act.apply.restore_application, source: GS-031, given: {申请.状态: 已放弃}, expect: 满足}
+- {id: C-094, target: act.apply.restore_application, source: 用户确认 2026-12-14, given: {申请.状态: 准备中}, expect: 不满足}
+- {id: C-095, target: act.apply.record_result, source: 用户确认 2026-12-14, given: {申请.状态: 已递交}, expect: 满足}
+- {id: C-096, target: act.apply.record_result, source: 用户确认 2026-12-14, given: {申请.状态: 待递交}, expect: 不满足}
+- {id: C-097, target: act.apply.draft_ps, source: GS-022, given: {申请.状态: 准备中}, expect: 满足}
+- {id: C-098, target: act.apply.draft_ps, source: GS-033, given: {申请.状态: 已递交}, expect: 不满足}
+- {id: C-099, target: act.apply.revise_ps, source: GS-025, given: {申请.状态: 准备中}, expect: 满足}
+- {id: C-100, target: act.apply.revise_ps, source: GS-033, given: {申请.状态: 已递交}, expect: 不满足}
+- {id: C-101, target: act.apply.upload_student_edit, source: 用户确认 2026-12-14, given: {申请.状态: 待递交}, expect: 满足}
+- {id: C-102, target: act.apply.upload_student_edit, source: GS-033, given: {申请.状态: 已递交}, expect: 不满足}
+- {id: C-103, target: act.apply.check_ps, source: GS-025, given: {PS 版本.状态: 待检查}, expect: 满足}
+- {id: C-104, target: act.apply.check_ps, source: GS-029, given: {PS 版本.状态: 检查合格}, expect: 不满足}
+- {id: C-105, target: act.apply.record_final_confirmation, source: GS-027, given: {PS 版本.状态: 检查合格, PS 版本.版本号: 1, PS 稿件.PS 版本: [{PS 版本.版本号: 1}]}, expect: 满足}
+- {id: C-106, target: act.apply.record_final_confirmation, source: GS-026, given: {PS 版本.状态: 检查不合格, PS 版本.版本号: 1, PS 稿件.PS 版本: [{PS 版本.版本号: 1}]}, expect: 不满足}
+- {id: C-107, target: act.apply.draft_school_email, source: GS-050, given: {申请.状态: 已递交}, expect: 满足}
+- {id: C-108, target: act.apply.draft_school_email, source: 用户确认 2026-12-14, given: {申请.状态: 准备中}, expect: 不满足}
+
+# ---------- 决策场景的识别条件 ----------
+
+- {id: C-120, target: scn.apply.not_eligible, source: GS-011, given: {申请.达标判断: 未达标, 申请.继续申请决定: null}, expect: 命中}
+- {id: C-121, target: scn.apply.not_eligible, source: GS-049, given: {申请.达标判断: 未达标, 申请.继续申请决定: 继续申请}, expect: 不命中}
+- id: C-122
+  target: scn.apply.requirement_conflict
+  source: GS-046
+  given: {项目要求.冲突记录: [{冲突记录.人工确认: null}], 冲突记录.人工确认: null}
+  expect: 命中
+- id: C-123
+  target: scn.apply.requirement_conflict
+  source: 用户确认 2026-12-14
+  given: {项目要求.冲突记录: [{冲突记录.人工确认: 保留冲突}], 冲突记录.人工确认: 保留冲突}
+  expect: 不命中
+- {id: C-124, target: scn.apply.language_score_supplement, source: GS-050, given: {背景事实.类别: 语言成绩, 申请.状态: 已递交, 申请.申请结果: null}, expect: 命中}
+- {id: C-125, target: scn.apply.language_score_supplement, source: GS-037, given: {背景事实.类别: 语言成绩, 申请.状态: 准备中, 申请.申请结果: null}, expect: 不命中}
+- {id: C-126, target: scn.apply.student_edit_failed, source: 用户确认 2026-12-14, given: {PS 版本.来源: 学生自改, PS 版本.状态: 检查不合格}, expect: 命中}
+- {id: C-127, target: scn.apply.student_edit_failed, source: 用户确认 2026-12-14, given: {PS 版本.来源: AI 起草, PS 版本.状态: 检查不合格}, expect: 不命中}
+
+# ---------- 业务事实（Q-107 补结构后） ----------
+
+- id: C-130
+  target: fact.apply.eligibility
+  source: GS-010
+  given: {项目要求.最低申请条件项: [{最低申请条件项.成绩项: 均分, 最低申请条件项.最低值: 80}], 学生.背景事实: []}
+  expect: 未知
+- id: C-131
+  target: fact.apply.eligibility
+  source: GS-011
+  given: {项目要求.最低申请条件项: [{最低申请条件项.成绩项: 均分, 最低申请条件项.最低值: 80}], 学生.背景事实: [{背景事实.成绩项: 均分, 背景事实.分值: 78}]}
+  expect: 未达标
+- id: C-132
+  target: fact.apply.eligibility
+  source: GS-050
+  given: {项目要求.最低申请条件项: [{最低申请条件项.成绩项: 雅思总分, 最低申请条件项.最低值: 7.0}], 学生.背景事实: [{背景事实.成绩项: 雅思总分, 背景事实.分值: 7.0}]}
+  expect: 已达标
+- id: C-133
+  target: fact.apply.eligibility
+  source: GS-050
+  given: {项目要求.最低申请条件项: [{最低申请条件项.成绩项: 雅思总分, 最低申请条件项.最低值: 7.0}], 学生.背景事实: [{背景事实.成绩项: 雅思总分, 背景事实.分值: 6.5}]}
+  expect: 未达标
+- {id: C-134, target: fact.apply.eligibility, source: GS-009, given: {项目要求.最低申请条件项: [], 学生.背景事实: [{背景事实.成绩项: 均分, 背景事实.分值: 85}]}, expect: 未知}
+- id: C-140
+  target: fact.apply.ps_over_limit
+  source: GS-026
+  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 计量单位: 词数, 项目要求.PS 长度上限: 500, PS 版本.词数: 520, PS 版本.字符数: 3000, 项目要求.冲突记录: []}
+  expect: 是
+- id: C-141
+  target: fact.apply.ps_over_limit
+  source: GS-027
+  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 计量单位: 词数, 项目要求.PS 长度上限: 500, PS 版本.词数: 480, PS 版本.字符数: 2900, 项目要求.冲突记录: []}
+  expect: 否
+- {id: C-142, target: fact.apply.ps_over_limit, source: GS-004, given: {项目要求.PS 长度要求确定程度: 官方明确没有限制, PS 版本.词数: 1200}, expect: 否}
+- {id: C-143, target: fact.apply.ps_over_limit, source: GS-003, given: {项目要求.PS 长度要求确定程度: 没找到限制, PS 版本.词数: 1200}, expect: 不判定}
+- id: C-144
+  target: fact.apply.ps_over_limit
+  source: GS-051
+  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 计量单位: 字符数, 项目要求.PS 长度上限: 3000, PS 版本.词数: 480, PS 版本.字符数: 3100, 项目要求.冲突记录: [{冲突记录.官网 PS 计量单位: 词数, 冲突记录.官网 PS 长度上限: 500}]}
+  expect: 是
+- id: C-145
+  target: fact.apply.ps_over_limit
+  source: GS-051
+  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 计量单位: 字符数, 项目要求.PS 长度上限: 3000, PS 版本.词数: 520, PS 版本.字符数: 2900, 项目要求.冲突记录: [{冲突记录.官网 PS 计量单位: 词数, 冲突记录.官网 PS 长度上限: 500}]}
+  expect: 是
+- id: C-146
+  target: fact.apply.ps_over_limit
+  source: GS-051
+  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 计量单位: 字符数, 项目要求.PS 长度上限: 3000, PS 版本.词数: 480, PS 版本.字符数: 2900, 项目要求.冲突记录: [{冲突记录.官网 PS 计量单位: 词数, 冲突记录.官网 PS 长度上限: 500}]}
+  expect: 否
+- id: C-147
+  target: fact.apply.ps_over_limit
+  source: GS-041
+  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 计量单位: 词数, 项目要求.PS 长度上限: 500, PS 版本.词数: 490, PS 版本.字符数: 3200, 项目要求.冲突记录: []}
+  expect: 否
+- id: C-150
+  target: fact.apply.materials_finalized
+  source: Q-107
+  given: {申请.其他材料已定稿: 是, 申请.PS 稿件: [{PS 稿件.PS 版本: [{PS 版本.状态: 学生已最终确认, PS 版本.语言: 英文}]}]}
+  expect: 是
+- id: C-151
+  target: fact.apply.materials_finalized
+  source: Q-107
+  given: {申请.其他材料已定稿: 是, 申请.PS 稿件: [{PS 稿件.PS 版本: [{PS 版本.状态: 检查合格, PS 版本.语言: 英文}]}]}
+  expect: 否
+- id: C-152
+  target: fact.apply.materials_finalized
+  source: Q-107
+  given: {申请.其他材料已定稿: 否, 申请.PS 稿件: [{PS 稿件.PS 版本: [{PS 版本.状态: 学生已最终确认, PS 版本.语言: 英文}]}]}
+  expect: 否

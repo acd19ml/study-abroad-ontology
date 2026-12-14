@@ -8,6 +8,7 @@ scenes:
   name: 已递交项目补充语言成绩
   status: active
   recognize: 背景事实.类别 = 语言成绩 的更新，申请.状态 = 已递交，且 申请.申请结果 未录入（等待结果）
+  check: {"all": [["背景事实.类别", "=", "语言成绩"], ["申请.状态", "=", "已递交"], ["申请.申请结果", "未录入"]]}
   plans:
     - id: plan.apply.supplement_online
       name: 在网申系统补充成绩
@@ -33,6 +34,7 @@ scenes:
   name: 未达标后是否继续申请
   status: active
   recognize: 申请.达标判断 = 未达标，且 申请.继续申请决定 未录入
+  check: {"all": [["申请.达标判断", "=", "未达标"], ["申请.继续申请决定", "未录入"]]}
   plans:
     - id: plan.apply.continue_anyway
       name: 继续申请
@@ -58,6 +60,7 @@ scenes:
   name: 官网值与手动修正值冲突
   status: active
   recognize: 项目要求.要求存在冲突 = 是，且 冲突记录.人工确认 未录入
+  check: {"all": [["项目要求.要求存在冲突", "=", "是"], ["冲突记录.人工确认", "未录入"]]}
   plans:
     - id: plan.apply.keep_both
       name: 保留冲突，写稿同时满足两个值
@@ -86,6 +89,7 @@ scenes:
   status: active
   untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   recognize: PS 版本.来源 = 学生自改，且 PS 版本.状态 = 检查不合格
+  check: {"all": [["PS 版本.来源", "=", "学生自改"], ["PS 版本.状态", "=", "检查不合格"]]}
   plans:
     - id: plan.apply.ai_revises
       name: AI 起草修改版

@@ -48,7 +48,7 @@ chains:
 
 - id: GS-010
   capabilities: [M5]
-  elements: [fact.apply.eligibility, act.apply.judge_eligibility]
+  elements: [fact.apply.eligibility, act.apply.judge_eligibility, obj.apply.min_condition_item]
   note: 缺数据时取“未知”
 
 - id: GS-011
@@ -204,7 +204,7 @@ chains:
 
 - id: GS-048
   capabilities: [I4]
-  elements: [obj.apply.program_requirement/申请截止日期, fact.apply.not_submitted, obj.apply.application/待递交, fact.apply.checklist_all_confirmed, obj.apply.ps_version/检查合格, obj.apply.ps_version/检查不合格, obj.apply.ps_version/长度, fact.apply.ps_over_limit]
+  elements: [obj.apply.program_requirement/申请截止日期, fact.apply.not_submitted, obj.apply.application/待递交, fact.apply.checklist_all_confirmed, obj.apply.ps_version/检查合格, obj.apply.ps_version/检查不合格, obj.apply.ps_version/词数, obj.apply.ps_version/字符数, fact.apply.ps_over_limit]
   note: “截止在某日之前”是带参数的查询条件，不是业务事实（Q-096 G2）
 
 - id: GS-049
