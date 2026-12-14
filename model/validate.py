@@ -318,6 +318,23 @@ def anchor_text(els, gloss, at):
     return json.dumps({k: v for k, v in e.items() if not k.startswith("_")}, ensure_ascii=False)
 
 
+def check_undefined_in_boundary(els):
+    """需求尚未定义的事项写在所属业务能力的边界中，并写明所指的事项（白皮书 6.2 M8，Q-112）。"""
+    def walk(x, path):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                yield from walk(v, path + [str(k)])
+        elif isinstance(x, list):
+            for v in x:
+                yield from walk(v, path)
+        elif isinstance(x, str) and "未定义" in x:
+            yield path
+    for e in els.values():
+        for path in walk({k: v for k, v in e.items() if not k.startswith("_")}, []):
+            if not (e["_type"] == "capability" and path == ["boundary"]):
+                err("未定义归属", f"{e['id']}.{'.'.join(path)} 写了“未定义”：写在所属业务能力的边界中，并写明所指的事项")
+
+
 def check_capability_scope(els):
     """业务能力的说明就是它的范围（browse 作为“范围”展示），要写明范围，不以“见某术语”的引用代替（C38）。"""
     for e in els.values():
@@ -558,6 +575,7 @@ def main():
     check_single_source(els)
     check_prd_coverage(els, prd)
     check_capability_scope(els)
+    check_undefined_in_boundary(els)
 
     counts = {}
     for e in els.values():

@@ -73,7 +73,7 @@ US-0502-AC2:
 US-0503-AC2:
   - {at: obj.apply.program_recommendation, p: 供客户选择是否申请}
 US-0503-AC3:
-  - {at: rule.apply.timeline_order, p: 多轮截止或截止未知时如何显示，需求未定义}
+  - {at: cap.apply.school_planning, p: 尚未定义：申请时间表遇到多轮截止或截止未知时如何显示}
 US-0504-AC1:
   - {at: obj.apply.program_recommendation/客户选择, p: 不等于递交授权}
   - {at: rule.apply.checklist_before_submit, p: 不能替代材料清单的逐项确认}
@@ -107,7 +107,7 @@ US-0507-AC1:
 US-0507-AC2:
   - {at: rule.apply.timeline_order, p: 与 PS 准备顺序是两回事}
 US-0507-AC3:
-  - {at: rule.apply.ps_priority, p: 截止相同或达标未知时如何排，需求未定义}
+  - {at: cap.apply.school_planning, p: PS 准备顺序中截止相同或达标未知时如何排}
 US-0508-AC1:
   - {at: cap.apply.school_planning, p: 客户换方向或换项目不重新协商、不加费}
 US-0601-AC1:
@@ -120,7 +120,7 @@ US-0601-AC3:
 US-0601-AC4:
   - {at: obj.apply.client_material, p: 不要求材料收齐才开始服务}
 US-0601-AC5:
-  - {at: obj.apply.client_material, p: 材料状态怎么记，需求未定义}
+  - {at: cap.apply.background_facts, p: 尚未定义：没有获奖、没有四六级、语言成绩未出等情况下客户材料的状态怎么记}
 US-0602-AC2:
   - {at: cap.apply.background_facts, p: 系统不读取微信、不自动给客户发消息，沟通内容由顾问录入}
 US-0603-AC1:
@@ -264,7 +264,7 @@ US-1101-AC8:
 US-1102-AC1:
   - {at: cap.apply.submission, p: 递交由顾问手动完成后在系统中记录}
 US-1102-AC2:
-  - {at: act.apply.record_submitted, p: 一般网申的实际操作者是谁，需求未定义}
+  - {at: cap.apply.submission, p: 尚未定义：一般网申由谁实际操作}
 US-1103-AC1:
   - {at: obj.apply.application, p: "values: [准备中, 待递交, 已递交, 已放弃]"}
   - {at: act.apply.record_intention, p: 客户选择申请的项目建立申请，状态为准备中}
@@ -309,7 +309,7 @@ US-1601-AC4:
 US-1602-AC1:
   - {at: cap.apply.career_service, p: 实习方向建议、投递渠道}
 US-1602-AC2:
-  - {at: cap.apply.career_service, p: 实习辅导各项的完成条件，需求未定义}
+  - {at: cap.apply.career_service, p: 尚未定义：申请期实习辅导各项的完成条件}
 US-1701-AC1:
   - {at: act.apply.assess_change_impact, p: 新经历影响该学生的背景、素材、相关判断与建议}
 US-1701-AC2:
@@ -354,7 +354,7 @@ US-1802-AC2:
   - {at: role.apply.ai_assistant, p: 按业务规则准备、检查、提醒、回答问题}
   - nonmodel: 规则由系统强制执行是实现方式，由语义服务的动作检查承载，不是模型内容
 US-1802-AC3:
-  - {at: cap.apply.ai_assistant, p: 需要什么确认方式，需求未定义}
+  - {at: cap.apply.ai_assistant, p: 尚未定义：代查、代操作中哪些操作可以代做、需要什么确认方式}
 BR-01:
   - {at: obj.apply.program_requirement/来源, p: 要求只能来自学校官网}
   - {at: obj.apply.program_requirement, p: 某项目某申请季}

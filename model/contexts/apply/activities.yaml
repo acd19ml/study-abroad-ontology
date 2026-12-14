@@ -171,7 +171,7 @@ activities:
   pre: 申请.状态 = 待递交
   pre_check: ["申请.状态", "=", "待递交"]
   post:
-    effect: 顾问在网申系统手动递交后在系统中确认记录；一般网申的实际操作者是谁，需求未定义（US-1102-AC2）。之后不再提醒稿件和项目要求的变化，也不再修改该项目的稿件；语言成绩更新除外
+    effect: 顾问在网申系统手动递交后在系统中确认记录。之后不再提醒稿件和项目要求的变化，也不再修改该项目的稿件；语言成绩更新除外
     emits: [evt.apply.application_submitted]
   role: role.apply.consultant
   refs: [BR-21, BR-34, US-0710, US-1102, US-1103-AC3, B8, Q-078, Q-095]
