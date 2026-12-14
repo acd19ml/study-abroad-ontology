@@ -267,8 +267,8 @@ def main():
             elif re.match(r"^Q-\d+$", r) and f"## {r}：" not in qtext and f"## {r}:" not in qtext:
                 err("出处", f"{e['id']} 的出处 {r} 在 questions.md 中不存在")
 
-    # 9 锚点覆盖：本项目不建锚点（Q-098），跳过
-    warnings.append("锚点覆盖：本项目不建锚点（Q-098），未检查")
+    # 9 锚点覆盖：按目标能力决定是否适用（白皮书 5.8）；当前目标能力只到读模型（Q-106），不检查
+    warnings.append("锚点覆盖：目标能力只到读模型（Q-106），未检查")
 
     counts = {}
     for e in els.values():
@@ -310,6 +310,50 @@ def main():
             used |= nxt
         unused = sorted(e for e in els if els[e]["_type"] not in ("term", "context") and e not in used)
         print(f"依据覆盖率：{covered}/{len(confirmed)}（{covered / len(confirmed):.0%}）")
+
+        # 能力解锁（白皮书 6.2、9.1；Q-106）。M1–M4、M6–M8 只需 L1、L2；M5 要求依据链中拦截、转人工的规则
+        # 和引用的业务事实都写了受限表达式（check）；M9、M10 及读实例、写实例要求锚点和 L3 工具，本项目尚未建。
+        caps_known = {f"M{i}" for i in range(1, 11)} | {f"I{i}" for i in range(1, 7)} | {"X1", "X2", "X3"}
+        has_anchor_or_tool = any(e["_type"] in ("anchor", "tool") for e in els.values())
+
+        def locked_reason(cap, chain):
+            if cap in ("M1", "M2", "M3", "M4", "M6", "M7", "M8"):
+                return None
+            if cap == "M5":
+                need = []
+                for x in chain.get("elements", []):
+                    e = els.get(x.partition("/")[0], {})
+                    if (e.get("_type") == "rule" and e.get("result") in ("deny", "escalate")) or e.get("_type") == "fact":
+                        if not e.get("check"):
+                            need.append(e["id"])
+                return f"未写受限表达式：{', '.join(sorted(set(need)))}" if need else None
+            return None if has_anchor_or_tool else "没有锚点和 L3 工具"
+
+        per_cap, unlocked, locked = {}, [], []
+        for qid in confirmed:
+            c = evmap.get(qid) or {}
+            cl = c.get("capabilities") or []
+            if not cl:
+                err("能力标注", f"{qid} 没有标注能力")
+                continue
+            bad = [x for x in cl if x not in caps_known]
+            if bad:
+                err("能力标注", f"{qid} 能力编号无效 {bad}")
+            reasons = []
+            for x in cl:
+                per_cap[x] = per_cap.get(x, 0) + 1
+                r = locked_reason(x, c)
+                if r:
+                    reasons.append(f"{x} {r}")
+            (locked if reasons else unlocked).append((qid, reasons))
+        order = sorted(per_cap, key=lambda k: (k[0] != "M", k[0] != "I", int(k[1:])))
+        print("能力标注：" + "，".join(f"{k} {per_cap[k]}" for k in order))
+        ucov = sum(1 for q, _ in unlocked if not (evmap[q].get("gap")))
+        print(f"能力已解锁的题：{len(unlocked)}/{len(confirmed)}；其中依据覆盖 {ucov}/{len(unlocked)}"
+              + (f"（{ucov / len(unlocked):.0%}）" if unlocked else ""))
+        print(f"能力未解锁的题（{len(locked)}）：")
+        for q, rs in locked:
+            print(f"  {q}：" + "；".join(rs))
         for g in gaps:
             print("  缺口：" + g)
         print(f"没有任何题目用到的元素（{len(unused)}）：" + "，".join(unused))
