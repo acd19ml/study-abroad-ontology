@@ -318,6 +318,13 @@ def anchor_text(els, gloss, at):
     return json.dumps({k: v for k, v in e.items() if not k.startswith("_")}, ensure_ascii=False)
 
 
+def check_capability_scope(els):
+    """业务能力的说明就是它的范围（browse 作为“范围”展示），要写明范围，不以“见某术语”的引用代替（C38）。"""
+    for e in els.values():
+        if e["_type"] == "capability" and re.fullmatch(r"\s*见“[^”]+”\s*(（[^）]*）)?\s*", e.get("description") or ""):
+            err("能力范围", f"{e['id']} 的说明只是引用：{e['description']}；写明这个能力包括什么")
+
+
 def check_prd_coverage(els, prd):
     """PRD 陈述 → 模型位置（白皮书 9.6，Q-110）。只对照 PRD，不对照金标题目：
     范围内的每条 AC、BR 都在 coverage.yaml 中登记；登记的原文短语仍在所指元素中（删改模型不会悄悄丢掉一条陈述）。
@@ -550,6 +557,7 @@ def main():
     check_terms(els)
     check_single_source(els)
     check_prd_coverage(els, prd)
+    check_capability_scope(els)
 
     counts = {}
     for e in els.values():

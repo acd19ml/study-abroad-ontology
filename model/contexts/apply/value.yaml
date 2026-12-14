@@ -171,7 +171,7 @@ capabilities:
 - id: cap.apply.language
   name: 语言准备跟进
   status: active
-  description: 见“语言准备跟进”（E10）
+  description: 雅思老师推荐、申请节点和成绩跟进（E10）
   boundary: 不包括语言的日常学习管理
   refs: [US-1001, B1, B5, Q-044, C]
 
