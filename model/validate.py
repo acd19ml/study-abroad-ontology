@@ -37,14 +37,14 @@ REQUIRED = {
     "value_stream": ["name", "outcome", "flows"],
     "capability": ["name", "description", "boundary"],
     "flow": ["name", "value_stream", "main_object", "activities"],
-    "activity": ["name", "flow", "capability", "inputs", "outputs", "pre", "post", "role"],
-    "role": ["name", "kind", "executes", "confirms", "chooses"],
+    "activity": ["name", "capability", "inputs", "outputs", "pre", "post", "role"],
+    "role": ["name", "kind"],
     "object": ["name", "identity"],
     "relation": ["name", "from", "to", "kind", "cardinality"],
     "fact": ["name", "of", "values", "rule", "when_missing", "retained"],
     "rule": ["name", "kind", "strength", "applies_to", "condition", "result"],
     "policy": ["name", "trigger", "then"],
-    "event": ["name", "source", "payload"],
+    "event": ["name", "payload"],
     "term": ["name", "definition"],
     "scene": ["name", "recognize", "plans"],
     "plan": ["name", "applies_when", "tradeoff", "chosen_by"],
@@ -104,7 +104,6 @@ def check_exprs(els):
     vocab = {}
     for name, o in objs.items():
         v = member_names(o) | set(o.get("identity", []))
-        v |= {els[f]["name"] for f in o.get("facts", []) if f in els}
         vocab[name] = v
     for f in (e for e in els.values() if e["_type"] == "fact"):
         if f["of"] in els and els[f["of"]]["_type"] == "object":
@@ -294,7 +293,7 @@ def main():
     # 1 结构
     for e in els.values():
         for k in REQUIRED.get(e["_type"], []):
-            if k not in e or e[k] in ("", []) and k not in ("executes", "confirms", "chooses"):
+            if k not in e or e[k] in ("", []):
                 err("结构", f"{e['id']} 缺少 {k}")
         if not ID_RE.match(e["id"]):
             err("结构", f"ID 格式不符：{e['id']}")
@@ -333,21 +332,24 @@ def main():
                 break
             seen.append(o)
         return seen
+    # 活动所在的业务流只写在业务流的有序 activities 上（一处，C35），这里反推
+    flow_of = {}
+    for f in (e for e in els.values() if e["_type"] == "flow"):
+        for x in f["activities"]:
+            if x in flow_of:
+                err("结构", f"{x} 同时列在 {flow_of[x]} 和 {f['id']} 中")
+            flow_of[x] = f["id"]
     for a in (e for e in els.values() if e["_type"] == "activity"):
-        flow = els.get(a["flow"])
+        flow = els.get(flow_of.get(a["id"]))
         if not flow:
+            err("结构", f"{a['id']} 不在任何业务流中")
             continue
-        if a["id"] not in flow["activities"]:
-            err("组合封装", f"{a['id']} 未列在 {flow['id']} 的活动中")
         for out in a["outputs"]:
             if out in parent:
                 chain = ancestors(out)
                 if flow["main_object"] not in chain:
                     err("组合封装", f"{a['id']} 改变组合成员 {out}，但所在业务流的主对象 {flow['main_object']} 不是其所属对象 {chain}")
     for f in (e for e in els.values() if e["_type"] == "flow"):
-        for x in f["activities"]:
-            if els.get(x, {}).get("flow") != f["id"]:
-                err("组合封装", f"{f['id']} 列出的 {x} 的 flow 字段不一致")
         for k in ("start", "end"):
             v = f.get(k)
             if v:
@@ -411,23 +413,22 @@ def main():
     for a in (e for e in els.values() if e["_type"] == "activity"):
         if a["role"] not in els or els[a["role"]]["_type"] != "role":
             err("角色覆盖", f"{a['id']} 没有有效的执行角色")
-        if a["id"] not in els.get(a["role"], {}).get("executes", []):
-            err("角色覆盖", f"{a['role']} 的 executes 未列出 {a['id']}")
-        if a.get("confirmed_by") and a["id"] not in els.get(a["confirmed_by"], {}).get("confirms", []):
-            err("角色覆盖", f"{a['confirmed_by']} 的 confirms 未列出 {a['id']}")
-        for ev in (a.get("post") or {}).get("emits", []):
-            if a["id"] not in els.get(ev, {}).get("source", []):
-                err("引用完整", f"{ev} 的 source 未列出 {a['id']}")
+        if a.get("confirmed_by") and els.get(a["confirmed_by"], {}).get("_type") != "role":
+            err("角色覆盖", f"{a['id']} 的确认角色不是角色：{a['confirmed_by']}")
+    # 事件由哪些活动产生只写在活动的 post.emits 上（一处，C35），这里反推
+    emitted = set()
+    for a in (e for e in els.values() if e["_type"] == "activity"):
+        x = (a.get("post") or {}).get("emits") or []
+        emitted |= {x} if isinstance(x, str) else set(x)
+    for ev in (e for e in els.values() if e["_type"] == "event"):
+        if ev["id"] not in emitted:
+            err("引用完整", f"{ev['id']} 没有产生它的业务活动")
     for p in (e for e in els.values() if e["_type"] == "plan"):
         role = els.get(p["chosen_by"], {})
         if role.get("kind") == "human" and not p.get("guidance"):
             err("角色覆盖", f"{p['id']} 由人选定但没有判断指引")
-        if p["id"] not in role.get("chooses", []):
-            err("角色覆盖", f"{p['chosen_by']} 的 chooses 未列出 {p['id']}")
-    for ro in (e for e in els.values() if e["_type"] == "role"):
-        for x in ro["executes"]:
-            if els.get(x, {}).get("role") != ro["id"]:
-                err("角色覆盖", f"{ro['id']} 列出的 {x} 的执行角色不是它")
+        if role.get("_type") != "role":
+            err("角色覆盖", f"{p['id']} 的选定角色不是角色：{p['chosen_by']}")
     for po in (e for e in els.values() if e["_type"] == "policy"):
         on = po["trigger"] if isinstance(po["trigger"], list) else [po["trigger"]]
         for x in on:
@@ -494,7 +495,9 @@ def main():
         while frontier:
             nxt = set()
             for x in frontier:
-                e = els.get(x, {})
+                e = dict(els.get(x, {}))
+                if e.get("_type") == "activity":
+                    e["flow"] = flow_of.get(x)
                 for k in ("of", "flow", "capability", "role", "confirmed_by", "value_stream", "main_object", "scene", "from", "to", "applies_to", "chosen_by", "then"):
                     v = e.get(k)
                     if isinstance(v, str) and v.partition("/")[0] in els:

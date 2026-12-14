@@ -67,7 +67,6 @@ objects:
       type: 文本
       meaning: 学校官网的页面；要求只能来自学校官网
       refs: [BR-01, US-0401-AC1]
-  facts: [fact.apply.ps_limit_usable, fact.apply.requirement_in_conflict]
   refs: [US-0401, US-0402, US-0403, GLOSSARY]
 
 - id: obj.apply.min_condition_item
@@ -302,14 +301,12 @@ objects:
       - { from: 已放弃, to: 准备中, by: act.apply.restore_application, when: 申请.放弃前状态 = 准备中, refs: [BR-20, US-1103-AC5] }
       - { from: 已放弃, to: 待递交, by: act.apply.restore_application, when: 申请.放弃前状态 = 待递交, refs: [BR-20, US-1103-AC5] }
     note: 已递交是终点，没有撤回或递交后放弃的转换；业务上不存在递交后客户不再申请的情形（US-1103-AC6、Q-109）。
-  facts: [fact.apply.eligibility, fact.apply.not_submitted, fact.apply.materials_finalized]
   refs: [US-1103, US-1104, US-0504, GLOSSARY]
 
 - id: obj.apply.material_checklist
   name: 材料清单
   status: active
   identity: [申请]
-  facts: [fact.apply.checklist_all_confirmed]
   refs: [BR-24, US-1101, B13, Q-095, GLOSSARY]
 
 - id: obj.apply.checklist_item
@@ -399,7 +396,6 @@ objects:
       - { from: 待检查, to: 检查不合格, by: act.apply.check_ps, refs: [BR-17, US-0706-AC2] }
       - { from: 检查合格, to: 学生已最终确认, by: act.apply.record_final_confirmation, when: PS 版本.是当前版本 = 是, refs: [BR-18, US-0708-AC3] }
     note: 每个版本只经历一次检查；修改不改变旧版本的状态，而是形成新版本（从“待检查”开始）。
-  facts: [fact.apply.ps_over_limit, fact.apply.is_current_version, fact.apply.reviewed_ps]
   refs: [US-0705, US-0706, US-0708, GLOSSARY]
 
 - id: obj.apply.other_document
