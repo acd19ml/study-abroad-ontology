@@ -1,0 +1,66 @@
+# 设计阶段的未决项
+
+2026-12-14 起，设计阶段（Q-120～Q-124）中提出但尚未确认或尚未完成的事项，全部记在这里，逐个解决。每项一个文件，解决后在文件末尾写 `## Answer`，把 Status 改为 resolved，并在下方“已决”中加一行。
+
+另有两项切片 1 的待办在 [slice-1-delivery](../slice-1-delivery/issues/)：01 检索改进（越界 0 未达）、02 发布、试用与反馈闭环。业务含义的未决问题仍在 [PRD 第 9 节](../../docs/requirements/product-requirements-v0.1.md#9-未决问题)。
+
+建议顺序：先答 01～12 和 13、16（都只需你表态，每项附了建议，可整批回复“按建议”或逐项改）；其余由 Agent 推进。
+
+## 待你确认的设计结论
+
+| 编号 | 事项 | 类型 | 状态 | 依赖 |
+|---|---|---|---|---|
+| [01](issues/01-bg-agent-evaluation.md) | 后台 agent 怎样评价 | grilling | ready-for-human | — |
+| [02](issues/02-attribution-order.md) | 坏例归因的顺序与裁决人 | grilling | ready-for-human | — |
+| [03](issues/03-ops-nav-and-user.md) | 观测台与运营闭环的位置和使用者 | grilling | ready-for-human | — |
+| [04](issues/04-reasoning-step-types.md) | 推理步骤的三类标注 | grilling | ready-for-human | — |
+| [05](issues/05-reasoning-graph-display.md) | 推理图的显示规则 | grilling | ready-for-human | — |
+| [06](issues/06-one-graph-three-places.md) | 同一张推理图用在三处 | grilling | ready-for-human | — |
+| [07](issues/07-streaming-rules.md) | 流式输出的交互规则 | grilling | ready-for-human | — |
+| [08](issues/08-component-sizes-states.md) | 微组件的三种尺寸与流式状态 | grilling | ready-for-human | — |
+| [09](issues/09-side-panel.md) | 推理图改为侧栏，侧栏作检视器 | grilling | ready-for-human | — |
+| [10](issues/10-session-context.md) | 会话关联业务对象 | grilling | ready-for-human | — |
+| [11](issues/11-session-visibility.md) | 会话的可见范围 | grilling | ready-for-human | — |
+| [12](issues/12-revision-c47.md) | 白皮书修订候选 C47：元模型决定前端组件集合 | grilling | ready-for-human | — |
+
+## 模型缺口（设计中发现）
+
+| 编号 | 事项 | 类型 | 状态 | 依赖 |
+|---|---|---|---|---|
+| [13](issues/13-check-policy-triggered.md) | 检查 PS、交顾问确认改为策略触发 | grilling | ready-for-human | — |
+| [14](issues/14-rule-on-result-state.md) | 规则引用活动的结果状态 | task | needs-triage | — |
+| [15](issues/15-over-limit-undetermined.md) | 长度都未录入时“是否超长”不判定 | task | ready-for-agent | — |
+| [16](issues/16-missing-preconditions.md) | 两项活动缺前置条件 | grilling | ready-for-human | — |
+| [17](issues/17-fixed-values-not-user-input.md) | 活动写入的固定取值不由用户选择 | task | ready-for-agent | — |
+| [18](issues/18-titles-from-identity.md) | 页面标题按对象标识组成 | task | ready-for-agent | — |
+
+## 设计待办
+
+| 编号 | 事项 | 类型 | 状态 | 依赖 |
+|---|---|---|---|---|
+| [19](issues/19-relayout-graph-for-panel.md) | 侧栏里的推理图重新排版 | task | ready-for-agent | 09 |
+| [20](issues/20-streaming-multi-turn.md) | 画板 9 补多轮追问 | task | ready-for-agent | 07, 10 |
+| [21](issues/21-observe-by-session.md) | 观测台和运行详情按会话分组 | task | ready-for-agent | 11 |
+| [22](issues/22-catalogue-remaining-kinds.md) | 微组件目录补齐其余类别 | task | ready-for-agent | 08 |
+| [23](issues/23-walkthrough-and-ps-page.md) | 走查设计稿，之后细化 PS 稿件页 | grilling | ready-for-human | — |
+
+## 后续工程（设计定稿后）
+
+| 编号 | 事项 | 类型 | 状态 | 依赖 |
+|---|---|---|---|---|
+| [24](issues/24-step-events-api.md) | 按步骤推送事件的接口 | task | needs-triage | 07, 08 |
+| [25](issues/25-openapi-draft.md) | 假接口整理为 OpenAPI 草案 | task | needs-triage | 23 |
+| [26](issues/26-backend-architecture.md) | 后端架构 | task | needs-triage | 25 |
+| [27](issues/27-adr-0003-section-5.md) | 修改 ADR 0003 第 5 节 | task | needs-triage | 23 |
+| [28](issues/28-prototype-code-fate.md) | 未提交的代码原型的去留 | grilling | ready-for-human | — |
+
+## 方法论
+
+| 编号 | 事项 | 类型 | 状态 | 依赖 |
+|---|---|---|---|---|
+| [29](issues/29-batch-adopt-c41-c46.md) | 成批采纳修订候选 C41～C46 | grilling | ready-for-human | 12 |
+| [30](issues/30-early-leftovers.md) | 早期遗留的待确认项 | task | needs-triage | — |
+
+## 已决
+
+（暂无）
