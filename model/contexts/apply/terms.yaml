@@ -48,7 +48,7 @@ terms:
 - { id: term.apply.t44, name: 差异记录, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.requirement_change, aliases: [差异变化] }
 - { id: term.apply.t45, name: 每月同步官网, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: pol.apply.monthly_sync, aliases: [月度同步, 每月同步] }
 - { id: term.apply.t46, name: 申请截止日期, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.program_requirement/申请截止日期, aliases: [截止日期, 截止时间] }
-- { id: term.apply.t47, name: PS 长度上限, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.program_requirement/PS 长度上限, aliases: [字数限制, 字数要求, 长度限制] }
+- { id: term.apply.t47, name: PS 长度上限, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.program_requirement/PS 词数上限, aliases: [字数限制, 字数要求, 长度限制] }
 - { id: term.apply.t48, name: 学生最终确认, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: act.apply.record_final_confirmation, aliases: [定稿] }
 - { id: term.apply.t49, name: 继续申请决定, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.application/继续申请决定, aliases: [坚持申请] }
 - { id: term.apply.t50, name: 学生自改稿, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.ps_version/来源, aliases: [自改稿] }

@@ -202,8 +202,8 @@ rules:
   condition: PS 版本.是否超长 = 是
   check: {"any": [["PS 版本.是否超长", "=", "是"]]}
   result: deny
-  description: 拒绝的是判为合格；按记录的计量单位，有冲突时两个值都要满足。不能因“规则太死”改判
-  refs: [BR-17, BR-31, US-0706-AC2, US-0706-AC4, B7, Q-077]
+  description: 拒绝的是判为合格，两项上限超出任一项都算超长。不能因“规则太死”改判
+  refs: [BR-17, Q-111, US-0706-AC2, US-0706-AC4, B7, Q-077]
 
 - id: rule.apply.unverified_detail
   name: 背景事实中没有的经历细节要标出

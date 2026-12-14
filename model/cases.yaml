@@ -13,9 +13,9 @@ cases:
 - id: C-003
   target: rule.apply.sync_keeps_manual_correction
   source: GS-046
-  given: {参数.要求项: PS 长度上限, 项目要求.手动修正记录: [{手动修正记录.修正的要求项: PS 长度上限}]}
+  given: {参数.要求项: PS 字符数上限, 项目要求.手动修正记录: [{手动修正记录.修正的要求项: PS 字符数上限}]}
   expect: deny
-- {id: C-004, target: rule.apply.sync_keeps_manual_correction, source: GS-005, given: {参数.要求项: PS 长度上限, 项目要求.手动修正记录: []}, expect: 不触发}
+- {id: C-004, target: rule.apply.sync_keeps_manual_correction, source: GS-005, given: {参数.要求项: PS 字符数上限, 项目要求.手动修正记录: []}, expect: 不触发}
 - {id: C-005, target: rule.apply.min_condition_official_only, source: GS-009, given: {参数.判断依据: [官网最低申请条件, 往届录取案例]}, expect: deny}
 - {id: C-006, target: rule.apply.min_condition_official_only, source: GS-009, given: {参数.判断依据: [官网最低申请条件]}, expect: 不触发}
 - {id: C-007, target: rule.apply.no_manual_eligible, source: GS-012, given: {申请.达标判断: 未达标, 参数.新达标判断: 已达标, 参数.修改方式: 顾问手动修改}, expect: deny}
@@ -216,35 +216,40 @@ cases:
 - id: C-140
   target: fact.apply.ps_over_limit
   source: GS-026
-  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 计量单位: 词数, 项目要求.PS 长度上限: 500, PS 版本.词数: 520, PS 版本.字符数: 3000, 项目要求.冲突记录: []}
+  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: null, PS 版本.词数: 520, PS 版本.字符数: 3000}
   expect: 是
 - id: C-141
   target: fact.apply.ps_over_limit
   source: GS-027
-  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 计量单位: 词数, 项目要求.PS 长度上限: 500, PS 版本.词数: 480, PS 版本.字符数: 2900, 项目要求.冲突记录: []}
+  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: null, PS 版本.词数: 480, PS 版本.字符数: 2900}
   expect: 否
 - {id: C-142, target: fact.apply.ps_over_limit, source: GS-004, given: {项目要求.PS 长度要求确定程度: 官方明确没有限制, PS 版本.词数: 1200}, expect: 否}
 - {id: C-143, target: fact.apply.ps_over_limit, source: GS-003, given: {项目要求.PS 长度要求确定程度: 没找到限制, PS 版本.词数: 1200}, expect: 不判定}
 - id: C-144
   target: fact.apply.ps_over_limit
   source: GS-051
-  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 计量单位: 字符数, 项目要求.PS 长度上限: 3000, PS 版本.词数: 480, PS 版本.字符数: 3100, 项目要求.冲突记录: [{冲突记录.官网 PS 计量单位: 词数, 冲突记录.官网 PS 长度上限: 500}]}
+  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: 3000, PS 版本.词数: 480, PS 版本.字符数: 3100}
   expect: 是
 - id: C-145
   target: fact.apply.ps_over_limit
   source: GS-051
-  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 计量单位: 字符数, 项目要求.PS 长度上限: 3000, PS 版本.词数: 520, PS 版本.字符数: 2900, 项目要求.冲突记录: [{冲突记录.官网 PS 计量单位: 词数, 冲突记录.官网 PS 长度上限: 500}]}
+  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: 3000, PS 版本.词数: 520, PS 版本.字符数: 2900}
   expect: 是
 - id: C-146
   target: fact.apply.ps_over_limit
   source: GS-051
-  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 计量单位: 字符数, 项目要求.PS 长度上限: 3000, PS 版本.词数: 480, PS 版本.字符数: 2900, 项目要求.冲突记录: [{冲突记录.官网 PS 计量单位: 词数, 冲突记录.官网 PS 长度上限: 500}]}
+  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: 3000, PS 版本.词数: 480, PS 版本.字符数: 2900}
   expect: 否
 - id: C-147
   target: fact.apply.ps_over_limit
   source: GS-041
-  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 计量单位: 词数, 项目要求.PS 长度上限: 500, PS 版本.词数: 490, PS 版本.字符数: 3200, 项目要求.冲突记录: []}
+  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: null, PS 版本.词数: 490, PS 版本.字符数: 6100}
   expect: 否
+- id: C-148
+  target: fact.apply.ps_over_limit
+  source: GS-041
+  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: 6000, PS 版本.词数: 490, PS 版本.字符数: 6100}
+  expect: 是
 - id: C-150
   target: fact.apply.materials_finalized
   source: Q-107

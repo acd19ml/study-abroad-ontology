@@ -47,20 +47,20 @@ objects:
       type: 列表
       meaning: 该项目要求递交的材料，如 PS、CV、推荐信、成绩单、语言成绩；材料清单按它列出
       refs: [US-1101-AC6]
-    - name: PS 长度上限
+    - name: PS 词数上限
       type: 数值
-      meaning: 有手动修正时，官网值留在冲突记录中（Q-107）
-      when_empty: 见“PS 长度要求确定程度”
-      refs: [US-0706-AC2, US-0706-AC4]
-    - name: PS 计量单位
-      type: 枚举
-      values: [词数, 字符数]
-      meaning: 长度检查按此单位执行
-      refs: [US-0706-AC4, B11, Q-092]
+      meaning: 正文不超过的词数。有手动修正的，以修正值为准，官网值留在冲突记录中
+      when_empty: 没有词数上限，或见“PS 长度要求确定程度”
+      refs: [US-0706-AC2, US-0706-AC4, Q-107, Q-111]
+    - name: PS 字符数上限
+      type: 数值
+      meaning: 正文不超过的字符数；官网上常常看不到，由顾问依据网申系统手动补充。字符数以网申系统的计数为准
+      when_empty: 没有字符数上限（有的学校没有）
+      refs: [US-0404-AC2, US-0706-AC4, B11, Q-111]
     - name: PS 长度要求确定程度
       type: 枚举
       values: [已查明, 没找到限制, 官方明确没有限制, 暂无记录]
-      meaning: 已查明：官网写明了上限；没找到限制：查了知识库和官网都没找到，不等于没有限制；官方明确没有限制：官网写明不限；暂无记录：还没查过
+      meaning: 已查明：词数上限或字符数上限至少记录了一项；没找到限制：查了知识库和官网都没找到，不等于没有限制；官方明确没有限制：官网写明不限；暂无记录：还没查过
       when_empty: 暂无记录
       refs: [BR-03, BR-04, US-0402-AC1, B6, Q-054]
     - name: 来源
@@ -85,14 +85,15 @@ objects:
 - id: obj.apply.manual_correction
   name: 手动修正记录
   status: active
+  description: 顾问依据网申系统对项目要求所做的修正或补充，如补充官网上没有的 PS 字符数上限。
   identity: [项目要求, 修正的要求项]
   attributes:
     - name: 修正的要求项
       type: 文本
-      meaning: 被修正的是哪一项要求，如 PS 长度上限、PS 计量单位
+      meaning: 被修正或补充的是哪一项要求，如 PS 词数上限、PS 字符数上限
     - name: 修正值
       type: 文本
-      meaning: 修正后的值；检查和写稿以它为准
+      meaning: 修正或补充后的值；检查和写稿以它为准
     - name: 来源
       type: 枚举
       values: [网申系统]
@@ -106,23 +107,13 @@ objects:
 - id: obj.apply.requirement_conflict
   name: 冲突记录
   status: active
-  description: 月度同步时官网值与手动修正值不同而记下的冲突；人工确认后仍保留。
+  description: 月度同步时同一项要求的官网值与手动修正值不同而记下的冲突，如官网 500 词、网申 600 词；手动补充官网上没有的要求项不是冲突。人工确认后仍保留。
   identity: [项目要求, 要求项, 发现时间]
   attributes:
     - name: 官网值
       type: 文本
     - name: 手动修正值
       type: 文本
-    - name: 官网 PS 长度上限
-      type: 数值
-      meaning: 要求项为 PS 长度时填写，供检查同时满足两个值
-      when_empty: 冲突不涉及 PS 长度
-      refs: [BR-31, US-0706-AC4, Q-107]
-    - name: 官网 PS 计量单位
-      type: 枚举
-      values: [词数, 字符数]
-      when_empty: 冲突不涉及 PS 长度
-      refs: [BR-31, US-0706-AC4, Q-107]
     - name: 来源与时间
       type: 文本
       meaning: 两个值各自的来源和时间
@@ -370,7 +361,7 @@ objects:
       refs: [US-0706-AC4, Q-107]
     - name: 字符数
       type: 数值
-      meaning: 词数和字符数都记录，检查按项目要求的计量单位取其一；有冲突时两个都要用
+      meaning: 词数和字符数都记录，检查时分别与词数上限、字符数上限比较
       refs: [US-0706-AC4, Q-107]
     - name: 检查记录
       type: 文本
@@ -471,7 +462,7 @@ facts:
   status: active
   of: obj.apply.program_requirement
   values: [是, 否]
-  rule: 该项目要求有冲突记录（官网值与手动修正值不同）；冲突记录在人工确认后仍保留，写稿尽量同时满足两个值
+  rule: 该项目要求有冲突记录（同一项要求的官网值与手动修正值不同）
   expr: {"cases": [{"when": {"exists": "项目要求.冲突记录"}, "value": "是"}], "else": "否"}
   when_missing: 否
   retained: false
@@ -529,11 +520,11 @@ facts:
   status: active
   of: obj.apply.ps_version
   values: [是, 否, 不判定]
-  rule: PS 版本.词数 或 PS 版本.字符数（按 项目要求.PS 计量单位 取其一） 与 项目要求.PS 长度上限 比较（有手动修正的按修正值）；要求存在冲突时两个值都要满足，任一超出即为是；官方明确没有限制时为否
-  expr: {"cases": [{"when": ["项目要求.PS 长度要求确定程度", "=", "官方明确没有限制"], "value": "否"}, {"when": ["项目要求.PS 长度要求可用", "=", "不可用"], "value": "不判定"}, {"when": {"any": [{"all": [["项目要求.PS 计量单位", "=", "词数"], ["PS 版本.词数", ">", {"ref": "项目要求.PS 长度上限"}]]}, {"all": [["项目要求.PS 计量单位", "=", "字符数"], ["PS 版本.字符数", ">", {"ref": "项目要求.PS 长度上限"}]]}]}, "value": "是"}, {"when": {"exists": "项目要求.冲突记录", "where": {"any": [{"all": [["冲突记录.官网 PS 计量单位", "=", "词数"], ["PS 版本.词数", ">", {"ref": "冲突记录.官网 PS 长度上限"}]]}, {"all": [["冲突记录.官网 PS 计量单位", "=", "字符数"], ["PS 版本.字符数", ">", {"ref": "冲突记录.官网 PS 长度上限"}]]}]}}, "value": "是"}], "else": "否"}
+  rule: PS 版本.词数 超过 项目要求.PS 词数上限，或 PS 版本.字符数 超过 项目要求.PS 字符数上限，任一超出即为是；两项都有记录时都要满足，只有一项的按这一项（有手动修正的按修正值）；官方明确没有限制时为否
+  expr: {"cases": [{"when": ["项目要求.PS 长度要求确定程度", "=", "官方明确没有限制"], "value": "否"}, {"when": ["项目要求.PS 长度要求可用", "=", "不可用"], "value": "不判定"}, {"when": {"any": [["PS 版本.词数", ">", {"ref": "项目要求.PS 词数上限"}], ["PS 版本.字符数", ">", {"ref": "项目要求.PS 字符数上限"}]]}, "value": "是"}], "else": "否"}
   when_missing: 不判定（要求不可用，列为待核对）
   retained: true
-  refs: [BR-17, BR-31, US-0706-AC2, US-0706-AC4, B11, Q-092]
+  refs: [BR-17, US-0706-AC2, US-0706-AC4, B11, Q-092, Q-111]
 
 - id: fact.apply.is_current_version
   name: 是当前版本

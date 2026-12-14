@@ -176,7 +176,7 @@ chains:
 
 - id: GS-041
   capabilities: [M4, M5]
-  elements: [obj.apply.program_requirement/PS 计量单位, fact.apply.ps_over_limit, act.apply.record_manual_correction, obj.apply.manual_correction]
+  elements: [obj.apply.program_requirement/PS 词数上限, obj.apply.program_requirement/PS 字符数上限, fact.apply.ps_over_limit, act.apply.record_manual_correction, obj.apply.manual_correction]
 
 - id: GS-042
   capabilities: [M8]
@@ -196,7 +196,7 @@ chains:
 
 - id: GS-046
   capabilities: [M5, M6]
-  elements: [rule.apply.sync_keeps_manual_correction, obj.apply.manual_correction, obj.apply.requirement_conflict, scn.apply.requirement_conflict]
+  elements: [rule.apply.sync_keeps_manual_correction, obj.apply.manual_correction, obj.apply.requirement_conflict, obj.apply.program_requirement/PS 字符数上限, act.apply.sync_official_site]
 
 - id: GS-047
   capabilities: [I5]
@@ -217,7 +217,7 @@ chains:
 
 - id: GS-051
   capabilities: [I1, I6]
-  elements: [obj.apply.manual_correction, fact.apply.requirement_in_conflict, fact.apply.ps_over_limit, rule.apply.final_confirm_checked_current]
+  elements: [obj.apply.manual_correction, obj.apply.program_requirement/PS 词数上限, obj.apply.program_requirement/PS 字符数上限, fact.apply.ps_over_limit, rule.apply.final_confirm_checked_current]
 
 - id: GS-052
   capabilities: [I6, X1]
