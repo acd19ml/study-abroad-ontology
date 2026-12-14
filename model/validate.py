@@ -3,8 +3,10 @@
 
 不调用大模型，没有费用。用法：
     python3 model/validate.py            # 校验模型；有依据链文件时一并统计覆盖率
+    python3 model/validate.py --capability-json FILE   # 另把能力已解锁、未解锁的题写入 FILE（评测按它选题）
 退出码：有错误时为 1。
 """
+import json
 import pathlib
 import re
 import sys
@@ -493,6 +495,10 @@ def main():
         ucov = sum(1 for q, _ in unlocked if not (evmap[q].get("gap")))
         print(f"能力已解锁的题：{len(unlocked)}/{len(confirmed)}；其中依据覆盖 {ucov}/{len(unlocked)}"
               + (f"（{ucov / len(unlocked):.0%}）" if unlocked else ""))
+        if "--capability-json" in sys.argv:
+            out = pathlib.Path(sys.argv[sys.argv.index("--capability-json") + 1])
+            out.write_text(json.dumps({"unlocked": [q for q, _ in unlocked], "locked": dict(locked)}, ensure_ascii=False, indent=1),
+                           encoding="utf-8")
         print(f"能力未解锁的题（{len(locked)}）：")
         for q, rs in locked:
             print(f"  {q}：" + "；".join(rs))

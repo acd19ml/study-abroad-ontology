@@ -105,32 +105,36 @@ def _val(v, sit: Situation, local):
     return v
 
 
+def compare(a, op, b, ref=""):
+    """原子比较。a 为 None（未录入）时，除“未录入”外都不成立。"""
+    if op == "已录入":
+        return a not in (None, "", [])
+    if op == "未录入":
+        return a in (None, "", [])
+    if a is None or b is None:
+        return False
+    if op == "=":
+        return a == b
+    if op == "!=":
+        return a != b
+    if op == "in":
+        return a in b
+    if op == "not in":
+        return a not in b
+    if op == "含任一":
+        return bool(set(a if isinstance(a, list) else [a]) & set(b))
+    try:
+        return {">": a > b, ">=": a >= b, "<": a < b, "<=": a <= b}[op]
+    except TypeError as e:
+        raise ExprError(f"无法比较 {ref}={a!r} 与 {b!r}") from e
+
+
 def holds(c, sit: Situation, local: list[dict] | None = None) -> bool:
     local = local or []
     if isinstance(c, list):
-        ref, op = c[0], c[1]
-        a = sit.get(ref, local)
-        if op == "已录入":
-            return a not in (None, "", [])
-        if op == "未录入":
-            return a in (None, "", [])
-        b = _val(c[2], sit, local)
-        if a is None or b is None:
-            return False
-        if op == "=":
-            return a == b
-        if op == "!=":
-            return a != b
-        if op == "in":
-            return a in b
-        if op == "not in":
-            return a not in b
-        if op == "含任一":
-            return bool(set(a if isinstance(a, list) else [a]) & set(b))
-        try:
-            return {">": a > b, ">=": a >= b, "<": a < b, "<=": a <= b}[op]
-        except TypeError as e:
-            raise ExprError(f"无法比较 {ref}={a!r} 与 {b!r}") from e
+        a = sit.get(c[0], local)
+        b = _val(c[2], sit, local) if len(c) == 3 else None
+        return compare(a, c[1], b, c[0])
     if "all" in c:
         return all(holds(x, sit, local) for x in c["all"])
     if "any" in c:
@@ -168,3 +172,107 @@ def order_of(e, items: list[dict], sit: Situation) -> list | str:
     if len(set(keys)) < len(keys):
         return "未定义"
     return [it["id"] for it in sorted(inc, key=key)]
+
+
+# ---------- 三值求值（供控制层和语义服务判定假设情景，Q-109） ----------
+# 情景中没有给出、也无法按口径算出的概念记为“缺少”，结果为 None，由调用方报告需要补充的信息。
+# 给出且值为 null 的才是“未录入”。
+
+class Missing(Exception):
+    pass
+
+
+class Situation3(Situation):
+    def __init__(self, given: dict, facts: dict[str, dict]):
+        super().__init__(given, facts)
+        self.missing: set[str] = set()
+
+    def get3(self, ref: str, local: list[dict]):
+        for item in reversed(local):
+            if ref in item:
+                return item[ref]
+        if ref in self.given:
+            return self.given[ref]
+        f = self.facts.get(ref)
+        if f is not None and f.get("expr") is not None:
+            v = value_of3(f["expr"], self, local)
+            if v is not None:
+                return v
+        else:
+            self.missing.add(ref)
+        raise Missing(ref)
+
+
+def _val3(v, sit: Situation3, local):
+    if isinstance(v, dict) and "ref" in v:
+        return sit.get3(v["ref"], local)
+    if isinstance(v, dict) and "max" in v:
+        coll, attr = v["max"]
+        vals = [sit.get3(attr, local + [it]) for it in sit.get3(coll, local) or []]
+        vals = [x for x in vals if x is not None]
+        return max(vals) if vals else None
+    return v
+
+
+def _children(sit: Situation3, thunks, decisive):
+    """逐个求子条件，各自收集缺少的概念；结果由 decisive（False 或 True）决定时丢弃缺少，
+    结果为 None 时只保留导致 None 的子条件所缺的概念。"""
+    outer, vals, miss = sit.missing, [], []
+    for t in thunks:
+        sit.missing = set()
+        vals.append(t())
+        miss.append(sit.missing)
+    sit.missing = outer
+    if decisive in vals:
+        return decisive
+    if None in vals:
+        for v, m in zip(vals, miss):
+            if v is None:
+                sit.missing |= m
+        return None
+    return not decisive
+
+
+def _k_all(sit, thunks):
+    return _children(sit, thunks, False)
+
+
+def _k_any(sit, thunks):
+    return _children(sit, thunks, True)
+
+
+def holds3(c, sit: Situation3, local: list[dict] | None = None):
+    """Kleene 三值：True / False / None（信息不足）。"""
+    local = local or []
+    try:
+        if isinstance(c, list):
+            a = sit.get3(c[0], local)
+            b = _val3(c[2], sit, local) if len(c) == 3 else None
+            return compare(a, c[1], b, c[0])
+        if "all" in c:
+            return _k_all(sit, [lambda x=x: holds3(x, sit, local) for x in c["all"]])
+        if "any" in c:
+            return _k_any(sit, [lambda x=x: holds3(x, sit, local) for x in c["any"]])
+        if "not" in c:
+            v = holds3(c["not"], sit, local)
+            return None if v is None else not v
+        if "exists" in c:
+            items = sit.get3(c["exists"], local) or []
+            return _k_any(sit, [lambda it=it: holds3(c.get("where") or {"all": []}, sit, local + [it]) for it in items])
+        if "every" in c:
+            items = sit.get3(c["every"], local) or []
+            return _k_all(sit, [lambda it=it: holds3(c["then"], sit, local + [it]) for it in items])
+    except Missing:
+        return None
+    raise ExprError(f"无法识别的条件：{c!r}")
+
+
+def value_of3(e, sit: Situation3, local=None):
+    """按顺序取第一个成立的情况；遇到无法判断的情况时返回 None，不越过它取后面的值。"""
+    for case in e["cases"]:
+        v = holds3(case["when"], sit, local)
+        if v is None:
+            return None
+        if v:
+            return case["value"]
+    return e["else"]
