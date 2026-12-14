@@ -1,0 +1,48 @@
+"""泄题检查（ADR 0003 第 4 节，白皮书 10.7）：答题方能看到的内容里不得出现金标。
+
+查两样：金标题号；金标题目、结论、要点中连续 10 个字以上的原文片段。
+范围：app/ 下的代码和加载后的工具描述（工具描述的示例取自模型，要按实际生成的文字查）。
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+N = 10
+
+
+def golden_fragments():
+    frags = set()
+    for f in (ROOT / "evals/golden").glob("dev-*.yaml"):
+        for q in yaml.safe_load(f.read_text(encoding="utf-8"))["questions"]:
+            texts = [q.get("question") or "", q.get("conclusion") or ""] + [str(x) for x in q.get("must_include") or []]
+            for t in texts:
+                t = re.sub(r"\s+", "", t)
+                frags.update(t[i:i + N] for i in range(0, max(0, len(t) - N + 1)))
+    return frags
+
+
+def main():
+    sys.path.insert(0, str(ROOT / "app/agent"))
+    from tools import TOOLS
+    sources = {str(p.relative_to(ROOT)): p.read_text(encoding="utf-8")
+               for p in sorted((ROOT / "app").rglob("*")) if p.suffix in (".py", ".ts", ".tsx", ".md", ".txt")}
+    sources["工具描述（加载后）"] = json.dumps(TOOLS, ensure_ascii=False)
+    frags, hits = golden_fragments(), []
+    for name, text in sources.items():
+        for m in re.finditer(r"GS-\d{3}", text):
+            hits.append(f"{name}: 题号 {m.group(0)}")
+        flat = re.sub(r"\s+", "", text)
+        found = sorted({flat[i:i + N] for i in range(len(flat) - N + 1)} & frags)
+        hits += [f"{name}: 金标原文片段「{x}」" for x in found[:5]]
+    for h in hits:
+        print(h)
+    print(f"泄题 {len(hits)} 处")
+    return 1 if hits else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

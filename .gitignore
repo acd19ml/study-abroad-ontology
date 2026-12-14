@@ -6,3 +6,6 @@ external-docs/
 
 # 基线运行器的密钥
 evals/baseline/.env
+
+# 本地运行数据：运行记录、反馈、开发数据库（ADR 0003 第 6 节）
+var/
