@@ -348,7 +348,7 @@ objects:
       - { from: 待递交, to: 已放弃, by: act.apply.abandon_application, refs: [BR-20, US-1103-AC5] }
       - { from: 已放弃, to: 准备中, by: act.apply.restore_application, when: 申请.放弃前状态 = 准备中, refs: [BR-20, US-1103-AC5] }
       - { from: 已放弃, to: 待递交, by: act.apply.restore_application, when: 申请.放弃前状态 = 待递交, refs: [BR-20, US-1103-AC5] }
-    note: 已递交是终点，没有撤回或递交后放弃的转换；递交后客户不再申请怎么处理，需求未定义（US-1103-AC6）。
+    note: 已递交是终点，没有撤回或递交后放弃的转换；业务上不存在递交后客户不再申请的情形（US-1103-AC6、Q-109）。
   facts: [fact.apply.eligibility, fact.apply.not_submitted, fact.apply.materials_finalized]
   refs: [US-1103, US-1104, US-0504, GLOSSARY]
 

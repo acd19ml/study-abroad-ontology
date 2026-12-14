@@ -101,10 +101,10 @@ rules:
   kind: calculation
   strength: normative
   applies_to: obj.apply.application
-  condition: 同一学生还没递交的申请
+  condition: 同一学生还没递交、且没有记录“不再申请”的申请
   check: {"among": "申请", "include": {"all": [["申请.还没递交", "=", "是"], {"not": ["申请.继续申请决定", "=", "不再申请"]}]}, "order": [{"key": "申请.达标判断", "rank": ["已达标", "未达标"]}, {"key": "项目要求.申请截止日期"}], "undefined_when": ["申请.达标判断", "=", "未知"]}
-  result: 已达标的优先，组内按申请截止日期从早到晚；未达标且已记录继续申请的排在已达标之后，照常准备；截止相同或达标未知时如何排，需求未定义（US-0507-AC3）
-  refs: [BR-08, US-0507, B6, Q-061]
+  result: 已达标的优先，组内按申请截止日期从早到晚；未达标的排在已达标之后，已记录继续申请的照常准备，还没记录的需与客户沟通是否继续；已记录不再申请的不参与排序；截止相同或达标未知时如何排，需求未定义（US-0507-AC3）
+  refs: [BR-08, US-0507, B6, Q-061, Q-109]
 
 - id: rule.apply.timeline_order
   name: 申请时间表顺序
@@ -138,7 +138,7 @@ rules:
   condition: 申请.状态 = 已递交
   check: {"any": [["申请.状态", "=", "已递交"]]}
   result: deny
-  description: 递交后客户不再申请如何处理，需求未定义，交顾问处理
+  description: 业务上不存在递交后客户不再申请的情形（Q-109）
   refs: [BR-20, US-0709-AC1, US-1103-AC6]
 
 # ---------- 背景事实与资料使用 ----------
