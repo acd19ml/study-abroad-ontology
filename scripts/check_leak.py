@@ -29,7 +29,8 @@ def main():
     sys.path.insert(0, str(ROOT / "app/agent"))
     from tools import TOOLS
     sources = {str(p.relative_to(ROOT)): p.read_text(encoding="utf-8")
-               for p in sorted((ROOT / "app").rglob("*")) if p.suffix in (".py", ".ts", ".tsx", ".md", ".txt")}
+               for p in sorted((ROOT / "app").rglob("*")) if p.suffix in (".py", ".ts", ".tsx", ".md", ".txt")
+               and not {"node_modules", "dist"} & set(p.parts)}
     sources["工具描述（加载后）"] = json.dumps(TOOLS, ensure_ascii=False)
     frags, hits = golden_fragments(), []
     for name, text in sources.items():

@@ -10,7 +10,7 @@ run() {  # run <名称> <命令...>
 skip() { echo "未启用  $1（$2）"; }
 
 run "模型校验"     bash -c 'python3 model/validate.py | tail -1 | grep -q "^错误 0 条"'
-run "读模型运行的代码无业务内容" python3 scripts/check_no_business.py app/agent
+run "读模型运行的代码无业务内容" python3 scripts/check_no_business.py app/agent app/web/src
 run "泄题"         python3 scripts/check_leak.py
 run "单元测试"     python3 -m unittest discover -s tests -q
 skip "规则两边一致"               "切片 2 有 Go 后端时启用"
