@@ -465,3 +465,11 @@ BR-37:
   - {at: "GLOSSARY:申请状态", p: 录取（含有条件录取）、被拒、等待结果}
   - {at: act.apply.record_result, p: 录入申请结果或申请进展}
   - {at: obj.apply.application/申请进展, p: 不算申请结果}
+BR-38:
+  - {at: act.apply.query_requirement, p: 'initiated_by": "role.apply.consultant'}
+  - {at: act.apply.draft_ps, p: 'initiated_by": "role.apply.consultant'}
+  - {at: act.apply.revise_ps, p: 'initiated_by": "role.apply.consultant'}
+  - {at: act.apply.check_ps, p: 'initiated_by": "role.apply.consultant'}
+  - {at: act.apply.submit_for_review, p: 'initiated_by": "role.apply.consultant'}
+  - {at: act.apply.resolve_material_conflict, p: 'initiated_by": "role.apply.consultant'}
+  - {at: act.apply.draft_school_email, p: 'initiated_by": "role.apply.consultant'}

@@ -594,6 +594,14 @@ def main():
             err("角色覆盖", f"{a['id']} 没有有效的执行角色")
         if a.get("confirmed_by") and els.get(a["confirmed_by"], {}).get("_type") != "role":
             err("角色覆盖", f"{a['id']} 的确认角色不是角色：{a['confirmed_by']}")
+    # 执行角色是 agent 的活动，要么由策略触发，要么写明由哪个人发起（initiated_by，Q-119）
+    triggered = {p.get("then") for p in els.values() if p["_type"] == "policy"}
+    for a in (e for e in els.values() if e["_type"] == "activity"):
+        ib = a.get("initiated_by")
+        if ib and (els.get(ib, {}).get("_type") != "role" or els[ib].get("kind") != "human"):
+            err("角色覆盖", f"{a['id']} 的发起角色不是人：{ib}")
+        if els.get(a["role"], {}).get("kind") == "agent" and not ib and a["id"] not in triggered:
+            err("角色覆盖", f"{a['id']} 由 agent 执行，但没有策略触发，也没有写发起角色")
     # 事件由哪些活动产生只写在活动的 post.emits 上（一处，C35），这里反推
     emitted = set()
     for a in (e for e in els.values() if e["_type"] == "activity"):

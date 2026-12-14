@@ -17,6 +17,7 @@ activities:
     effect: 先查知识库；缺少才去学校官网查找，把查到的要求（含分支选项和各分支要求）记入知识库，下次先查知识库。各分支的要求按官网如实记录，不预先判断分支之间是否有差别。官网也找不到的记为“没找到限制”
     attributes: [项目要求.申请截止日期, 项目要求.最低申请条件, 最低申请条件项.成绩项, 最低申请条件项.最低值, 项目要求.语言要求, 项目要求.课程, 项目要求.材料要求, 项目要求.PS 长度要求确定程度, 项目要求.PS 词数上限, 项目要求.PS 字符数上限, 项目要求.来源, 申请项目.分支选项]
   role: role.apply.ai_assistant
+  initiated_by: role.apply.consultant  # 没有策略触发，由顾问发起（BR-38）
   refs: [BR-01, BR-02, BR-04, US-0401, US-0402, B6, Q-050, Q-054]
 
 - id: act.apply.sync_official_site
@@ -261,6 +262,7 @@ activities:
   post:
     effect: 先检查时间、版本和具体含义；其他不受影响的内容继续准备
   role: role.apply.ai_assistant
+  initiated_by: role.apply.consultant  # 没有策略触发，由顾问发起（BR-38）
   refs: [US-0605, B6, Q-055]
 
 # ---------- PS 准备 ----------
@@ -277,6 +279,7 @@ activities:
     effect: AI 自己取得上述资料，缺少的明确列出、不编造。可以直接起草英文稿，也可以依据已确认的中文稿生成英文。有分支的按所选分支定制；要求存在冲突时尽量同时满足两个值
     attributes: [PS 版本.语言, PS 版本.来源]
   role: role.apply.ai_assistant
+  initiated_by: role.apply.consultant  # 没有策略触发，由顾问发起（BR-38）
   refs: [US-0701, US-0702, US-0704, BR-13, BR-15, BR-19, BR-31, BR-33, B6, B7, Q-063, Q-066, Q-092]
 
 - id: act.apply.revise_ps
@@ -291,6 +294,7 @@ activities:
     effect: 涉及经历内容或只涉及英文措辞的修改，都可以直接改英文，不必回到中文；形成新版本
     attributes: [PS 版本.来源]
   role: role.apply.ai_assistant
+  initiated_by: role.apply.consultant  # 没有策略触发，由顾问发起（BR-38）
   refs: [BR-16, US-0705-AC1, US-0705-AC2, US-0705-AC7, B8, Q-079, Q-092]
 
 - id: act.apply.upload_student_edit
@@ -321,6 +325,7 @@ activities:
     attributes: [PS 版本.词数, PS 版本.字符数, PS 版本.检查记录]
     emits: [evt.apply.ps_checked]
   role: role.apply.ai_assistant
+  initiated_by: role.apply.consultant  # 没有策略触发，由顾问发起（BR-38）
   refs: [US-0706, BR-17, BR-36, C, B7, Q-077, B11, Q-092]
 
 - id: act.apply.submit_for_review
@@ -334,6 +339,7 @@ activities:
     effect: 附上交付说明
     attributes: [PS 版本.交付说明]
   role: role.apply.ai_assistant
+  initiated_by: role.apply.consultant  # 没有策略触发，由顾问发起（BR-38）
   refs: [US-0707, B6, Q-056]
 
 - id: act.apply.record_student_review
@@ -394,6 +400,7 @@ activities:
   post:
     effect: 网申递交后无法修改时，起草给该校负责部门的说明邮件；由顾问发送，系统不发送
   role: role.apply.ai_assistant
+  initiated_by: role.apply.consultant  # 没有策略触发，由顾问发起（BR-38）
   refs: [BR-28, BR-32, US-1703-AC2, US-1703-AC4, B12, Q-094]
 
 # ---------- 事件 ----------

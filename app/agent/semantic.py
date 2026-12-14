@@ -34,12 +34,12 @@ FIELD_KIND = {"applies_to": "约束", "trigger": "触发", "then": "触发", "em
               "rejudge_on": "触发", "of": "所属", "flow": "所属", "capability": "所属", "value_stream": "所属",
               "main_object": "所属", "inputs": "输入输出", "outputs": "输入输出", "by": "状态转换",
               "maps_to": "术语", "executes": "角色", "confirms": "角色", "chooses": "角色", "chosen_by": "角色",
-              "role": "角色", "confirmed_by": "角色", "recorded_by": "角色", "plans": "包含", "facts": "包含",
+              "role": "角色", "confirmed_by": "角色", "initiated_by": "角色", "recorded_by": "角色", "plans": "包含", "facts": "包含",
               "activities": "包含", "flows": "包含", "start": "状态", "end": "状态"}
 # 被指向端展示反向关系时的字段名（C35）
 INV_LABEL = {"capability": "所属能力", "inputs": "输入", "outputs": "输出", "main_object": "主对象", "trigger": "触发条件",
              "then": "执行", "rejudge_on": "据此重新判定", "applies_to": "约束", "recorded_by": "录入角色",
-             "chosen_by": "选定角色", "maps_to": "对应术语", "of": "所属对象", "by": "引起状态转换", "emits": "产生",
+             "chosen_by": "选定角色", "initiated_by": "发起角色", "maps_to": "对应术语", "of": "所属对象", "by": "引起状态转换", "emits": "产生",
              "role": "执行角色", "confirmed_by": "确认角色", "activities": "包含", "flows": "包含", "value_stream": "所属价值流",
              "flow": "所属业务流", "plans": "包含"}
 # 已有专门组合的反向关系（读取时另有更完整的展示），不在“指向本元素的元素”中重复
