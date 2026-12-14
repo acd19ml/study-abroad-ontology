@@ -15,7 +15,7 @@ activities:
   outputs: [obj.apply.program_requirement]
   pre: —
   post:
-    effect: 先查知识库；缺少才去学校官网查找，把查到的要求（含分支选项和各分支要求）记入知识库，下次先查知识库。官网也找不到的记为“没找到限制”，不编造，先做不受影响的部分并列出待核对的要求
+    effect: 先查知识库；缺少才去学校官网查找，把查到的要求（含分支选项和各分支要求）记入知识库，下次先查知识库。官网也找不到的记为“没找到限制”
     attributes: [项目要求.PS 长度要求确定程度, 项目要求.PS 长度上限, 项目要求.PS 计量单位, 项目要求.来源, 申请项目.分支选项]
   role: role.apply.ai_assistant
   refs: [BR-01, BR-02, BR-04, US-0401, US-0402, B6, Q-050, Q-054]
@@ -29,7 +29,7 @@ activities:
   outputs: [obj.apply.requirement_change, obj.apply.requirement_conflict]
   pre: —
   post:
-    effect: 覆盖库中全部项目、按申请季区分；差异直接生效，不需要先审核，并写差异记录。有手动修正的要求项不覆盖；官网值与手动修正值不同时写冲突记录并提醒顾问人工确认
+    effect: 覆盖库中全部项目、按申请季区分；差异直接生效，不需要先审核，并写差异记录；官网值与手动修正值不同时写冲突记录并提醒顾问人工确认，不静默处理
     attributes: [差异记录.旧值, 差异记录.新值, 冲突记录.官网值, 冲突记录.手动修正值]
     emits: [evt.apply.requirement_changed, evt.apply.conflict_found]
   role: role.apply.ai_assistant
@@ -60,7 +60,7 @@ activities:
   outputs: [obj.apply.requirement_conflict]
   pre: —
   post:
-    effect: 记录顾问的确认；不一定裁决哪个值正确，冲突记录保留
+    effect: 记录顾问的确认
     attributes: [冲突记录.人工确认]
   role: role.apply.consultant
   refs: [BR-31, US-0403-AC4]
@@ -93,7 +93,7 @@ activities:
   pre_check: {"any": [["申请项目.分支选项", "未录入"], ["参数.所选分支数", "=", 1]]}
   params: {"所选分支数": {"by": "调用方输入"}}
   post:
-    effect: 客户选择申请的项目建立申请，状态为准备中；选择意向只用于安排准备，不是递交授权
+    effect: 客户选择申请的项目建立申请，状态为准备中
     attributes: [项目建议.客户选择, 申请.所选分支]
   role: role.apply.consultant
   confirmed_by: role.apply.client
@@ -138,7 +138,7 @@ activities:
   pre: 申请.材料已全部定稿 = 是；申请.状态 = 准备中
   pre_check: {"all": [["申请.材料已全部定稿", "=", "是"], ["申请.状态", "=", "准备中"]]}
   post:
-    effect: 按项目要求列出全部材料（PS 具体到定稿版本），有分支的所选分支也列一项；顾问在微信中发给客户
+    effect: 按项目要求列出材料清单，顾问在微信中发给客户
     attributes: [清单项.材料, 清单项.最终版本]
   role: role.apply.consultant
   refs: [BR-24, US-1101-AC1, US-1101-AC5, US-1101-AC6, US-1101-AC7, B13, Q-095]
@@ -231,7 +231,7 @@ activities:
   pre: 申请.状态 = 已递交
   pre_check: ["申请.状态", "=", "已递交"]
   post:
-    effect: 录入录取（含有条件录取）或被拒；候补、面试邀请记为申请进展，不算结果；系统不自动更新结果
+    effect: 录入申请结果或申请进展
     attributes: [申请.申请结果, 申请.申请进展]
   role: role.apply.consultant
   refs: [BR-37, US-1104, B12, Q-094, Q-095]
@@ -247,7 +247,7 @@ activities:
   outputs: [obj.apply.background_fact]
   pre: —
   post:
-    effect: 顾问把学生提供的内容（含追问得到的口述细节）整理录入；录入即为已确认事实，可以直接使用，不需要学生逐条核对。补充新经历、成绩变化也用这个活动
+    effect: 顾问把学生提供的内容（含追问得到的口述细节）整理录入；补充新经历、成绩变化也用这个活动
     attributes: [背景事实.类别, 背景事实.内容, 背景事实.来源]
     emits: [evt.apply.background_fact_changed]
   role: role.apply.consultant
@@ -277,7 +277,7 @@ activities:
   outputs: [待顾问核对的差异]
   pre: —
   post:
-    effect: 先检查时间、版本和具体含义；仍解释不了，列出原话和差异交顾问核对，其他不受影响的内容继续准备
+    effect: 先检查时间、版本和具体含义；其他不受影响的内容继续准备
   role: role.apply.ai_assistant
   refs: [US-0605, B6, Q-055]
 
@@ -293,7 +293,7 @@ activities:
   pre: 申请.还没递交 = 是
   pre_check: ["申请.还没递交", "=", "是"]
   post:
-    effect: AI 自己取得上述资料，缺少的明确列出、不编造；不取其他学生的 PS。可以直接起草英文稿，也可以依据已确认的中文稿生成英文；中文确认不是前提。有分支的按所选分支定制；要求存在冲突时尽量同时满足两个值
+    effect: AI 自己取得上述资料，缺少的明确列出、不编造。可以直接起草英文稿，也可以依据已确认的中文稿生成英文。有分支的按所选分支定制；要求存在冲突时尽量同时满足两个值
     attributes: [PS 版本.语言, PS 版本.来源]
   role: role.apply.ai_assistant
   refs: [US-0701, US-0702, US-0704, BR-13, BR-15, BR-19, BR-31, BR-33, B6, B7, Q-063, Q-066, Q-092]
@@ -308,7 +308,7 @@ activities:
   pre: 申请.还没递交 = 是
   pre_check: ["申请.还没递交", "=", "是"]
   post:
-    effect: 涉及经历内容或只涉及英文措辞的修改，都可以直接改英文，不必回到中文；形成新版本，要重新检查并重新经学生确认
+    effect: 涉及经历内容或只涉及英文措辞的修改，都可以直接改英文，不必回到中文；形成新版本
     attributes: [PS 版本.来源]
   role: role.apply.ai_assistant
   refs: [BR-16, US-0705-AC1, US-0705-AC2, US-0705-AC7, B8, Q-079, Q-092]
@@ -339,7 +339,7 @@ activities:
   pre: PS 版本.状态 = 待检查
   pre_check: ["PS 版本.状态", "=", "待检查"]
   post:
-    effect: 检查题目回应、字数和格式、背景真实、项目匹配、语言与结构。长度按记录的计量单位检查，超出即不合格；要求不可用时列为待核对。用了背景事实中没有的经历细节要标出。学生自改稿的内容问题只提示，交顾问判断
+    effect: 检查题目回应、字数和格式、背景真实、项目匹配、语言与结构。长度按记录的计量单位检查，超出即不合格；要求不可用时列为待核对
     attributes: [PS 版本.词数, PS 版本.字符数, PS 版本.检查记录]
     emits: [evt.apply.ps_checked]
   role: role.apply.ai_assistant
@@ -354,7 +354,7 @@ activities:
   outputs: [obj.apply.ps_version]
   pre: —
   post:
-    effect: 附上采用的关键要求及出处、使用的客户背景依据、检查结果、需要顾问决定的具体问题
+    effect: 附上交付说明
     attributes: [PS 版本.交付说明]
   role: role.apply.ai_assistant
   refs: [US-0707, B6, Q-056]
@@ -368,7 +368,7 @@ activities:
   outputs: [obj.apply.ps_version]
   pre: —
   post:
-    effect: 学生在微信中核对中文稿或英文稿，顾问录入，不需要附截图；确认对应这一个版本
+    effect: 学生在微信中核对，顾问录入
     attributes: [PS 版本.学生核对确认]
   role: role.apply.consultant
   confirmed_by: role.apply.student
@@ -384,7 +384,7 @@ activities:
   pre: PS 版本.状态 = 检查合格；PS 版本.是当前版本 = 是
   pre_check: {"all": [["PS 版本.状态", "=", "检查合格"], ["PS 版本.是当前版本", "=", "是"]]}
   post:
-    effect: 学生在微信中最终确认，顾问录入，不需要附依据；确认的英文版本即已审核的 PS
+    effect: 学生在微信中最终确认，顾问录入，不需要附依据
   role: role.apply.consultant
   confirmed_by: role.apply.student
   refs: [BR-15, BR-18, BR-19, US-0708, B8, Q-077, Q-092]
@@ -404,7 +404,7 @@ activities:
       按关系追溯受影响的内容：新经历影响该学生的背景、素材、相关判断与建议，以及引用该经历的 PS、CV、推荐信草稿、面试问答稿；
       成绩变化影响成绩材料、达标判断、相关项目建议和引用成绩的稿件，语言成绩还影响语言准备跟进；
       项目要求变化影响适用该项目和申请季的所有申请及其材料、稿件、检查依据和准备安排。
-      按“是否要提醒”过滤后只提醒顾问；只触发重新评估，不自动重写或执行
+      按“是否要提醒”过滤后提醒
     attributes: [变化.变化类型, 提醒.受影响的内容, 提醒.是否补提醒]
   role: role.apply.ai_assistant
   refs: [US-1701, US-1702, BR-22, BR-23, BR-27, B6, B8, Q-053, Q-078]
@@ -419,7 +419,7 @@ activities:
   pre: 申请.状态 = 已递交
   pre_check: ["申请.状态", "=", "已递交"]
   post:
-    effect: 网申递交后无法修改时，起草给该校负责部门的说明邮件；由顾问发送，系统不发送。补充成绩属于既有事实说明，不需要先取得客户决定
+    effect: 网申递交后无法修改时，起草给该校负责部门的说明邮件；由顾问发送，系统不发送
   role: role.apply.ai_assistant
   refs: [BR-28, BR-32, US-1703-AC2, US-1703-AC4, B12, Q-094]
 

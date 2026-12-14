@@ -14,7 +14,7 @@ objects:
   attributes:
     - name: 分支选项
       type: 列表
-      meaning: 项目下可选的分支（stream），从学校官网提取；没有分支的项目为空
+      meaning: 没有分支的项目为空
       when_empty: 项目没有分支
       recorded_by: role.apply.ai_assistant
       refs: [US-0401-AC4, BR-33, B12, Q-094]
@@ -28,7 +28,6 @@ objects:
   attributes:
     - name: 申请截止日期
       type: 日期
-      meaning: 官网公布的申请截止日期
       when_empty: 暂无记录
       recorded_by: role.apply.ai_assistant
       refs: [US-0501-AC1, US-0503]
@@ -56,7 +55,7 @@ objects:
       refs: [US-1101-AC6]
     - name: PS 长度上限
       type: 数值
-      meaning: PS 的长度上限，配合计量单位使用；有手动修正的，记修正后的值（官网值留在冲突记录中，Q-107）
+      meaning: 有手动修正时，官网值留在冲突记录中（Q-107）
       when_empty: 见“PS 长度要求确定程度”
       recorded_by: role.apply.ai_assistant
       refs: [US-0706-AC2, US-0706-AC4]
@@ -99,7 +98,6 @@ objects:
 - id: obj.apply.manual_correction
   name: 手动修正记录
   status: active
-  description: 顾问依据网申系统对某项要求所做的修正，带备注；此后以它为准，月度同步不覆盖。
   identity: [项目要求, 修正的要求项]
   attributes:
     - name: 修正的要求项
@@ -153,7 +151,7 @@ objects:
       recorded_by: role.apply.ai_assistant
     - name: 人工确认
       type: 文本
-      meaning: 顾问确认的结果和时间；不一定裁决哪个值正确
+      meaning: 顾问确认的结果和时间
       when_empty: 未确认
       recorded_by: role.apply.consultant
   refs: [BR-31, US-0403-AC4, B11, Q-092]
@@ -161,7 +159,6 @@ objects:
 - id: obj.apply.requirement_change
   name: 差异记录
   status: active
-  description: 月度同步发现官网差异时留下的记录；差异直接生效，不需要先审核。
   identity: [项目要求, 要求项, 同步时间]
   attributes:
     - name: 要求项
@@ -181,7 +178,6 @@ objects:
 - id: obj.apply.ps_writing_standard
   name: PS 编写标准
   status: active
-  description: 由顾问编写并维护的 PS 写作要求，是 AI 准备 PS 时自行取得的上下文之一。
   identity: [版本]
   attributes:
     - name: 内容
@@ -200,7 +196,7 @@ objects:
     - name: 学业状态
       type: 枚举
       values: [本科在读, 已毕业]
-      meaning: 决定客户材料收集清单（已毕业需要毕业证）
+      meaning: 决定客户材料收集清单
       recorded_by: role.apply.consultant
       refs: [US-0601-AC2]
   refs: [GLOSSARY]
@@ -208,7 +204,6 @@ objects:
 - id: obj.apply.background_fact
   name: 背景事实
   status: active
-  description: 学生提供（上传的文件或口述）、由顾问录入的经历、成绩等事实；录入即为已确认事实，不需要学生逐条核对。
   identity: [学生, 编号]
   attributes:
     - name: 类别
@@ -327,7 +322,6 @@ objects:
     - name: 申请结果
       type: 枚举
       values: [录取, 被拒]
-      meaning: 录取含有条件录取；只在已递交后由顾问录入
       when_empty: 等待结果
       recorded_by: role.apply.consultant
       refs: [BR-37, US-1104-AC1, US-1104-AC2, Q-095]
@@ -355,7 +349,6 @@ objects:
 - id: obj.apply.material_checklist
   name: 材料清单
   status: active
-  description: 递交某项目前发给客户逐项确认的清单，按项目要求列出全部最终材料；有分支的，所选分支也列为一项。
   identity: [申请]
   facts: [fact.apply.checklist_all_confirmed]
   refs: [BR-24, US-1101, B13, Q-095, GLOSSARY]
@@ -373,7 +366,7 @@ objects:
       refs: [US-1101-AC6]
     - name: 最终版本
       type: 引用
-      meaning: 这一项对应的最终版本；PS 为学生已最终确认的版本
+      meaning: 这一项对应的最终版本
       recorded_by: act.apply.send_checklist
       refs: [US-1101-AC7]
     - name: 确认日期
@@ -389,7 +382,7 @@ objects:
 - id: obj.apply.ps_document
   name: PS 稿件
   status: active
-  description: 一篇 PS。项目最终稿属于一个申请（一个项目一篇，有分支的按所选分支定制）；方向通用初稿属于学生的某个申请方向，不是必经步骤。
+  description: 一篇 PS。项目最终稿属于一个申请；方向通用初稿不是必经步骤。
   identity: [所属申请或学生与方向]
   attributes:
     - name: 稿件类型
@@ -406,7 +399,7 @@ objects:
 - id: obj.apply.ps_version
   name: PS 版本
   status: active
-  description: PS 稿件的一个版本。修改即形成新版本；新版本要重新检查、重新经学生确认，不沿用旧版本的确认。
+  description: PS 稿件的一个版本。修改即形成新版本。
   identity: [PS 稿件, 版本号]
   attributes:
     - name: 语言
@@ -475,7 +468,7 @@ objects:
 - id: obj.apply.language_followup
   name: 语言准备跟进
   status: active
-  description: 雅思老师推荐、报考节点和成绩跟进；不包括日常学习管理。本模型只建到“受语言成绩变化影响”。
+  description: 本模型只建到“受语言成绩变化影响”。
   identity: [学生]
   refs: [US-1001, US-1701-AC2, GLOSSARY]
 
@@ -656,7 +649,7 @@ relations:
 - { id: rel.apply.application_uses_requirement, status: active, name: 申请适用的要求, from: obj.apply.application, to: obj.apply.program_requirement, kind: reference, cardinality: "n:1", description: 按申请的项目、申请季和所选分支确定；其他申请季的要求与它无关, refs: [BR-01, US-0401-AC3, US-1701-AC3] }
 - { id: rel.apply.application_has_checklist, status: active, name: 申请的材料清单, from: obj.apply.application, to: obj.apply.material_checklist, kind: composition, cardinality: "1:0..1", refs: [US-1101] }
 - { id: rel.apply.checklist_has_items, status: active, name: 清单的各项, from: obj.apply.material_checklist, to: obj.apply.checklist_item, kind: composition, cardinality: "1:n", refs: [US-1101-AC6] }
-- { id: rel.apply.application_has_ps, status: active, name: 申请的项目最终稿, from: obj.apply.ps_document, to: obj.apply.application, kind: reference, cardinality: "1:1", description: 一个项目一篇 PS，有分支的按所选分支定制。用引用而不用组合：PS 的起草、检查、确认不需要与申请状态在同一次活动内保持一致，跨对象的要求（已递交不再改稿、改稿后清单项重新确认）由前置条件和“更换清单项材料”处理, refs: [BR-33, US-0702-AC1, US-0702-AC2] }
+- { id: rel.apply.application_has_ps, status: active, name: 申请的项目最终稿, from: obj.apply.ps_document, to: obj.apply.application, kind: reference, cardinality: "1:1", description: 一个项目一篇 PS。用引用而不用组合：PS 的起草、检查、确认不需要与申请状态在同一次活动内保持一致，跨对象的要求（已递交不再改稿、改稿后清单项重新确认）由前置条件和“更换清单项材料”处理, refs: [BR-33, US-0702-AC1, US-0702-AC2] }
 - { id: rel.apply.document_has_versions, status: active, name: 稿件的版本, from: obj.apply.ps_document, to: obj.apply.ps_version, kind: composition, cardinality: "1:n", refs: [US-0705] }
 - { id: rel.apply.item_refers_version, status: active, name: 清单项对应的最终版本, from: obj.apply.checklist_item, to: obj.apply.ps_version, kind: reference, cardinality: "n:1", description: PS 一项对应学生已最终确认的版本；其他材料的版本对象不在本次范围, refs: [US-1101-AC1, US-1101-AC7] }
 - { id: rel.apply.version_cites_facts, status: active, name: 稿件引用的背景事实, from: obj.apply.ps_version, to: obj.apply.background_fact, kind: reference, cardinality: "n:m", description: 更正某条事实时，只影响引用了它的稿件, refs: [US-1701-AC1, US-0604] }

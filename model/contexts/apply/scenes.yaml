@@ -42,7 +42,7 @@ scenes:
       applies_when: 客户仍坚持申请
       tradeoff: 尊重客户选择；达标判断保持未达标，PS 准备顺序排在已达标项目之后
       chosen_by: role.apply.client
-      guidance: 记录未达标原因和最终选择
+      guidance: 按客户意愿（见“客户”）
       then: act.apply.record_continue_decision
       refs: [BR-07, US-0506, B3, Q-062]
     - id: plan.apply.stop_applying
@@ -51,7 +51,7 @@ scenes:
       applies_when: 客户决定不申请该项目
       tradeoff: 与达标判断分别记录
       chosen_by: role.apply.client
-      guidance: 同上；AI 不自动取消该项目
+      guidance: 按客户意愿（见“客户”）
       then: act.apply.record_continue_decision
       refs: [BR-07, US-0506-AC2]
   refs: [BR-07, US-0506, B6, Q-061, Q-062]
@@ -69,7 +69,7 @@ scenes:
       applies_when: 暂时无法判断哪个值正确
       tradeoff: 稿件可能写得更短；不需要裁决
       chosen_by: role.apply.consultant
-      guidance: 人工确认不一定要裁决哪个值正确，冲突记录保留
+      guidance: 不一定要裁决哪个值正确
       then: act.apply.confirm_conflict
       refs: [BR-31, US-0403-AC4]
     - id: plan.apply.update_correction

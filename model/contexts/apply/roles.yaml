@@ -36,7 +36,6 @@ roles:
   name: 客户
   status: active
   kind: human
-  description: 购买服务、作出选择的一方（学生或家长）；学校和专业的最终选择权在客户。材料清单由学生还是家长确认，需求未定义（OQ-03）
   executes: []
   confirms: [act.apply.record_intention, act.apply.record_continue_decision, act.apply.record_checklist_confirmation, act.apply.abandon_application, act.apply.restore_application]
   chooses: [plan.apply.continue_anyway, plan.apply.stop_applying]

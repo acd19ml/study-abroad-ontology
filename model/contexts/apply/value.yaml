@@ -155,7 +155,7 @@ capabilities:
   name: CV 准备
   status: active
   untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
-  description: E08；本模型只建到 CV 引用的背景事实
+  description: E08
   boundary: 未展开
   refs: [E08]
 
@@ -170,8 +170,8 @@ capabilities:
 - id: cap.apply.language
   name: 语言准备跟进
   status: active
-  description: 雅思老师推荐、申请节点和成绩跟进（E10）
-  boundary: 不包括语言的日常学习管理；雅思不是所有项目统一的网申门槛，以各项目要求为准
+  description: 见“语言准备跟进”（E10）
+  boundary: 不包括语言的日常学习管理
   refs: [US-1001, B1, B5, Q-044, C]
 
 - id: cap.apply.mailbox
@@ -202,7 +202,7 @@ capabilities:
   name: 录取后事务
   status: active
   description: 留位费提醒、协助补交材料（E15）
-  boundary: 只包括留位费提醒和补交材料，其他录取后事务（如签证）不提供；系统不代为发送邮件；涉及客户意愿或承诺的学校沟通先取得客户决定
+  boundary: 只包括留位费提醒和补交材料，其他录取后事务（如签证）不提供；涉及客户意愿或承诺的学校沟通先取得客户决定
   refs: [US-1501, BR-30, B5, Q-046, Q-048]
 
 - id: cap.apply.career_service
