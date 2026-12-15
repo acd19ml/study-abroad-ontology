@@ -223,54 +223,54 @@ cases:
 - id: C-140
   target: fact.apply.ps_over_limit
   source: GS-026
-  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: null, PS 版本.词数: 520, PS 版本.字符数: 3000}
+  given: {项目要求.每个回答的词数上限: null, PS 版本.PS 回答: [], 项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: null, PS 版本.词数: 520, PS 版本.字符数: 3000}
   expect: 是
 - id: C-141
   target: fact.apply.ps_over_limit
   source: GS-027
-  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: null, PS 版本.词数: 480, PS 版本.字符数: 2900}
+  given: {项目要求.每个回答的词数上限: null, PS 版本.PS 回答: [], 项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: null, PS 版本.词数: 480, PS 版本.字符数: 2900}
   expect: 否
-- {id: C-142, target: fact.apply.ps_over_limit, source: GS-004, given: {项目要求.PS 长度要求确定程度: 官方明确没有限制, PS 版本.词数: 1200}, expect: 否}
-- {id: C-143, target: fact.apply.ps_over_limit, source: GS-003, given: {项目要求.PS 长度要求确定程度: 没找到限制, PS 版本.词数: 1200}, expect: 不判定}
+- {id: C-142, target: fact.apply.ps_over_limit, source: GS-004, given: {项目要求.每个回答的词数上限: null, PS 版本.PS 回答: [], 项目要求.PS 长度要求确定程度: 官方明确没有限制, PS 版本.词数: 1200}, expect: 否}
+- {id: C-143, target: fact.apply.ps_over_limit, source: GS-003, given: {项目要求.每个回答的词数上限: null, PS 版本.PS 回答: [], 项目要求.PS 长度要求确定程度: 没找到限制, PS 版本.词数: 1200}, expect: 不判定}
 - id: C-144
   target: fact.apply.ps_over_limit
   source: GS-051
-  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: 3000, PS 版本.词数: 480, PS 版本.字符数: 3100}
+  given: {项目要求.每个回答的词数上限: null, PS 版本.PS 回答: [], 项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: 3000, PS 版本.词数: 480, PS 版本.字符数: 3100}
   expect: 是
 - id: C-145
   target: fact.apply.ps_over_limit
   source: GS-051
-  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: 3000, PS 版本.词数: 520, PS 版本.字符数: 2900}
+  given: {项目要求.每个回答的词数上限: null, PS 版本.PS 回答: [], 项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: 3000, PS 版本.词数: 520, PS 版本.字符数: 2900}
   expect: 是
 - id: C-146
   target: fact.apply.ps_over_limit
   source: GS-051
-  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: 3000, PS 版本.词数: 480, PS 版本.字符数: 2900}
+  given: {项目要求.每个回答的词数上限: null, PS 版本.PS 回答: [], 项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: 3000, PS 版本.词数: 480, PS 版本.字符数: 2900}
   expect: 否
 - id: C-147
   target: fact.apply.ps_over_limit
   source: GS-041
-  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: null, PS 版本.词数: 490, PS 版本.字符数: 6100}
+  given: {项目要求.每个回答的词数上限: null, PS 版本.PS 回答: [], 项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: null, PS 版本.词数: 490, PS 版本.字符数: 6100}
   expect: 否
 - id: C-148
   target: fact.apply.ps_over_limit
   source: GS-041
-  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: 6000, PS 版本.词数: 490, PS 版本.字符数: 6100}
+  given: {项目要求.每个回答的词数上限: null, PS 版本.PS 回答: [], 项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: 6000, PS 版本.词数: 490, PS 版本.字符数: 6100}
   expect: 是
 - id: C-148a
   target: fact.apply.ps_over_limit
   source: Q-145
-  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: 3000, PS 版本.词数: null, PS 版本.字符数: null}
+  given: {项目要求.每个回答的词数上限: null, PS 版本.PS 回答: [], 项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: 3000, PS 版本.词数: null, PS 版本.字符数: null}
   expect: 不判定
 - id: C-148b
   target: fact.apply.ps_over_limit
   source: Q-145
-  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: 3000, PS 版本.词数: 480, PS 版本.字符数: null}
+  given: {项目要求.每个回答的词数上限: null, PS 版本.PS 回答: [], 项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: 3000, PS 版本.词数: 480, PS 版本.字符数: null}
   expect: 不判定
 - id: C-148c
   target: fact.apply.ps_over_limit
   source: Q-145
-  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: 3000, PS 版本.词数: 520, PS 版本.字符数: null}
+  given: {项目要求.每个回答的词数上限: null, PS 版本.PS 回答: [], 项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: 3000, PS 版本.词数: 520, PS 版本.字符数: null}
   expect: 是
 - id: C-148d
   target: fact.apply.ps_over_limit
