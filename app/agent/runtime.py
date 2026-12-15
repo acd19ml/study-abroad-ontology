@@ -107,8 +107,8 @@ def data_part(objs: list[str], focus: dict | None) -> str:
 
 # ---------- 大模型调用 ----------
 
-def _chat(ep: Endpoint, messages, tools, max_tokens=4000, timeout=180, retries=3):
-    body = {"model": ep.model, "messages": messages, "max_tokens": max_tokens}
+def _chat(ep: Endpoint, messages, tools, timeout=1800, retries=3):
+    body = {"model": ep.model, "messages": messages}  # 不设输出上限：推理模型会把上限用在思考上（Q-156）
     if tools:
         body["tools"] = tools
     req = urllib.request.Request(f"{ep.base_url}/chat/completions", data=json.dumps(body).encode(), method="POST",
