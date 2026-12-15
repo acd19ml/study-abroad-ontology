@@ -46,7 +46,8 @@ def vocabulary():
 
 def scan(paths):
     _, words = vocabulary()
-    id_re = re.compile(r"\b%s\.[a-z0-9_]+\.[a-z0-9_]+\b" % V.PREFIX)
+    ctxs = sorted({i.split(".")[1] for i in V.load() if i.count(".") >= 1 and "/" not in i})  # 模型中实际的上下文名
+    id_re = re.compile(r"\b%s\.(?:%s)\b(?:\.[a-z0-9_]+)?" % (V.PREFIX, "|".join(map(re.escape, ctxs))))
     hits = []
     for p in paths:
         files = [p] if p.is_file() else sorted(p.rglob("*.py")) + sorted(p.rglob("*.ts")) + sorted(p.rglob("*.tsx"))
@@ -54,7 +55,8 @@ def scan(paths):
             if "test" in f.name:
                 continue
             for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
-                line = line.split("  # ")[0] if not line.lstrip().startswith("#") else ""  # 注释不算
+                s = line.lstrip()
+                line = "" if s.startswith(("#", "//")) else line.split("  # ")[0].split(" // ")[0]  # 注释不算
                 found = {m.group(0) for m in id_re.finditer(line)}
                 found |= {w for w in words if w in line}
                 for w in sorted(found):
