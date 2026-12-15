@@ -559,7 +559,7 @@ class Model:
         return self.envelope({"起点": self.label(id), "方向": direction, "深度": depth, "关系": lines[:60],
                               **({"说明": f"共 {len(lines)} 条，只列前 60 条；可按 kinds 过滤"} if cut else {}),
                               "关系类别": sorted({x for x in FIELD_KIND.values()} | {"组合", "引用", "关联", "条件引用"}),
-                              "注意": "模型只说明哪类东西与哪类东西相关，不含具体的业务数据；系统中没有实例数据可查。"})
+                              "注意": "模型只说明哪类东西与哪类东西相关，不含具体的业务数据；具体数据用 list_instances、get_instance 读取。"})
 
     # ---------- 查询 5：动作判定 ----------
 

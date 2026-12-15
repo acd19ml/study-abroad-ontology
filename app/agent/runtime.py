@@ -17,6 +17,7 @@ import uuid
 from pathlib import Path
 
 from semantic import M, ROOT, ids_in
+from instances import I
 from tools import call, openai_tools
 
 RUNS = ROOT / "var/runs"
@@ -59,7 +60,7 @@ class Endpoint:
 
 # ---------- 系统提示词：骨架通用，内容取自模型 ----------
 
-def system_prompt() -> str:
+def system_prompt(focus: dict | None = None) -> str:
     ctx = next((e for i, e in sorted(M.el.items()) if M.kind[i] == "限界上下文"), {})
     roles = {i: e for i, e in M.el.items() if M.kind[i] == "角色"}
     acts = [e for i, e in M.el.items() if M.kind[i] == "业务活动"]
@@ -68,7 +69,8 @@ def system_prompt() -> str:
     objs = [e["name"] for i, e in sorted(M.el.items()) if M.kind[i] == "业务对象"][:2]
     me = next((e["name"] for e in roles.values() if e.get("kind") == "agent"), "助手")
     return f"""你是“{ctx.get('name', '业务')}”业务系统中的{me}，使用者是{'、'.join(users) or '业务人员'}。
-你看不到业务文档，业务知识都在“业务语义模型”里，只能通过工具查询。系统中没有{'、'.join(objs)}等实例数据可查。不要用常识补全业务规则。
+你看不到业务文档，业务知识都在“业务语义模型”里，只能通过工具查询。不要用常识补全业务规则。
+{data_part(objs, focus)}
 
 推荐的查询步骤（按需要取舍，简单问题不必走全）：
 1. search 定位：用问题里的业务说法找元素；换几种说法还找不到，用 browse 从业务能力往下找。
@@ -87,6 +89,20 @@ def system_prompt() -> str:
 结论：一句话给出明确结论。
 说明：列出得出结论所需的要点。
 依据：列出所依据的模型元素编号，以及元素上标注的出处编号。"""
+
+
+def data_part(objs: list[str], focus: dict | None) -> str:
+    """业务数据与对话焦点（US-1805，Q-135）。"""
+    if not I.available():
+        return f"系统中没有{'、'.join(objs)}等实例数据可查。"
+    s = ("业务数据（如具体的" + "、".join(objs) + "）用 list_instances、get_instance 读取；业务事实的取值以 get_instance 按口径算出的为准。\n"
+         "问题中的指代（这、他、这一稿）按对话焦点和模型中的对象关系落到实例：唯一时直接使用，并在回答中写明“指的是……”；"
+         "有多个候选时调用 offer_choices 给出选择组件，不用文字反问；没有时说明找不到；不猜。")
+    if focus:
+        b = I.briefs(focus.get("object", ""), [focus.get("id", "")])
+        if b:
+            s += f"\n当前对话焦点：{b[0]['对象']}“{b[0]['标识']}”（{b[0]['对象编号']}，id {b[0]['id']}）。"
+    return s
 
 
 # ---------- 大模型调用 ----------
@@ -130,12 +146,13 @@ def _fake_chat(question, messages):
 
 # ---------- 一次提问 ----------
 
-def ask(question: str) -> dict:
+def ask(question: str, focus: dict | None = None) -> dict:
     ep = Endpoint()
     if not ep.fake and not (ep.base_url and ep.api_key and ep.model):
         raise RuntimeError("没有配置大模型接口（AGENT_* 或 evals/baseline/.env 的 BASELINE_*）")
     run_id, t0 = uuid.uuid4().hex[:12], time.time()
-    msgs = [{"role": "system", "content": system_prompt()}, {"role": "user", "content": question}]
+    msgs = [{"role": "system", "content": system_prompt(focus)}, {"role": "user", "content": question}]
+    choices: list[dict] = []
     tools, trace, usage_tot, calls, text = openai_tools(), [], {"prompt_tokens": 0, "completion_tokens": 0}, 0, ""
     for _ in range(MAX_CALLS + 2):
         forced = calls >= MAX_CALLS
@@ -161,8 +178,12 @@ def ask(question: str) -> dict:
                 res = res[:MAX_RESULT] + "\n…（结果过长已截断，请缩小查询范围）"
             msgs.append({"role": "tool", "tool_call_id": tc["id"], "content": res})
             trace.append({"tool": name, "args": args, "ids": ids_in(res)})
+            if name == "offer_choices" and isinstance(args, dict):
+                choices = I.briefs(args.get("object", ""), args.get("ids") or [])
+                note = args.get("note") or ""
+                choices = [c | {"说明": note} for c in choices]
     record = {"run_id": run_id, "time": dt.datetime.now().isoformat(timespec="seconds"), "model_version": M.version,
-              "llm": ep.model, "question": question, "tool_calls": trace, "answer": text,
+              "llm": ep.model, "question": question, "focus": focus, "choices": choices, "tool_calls": trace, "answer": text,
               "cited": [i for i in ids_in(text) if i in M.el], "seconds": round(time.time() - t0, 1),
               "usage": usage_tot, "cost": round(ep.cost(usage_tot), 4)}
     _append(RUNS / f"{record['time'][:10]}.jsonl", record)

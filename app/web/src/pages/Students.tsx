@@ -1,7 +1,7 @@
 // 学生列表与学生详情（A 类：按模型和设计稿写，第一步只查看，Q-157）
 import { useEffect, useState } from "react";
 import { Card, List, Table, Typography } from "antd";
-import { client, Label, Val } from "../components/model";
+import { AskAbout, client, Label, Val } from "../components/model";
 import type { components } from "../gen/api";
 
 type Student = components["schemas"]["Student"];
@@ -24,7 +24,7 @@ export function StudentPage({ id }: { id: string }) {
   if (!s) return null;
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      <Typography.Title level={3}>{s.name}</Typography.Title>
+      <Typography.Title level={3}>{s.name}<AskAbout object="obj.apply.student" id={id} /></Typography.Title>
       <Card title={<Label k="obj.apply.application" />}>
         <Table rowKey="id" pagination={false} dataSource={s.applications} columns={[
           { title: "项目", render: (_, a) => <a href={`#/applications/${a.id}`}>{a.school} · {a.program_name}</a> },

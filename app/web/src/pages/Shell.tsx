@@ -17,11 +17,20 @@ function useHash() {
   return h;
 }
 
+// 对象到页面的对应（A 类）；问 AI 中的“在页面中打开”用
+const pages: Record<string, string> = { "obj.apply.student": "students", "obj.apply.application": "applications", "obj.apply.ps_document": "ps" };
+const pageLink = (f: { object: string; id: string }) => (pages[f.object] ? `#/${pages[f.object]}/${f.id}` : undefined);
+
 export function Shell() {
   const h = useHash();
-  const [, a, id] = h.split("/");
+  const [path, query = ""] = h.split("?");
+  const [, a, id] = path.split("/");
   let page;
-  if (a === "ask") page = <App />;
+  if (a === "ask") {
+    const f = new URLSearchParams(query).get("focus");
+    const [object, fid] = f ? f.split(":") : [];
+    page = <App initialFocus={object && fid ? { object, id: fid } : null} pageLink={pageLink} />;
+  }
   else if (a === "students" && id) page = <StudentPage id={id} />;
   else if (a === "applications" && id) page = <ApplicationPage id={id} />;
   else if (a === "ps" && id) page = <PsDocumentPage id={id} />;

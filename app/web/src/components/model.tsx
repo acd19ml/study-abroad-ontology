@@ -44,3 +44,8 @@ export type ViolationT = { element: string; kind: string; message: string };
 export function Violation({ v, onClose }: { v: ViolationT; onClose?: () => void }) {
   return <Alert type="warning" showIcon closable onClose={onClose} message={v.message} description={<code>{v.element}</code>} />;
 }
+
+/** 从页面打开问 AI，该页面的对象预设为焦点（US-1805-AC4）；object 为对象编号 */
+export function AskAbout({ object, id }: { object: string; id: string }) {
+  return <a href={`#/ask?focus=${object}:${id}`} style={{ fontSize: 14, fontWeight: "normal", marginLeft: 12 }}>问 AI</a>;
+}

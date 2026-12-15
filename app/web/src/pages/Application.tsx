@@ -1,7 +1,7 @@
 // 申请详情（A 类）：项目要求中的 PS 写作要求 + PS 一行摘要；没有稿件时让 AI 起草
 import { useEffect, useState } from "react";
 import { Button, Card, Descriptions, Space, Typography, message } from "antd";
-import { client, Label, Val, Violation, type ViolationT } from "../components/model";
+import { AskAbout, client, Label, Val, Violation, type ViolationT } from "../components/model";
 import type { components } from "../gen/api";
 
 export function limits(r: components["schemas"]["ProgramRequirement"]) {
@@ -33,7 +33,7 @@ export function ApplicationPage({ id }: { id: string }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div>
-        <Typography.Title level={3} style={{ marginBottom: 0 }}>{a.school} · {a.program_name}</Typography.Title>
+        <Typography.Title level={3} style={{ marginBottom: 0 }}>{a.school} · {a.program_name}<AskAbout object="obj.apply.application" id={id} /></Typography.Title>
         <Typography.Text type="secondary"><a href={`#/students/${a.student_id}`}>{a.student_name}</a> · {a.season} · <Val k="application.status" v={a.status} /></Typography.Text>
       </div>
       {v && <Violation v={v} onClose={() => setV(undefined)} />}

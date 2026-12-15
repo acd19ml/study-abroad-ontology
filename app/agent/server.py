@@ -1,6 +1,7 @@
 """本地 HTTP 服务：提问页的后端（切片 1）。只用标准库，只监听本机。
 
-  POST /api/ask       {"question"}            → 回答与运行记录摘要
+  POST /api/ask       {"question", "focus"}   → 回答与运行记录摘要；focus 为对话焦点 {"object", "id"}（US-1805）
+  GET  /api/focus?object=&id=                  → 焦点实例的标识（焦点栏显示用）
   POST /api/feedback  {"run_id", "note"}      → 记录“答错了”
   GET  /api/element?id=<元素编号>              → 元素全文（依据链接用）
   其他路径：app/web/dist 下的页面（先在 app/web 运行 npm run build）
@@ -18,6 +19,7 @@ from urllib.parse import parse_qs, urlparse
 
 import runtime as R
 from semantic import M, ROOT
+from instances import I
 from tools import call
 
 DIST = ROOT / "app/web/dist"
@@ -27,7 +29,9 @@ def summary(rec: dict) -> dict:
     """返回给页面的内容：回答、引用元素的名称和类型、模型版本、耗时、费用。"""
     cited = [{"id": i, "name": M.el[i].get("name", i), "kind": M.kind.get(i, "")} for i in rec["cited"]]
     return {"run_id": rec["run_id"], "answer": rec["answer"], "cited": cited, "model_version": rec["model_version"],
-            "llm": rec["llm"], "seconds": rec["seconds"], "cost": rec["cost"], "tool_calls": len(rec["tool_calls"])}
+            "llm": rec["llm"], "seconds": rec["seconds"], "cost": rec["cost"], "tool_calls": len(rec["tool_calls"]),
+            "choices": [{"object": c["对象编号"], "object_name": c["对象"], "id": c["id"], "label": c["标识"],
+                         "status": c.get("状态"), "note": c.get("说明", "")} for c in rec.get("choices") or []]}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -49,10 +53,11 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         try:
             if path == "/api/ask":
-                q = (self._body().get("question") or "").strip()
+                b = self._body()
+                q = (b.get("question") or "").strip()
                 if not q:
                     return self._json(400, {"error": "问题不能为空"})
-                return self._json(200, summary(R.ask(q)))
+                return self._json(200, summary(R.ask(q, b.get("focus") or None)))
             if path == "/api/feedback":
                 b = self._body()
                 if not b.get("run_id"):
@@ -64,6 +69,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         u = urlparse(self.path)
+        if u.path == "/api/focus":
+            qs = parse_qs(u.query)
+            b = I.briefs((qs.get("object") or [""])[0], [(qs.get("id") or [""])[0]])
+            if not b:
+                return self._json(404, {"error": "找不到这个对象"})
+            return self._json(200, {"object": b[0]["对象编号"], "object_name": b[0]["对象"], "id": b[0]["id"], "label": b[0]["标识"],
+                                    "status": b[0].get("状态")})
         if u.path == "/api/element":
             i = (parse_qs(u.query).get("id") or [""])[0]
             return self._send(200, call("get", {"id": i}).encode(), "application/json; charset=utf-8")

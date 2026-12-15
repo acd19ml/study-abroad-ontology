@@ -6,7 +6,7 @@ import {
   Alert, Button, Card, Col, DatePicker, Dropdown, Input, InputNumber, Modal, Radio, Row, Select, Space, Tag, Timeline, Tooltip,
   Typography, message,
 } from "antd";
-import { client, Label, Val, Violation, useLabel, type ViolationT } from "../components/model";
+import { AskAbout, client, Label, Val, Violation, useLabel, type ViolationT } from "../components/model";
 import type { components } from "../gen/api";
 import { limits } from "./Application";
 
@@ -99,7 +99,7 @@ export function PsDocumentPage({ id }: { id: string }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
         <div>
-          <Typography.Title level={4} style={{ margin: 0 }}><Label k="obj.apply.ps_document" /> · {app.school} {app.program_name}</Typography.Title>
+          <Typography.Title level={4} style={{ margin: 0 }}><Label k="obj.apply.ps_document" /> · {app.school} {app.program_name}<AskAbout object="obj.apply.ps_document" id={id} /></Typography.Title>
           <Typography.Text type="secondary"><a href={`#/students/${app.student_id}`}>{app.student_name}</a> · {app.season} · 上限 {limits(req)}（<a href={`#/applications/${app.id}`}>项目要求</a>）</Typography.Text>
         </div>
         <Space>

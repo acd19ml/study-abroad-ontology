@@ -8,6 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from semantic import M  # noqa: E402
+from instances import I  # noqa: E402
 
 EX = M.examples()
 
@@ -49,6 +50,24 @@ TOOLS = [
          "fact": {"type": "string", "description": "业务事实编号，或“对象名.事实名”"},
          "situation": {"type": "object", "description": "情境，写法同 check_action"}},
          "required": ["fact"]}},
+    {"name": "list_instances",
+     "description": "读业务数据：列出某类业务对象的实例（每条给 id、标识、关键状态）。给 related_to 时只列与该实例经模型中的对象关系相连的实例（关系名见 browse 对象）。指代要落到具体实例时先用它找候选。",
+     "parameters": {"type": "object", "properties": {
+         "object": {"type": "string", "description": f"业务对象名称或编号，如 {EX['obj']}"},
+         "related_to": {"type": "object", "description": "可选：{\"object\": 业务对象名称或编号, \"id\": 实例 id}",
+                        "properties": {"object": S, "id": S}},
+         "text": {"type": "string", "description": "可选：按标识中的文字过滤"}},
+         "required": ["object"]}},
+    {"name": "get_instance",
+     "description": "读业务数据：读一个实例的全部记录属性和状态、经对象关系相连的实例，以及按模型口径算出的业务事实。回答“这一稿现在怎样、还差什么”这类问题时用；数据中的取值就是业务现状，不要自己推测。",
+     "parameters": {"type": "object", "properties": {"object": S, "id": S}, "required": ["object", "id"]}},
+    {"name": "offer_choices",
+     "description": "给使用者显示可点选的实例组件（如某实例经关系相连的一组实例），使用者点选后该实例成为对话焦点。指代有多个候选、或使用者要选对象时用它，不用文字反问。",
+     "parameters": {"type": "object", "properties": {
+         "object": {"type": "string", "description": "业务对象名称或编号"},
+         "ids": {"type": "array", "items": S, "description": "要显示的实例 id（来自 list_instances）"},
+         "note": {"type": "string", "description": "可选：一句话说明请选什么"}},
+         "required": ["object", "ids"]}},
 ]
 
 
@@ -66,6 +85,13 @@ def call(name: str, args: dict) -> str:
             r = M.check_action(args["target"], args.get("situation"))
         elif name == "compute_fact":
             r = M.compute_fact(args["fact"], args.get("situation"))
+        elif name == "list_instances":
+            r = I.list(args["object"], args.get("related_to"), args.get("text"))
+        elif name == "get_instance":
+            r = I.get(args["object"], args["id"])
+        elif name == "offer_choices":
+            items = I.briefs(args["object"], args.get("ids") or [])
+            r = {"已显示": len(items), "说明": "组件已显示给使用者，等使用者点选；回答中简短说明请选哪一个即可"} if items else {"错误": "没有找到这些实例"}
         else:
             r = {"错误": f"没有工具 {name}"}
     except Exception as e:  # 参数格式错误等，原样告诉调用方

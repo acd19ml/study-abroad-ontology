@@ -28,3 +28,6 @@ button.wrong { color: #cf222e; border-color: #cf222e55; }
 .panel-head { display: flex; justify-content: space-between; margin-bottom: 8px; }
 .panel dt { color: #57606a; margin-top: 8px; }
 .panel dd { margin: 2px 0 0; white-space: pre-wrap; }
+
+.focus { margin: 12px 0 4px; padding: 6px 10px; background: #f0f5ff; border-radius: 6px; font-size: 14px; }
+.focus .link { margin-left: 8px; }
