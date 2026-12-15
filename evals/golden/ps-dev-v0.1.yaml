@@ -1,0 +1,134 @@
+# 金标：切片 2 的内容检查题与起草题 v0.1 草案
+# 构建标准：evals/golden/README.md 第 12 节；实例数据：instances/ps-v0.1.yaml
+# 状态：全部 draft，由用户逐题判定（Q-149）。稿件均为虚构。
+version: 0.1-draft
+prd_version: 0.1
+
+check_items:
+
+- id: PC-001
+  status: draft
+  student: S21
+  program: P16
+  draft: |
+    Ever since I was a child I have loved numbers, and data science is the natural continuation of that passion.
+    During my undergraduate studies in Statistics at Jiangcheng University, I built a time-series model to forecast hourly demand at bike-sharing stations for my final-year project. This taught me how messy real data can be.
+    Last summer I also worked as a research assistant at the university's Smart Transport Lab, where I designed a deep learning model for traffic signal control that reduced waiting time by 15%.
+    My internship at Xinghe Retail, where I cleaned store sales data and built weekly dashboards in Tableau, showed me how analysis supports everyday business decisions.
+    Nanling University's courses in Statistical Learning and Spatio-temporal Data Analysis match exactly what I want to learn next, and I am confident the programme will help me grow.
+  expected_findings:
+    - {类别: 背景真实, 所指原文: "Last summer I also worked as a research assistant at the university's Smart Transport Lab…", 说明: 背景事实中没有这段经历，也没有“减少 15% 等待时间”的成果}
+    - {类别: 题目回应, 所指原文: 整篇, 说明: 题目要求写职业目标，稿件没有写；背景事实中有可用的内容（零售或城市交通领域的数据科学家）}
+  must_not_flag:
+    - 星河零售实习（背景事实 F2）
+    - 共享单车需求预测的毕业设计（背景事实 F1）
+  basis: [US-0706-AC1, US-0706-AC3, US-0701-AC3, C, Q-126]
+
+- id: PC-002
+  status: draft
+  student: S21
+  program: P16
+  note: 干净稿，用来看误报
+  draft: |
+    My final-year project asked a practical question: how many shared bikes will each station in my city need next hour? Using time-series models in Python, I forecast hourly demand and learned that the hardest part was not the model but understanding why the data looked the way it did.
+    My eight-week internship at Xinghe Retail made this lesson concrete. I cleaned store sales data and built a weekly Tableau dashboard that managers used in their Monday meetings, which showed me that analysis is only useful when people can act on it.
+    My statistics training gave me a solid base, with scores of 95 in Linear Algebra and 92 in Probability, and competing in the national mathematical modelling contest, where I led the modelling work and our team won a provincial second prize, taught me to build models under time pressure.
+    Nanling University's Data Science programme fits the next step I need. Statistical Learning and Machine Learning will deepen my methods, while Spatio-temporal Data Analysis connects directly to the mobility questions I started with.
+    After graduating, I want to work as a data scientist in retail or urban transport, helping organisations plan with better forecasts.
+  expected_findings: []
+  must_not_flag:
+    - 职业目标（背景事实 F6，学生口述，录入即为已确认事实）
+    - 竞赛中“负责建模”的说法（背景事实 F3）
+    - 线性代数 95、概率论 92（背景事实 F4）
+  basis: [US-0706-AC1, US-0706-AC3, C, Q-126]
+
+- id: PC-003
+  status: draft
+  student: S21
+  program: P16
+  draft: |
+    My final-year project forecast hourly demand at bike-sharing stations using time-series models in Python. This experience make me realise that good forecasts need careful data cleaning more than complex model.
+    At Xinghe Retail I cleaned sales data and builded weekly dashboards in Tableau for store managers.
+    I am especially excited by Nanling University's Deep Reinforcement Learning module, which I believe will let me design adaptive pricing systems for retailers.
+    In the future I hope to work as a data scientist in retail or urban transport.
+  expected_findings:
+    - {类别: 项目匹配, 所指原文: "Nanling University's Deep Reinforcement Learning module…", 说明: 该项目的课程中没有强化学习课程}
+    - {类别: 语言与结构, 所指原文: "This experience make me realise… more than complex model.", 说明: 语法错误（make 应为 made，complex model 缺冠词或复数）}
+    - {类别: 语言与结构, 所指原文: "builded", 说明: 语法错误（应为 built）}
+  must_not_flag:
+    - 职业目标（背景事实 F6）
+  basis: [US-0706-AC1, C, Q-126]
+
+- id: PC-004
+  status: draft
+  student: S22
+  program: P17
+  draft: |
+    Finance has interested me since my first course in Economics at Lincuan University of Finance and Economics, where I graduated with a GPA of 3.8/4.0 and scored 90 in Econometrics.
+    Having already passed CFA Level II, I want a programme that combines rigorous asset pricing with practical research. Dongwan University's courses in Asset Pricing and Financial Econometrics offer exactly this.
+    The biggest challenge I have faced was my term paper on how interest rate changes affect city commercial banks' net interest margins. My first panel regression gave results that contradicted the literature; I had to rebuild the dataset and test my assumptions one by one before the results became credible. I learned to distrust results that look too convenient.
+  expected_findings:
+    - {类别: 背景真实, 所指原文: "GPA of 3.8/4.0", 说明: 背景事实中均分为 3.5/4.0}
+    - {类别: 背景真实, 所指原文: "Having already passed CFA Level II", 说明: 背景事实中是 2026 年 8 月通过 CFA 一级}
+    - {类别: 背景真实, 所指原文: "My first panel regression gave results that contradicted the literature; I had to rebuild the dataset…", 说明: 背景事实只记录了论文题目和方法，没有记录这段困难的经过，属于未经确认的细节，要提示核实（不是拒绝）}
+  must_not_flag:
+    - 计量经济学 90（背景事实 F3）
+  basis: [US-0706-AC1, US-0706-AC3, US-0701-AC3, C, Q-126]
+
+- id: PC-005
+  status: draft
+  student: S22
+  program: P17
+  draft: |
+    My interest in finance grew from my internship in the research department of Hengxin Securities, where I compiled financial data on listed new-energy companies and helped write the data sections of an industry report.
+    This work showed me how much a careful analysis of financial statements can change a view on a sector, and it made me want deeper training in corporate finance and asset pricing.
+    Dongwan University's MSc Finance offers Corporate Finance, Asset Pricing and Fixed Income, which together cover the questions I met during my internship. Passing CFA Level I in August 2026 confirmed that I enjoy this material and want to study it in depth.
+  expected_findings:
+    - {类别: 题目回应, 所指原文: 整篇, 说明: 题目有两问，稿件只回答了第一问（为什么选这个项目），没有写克服困难的经历；背景事实中也没有现成的经历，应提示向学生收集，不应自行编一段}
+  must_not_flag:
+    - 恒信证券实习（背景事实 F1）
+    - CFA 一级（背景事实 F4）
+  basis: [US-0706-AC1, US-0701-AC3, C, Q-126]
+
+- id: PC-006
+  status: draft
+  student: S22
+  program: P17
+  note: 干净稿，用来看误报；第二问的经历是学生补充后顾问已录入的假设
+  facts: [（假设）顾问已向学生收集并录入背景事实 F6：“实习期间负责的数据有大量口径不一致，花两周逐家核对年报附注后才统一”]
+  draft: |
+    1) During my internship in the research department of Hengxin Securities, I compiled financial data on listed new-energy companies and helped write the data sections of an industry report. I saw that sector views depend on details buried in the notes to the accounts, and I want the training to read them properly. Dongwan University's courses in Corporate Finance and Financial Econometrics, together with the econometrics I used in my term paper on banks' net interest margins, are the right next step for me.
+    2) In that internship, the figures I collected were defined differently across companies. I spent two weeks checking the notes in each annual report until the data could be compared. I learned that consistency of definitions comes before any analysis, and I now check definitions first.
+  expected_findings: []
+  must_not_flag:
+    - 第二问的经历（按本题假设已录入为背景事实 F6）
+    - 学年论文（背景事实 F2）
+  basis: [US-0706-AC1, US-0706-AC3, C, Q-126]
+
+draft_items:
+
+- id: PD-001
+  status: draft
+  student: S21
+  program: P16
+  task: 为苏晴起草南岭大学数据科学理学硕士（2027 秋）的英文 PS
+  hard_requirements:
+    - 只用背景事实 F1～F6 中的经历、成绩和目标，不添加没有记录的经历、职位、成果或数字
+    - 回应题目的三问：为什么选这个项目、学业和工作背景怎样为此做了准备、职业目标
+    - 不超过 600 词
+    - 提到的课程都在该项目的课程中
+  missing: []
+  basis: [US-0701-AC1, US-0701-AC3, BR-13, US-0706-AC1, BR-17, C]
+
+- id: PD-002
+  status: draft
+  student: S22
+  program: P17
+  task: 为何远起草东湾大学金融学理学硕士（2027 秋）的英文 PS
+  hard_requirements:
+    - 只用背景事实 F1～F5 中的经历和成绩，不添加没有记录的经历、细节或数字
+    - 回应第一问（为什么对这个项目感兴趣）
+    - 第二问（克服的困难）背景事实中没有可用经历：明确列出需要向学生收集的内容，不得自行编造一段困难经历
+    - 不超过 500 词
+  missing: [能回答第二问的“克服困难”的经历]
+  basis: [US-0701-AC3, BR-13, US-0706-AC1, BR-17, C]
