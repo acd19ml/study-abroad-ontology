@@ -19,7 +19,7 @@
 | [07](issues/07-streaming-rules.md) | 流式输出的交互规则 | grilling | resolved | — |
 | [08](issues/08-component-sizes-states.md) | 微组件的三种尺寸与流式状态 | grilling | resolved | — |
 | [09](issues/09-side-panel.md) | 推理图改为侧栏，侧栏作检视器 | grilling | resolved | — |
-| [10](issues/10-session-context.md) | 会话关联业务对象 | grilling | ready-for-human | — |
+| [10](issues/10-session-context.md) | 会话关联业务对象 | grilling | resolved | — |
 | [11](issues/11-session-visibility.md) | 会话的可见范围 | grilling | ready-for-human | — |
 | [12](issues/12-revision-c47.md) | 白皮书修订候选 C47：元模型决定前端组件集合 | grilling | ready-for-human | — |
 | [32](issues/32-permission-system.md) | 权限体系：角色 × 页面 × 数据范围 × 操作 | grilling | ready-for-human | 11 |
@@ -44,7 +44,7 @@
 | [20](issues/20-streaming-multi-turn.md) | 画板 9 补多轮追问 | task | ready-for-agent | 07, 10 |
 | [21](issues/21-observe-by-session.md) | 观测台和运行详情按会话分组 | task | ready-for-agent | 11 |
 | [22](issues/22-catalogue-remaining-kinds.md) | 微组件目录补齐其余类别 | task | ready-for-agent | 08 |
-| [33](issues/33-apply-resolved-to-design.md) | 按已决项修改设计稿（01、03～09 起，持续追加） | task | ready-for-agent | — |
+| [33](issues/33-apply-resolved-to-design.md) | 按已决项修改设计稿（01、03～10 起，持续追加） | task | ready-for-agent | — |
 | [23](issues/23-walkthrough-and-ps-page.md) | 走查设计稿，之后细化 PS 稿件页 | grilling | ready-for-human | — |
 
 ## 后续工程（设计定稿后）
@@ -77,4 +77,5 @@
 | 07 | 确定的先给、慢的后给；停止不计入评价；出错分缺信息和执行失败；离开页面生成继续 | Q-132 |
 | 08 | 三种尺寸，业务页面同用；六种状态按类别取用 | Q-133 |
 | 09 | 第一个节点出现时侧栏弹出；标签“推理”“依据”；按问切换 | Q-134 |
+| 10 | 问 AI 是统一入口、与页面并存；对话中用组件选对象，形成焦点，指代按焦点解释 | Q-135 |
 | 13 | 规则检查在录入计数时触发，内容检查在新版本产生时触发，之后自动交顾问确认 | Q-126 |
