@@ -32,8 +32,8 @@
 | [14](issues/14-rule-on-result-state.md) | 规则引用活动的结果状态 | task | resolved | — |
 | [15](issues/15-over-limit-undetermined.md) | 长度都未录入时“是否超长”不判定 | task | resolved | — |
 | [16](issues/16-missing-preconditions.md) | 两项活动缺前置条件 | grilling | resolved | — |
-| [17](issues/17-fixed-values-not-user-input.md) | 活动写入的固定取值不由用户选择 | task | ready-for-agent | — |
-| [18](issues/18-titles-from-identity.md) | 页面标题按对象标识组成 | task | ready-for-agent | — |
+| [17](issues/17-fixed-values-not-user-input.md) | 活动写入的固定取值不由用户选择 | task | resolved | — |
+| [18](issues/18-titles-from-identity.md) | 页面标题按对象标识组成 | task | resolved | — |
 | [34](issues/34-execution-level.md) | 业务活动的执行等级（AI 可否代办、是否需确认） | task | resolved | — |
 | [31](issues/31-check-items-modeling.md) | 检查意见的逐条记录怎样建模；通用初稿的检查状态 | task | resolved | — |
 
@@ -91,3 +91,4 @@
 | 31 | 检查意见成为对象，逐条记录处理；对 AI 的评价放平台；通用初稿为“不检查长度” | Q-143、C52 |
 | 14 | 超长规则改为 PS 版本的不变量；C46 改写为约束位置的说明 | Q-144、C46 |
 | 15 | 计数未录入时“是否超长”为不判定，已超出的照样为是 | Q-145 |
+| 17、18 | 活动的固定写入用 post.fixed 标出；PS 稿件两种备选标识，标题组成随切片 2 前端 | Q-146、C53 |

@@ -45,6 +45,7 @@ activities:
   post:
     effect: 顾问反馈网申系统与知识库不一致的要求后，修改或补充知识库并留下带备注的修正记录（来源网申系统、修正人、时间），此后以它为准；补充包括官网上看不到的要求项，如 PS 字符数上限
     attributes: [手动修正记录.修正的要求项, 手动修正记录.修正值, 手动修正记录.来源, 手动修正记录.修正人, 手动修正记录.修正时间, 项目要求.PS 词数上限, 项目要求.PS 字符数上限]
+    fixed: {手动修正记录.来源: 网申系统}  # 活动固定写入，不由执行者填写（Q-146）
     emits: [evt.apply.requirement_changed]
   role: role.apply.consultant
   execution_level: 执行前确认  # 同上（Q-142）
@@ -199,6 +200,7 @@ activities:
   post:
     effect: 递交前任何时候都可以放弃，不记原因；记下放弃前状态。未达标后客户决定不申请的，同样记为放弃
     attributes: [申请.放弃前状态]
+    fixed: {申请.放弃前状态: {ref: 申请.状态}}  # 活动固定写入，不由执行者填写（Q-146）
   role: role.apply.consultant
   confirmed_by: role.apply.client
   execution_level: 仅人工  # 同上（Q-142）
@@ -294,6 +296,7 @@ activities:
   post:
     effect: AI 自己取得上述资料，缺少的明确列出、不编造。可以直接起草英文稿，也可以依据已确认的中文稿生成英文。有分支的按所选分支定制；要求存在冲突时尽量同时满足两个值
     attributes: [PS 版本.语言, PS 版本.来源]
+    fixed: {PS 版本.来源: AI 起草}  # 活动固定写入，不由执行者填写（Q-146）
     emits: [evt.apply.ps_version_created]
   role: role.apply.ai_assistant
   execution_level: 执行后复核  # 新版本经检查后交顾问确认（US-0707）
@@ -310,6 +313,7 @@ activities:
   post:
     effect: 涉及经历内容或只涉及英文措辞的修改，都可以直接改英文，不必回到中文；形成新版本
     attributes: [PS 版本.来源]
+    fixed: {PS 版本.来源: 依据反馈修改}  # 活动固定写入，不由执行者填写（Q-146）
     emits: [evt.apply.ps_version_created]
   role: role.apply.ai_assistant
   execution_level: 执行后复核  # 新版本经检查后交顾问确认（US-0707）
@@ -327,6 +331,7 @@ activities:
   post:
     effect: 作为新版本上传并注明学生自改，在申请详情中上传，所属申请和适用的要求随之确定，随附从网申系统读出的计数；同样要检查。学生确认这一稿不需要再改，它就作为最终稿
     attributes: [PS 版本.来源, PS 版本.词数, PS 版本.字符数]
+    fixed: {PS 版本.来源: 学生自改}  # 活动固定写入，不由执行者填写（Q-146）
     emits: [evt.apply.ps_version_created, evt.apply.ps_counts_recorded]
   role: role.apply.consultant
   execution_level: 执行前确认  # 同上（Q-142）
@@ -375,6 +380,7 @@ activities:
   post:
     effect: 检查题目回应、字数和格式、背景真实、项目匹配、语言与结构（长度由“检查 PS”判定）；结果是逐条的检查意见，附依据，交顾问逐条处理。学生坚持要这么写的地方，同一处内容未改动的不再提
     attributes: [检查意见.序号, 检查意见.意见内容, 检查意见.意见依据, 检查意见.意见来源]
+    fixed: {检查意见.意见来源: AI 检查}  # 活动固定写入，不由执行者填写（Q-146）
     emits: [evt.apply.ps_content_checked]
   role: role.apply.ai_assistant
   execution_level: 执行后复核  # 检查意见由顾问逐条处理（Q-126）
@@ -407,6 +413,7 @@ activities:
   post:
     effect: 顾问逐条认同或驳回（选原因），可以补一条、改措辞；确认后由认同的意见生成修改意见，顾问复制到微信发给学生，系统不对外发送。确认后还可以对某一条补“答错了”，这是对 AI 的评价，记在平台的观测记录中
     attributes: [检查意见.处理结果, 检查意见.驳回原因, 检查意见.发给学生的措辞, 检查意见.序号, 检查意见.意见内容, 检查意见.意见来源]
+    fixed: {检查意见.意见来源: 顾问补充}  # 活动固定写入，不由执行者填写（Q-146）
   role: role.apply.consultant
   execution_level: 仅人工  # 顾问的判断（Q-143）
   refs: [US-0707-AC2, US-0707-AC4, BR-28, Q-126, Q-143]

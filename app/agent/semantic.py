@@ -173,7 +173,8 @@ class Model:
                     sid = f"{oid}/{v}"
                     self.el[sid] = {"name": v, "meaning": f"{o['name']}的状态之一"}
                     self.kind[sid], self.parent[sid] = "状态", oid
-            for k in o.get("identity") or []:
+            ids = o.get("identity") or []
+            for k in ([p for alt in ids for p in alt] if ids and all(isinstance(x, list) for x in ids) else ids):
                 self.member.setdefault((o["name"], k), f"{oid}#{k}")
         for fid, f in self.el.items():
             if self.kind[fid] == "业务事实":

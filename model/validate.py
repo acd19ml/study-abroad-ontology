@@ -126,12 +126,20 @@ def member_names(o):
     return names
 
 
+def identity_parts(o):
+    """标识的组成部分。标识可以是一个列表，也可以是几种备选列表（不同类型的实例各用一种，Q-146）。"""
+    ids = o.get("identity") or []
+    if ids and all(isinstance(x, list) for x in ids):
+        return [p for alt in ids for p in alt]
+    return list(ids)
+
+
 def check_exprs(els):
     """受限表达式（白皮书 5.6、5.8；Q-107）：概念引用可解析；正反例题全部通过；列出仍只有文字的条件和口径。"""
     objs = {e["name"]: e for e in els.values() if e["_type"] == "object"}
     vocab = {}
     for name, o in objs.items():
-        v = member_names(o) | set(o.get("identity", []))
+        v = member_names(o) | set(identity_parts(o))
         vocab[name] = v
     for f in (e for e in els.values() if e["_type"] == "fact"):
         if f["of"] in els and els[f["of"]]["_type"] == "object":
@@ -468,6 +476,7 @@ def main():
     by_name = {}
     for o in objs.values():
         by_name[o["name"]] = member_names(o) | o.get("_facts", set())
+    objs_by_name = {o["name"]: o for o in objs.values()}
 
     # 1 结构
     for e in els.values():
@@ -587,6 +596,22 @@ def main():
             o, _, m = x.partition(".")
             if o not in by_name or m not in by_name[o]:
                 err("概念引用", f"{e['id']} 写入的 {x} 不存在")
+        # 固定写入（Q-146）：活动总是写入同一个值，或按引用取值；不由执行者填写，界面不显示为输入项
+        post = (e.get("post") or {}) if e["_type"] == "activity" else {}
+        for x, v in (post.get("fixed") or {}).items():
+            if x not in (post.get("attributes") or []):
+                err("属性写入", f"{e['id']} 固定写入的 {x} 不在写入的属性中")
+                continue
+            o, _, m = x.partition(".")
+            if isinstance(v, dict) and "ref" in v:
+                ro, _, rm = v["ref"].partition(".")
+                if ro not in by_name or rm not in by_name[ro]:
+                    err("概念引用", f"{e['id']} 固定写入 {x} 引用的 {v['ref']} 不存在")
+            else:
+                attr = next((a for a in objs_by_name.get(o, {}).get("attributes", []) if a["name"] == m), {})
+                vals = [a["name"] if isinstance(a, dict) else a for a in attr.get("values") or []]
+                if vals and v not in vals:
+                    err("属性写入", f"{e['id']} 固定写入 {x} 的值 {v} 不是合法取值")
 
     # 8 角色覆盖
     for a in (e for e in els.values() if e["_type"] == "activity"):

@@ -380,7 +380,7 @@ objects:
   name: PS 稿件
   status: active
   description: 一篇 PS。项目最终稿属于一个申请；方向通用初稿不是必经步骤。
-  identity: [所属申请或学生与方向]
+  identity: [[申请], [学生, 方向]]  # 两种稿件各一种标识：项目最终稿按申请，方向通用初稿按学生与方向（Q-146）
   attributes:
     - key: doc_type
       name: 稿件类型
