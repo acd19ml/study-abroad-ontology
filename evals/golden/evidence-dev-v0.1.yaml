@@ -90,7 +90,7 @@ chains:
 
 - id: GS-020
   capabilities: [M3, M4]
-  elements: [act.apply.draft_ps, rel.apply.version_refers_reviewed_ps, rel.apply.version_refers_generic_draft, rel.apply.version_uses_standard, rel.apply.version_cites_facts, rule.apply.no_other_students, fact.apply.reviewed_ps]
+  elements: [act.apply.draft_ps, rel.apply.version_refers_reviewed_ps, rel.apply.version_uses_standard, rel.apply.version_cites_facts, rule.apply.no_other_students, fact.apply.reviewed_ps]
 
 - id: GS-021
   capabilities: [M3, M4]
@@ -226,7 +226,7 @@ chains:
 
 - id: GS-053
   capabilities: [I1, I2]
-  elements: [act.apply.draft_ps, rule.apply.facts_confirmed_on_entry, rule.apply.no_other_students, rel.apply.version_refers_generic_draft, rel.apply.version_refers_reviewed_ps, fact.apply.reviewed_ps, rel.apply.version_uses_standard]
+  elements: [act.apply.draft_ps, rule.apply.facts_confirmed_on_entry, rule.apply.no_other_students, rel.apply.version_refers_reviewed_ps, fact.apply.reviewed_ps, rel.apply.version_uses_standard]
 
 - id: GS-054
   capabilities: [I5]

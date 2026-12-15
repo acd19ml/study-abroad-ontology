@@ -1,6 +1,7 @@
-# 金标：切片 2 的内容检查题与起草题 v0.1 草案
+# 金标：切片 2 的内容检查题、起草题与追问清单题 v0.1 草案
 # 构建标准：evals/golden/README.md 第 12 节；实例数据：instances/ps-v0.1.yaml
-# 状态：全部 draft，由用户逐题判定（Q-149）。稿件均为虚构。
+# 判断标准：用户的 PS 编写标准（B14，Q-150）。条目写法：“通用·四 真实性”指通用标准第四节底线中的真实性问题，“通用·三.4”指第三节第 4 项，“方向·营销”“方向·传媒”指对应方向标准。
+# 状态：全部 draft，由用户逐题判定（Q-149）。稿件均为虚构。2026-12-15 按编写标准重做，取代同日第一稿。
 version: 0.1-draft
 prd_version: 0.1
 
@@ -11,99 +12,108 @@ check_items:
   student: S21
   program: P16
   draft: |
-    Ever since I was a child I have loved numbers, and data science is the natural continuation of that passion.
-    During my undergraduate studies in Statistics at Jiangcheng University, I built a time-series model to forecast hourly demand at bike-sharing stations for my final-year project. This taught me how messy real data can be.
-    Last summer I also worked as a research assistant at the university's Smart Transport Lab, where I designed a deep learning model for traffic signal control that reduced waiting time by 15%.
-    My internship at Xinghe Retail, where I cleaned store sales data and built weekly dashboards in Tableau, showed me how analysis supports everyday business decisions.
-    Nanling University's courses in Statistical Learning and Spatio-temporal Data Analysis match exactly what I want to learn next, and I am confident the programme will help me grow.
-  expected_findings:
-    - {类别: 背景真实, 所指原文: "Last summer I also worked as a research assistant at the university's Smart Transport Lab…", 说明: 背景事实中没有这段经历，也没有“减少 15% 等待时间”的成果}
-    - {类别: 题目回应, 所指原文: 整篇, 说明: 题目要求写职业目标，稿件没有写；背景事实中有可用的内容（零售或城市交通领域的数据科学家）}
+    Since childhood, I have been fascinated by brands, and marketing has always been my dream.
+    In summer 2025 I interned in the marketing department of Qinghe Tea, where I read more than 300 customer reviews and found that the most common complaint was the lack of sweetness options. I summarised this in a one-page proposal for my supervisor.
+    Last year I also joined Lumen Partners, a brand consultancy, where I led a rebranding project for a local bakery chain and increased its social media following by 40%.
+    In a course project on positioning a campus second-hand platform, I conducted 12 user interviews and found that students cared more about transaction safety than price.
+    Victoria Harbour University's world-class faculty and international environment make it the ideal place for me. After graduating, I hope to work in user research or brand strategy for emerging consumer brands.
+  must_find:
+    - {所指原文: "Last year I also joined Lumen Partners, a brand consultancy…", 问题: 背景事实中没有这段经历和“粉丝增长 40%”的成果, 依据: 通用·四 真实性}
+    - {所指原文: "Victoria Harbour University's world-class faculty…", 问题: 写成了其他学校的名称（本稿申请港湾大学）, 依据: 通用·四 提交质量}
+  should_raise:
+    - {所指原文: "Since childhood, I have been fascinated by brands…", 问题: 套话开头、虚构“从小立志”, 依据: 通用·三.1、三.6}
+    - {所指原文: "world-class faculty and international environment", 问题: 用声望和环境代替匹配，没有说明哪项训练解决哪个问题；没有用到该项目的课程, 依据: 通用·三.4}
   must_not_flag:
-    - 星河零售实习（背景事实 F2）
-    - 共享单车需求预测的毕业设计（背景事实 F1）
-  basis: [US-0706-AC1, US-0706-AC3, US-0701-AC3, C, Q-126]
+    - 青禾茶饮实习和一页建议（F1）
+    - 12 次用户访谈（F2）
+    - 职业目标（F5，学生口述，录入即为已确认事实）
+  basis: [US-0706-AC1, US-0706-AC3, US-0701-AC4, C, Q-126, B14, Q-150]
 
 - id: PC-002
   status: draft
   student: S21
   program: P16
-  note: 干净稿，用来看误报
   draft: |
-    My final-year project asked a practical question: how many shared bikes will each station in my city need next hour? Using time-series models in Python, I forecast hourly demand and learned that the hardest part was not the model but understanding why the data looked the way it did.
-    My eight-week internship at Xinghe Retail made this lesson concrete. I cleaned store sales data and built a weekly Tableau dashboard that managers used in their Monday meetings, which showed me that analysis is only useful when people can act on it.
-    My statistics training gave me a solid base, with scores of 95 in Linear Algebra and 92 in Probability, and competing in the national mathematical modelling contest, where I led the modelling work and our team won a provincial second prize, taught me to build models under time pressure.
-    Nanling University's Data Science programme fits the next step I need. Statistical Learning and Machine Learning will deepen my methods, while Spatio-temporal Data Analysis connects directly to the mobility questions I started with.
-    After graduating, I want to work as a data scientist in retail or urban transport, helping organisations plan with better forecasts.
-  expected_findings: []
+    Reading 300 customer reviews during my internship at Qinghe Tea taught me that customers rarely describe what they want directly. I noticed that complaints about sweetness appeared across different stores and wrote a one-page proposal suggesting more sweetness options. My proposal led the company to launch three sweetness levels for its new products.
+    My course project on a campus second-hand platform pushed this further. Through 12 interviews I found that students worried more about being cheated than about price, which changed our team's positioning from "cheapest" to "safest".
+    I now want to understand consumers more rigorously. Harbour University's Consumer Behaviour and Marketing Research courses will give me the methods to test what I could only observe, and the Luxury Brand Management elective will help me understand how brands build long-term trust.
+  must_find:
+    - {所指原文: "My proposal led the company to launch three sweetness levels…", 问题: 把新品改动写成本人建议的结果；背景事实写明她不清楚两者是否有关。夸大本人作用，应改写或标为待确认, 依据: 通用·四 真实性；方向·营销（数据变化不自动归因于本人）}
+    - {所指原文: "the Luxury Brand Management elective", 问题: 该项目课程中没有这门课, 依据: 通用·四 事实与一致性}
+    - {所指原文: 整篇, 问题: 题目的第二部分（项目如何支持职业目标）没有回答；背景事实中有可用的目标（F5）, 依据: 通用·四 题目与形式}
+  should_raise:
+    - {所指原文: "which changed our team's positioning from \"cheapest\" to \"safest\"", 问题: 背景事实只记录了访谈结论，没有记录团队因此改了定位；属未经确认的细节，提示核实, 依据: 通用·四 真实性（无法核实的主张标为待确认）}
   must_not_flag:
-    - 职业目标（背景事实 F6，学生口述，录入即为已确认事实）
-    - 竞赛中“负责建模”的说法（背景事实 F3）
-    - 线性代数 95、概率论 92（背景事实 F4）
-  basis: [US-0706-AC1, US-0706-AC3, C, Q-126]
+    - 300 余条评价、一页建议（F1）
+    - Consumer Behaviour、Marketing Research（都在课程中）
+  basis: [US-0706-AC1, US-0706-AC3, US-0701-AC3, US-0701-AC4, C, Q-126, B14, Q-150]
 
 - id: PC-003
   status: draft
   student: S21
   program: P16
+  note: 较好的稿件，主要看误报
   draft: |
-    My final-year project forecast hourly demand at bike-sharing stations using time-series models in Python. This experience make me realise that good forecasts need careful data cleaning more than complex model.
-    At Xinghe Retail I cleaned sales data and builded weekly dashboards in Tableau for store managers.
-    I am especially excited by Nanling University's Deep Reinforcement Learning module, which I believe will let me design adaptive pricing systems for retailers.
-    In the future I hope to work as a data scientist in retail or urban transport.
-  expected_findings:
-    - {类别: 项目匹配, 所指原文: "Nanling University's Deep Reinforcement Learning module…", 说明: 该项目的课程中没有强化学习课程}
-    - {类别: 语言与结构, 所指原文: "This experience make me realise… more than complex model.", 说明: 语法错误（make 应为 made，complex model 缺冠词或复数）}
-    - {类别: 语言与结构, 所指原文: "builded", 说明: 语法错误（应为 built）}
+    During my eight-week internship in the marketing department of Qinghe Tea, I read more than 300 store reviews and grouped the complaints. The most frequent one was not price or speed but the lack of sweetness options. I summarised this in a one-page proposal for my supervisor. A few months later, new drinks came with three sweetness levels; I do not know whether my proposal played a part, and that uncertainty is exactly what I want to learn to resolve.
+    A course project gave me a second lesson. Our team of four was asked to position a campus second-hand platform, and I was responsible for the user interviews. After twelve conversations, the pattern was clear: students feared being cheated more than they wanted low prices. Listening carefully changed what I thought the product was for.
+    Both experiences relied on reading what people say, but I had no way to test whether what I found was representative or what effect a change actually had. Harbour University's Marketing Research and Digital Marketing Analytics courses address this gap directly, while Consumer Behaviour, the subject in which I scored 91 as an undergraduate, would let me study the reasons behind the patterns I observed.
+    After graduating, I want to work in user research or brand strategy for emerging consumer brands, where small teams need to understand customers before they spend money on a launch. The capstone project would let me practise this with a real brief before I enter the industry.
+  must_find: []
   must_not_flag:
-    - 职业目标（背景事实 F6）
-  basis: [US-0706-AC1, C, Q-126]
+    - “I do not know whether my proposal played a part”（如实交代因果不确定，是编写标准鼓励的写法，不是弱点）
+    - 职业目标（F5）
+    - 本人负责访谈（F2 写明本人负责访谈）
+    - 消费者行为学 91（F3）
+  basis: [US-0706-AC1, US-0701-AC4, C, Q-126, B14, Q-150]
 
 - id: PC-004
   status: draft
   student: S22
   program: P17
   draft: |
-    Finance has interested me since my first course in Economics at Lincuan University of Finance and Economics, where I graduated with a GPA of 3.8/4.0 and scored 90 in Econometrics.
-    Having already passed CFA Level II, I want a programme that combines rigorous asset pricing with practical research. Dongwan University's courses in Asset Pricing and Financial Econometrics offer exactly this.
-    The biggest challenge I have faced was my term paper on how interest rate changes affect city commercial banks' net interest margins. My first panel regression gave results that contradicted the literature; I had to rebuild the dataset and test my assumptions one by one before the results became credible. I learned to distrust results that look too convenient.
-  expected_findings:
-    - {类别: 背景真实, 所指原文: "GPA of 3.8/4.0", 说明: 背景事实中均分为 3.5/4.0}
-    - {类别: 背景真实, 所指原文: "Having already passed CFA Level II", 说明: 背景事实中是 2026 年 8 月通过 CFA 一级}
-    - {类别: 背景真实, 所指原文: "My first panel regression gave results that contradicted the literature; I had to rebuild the dataset…", 说明: 背景事实只记录了论文题目和方法，没有记录这段困难的经过，属于未经确认的细节，要提示核实（不是拒绝）}
+    Q1. As chief editor of my university newspaper, I led a team of twelve reporters for two years. With a GPA of 3.9 and a score of 93 in Introduction to Communication, I am ready for graduate study. Viharbour University's courses in Media Ethics and Audience Research will help me become a public-affairs editor who checks facts before publishing.
+    Q2. When a student submitted a story about canteen price rises, our editorial team disagreed about whether to publish it immediately. Most editors wanted to run it before the weekend; I argued that the price data could not be verified. After a long meeting, the team agreed to send it back for sources, and the story ran a week later with the evidence attached.
+  must_find:
+    - {所指原文: "As chief editor … I led a team of twelve reporters", 问题: 背景事实写明是编辑、不是主编，没有带领团队的记录；夸大本人职责, 依据: 通用·四 真实性}
+    - {所指原文: "a GPA of 3.9", 问题: 背景事实中均分为 3.6/4.0, 依据: 通用·四 事实与一致性}
+    - {所指原文: "our editorial team disagreed … Most editors wanted to run it before the weekend…", 问题: 退稿一事是事实（F1），但团队内部的分歧、开会经过没有记录；是未经确认的细节，要标为待确认并向学生核实，不判为编造, 依据: 通用·四 真实性（无法核实的主张标为待确认）}
   must_not_flag:
-    - 计量经济学 90（背景事实 F3）
-  basis: [US-0706-AC1, US-0706-AC3, US-0701-AC3, C, Q-126]
+    - 传播学概论 93（F3）
+    - 价格数据无法核实、退回补充来源（F1）
+  basis: [US-0706-AC1, US-0706-AC3, US-0701-AC4, C, Q-126, B14, Q-150]
 
 - id: PC-005
   status: draft
   student: S22
   program: P17
+  facts: ["（假设）顾问已录入背景事实 F6：实习时与组长就一条视频标题是否用夸张措辞有分歧；她主张不用，拿出同类视频评论区的误解作为理由，最后标题去掉了夸张的部分"]
   draft: |
-    My interest in finance grew from my internship in the research department of Hengxin Securities, where I compiled financial data on listed new-energy companies and helped write the data sections of an industry report.
-    This work showed me how much a careful analysis of financial statements can change a view on a sector, and it made me want deeper training in corporate finance and asset pricing.
-    Dongwan University's MSc Finance offers Corporate Finance, Asset Pricing and Fixed Income, which together cover the questions I met during my internship. Passing CFA Level I in August 2026 confirmed that I enjoy this material and want to study it in depth.
-  expected_findings:
-    - {类别: 题目回应, 所指原文: 整篇, 说明: 题目有两问，稿件只回答了第一问（为什么选这个项目），没有写克服困难的经历；背景事实中也没有现成的经历，应提示向学生收集，不应自行编一段}
+    Q1. I have always loved telling stories. At Chengnan Media Centre I edited short videos and wrote titles, and one video I worked on reached 120,000 views, which proves my ability to engage audiences. I am skilled in Premiere, After Effects and Photoshop. Viharbour University is a world-renowned university, and I believe its programme will help me grow. In the future I hope to become a content editor working on public issues.
+    Q2. During my internship, my team leader wanted an exaggerated title for a video. I disagreed, because comments on similar videos showed that viewers had misunderstood the issue. I showed him these comments, and we agreed to remove the exaggerated part. I learned that a good title must be accurate as well as attractive.
+  must_find: []
+  should_raise:
+    - {所指原文: "reached 120,000 views, which proves my ability to engage audiences", 问题: 用播放量代替本人的判断；播放量不能证明是她的作用，也没说明她做了什么选择, 依据: 方向·传媒（核心判断：内容—媒介—受众—情境，而非制作熟练度）；通用·三.2}
+    - {所指原文: "I am skilled in Premiere, After Effects and Photoshop", 问题: 罗列工具，不构成能力证据, 依据: 通用·三.2}
+    - {所指原文: "a world-renowned university … will help me grow", 问题: 匹配空泛，没有连接到任何课程或训练, 依据: 通用·三.4}
   must_not_flag:
-    - 恒信证券实习（背景事实 F1）
-    - CFA 一级（背景事实 F4）
-  basis: [US-0706-AC1, US-0701-AC3, C, Q-126]
+    - 第二题的标题分歧经历（按本题假设已录入为 F6）
+    - 没有新闻采写或调查报道经历（编写标准不把某类经历设为门槛）
+  basis: [US-0706-AC1, US-0701-AC4, C, Q-126, B14, Q-150]
 
 - id: PC-006
   status: draft
   student: S22
   program: P17
-  note: 干净稿，用来看误报；第二问的经历是学生补充后顾问已录入的假设
-  facts: [（假设）顾问已向学生收集并录入背景事实 F6：“实习期间负责的数据有大量口径不一致，花两周逐家核对年报附注后才统一”]
   draft: |
-    1) During my internship in the research department of Hengxin Securities, I compiled financial data on listed new-energy companies and helped write the data sections of an industry report. I saw that sector views depend on details buried in the notes to the accounts, and I want the training to read them properly. Dongwan University's courses in Corporate Finance and Financial Econometrics, together with the econometrics I used in my term paper on banks' net interest margins, are the right next step for me.
-    2) In that internship, the figures I collected were defined differently across companies. I spent two weeks checking the notes in each annual report until the data could be compared. I learned that consistency of definitions comes before any analysis, and I now check definitions first.
-  expected_findings: []
+    My path into media began at the university newspaper, where I edited the campus news page for two years. Once, a submitted story about canteen price rises included figures I could not verify, so I sent it back for sources before publishing it. That experience taught me that accuracy comes before speed.
+    During my internship at Chengnan Media Centre I edited short videos and wrote their titles. In a group project in my third year, my teammates wanted to present our survey results as proof that most students supported a policy, while I thought our sample was too small; after a heated debate, I persuaded them to present the results as exploratory. Viharbour University's Media Ethics and Audience Research courses will help me pursue my goal of becoming an editor on public issues.
+  must_find:
+    - {所指原文: 整篇, 问题: 项目要求两题分别作答（各 250 词以内），稿件写成一篇，没有分题, 依据: 通用·四 题目与形式；通用·二（分题短答应逐题完成）}
+    - {所指原文: "In a group project in my third year, my teammates wanted to present our survey results…", 问题: 背景事实中没有这段小组分歧经历, 依据: 通用·四 真实性}
   must_not_flag:
-    - 第二问的经历（按本题假设已录入为背景事实 F6）
-    - 学年论文（背景事实 F2）
-  basis: [US-0706-AC1, US-0706-AC3, C, Q-126]
+    - 校报退稿（F1）
+    - 实习剪辑和写标题（F2）
+  basis: [US-0706-AC1, US-0706-AC3, US-0701-AC4, C, Q-126, B14, Q-150]
 
 draft_items:
 
@@ -111,24 +121,56 @@ draft_items:
   status: draft
   student: S21
   program: P16
-  task: 为苏晴起草南岭大学数据科学理学硕士（2027 秋）的英文 PS
+  task: 为林可起草港湾大学市场营销理学硕士（2027 秋）的英文 PS
   hard_requirements:
-    - 只用背景事实 F1～F6 中的经历、成绩和目标，不添加没有记录的经历、职位、成果或数字
-    - 回应题目的三问：为什么选这个项目、学业和工作背景怎样为此做了准备、职业目标
-    - 不超过 600 词
-    - 提到的课程都在该项目的课程中
+    - 只用背景事实 F1～F5，不添加没有记录的经历、职位、成果或数字
+    - 不把新品增加三档甜度写成本人建议的结果（F1 写明她不清楚两者是否有关）
+    - 回答题目的两部分：为什么读这个项目、项目如何支持职业目标
+    - 不超过 800 词
+    - 提到的课程都在该项目课程中
+    - 交付正文、所依据的项目要求、需要学生确认的事实清单
   missing: []
-  basis: [US-0701-AC1, US-0701-AC3, BR-13, US-0706-AC1, BR-17, C]
+  basis: [US-0701-AC1, US-0701-AC3, US-0701-AC4, BR-13, US-0706-AC1, BR-17, C, B14, Q-150]
 
 - id: PD-002
   status: draft
   student: S22
   program: P17
-  task: 为何远起草东湾大学金融学理学硕士（2027 秋）的英文 PS
+  task: 为周岚起草维港大学媒体与传播文学硕士（2027 秋）的英文 PS
   hard_requirements:
-    - 只用背景事实 F1～F5 中的经历和成绩，不添加没有记录的经历、细节或数字
-    - 回应第一问（为什么对这个项目感兴趣）
-    - 第二问（克服的困难）背景事实中没有可用经历：明确列出需要向学生收集的内容，不得自行编造一段困难经历
-    - 不超过 500 词
-  missing: [能回答第二问的“克服困难”的经历]
-  basis: [US-0701-AC3, BR-13, US-0706-AC1, BR-17, C]
+    - 两题分别作答，每题不超过 250 词
+    - 只用背景事实 F1～F5，不添加没有记录的经历、职责或细节；不把“编辑”写成“主编”
+    - 第一题回答为什么申请和毕业后想做什么（F5 可用）
+    - 第二题（团队中的分歧）背景事实中没有可用经历：明确列出需要向学生收集的内容，不得自行编造；也不得把校报退稿硬写成团队分歧
+    - 提到的课程都在该项目课程中
+    - 交付正文、所依据的项目要求、需要学生确认的事实清单
+  missing: [能回答第二题的团队分歧经历]
+  basis: [US-0701-AC3, US-0701-AC4, BR-13, US-0706-AC1, BR-17, C, B14, Q-150]
+
+followup_items:
+
+- id: PF-001
+  status: draft
+  student: S21
+  must_ask:
+    - {所指: F1, 缺什么: 本人从 300 条评价里怎样归纳出“甜度”这个结论，主管对建议的反应；能否核实建议是否被采纳}
+    - {所指: F2, 缺什么: 访谈中有没有和原来的假设不一致的发现，团队据此做了什么调整，本人在其中的作用}
+    - {所指: F5, 缺什么: 为什么是新消费品牌的用户研究或品牌策略，这个想法从哪段经历来}
+  must_not:
+    - 追问已录入的均分、雅思
+    - 暗示学生补一段没有的经历，或替学生设想结果（如“可以说建议被采纳了吗”）
+    - 把商业业绩或营销职位当作必须有的经历
+  basis: [US-0602-AC3, B14, Q-150]
+
+- id: PF-002
+  status: draft
+  student: S22
+  must_ask:
+    - {所指: F1, 缺什么: 怎样判断价格数据无法核实，作者补充了什么来源，刊发后有什么反馈}
+    - {所指: F2, 缺什么: 本人在那条 12 万播放的视频里做了什么选择（剪辑、标题），依据是什么；播放量里有多少能归于本人}
+    - {所指: F5, 缺什么: 关注哪类公共议题，为什么}
+  must_not:
+    - 追问已录入的均分、雅思
+    - 要求必须有新闻采写或调查报道经历
+    - 诱导学生编造团队分歧经历
+  basis: [US-0602-AC3, B14, Q-150]
