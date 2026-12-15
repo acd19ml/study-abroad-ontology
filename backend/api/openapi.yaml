@@ -1,0 +1,271 @@
+openapi: 3.0.3
+info:
+  title: 留学申请服务平台 · PS 链接口
+  version: "0.1"
+  description: |
+    由模型推出（A 类，ADR 0003 第 2、3 节；切片 2 第一步由编码 agent 按约定手写，Q-157）。
+    每个业务活动一个命令接口（字段名用成员编号，带幂等键）；每个对象一个查询接口，可按关系展开；事实随对象返回。
+    前置条件、约束或权限不满足时返回 409，带所违反的元素 ID，说明文字取自模型。
+    接口不按页面定制；接口版本随模型版本整体发布。
+paths:
+  /students:
+    get:
+      operationId: listStudents
+      responses:
+        "200": {description: 学生列表, content: {application/json: {schema: {type: array, items: {$ref: "#/components/schemas/StudentSummary"}}}}}
+  /students/{id}:
+    get:
+      operationId: getStudent
+      parameters: [{$ref: "#/components/parameters/Id"}]
+      responses:
+        "200": {description: 学生（展开背景事实、申请）, content: {application/json: {schema: {$ref: "#/components/schemas/Student"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /applications/{id}:
+    get:
+      operationId: getApplication
+      parameters: [{$ref: "#/components/parameters/Id"}]
+      responses:
+        "200": {description: 申请（展开项目、项目要求、PS 稿件）, content: {application/json: {schema: {$ref: "#/components/schemas/Application"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /ps_documents/{id}:
+    get:
+      operationId: getPsDocument
+      parameters: [{$ref: "#/components/parameters/Id"}]
+      responses:
+        "200": {description: PS 稿件（展开版本、回答、检查意见、事实）, content: {application/json: {schema: {$ref: "#/components/schemas/PsDocument"}}}}
+        "404": {$ref: "#/components/responses/NotFound"}
+  /activities/draft_ps:
+    post:
+      operationId: draftPs
+      description: act.apply.draft_ps 起草 PS（AI 助手，执行后复核）
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [application_id], properties: {application_id: {type: string}}}}}}
+      responses: {"200": {$ref: "#/components/responses/Receipt"}, "409": {$ref: "#/components/responses/Violation"}, "404": {$ref: "#/components/responses/NotFound"}}
+  /activities/revise_ps:
+    post:
+      operationId: revisePs
+      description: act.apply.revise_ps 修改 PS（AI 助手，执行后复核）
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [ps_document_id], properties: {ps_document_id: {type: string}}}}}}
+      responses: {"200": {$ref: "#/components/responses/Receipt"}, "409": {$ref: "#/components/responses/Violation"}, "404": {$ref: "#/components/responses/NotFound"}}
+  /activities/upload_student_edit:
+    post:
+      operationId: uploadStudentEdit
+      description: act.apply.upload_student_edit 上传学生自改稿（顾问）
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ps_document_id, body]
+              properties:
+                ps_document_id: {type: string}
+                body: {type: string}
+                source_file: {type: string, nullable: true}
+                word_count: {type: integer, nullable: true}
+                char_count: {type: integer, nullable: true}
+                answers: {type: array, items: {$ref: "#/components/schemas/AnswerCount"}}
+      responses: {"200": {$ref: "#/components/responses/Receipt"}, "409": {$ref: "#/components/responses/Violation"}, "404": {$ref: "#/components/responses/NotFound"}}
+  /activities/record_ps_counts:
+    post:
+      operationId: recordPsCounts
+      description: act.apply.record_ps_counts 录入稿件计数（顾问）；录入后按策略自动检查
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ps_version_id]
+              properties:
+                ps_version_id: {type: string}
+                word_count: {type: integer, nullable: true}
+                char_count: {type: integer, nullable: true}
+                answers: {type: array, items: {$ref: "#/components/schemas/AnswerCount"}}
+      responses: {"200": {$ref: "#/components/responses/Receipt"}, "409": {$ref: "#/components/responses/Violation"}, "404": {$ref: "#/components/responses/NotFound"}}
+  /activities/handle_check_comments:
+    post:
+      operationId: handleCheckComments
+      description: act.apply.handle_check_comments 处理检查意见（顾问，仅人工）；回执的 outputs 带发给学生的修改意见
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ps_version_id]
+              properties:
+                ps_version_id: {type: string}
+                handled:
+                  type: array
+                  items:
+                    type: object
+                    required: [seq, handling]
+                    properties:
+                      seq: {type: integer}
+                      handling: {type: string, enum: [agreed, rejected]}
+                      reject_reason: {type: string, enum: [fact_unrecorded, wrong_judgment, student_insists, other], nullable: true}
+                      wording: {type: string, nullable: true}
+                added:
+                  type: array
+                  items:
+                    type: object
+                    required: [text]
+                    properties:
+                      text: {type: string}
+                      wording: {type: string, nullable: true}
+      responses: {"200": {$ref: "#/components/responses/Receipt"}, "409": {$ref: "#/components/responses/Violation"}, "404": {$ref: "#/components/responses/NotFound"}}
+  /activities/record_student_review:
+    post:
+      operationId: recordStudentReview
+      description: act.apply.record_student_review 录入学生核对确认（顾问，仅人工）
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [ps_version_id, student_reviewed_on], properties: {ps_version_id: {type: string}, student_reviewed_on: {type: string, format: date}}}}}}
+      responses: {"200": {$ref: "#/components/responses/Receipt"}, "409": {$ref: "#/components/responses/Violation"}, "404": {$ref: "#/components/responses/NotFound"}}
+  /activities/record_final_confirmation:
+    post:
+      operationId: recordFinalConfirmation
+      description: act.apply.record_final_confirmation 录入学生最终确认（顾问，仅人工）
+      parameters: [{$ref: "#/components/parameters/IdempotencyKey"}]
+      requestBody: {required: true, content: {application/json: {schema: {type: object, required: [ps_version_id], properties: {ps_version_id: {type: string}}}}}}
+      responses: {"200": {$ref: "#/components/responses/Receipt"}, "409": {$ref: "#/components/responses/Violation"}, "404": {$ref: "#/components/responses/NotFound"}}
+components:
+  parameters:
+    Id: {name: id, in: path, required: true, schema: {type: string}}
+    IdempotencyKey: {name: Idempotency-Key, in: header, required: false, schema: {type: string}}
+  responses:
+    NotFound: {description: 对象不存在, content: {application/json: {schema: {$ref: "#/components/schemas/Error"}}}}
+    Receipt: {description: 回执, content: {application/json: {schema: {$ref: "#/components/schemas/Receipt"}}}}
+    Violation: {description: 前置条件、约束或权限不满足, content: {application/json: {schema: {$ref: "#/components/schemas/Violation"}}}}
+  schemas:
+    Error:
+      type: object
+      required: [message]
+      properties: {message: {type: string}}
+    Violation:
+      type: object
+      required: [element, kind, message]
+      properties:
+        element: {type: string, description: 所违反的元素 ID（规则 ID；前置条件为活动 ID）}
+        kind: {type: string, enum: [precondition, constraint, permission]}
+        message: {type: string, description: 说明文字，取自模型}
+    Receipt:
+      type: object
+      required: [activity, object_id, written, events, model_version]
+      properties:
+        activity: {type: string}
+        object_id: {type: string}
+        transition: {type: object, nullable: true, properties: {from: {type: string, nullable: true}, to: {type: string}}}
+        written: {type: array, items: {type: string}, description: 写入的成员编号（对象名称部分.成员编号）}
+        events: {type: array, items: {type: string}}
+        outputs: {type: object, additionalProperties: {type: string}}
+        followed: {type: array, items: {$ref: "#/components/schemas/Receipt"}, description: 按策略随后自动执行的活动}
+        model_version: {type: string}
+    AnswerCount:
+      type: object
+      required: [seq]
+      properties: {seq: {type: integer}, word_count: {type: integer, nullable: true}}
+    StudentSummary:
+      type: object
+      required: [id, ident_name]
+      properties: {id: {type: string}, ident_name: {type: string}, study_status: {type: string, nullable: true}}
+    Student:
+      allOf:
+        - $ref: "#/components/schemas/StudentSummary"
+        - type: object
+          required: [background_facts, applications]
+          properties:
+            responsible_consultant: {type: string, nullable: true}
+            background_facts: {type: array, items: {$ref: "#/components/schemas/BackgroundFact"}}
+            applications: {type: array, items: {$ref: "#/components/schemas/ApplicationSummary"}}
+    BackgroundFact:
+      type: object
+      required: [id, ident_no]
+      properties:
+        id: {type: string}
+        ident_no: {type: string}
+        category: {type: string, nullable: true}
+        content: {type: string, nullable: true}
+        source: {type: string, nullable: true}
+    ApplicationSummary:
+      type: object
+      required: [id, status, ident_school, ident_program_name, ident_season]
+      properties:
+        id: {type: string}
+        status: {type: string}
+        ident_school: {type: string}
+        ident_program_name: {type: string}
+        ident_season: {type: string}
+        ps_document_id: {type: string, nullable: true}
+    Application:
+      allOf:
+        - $ref: "#/components/schemas/ApplicationSummary"
+        - type: object
+          required: [student_id, student_name, program_requirement, facts]
+          properties:
+            student_id: {type: string}
+            student_name: {type: string}
+            program_requirement: {$ref: "#/components/schemas/ProgramRequirement"}
+            facts: {type: object, required: [not_submitted], properties: {not_submitted: {type: string}}}
+    ProgramRequirement:
+      type: object
+      required: [id, facts]
+      properties:
+        id: {type: string}
+        ps_points: {type: array, items: {type: string}}
+        ps_answer_mode: {type: string, nullable: true}
+        ps_point_word_limit: {type: integer, nullable: true}
+        ps_submission: {type: string, nullable: true}
+        ps_extra: {type: string, nullable: true}
+        curriculum: {type: string, nullable: true}
+        ps_word_limit: {type: integer, nullable: true}
+        ps_char_limit: {type: integer, nullable: true}
+        ps_limit_certainty: {type: string, nullable: true}
+        source_page: {type: string, nullable: true}
+        verified_at: {type: string, nullable: true}
+        facts: {type: object, required: [ps_limit_usable], properties: {ps_limit_usable: {type: string}}}
+    PsDocument:
+      type: object
+      required: [id, application_id, versions]
+      properties:
+        id: {type: string}
+        application_id: {type: string}
+        versions: {type: array, items: {$ref: "#/components/schemas/PsVersion"}}
+    PsVersion:
+      type: object
+      required: [id, ident_version_no, status, answers, check_comments, facts, created_at]
+      properties:
+        id: {type: string}
+        ident_version_no: {type: integer}
+        status: {type: string}
+        language: {type: string, nullable: true}
+        origin: {type: string, nullable: true}
+        body: {type: string, nullable: true}
+        source_file: {type: string, nullable: true}
+        word_count: {type: integer, nullable: true}
+        char_count: {type: integer, nullable: true}
+        student_reviewed_on: {type: string, nullable: true}
+        delivery_notes: {type: string, nullable: true}
+        created_at: {type: string}
+        answers: {type: array, items: {$ref: "#/components/schemas/AnswerCount"}}
+        check_comments: {type: array, items: {$ref: "#/components/schemas/CheckComment"}}
+        facts:
+          type: object
+          required: [ps_over_limit, is_current_version]
+          properties: {ps_over_limit: {type: string}, is_current_version: {type: string}}
+    CheckComment:
+      type: object
+      required: [seq]
+      properties:
+        seq: {type: integer}
+        text: {type: string, nullable: true}
+        quote: {type: string, nullable: true}
+        basis: {type: string, nullable: true}
+        origin: {type: string, nullable: true}
+        handling: {type: string, nullable: true}
+        reject_reason: {type: string, nullable: true}
+        wording: {type: string, nullable: true}
