@@ -1,6 +1,6 @@
 # 06 同一张推理图用在三处
 
-Status: ready-for-human
+Status: resolved
 Type: grilling
 出处：Q-122 推断 3。记录：2026-12-14。
 
@@ -11,3 +11,7 @@ Type: grilling
 ## 建议
 
 同意；都以 Q-124 的侧栏形式打开。
+
+## Answer
+
+2026-12-15，Q-131。同一组件、三处默认设置不同；后台结果的依据挂在每一条意见上；问 AI 与后台结果用侧栏，观测台用整页。PRD US-1803-AC3。
