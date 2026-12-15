@@ -43,11 +43,29 @@ objects:
       meaning: 该项目对语言成绩的要求；雅思不是所有项目的统一门槛，以各项目要求为准
       when_empty: 暂无记录
       refs: [US-1001-AC2]
-    - key: ps_prompt
-      name: 文书要求
+    - key: ps_points
+      name: PS 写作要点
       type: 文本
-      meaning: 学校官网给出的 PS 写作要求原文，说明要回答什么；每个项目只有一篇完整的 PS（Q-152）。起草和内容检查的题目回应都依据它
-      refs: [US-0401-AC5, US-0706-AC1]
+      meaning: 学校官网要求 PS 写的要点原文，保留顺序和条件（如“非本专业要说明…”）；每个项目一篇 PS，按要点顺序作答。起草逐条覆盖，内容检查的题目回应逐条核对
+      when_empty: 官网没有写作要点
+      refs: [US-0401-AC5, US-0706-AC1, US-0706-AC7]
+    - key: ps_point_word_limit
+      name: 每个要点的词数上限
+      type: 数值
+      meaning: 有的项目对每个要点分别限定词数，按官网要求写
+      when_empty: 没有每个要点的上限
+      refs: [US-0401-AC5]
+    - key: ps_submission
+      name: PS 提交方式
+      type: 枚举
+      values: [{key: fill_in, name: 填入网申系统}, {key: upload, name: 单独上传文档}, {key: unspecified, name: 官网未说明}]
+      refs: [US-0401-AC5]
+    - key: ps_extra
+      name: PS 附带要求
+      type: 文本
+      meaning: 如在 PS 中写明所选分支、在末尾附视频链接
+      when_empty: 没有附带要求
+      refs: [US-0401-AC5]
     - key: curriculum
       name: 课程
       type: 文本
@@ -80,9 +98,29 @@ objects:
     - key: source_page
       name: 来源
       type: 文本
-      meaning: 学校官网的页面；要求只能来自学校官网
-      refs: [BR-01, US-0401-AC1]
+      meaning: 学校官网的页面，按要求项分别记录（项目页、院系网站各页、研究生院申请说明页）；要求只能来自学校官网；说法不一时按学校来源策略取值
+      refs: [BR-01, US-0401-AC1, US-0401-AC6]
+    - key: verified_at
+      name: 核实日期
+      type: 日期
+      meaning: 最近一次在官网核实的日期
+      refs: [US-0401-AC6]
+  retired_keys: [ps_prompt]  # 文书要求：改为 PS 写作要点等（Q-153）
   refs: [US-0401, US-0402, US-0403, GLOSSARY]
+
+- id: obj.apply.school_source_policy
+  name: 学校来源策略
+  status: active
+  description: 同一学校不同官方页面对同一项要求说法不一时，以哪个页面为准；每所学校单独确定（Q-153）
+  identity: [学校]
+  attributes:
+    - key: priority
+      name: 来源优先规则
+      type: 文本
+      meaning: 例如城大：PS 写作要求以研究生院 Applicant Statement 页为准
+      recorded_by: role.apply.consultant
+      refs: [US-0401-AC6]
+  refs: [US-0401-AC6, B14, Q-153, GLOSSARY]
 
 - id: obj.apply.min_condition_item
   name: 最低申请条件项

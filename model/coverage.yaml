@@ -29,8 +29,19 @@ US-0401-AC4:
   - {at: act.apply.query_requirement, p: 含分支选项和各分支要求}
   - {at: act.apply.query_requirement, p: 各分支的要求按官网如实记录，不预先判断分支之间是否有差别}
 US-0401-AC5:
-  - {at: obj.apply.program_requirement/文书要求, p: 每个项目只有一篇完整的 PS}
-  - {at: "GLOSSARY:文书要求", p: 学校官网给出的 PS 写作要求原文}
+  - {at: obj.apply.program_requirement/PS 写作要点, p: 保留顺序和条件}
+  - {at: obj.apply.program_requirement/每个要点的词数上限, p: 按官网要求写}
+  - {at: obj.apply.program_requirement/PS 提交方式, p: 单独上传文档}
+  - {at: obj.apply.program_requirement/PS 附带要求, p: 在末尾附视频链接}
+  - {at: "GLOSSARY:PS 写作要求", p: 每个项目一篇 PS，按要点顺序作答}
+US-0401-AC6:
+  - {at: act.apply.query_requirement, p: 说法不一时按学校来源策略取值}
+  - {at: obj.apply.school_source_policy, p: 每所学校单独确定}
+  - {at: obj.apply.program_requirement/核实日期, p: 最近一次在官网核实的日期}
+US-0401-AC7:
+  - {at: cap.apply.program_knowledge, p: 需求未定义（US-0401-AC7）}
+US-0706-AC7:
+  - {at: act.apply.check_ps_content, p: 题目回应按 PS 写作要点逐条核对，漏掉要点属底线问题}
 US-0402-AC1:
   - {at: "obj.apply.program_requirement/PS 长度要求确定程度", p: 不等于没有限制}
 US-0402-AC2:

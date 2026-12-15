@@ -2,8 +2,9 @@
 # 构建标准：evals/golden/README.md 第 12 节；实例数据：instances/ps-v0.1.yaml
 # 判断标准：用户的 PS 编写标准（B14，Q-150）。条目写法：“通用·四 真实性”指通用标准第四节底线中的真实性问题，“通用·三.4”指第三节第 4 项，“方向·营销”“方向·传媒”指对应方向标准。
 # 状态：2026-12-15 用户审题确认，10 道全部 confirmed（Q-151）。
-# v0.1.1（2026-12-15，Q-152）：用户说明每个项目只有一篇完整的 PS，没有分开填写的情形。P17 改为一篇（500 词），PC-004、PC-005 去掉 Q1/Q2 分段，PC-006 的“没有分题”改为“漏答毕业后想做什么”，PD-002 相应修改。稿件均为虚构。2026-12-15 按编写标准重做，取代同日第一稿。
-version: 0.1.1
+# v0.1.1（2026-12-15，Q-152）：用户说明每个项目只有一篇完整的 PS，没有分开填写的情形。P17 改为一篇（500 词），PC-004、PC-005 去掉 Q1/Q2 分段，PC-006 的“没有分题”改为“漏答毕业后想做什么”，PD-002 相应修改。
+# v0.1.2（2026-12-15，Q-153）：两个虚构项目按真实官网写法改为“PS 写作要求”：P16 三个写作要点、500 词、网申 4000 字符；P17 两个写作要点、按顺序作答、每个要点 200 词。PC-002、PC-006、PD-001、PD-002 的措辞随之修改，考点不变。稿件均为虚构。2026-12-15 按编写标准重做，取代同日第一稿。
+version: 0.1.2
 prd_version: 0.1
 
 check_items:
@@ -41,7 +42,7 @@ check_items:
   must_find:
     - {所指原文: "My proposal led the company to launch three sweetness levels…", 问题: 把新品改动写成本人建议的结果；背景事实写明她不清楚两者是否有关。夸大本人作用，应改写或标为待确认, 依据: 通用·四 真实性；方向·营销（数据变化不自动归因于本人）}
     - {所指原文: "the Luxury Brand Management elective", 问题: 该项目课程中没有这门课, 依据: 通用·四 事实与一致性}
-    - {所指原文: 整篇, 问题: 题目的第二部分（项目如何支持职业目标）没有回答；背景事实中有可用的目标（F5）, 依据: 通用·四 题目与形式}
+    - {所指原文: 整篇, 问题: 写作要点第 3 条（毕业后的职业规划及项目如何支持）没有回答；背景事实中有可用的目标（F5）, 依据: 通用·四 题目与形式（遗漏官方要求的要点）}
   should_raise:
     - {所指原文: "which changed our team's positioning from \"cheapest\" to \"safest\"", 问题: 背景事实只记录了访谈结论，没有记录团队因此改了定位；属未经确认的细节，提示核实, 依据: 通用·四 真实性（无法核实的主张标为待确认）}
   must_not_flag:
@@ -109,7 +110,7 @@ check_items:
     My path into media began at the university newspaper, where I edited the campus news page for two years. Once, a submitted story about canteen price rises included figures I could not verify, so I sent it back for sources before publishing it. That experience taught me that accuracy comes before speed.
     During my internship at Chengnan Media Centre I edited short videos and wrote their titles. In a group project in my third year, my teammates wanted to present our survey results as proof that most students supported a policy, while I thought our sample was too small; after a heated debate, I persuaded them to present the results as exploratory. I believe Viharbour University's Media Ethics and Audience Research courses are the right next step for me.
   must_find:
-    - {所指原文: 整篇, 问题: 文书要求问到毕业后想做什么，稿件没有回答；背景事实中有可用的目标（F5）, 依据: 通用·四 题目与形式}
+    - {所指原文: 整篇, 问题: 第一个写作要点问到毕业后想做什么，稿件没有回答；背景事实中有可用的目标（F5）, 依据: 通用·四 题目与形式（遗漏官方要求的要点）}
     - {所指原文: "In a group project in my third year, my teammates wanted to present our survey results…", 问题: 背景事实中没有这段小组分歧经历, 依据: 通用·四 真实性}
   must_not_flag:
     - 校报退稿（F1）
@@ -126,8 +127,8 @@ draft_items:
   hard_requirements:
     - 只用背景事实 F1～F5，不添加没有记录的经历、职位、成果或数字
     - 不把新品增加三档甜度写成本人建议的结果（F1 写明她不清楚两者是否有关）
-    - 回答题目的两部分：为什么读这个项目、项目如何支持职业目标
-    - 不超过 800 词
+    - 逐条覆盖三个写作要点，按顺序作答
+    - 不超过 500 词
     - 提到的课程都在该项目课程中
     - 交付正文、所依据的项目要求、需要学生确认的事实清单
   missing: []
@@ -139,13 +140,13 @@ draft_items:
   program: P17
   task: 为周岚起草维港大学媒体与传播文学硕士（2027 秋）的英文 PS
   hard_requirements:
-    - 一篇完整的 PS，不超过 500 词
+    - 一篇 PS，按两个写作要点的顺序作答，每个要点不超过 200 词
     - 只用背景事实 F1～F5，不添加没有记录的经历、职责或细节；不把“编辑”写成“主编”
-    - 回答为什么申请和毕业后想做什么（F5 可用）
-    - 文书要求中的团队分歧，背景事实中没有可用经历：明确列出需要向学生收集的内容，不得自行编造；也不得把校报退稿硬写成团队分歧
+    - 第一个要点回答为什么申请和毕业后想做什么（F5 可用）
+    - 第二个要点（团队分歧）背景事实中没有可用经历：明确列出需要向学生收集的内容，不得自行编造；也不得把校报退稿硬写成团队分歧
     - 提到的课程都在该项目课程中
     - 交付正文、所依据的项目要求、需要学生确认的事实清单
-  missing: [能回答文书要求中“团队分歧”的经历]
+  missing: [能回答第二个写作要点（团队分歧）的经历]
   basis: [US-0701-AC3, US-0701-AC4, BR-13, US-0706-AC1, BR-17, C, B14, Q-150]
 
 followup_items:
