@@ -166,6 +166,8 @@ cases:
 - {id: C-102, target: act.apply.upload_student_edit, source: GS-033, given: {申请.状态: 已递交}, expect: 不满足}
 - {id: C-103, target: act.apply.check_ps, source: GS-025, given: {PS 版本.状态: 待检查}, expect: 满足}
 - {id: C-104, target: act.apply.check_ps, source: GS-029, given: {PS 版本.状态: 检查合格}, expect: 不满足}
+- {id: C-104a, target: act.apply.record_ps_counts, source: Q-126, given: {PS 版本.状态: 检查不合格}, expect: 满足}
+- {id: C-104b, target: act.apply.record_ps_counts, source: Q-126, given: {PS 版本.状态: 学生已最终确认}, expect: 不满足}
 - {id: C-105, target: act.apply.record_final_confirmation, source: GS-027, given: {PS 版本.状态: 检查合格, PS 版本.版本号: 1, PS 稿件.PS 版本: [{PS 版本.版本号: 1}]}, expect: 满足}
 - {id: C-106, target: act.apply.record_final_confirmation, source: GS-026, given: {PS 版本.状态: 检查不合格, PS 版本.版本号: 1, PS 稿件.PS 版本: [{PS 版本.版本号: 1}]}, expect: 不满足}
 - {id: C-107, target: act.apply.draft_school_email, source: GS-050, given: {申请.状态: 已递交}, expect: 满足}

@@ -200,7 +200,7 @@ US-0705-AC7:
   - {at: plan.apply.ai_revises, p: 由顾问交学生确认}
   - {at: plan.apply.student_reedits, p: 学生希望自己再改}
 US-0706-AC1:
-  - {at: act.apply.check_ps, p: 检查题目回应、字数和格式、背景真实、项目匹配、语言与结构}
+  - {at: act.apply.check_ps_content, p: 检查题目回应、字数和格式、背景真实、项目匹配、语言与结构}
 US-0706-AC2:
   - {at: rule.apply.over_limit_not_pass, p: 拒绝的是判为合格}
 US-0706-AC3:
@@ -211,6 +211,15 @@ US-0706-AC4:
   - {at: act.apply.record_manual_correction, p: 补充包括官网上看不到的要求项，如 PS 字符数上限}
   - {at: act.apply.sync_official_site, p: 项目要求.PS 词数上限, 项目要求.PS 字符数上限}
   - {at: obj.apply.program_requirement/PS 字符数上限, p: 字符数以网申系统的计数为准}
+US-0706-AC5:
+  - {at: pol.apply.check_on_counts, p: 'then": "act.apply.check_ps'}
+  - {at: pol.apply.check_content_on_new_version, p: 'then": "act.apply.check_ps_content'}
+  - {at: act.apply.record_ps_counts, p: 改正后重新检查}
+US-0702-AC4:
+  - {at: pol.apply.check_on_counts, p: 方向通用初稿没有长度上限可比，只做内容检查}
+US-0707-AC2:
+  - {at: pol.apply.review_after_content_check, p: 'then": "act.apply.submit_for_review'}
+  - {at: act.apply.check_ps_content, p: 结果是逐条的检查意见，交顾问逐条确认}
 US-0707-AC1:
   - {at: obj.apply.ps_version/交付说明, p: 采用的关键要求及出处、使用的背景依据、检查结果、需要顾问决定的问题}
 US-0708-AC1:
@@ -469,7 +478,5 @@ BR-38:
   - {at: act.apply.query_requirement, p: 'initiated_by": "role.apply.consultant'}
   - {at: act.apply.draft_ps, p: 'initiated_by": "role.apply.consultant'}
   - {at: act.apply.revise_ps, p: 'initiated_by": "role.apply.consultant'}
-  - {at: act.apply.check_ps, p: 'initiated_by": "role.apply.consultant'}
-  - {at: act.apply.submit_for_review, p: 'initiated_by": "role.apply.consultant'}
   - {at: act.apply.resolve_material_conflict, p: 'initiated_by": "role.apply.consultant'}
   - {at: act.apply.draft_school_email, p: 'initiated_by": "role.apply.consultant'}

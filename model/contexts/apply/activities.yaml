@@ -278,6 +278,7 @@ activities:
   post:
     effect: AI 自己取得上述资料，缺少的明确列出、不编造。可以直接起草英文稿，也可以依据已确认的中文稿生成英文。有分支的按所选分支定制；要求存在冲突时尽量同时满足两个值
     attributes: [PS 版本.语言, PS 版本.来源]
+    emits: [evt.apply.ps_version_created]
   role: role.apply.ai_assistant
   initiated_by: role.apply.consultant  # 没有策略触发，由顾问发起（BR-38）
   refs: [US-0701, US-0702, US-0704, BR-13, BR-15, BR-19, BR-31, BR-33, B6, B7, Q-063, Q-066, Q-092]
@@ -293,6 +294,7 @@ activities:
   post:
     effect: 涉及经历内容或只涉及英文措辞的修改，都可以直接改英文，不必回到中文；形成新版本
     attributes: [PS 版本.来源]
+    emits: [evt.apply.ps_version_created]
   role: role.apply.ai_assistant
   initiated_by: role.apply.consultant  # 没有策略触发，由顾问发起（BR-38）
   refs: [BR-16, US-0705-AC1, US-0705-AC2, US-0705-AC7, B8, Q-079, Q-092]
@@ -302,15 +304,32 @@ activities:
   status: active
   untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   capability: cap.apply.writing
-  inputs: [学生在微信发回的稿件]
+  inputs: [学生在微信发回的稿件, 从网申系统读出的词数和字符数]
   outputs: [obj.apply.ps_version]
   pre: 申请.还没递交 = 是
   pre_check: ["申请.还没递交", "=", "是"]
   post:
-    effect: 作为新版本上传并注明学生自改；同样要检查。学生确认这一稿不需要再改，它就作为最终稿
-    attributes: [PS 版本.来源]
+    effect: 作为新版本上传并注明学生自改，在申请详情中上传，所属申请和适用的要求随之确定，随附从网申系统读出的计数；同样要检查。学生确认这一稿不需要再改，它就作为最终稿
+    attributes: [PS 版本.来源, PS 版本.词数, PS 版本.字符数]
+    emits: [evt.apply.ps_version_created, evt.apply.ps_counts_recorded]
   role: role.apply.consultant
-  refs: [US-0705-AC4, US-0705-AC5, BR-16, BR-36, B13, Q-095]
+  refs: [US-0705-AC4, US-0705-AC5, BR-16, BR-36, B13, Q-095, Q-126]
+
+- id: act.apply.record_ps_counts
+  name: 录入稿件计数
+  status: active
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
+  capability: cap.apply.writing
+  inputs: [obj.apply.ps_version, 从网申系统读出的词数和字符数]
+  outputs: [obj.apply.ps_version]
+  pre: PS 版本.状态 不是 学生已最终确认
+  pre_check: ["PS 版本.状态", "!=", "学生已最终确认"]
+  post:
+    effect: 录入或改正这一版的词数和字符数；改正后重新检查
+    attributes: [PS 版本.词数, PS 版本.字符数]
+    emits: [evt.apply.ps_counts_recorded]
+  role: role.apply.consultant
+  refs: [US-0706-AC4, US-0706-AC5, Q-113, Q-126]
 
 - id: act.apply.check_ps
   name: 检查 PS
@@ -321,12 +340,28 @@ activities:
   pre: PS 版本.状态 = 待检查
   pre_check: ["PS 版本.状态", "=", "待检查"]
   post:
-    effect: 检查题目回应、字数和格式、背景真实、项目匹配、语言与结构。长度按记录的词数上限和字符数上限检查，超出即不合格；要求不可用时列为待核对
-    attributes: [PS 版本.词数, PS 版本.字符数, PS 版本.检查记录]
+    effect: 规则检查：长度按记录的词数上限和字符数上限检查，超出即不合格；要求不可用时列为待核对。内容检查另见“检查 PS 内容”
+    attributes: [PS 版本.检查记录]
     emits: [evt.apply.ps_checked]
   role: role.apply.ai_assistant
-  initiated_by: role.apply.consultant  # 没有策略触发，由顾问发起（BR-38）
-  refs: [US-0706, BR-17, BR-36, C, B7, Q-077, B11, Q-092]
+  # 由策略 pol.apply.check_on_counts 触发（Q-126）
+  refs: [US-0706, US-0706-AC5, BR-17, BR-36, C, B7, Q-077, B11, Q-092, Q-126]
+
+- id: act.apply.check_ps_content
+  name: 检查 PS 内容
+  status: active
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
+  capability: cap.apply.writing
+  inputs: [obj.apply.ps_version, 项目要求和课程, 本学生的已确认背景事实和素材]
+  outputs: [obj.apply.ps_version]
+  pre: —
+  post:
+    effect: 检查题目回应、字数和格式、背景真实、项目匹配、语言与结构（长度由“检查 PS”判定）；结果是逐条的检查意见，交顾问逐条确认
+    attributes: [PS 版本.检查记录]
+    emits: [evt.apply.ps_content_checked]
+  role: role.apply.ai_assistant
+  # 由策略 pol.apply.check_content_on_new_version 触发（Q-126）
+  refs: [US-0706-AC1, US-0706-AC3, US-0705-AC6, BR-36, C, Q-126]
 
 - id: act.apply.submit_for_review
   name: 交顾问确认
@@ -339,8 +374,8 @@ activities:
     effect: 附上交付说明
     attributes: [PS 版本.交付说明]
   role: role.apply.ai_assistant
-  initiated_by: role.apply.consultant  # 没有策略触发，由顾问发起（BR-38）
-  refs: [US-0707, B6, Q-056]
+  # 由策略 pol.apply.review_after_content_check 触发（Q-126）
+  refs: [US-0707, B6, Q-056, Q-126]
 
 - id: act.apply.record_student_review
   name: 录入学生核对确认
@@ -411,5 +446,8 @@ events:
 - { id: evt.apply.conflict_found, status: active, name: 发现要求冲突, payload: [项目要求, 官网值, 手动修正值], refs: [BR-31] }
 - { id: evt.apply.background_fact_changed, status: active, name: 背景事实已补充或更正, payload: [学生, 背景事实编号, 类别, 旧内容, 新内容], description: 类别为语言成绩时即语言成绩更新, refs: [US-0606] }
 - { id: evt.apply.ps_checked, status: active, name: PS 已检查, payload: [PS 版本, 检查结果, 来源], refs: [US-0706, US-0705-AC7] }
+- { id: evt.apply.ps_version_created, status: active, name: PS 新版本已产生, payload: [PS 版本, 来源], refs: [US-0705-AC2, Q-126] }
+- { id: evt.apply.ps_counts_recorded, status: active, name: PS 计数已录入, payload: [PS 版本, 词数, 字符数], refs: [US-0706-AC5, Q-126] }
+- { id: evt.apply.ps_content_checked, status: active, name: PS 内容已检查, payload: [PS 版本, 检查意见], refs: [US-0706-AC1, Q-126] }
 - { id: evt.apply.application_submitted, status: active, name: 申请已递交, payload: [申请], refs: [US-0710] }
 - { id: evt.apply.application_restored, status: active, name: 申请已恢复, payload: [申请, 放弃期间], refs: [US-0709-AC4] }

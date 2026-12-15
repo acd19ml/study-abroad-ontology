@@ -211,7 +211,7 @@ rules:
   untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   kind: constraint
   strength: normative
-  applies_to: act.apply.check_ps
+  applies_to: act.apply.check_ps_content
   condition: 稿件用了背景事实中没有的经历细节
   check: {"any": [["参数.用了背景事实中没有的经历细节", "=", "是"]]}
   params: {"用了背景事实中没有的经历细节": {"values": ["是", "否"], "by": "AI 理解"}}
@@ -224,7 +224,7 @@ rules:
   untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   kind: constraint
   strength: normative
-  applies_to: act.apply.check_ps
+  applies_to: act.apply.check_ps_content
   condition: PS 版本.来源 = 学生自改，内容检查发现问题（如用了背景事实中没有的经历、与项目不匹配）
   check: {"all": [["PS 版本.来源", "=", "学生自改"], ["参数.内容检查发现问题", "=", "是"]]}
   params: {"内容检查发现问题": {"values": ["是", "否"], "by": "AI 理解"}}
@@ -324,6 +324,31 @@ policies:
   when: 放弃期间有变化
   then: act.apply.assess_change_impact
   refs: [BR-22, US-0709-AC4, B12, Q-094]
+
+- id: pol.apply.check_on_counts
+  name: 录入计数即检查
+  status: active
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
+  trigger: evt.apply.ps_counts_recorded
+  when: PS 稿件.稿件类型 = 项目最终稿（方向通用初稿没有长度上限可比，只做内容检查）
+  then: act.apply.check_ps
+  refs: [US-0706-AC5, US-0702-AC4, Q-126]
+
+- id: pol.apply.check_content_on_new_version
+  name: 新版本即检查内容
+  status: active
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
+  trigger: evt.apply.ps_version_created
+  then: act.apply.check_ps_content
+  refs: [US-0706-AC5, Q-126]
+
+- id: pol.apply.review_after_content_check
+  name: 内容检查完成即交顾问确认
+  status: active
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
+  trigger: evt.apply.ps_content_checked
+  then: act.apply.submit_for_review
+  refs: [US-0707-AC2, Q-126]
 
 - id: pol.apply.unfinished_ps_for_failed_student_edit
   name: 学生自改稿未通过规则检查

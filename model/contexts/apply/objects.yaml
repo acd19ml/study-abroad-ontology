@@ -442,6 +442,8 @@ objects:
       - { from: null, to: 待检查, by: act.apply.upload_student_edit, refs: [BR-16, US-0705-AC4] }
       - { from: 待检查, to: 检查合格, by: act.apply.check_ps, when: PS 版本.是否超长 = 否, refs: [US-0706] }
       - { from: 待检查, to: 检查不合格, by: act.apply.check_ps, refs: [BR-17, US-0706-AC2] }
+      - { from: 检查不合格, to: 待检查, by: act.apply.record_ps_counts, refs: [Q-126] }
+      - { from: 检查合格, to: 待检查, by: act.apply.record_ps_counts, refs: [Q-126] }
       - { from: 检查合格, to: 学生已最终确认, by: act.apply.record_final_confirmation, when: PS 版本.是当前版本 = 是, refs: [BR-18, US-0708-AC3] }
     note: 每个版本只经历一次检查；修改不改变旧版本的状态，而是形成新版本（从“待检查”开始）。
   refs: [US-0705, US-0706, US-0708, GLOSSARY]

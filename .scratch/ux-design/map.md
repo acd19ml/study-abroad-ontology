@@ -10,7 +10,7 @@
 
 | 编号 | 事项 | 类型 | 状态 | 依赖 |
 |---|---|---|---|---|
-| [01](issues/01-bg-agent-evaluation.md) | 后台 agent 怎样评价 | grilling | ready-for-human | — |
+| [01](issues/01-bg-agent-evaluation.md) | 后台 agent 怎样评价 | grilling | resolved | — |
 | [02](issues/02-attribution-order.md) | 坏例归因的顺序与裁决人 | grilling | ready-for-human | — |
 | [03](issues/03-ops-nav-and-user.md) | 观测台与运营闭环的位置和使用者 | grilling | ready-for-human | — |
 | [04](issues/04-reasoning-step-types.md) | 推理步骤的三类标注 | grilling | ready-for-human | — |
@@ -27,12 +27,13 @@
 
 | 编号 | 事项 | 类型 | 状态 | 依赖 |
 |---|---|---|---|---|
-| [13](issues/13-check-policy-triggered.md) | 检查 PS、交顾问确认改为策略触发 | grilling | ready-for-human | — |
+| [13](issues/13-check-policy-triggered.md) | 检查 PS、交顾问确认改为策略触发 | grilling | resolved | — |
 | [14](issues/14-rule-on-result-state.md) | 规则引用活动的结果状态 | task | needs-triage | — |
 | [15](issues/15-over-limit-undetermined.md) | 长度都未录入时“是否超长”不判定 | task | ready-for-agent | — |
 | [16](issues/16-missing-preconditions.md) | 两项活动缺前置条件 | grilling | ready-for-human | — |
 | [17](issues/17-fixed-values-not-user-input.md) | 活动写入的固定取值不由用户选择 | task | ready-for-agent | — |
 | [18](issues/18-titles-from-identity.md) | 页面标题按对象标识组成 | task | ready-for-agent | — |
+| [31](issues/31-check-items-modeling.md) | 检查意见的逐条记录怎样建模；通用初稿的检查状态 | task | needs-triage | — |
 
 ## 设计待办
 
@@ -63,4 +64,7 @@
 
 ## 已决
 
-（暂无）
+| 编号 | 结论 | 记录 |
+|---|---|---|
+| 01 | 后台结果逐条处理，评价随处理产生；不处理不计入质量 | Q-126 |
+| 13 | 规则检查在录入计数时触发，内容检查在新版本产生时触发，之后自动交顾问确认 | Q-126 |
