@@ -30,7 +30,7 @@ US-0401-AC4:
   - {at: act.apply.query_requirement, p: 各分支的要求按官网如实记录，不预先判断分支之间是否有差别}
 US-0401-AC5:
   - {at: obj.apply.program_requirement/PS 写作要点, p: 保留顺序和条件}
-  - {at: obj.apply.program_requirement/每个要点的词数上限, p: 按官网要求写}
+  - {at: obj.apply.program_requirement/PS 作答方式, p: 按要点分别作答}
   - {at: obj.apply.program_requirement/PS 提交方式, p: 单独上传文档}
   - {at: obj.apply.program_requirement/PS 附带要求, p: 在末尾附视频链接}
   - {at: "GLOSSARY:PS 写作要求", p: 每个项目一篇 PS，按要点顺序作答}
@@ -39,7 +39,8 @@ US-0401-AC6:
   - {at: obj.apply.school_source_policy, p: 每所学校单独确定}
   - {at: obj.apply.program_requirement/核实日期, p: 最近一次在官网核实的日期}
 US-0401-AC7:
-  - {at: cap.apply.program_knowledge, p: 需求未定义（US-0401-AC7）}
+  - {at: fact.apply.ps_over_limit, p: 任一 PS 回答.词数 超过 项目要求.每个回答的词数上限}
+  - {at: obj.apply.ps_answer/词数, p: 随版本录入}
 US-0706-AC7:
   - {at: act.apply.check_ps_content, p: 题目回应按 PS 写作要点逐条核对，漏掉要点属底线问题}
 US-0402-AC1:
@@ -194,6 +195,9 @@ US-0602-AC3:
   - {at: obj.apply.followup_list, p: 问不问、怎么问由顾问决定}
 US-0705-AC10:
   - {at: act.apply.revise_ps, p: 反馈中补充的新经历细节，先由顾问录入背景事实，再据此修改}
+US-0702-AC4:
+  - {at: obj.apply.ps_answer, p: 每个回答对应一个写作要点}
+  - {at: obj.apply.program_requirement/PS 作答方式, p: 不是一整篇}
 US-0703-AC1:
   - {at: "GLOSSARY:中文核对稿", p: 可选步骤：学生也可以直接核对英文稿}
 US-0703-AC2:

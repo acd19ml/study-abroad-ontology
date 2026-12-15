@@ -46,15 +46,21 @@ objects:
     - key: ps_points
       name: PS 写作要点
       type: 文本
-      meaning: 学校官网要求 PS 写的要点原文，保留顺序和条件（如“非本专业要说明…”）；每个项目一篇 PS，按要点顺序作答。起草逐条覆盖，内容检查的题目回应逐条核对
+      meaning: 学校官网要求 PS 写的要点原文，保留顺序和条件（如“非本专业要说明…”）。起草逐条覆盖，内容检查的题目回应逐条核对
       when_empty: 官网没有写作要点
       refs: [US-0401-AC5, US-0706-AC1, US-0706-AC7]
+    - key: ps_answer_mode
+      name: PS 作答方式
+      type: 枚举
+      values: [{key: single, name: 一篇完整的 PS}, {key: per_point, name: 按要点分别作答}]
+      meaning: 官网对每个问题分别限定词数的（如“每题不超过 200 词”），按要点分别写回答，不是一整篇（Q-154）
+      refs: [US-0401-AC5, US-0702-AC4]
     - key: ps_point_word_limit
-      name: 每个要点的词数上限
+      name: 每个回答的词数上限
       type: 数值
-      meaning: 有的项目对每个要点分别限定词数，按官网要求写
-      when_empty: 没有每个要点的上限
-      refs: [US-0401-AC5]
+      meaning: 按要点分别作答时，每个回答不超过的词数，按官网要求
+      when_empty: 不是按要点分别作答
+      refs: [US-0401-AC5, US-0706-AC4]
     - key: ps_submission
       name: PS 提交方式
       type: 枚举
@@ -92,7 +98,7 @@ objects:
       name: PS 长度要求确定程度
       type: 枚举
       values: [{key: found, name: 已查明}, {key: not_found, name: 没找到限制}, {key: officially_unlimited, name: 官方明确没有限制}, {key: not_queried, name: 暂无记录}]
-      meaning: 已查明：词数上限或字符数上限至少记录了一项；没找到限制：查了知识库和官网都没找到，不等于没有限制；官方明确没有限制：官网写明不限；暂无记录：还没查过
+      meaning: 已查明：词数上限、字符数上限或每个回答的词数上限至少记录了一项；没找到限制：查了知识库和官网都没找到，不等于没有限制；官方明确没有限制：官网写明不限；暂无记录：还没查过
       when_empty: 暂无记录
       refs: [BR-03, BR-04, US-0402-AC1, B6, Q-054]
     - key: source_page
@@ -466,7 +472,7 @@ objects:
     - key: body
       name: 正文
       type: 文本
-      meaning: 这一版的全文，按系统统一的格式保存；检查、对比版本、定位检查意见都按它进行
+      meaning: 这一版的全文，按系统统一的格式保存；检查、对比版本、定位检查意见都按它进行。按要点分别作答的，全文是各回答按顺序合在一起，各回答的词数另记在 PS 回答上
       refs: [US-0705, US-0711-AC1, Q-147]
     - key: source_file
       name: 原始文件
@@ -510,6 +516,23 @@ objects:
     note: 每个版本只经历一次检查；修改不改变旧版本的状态，而是形成新版本（从“待检查”开始）。
   retired_keys: [check_notes]  # 检查记录：改为逐条的检查意见（Q-143）
   refs: [US-0705, US-0706, US-0708, GLOSSARY]
+
+- id: obj.apply.ps_answer
+  name: PS 回答
+  status: active
+  description: 按要点分别作答的项目，一版 PS 由几个回答组成，每个回答对应一个写作要点，分别受每个回答的词数上限约束（Q-154）。一篇完整的 PS 没有本对象
+  identity: [PS 版本, 序号]
+  attributes:
+    - key: seq
+      name: 序号
+      type: 数值
+      meaning: 对应第几个写作要点
+    - key: word_count
+      name: 词数
+      type: 数值
+      meaning: 这个回答的词数，随版本录入
+      refs: [US-0706-AC4]
+  refs: [US-0702-AC4, US-0706-AC4, Q-154]
 
 - id: obj.apply.check_comment
   name: 检查意见
@@ -697,11 +720,11 @@ facts:
   status: active
   of: obj.apply.ps_version
   values: [{key: "yes", name: 是}, {key: "no", name: 否}, {key: undetermined, name: 不判定}]
-  rule: PS 版本.词数 超过 项目要求.PS 词数上限，或 PS 版本.字符数 超过 项目要求.PS 字符数上限，任一超出即为是；两项都有记录时都要满足，只有一项的按这一项（有手动修正的按修正值）；官方明确没有限制时为否
-  expr: {"cases": [{"when": ["项目要求.PS 长度要求确定程度", "=", "官方明确没有限制"], "value": "否"}, {"when": ["项目要求.PS 长度要求可用", "=", "不可用"], "value": "不判定"}, {"when": {"any": [["PS 版本.词数", ">", {"ref": "项目要求.PS 词数上限"}], ["PS 版本.字符数", ">", {"ref": "项目要求.PS 字符数上限"}]]}, "value": "是"}, {"when": {"any": [{"all": [["项目要求.PS 词数上限", "已录入"], ["PS 版本.词数", "未录入"]]}, {"all": [["项目要求.PS 字符数上限", "已录入"], ["PS 版本.字符数", "未录入"]]}]}, "value": "不判定"}], "else": "否"}
+  rule: PS 版本.词数 超过 项目要求.PS 词数上限，或 PS 版本.字符数 超过 项目要求.PS 字符数上限，或按要点分别作答时任一 PS 回答.词数 超过 项目要求.每个回答的词数上限，任一超出即为是；两项都有记录时都要满足，只有一项的按这一项（有手动修正的按修正值）；官方明确没有限制时为否
+  expr: {"cases": [{"when": ["项目要求.PS 长度要求确定程度", "=", "官方明确没有限制"], "value": "否"}, {"when": ["项目要求.PS 长度要求可用", "=", "不可用"], "value": "不判定"}, {"when": {"any": [["PS 版本.词数", ">", {"ref": "项目要求.PS 词数上限"}], ["PS 版本.字符数", ">", {"ref": "项目要求.PS 字符数上限"}], {"exists": "PS 版本.PS 回答", "where": ["PS 回答.词数", ">", {"ref": "项目要求.每个回答的词数上限"}]}]}, "value": "是"}, {"when": {"any": [{"all": [["项目要求.PS 词数上限", "已录入"], ["PS 版本.词数", "未录入"]]}, {"all": [["项目要求.PS 字符数上限", "已录入"], ["PS 版本.字符数", "未录入"]]}, {"all": [["项目要求.每个回答的词数上限", "已录入"], {"any": [{"not": {"exists": "PS 版本.PS 回答"}}, {"exists": "PS 版本.PS 回答", "where": ["PS 回答.词数", "未录入"]}]}]}]}, "value": "不判定"}], "else": "否"}
   when_missing: 不判定：要求不可用的，列为待核对；有上限的那一项稿件计数未录入、其余各项也没有超出的，等录入后再判（Q-145）
   retained: true
-  refs: [BR-17, US-0706-AC2, US-0706-AC4, B11, Q-092, Q-111, Q-145]
+  refs: [BR-17, US-0706-AC2, US-0706-AC4, B11, Q-092, Q-111, Q-145, Q-154]
 
 - id: fact.apply.is_current_version
   name: 是当前版本
@@ -760,6 +783,7 @@ relations:
 - { id: rel.apply.checklist_has_items, status: active, name: 清单的各项, from: obj.apply.material_checklist, to: obj.apply.checklist_item, kind: composition, cardinality: "1:n", refs: [US-1101-AC6] }
 - { id: rel.apply.application_has_ps, status: active, name: 申请的项目最终稿, from: obj.apply.ps_document, to: obj.apply.application, kind: reference, cardinality: "1:1", description: 一个项目一篇 PS。用引用而不用组合：PS 的起草、检查、确认不需要与申请状态在同一次活动内保持一致，跨对象的要求（已递交不再改稿、改稿后清单项重新确认）由前置条件和“更换清单项材料”处理, refs: [BR-33, US-0702-AC1, US-0702-AC2] }
 - { id: rel.apply.document_has_versions, status: active, name: 稿件的版本, from: obj.apply.ps_document, to: obj.apply.ps_version, kind: composition, cardinality: "1:n", refs: [US-0705] }
+- { id: rel.apply.version_has_answers, status: active, name: 版本的回答, from: obj.apply.ps_version, to: obj.apply.ps_answer, kind: composition, cardinality: "1:n", refs: [US-0702-AC4, Q-154] }
 - { id: rel.apply.version_has_comments, status: active, name: 版本的检查意见, from: obj.apply.ps_version, to: obj.apply.check_comment, kind: composition, cardinality: "1:n", refs: [US-0707-AC2, Q-143] }
 - { id: rel.apply.item_refers_version, status: active, name: 清单项对应的最终版本, from: obj.apply.checklist_item, to: obj.apply.ps_version, kind: reference, cardinality: "n:1", description: PS 一项对应学生已最终确认的版本；其他材料的版本对象不在本次范围, refs: [US-1101-AC1, US-1101-AC7] }
 - { id: rel.apply.version_cites_facts, status: active, name: 稿件引用的背景事实, from: obj.apply.ps_version, to: obj.apply.background_fact, kind: reference, cardinality: "n:m", description: 更正某条事实时，只影响引用了它的稿件, refs: [US-1701-AC1, US-0604] }

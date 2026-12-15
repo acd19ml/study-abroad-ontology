@@ -272,6 +272,21 @@ cases:
   source: Q-145
   given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: 3000, PS 版本.词数: 520, PS 版本.字符数: null}
   expect: 是
+- id: C-148d
+  target: fact.apply.ps_over_limit
+  source: Q-154
+  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: null, 项目要求.PS 字符数上限: null, 项目要求.每个回答的词数上限: 200, PS 版本.词数: 380, PS 版本.字符数: null, PS 版本.PS 回答: [{PS 回答.词数: 190}, {PS 回答.词数: 210}]}
+  expect: 是
+- id: C-148e
+  target: fact.apply.ps_over_limit
+  source: Q-154
+  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: null, 项目要求.PS 字符数上限: null, 项目要求.每个回答的词数上限: 200, PS 版本.词数: 380, PS 版本.字符数: null, PS 版本.PS 回答: [{PS 回答.词数: 190}, {PS 回答.词数: 190}]}
+  expect: 否
+- id: C-148f
+  target: fact.apply.ps_over_limit
+  source: Q-154
+  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: null, 项目要求.PS 字符数上限: null, 项目要求.每个回答的词数上限: 200, PS 版本.词数: null, PS 版本.字符数: null, PS 版本.PS 回答: [{PS 回答.词数: 190}, {PS 回答.词数: null}]}
+  expect: 不判定
 - id: C-150
   target: fact.apply.materials_finalized
   source: Q-107

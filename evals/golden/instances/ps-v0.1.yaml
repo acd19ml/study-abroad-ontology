@@ -10,7 +10,7 @@
   - 背景事实都由顾问依据学生提供的文件或口述录入，录入即为已确认事实。没有录入的，视为不知道。
   - 项目要求均来自学校官网（虚构），申请季 2027 指 2027 年秋季入学。
   - PS 编写标准用用户的 Wiki（通用标准与方向标准，B14）。
-  - 每个项目只有一篇 PS，按 PS 写作要求的要点顺序作答；有每个要点上限的按官网要求写（Q-152、Q-153）。
+  - 作答方式按官网：一般是一篇完整的 PS；官网对每题分别限定词数的，按要点分别写回答（Q-154）。
   - 学校来源策略：两所虚构学校都以研究生院申请说明页为准。
 
 项目:
@@ -25,6 +25,7 @@
         - "Your relevant academic or professional experience"
         - "Your career plans after graduation and how the programme will support them"
       提交方式: 填入网申系统
+      作答方式: 一篇完整的 PS
       附带要求: 无
       出处: 研究生院申请说明页（虚构），核实日期 2026-12-10
     PS长度: {状态: 已查明, 词数上限: 500, 字符数上限: "4000（顾问依据网申系统补充）", 来源: 官网与网申系统}
@@ -35,13 +36,14 @@
     项目: 媒体与传播文学硕士
     申请季: "2027"
     PS写作要求:
-      写作要点（按顺序作答，每个要点不超过 200 词）:
+      作答方式: 按要点分别作答（官网写明每题不超过 200 词）
+      写作要点:
         - "Why are you applying to this programme, and what do you hope to do after graduation?"
         - "Describe a time when you disagreed with others in a team. How did you handle it?"
       提交方式: 填入网申系统
       附带要求: 无
       出处: 研究生院申请说明页（虚构），核实日期 2026-12-10
-    PS长度: {状态: 已查明, 每个要点词数上限: 200, 来源: 官网}
+    PS长度: {状态: 已查明, 每个回答词数上限: 200, 来源: 官网}
     课程: [Media Ethics, Audience Research, Digital Journalism, Strategic Communication, Dissertation or Project]
 
 学生:

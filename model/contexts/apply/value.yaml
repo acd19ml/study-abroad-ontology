@@ -88,7 +88,7 @@ capabilities:
   name: 项目知识库管理
   status: active
   description: 获取、记录和维护学校官网的项目要求（E04）
-  boundary: 只用学校官网信息；不主动登录网申系统比对，网申中的差异由顾问反馈。有每个要点词数上限的项目，每个要点的计数怎样取得、长度怎样检查，需求未定义（US-0401-AC7）
+  boundary: 只用学校官网信息；不主动登录网申系统比对，网申中的差异由顾问反馈
   refs: [US-0401, US-0404-AC1, BR-01]
 
 - id: cap.apply.school_planning
