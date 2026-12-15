@@ -65,6 +65,8 @@ US-0501-AC2:
 US-0501-AC3:
   - {at: obj.apply.program_recommendation/匹配度, p: 个人匹配判断不当作学校官方信息}
   - {at: rule.apply.min_condition_official_only, p: 往届录取案例}
+US-0501-AC4:
+  - {at: act.apply.recommend_programs, p: 'execution_level": "执行前确认'}
 US-0502-AC1:
   - {at: cap.apply.school_planning, p: 不设量化的“最好”标准}
   - {at: cap.apply.school_planning, p: 不承诺录取结果}
@@ -371,7 +373,9 @@ US-1802-AC2:
   - {at: role.apply.ai_assistant, p: 按业务规则准备、检查、提醒、回答问题}
   - nonmodel: 规则由系统强制执行是实现方式，由语义服务的动作检查承载，不是模型内容
 US-1802-AC3:
-  - {at: cap.apply.ai_assistant, p: 尚未定义：代查、代操作中哪些操作可以代做、需要什么确认方式}
+  - {at: cap.apply.ai_assistant, p: 代操作按各业务活动的执行等级}
+  - {at: act.apply.record_final_confirmation, p: 'execution_level": "仅人工'}
+  - {at: act.apply.record_background_fact, p: 'execution_level": "执行前确认'}
 BR-01:
   - {at: obj.apply.program_requirement/来源, p: 要求只能来自学校官网}
   - {at: obj.apply.program_requirement, p: 某项目某申请季}
@@ -479,8 +483,9 @@ BR-37:
   - {at: act.apply.record_result, p: 录入申请结果或申请进展}
   - {at: obj.apply.application/申请进展, p: 不算申请结果}
 BR-38:
-  - {at: act.apply.query_requirement, p: 'initiated_by": "role.apply.consultant'}
-  - {at: act.apply.draft_ps, p: 'initiated_by": "role.apply.consultant'}
-  - {at: act.apply.revise_ps, p: 'initiated_by": "role.apply.consultant'}
-  - {at: act.apply.resolve_material_conflict, p: 'initiated_by": "role.apply.consultant'}
-  - {at: act.apply.draft_school_email, p: 'initiated_by": "role.apply.consultant'}
+  - {at: act.apply.query_requirement, p: 'execution_level": "自动执行'}
+  - {at: act.apply.draft_ps, p: 'execution_level": "执行后复核'}
+  - {at: act.apply.revise_ps, p: 'execution_level": "执行后复核'}
+  - {at: act.apply.resolve_material_conflict, p: 'execution_level": "执行后复核'}
+  - {at: act.apply.draft_school_email, p: 'execution_level": "执行后复核'}
+  - {at: obj.apply.student/负责顾问, p: 顾问凭负责关系查看和处理这个学生及其申请、稿件}

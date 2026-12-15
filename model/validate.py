@@ -594,14 +594,31 @@ def main():
             err("角色覆盖", f"{a['id']} 没有有效的执行角色")
         if a.get("confirmed_by") and els.get(a["confirmed_by"], {}).get("_type") != "role":
             err("角色覆盖", f"{a['id']} 的确认角色不是角色：{a['confirmed_by']}")
-    # 执行角色是 agent 的活动，要么由策略触发，要么写明由哪个人发起（initiated_by，Q-119）
+    # 执行等级（白皮书 6.3、6.9；Q-141、Q-142）
+    # agent 执行的活动：由策略触发，或有执行等级（允许由负责的人委托），至少一项；
+    # 系统执行的活动：由策略触发，不写执行等级；人执行的活动：执行等级可选，表示 AI 代办时的等级
+    LEVELS = ("自动执行", "执行后复核", "执行前确认", "仅人工")
     triggered = {p.get("then") for p in els.values() if p["_type"] == "policy"}
+    for r in (e for e in els.values() if e["_type"] == "role"):
+        if r.get("kind") not in ("human", "agent", "system"):
+            err("结构", f"{r['id']} 的类型不合法：{r.get('kind')}")
     for a in (e for e in els.values() if e["_type"] == "activity"):
-        ib = a.get("initiated_by")
-        if ib and (els.get(ib, {}).get("_type") != "role" or els[ib].get("kind") != "human"):
-            err("角色覆盖", f"{a['id']} 的发起角色不是人：{ib}")
-        if els.get(a["role"], {}).get("kind") == "agent" and not ib and a["id"] not in triggered:
-            err("角色覆盖", f"{a['id']} 由 agent 执行，但没有策略触发，也没有写发起角色")
+        kind = els.get(a["role"], {}).get("kind")
+        lv = a.get("execution_level")
+        if "initiated_by" in a:
+            err("结构", f"{a['id']} 仍有 initiated_by；发起由授权推出，改写执行等级（Q-141）")
+        if lv is not None and lv not in LEVELS:
+            err("角色覆盖", f"{a['id']} 的执行等级不合法：{lv}")
+        if kind == "agent":
+            if lv == "仅人工":
+                err("角色覆盖", f"{a['id']} 由 agent 执行，执行等级不能是仅人工")
+            if not lv and a["id"] not in triggered:
+                err("角色覆盖", f"{a['id']} 由 agent 执行，但没有策略触发，也没有执行等级")
+        if kind == "system":
+            if lv:
+                err("角色覆盖", f"{a['id']} 由系统执行，不写执行等级")
+            if a["id"] not in triggered:
+                err("角色覆盖", f"{a['id']} 由系统执行，但没有策略触发")
     # 事件由哪些活动产生只写在活动的 post.emits 上（一处，C35），这里反推
     emitted = set()
     for a in (e for e in els.values() if e["_type"] == "activity"):

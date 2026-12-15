@@ -16,6 +16,13 @@ roles:
   description: 按业务规则准备、检查、提醒、回答问题；系统内的执行者，权限受限，不操作网申、不读微信、不对外发送
   refs: [B6, Q-080, BR-28]
 
+- id: role.apply.system
+  name: 系统
+  status: active
+  kind: system
+  description: 按规则和策略确定性地完成的工作，如字数检查、交顾问确认；不调用大模型，结果可重复，不需要执行等级
+  refs: [Q-129, Q-142]
+
 - id: role.apply.student
   name: 学生
   status: active

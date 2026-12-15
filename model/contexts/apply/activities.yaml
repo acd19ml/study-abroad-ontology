@@ -17,7 +17,7 @@ activities:
     effect: 先查知识库；缺少才去学校官网查找，把查到的要求（含分支选项和各分支要求）记入知识库，下次先查知识库。各分支的要求按官网如实记录，不预先判断分支之间是否有差别。官网也找不到的记为“没找到限制”
     attributes: [项目要求.申请截止日期, 项目要求.最低申请条件, 最低申请条件项.成绩项, 最低申请条件项.最低值, 项目要求.语言要求, 项目要求.课程, 项目要求.材料要求, 项目要求.PS 长度要求确定程度, 项目要求.PS 词数上限, 项目要求.PS 字符数上限, 项目要求.来源, 申请项目.分支选项]
   role: role.apply.ai_assistant
-  initiated_by: role.apply.consultant  # 没有策略触发，由顾问发起（BR-38）
+  execution_level: 自动执行  # 查到的要求直接记入知识库，与月度同步一致（BR-05；Q-142 待确认）
   refs: [BR-01, BR-02, BR-04, US-0401, US-0402, B6, Q-050, Q-054]
 
 - id: act.apply.sync_official_site
@@ -32,6 +32,7 @@ activities:
     attributes: [项目要求.申请截止日期, 项目要求.最低申请条件, 最低申请条件项.成绩项, 最低申请条件项.最低值, 项目要求.语言要求, 项目要求.课程, 项目要求.材料要求, 项目要求.PS 长度要求确定程度, 项目要求.PS 词数上限, 项目要求.PS 字符数上限, 差异记录.要求项, 差异记录.旧值, 差异记录.新值, 差异记录.同步时间, 冲突记录.官网值, 冲突记录.手动修正值, 冲突记录.来源与时间]
     emits: [evt.apply.requirement_changed, evt.apply.conflict_found]
   role: role.apply.ai_assistant
+  execution_level: 自动执行  # 差异直接生效，冲突交顾问确认（BR-05、BR-31）
   refs: [BR-05, BR-31, US-0403, B8, Q-076, B11, Q-092]
 
 - id: act.apply.record_manual_correction
@@ -46,6 +47,7 @@ activities:
     attributes: [手动修正记录.修正的要求项, 手动修正记录.修正值, 手动修正记录.来源, 手动修正记录.修正人, 手动修正记录.修正时间, 项目要求.PS 词数上限, 项目要求.PS 字符数上限]
     emits: [evt.apply.requirement_changed]
   role: role.apply.consultant
+  execution_level: 执行前确认  # 同上（Q-142）
   refs: [US-0404, BR-31, B6, Q-051, B11, Q-092]
 
 - id: act.apply.confirm_conflict
@@ -60,6 +62,7 @@ activities:
     effect: 记录顾问的确认
     attributes: [冲突记录.人工确认]
   role: role.apply.consultant
+  execution_level: 仅人工  # 顾问的裁决（Q-142）
   refs: [BR-31, US-0403-AC4]
 
 # ---------- 选校与申请 ----------
@@ -75,6 +78,7 @@ activities:
     effect: 先按学生背景判断有机会申请的学校范围，再找符合需求的专业；经验例子（如较低均分、非 985/211）不作为固定排除条件。给出项目建议表和按截止日期排序、显示剩余天数的申请时间表
     attributes: [项目建议.匹配度]
   role: role.apply.consultant
+  execution_level: 执行前确认  # AI 起草项目建议表，顾问确认后给客户（Q-142）
   refs: [US-0501, US-0502, US-0503, BR-10]
 
 - id: act.apply.record_intention
@@ -92,6 +96,7 @@ activities:
     attributes: [项目建议.是否申请, 申请.所选分支]
   role: role.apply.consultant
   confirmed_by: role.apply.client
+  execution_level: 仅人工  # 记录客户在系统外的确认，AI 无从知道（Q-142）
   refs: [US-0504, BR-09, BR-33, B5, Q-040, Q-095]
 
 - id: act.apply.judge_eligibility
@@ -104,6 +109,7 @@ activities:
   post:
     effect: 对照官网最低申请条件判断，连同依据记录；判断不了保持未知。依据变化时按同样口径重新判断并提醒顾问，顾问不需要逐条确认
   role: role.apply.ai_assistant
+  execution_level: 自动执行  # 不需要顾问逐条确认（BR-06）
   refs: [BR-06, US-0505, B6, Q-060, Q-096]
 
 - id: act.apply.record_continue_decision
@@ -119,6 +125,7 @@ activities:
     attributes: [申请.客户确认仍申请, 申请.未达标原因]
   role: role.apply.consultant
   confirmed_by: role.apply.client
+  execution_level: 仅人工  # 同上（Q-142）
   refs: [BR-07, US-0506, B6, Q-061, Q-062, Q-116]
 
 - id: act.apply.send_checklist
@@ -133,6 +140,7 @@ activities:
     effect: 按项目要求列出材料清单，顾问在微信中发给客户；客户逐项确认清单，不需要查看顾问的内部台账
     attributes: [清单项.材料, 清单项.最终版本]
   role: role.apply.consultant
+  execution_level: 执行前确认  # 同上（Q-142）
   refs: [BR-24, US-1101-AC1, US-1101-AC5, US-1101-AC6, US-1101-AC7, B13, Q-095]
 
 - id: act.apply.record_checklist_confirmation
@@ -147,6 +155,7 @@ activities:
     attributes: [清单项.确认日期]
   role: role.apply.consultant
   confirmed_by: role.apply.client
+  execution_level: 仅人工  # 同上（Q-142）
   refs: [BR-24, US-1101-AC5, US-1103-AC2, Q-095]
 
 - id: act.apply.replace_checklist_material
@@ -161,6 +170,7 @@ activities:
     effect: 清单确认后、递交前某项材料又改了，这一项换成新的最终版本、确认失效，要重新确认；其他项的确认保留。待递交的申请退回准备中
     attributes: [清单项.最终版本, 清单项.确认日期]
   role: role.apply.consultant
+  execution_level: 执行前确认  # 同上（Q-142）
   refs: [BR-35, US-1101-AC8, US-1103-AC4, Q-095]
 
 - id: act.apply.record_submitted
@@ -175,6 +185,7 @@ activities:
     effect: 顾问在网申系统手动递交后在系统中确认记录。之后不再提醒稿件和项目要求的变化，也不再修改该项目的稿件；语言成绩更新除外
     emits: [evt.apply.application_submitted]
   role: role.apply.consultant
+  execution_level: 执行前确认  # 同上（Q-142）
   refs: [BR-21, BR-34, US-0710, US-1102, US-1103-AC3, B8, Q-078, Q-095]
 
 - id: act.apply.abandon_application
@@ -190,6 +201,7 @@ activities:
     attributes: [申请.放弃前状态]
   role: role.apply.consultant
   confirmed_by: role.apply.client
+  execution_level: 仅人工  # 同上（Q-142）
   refs: [BR-20, US-0709, US-1103-AC5, US-0506-AC1, B8, Q-075, Q-116]
 
 - id: act.apply.restore_application
@@ -205,6 +217,7 @@ activities:
     emits: [evt.apply.application_restored]
   role: role.apply.consultant
   confirmed_by: role.apply.client
+  execution_level: 仅人工  # 同上（Q-142）
   refs: [BR-20, BR-22, US-0709, US-1103-AC5, B12, Q-094]
 
 - id: act.apply.record_result
@@ -220,6 +233,7 @@ activities:
     effect: 录入申请结果或申请进展
     attributes: [申请.申请结果, 申请.申请进展]
   role: role.apply.consultant
+  execution_level: 执行前确认  # 同上（Q-142）
   refs: [BR-37, US-1104, B12, Q-094, Q-095]
 
 # ---------- 背景事实 ----------
@@ -236,6 +250,7 @@ activities:
     attributes: [背景事实.类别, 背景事实.内容, 背景事实.成绩项, 背景事实.分值, 背景事实.来源]
     emits: [evt.apply.background_fact_changed]
   role: role.apply.consultant
+  execution_level: 执行前确认  # AI 从材料读出，顾问确认后录入（Q-142）
   refs: [BR-11, US-0602, US-0603, US-0606, B4, Q-022, B12, Q-094]
 
 - id: act.apply.correct_background_fact
@@ -250,6 +265,7 @@ activities:
     attributes: [背景事实.内容, 背景事实.分值, 背景事实.更正记录]
     emits: [evt.apply.background_fact_changed]
   role: role.apply.consultant
+  execution_level: 执行前确认  # 同上（Q-142）
   refs: [US-0606, B6, Q-052]
 
 - id: act.apply.resolve_material_conflict
@@ -262,7 +278,7 @@ activities:
   post:
     effect: 先检查时间、版本和具体含义；其他不受影响的内容继续准备
   role: role.apply.ai_assistant
-  initiated_by: role.apply.consultant  # 没有策略触发，由顾问发起（BR-38）
+  execution_level: 执行后复核  # 结论交顾问看
   refs: [US-0605, B6, Q-055]
 
 # ---------- PS 准备 ----------
@@ -280,7 +296,7 @@ activities:
     attributes: [PS 版本.语言, PS 版本.来源]
     emits: [evt.apply.ps_version_created]
   role: role.apply.ai_assistant
-  initiated_by: role.apply.consultant  # 没有策略触发，由顾问发起（BR-38）
+  execution_level: 执行后复核  # 新版本经检查后交顾问确认（US-0707）
   refs: [US-0701, US-0702, US-0704, BR-13, BR-15, BR-19, BR-31, BR-33, B6, B7, Q-063, Q-066, Q-092]
 
 - id: act.apply.revise_ps
@@ -296,7 +312,7 @@ activities:
     attributes: [PS 版本.来源]
     emits: [evt.apply.ps_version_created]
   role: role.apply.ai_assistant
-  initiated_by: role.apply.consultant  # 没有策略触发，由顾问发起（BR-38）
+  execution_level: 执行后复核  # 新版本经检查后交顾问确认（US-0707）
   refs: [BR-16, US-0705-AC1, US-0705-AC2, US-0705-AC7, B8, Q-079, Q-092]
 
 - id: act.apply.upload_student_edit
@@ -313,6 +329,7 @@ activities:
     attributes: [PS 版本.来源, PS 版本.词数, PS 版本.字符数]
     emits: [evt.apply.ps_version_created, evt.apply.ps_counts_recorded]
   role: role.apply.consultant
+  execution_level: 执行前确认  # 同上（Q-142）
   refs: [US-0705-AC4, US-0705-AC5, BR-16, BR-36, B13, Q-095, Q-126]
 
 - id: act.apply.record_ps_counts
@@ -329,6 +346,7 @@ activities:
     attributes: [PS 版本.词数, PS 版本.字符数]
     emits: [evt.apply.ps_counts_recorded]
   role: role.apply.consultant
+  execution_level: 执行前确认  # 同上（Q-142）
   refs: [US-0706-AC4, US-0706-AC5, Q-113, Q-126]
 
 - id: act.apply.check_ps
@@ -343,7 +361,7 @@ activities:
     effect: 规则检查：长度按记录的词数上限和字符数上限检查，超出即不合格；要求不可用时列为待核对。内容检查另见“检查 PS 内容”
     attributes: [PS 版本.检查记录]
     emits: [evt.apply.ps_checked]
-  role: role.apply.ai_assistant
+  role: role.apply.system
   # 由策略 pol.apply.check_on_counts 触发（Q-126）
   refs: [US-0706, US-0706-AC5, BR-17, BR-36, C, B7, Q-077, B11, Q-092, Q-126]
 
@@ -360,6 +378,7 @@ activities:
     attributes: [PS 版本.检查记录]
     emits: [evt.apply.ps_content_checked]
   role: role.apply.ai_assistant
+  execution_level: 执行后复核  # 检查意见由顾问逐条处理（Q-126）
   # 由策略 pol.apply.check_content_on_new_version 触发（Q-126）
   refs: [US-0706-AC1, US-0706-AC3, US-0705-AC6, BR-36, C, Q-126]
 
@@ -374,7 +393,7 @@ activities:
   post:
     effect: 附上交付说明
     attributes: [PS 版本.交付说明]
-  role: role.apply.ai_assistant
+  role: role.apply.system
   # 由策略 pol.apply.review_after_content_check 触发（Q-126）
   refs: [US-0707, B6, Q-056, Q-126, Q-138]
 
@@ -391,6 +410,7 @@ activities:
     attributes: [PS 版本.学生核对确认]
   role: role.apply.consultant
   confirmed_by: role.apply.student
+  execution_level: 仅人工  # 记录学生在系统外的确认（Q-142）
   refs: [BR-14, US-0703, B4, B8, Q-074, Q-092, Q-138]
 
 - id: act.apply.record_final_confirmation
@@ -405,6 +425,7 @@ activities:
     effect: 学生在微信中最终确认，顾问录入，不需要附依据
   role: role.apply.consultant
   confirmed_by: role.apply.student
+  execution_level: 仅人工  # 同上（Q-142）
   refs: [BR-15, BR-18, BR-19, US-0708, B8, Q-077, Q-092]
 
 # ---------- 变化与提醒 ----------
@@ -424,6 +445,7 @@ activities:
       按“是否要提醒”过滤后提醒
     attributes: [变化.变化类型, 变化.内容, 提醒.受影响的内容, 提醒.是否补提醒]
   role: role.apply.ai_assistant
+  execution_level: 自动执行  # 只产生提醒
   refs: [US-1701, US-1702, BR-22, BR-23, BR-27, B6, B8, Q-053, Q-078]
 
 - id: act.apply.draft_school_email
@@ -437,7 +459,7 @@ activities:
   post:
     effect: 网申递交后无法修改时，起草给该校负责部门的说明邮件；由顾问发送，系统不发送
   role: role.apply.ai_assistant
-  initiated_by: role.apply.consultant  # 没有策略触发，由顾问发起（BR-38）
+  execution_level: 执行后复核  # 由顾问发送，系统不发送（BR-28）
   refs: [BR-28, BR-32, US-1703-AC2, US-1703-AC4, B12, Q-094]
 
 # ---------- 事件 ----------
