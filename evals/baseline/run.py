@@ -110,8 +110,9 @@ class Endpoint:
 
 def chat(ep: Endpoint, system: str, user: str, *, temperature: float | None, max_tokens: int,
          timeout: int, retries: int = 4) -> dict:
-    body = {"model": ep.model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "max_tokens": max_tokens}
+    body = {"model": ep.model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+    if max_tokens:  # 0 或 None 表示不设上限，用服务端默认
+        body["max_tokens"] = max_tokens
     if temperature is not None:
         body["temperature"] = temperature
     data = json.dumps(body).encode()

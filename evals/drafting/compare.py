@@ -9,7 +9,8 @@
   python3 evals/drafting/compare.py --models A,B,C --reps 2 --run r1
 接口与密钥沿用 evals/baseline/.env 的 BASELINE_BASE_URL、BASELINE_API_KEY。
 """
-import argparse, json, os, re, sys, time, pathlib
+import argparse, json, os, re, sys, time, pathlib, threading
+from concurrent.futures import ThreadPoolExecutor
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -84,7 +85,8 @@ def main():
     ap.add_argument("--reps", type=int, default=2)
     ap.add_argument("--run", default="r1")
     ap.add_argument("--dry-run", action="store_true")
-    ap.add_argument("--max-tokens", type=int, default=8000)
+    ap.add_argument("--concurrency", type=int, default=4)
+    ap.add_argument("--max-tokens", type=int, default=0)  # 0 = 不设上限（推理模型会把上限用在思考上）
     a = ap.parse_args()
     gold, inst = load()
     items = gold["draft_items"]
@@ -97,22 +99,35 @@ def main():
     base.load_env_file(ROOT / "evals/baseline/.env")
     out = ROOT / "evals/drafting/runs" / a.run
     out.mkdir(parents=True, exist_ok=True)
-    total = {}
+    total, lock, jobs = {}, threading.Lock(), []
     for m in [x for x in a.models.split(",") if x]:
+        for it in items:
+            for rep in range(1, a.reps + 1):
+                if not (out / f"{it['id']}__{m}__{rep}.json").exists():
+                    jobs.append((m, it, rep))
+
+    def run(job):
+        m, it, rep = job
         ep = base.Endpoint("BASELINE")
         ep.model = m
-        for it in items:
-            s, u = build(it, inst)
-            for rep in range(1, a.reps + 1):
-                f = out / f"{it['id']}__{m}__{rep}.json"
-                if f.exists():
-                    continue
-                r = base.chat(ep, s, u, temperature=None, max_tokens=a.max_tokens, timeout=600)
-                f.write_text(json.dumps({"item": it["id"], "model": m, "rep": rep, **r}, ensure_ascii=False, indent=1))
-                us = r.get("usage") or {}
-                total.setdefault(m, [0, 0])
-                total[m][0] += us.get("prompt_tokens", 0); total[m][1] += us.get("completion_tokens", 0)
-                print(f"{it['id']} {m} #{rep}: {us.get('prompt_tokens')} in / {us.get('completion_tokens')} out, {r.get('seconds')}s, {r.get('finish_reason')}", flush=True)
+        s, u = build(it, inst)
+        r = base.chat(ep, s, u, temperature=None, max_tokens=a.max_tokens, timeout=1800)
+        (out / f"{it['id']}__{m}__{rep}.json").write_text(
+            json.dumps({"item": it["id"], "model": m, "rep": rep, **r}, ensure_ascii=False, indent=1))
+        us = r.get("usage") or {}
+        with lock:
+            total.setdefault(m, [0, 0])
+            total[m][0] += us.get("prompt_tokens", 0); total[m][1] += us.get("completion_tokens", 0)
+            print(f"{it['id']} {m} #{rep}: {us.get('prompt_tokens')} in / {us.get('completion_tokens')} out, "
+                  f"{r.get('seconds')}s, {r.get('finish_reason')}", flush=True)
+
+    print(f"待跑 {len(jobs)} 份，并发 {a.concurrency}", flush=True)
+    with ThreadPoolExecutor(max_workers=a.concurrency) as ex:
+        for fut in [ex.submit(run, j) for j in jobs]:
+            try:
+                fut.result()
+            except Exception as e:  # 单份失败不影响其他份
+                print(f"失败: {e}", flush=True)
     (out / "usage.json").write_text(json.dumps(total, ensure_ascii=False, indent=1))
 
 
