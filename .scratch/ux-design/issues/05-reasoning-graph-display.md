@@ -1,6 +1,6 @@
 # 05 推理图的显示规则
 
-Status: ready-for-human
+Status: resolved
 Type: grilling
 出处：Q-122 推断 2。记录：2026-12-14。
 
@@ -11,3 +11,7 @@ Type: grilling
 ## 建议
 
 同意；没用到的元素默认显示，可一键隐藏。
+
+## Answer
+
+2026-12-15，Q-130。按类别着色；未用到的元素问 AI 默认隐藏可展开、观测台默认显示；问 AI 用点步骤高亮代替回放，回放只在观测台。PRD US-1803-AC5、AC6。
