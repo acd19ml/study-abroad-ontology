@@ -22,7 +22,7 @@
 | [10](issues/10-session-context.md) | 会话关联业务对象 | grilling | resolved | — |
 | [11](issues/11-session-visibility.md) | 会话的可见范围 | grilling | resolved | — |
 | [12](issues/12-revision-c47.md) | 白皮书修订候选 C47：元模型决定前端组件集合 | grilling | resolved | — |
-| [32](issues/32-permission-system.md) | 权限体系：角色 × 页面 × 数据范围 × 操作 | grilling | ready-for-human | 11 |
+| [32](issues/32-permission-system.md) | 权限体系：角色 × 页面 × 数据范围 × 操作 | grilling | resolved | 11 |
 
 ## 模型缺口（设计中发现）
 
@@ -34,6 +34,7 @@
 | [16](issues/16-missing-preconditions.md) | 两项活动缺前置条件 | grilling | resolved | — |
 | [17](issues/17-fixed-values-not-user-input.md) | 活动写入的固定取值不由用户选择 | task | ready-for-agent | — |
 | [18](issues/18-titles-from-identity.md) | 页面标题按对象标识组成 | task | ready-for-agent | — |
+| [34](issues/34-execution-level.md) | 业务活动的执行等级（AI 可否代办、是否需确认） | task | ready-for-agent | — |
 | [31](issues/31-check-items-modeling.md) | 检查意见的逐条记录怎样建模；通用初稿的检查状态 | task | needs-triage | — |
 
 ## 设计待办
@@ -61,7 +62,7 @@
 
 | 编号 | 事项 | 类型 | 状态 | 依赖 |
 |---|---|---|---|---|
-| [29](issues/29-batch-adopt-c41-c46.md) | 成批采纳修订候选 C41～C49 | grilling | ready-for-human | 12 |
+| [29](issues/29-batch-adopt-c41-c46.md) | 成批采纳修订候选 C41～C50 | grilling | ready-for-human | 12 |
 | [30](issues/30-early-leftovers.md) | 早期遗留的待确认项 | task | needs-triage | — |
 
 ## 已决
@@ -83,4 +84,5 @@
 | 12 | C47 按五点记入，第 6 章和 10.7 | Q-137 |
 | 28 | 检查脚本修正进 main；页面原型和假接口存分支 proto/ui-pages | Q-139 |
 | 19～22、33 | 设计稿按已决项修改并发布，待走查（23） | 设计稿 1797306297-2642 |
+| 32 | 四类伤害原则；记录归机构、凭负责关系查看；运行记录不考核顾问；AI 权限为交集 | Q-140、C50 |
 | 13 | 规则检查在录入计数时触发，内容检查在新版本产生时触发，之后自动交顾问确认 | Q-126 |

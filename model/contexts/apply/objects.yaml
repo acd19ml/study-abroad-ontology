@@ -189,6 +189,12 @@ objects:
       meaning: 决定客户材料收集清单
       recorded_by: role.apply.consultant
       refs: [US-0601-AC2]
+    - key: responsible_consultant
+      name: 负责顾问
+      type: 角色
+      meaning: 负责这个学生的顾问（具体的人）。学生的记录归机构，顾问凭负责关系查看和处理这个学生及其申请、稿件；离职或交接时改为他人。单人使用时始终是用户本人
+      recorded_by: role.apply.consultant
+      refs: [NFR-12, Q-140]
   refs: [GLOSSARY]
 
 - id: obj.apply.background_fact
