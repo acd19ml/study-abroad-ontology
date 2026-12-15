@@ -156,6 +156,13 @@ func (s *Service) constraint(ruleID string) error {
 // run 执行一个活动：权限 → 事务内执行 → 运行记录；随后按策略执行后续活动。
 func (s *Service) run(ctx context.Context, activity string, actor Actor, idemKey string,
 	body func(t *tx) error) (Receipt, error) {
+	return s.runWith(ctx, activity, actor, idemKey, nil, body)
+}
+
+// runWith 在事务之前多一步 prep：读取输入、查前置条件、调用扩展点（大模型调用可能要一分钟，
+// 不能占着数据库写事务）。body 在事务内重新查前置条件后写入。
+func (s *Service) runWith(ctx context.Context, activity string, actor Actor, idemKey string,
+	prep func(t *tx) error, body func(t *tx) error) (Receipt, error) {
 	start := time.Now()
 	q := store.New(s.DB)
 	if idemKey != "" {
@@ -172,6 +179,12 @@ func (s *Service) run(ctx context.Context, activity string, actor Actor, idemKey
 		if !permissions[actor.Role+":"+activity] {
 			return &Violation{Element: "act.apply." + activity, Kind: "permission",
 				Message: "没有权限：" + actor.Role + ":" + activity}
+		}
+		if prep != nil {
+			pt := &tx{ctx: ctx, q: q, s: s, actor: actor, now: meta.Now(), r: &r}
+			if err := prep(pt); err != nil {
+				return err
+			}
 		}
 		dbtx, err := s.DB.BeginTx(ctx, nil)
 		if err != nil {
@@ -367,16 +380,13 @@ func (t *tx) newVersion(docID string, nos []int, out ext.DraftOutput, origin str
 	return id, nil
 }
 
-// DraftPs 实现 act.apply.draft_ps。
+// DraftPs 实现 act.apply.draft_ps。扩展点（起草）在事务之前调用，事务内重新查前置条件再写入。
 func (s *Service) DraftPs(ctx context.Context, actor Actor, idemKey, applicationID string) (Receipt, error) {
-	return s.run(ctx, "draft_ps", actor, idemKey, func(t *tx) error {
-		app, err := t.q.GetApplication(t.ctx, applicationID)
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrNotFound
-		} else if err != nil {
-			return err
-		}
-		if err := s.pre("draft_ps", rules.NotSubmitted(app.Status) == "是"); err != nil {
+	var out ext.DraftOutput
+	var stdID string
+	return s.runWith(ctx, "draft_ps", actor, idemKey, func(t *tx) error {
+		app, err := t.draftable(applicationID)
+		if err != nil {
 			return err
 		}
 		req, err := t.q.GetRequirement(t.ctx, app.ProgramRequirementID)
@@ -391,8 +401,13 @@ func (s *Service) DraftPs(ctx context.Context, actor Actor, idemKey, application
 		if err != nil {
 			return err
 		}
-		out, err := s.Drafter.Draft(t.ctx, ext.DraftInput{StudentName: app.StudentName, Requirement: extRequirement(app, req),
+		stdID = std.ID
+		out, err = s.Drafter.Draft(t.ctx, ext.DraftInput{StudentName: app.StudentName, Requirement: extRequirement(app, req),
 			Facts: facts, Standard: std.Content.String})
+		t.usage(out.Usage)
+		return err
+	}, func(t *tx) error {
+		app, err := t.draftable(applicationID)
 		if err != nil {
 			return err
 		}
@@ -414,8 +429,11 @@ func (s *Service) DraftPs(ctx context.Context, actor Actor, idemKey, application
 		for _, seq := range out.AnswerSeqs {
 			answers[seq] = nil
 		}
-		id, err := t.newVersion(doc.ID, IntNos(vs), out, "ai_draft", "", nil, nil, answers, std.ID)
+		id, err := t.newVersion(doc.ID, IntNos(vs), out, "ai_draft", "", nil, nil, answers, stdID)
 		if err != nil {
+			return err
+		}
+		if err := t.citeFacts(id, app.StudentID, out.CitedFacts); err != nil {
 			return err
 		}
 		t.write("ps_version.version_no", "ps_version.language", "ps_version.origin", "ps_version.body", "ps_version.delivery_notes", "ps_answer.seq")
@@ -423,27 +441,76 @@ func (s *Service) DraftPs(ctx context.Context, actor Actor, idemKey, application
 	})
 }
 
+func (t *tx) draftable(applicationID string) (store.GetApplicationRow, error) {
+	app, err := t.q.GetApplication(t.ctx, applicationID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return app, ErrNotFound
+	} else if err != nil {
+		return app, err
+	}
+	return app, t.s.pre("draft_ps", rules.NotSubmitted(app.Status) == "是")
+}
+
+// usage 把大模型用量写进回执（运行记录随之保存）。
+func (t *tx) usage(u ext.Usage) {
+	if u.Model == "" {
+		return
+	}
+	if t.r.Outputs == nil {
+		t.r.Outputs = map[string]string{}
+	}
+	t.r.Outputs["AI 调用"] = u.String()
+}
+
+// citeFacts 记下新版本引用的背景事实（rel.apply.version_cites_facts）。
+func (t *tx) citeFacts(versionID, studentID string, nos []string) error {
+	if len(nos) == 0 {
+		return nil
+	}
+	fs, err := t.q.ListFactsByStudent(t.ctx, studentID)
+	if err != nil {
+		return err
+	}
+	want := map[string]bool{}
+	for _, n := range nos {
+		want[n] = true
+	}
+	for _, f := range fs {
+		if want[f.FactNo] {
+			if err := t.q.InsertVersionFact(t.ctx, store.InsertVersionFactParams{PsVersionID: versionID, BackgroundFactID: f.ID}); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
 // RevisePs 实现 act.apply.revise_ps：依据当前版本中顾问认同的意见修改，形成新版本。
 func (s *Service) RevisePs(ctx context.Context, actor Actor, idemKey, docID string) (Receipt, error) {
-	return s.run(ctx, "revise_ps", actor, idemKey, func(t *tx) error {
-		doc, err := t.q.GetPsDocument(t.ctx, docID)
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrNotFound
+	var out ext.DraftOutput
+	var stdID, baseID string
+	load := func(t *tx) (*versionCtx, error) {
+		if _, err := t.q.GetPsDocument(t.ctx, docID); errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound
 		} else if err != nil {
-			return err
+			return nil, err
 		}
 		vs, err := t.q.ListVersionsByDocument(t.ctx, docID)
 		if err != nil || len(vs) == 0 {
-			return ErrNotFound
+			return nil, ErrNotFound
 		}
-		cur := vs[len(vs)-1]
-		c, err := t.loadVersion(cur.ID)
+		c, err := t.loadVersion(vs[len(vs)-1].ID)
+		if err != nil {
+			return nil, err
+		}
+		return c, s.pre("revise_ps", rules.NotSubmitted(c.app.Status) == "是")
+	}
+	return s.runWith(ctx, "revise_ps", actor, idemKey, func(t *tx) error {
+		c, err := load(t)
 		if err != nil {
 			return err
 		}
-		if err := s.pre("revise_ps", rules.NotSubmitted(c.app.Status) == "是"); err != nil {
-			return err
-		}
+		baseID = c.v.ID
 		facts, err := t.facts(c.app.StudentID)
 		if err != nil {
 			return err
@@ -452,6 +519,7 @@ func (s *Service) RevisePs(ctx context.Context, actor Actor, idemKey, docID stri
 		if err != nil {
 			return err
 		}
+		stdID = std.ID
 		var feedback []string
 		for _, cm := range c.cmts {
 			if cm.Handling.String == "agreed" {
@@ -462,24 +530,34 @@ func (s *Service) RevisePs(ctx context.Context, actor Actor, idemKey, docID stri
 				feedback = append(feedback, w)
 			}
 		}
-		out, err := s.Drafter.Revise(t.ctx, ext.DraftInput{StudentName: c.app.StudentName, Requirement: extRequirement(c.app, c.req),
-			Facts: facts, Standard: std.Content.String, PriorBody: cur.Body.String, Feedback: feedback})
+		out, err = s.Drafter.Revise(t.ctx, ext.DraftInput{StudentName: c.app.StudentName, Requirement: extRequirement(c.app, c.req),
+			Facts: facts, Standard: std.Content.String, PriorBody: c.v.Body.String, Feedback: feedback})
+		t.usage(out.Usage)
+		if out.Language == "" {
+			out.Language = c.v.Language.String
+		}
+		return err
+	}, func(t *tx) error {
+		c, err := load(t)
 		if err != nil {
 			return err
 		}
-		if out.Language == "" {
-			out.Language = cur.Language.String
+		if c.v.ID != baseID { // 修改期间又产生了新版本：这次修改依据的已不是当前版本
+			return s.pre("revise_ps", false)
 		}
 		answers := map[int]*int{}
 		for _, seq := range out.AnswerSeqs {
 			answers[seq] = nil
 		}
-		id, err := t.newVersion(doc.ID, c.nos, out, "feedback_revision", "", nil, nil, answers, std.ID)
+		id, err := t.newVersion(docID, c.nos, out, "feedback_revision", "", nil, nil, answers, stdID)
 		if err != nil {
 			return err
 		}
+		if err := t.citeFacts(id, c.app.StudentID, out.CitedFacts); err != nil {
+			return err
+		}
 		t.write("ps_version.version_no", "ps_version.origin", "ps_version.body", "ps_answer.seq")
-		return t.emit("ps_version_created", id, map[string]any{"ps_document": doc.ID})
+		return t.emit("ps_version_created", id, map[string]any{"ps_document": docID})
 	})
 }
 
@@ -603,9 +681,10 @@ func (s *Service) CheckPs(ctx context.Context, actor Actor, versionID string) (R
 	})
 }
 
-// CheckPsContent 实现 act.apply.check_ps_content：AI 逐条给出检查意见。
+// CheckPsContent 实现 act.apply.check_ps_content：AI 逐条给出检查意见。扩展点在事务之前调用。
 func (s *Service) CheckPsContent(ctx context.Context, actor Actor, versionID string) (Receipt, error) {
-	return s.run(ctx, "check_ps_content", actor, "", func(t *tx) error {
+	var out ext.CheckOutput
+	return s.runWith(ctx, "check_ps_content", actor, "", func(t *tx) error {
 		c, err := t.loadVersion(versionID)
 		if err != nil {
 			return err
@@ -627,13 +706,18 @@ func (s *Service) CheckPsContent(ctx context.Context, actor Actor, versionID str
 		for _, i := range insisted {
 			quotes = append(quotes, i.Quote.String)
 		}
-		cs, err := s.Checker.Check(t.ctx, ext.CheckInput{Body: c.v.Body.String, Requirement: extRequirement(c.app, c.req), Facts: facts,
+		out, err = s.Checker.Check(t.ctx, ext.CheckInput{Body: c.v.Body.String, Requirement: extRequirement(c.app, c.req), Facts: facts,
 			Standard: std.Content.String, DeliveryNotes: c.v.DeliveryNotes.String, Insisted: quotes, StudentEdit: c.v.Origin.String == "student_edit"})
+		t.usage(out.Usage)
+		return err
+	}, func(t *tx) error {
+		c, err := t.loadVersion(versionID)
 		if err != nil {
 			return err
 		}
+		t.r.ObjectID = versionID
 		seq := len(c.cmts)
-		for _, cm := range cs {
+		for _, cm := range out.Comments {
 			seq++
 			if err := t.q.InsertComment(t.ctx, store.InsertCommentParams{ID: meta.NewID(), PsVersionID: versionID, Seq: int64(seq),
 				Text: ns(cm.Text), Quote: ns(cm.Quote), Basis: ns(cm.Basis), Category: ns(cm.Category), Origin: ns("ai"), CreatedAt: t.now, UpdatedAt: t.now,
@@ -642,7 +726,7 @@ func (s *Service) CheckPsContent(ctx context.Context, actor Actor, versionID str
 			}
 		}
 		t.write("check_comment.seq", "check_comment.text", "check_comment.quote", "check_comment.basis", "check_comment.category", "check_comment.origin")
-		return t.emit("ps_content_checked", versionID, map[string]any{"comments": len(cs)})
+		return t.emit("ps_content_checked", versionID, map[string]any{"comments": len(out.Comments)})
 	})
 }
 

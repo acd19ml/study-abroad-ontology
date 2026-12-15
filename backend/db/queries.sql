@@ -108,3 +108,6 @@ INSERT INTO event (id, event_type, object_id, payload, occurred_at, model_versio
 -- name: InsertRun :exec
 INSERT INTO run_record (id, activity, actor, idempotency_key, object_id, outcome, violated, written, transition, events, receipt, started_at, seconds, model_version)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- name: InsertVersionFact :exec
+INSERT OR IGNORE INTO ps_version__background_fact (ps_version_id, background_fact_id) VALUES (?, ?);

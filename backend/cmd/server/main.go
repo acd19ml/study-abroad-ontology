@@ -22,6 +22,8 @@ func main() {
 	root := flag.String("root", "..", "仓库根目录")
 	dbPath := flag.String("db", "../var/app.db", "数据库文件（先运行 go run ./cmd/seed）")
 	addr := flag.String("addr", "127.0.0.1:8766", "监听地址")
+	ai := flag.String("ai", "fake", "起草、修改、内容检查的实现：fake（假实现，不花钱）或 llm（真实模型，按次计费）")
+	envFile := flag.String("env", "../evals/baseline/.env", "-ai=llm 时读取的接口配置（DRAFT_*、CHECK_*，没填的沿用 JUDGE_*、BASELINE_*）")
 	flag.Parse()
 
 	db, err := sql.Open("sqlite", *dbPath+"?_pragma=foreign_keys(1)&_pragma=busy_timeout(5000)")
@@ -34,6 +36,21 @@ func main() {
 		log.Fatal(err)
 	}
 	svc := &domain.Service{DB: db, MV: meta.ModelVersion(*root), Info: info, Drafter: ext.Fake{}, Checker: ext.Fake{}}
+	aiDesc := "AI 为假实现"
+	if *ai == "llm" {
+		_ = ext.LoadEnvFile(*envFile)
+		d, err := ext.EndpointFromEnv("DRAFT", "BASELINE")
+		if err != nil {
+			log.Fatal(err)
+		}
+		c, err := ext.EndpointFromEnv("CHECK", "JUDGE", "BASELINE")
+		if err != nil {
+			log.Fatal(err)
+		}
+		l := ext.LLM{DraftEP: d, CheckEP: c}
+		svc.Drafter, svc.Checker = l, l
+		aiDesc = "起草 " + d.Model + "，检查 " + c.Model + "（按次计费）"
+	}
 	labels, err := modelinfo.Labels(*root)
 	if err != nil {
 		log.Fatal(err)
@@ -42,6 +59,6 @@ func main() {
 	mux := http.NewServeMux()
 	api.HandlerFromMuxWithBaseURL(api.NewStrictHandler(srv, nil), mux, "/api")
 	mux.Handle("/", http.FileServer(http.Dir(filepath.Join(*root, "app/web/dist"))))
-	log.Printf("PS 链后端：http://%s （模型版本 %s，AI 为假实现）", *addr, svc.MV)
+	log.Printf("PS 链后端：http://%s （模型版本 %s，%s）", *addr, svc.MV, aiDesc)
 	log.Fatal(http.ListenAndServe(*addr, mux))
 }

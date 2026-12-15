@@ -455,6 +455,20 @@ func (q *Queries) InsertVersion(ctx context.Context, arg InsertVersionParams) er
 	return err
 }
 
+const insertVersionFact = `-- name: InsertVersionFact :exec
+INSERT OR IGNORE INTO ps_version__background_fact (ps_version_id, background_fact_id) VALUES (?, ?)
+`
+
+type InsertVersionFactParams struct {
+	PsVersionID      string `json:"ps_version_id"`
+	BackgroundFactID string `json:"background_fact_id"`
+}
+
+func (q *Queries) InsertVersionFact(ctx context.Context, arg InsertVersionFactParams) error {
+	_, err := q.db.ExecContext(ctx, insertVersionFact, arg.PsVersionID, arg.BackgroundFactID)
+	return err
+}
+
 const listAnswersByVersion = `-- name: ListAnswersByVersion :many
 SELECT id, ps_version_id, seq, word_count, created_at, updated_at, updated_by, row_version, model_version FROM ps_answer WHERE ps_version_id = ? ORDER BY seq
 `

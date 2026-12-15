@@ -1,5 +1,5 @@
 // Package ext：扩展点（C 类，ADR 0003 第 1 节）。模型写清“做什么、何时能做”，这里实现“具体怎么做”。
-// 切片 2 第一步接假实现（Q-157）：返回固定内容，不调用大模型、不花钱；第二步（待办 05）换成真实模型。
+// 假实现（Q-157）返回固定内容，不调用大模型、不花钱，是默认；真实模型见 llm.go（待办 05），服务启动时用 -ai=llm 打开。
 package ext
 
 import (
@@ -43,6 +43,27 @@ type DraftOutput struct {
 	DeliveryNotes string // 写作任务单 + 缺少的资料
 	AnswerSeqs    []int  // 按要点分别作答时的回答序号
 	CitedFacts    []string
+	Usage         Usage
+}
+
+// Usage 是一次大模型调用的用量，写入运行记录（假实现为空）。
+type Usage struct {
+	Model   string
+	In, Out int
+	Seconds float64
+}
+
+func (u Usage) String() string {
+	if u.Model == "" {
+		return ""
+	}
+	return fmt.Sprintf("%s，输入 %d / 输出 %d tokens，%.0f 秒", u.Model, u.In, u.Out, u.Seconds)
+}
+
+// CheckOutput 是内容检查的结果。
+type CheckOutput struct {
+	Comments []Comment
+	Usage    Usage
 }
 
 // Comment 是一条检查意见。
@@ -67,7 +88,7 @@ type Drafter interface {
 
 // ContentChecker 实现内容检查（act.apply.check_ps_content）。
 type ContentChecker interface {
-	Check(ctx context.Context, in CheckInput) ([]Comment, error)
+	Check(ctx context.Context, in CheckInput) (CheckOutput, error)
 }
 
 // Fake 是第一步的假实现。
@@ -109,12 +130,12 @@ func (f Fake) Revise(ctx context.Context, in DraftInput) (DraftOutput, error) {
 	return out, err
 }
 
-func (Fake) Check(_ context.Context, in CheckInput) ([]Comment, error) {
+func (Fake) Check(_ context.Context, in CheckInput) (CheckOutput, error) {
 	cs := []Comment{{Text: "【假实现】示例意见：第一段可以更具体。", Quote: firstLine(in.Body), Basis: "PS 编写标准", Category: "quality"}}
 	if len(in.Requirement.Points) > 0 {
 		cs = append(cs, Comment{Text: "【假实现】示例意见：请核对是否逐条回应了写作要点。", Basis: "项目要求.PS 写作要点", Category: "bottom_line"})
 	}
-	return cs, nil
+	return CheckOutput{Comments: cs}, nil
 }
 
 func firstLine(s string) string {
