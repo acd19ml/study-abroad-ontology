@@ -20,7 +20,7 @@
 | [08](issues/08-component-sizes-states.md) | 微组件的三种尺寸与流式状态 | grilling | resolved | — |
 | [09](issues/09-side-panel.md) | 推理图改为侧栏，侧栏作检视器 | grilling | resolved | — |
 | [10](issues/10-session-context.md) | 会话关联业务对象 | grilling | resolved | — |
-| [11](issues/11-session-visibility.md) | 会话的可见范围 | grilling | ready-for-human | — |
+| [11](issues/11-session-visibility.md) | 会话的可见范围 | grilling | resolved | — |
 | [12](issues/12-revision-c47.md) | 白皮书修订候选 C47：元模型决定前端组件集合 | grilling | ready-for-human | — |
 | [32](issues/32-permission-system.md) | 权限体系：角色 × 页面 × 数据范围 × 操作 | grilling | ready-for-human | 11 |
 
@@ -78,4 +78,5 @@
 | 08 | 三种尺寸，业务页面同用；六种状态按类别取用 | Q-133 |
 | 09 | 第一个节点出现时侧栏弹出；标签“推理”“依据”；按问切换 | Q-134 |
 | 10 | 问 AI 是统一入口、与页面并存；对话中用组件选对象，形成焦点，指代按焦点解释 | Q-135 |
+| 11 | 会话只自己可见；模型负责人在观测台只读看整段；删除只隐藏；暂不分享 | Q-136 |
 | 13 | 规则检查在录入计数时触发，内容检查在新版本产生时触发，之后自动交顾问确认 | Q-126 |
