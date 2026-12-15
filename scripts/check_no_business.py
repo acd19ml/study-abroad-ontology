@@ -51,7 +51,7 @@ def scan(paths):
     id_re = re.compile(r"\b%s\.(?:%s)\b(?:\.[a-z0-9_]+)?" % (V.PREFIX, "|".join(map(re.escape, ctxs))))
     hits = []
     for p in paths:
-        files = [p] if p.is_file() else sorted(p.rglob("*.py")) + sorted(p.rglob("*.ts")) + sorted(p.rglob("*.tsx"))
+        files = [p] if p.is_file() else sorted(p.rglob("*.py")) + sorted(p.rglob("*.ts")) + sorted(p.rglob("*.tsx")) + sorted(p.rglob("*.go"))
         for f in files:
             if "test" in f.name:
                 continue

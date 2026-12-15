@@ -344,6 +344,9 @@ type ServerInterface interface {
 	// (GET /applications/{id})
 	GetApplication(w http.ResponseWriter, r *http.Request, id Id)
 
+	// (GET /model/labels)
+	GetModelLabels(w http.ResponseWriter, r *http.Request)
+
 	// (GET /ps_documents/{id})
 	GetPsDocument(w http.ResponseWriter, r *http.Request, id Id)
 
@@ -668,6 +671,20 @@ func (siw *ServerInterfaceWrapper) GetApplication(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetModelLabels operation middleware
+func (siw *ServerInterfaceWrapper) GetModelLabels(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetModelLabels(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPsDocument operation middleware
 func (siw *ServerInterfaceWrapper) GetPsDocument(w http.ResponseWriter, r *http.Request) {
 
@@ -860,6 +877,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc("POST "+options.BaseURL+"/activities/revise_ps", wrapper.RevisePs)
 	m.HandleFunc("POST "+options.BaseURL+"/activities/upload_student_edit", wrapper.UploadStudentEdit)
 	m.HandleFunc("GET "+options.BaseURL+"/applications/{id}", wrapper.GetApplication)
+	m.HandleFunc("GET "+options.BaseURL+"/model/labels", wrapper.GetModelLabels)
 	m.HandleFunc("GET "+options.BaseURL+"/ps_documents/{id}", wrapper.GetPsDocument)
 	m.HandleFunc("GET "+options.BaseURL+"/students", wrapper.ListStudents)
 	m.HandleFunc("GET "+options.BaseURL+"/students/{id}", wrapper.GetStudent)
@@ -1151,6 +1169,22 @@ func (response GetApplication404JSONResponse) VisitGetApplicationResponse(w http
 	return json.NewEncoder(w).Encode(response)
 }
 
+type GetModelLabelsRequestObject struct {
+}
+
+type GetModelLabelsResponseObject interface {
+	VisitGetModelLabelsResponse(w http.ResponseWriter) error
+}
+
+type GetModelLabels200JSONResponse map[string]map[string]string
+
+func (response GetModelLabels200JSONResponse) VisitGetModelLabelsResponse(w http.ResponseWriter) error {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+
+	return json.NewEncoder(w).Encode(response)
+}
+
 type GetPsDocumentRequestObject struct {
 	Id Id `json:"id"`
 }
@@ -1245,6 +1279,9 @@ type StrictServerInterface interface {
 
 	// (GET /applications/{id})
 	GetApplication(ctx context.Context, request GetApplicationRequestObject) (GetApplicationResponseObject, error)
+
+	// (GET /model/labels)
+	GetModelLabels(ctx context.Context, request GetModelLabelsRequestObject) (GetModelLabelsResponseObject, error)
 
 	// (GET /ps_documents/{id})
 	GetPsDocument(ctx context.Context, request GetPsDocumentRequestObject) (GetPsDocumentResponseObject, error)
@@ -1535,6 +1572,30 @@ func (sh *strictHandler) GetApplication(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetApplicationResponseObject); ok {
 		if err := validResponse.VisitGetApplicationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetModelLabels operation middleware
+func (sh *strictHandler) GetModelLabels(w http.ResponseWriter, r *http.Request) {
+	var request GetModelLabelsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetModelLabels(ctx, request.(GetModelLabelsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetModelLabels")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetModelLabelsResponseObject); ok {
+		if err := validResponse.VisitGetModelLabelsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

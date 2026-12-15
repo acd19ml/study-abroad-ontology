@@ -181,6 +181,7 @@ CREATE TABLE run_record (
   written TEXT,                        -- 写入的成员编号（JSON 列表）
   transition TEXT,                     -- 状态转换（from→to）
   events TEXT,                         -- 产生的事件 ID（JSON 列表）
+  receipt TEXT,                        -- 回执（JSON），幂等重放时原样返回
   started_at TEXT NOT NULL,
   seconds REAL,
   model_version TEXT NOT NULL

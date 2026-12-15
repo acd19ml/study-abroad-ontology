@@ -8,6 +8,12 @@ info:
     前置条件、约束或权限不满足时返回 409，带所违反的元素 ID，说明文字取自模型。
     接口不按页面定制；接口版本随模型版本整体发布。
 paths:
+  /model/labels:
+    get:
+      operationId: getModelLabels
+      description: 页面用的名称表，从模型读出（字段标签取成员名称、帮助文字取含义，改名不用改页面）
+      responses:
+        "200": {description: 名称表, content: {application/json: {schema: {type: object, additionalProperties: {type: object, additionalProperties: {type: string}}}}}}
   /students:
     get:
       operationId: listStudents
