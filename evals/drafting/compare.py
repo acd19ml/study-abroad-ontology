@@ -7,6 +7,7 @@
 用法：
   python3 evals/drafting/compare.py --dry-run                     # 不调用模型，只拼提示词并统计长度
   python3 evals/drafting/compare.py --models A,B,C --reps 2 --run r1
+  python3 evals/drafting/compare.py --run r2   # 不传 --models 时用 .env 的 DRAFT_MODEL
 接口与密钥沿用 evals/baseline/.env 的 BASELINE_BASE_URL、BASELINE_API_KEY。
 """
 import argparse, json, os, re, sys, time, pathlib, threading
@@ -97,6 +98,7 @@ def main():
         print("\n--- 示例（PD-002 user）---\n" + build(items[1], inst)[1])
         return
     base.load_env_file(ROOT / "evals/baseline/.env")
+    a.models = a.models or os.environ.get("DRAFT_MODEL", "")  # 不传 --models 时用 .env 的起草模型
     out = ROOT / "evals/drafting/runs" / a.run
     out.mkdir(parents=True, exist_ok=True)
     total, lock, jobs = {}, threading.Lock(), []
@@ -108,7 +110,7 @@ def main():
 
     def run(job):
         m, it, rep = job
-        ep = base.Endpoint("BASELINE")
+        ep = base.Endpoint("DRAFT", fallback=base.Endpoint("BASELINE"))
         ep.model = m
         s, u = build(it, inst)
         r = base.chat(ep, s, u, temperature=None, max_tokens=a.max_tokens, timeout=1800)
