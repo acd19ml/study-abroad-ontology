@@ -12,7 +12,7 @@
 |---|---|---|---|---|
 | [01](issues/01-bg-agent-evaluation.md) | 后台 agent 怎样评价 | grilling | resolved | — |
 | [02](issues/02-attribution-order.md) | 坏例归因的顺序与裁决人 | grilling | resolved | — |
-| [03](issues/03-ops-nav-and-user.md) | 观测台与运营闭环的位置和使用者 | grilling | ready-for-human | — |
+| [03](issues/03-ops-nav-and-user.md) | 观测台与运营闭环的位置和使用者 | grilling | resolved | — |
 | [04](issues/04-reasoning-step-types.md) | 推理步骤的三类标注 | grilling | ready-for-human | — |
 | [05](issues/05-reasoning-graph-display.md) | 推理图的显示规则 | grilling | ready-for-human | — |
 | [06](issues/06-one-graph-three-places.md) | 同一张推理图用在三处 | grilling | ready-for-human | — |
@@ -22,6 +22,7 @@
 | [10](issues/10-session-context.md) | 会话关联业务对象 | grilling | ready-for-human | — |
 | [11](issues/11-session-visibility.md) | 会话的可见范围 | grilling | ready-for-human | — |
 | [12](issues/12-revision-c47.md) | 白皮书修订候选 C47：元模型决定前端组件集合 | grilling | ready-for-human | — |
+| [32](issues/32-permission-system.md) | 权限体系：角色 × 页面 × 数据范围 × 操作 | grilling | ready-for-human | 11 |
 
 ## 模型缺口（设计中发现）
 
@@ -68,4 +69,5 @@
 |---|---|---|
 | 01 | 后台结果逐条处理，评价随处理产生；不处理不计入质量 | Q-126 |
 | 02 | 线上归因加“反馈不成立”“业务数据”两层在前；AI 初归因、用户确认 | Q-127、C48 |
+| 03 | 同一应用、“运营”组按角色显示；新增“模型负责人”；顾问端“我的反馈” | Q-128 |
 | 13 | 规则检查在录入计数时触发，内容检查在新版本产生时触发，之后自动交顾问确认 | Q-126 |
