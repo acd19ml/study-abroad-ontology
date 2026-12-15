@@ -1,6 +1,6 @@
 # 07 流式输出的交互规则
 
-Status: ready-for-human
+Status: resolved
 Type: grilling
 出处：Q-122 补充。记录：2026-12-14。
 
@@ -11,3 +11,7 @@ Type: grilling
 ## 建议
 
 同意全部。
+
+## Answer
+
+2026-12-15，Q-132。全部同意，并细化：停止不计入评价；出错分缺信息（链到补录）和执行失败（重试）；离开页面生成继续；生成中不排队。PRD US-1804。
