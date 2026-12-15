@@ -46,7 +46,7 @@
 | [21](issues/21-observe-by-session.md) | 观测台和运行详情按会话分组 | task | resolved | 11 |
 | [22](issues/22-catalogue-remaining-kinds.md) | 微组件目录补齐其余类别 | task | resolved | 08 |
 | [33](issues/33-apply-resolved-to-design.md) | 按已决项修改设计稿（01、03～10 起，持续追加） | task | resolved | — |
-| [23](issues/23-walkthrough-and-ps-page.md) | 走查设计稿，之后细化 PS 稿件页 | grilling | ready-for-human | — |
+| [23](issues/23-walkthrough-and-ps-page.md) | 走查设计稿，之后细化 PS 稿件页 | grilling | resolved | — |
 
 ## 后续工程（设计定稿后）
 
@@ -93,3 +93,4 @@
 | 15 | 计数未录入时“是否超长”为不判定，已超出的照样为是 | Q-145 |
 | 17、18 | 活动的固定写入用 post.fixed 标出；PS 稿件两种备选标识，标题组成随切片 2 前端 | Q-146、C53 |
 | 30 | 阈值、首个切片已由 Q-071、Q-114 定；就绪与完成定义挪到切片 1 待办 02 收尾 | 用户 2026-12-15 |
+| 23 | PS 稿件页单独一页：正文与意见定位、版本对比、下一步；上传任意格式先解析再核对 | Q-147、设计稿 1797316337-442b |

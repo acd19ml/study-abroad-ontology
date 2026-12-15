@@ -413,6 +413,17 @@ objects:
       values: [{key: ai_draft, name: AI 起草}, {key: feedback_revision, name: 依据反馈修改}, {key: student_edit, name: 学生自改}]
       meaning: 学生自改稿由顾问上传并注明
       refs: [US-0705-AC3, US-0705-AC5]
+    - key: body
+      name: 正文
+      type: 文本
+      meaning: 这一版的全文，按系统统一的格式保存；检查、对比版本、定位检查意见都按它进行
+      refs: [US-0705, US-0711-AC1, Q-147]
+    - key: source_file
+      name: 原始文件
+      type: 文件
+      meaning: 学生发回的原始文件，格式不定（纯文本、docx、pdf 等），上传后解析为正文；AI 起草和修改的版本没有原始文件
+      when_empty: 不是上传的版本
+      refs: [US-0705-AC8, Q-147]
     - key: word_count
       name: 词数
       type: 数值
@@ -466,6 +477,12 @@ objects:
       type: 文本
       meaning: AI 提出的原文；顾问补充的为顾问写的内容
       refs: [US-0706-AC1, US-0706-AC3]
+    - key: quote
+      name: 所指原文
+      type: 文本
+      meaning: 意见针对的那段原文；整篇性的意见（如结构）可以为空。界面据此在正文中高亮
+      when_empty: 针对整篇
+      refs: [US-0711-AC2, Q-147]
     - key: basis
       name: 意见依据
       type: 文本

@@ -201,6 +201,19 @@ US-0705-AC6:
 US-0705-AC7:
   - {at: plan.apply.ai_revises, p: 由顾问交学生确认}
   - {at: plan.apply.student_reedits, p: 学生希望自己再改}
+US-0705-AC8:
+  - {at: obj.apply.ps_version/原始文件, p: 上传后解析为正文}
+  - {at: act.apply.upload_student_edit, p: 文件解析为正文后再进入检查}
+US-0705-AC9:
+  - nonmodel: 界面不提供编辑正文；修改的来源只有模型中的三种（AI 起草、依据反馈修改、学生自改），由来源的取值表达
+US-0711-AC1:
+  - nonmodel: 页面结构，属于界面设计（设计稿），不是业务语义
+US-0711-AC2:
+  - {at: obj.apply.check_comment/所指原文, p: 界面据此在正文中高亮}
+US-0711-AC3:
+  - nonmodel: 版本对比是界面功能，依据 PS 版本的正文
+US-0711-AC4:
+  - nonmodel: 下一步按钮由状态推出，属于界面设计；按 C49 不是前置条件
 US-0706-AC1:
   - {at: act.apply.check_ps_content, p: 检查题目回应、字数和格式、背景真实、项目匹配、语言与结构}
 US-0706-AC2:

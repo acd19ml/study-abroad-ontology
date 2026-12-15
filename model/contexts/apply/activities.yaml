@@ -295,7 +295,7 @@ activities:
   pre_check: ["申请.还没递交", "=", "是"]
   post:
     effect: AI 自己取得上述资料，缺少的明确列出、不编造。可以直接起草英文稿，也可以依据已确认的中文稿生成英文。有分支的按所选分支定制；要求存在冲突时尽量同时满足两个值
-    attributes: [PS 版本.语言, PS 版本.来源]
+    attributes: [PS 版本.语言, PS 版本.来源, PS 版本.正文]
     fixed: {PS 版本.来源: AI 起草}  # 活动固定写入，不由执行者填写（Q-146）
     emits: [evt.apply.ps_version_created]
   role: role.apply.ai_assistant
@@ -312,7 +312,7 @@ activities:
   pre_check: ["申请.还没递交", "=", "是"]
   post:
     effect: 涉及经历内容或只涉及英文措辞的修改，都可以直接改英文，不必回到中文；形成新版本
-    attributes: [PS 版本.来源]
+    attributes: [PS 版本.来源, PS 版本.正文]
     fixed: {PS 版本.来源: 依据反馈修改}  # 活动固定写入，不由执行者填写（Q-146）
     emits: [evt.apply.ps_version_created]
   role: role.apply.ai_assistant
@@ -324,13 +324,13 @@ activities:
   status: active
   untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   capability: cap.apply.writing
-  inputs: [学生在微信发回的稿件, 从网申系统读出的词数和字符数]
+  inputs: [学生在微信发回的稿件文件（格式不定：纯文本、docx、pdf 等）, 从网申系统读出的词数和字符数]
   outputs: [obj.apply.ps_version]
   pre: 申请.还没递交 = 是
   pre_check: ["申请.还没递交", "=", "是"]
   post:
-    effect: 作为新版本上传并注明学生自改，在申请详情中上传，所属申请和适用的要求随之确定，随附从网申系统读出的计数；同样要检查。学生确认这一稿不需要再改，它就作为最终稿
-    attributes: [PS 版本.来源, PS 版本.词数, PS 版本.字符数]
+    effect: 作为新版本上传并注明学生自改，在申请详情中上传，所属申请和适用的要求随之确定，随附从网申系统读出的计数；文件解析为正文后再进入检查，解析出的正文先给顾问核对（待确认，Q-147）。词数和字符数仍以网申系统为准，不由解析结果计算（Q-113）。同样要检查。学生确认这一稿不需要再改，它就作为最终稿
+    attributes: [PS 版本.来源, PS 版本.原始文件, PS 版本.正文, PS 版本.词数, PS 版本.字符数]
     fixed: {PS 版本.来源: 学生自改}  # 活动固定写入，不由执行者填写（Q-146）
     emits: [evt.apply.ps_version_created, evt.apply.ps_counts_recorded]
   role: role.apply.consultant
@@ -379,7 +379,7 @@ activities:
   pre: —
   post:
     effect: 检查题目回应、字数和格式、背景真实、项目匹配、语言与结构（长度由“检查 PS”判定）；结果是逐条的检查意见，附依据，交顾问逐条处理。学生坚持要这么写的地方，同一处内容未改动的不再提
-    attributes: [检查意见.序号, 检查意见.意见内容, 检查意见.意见依据, 检查意见.意见来源]
+    attributes: [检查意见.序号, 检查意见.意见内容, 检查意见.所指原文, 检查意见.意见依据, 检查意见.意见来源]
     fixed: {检查意见.意见来源: AI 检查}  # 活动固定写入，不由执行者填写（Q-146）
     emits: [evt.apply.ps_content_checked]
   role: role.apply.ai_assistant
