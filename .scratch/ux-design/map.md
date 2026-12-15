@@ -11,7 +11,7 @@
 | 编号 | 事项 | 类型 | 状态 | 依赖 |
 |---|---|---|---|---|
 | [01](issues/01-bg-agent-evaluation.md) | 后台 agent 怎样评价 | grilling | resolved | — |
-| [02](issues/02-attribution-order.md) | 坏例归因的顺序与裁决人 | grilling | ready-for-human | — |
+| [02](issues/02-attribution-order.md) | 坏例归因的顺序与裁决人 | grilling | resolved | — |
 | [03](issues/03-ops-nav-and-user.md) | 观测台与运营闭环的位置和使用者 | grilling | ready-for-human | — |
 | [04](issues/04-reasoning-step-types.md) | 推理步骤的三类标注 | grilling | ready-for-human | — |
 | [05](issues/05-reasoning-graph-display.md) | 推理图的显示规则 | grilling | ready-for-human | — |
@@ -67,4 +67,5 @@
 | 编号 | 结论 | 记录 |
 |---|---|---|
 | 01 | 后台结果逐条处理，评价随处理产生；不处理不计入质量 | Q-126 |
+| 02 | 线上归因加“反馈不成立”“业务数据”两层在前；AI 初归因、用户确认 | Q-127、C48 |
 | 13 | 规则检查在录入计数时触发，内容检查在新版本产生时触发，之后自动交顾问确认 | Q-126 |
