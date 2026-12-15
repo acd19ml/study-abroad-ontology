@@ -5,7 +5,7 @@
 | 目录 | 类别 | 内容 |
 |---|---|---|
 | `db/schema.sql`、`db/queries.sql` | A | 建表（对象→表、属性→列、枚举存取值编号）与读写语句；`sqlc generate` 产出 `internal/store` |
-| `api/openapi.yaml` | A | 每个活动一个命令、每个对象一个查询；`oapi-codegen -config api/oapi.cfg.yaml api/openapi.yaml` 产出 `api/api.gen.go` |
+| `api/openapi.yaml` | A | 每个活动一个命令、每个对象一个查询；在 `api/` 下运行 `oapi-codegen -config oapi.cfg.yaml openapi.yaml`，产出 `api/api.gen.go` |
 | `internal/rules` | A | 事实与约束的 Go 实现；`model/cases.yaml` 正反例在 Go 侧跑通（规则两边一致） |
 | `internal/domain` | A | 活动入口：权限 → 前置条件 → 扩展点 → 写入 → 状态转换 → 事件 → 运行记录；执行后判定不变量；策略触发后续活动；幂等键 |
 | `internal/httpapi` | A | 生成接口 → 领域层与查询 |

@@ -33,8 +33,8 @@ export function ApplicationPage({ id }: { id: string }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div>
-        <Typography.Title level={3} style={{ marginBottom: 0 }}>{a.ident_school} · {a.ident_program_name}</Typography.Title>
-        <Typography.Text type="secondary"><a href={`#/students/${a.student_id}`}>{a.student_name}</a> · {a.ident_season} · <Val k="application.status" v={a.status} /></Typography.Text>
+        <Typography.Title level={3} style={{ marginBottom: 0 }}>{a.school} · {a.program_name}</Typography.Title>
+        <Typography.Text type="secondary"><a href={`#/students/${a.student_id}`}>{a.student_name}</a> · {a.season} · <Val k="application.status" v={a.status} /></Typography.Text>
       </div>
       {v && <Violation v={v} onClose={() => setV(undefined)} />}
       <Card title={<Label k="obj.apply.ps_document" />}>

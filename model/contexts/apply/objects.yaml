@@ -12,6 +12,14 @@ objects:
   description: 某所院校的具体硕士招生项目（GLOSSARY“申请项目”）。
   identity: [学校, 项目名称]
   attributes:
+    - key: school
+      name: 学校
+      type: 文本
+      meaning: 院校名称，按官网写法
+    - key: program_name
+      name: 项目名称
+      type: 文本
+      meaning: 项目的官方名称，按官网写法
     - key: streams
       name: 分支选项
       type: 列表
@@ -24,8 +32,18 @@ objects:
   name: 项目要求
   status: active
   description: 某项目某申请季（有分支的按分支）的官方要求，结构化记录在项目知识库中。申请季是标识的一部分，不是作用域（Q-096 G3）。
-  identity: [项目, 申请季, 分支]
+  identity: [申请项目, 申请季, 分支]
   attributes:
+    - key: season
+      name: 申请季
+      type: 文本
+      meaning: 要求适用的入学年份和学期，如 2027 秋季
+    - key: stream
+      name: 分支
+      type: 文本
+      meaning: 项目有分支的，各分支的要求分别记录
+      when_empty: 项目没有分支
+      refs: [BR-33, Q-094]
     - key: deadline
       name: 申请截止日期
       type: 日期
@@ -120,6 +138,11 @@ objects:
   description: 同一学校不同官方页面对同一项要求说法不一时，以哪个页面为准；每所学校单独确定（Q-153）
   identity: [学校]
   attributes:
+    - key: school
+      name: 学校
+      type: 文本
+      meaning: 院校名称，与申请项目的学校写法一致
+      recorded_by: role.apply.consultant
     - key: priority
       name: 来源优先规则
       type: 文本
@@ -176,6 +199,14 @@ objects:
   description: 月度同步时同一项要求的官网值与手动修正值不同而记下的冲突，如官网 500 词、网申 600 词；手动补充官网上没有的要求项不是冲突。人工确认后仍保留。
   identity: [项目要求, 要求项, 发现时间]
   attributes:
+    - key: item
+      name: 要求项
+      type: 文本
+      meaning: 发生冲突的是项目要求的哪一项，如 PS 词数上限
+    - key: found_at
+      name: 发现时间
+      type: 时间
+      meaning: 月度同步发现冲突的时间
     - key: official_value
       name: 官网值
       type: 文本
@@ -217,6 +248,11 @@ objects:
   status: active
   identity: [版本]
   attributes:
+    - key: version
+      name: 版本
+      type: 文本
+      meaning: 如 v1.1；顾问修订标准时升版本，稿件记下依据的版本
+      recorded_by: role.apply.consultant
     - key: content
       name: 内容
       type: 文本
@@ -246,8 +282,13 @@ objects:
   name: 学生
   status: active
   description: 申请人，服务对象；不操作系统（GLOSSARY“申请人”）。
-  identity: [学生]
+  identity: [姓名]
   attributes:
+    - key: name
+      name: 姓名
+      type: 文本
+      meaning: （待确认）以姓名识别学生；同名学生怎样区分未定
+      recorded_by: role.apply.consultant
     - key: study_status
       name: 学业状态
       type: 枚举
@@ -268,6 +309,10 @@ objects:
   status: active
   identity: [学生, 编号]
   attributes:
+    - key: fact_no
+      name: 编号
+      type: 文本
+      meaning: 同一学生内唯一，稿件和检查意见据此引用这条事实
     - key: category
       name: 类别
       type: 枚举
@@ -315,6 +360,11 @@ objects:
       meaning: 按客户材料收集清单。现行十项：在读证明、成绩单、获奖证书、身份证、雅思成绩单、四六级成绩单、GPA 转换说明、学信网学籍在线验证报告、CV、PS；已毕业另需毕业证
       recorded_by: role.apply.consultant
       refs: [US-0601-AC1, US-0601-AC2]
+    - key: version
+      name: 版本
+      type: 文本
+      meaning: 同一材料客户重新提供的，按提供先后区分
+      recorded_by: role.apply.consultant
     - key: usage
       name: 用途
       type: 枚举
@@ -329,7 +379,7 @@ objects:
   name: 项目建议
   status: active
   description: 项目建议表中给某学生的一个项目（15 个字段），供客户选择是否申请。
-  identity: [学生, 项目, 申请季]
+  identity: [学生, 项目要求.申请项目, 项目要求.申请季]
   attributes:
     - key: fit
       name: 匹配度
@@ -349,7 +399,7 @@ objects:
   name: 申请
   status: active
   description: 某学生对某项目某申请季的一次申请，首个场景的核心对象。
-  identity: [学生, 项目, 申请季]
+  identity: [学生, 项目要求.申请项目, 项目要求.申请季]
   attributes:
     - key: selected_stream
       name: 所选分支
@@ -457,6 +507,10 @@ objects:
   description: PS 稿件的一个版本。修改即形成新版本；新版本要重新检查、重新经学生确认，不沿用旧版本的确认。
   identity: [PS 稿件, 版本号]
   attributes:
+    - key: version_no
+      name: 版本号
+      type: 数值
+      meaning: 同一稿件内从 1 起按产生顺序递增
     - key: language
       name: 语言
       type: 枚举
@@ -559,6 +613,12 @@ objects:
       type: 文本
       meaning: 意见所依据的项目要求、背景事实或写作标准，附出处
       refs: [US-0707-AC1]
+    - key: category
+      name: 意见类别
+      type: 枚举
+      values: [{key: bottom_line, name: 底线问题}, {key: to_confirm, name: 待确认}, {key: quality, name: 质量改进}]
+      meaning: 检查单按类别分组显示。底线问题指编写标准中不可用高分抵消的底线（如漏掉写作要点、用了背景事实中没有的经历）；待确认指要顾问或学生核实的内容；质量改进指写到了但可以写得更好。底线问题没处理完也不拦录入学生最终确认，由顾问判断（Q-154）
+      refs: [US-0707-AC5, US-0706-AC7, Q-154]
     - key: origin
       name: 意见来源
       type: 枚举
@@ -612,6 +672,14 @@ objects:
   description: 需要评估影响的一次变化：背景补充或更正、成绩变化、项目要求变化。由事件产生。
   identity: [来源事件, 时间]
   attributes:
+    - key: source_event
+      name: 来源事件
+      type: 文本
+      meaning: 产生这次变化的事件，如背景事实已补充或更正
+    - key: occurred_at
+      name: 时间
+      type: 时间
+      meaning: 来源事件发生的时间
     - key: change_type
       name: 变化类型
       type: 枚举
@@ -794,4 +862,6 @@ relations:
 - { id: rel.apply.other_document_cites_facts, status: active, name: 其他文书引用的背景事实, from: obj.apply.other_document, to: obj.apply.background_fact, kind: reference, cardinality: "n:m", refs: [US-1701-AC1] }
 - { id: rel.apply.recommendation_uses_requirement, status: active, name: 项目建议依据的要求, from: obj.apply.program_recommendation, to: obj.apply.program_requirement, kind: reference, cardinality: "n:1", refs: [US-0501, US-1701-AC2] }
 - { id: rel.apply.change_affects_application, status: active, name: 变化影响的申请, from: obj.apply.change, to: obj.apply.application, kind: association, cardinality: "n:m", description: 个人变化影响本人的申请；项目要求变化影响适用该要求（项目、申请季）的所有申请, refs: [US-1701-AC3, US-1701-AC4] }
+- { id: rel.apply.reminder_for_application, status: active, name: 提醒对应的申请, from: obj.apply.reminder, to: obj.apply.application, kind: reference, cardinality: "n:1", description: 一次变化影响几个申请的，每个申请一条提醒, refs: [US-1702] }
+- { id: rel.apply.other_document_for_application, status: active, name: 适用申请, from: obj.apply.other_document, to: obj.apply.application, kind: reference, cardinality: "n:0..1", description: 只用于某个申请的文书（如面试问答稿）；通用的 CV 为空, refs: [US-1701-AC1] }
 - { id: rel.apply.reminder_for_change, status: active, name: 提醒对应的变化, from: obj.apply.reminder, to: obj.apply.change, kind: reference, cardinality: "n:1", refs: [US-1702] }

@@ -242,7 +242,7 @@ export interface components {
         };
         StudentSummary: {
             id: string;
-            ident_name: string;
+            name: string;
             study_status?: string | null;
         };
         Student: components["schemas"]["StudentSummary"] & {
@@ -252,7 +252,7 @@ export interface components {
         };
         BackgroundFact: {
             id: string;
-            ident_no: string;
+            fact_no: string;
             category?: string | null;
             content?: string | null;
             source?: string | null;
@@ -260,9 +260,9 @@ export interface components {
         ApplicationSummary: {
             id: string;
             status: string;
-            ident_school: string;
-            ident_program_name: string;
-            ident_season: string;
+            school: string;
+            program_name: string;
+            season: string;
             ps_document_id?: string | null;
         };
         Application: components["schemas"]["ApplicationSummary"] & {
@@ -297,7 +297,7 @@ export interface components {
         };
         PsVersion: {
             id: string;
-            ident_version_no: number;
+            version_no: number;
             status: string;
             language?: string | null;
             origin?: string | null;
@@ -320,6 +320,7 @@ export interface components {
             text?: string | null;
             quote?: string | null;
             basis?: string | null;
+            category?: string | null;
             origin?: string | null;
             handling?: string | null;
             reject_reason?: string | null;
@@ -597,6 +598,8 @@ export interface operations {
                     }[];
                     added?: {
                         text: string;
+                        /** @enum {string} */
+                        category: "bottom_line" | "to_confirm" | "quality";
                         wording?: string | null;
                     }[];
                 };

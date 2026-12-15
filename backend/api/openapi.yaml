@@ -120,9 +120,10 @@ paths:
                   type: array
                   items:
                     type: object
-                    required: [text]
+                    required: [text, category]
                     properties:
                       text: {type: string}
+                      category: {type: string, enum: [bottom_line, to_confirm, quality]}
                       wording: {type: string, nullable: true}
       responses: {"200": {$ref: "#/components/responses/Receipt"}, "409": {$ref: "#/components/responses/Violation"}, "404": {$ref: "#/components/responses/NotFound"}}
   /activities/record_student_review:
@@ -177,8 +178,8 @@ components:
       properties: {seq: {type: integer}, word_count: {type: integer, nullable: true}}
     StudentSummary:
       type: object
-      required: [id, ident_name]
-      properties: {id: {type: string}, ident_name: {type: string}, study_status: {type: string, nullable: true}}
+      required: [id, name]
+      properties: {id: {type: string}, name: {type: string}, study_status: {type: string, nullable: true}}
     Student:
       allOf:
         - $ref: "#/components/schemas/StudentSummary"
@@ -190,22 +191,22 @@ components:
             applications: {type: array, items: {$ref: "#/components/schemas/ApplicationSummary"}}
     BackgroundFact:
       type: object
-      required: [id, ident_no]
+      required: [id, fact_no]
       properties:
         id: {type: string}
-        ident_no: {type: string}
+        fact_no: {type: string}
         category: {type: string, nullable: true}
         content: {type: string, nullable: true}
         source: {type: string, nullable: true}
     ApplicationSummary:
       type: object
-      required: [id, status, ident_school, ident_program_name, ident_season]
+      required: [id, status, school, program_name, season]
       properties:
         id: {type: string}
         status: {type: string}
-        ident_school: {type: string}
-        ident_program_name: {type: string}
-        ident_season: {type: string}
+        school: {type: string}
+        program_name: {type: string}
+        season: {type: string}
         ps_document_id: {type: string, nullable: true}
     Application:
       allOf:
@@ -243,10 +244,10 @@ components:
         versions: {type: array, items: {$ref: "#/components/schemas/PsVersion"}}
     PsVersion:
       type: object
-      required: [id, ident_version_no, status, answers, check_comments, facts, created_at]
+      required: [id, version_no, status, answers, check_comments, facts, created_at]
       properties:
         id: {type: string}
-        ident_version_no: {type: integer}
+        version_no: {type: integer}
         status: {type: string}
         language: {type: string, nullable: true}
         origin: {type: string, nullable: true}
@@ -271,6 +272,7 @@ components:
         text: {type: string, nullable: true}
         quote: {type: string, nullable: true}
         basis: {type: string, nullable: true}
+        category: {type: string, nullable: true}
         origin: {type: string, nullable: true}
         handling: {type: string, nullable: true}
         reject_reason: {type: string, nullable: true}

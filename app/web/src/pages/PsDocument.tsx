@@ -10,6 +10,9 @@ import { client, Label, Val, Violation, useLabel, type ViolationT } from "../com
 import type { components } from "../gen/api";
 import { limits } from "./Application";
 
+// 检查单按意见类别分组（Q-154、Q-158）；类别取值编号来自模型 obj.apply.check_comment/category
+const categories = ["bottom_line", "to_confirm", "quality", ""] as const;
+
 type Doc = components["schemas"]["PsDocument"];
 type Version = components["schemas"]["PsVersion"];
 type App = components["schemas"]["Application"];
@@ -35,7 +38,7 @@ export function PsDocumentPage({ id }: { id: string }) {
   const [sel, setSel] = useState<string>();
   const [viol, setViol] = useState<ViolationT>();
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
-  const [added, setAdded] = useState<{ text: string; wording?: string }[]>([]);
+  const [added, setAdded] = useState<{ text: string; category: "bottom_line" | "to_confirm" | "quality"; wording?: string }[]>([]);
   const [revisionMsg, setRevisionMsg] = useState<string>();
   const [modal, setModal] = useState<"counts" | "upload" | "review" | null>(null);
 
@@ -96,8 +99,8 @@ export function PsDocumentPage({ id }: { id: string }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div style={{ display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
         <div>
-          <Typography.Title level={4} style={{ margin: 0 }}><Label k="obj.apply.ps_document" /> · {app.ident_school} {app.ident_program_name}</Typography.Title>
-          <Typography.Text type="secondary"><a href={`#/students/${app.student_id}`}>{app.student_name}</a> · {app.ident_season} · 上限 {limits(req)}（<a href={`#/applications/${app.id}`}>项目要求</a>）</Typography.Text>
+          <Typography.Title level={4} style={{ margin: 0 }}><Label k="obj.apply.ps_document" /> · {app.school} {app.program_name}</Typography.Title>
+          <Typography.Text type="secondary"><a href={`#/students/${app.student_id}`}>{app.student_name}</a> · {app.season} · 上限 {limits(req)}（<a href={`#/applications/${app.id}`}>项目要求</a>）</Typography.Text>
         </div>
         <Space>
           <span>下一步：<b>{nextStep(v, req.ps_answer_mode)}</b></span>
@@ -114,7 +117,7 @@ export function PsDocumentPage({ id }: { id: string }) {
               color: x.id === sel ? "blue" : "gray",
               children: (
                 <a onClick={() => setSel(x.id)} style={{ color: "inherit", fontWeight: x.id === sel ? 600 : 400 }}>
-                  第 {x.ident_version_no} 稿{x.facts.is_current_version === "是" ? " · 当前" : ""}<br />
+                  第 {x.version_no} 稿{x.facts.is_current_version === "是" ? " · 当前" : ""}<br />
                   <Typography.Text type="secondary" style={{ fontSize: 12 }}><Val k="ps_version.origin" v={x.origin} /> · <Val k="ps_version.status" v={x.status} /></Typography.Text>
                 </a>
               ),
@@ -123,7 +126,7 @@ export function PsDocumentPage({ id }: { id: string }) {
         </Col>
 
         <Col xs={24} md={11}>
-          <Card size="small" title={<Space>第 {v.ident_version_no} 稿 <Val k="ps_version.language" v={v.language} /></Space>}
+          <Card size="small" title={<Space>第 {v.version_no} 稿 <Val k="ps_version.language" v={v.language} /></Space>}
             extra={<Typography.Text type="secondary">
               {req.ps_answer_mode === "per_point"
                 ? v.answers.map((a) => `回答 ${a.seq}：${a.word_count ?? "?"} 词`).join(" · ") || "回答计数未录"
@@ -134,14 +137,20 @@ export function PsDocumentPage({ id }: { id: string }) {
         </Col>
 
         <Col xs={24} md={8} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          <Card size="small" title={`第 ${v.ident_version_no} 稿 · 检查单`} extra={<Typography.Text type="secondary">内容检查完成后自动交你</Typography.Text>}>
+          <Card size="small" title={`第 ${v.version_no} 稿 · 检查单`} extra={<Typography.Text type="secondary">内容检查完成后自动交你</Typography.Text>}>
             <div style={{ marginBottom: 12 }}>
               <b>长度检查</b>（系统）：<Val k="ps_version.status" v={v.status} tag color={statusColor[v.status]} />
               <Label k="ps_over_limit" />：<Val k="ps_over_limit" v={v.facts.ps_over_limit} />
               <div style={{ fontSize: 12, color: "#888" }}>不能驳回；认为不对时改正计数</div>
             </div>
             <b>内容检查</b>
-            {v.check_comments.map((c) => {
+            {categories.map((cat) => {
+              const group = v.check_comments.filter((c) => (c.category ?? "") === cat);
+              if (group.length === 0) return null;
+              return (
+                <div key={cat || "none"} style={{ marginTop: 8 }}>
+                  <div style={{ fontSize: 12, fontWeight: 600 }}>{cat ? <Val k="check_comment.category" v={cat} /> : "未分类"}（{group.length}）</div>
+            {group.map((c) => {
               const d = drafts[c.seq] ?? {};
               return (
                 <div key={c.seq} style={{ borderTop: "1px solid #eee", padding: "8px 0" }}>
@@ -168,14 +177,22 @@ export function PsDocumentPage({ id }: { id: string }) {
                 </div>
               );
             })}
+                </div>
+              );
+            })}
             {isCurrent && (
               <>
                 {added.map((a, i) => (
-                  <Input.TextArea key={i} autoSize placeholder="补一条（AI 漏了的）" value={a.text} style={{ marginTop: 8 }}
-                    onChange={(e) => setAdded(added.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
+                  <Space.Compact key={i} style={{ width: "100%", marginTop: 8 }}>
+                    <Select size="small" value={a.category} style={{ width: 96 }}
+                      onChange={(k) => setAdded(added.map((x, j) => (j === i ? { ...x, category: k } : x)))}
+                      options={categories.filter(Boolean).map((k) => ({ value: k, label: name(`check_comment.category.${k}`) }))} />
+                    <Input.TextArea autoSize placeholder="补一条（AI 漏了的）" value={a.text}
+                      onChange={(e) => setAdded(added.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)))} />
+                  </Space.Compact>
                 ))}
                 <Space style={{ marginTop: 12 }} wrap>
-                  <Button size="small" onClick={() => setAdded([...added, { text: "" }])}>＋ 补一条</Button>
+                  <Button size="small" onClick={() => setAdded([...added, { text: "", category: "quality" }])}>＋ 补一条</Button>
                   <Button type="primary" size="small" onClick={confirmComments}
                     disabled={pending > 0 && Object.values(drafts).filter((d) => d.handling).length < pending}>确认，生成修改意见</Button>
                 </Space>

@@ -412,6 +412,41 @@ def check_member_keys(els):
             vals(e["id"], "", e.get("values") or [], e.get("_keys") or {})
 
 
+def check_identity(els):
+    """标识可解析（待办 04 发现的模型缺口）：标识的每个组成部分是本对象的记录属性（有成员编号），
+    或经对象关系到达的对象（写对象名称或关系名称），或“经关系到达的对象.其成员或标识部分”。
+    这样标识能落到存储（属性列或关系外键），不必另起列名。"""
+    objs = {e["name"]: e for e in els.values() if e["_type"] == "object"}
+    rels = [e for e in els.values() if e["_type"] == "relation"]
+
+    def neighbours(o):
+        out = {}
+        for r in rels:
+            a, b = els.get(r["from"], {}), els.get(r["to"], {})
+            if a.get("id") == o["id"] and b.get("_type") == "object":
+                out[b["name"]] = b
+                out[r["name"]] = b
+            if b.get("id") == o["id"] and a.get("_type") == "object":
+                out[a["name"]] = a
+        return out
+
+    for name, o in objs.items():
+        attrs = {a["name"] for a in o.get("attributes") or []}
+        nb = neighbours(o)
+        for p in identity_parts(o):
+            head, dot, tail = p.partition(".")
+            if not dot:
+                if p in attrs or (p in nb and nb[p]["id"] != o["id"]):
+                    continue
+                err("标识可解析", f"{o['id']} 的标识部分“{p}”不是本对象的记录属性，也不是经关系到达的对象")
+            else:
+                t = nb.get(head)
+                if not t:
+                    err("标识可解析", f"{o['id']} 的标识部分“{p}”：“{head}”不是经关系到达的对象")
+                elif tail not in member_names(t) | set(identity_parts(t)):
+                    err("标识可解析", f"{o['id']} 的标识部分“{p}”：“{tail}”不是{head}的成员或标识部分")
+
+
 def check_capability_scope(els):
     """业务能力的说明就是它的范围（browse 作为“范围”展示），要写明范围，不以“见某术语”的引用代替（C38）。"""
     for e in els.values():
@@ -695,6 +730,7 @@ def main():
     check_prd_coverage(els, prd)
     check_capability_scope(els)
     check_member_keys(els)
+    check_identity(els)
     check_undefined_in_boundary(els)
 
     counts = {}

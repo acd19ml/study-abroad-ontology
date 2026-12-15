@@ -3,26 +3,26 @@
 -- Keep this file ASCII: the sqlc SQLite parser slices statements by byte offset and breaks on multibyte comments.
 
 -- name: ListStudents :many
-SELECT id, ident_name, study_status FROM student ORDER BY ident_name;
+SELECT id, name, study_status FROM student ORDER BY name;
 
 -- name: GetStudent :one
 SELECT * FROM student WHERE id = ?;
 
 -- name: ListFactsByStudent :many
-SELECT * FROM background_fact WHERE student_id = ? ORDER BY ident_no;
+SELECT * FROM background_fact WHERE student_id = ? ORDER BY fact_no;
 
 -- name: ListApplicationsByStudent :many
-SELECT a.id, a.status, p.ident_school, p.ident_program_name, r.ident_season, d.id AS ps_document_id
+SELECT a.id, a.status, p.school, p.program_name, r.season, d.id AS ps_document_id
 FROM application a
 JOIN program_requirement r ON r.id = a.program_requirement_id
 JOIN program p ON p.id = r.program_id
 LEFT JOIN ps_document d ON d.application_id = a.id
 WHERE a.student_id = ?
-ORDER BY p.ident_school;
+ORDER BY p.school;
 
 -- name: GetApplication :one
-SELECT a.id, a.status, a.student_id, s.ident_name AS student_name, a.program_requirement_id,
-       p.ident_school, p.ident_program_name, r.ident_season, d.id AS ps_document_id
+SELECT a.id, a.status, a.student_id, s.name AS student_name, a.program_requirement_id,
+       p.school, p.program_name, r.season, d.id AS ps_document_id
 FROM application a
 JOIN student s ON s.id = a.student_id
 JOIN program_requirement r ON r.id = a.program_requirement_id
@@ -40,7 +40,7 @@ SELECT * FROM ps_document WHERE id = ?;
 SELECT * FROM ps_document WHERE application_id = ?;
 
 -- name: ListVersionsByDocument :many
-SELECT * FROM ps_version WHERE ps_document_id = ? ORDER BY ident_version_no;
+SELECT * FROM ps_version WHERE ps_document_id = ? ORDER BY version_no;
 
 -- name: GetVersion :one
 SELECT * FROM ps_version WHERE id = ?;
@@ -56,7 +56,7 @@ SELECT c.* FROM check_comment c JOIN ps_version v ON v.id = c.ps_version_id
 WHERE v.ps_document_id = ? AND c.reject_reason = 'student_insists';
 
 -- name: GetStandardCurrent :one
-SELECT * FROM ps_writing_standard ORDER BY ident_version DESC LIMIT 1;
+SELECT * FROM ps_writing_standard ORDER BY version DESC LIMIT 1;
 
 -- name: GetRunByIdempotencyKey :one
 SELECT * FROM run_record WHERE idempotency_key = ?;
@@ -66,7 +66,7 @@ INSERT INTO ps_document (id, application_id, created_at, updated_at, updated_by,
 VALUES (?, ?, ?, ?, ?, ?);
 
 -- name: InsertVersion :exec
-INSERT INTO ps_version (id, ps_document_id, ident_version_no, status, language, origin, body, source_file,
+INSERT INTO ps_version (id, ps_document_id, version_no, status, language, origin, body, source_file,
   word_count, char_count, delivery_notes, ps_writing_standard_id, created_at, updated_at, updated_by, model_version)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
@@ -92,8 +92,8 @@ UPDATE ps_answer SET word_count = ?, updated_at = ?, updated_by = ?, row_version
 WHERE ps_version_id = ? AND seq = ?;
 
 -- name: InsertComment :exec
-INSERT INTO check_comment (id, ps_version_id, seq, text, quote, basis, origin, wording, created_at, updated_at, updated_by, model_version)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+INSERT INTO check_comment (id, ps_version_id, seq, text, quote, basis, category, origin, wording, created_at, updated_at, updated_by, model_version)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: UpdateCommentHandling :exec
 UPDATE check_comment SET handling = ?, reject_reason = ?, wording = ?, updated_at = ?, updated_by = ?, row_version = row_version + 1

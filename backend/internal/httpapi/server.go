@@ -157,7 +157,7 @@ func (s *Server) HandleCheckComments(ctx context.Context, req api.HandleCheckCom
 	var as []domain.Added
 	if b.Added != nil {
 		for _, a := range *b.Added {
-			as = append(as, domain.Added{Text: a.Text, Wording: key(a.Wording)})
+			as = append(as, domain.Added{Text: a.Text, Category: string(a.Category), Wording: key(a.Wording)})
 		}
 	}
 	o, err := classify(s.Svc.HandleCheckComments(ctx, s.Actor, key(req.Params.IdempotencyKey), b.PsVersionId, hs, as))
@@ -214,7 +214,7 @@ func (s *Server) ListStudents(ctx context.Context, _ api.ListStudentsRequestObje
 	}
 	out := []map[string]any{}
 	for _, r := range rows {
-		out = append(out, map[string]any{"id": r.ID, "ident_name": r.IdentName, "study_status": nstr(r.StudyStatus)})
+		out = append(out, map[string]any{"id": r.ID, "name": r.Name, "study_status": nstr(r.StudyStatus)})
 	}
 	return conv[api.ListStudents200JSONResponse](out), nil
 }
@@ -237,14 +237,14 @@ func (s *Server) GetStudent(ctx context.Context, req api.GetStudentRequestObject
 	}
 	facts := []map[string]any{}
 	for _, f := range fs {
-		facts = append(facts, map[string]any{"id": f.ID, "ident_no": f.IdentNo, "category": nstr(f.Category), "content": nstr(f.Content), "source": nstr(f.Source)})
+		facts = append(facts, map[string]any{"id": f.ID, "fact_no": f.FactNo, "category": nstr(f.Category), "content": nstr(f.Content), "source": nstr(f.Source)})
 	}
 	as := []map[string]any{}
 	for _, a := range apps {
-		as = append(as, map[string]any{"id": a.ID, "status": a.Status, "ident_school": a.IdentSchool, "ident_program_name": a.IdentProgramName,
-			"ident_season": a.IdentSeason, "ps_document_id": nstr(a.PsDocumentID)})
+		as = append(as, map[string]any{"id": a.ID, "status": a.Status, "school": a.School, "program_name": a.ProgramName,
+			"season": a.Season, "ps_document_id": nstr(a.PsDocumentID)})
 	}
-	return conv[api.GetStudent200JSONResponse](map[string]any{"id": st.ID, "ident_name": st.IdentName, "study_status": nstr(st.StudyStatus),
+	return conv[api.GetStudent200JSONResponse](map[string]any{"id": st.ID, "name": st.Name, "study_status": nstr(st.StudyStatus),
 		"responsible_consultant": nstr(st.ResponsibleConsultant), "background_facts": facts, "applications": as}), nil
 }
 
@@ -264,7 +264,7 @@ func (s *Server) GetApplication(ctx context.Context, req api.GetApplicationReque
 	_ = json.Unmarshal([]byte(r.PsPoints.String), &points)
 	return conv[api.GetApplication200JSONResponse](map[string]any{
 		"id": a.ID, "status": a.Status, "student_id": a.StudentID, "student_name": a.StudentName,
-		"ident_school": a.IdentSchool, "ident_program_name": a.IdentProgramName, "ident_season": a.IdentSeason,
+		"school": a.School, "program_name": a.ProgramName, "season": a.Season,
 		"ps_document_id": nstr(a.PsDocumentID),
 		"facts":          map[string]any{"not_submitted": rules.NotSubmitted(a.Status)},
 		"program_requirement": map[string]any{
@@ -314,17 +314,17 @@ func (s *Server) GetPsDocument(ctx context.Context, req api.GetPsDocumentRequest
 		}
 		cl := []map[string]any{}
 		for _, c := range cms {
-			cl = append(cl, map[string]any{"seq": c.Seq, "text": nstr(c.Text), "quote": nstr(c.Quote), "basis": nstr(c.Basis),
+			cl = append(cl, map[string]any{"seq": c.Seq, "text": nstr(c.Text), "quote": nstr(c.Quote), "basis": nstr(c.Basis), "category": nstr(c.Category),
 				"origin": nstr(c.Origin), "handling": nstr(c.Handling), "reject_reason": nstr(c.RejectReason), "wording": nstr(c.Wording)})
 		}
 		versions = append(versions, map[string]any{
-			"id": v.ID, "ident_version_no": v.IdentVersionNo, "status": v.Status, "language": nstr(v.Language), "origin": nstr(v.Origin),
+			"id": v.ID, "version_no": v.VersionNo, "status": v.Status, "language": nstr(v.Language), "origin": nstr(v.Origin),
 			"body": nstr(v.Body), "source_file": nstr(v.SourceFile), "word_count": nint(v.WordCount), "char_count": nint(v.CharCount),
 			"student_reviewed_on": nstr(v.StudentReviewedOn), "delivery_notes": nstr(v.DeliveryNotes), "created_at": v.CreatedAt,
 			"answers": al, "check_comments": cl,
 			"facts": map[string]any{
 				"ps_over_limit":      rules.PSOverLimit(domain.RuleVersion(v, ans), domain.RuleRequirement(r)),
-				"is_current_version": rules.IsCurrentVersion(int(v.IdentVersionNo), nos),
+				"is_current_version": rules.IsCurrentVersion(int(v.VersionNo), nos),
 			},
 		})
 	}

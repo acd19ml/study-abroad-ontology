@@ -113,7 +113,7 @@ func main() {
 	for _, p := range inst["项目"].([]any) {
 		m := p.(map[string]any)
 		pid := meta.NewID()
-		exec(`INSERT INTO program (id, ident_school, ident_program_name, created_at, updated_at, updated_by, model_version) VALUES (?,?,?,?,?,?,?)`,
+		exec(`INSERT INTO program (id, school, program_name, created_at, updated_at, updated_by, model_version) VALUES (?,?,?,?,?,?,?)`,
 			append([]any{pid, str(m["学校"]), str(m["项目"])}, common...)...)
 		w, _ := m["PS写作要求"].(map[string]any)
 		l, _ := m["PS长度"].(map[string]any)
@@ -125,7 +125,7 @@ func main() {
 		rid := meta.NewID()
 		reqID[str(m["编号"])] = rid
 		pointLimit := num(l["每个回答词数上限"])
-		exec(`INSERT INTO program_requirement (id, program_id, ident_season, ps_points, ps_answer_mode, ps_point_word_limit, ps_submission, ps_extra,
+		exec(`INSERT INTO program_requirement (id, program_id, season, ps_points, ps_answer_mode, ps_point_word_limit, ps_submission, ps_extra,
 			curriculum, ps_word_limit, ps_char_limit, ps_limit_certainty, source_page, verified_at, created_at, updated_at, updated_by, model_version)
 			VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 			append([]any{rid, pid, str(m["申请季"]), string(points), prefixMatch(answerMode, str(w["作答方式"])), pointLimit,
@@ -140,7 +140,7 @@ func main() {
 		if strings.Contains(str(m["本科"]), "毕业") {
 			study = "graduated"
 		}
-		exec(`INSERT INTO student (id, ident_name, study_status, responsible_consultant, created_at, updated_at, updated_by, model_version) VALUES (?,?,?,?,?,?,?,?)`,
+		exec(`INSERT INTO student (id, name, study_status, responsible_consultant, created_at, updated_at, updated_by, model_version) VALUES (?,?,?,?,?,?,?,?)`,
 			append([]any{sid, str(m["姓名"]), study, "consultant"}, common...)...)
 		for _, f := range m["背景事实"].([]any) {
 			fm := f.(map[string]any)
@@ -148,7 +148,7 @@ func main() {
 			if strings.HasPrefix(str(fm["来源"]), "学生上传") {
 				src = "student_file"
 			}
-			exec(`INSERT INTO background_fact (id, student_id, ident_no, category, content, source, created_at, updated_at, updated_by, model_version) VALUES (?,?,?,?,?,?,?,?,?,?)`,
+			exec(`INSERT INTO background_fact (id, student_id, fact_no, category, content, source, created_at, updated_at, updated_by, model_version) VALUES (?,?,?,?,?,?,?,?,?,?)`,
 				append([]any{meta.NewID(), sid, str(fm["编号"]), category[str(fm["类别"])], str(fm["内容"]), src}, common...)...)
 		}
 		for _, a := range m["申请"].([]any) {
@@ -168,7 +168,7 @@ func main() {
 		rel, _ := filepath.Rel(dir, f)
 		parts = append(parts, "<!-- "+rel+" -->\n"+string(c))
 	}
-	exec(`INSERT INTO ps_writing_standard (id, ident_version, content, created_at, updated_at, updated_by, model_version) VALUES (?,?,?,?,?,?,?)`,
+	exec(`INSERT INTO ps_writing_standard (id, version, content, created_at, updated_at, updated_by, model_version) VALUES (?,?,?,?,?,?,?)`,
 		append([]any{meta.NewID(), "1.1", strings.Join(parts, "\n\n")}, common...)...)
 
 	var n int

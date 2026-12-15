@@ -46,7 +46,7 @@ type DraftOutput struct {
 }
 
 // Comment 是一条检查意见。
-type Comment struct{ Text, Quote, Basis string }
+type Comment struct{ Text, Quote, Basis, Category string }
 
 // CheckInput 对应 act.apply.check_ps_content 的输入。
 type CheckInput struct {
@@ -110,9 +110,9 @@ func (f Fake) Revise(ctx context.Context, in DraftInput) (DraftOutput, error) {
 }
 
 func (Fake) Check(_ context.Context, in CheckInput) ([]Comment, error) {
-	cs := []Comment{{Text: "【假实现】示例意见：第一段可以更具体。", Quote: firstLine(in.Body), Basis: "PS 编写标准"}}
+	cs := []Comment{{Text: "【假实现】示例意见：第一段可以更具体。", Quote: firstLine(in.Body), Basis: "PS 编写标准", Category: "quality"}}
 	if len(in.Requirement.Points) > 0 {
-		cs = append(cs, Comment{Text: "【假实现】示例意见：请核对是否逐条回应了写作要点。", Basis: "项目要求.PS 写作要点"})
+		cs = append(cs, Comment{Text: "【假实现】示例意见：请核对是否逐条回应了写作要点。", Basis: "项目要求.PS 写作要点", Category: "bottom_line"})
 	}
 	return cs, nil
 }

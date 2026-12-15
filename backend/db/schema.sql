@@ -1,26 +1,26 @@
 -- 由模型推出（A 类，ADR 0003 第 2、3 节：切片 2 第一次由编码 agent 按约定手写，翻译层沉淀后改为生成）。
 -- 模型：model/contexts/apply/objects.yaml。范围：切片 2 第一步的 PS 链（Q-157）。
 -- 表名取对象 ID 的名称部分；列名取成员编号；枚举和状态存取值编号。
--- 标识的组成部分在模型中没有成员编号，暂用 ident_* 列（模型缺口，见待办 04 记录）。
+-- 标识的组成部分是记录属性或关系（Q-158），标识即唯一约束。
 -- 写法兼容 SQLite 与 PostgreSQL。
 
 -- 每张对象表的公共列：id, created_at, updated_at, updated_by, row_version, model_version
 
 CREATE TABLE program (
   id TEXT PRIMARY KEY,
-  ident_school TEXT NOT NULL,          -- 标识：学校
-  ident_program_name TEXT NOT NULL,    -- 标识：项目名称
+  school TEXT NOT NULL,          -- 标识：学校
+  program_name TEXT NOT NULL,    -- 标识：项目名称
   streams TEXT,                        -- 分支选项（JSON 列表）
   created_at TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT NOT NULL,
   row_version INTEGER NOT NULL DEFAULT 1, model_version TEXT NOT NULL,
-  UNIQUE (ident_school, ident_program_name)
+  UNIQUE (school, program_name)
 );
 
 CREATE TABLE program_requirement (
   id TEXT PRIMARY KEY,
   program_id TEXT NOT NULL REFERENCES program(id) ON DELETE CASCADE,  -- 组合：program_has_requirements
-  ident_season TEXT NOT NULL,          -- 标识：申请季
-  ident_stream TEXT NOT NULL DEFAULT '', -- 标识：分支（没有分支为空）
+  season TEXT NOT NULL,          -- 标识：申请季
+  stream TEXT NOT NULL DEFAULT '', -- 标识：分支（没有分支为空）
   deadline TEXT,
   min_requirements TEXT,
   language_requirement TEXT,
@@ -38,12 +38,12 @@ CREATE TABLE program_requirement (
   verified_at TEXT,
   created_at TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT NOT NULL,
   row_version INTEGER NOT NULL DEFAULT 1, model_version TEXT NOT NULL,
-  UNIQUE (program_id, ident_season, ident_stream)
+  UNIQUE (program_id, season, stream)
 );
 
 CREATE TABLE ps_writing_standard (
   id TEXT PRIMARY KEY,
-  ident_version TEXT NOT NULL UNIQUE,  -- 标识：版本
+  version TEXT NOT NULL UNIQUE,  -- 标识：版本
   content TEXT,
   created_at TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT NOT NULL,
   row_version INTEGER NOT NULL DEFAULT 1, model_version TEXT NOT NULL
@@ -51,7 +51,7 @@ CREATE TABLE ps_writing_standard (
 
 CREATE TABLE student (
   id TEXT PRIMARY KEY,
-  ident_name TEXT NOT NULL,            -- 标识：学生
+  name TEXT NOT NULL,            -- 标识：学生
   study_status TEXT CHECK (study_status IN ('undergraduate','graduated')),
   responsible_consultant TEXT,
   created_at TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT NOT NULL,
@@ -61,7 +61,7 @@ CREATE TABLE student (
 CREATE TABLE background_fact (
   id TEXT PRIMARY KEY,
   student_id TEXT NOT NULL REFERENCES student(id) ON DELETE CASCADE,  -- 组合：student_has_facts
-  ident_no TEXT NOT NULL,              -- 标识：编号
+  fact_no TEXT NOT NULL,              -- 标识：编号
   category TEXT CHECK (category IN ('experience','grade','language_score','other')),
   content TEXT,
   score_item TEXT,
@@ -70,7 +70,7 @@ CREATE TABLE background_fact (
   corrections TEXT,                    -- 更正记录（JSON 列表）
   created_at TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT NOT NULL,
   row_version INTEGER NOT NULL DEFAULT 1, model_version TEXT NOT NULL,
-  UNIQUE (student_id, ident_no)
+  UNIQUE (student_id, fact_no)
 );
 
 CREATE TABLE application (
@@ -100,7 +100,7 @@ CREATE TABLE ps_document (
 CREATE TABLE ps_version (
   id TEXT PRIMARY KEY,
   ps_document_id TEXT NOT NULL REFERENCES ps_document(id) ON DELETE CASCADE,  -- 组合：document_has_versions
-  ident_version_no INTEGER NOT NULL,   -- 标识：版本号
+  version_no INTEGER NOT NULL,   -- 标识：版本号
   status TEXT NOT NULL CHECK (status IN ('pending_check','check_passed','check_failed','student_final_confirmed')),
   language TEXT CHECK (language IN ('zh','en')),
   origin TEXT CHECK (origin IN ('ai_draft','feedback_revision','student_edit')),
@@ -114,7 +114,7 @@ CREATE TABLE ps_version (
   reviewed_ps_id TEXT REFERENCES ps_version(id),                    -- 引用：version_refers_reviewed_ps
   created_at TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT NOT NULL,
   row_version INTEGER NOT NULL DEFAULT 1, model_version TEXT NOT NULL,
-  UNIQUE (ps_document_id, ident_version_no)
+  UNIQUE (ps_document_id, version_no)
 );
 
 -- 引用关系 version_cites_facts 是一对多，用关联表承载
@@ -141,6 +141,7 @@ CREATE TABLE check_comment (
   text TEXT,
   quote TEXT,
   basis TEXT,
+  category TEXT CHECK (category IN ('bottom_line','to_confirm','quality')),
   origin TEXT CHECK (origin IN ('ai','consultant')),
   handling TEXT CHECK (handling IN ('agreed','rejected')),
   reject_reason TEXT CHECK (reject_reason IN ('fact_unrecorded','wrong_judgment','student_insists','other')),

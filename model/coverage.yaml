@@ -278,6 +278,9 @@ US-0706-AC6:
 US-0707-AC4:
   - {at: obj.apply.check_comment, p: AI 判断得对不对的评价记在平台的观测记录中}
   - {at: act.apply.revise_ps, p: 这一版顾问认同的检查意见}
+US-0707-AC5:
+  - {at: obj.apply.check_comment/意见类别, p: 检查单按类别分组显示}
+  - {at: obj.apply.check_comment/意见类别, p: 底线问题没处理完也不拦录入学生最终确认}
 US-0707-AC3:
   - {at: act.apply.submit_for_review, p: 过时版本的检查单不再交给顾问；检查不合格的照样交}
 US-0707-AC1:

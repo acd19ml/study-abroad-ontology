@@ -23,6 +23,13 @@ const (
 	Precondition ViolationKind = "precondition"
 )
 
+// Defines values for HandleCheckCommentsJSONBodyAddedCategory.
+const (
+	BottomLine HandleCheckCommentsJSONBodyAddedCategory = "bottom_line"
+	Quality    HandleCheckCommentsJSONBodyAddedCategory = "quality"
+	ToConfirm  HandleCheckCommentsJSONBodyAddedCategory = "to_confirm"
+)
+
 // Defines values for HandleCheckCommentsJSONBodyHandledHandling.
 const (
 	Agreed   HandleCheckCommentsJSONBodyHandledHandling = "agreed"
@@ -49,11 +56,11 @@ type Application struct {
 		NotSubmitted string `json:"not_submitted"`
 	} `json:"facts"`
 	Id                 string             `json:"id"`
-	IdentProgramName   string             `json:"ident_program_name"`
-	IdentSchool        string             `json:"ident_school"`
-	IdentSeason        string             `json:"ident_season"`
+	ProgramName        string             `json:"program_name"`
 	ProgramRequirement ProgramRequirement `json:"program_requirement"`
 	PsDocumentId       *string            `json:"ps_document_id"`
+	School             string             `json:"school"`
+	Season             string             `json:"season"`
 	Status             string             `json:"status"`
 	StudentId          string             `json:"student_id"`
 	StudentName        string             `json:"student_name"`
@@ -61,26 +68,27 @@ type Application struct {
 
 // ApplicationSummary defines model for ApplicationSummary.
 type ApplicationSummary struct {
-	Id               string  `json:"id"`
-	IdentProgramName string  `json:"ident_program_name"`
-	IdentSchool      string  `json:"ident_school"`
-	IdentSeason      string  `json:"ident_season"`
-	PsDocumentId     *string `json:"ps_document_id"`
-	Status           string  `json:"status"`
+	Id           string  `json:"id"`
+	ProgramName  string  `json:"program_name"`
+	PsDocumentId *string `json:"ps_document_id"`
+	School       string  `json:"school"`
+	Season       string  `json:"season"`
+	Status       string  `json:"status"`
 }
 
 // BackgroundFact defines model for BackgroundFact.
 type BackgroundFact struct {
 	Category *string `json:"category"`
 	Content  *string `json:"content"`
+	FactNo   string  `json:"fact_no"`
 	Id       string  `json:"id"`
-	IdentNo  string  `json:"ident_no"`
 	Source   *string `json:"source"`
 }
 
 // CheckComment defines model for CheckComment.
 type CheckComment struct {
 	Basis        *string `json:"basis"`
+	Category     *string `json:"category"`
 	Handling     *string `json:"handling"`
 	Origin       *string `json:"origin"`
 	Quote        *string `json:"quote"`
@@ -134,12 +142,12 @@ type PsVersion struct {
 		PsOverLimit      string `json:"ps_over_limit"`
 	} `json:"facts"`
 	Id                string  `json:"id"`
-	IdentVersionNo    int     `json:"ident_version_no"`
 	Language          *string `json:"language"`
 	Origin            *string `json:"origin"`
 	SourceFile        *string `json:"source_file"`
 	Status            string  `json:"status"`
 	StudentReviewedOn *string `json:"student_reviewed_on"`
+	VersionNo         int     `json:"version_no"`
 	WordCount         *int    `json:"word_count"`
 }
 
@@ -167,7 +175,7 @@ type Student struct {
 	Applications          []ApplicationSummary `json:"applications"`
 	BackgroundFacts       []BackgroundFact     `json:"background_facts"`
 	Id                    string               `json:"id"`
-	IdentName             string               `json:"ident_name"`
+	Name                  string               `json:"name"`
 	ResponsibleConsultant *string              `json:"responsible_consultant"`
 	StudyStatus           *string              `json:"study_status"`
 }
@@ -175,7 +183,7 @@ type Student struct {
 // StudentSummary defines model for StudentSummary.
 type StudentSummary struct {
 	Id          string  `json:"id"`
-	IdentName   string  `json:"ident_name"`
+	Name        string  `json:"name"`
 	StudyStatus *string `json:"study_status"`
 }
 
@@ -214,8 +222,9 @@ type DraftPsParams struct {
 // HandleCheckCommentsJSONBody defines parameters for HandleCheckComments.
 type HandleCheckCommentsJSONBody struct {
 	Added *[]struct {
-		Text    string  `json:"text"`
-		Wording *string `json:"wording"`
+		Category HandleCheckCommentsJSONBodyAddedCategory `json:"category"`
+		Text     string                                   `json:"text"`
+		Wording  *string                                  `json:"wording"`
 	} `json:"added,omitempty"`
 	Handled *[]struct {
 		Handling     HandleCheckCommentsJSONBodyHandledHandling      `json:"handling"`
@@ -230,6 +239,9 @@ type HandleCheckCommentsJSONBody struct {
 type HandleCheckCommentsParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
+
+// HandleCheckCommentsJSONBodyAddedCategory defines parameters for HandleCheckComments.
+type HandleCheckCommentsJSONBodyAddedCategory string
 
 // HandleCheckCommentsJSONBodyHandledHandling defines parameters for HandleCheckComments.
 type HandleCheckCommentsJSONBodyHandledHandling string

@@ -285,7 +285,7 @@ func (t *tx) loadVersion(id string) (*versionCtx, error) {
 		return nil, err
 	}
 	for _, x := range vs {
-		c.nos = append(c.nos, int(x.IdentVersionNo))
+		c.nos = append(c.nos, int(x.VersionNo))
 	}
 	if c.ans, err = t.q.ListAnswersByVersion(t.ctx, id); err != nil {
 		return nil, err
@@ -298,7 +298,7 @@ func (t *tx) loadVersion(id string) (*versionCtx, error) {
 
 // RuleVersion 把版本换成规则函数的输入。
 func RuleVersion(v store.PsVersion, ans []store.PsAnswer) rules.Version {
-	rv := rules.Version{Status: v.Status, Language: v.Language.String, VersionNo: int(v.IdentVersionNo),
+	rv := rules.Version{Status: v.Status, Language: v.Language.String, VersionNo: int(v.VersionNo),
 		WordCount: ip(v.WordCount), CharCount: ip(v.CharCount)}
 	for _, a := range ans {
 		rv.Answers = append(rv.Answers, rules.Answer{Seq: int(a.Seq), WordCount: ip(a.WordCount)})
@@ -316,7 +316,7 @@ func RuleRequirement(r store.ProgramRequirement) rules.Requirement {
 func IntNos(vs []store.PsVersion) []int {
 	var n []int
 	for _, v := range vs {
-		n = append(n, int(v.IdentVersionNo))
+		n = append(n, int(v.VersionNo))
 	}
 	return n
 }
@@ -324,7 +324,7 @@ func IntNos(vs []store.PsVersion) []int {
 func extRequirement(app store.GetApplicationRow, r store.ProgramRequirement) ext.Requirement {
 	var points []string
 	_ = json.Unmarshal([]byte(r.PsPoints.String), &points)
-	return ext.Requirement{School: app.IdentSchool, Program: app.IdentProgramName, Season: app.IdentSeason, Points: points,
+	return ext.Requirement{School: app.School, Program: app.ProgramName, Season: app.Season, Points: points,
 		AnswerMode: r.PsAnswerMode.String, WordLimit: ip(r.PsWordLimit), CharLimit: ip(r.PsCharLimit),
 		PointWordLimit: ip(r.PsPointWordLimit), Extra: r.PsExtra.String, Curriculum: r.Curriculum.String}
 }
@@ -333,7 +333,7 @@ func (t *tx) facts(studentID string) ([]ext.Fact, error) {
 	fs, err := t.q.ListFactsByStudent(t.ctx, studentID)
 	var out []ext.Fact
 	for _, f := range fs {
-		out = append(out, ext.Fact{No: f.IdentNo, Category: f.Category.String, Content: f.Content.String})
+		out = append(out, ext.Fact{No: f.FactNo, Category: f.Category.String, Content: f.Content.String})
 	}
 	return out, err
 }
@@ -350,7 +350,7 @@ func (t *tx) newVersion(docID string, nos []int, out ext.DraftOutput, origin str
 		}
 	}
 	id := meta.NewID()
-	if err := t.q.InsertVersion(t.ctx, store.InsertVersionParams{ID: id, PsDocumentID: docID, IdentVersionNo: int64(no),
+	if err := t.q.InsertVersion(t.ctx, store.InsertVersionParams{ID: id, PsDocumentID: docID, VersionNo: int64(no),
 		Status: "pending_check", Language: ns(out.Language), Origin: ns(origin), Body: ns(out.Body), SourceFile: ns(source),
 		WordCount: ni(wc), CharCount: ni(cc), DeliveryNotes: ns(out.DeliveryNotes), PsWritingStandardID: ns(standardID),
 		CreatedAt: t.now, UpdatedAt: t.now, UpdatedBy: t.actor.String(), ModelVersion: t.s.MV}); err != nil {
@@ -418,7 +418,7 @@ func (s *Service) DraftPs(ctx context.Context, actor Actor, idemKey, application
 		if err != nil {
 			return err
 		}
-		t.write("ps_version.language", "ps_version.origin", "ps_version.body", "ps_version.delivery_notes", "ps_answer.seq")
+		t.write("ps_version.version_no", "ps_version.language", "ps_version.origin", "ps_version.body", "ps_version.delivery_notes", "ps_answer.seq")
 		return t.emit("ps_version_created", id, map[string]any{"ps_document": doc.ID})
 	})
 }
@@ -478,7 +478,7 @@ func (s *Service) RevisePs(ctx context.Context, actor Actor, idemKey, docID stri
 		if err != nil {
 			return err
 		}
-		t.write("ps_version.origin", "ps_version.body", "ps_answer.seq")
+		t.write("ps_version.version_no", "ps_version.origin", "ps_version.body", "ps_answer.seq")
 		return t.emit("ps_version_created", id, map[string]any{"ps_document": doc.ID})
 	})
 }
@@ -512,7 +512,7 @@ func (s *Service) UploadStudentEdit(ctx context.Context, actor Actor, idemKey, d
 		if err != nil {
 			return err
 		}
-		t.write("ps_version.origin", "ps_version.source_file", "ps_version.body", "ps_version.word_count", "ps_version.char_count",
+		t.write("ps_version.version_no", "ps_version.origin", "ps_version.source_file", "ps_version.body", "ps_version.word_count", "ps_version.char_count",
 			"ps_answer.seq", "ps_answer.word_count")
 		if err := t.emit("ps_version_created", id, map[string]any{"ps_document": docID}); err != nil {
 			return err
@@ -636,12 +636,12 @@ func (s *Service) CheckPsContent(ctx context.Context, actor Actor, versionID str
 		for _, cm := range cs {
 			seq++
 			if err := t.q.InsertComment(t.ctx, store.InsertCommentParams{ID: meta.NewID(), PsVersionID: versionID, Seq: int64(seq),
-				Text: ns(cm.Text), Quote: ns(cm.Quote), Basis: ns(cm.Basis), Origin: ns("ai"), CreatedAt: t.now, UpdatedAt: t.now,
+				Text: ns(cm.Text), Quote: ns(cm.Quote), Basis: ns(cm.Basis), Category: ns(cm.Category), Origin: ns("ai"), CreatedAt: t.now, UpdatedAt: t.now,
 				UpdatedBy: t.actor.String(), ModelVersion: s.MV}); err != nil {
 				return err
 			}
 		}
-		t.write("check_comment.seq", "check_comment.text", "check_comment.quote", "check_comment.basis", "check_comment.origin")
+		t.write("check_comment.seq", "check_comment.text", "check_comment.quote", "check_comment.basis", "check_comment.category", "check_comment.origin")
 		return t.emit("ps_content_checked", versionID, map[string]any{"comments": len(cs)})
 	})
 }
@@ -653,7 +653,7 @@ func (s *Service) SubmitForReview(ctx context.Context, actor Actor, versionID st
 		if err != nil {
 			return err
 		}
-		if err := s.pre("submit_for_review", rules.IsCurrentVersion(int(c.v.IdentVersionNo), c.nos) == "是"); err != nil {
+		if err := s.pre("submit_for_review", rules.IsCurrentVersion(int(c.v.VersionNo), c.nos) == "是"); err != nil {
 			return err
 		}
 		t.r.ObjectID = versionID
@@ -677,7 +677,7 @@ type Handled struct {
 }
 
 // Added 是顾问补充的一条意见。
-type Added struct{ Text, Wording string }
+type Added struct{ Text, Category, Wording string }
 
 // HandleCheckComments 实现 act.apply.handle_check_comments：逐条认同或驳回，可补一条；输出发给学生的修改意见。
 func (s *Service) HandleCheckComments(ctx context.Context, actor Actor, idemKey, versionID string, handled []Handled, added []Added) (Receipt, error) {
@@ -701,7 +701,7 @@ func (s *Service) HandleCheckComments(ctx context.Context, actor Actor, idemKey,
 		for _, a := range added {
 			seq++
 			if err := t.q.InsertComment(t.ctx, store.InsertCommentParams{ID: meta.NewID(), PsVersionID: versionID, Seq: int64(seq),
-				Text: ns(a.Text), Origin: ns("consultant"), Wording: ns(a.Wording), CreatedAt: t.now, UpdatedAt: t.now,
+				Text: ns(a.Text), Category: ns(a.Category), Origin: ns("consultant"), Wording: ns(a.Wording), CreatedAt: t.now, UpdatedAt: t.now,
 				UpdatedBy: t.actor.String(), ModelVersion: s.MV}); err != nil {
 				return err
 			}
@@ -711,7 +711,7 @@ func (s *Service) HandleCheckComments(ctx context.Context, actor Actor, idemKey,
 			}
 		}
 		t.write("check_comment.handling", "check_comment.reject_reason", "check_comment.wording", "check_comment.seq",
-			"check_comment.text", "check_comment.origin")
+			"check_comment.text", "check_comment.category", "check_comment.origin")
 		// 发给学生的修改意见：由认同的意见生成，系统不对外发送
 		all, err := t.q.ListCommentsByVersion(t.ctx, versionID)
 		if err != nil {
@@ -760,7 +760,7 @@ func (s *Service) RecordFinalConfirmation(ctx context.Context, actor Actor, idem
 		if err != nil {
 			return err
 		}
-		if rules.FinalConfirmCheckedCurrent(c.v.Status, rules.IsCurrentVersion(int(c.v.IdentVersionNo), c.nos)) {
+		if rules.FinalConfirmCheckedCurrent(c.v.Status, rules.IsCurrentVersion(int(c.v.VersionNo), c.nos)) {
 			return s.constraint("rule.apply.final_confirm_checked_current")
 		}
 		t.r.ObjectID = versionID

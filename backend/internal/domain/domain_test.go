@@ -32,12 +32,12 @@ func setup(t *testing.T, mode string, wordLimit, pointLimit any) (*Service, stri
 	}
 	c := "'t','t','t','t'"
 	for _, q := range []string{
-		`INSERT INTO program (id, ident_school, ident_program_name, created_at, updated_at, updated_by, model_version) VALUES ('p','S','P',` + c + `)`,
-		`INSERT INTO program_requirement (id, program_id, ident_season, ps_points, ps_answer_mode, ps_word_limit, ps_point_word_limit, ps_limit_certainty, created_at, updated_at, updated_by, model_version)
+		`INSERT INTO program (id, school, program_name, created_at, updated_at, updated_by, model_version) VALUES ('p','S','P',` + c + `)`,
+		`INSERT INTO program_requirement (id, program_id, season, ps_points, ps_answer_mode, ps_word_limit, ps_point_word_limit, ps_limit_certainty, created_at, updated_at, updated_by, model_version)
 		 VALUES ('r','p','2027','["a","b"]',?,?,?,'found',` + c + `)`,
-		`INSERT INTO student (id, ident_name, created_at, updated_at, updated_by, model_version) VALUES ('s','X',` + c + `)`,
+		`INSERT INTO student (id, name, created_at, updated_at, updated_by, model_version) VALUES ('s','X',` + c + `)`,
 		`INSERT INTO application (id, student_id, program_requirement_id, status, created_at, updated_at, updated_by, model_version) VALUES ('a','s','r','preparing',` + c + `)`,
-		`INSERT INTO ps_writing_standard (id, ident_version, content, created_at, updated_at, updated_by, model_version) VALUES ('w','1','std',` + c + `)`,
+		`INSERT INTO ps_writing_standard (id, version, content, created_at, updated_at, updated_by, model_version) VALUES ('w','1','std',` + c + `)`,
 	} {
 		var err error
 		if q[12:31] == "program_requirement" {
@@ -119,7 +119,7 @@ func TestSinglePSChain(t *testing.T) {
 	}
 
 	// 处理意见 → 修改意见
-	r, err = s.HandleCheckComments(ctx, me, "", v1, []Handled{{Seq: 1, Handling: "agreed", Wording: "w1"}, {Seq: 2, Handling: "rejected", RejectReason: "student_insists"}}, []Added{{Text: "x"}})
+	r, err = s.HandleCheckComments(ctx, me, "", v1, []Handled{{Seq: 1, Handling: "agreed", Wording: "w1"}, {Seq: 2, Handling: "rejected", RejectReason: "student_insists"}}, []Added{{Text: "x", Category: "quality"}})
 	if err != nil || r.Outputs["发给学生的修改意见"] != "1. w1\n2. x\n" {
 		t.Fatalf("handle: %+v %v", r.Outputs, err)
 	}

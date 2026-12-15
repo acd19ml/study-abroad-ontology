@@ -30,7 +30,7 @@ type Application struct {
 type BackgroundFact struct {
 	ID           string          `json:"id"`
 	StudentID    string          `json:"student_id"`
-	IdentNo      string          `json:"ident_no"`
+	FactNo       string          `json:"fact_no"`
 	Category     sql.NullString  `json:"category"`
 	Content      sql.NullString  `json:"content"`
 	ScoreItem    sql.NullString  `json:"score_item"`
@@ -51,6 +51,7 @@ type CheckComment struct {
 	Text         sql.NullString `json:"text"`
 	Quote        sql.NullString `json:"quote"`
 	Basis        sql.NullString `json:"basis"`
+	Category     sql.NullString `json:"category"`
 	Origin       sql.NullString `json:"origin"`
 	Handling     sql.NullString `json:"handling"`
 	RejectReason sql.NullString `json:"reject_reason"`
@@ -80,22 +81,22 @@ type FactPsOverLimit struct {
 }
 
 type Program struct {
-	ID               string         `json:"id"`
-	IdentSchool      string         `json:"ident_school"`
-	IdentProgramName string         `json:"ident_program_name"`
-	Streams          sql.NullString `json:"streams"`
-	CreatedAt        string         `json:"created_at"`
-	UpdatedAt        string         `json:"updated_at"`
-	UpdatedBy        string         `json:"updated_by"`
-	RowVersion       int64          `json:"row_version"`
-	ModelVersion     string         `json:"model_version"`
+	ID           string         `json:"id"`
+	School       string         `json:"school"`
+	ProgramName  string         `json:"program_name"`
+	Streams      sql.NullString `json:"streams"`
+	CreatedAt    string         `json:"created_at"`
+	UpdatedAt    string         `json:"updated_at"`
+	UpdatedBy    string         `json:"updated_by"`
+	RowVersion   int64          `json:"row_version"`
+	ModelVersion string         `json:"model_version"`
 }
 
 type ProgramRequirement struct {
 	ID                  string         `json:"id"`
 	ProgramID           string         `json:"program_id"`
-	IdentSeason         string         `json:"ident_season"`
-	IdentStream         string         `json:"ident_stream"`
+	Season              string         `json:"season"`
+	Stream              string         `json:"stream"`
 	Deadline            sql.NullString `json:"deadline"`
 	MinRequirements     sql.NullString `json:"min_requirements"`
 	LanguageRequirement sql.NullString `json:"language_requirement"`
@@ -143,7 +144,7 @@ type PsDocument struct {
 type PsVersion struct {
 	ID                  string         `json:"id"`
 	PsDocumentID        string         `json:"ps_document_id"`
-	IdentVersionNo      int64          `json:"ident_version_no"`
+	VersionNo           int64          `json:"version_no"`
 	Status              string         `json:"status"`
 	Language            sql.NullString `json:"language"`
 	Origin              sql.NullString `json:"origin"`
@@ -169,7 +170,7 @@ type PsVersionBackgroundFact struct {
 
 type PsWritingStandard struct {
 	ID           string         `json:"id"`
-	IdentVersion string         `json:"ident_version"`
+	Version      string         `json:"version"`
 	Content      sql.NullString `json:"content"`
 	CreatedAt    string         `json:"created_at"`
 	UpdatedAt    string         `json:"updated_at"`
@@ -197,7 +198,7 @@ type RunRecord struct {
 
 type Student struct {
 	ID                    string         `json:"id"`
-	IdentName             string         `json:"ident_name"`
+	Name                  string         `json:"name"`
 	StudyStatus           sql.NullString `json:"study_status"`
 	ResponsibleConsultant sql.NullString `json:"responsible_consultant"`
 	CreatedAt             string         `json:"created_at"`

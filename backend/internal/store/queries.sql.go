@@ -11,8 +11,8 @@ import (
 )
 
 const getApplication = `-- name: GetApplication :one
-SELECT a.id, a.status, a.student_id, s.ident_name AS student_name, a.program_requirement_id,
-       p.ident_school, p.ident_program_name, r.ident_season, d.id AS ps_document_id
+SELECT a.id, a.status, a.student_id, s.name AS student_name, a.program_requirement_id,
+       p.school, p.program_name, r.season, d.id AS ps_document_id
 FROM application a
 JOIN student s ON s.id = a.student_id
 JOIN program_requirement r ON r.id = a.program_requirement_id
@@ -27,9 +27,9 @@ type GetApplicationRow struct {
 	StudentID            string         `json:"student_id"`
 	StudentName          string         `json:"student_name"`
 	ProgramRequirementID string         `json:"program_requirement_id"`
-	IdentSchool          string         `json:"ident_school"`
-	IdentProgramName     string         `json:"ident_program_name"`
-	IdentSeason          string         `json:"ident_season"`
+	School               string         `json:"school"`
+	ProgramName          string         `json:"program_name"`
+	Season               string         `json:"season"`
 	PsDocumentID         sql.NullString `json:"ps_document_id"`
 }
 
@@ -42,9 +42,9 @@ func (q *Queries) GetApplication(ctx context.Context, id string) (GetApplication
 		&i.StudentID,
 		&i.StudentName,
 		&i.ProgramRequirementID,
-		&i.IdentSchool,
-		&i.IdentProgramName,
-		&i.IdentSeason,
+		&i.School,
+		&i.ProgramName,
+		&i.Season,
 		&i.PsDocumentID,
 	)
 	return i, err
@@ -89,7 +89,7 @@ func (q *Queries) GetPsDocumentByApplication(ctx context.Context, applicationID 
 }
 
 const getRequirement = `-- name: GetRequirement :one
-SELECT id, program_id, ident_season, ident_stream, deadline, min_requirements, language_requirement, ps_points, ps_answer_mode, ps_point_word_limit, ps_submission, ps_extra, curriculum, required_materials, ps_word_limit, ps_char_limit, ps_limit_certainty, source_page, verified_at, created_at, updated_at, updated_by, row_version, model_version FROM program_requirement WHERE id = ?
+SELECT id, program_id, season, stream, deadline, min_requirements, language_requirement, ps_points, ps_answer_mode, ps_point_word_limit, ps_submission, ps_extra, curriculum, required_materials, ps_word_limit, ps_char_limit, ps_limit_certainty, source_page, verified_at, created_at, updated_at, updated_by, row_version, model_version FROM program_requirement WHERE id = ?
 `
 
 func (q *Queries) GetRequirement(ctx context.Context, id string) (ProgramRequirement, error) {
@@ -98,8 +98,8 @@ func (q *Queries) GetRequirement(ctx context.Context, id string) (ProgramRequire
 	err := row.Scan(
 		&i.ID,
 		&i.ProgramID,
-		&i.IdentSeason,
-		&i.IdentStream,
+		&i.Season,
+		&i.Stream,
 		&i.Deadline,
 		&i.MinRequirements,
 		&i.LanguageRequirement,
@@ -151,7 +151,7 @@ func (q *Queries) GetRunByIdempotencyKey(ctx context.Context, idempotencyKey sql
 }
 
 const getStandardCurrent = `-- name: GetStandardCurrent :one
-SELECT id, ident_version, content, created_at, updated_at, updated_by, row_version, model_version FROM ps_writing_standard ORDER BY ident_version DESC LIMIT 1
+SELECT id, version, content, created_at, updated_at, updated_by, row_version, model_version FROM ps_writing_standard ORDER BY version DESC LIMIT 1
 `
 
 func (q *Queries) GetStandardCurrent(ctx context.Context) (PsWritingStandard, error) {
@@ -159,7 +159,7 @@ func (q *Queries) GetStandardCurrent(ctx context.Context) (PsWritingStandard, er
 	var i PsWritingStandard
 	err := row.Scan(
 		&i.ID,
-		&i.IdentVersion,
+		&i.Version,
 		&i.Content,
 		&i.CreatedAt,
 		&i.UpdatedAt,
@@ -171,7 +171,7 @@ func (q *Queries) GetStandardCurrent(ctx context.Context) (PsWritingStandard, er
 }
 
 const getStudent = `-- name: GetStudent :one
-SELECT id, ident_name, study_status, responsible_consultant, created_at, updated_at, updated_by, row_version, model_version FROM student WHERE id = ?
+SELECT id, name, study_status, responsible_consultant, created_at, updated_at, updated_by, row_version, model_version FROM student WHERE id = ?
 `
 
 func (q *Queries) GetStudent(ctx context.Context, id string) (Student, error) {
@@ -179,7 +179,7 @@ func (q *Queries) GetStudent(ctx context.Context, id string) (Student, error) {
 	var i Student
 	err := row.Scan(
 		&i.ID,
-		&i.IdentName,
+		&i.Name,
 		&i.StudyStatus,
 		&i.ResponsibleConsultant,
 		&i.CreatedAt,
@@ -192,7 +192,7 @@ func (q *Queries) GetStudent(ctx context.Context, id string) (Student, error) {
 }
 
 const getVersion = `-- name: GetVersion :one
-SELECT id, ps_document_id, ident_version_no, status, language, origin, body, source_file, word_count, char_count, student_reviewed_on, delivery_notes, ps_writing_standard_id, reviewed_ps_id, created_at, updated_at, updated_by, row_version, model_version FROM ps_version WHERE id = ?
+SELECT id, ps_document_id, version_no, status, language, origin, body, source_file, word_count, char_count, student_reviewed_on, delivery_notes, ps_writing_standard_id, reviewed_ps_id, created_at, updated_at, updated_by, row_version, model_version FROM ps_version WHERE id = ?
 `
 
 func (q *Queries) GetVersion(ctx context.Context, id string) (PsVersion, error) {
@@ -201,7 +201,7 @@ func (q *Queries) GetVersion(ctx context.Context, id string) (PsVersion, error) 
 	err := row.Scan(
 		&i.ID,
 		&i.PsDocumentID,
-		&i.IdentVersionNo,
+		&i.VersionNo,
 		&i.Status,
 		&i.Language,
 		&i.Origin,
@@ -253,8 +253,8 @@ func (q *Queries) InsertAnswer(ctx context.Context, arg InsertAnswerParams) erro
 }
 
 const insertComment = `-- name: InsertComment :exec
-INSERT INTO check_comment (id, ps_version_id, seq, text, quote, basis, origin, wording, created_at, updated_at, updated_by, model_version)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO check_comment (id, ps_version_id, seq, text, quote, basis, category, origin, wording, created_at, updated_at, updated_by, model_version)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertCommentParams struct {
@@ -264,6 +264,7 @@ type InsertCommentParams struct {
 	Text         sql.NullString `json:"text"`
 	Quote        sql.NullString `json:"quote"`
 	Basis        sql.NullString `json:"basis"`
+	Category     sql.NullString `json:"category"`
 	Origin       sql.NullString `json:"origin"`
 	Wording      sql.NullString `json:"wording"`
 	CreatedAt    string         `json:"created_at"`
@@ -280,6 +281,7 @@ func (q *Queries) InsertComment(ctx context.Context, arg InsertCommentParams) er
 		arg.Text,
 		arg.Quote,
 		arg.Basis,
+		arg.Category,
 		arg.Origin,
 		arg.Wording,
 		arg.CreatedAt,
@@ -407,7 +409,7 @@ func (q *Queries) InsertRun(ctx context.Context, arg InsertRunParams) error {
 }
 
 const insertVersion = `-- name: InsertVersion :exec
-INSERT INTO ps_version (id, ps_document_id, ident_version_no, status, language, origin, body, source_file,
+INSERT INTO ps_version (id, ps_document_id, version_no, status, language, origin, body, source_file,
   word_count, char_count, delivery_notes, ps_writing_standard_id, created_at, updated_at, updated_by, model_version)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
@@ -415,7 +417,7 @@ VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 type InsertVersionParams struct {
 	ID                  string         `json:"id"`
 	PsDocumentID        string         `json:"ps_document_id"`
-	IdentVersionNo      int64          `json:"ident_version_no"`
+	VersionNo           int64          `json:"version_no"`
 	Status              string         `json:"status"`
 	Language            sql.NullString `json:"language"`
 	Origin              sql.NullString `json:"origin"`
@@ -435,7 +437,7 @@ func (q *Queries) InsertVersion(ctx context.Context, arg InsertVersionParams) er
 	_, err := q.db.ExecContext(ctx, insertVersion,
 		arg.ID,
 		arg.PsDocumentID,
-		arg.IdentVersionNo,
+		arg.VersionNo,
 		arg.Status,
 		arg.Language,
 		arg.Origin,
@@ -491,22 +493,22 @@ func (q *Queries) ListAnswersByVersion(ctx context.Context, psVersionID string) 
 }
 
 const listApplicationsByStudent = `-- name: ListApplicationsByStudent :many
-SELECT a.id, a.status, p.ident_school, p.ident_program_name, r.ident_season, d.id AS ps_document_id
+SELECT a.id, a.status, p.school, p.program_name, r.season, d.id AS ps_document_id
 FROM application a
 JOIN program_requirement r ON r.id = a.program_requirement_id
 JOIN program p ON p.id = r.program_id
 LEFT JOIN ps_document d ON d.application_id = a.id
 WHERE a.student_id = ?
-ORDER BY p.ident_school
+ORDER BY p.school
 `
 
 type ListApplicationsByStudentRow struct {
-	ID               string         `json:"id"`
-	Status           string         `json:"status"`
-	IdentSchool      string         `json:"ident_school"`
-	IdentProgramName string         `json:"ident_program_name"`
-	IdentSeason      string         `json:"ident_season"`
-	PsDocumentID     sql.NullString `json:"ps_document_id"`
+	ID           string         `json:"id"`
+	Status       string         `json:"status"`
+	School       string         `json:"school"`
+	ProgramName  string         `json:"program_name"`
+	Season       string         `json:"season"`
+	PsDocumentID sql.NullString `json:"ps_document_id"`
 }
 
 func (q *Queries) ListApplicationsByStudent(ctx context.Context, studentID string) ([]ListApplicationsByStudentRow, error) {
@@ -521,9 +523,9 @@ func (q *Queries) ListApplicationsByStudent(ctx context.Context, studentID strin
 		if err := rows.Scan(
 			&i.ID,
 			&i.Status,
-			&i.IdentSchool,
-			&i.IdentProgramName,
-			&i.IdentSeason,
+			&i.School,
+			&i.ProgramName,
+			&i.Season,
 			&i.PsDocumentID,
 		); err != nil {
 			return nil, err
@@ -540,7 +542,7 @@ func (q *Queries) ListApplicationsByStudent(ctx context.Context, studentID strin
 }
 
 const listCommentsByVersion = `-- name: ListCommentsByVersion :many
-SELECT id, ps_version_id, seq, text, quote, basis, origin, handling, reject_reason, wording, created_at, updated_at, updated_by, row_version, model_version FROM check_comment WHERE ps_version_id = ? ORDER BY seq
+SELECT id, ps_version_id, seq, text, quote, basis, category, origin, handling, reject_reason, wording, created_at, updated_at, updated_by, row_version, model_version FROM check_comment WHERE ps_version_id = ? ORDER BY seq
 `
 
 func (q *Queries) ListCommentsByVersion(ctx context.Context, psVersionID string) ([]CheckComment, error) {
@@ -559,6 +561,7 @@ func (q *Queries) ListCommentsByVersion(ctx context.Context, psVersionID string)
 			&i.Text,
 			&i.Quote,
 			&i.Basis,
+			&i.Category,
 			&i.Origin,
 			&i.Handling,
 			&i.RejectReason,
@@ -583,7 +586,7 @@ func (q *Queries) ListCommentsByVersion(ctx context.Context, psVersionID string)
 }
 
 const listCommentsRejectedAsInsisted = `-- name: ListCommentsRejectedAsInsisted :many
-SELECT c.id, c.ps_version_id, c.seq, c.text, c.quote, c.basis, c.origin, c.handling, c.reject_reason, c.wording, c.created_at, c.updated_at, c.updated_by, c.row_version, c.model_version FROM check_comment c JOIN ps_version v ON v.id = c.ps_version_id
+SELECT c.id, c.ps_version_id, c.seq, c.text, c.quote, c.basis, c.category, c.origin, c.handling, c.reject_reason, c.wording, c.created_at, c.updated_at, c.updated_by, c.row_version, c.model_version FROM check_comment c JOIN ps_version v ON v.id = c.ps_version_id
 WHERE v.ps_document_id = ? AND c.reject_reason = 'student_insists'
 `
 
@@ -603,6 +606,7 @@ func (q *Queries) ListCommentsRejectedAsInsisted(ctx context.Context, psDocument
 			&i.Text,
 			&i.Quote,
 			&i.Basis,
+			&i.Category,
 			&i.Origin,
 			&i.Handling,
 			&i.RejectReason,
@@ -627,7 +631,7 @@ func (q *Queries) ListCommentsRejectedAsInsisted(ctx context.Context, psDocument
 }
 
 const listFactsByStudent = `-- name: ListFactsByStudent :many
-SELECT id, student_id, ident_no, category, content, score_item, score, source, corrections, created_at, updated_at, updated_by, row_version, model_version FROM background_fact WHERE student_id = ? ORDER BY ident_no
+SELECT id, student_id, fact_no, category, content, score_item, score, source, corrections, created_at, updated_at, updated_by, row_version, model_version FROM background_fact WHERE student_id = ? ORDER BY fact_no
 `
 
 func (q *Queries) ListFactsByStudent(ctx context.Context, studentID string) ([]BackgroundFact, error) {
@@ -642,7 +646,7 @@ func (q *Queries) ListFactsByStudent(ctx context.Context, studentID string) ([]B
 		if err := rows.Scan(
 			&i.ID,
 			&i.StudentID,
-			&i.IdentNo,
+			&i.FactNo,
 			&i.Category,
 			&i.Content,
 			&i.ScoreItem,
@@ -670,12 +674,12 @@ func (q *Queries) ListFactsByStudent(ctx context.Context, studentID string) ([]B
 
 const listStudents = `-- name: ListStudents :many
 
-SELECT id, ident_name, study_status FROM student ORDER BY ident_name
+SELECT id, name, study_status FROM student ORDER BY name
 `
 
 type ListStudentsRow struct {
 	ID          string         `json:"id"`
-	IdentName   string         `json:"ident_name"`
+	Name        string         `json:"name"`
 	StudyStatus sql.NullString `json:"study_status"`
 }
 
@@ -691,7 +695,7 @@ func (q *Queries) ListStudents(ctx context.Context) ([]ListStudentsRow, error) {
 	var items []ListStudentsRow
 	for rows.Next() {
 		var i ListStudentsRow
-		if err := rows.Scan(&i.ID, &i.IdentName, &i.StudyStatus); err != nil {
+		if err := rows.Scan(&i.ID, &i.Name, &i.StudyStatus); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -706,7 +710,7 @@ func (q *Queries) ListStudents(ctx context.Context) ([]ListStudentsRow, error) {
 }
 
 const listVersionsByDocument = `-- name: ListVersionsByDocument :many
-SELECT id, ps_document_id, ident_version_no, status, language, origin, body, source_file, word_count, char_count, student_reviewed_on, delivery_notes, ps_writing_standard_id, reviewed_ps_id, created_at, updated_at, updated_by, row_version, model_version FROM ps_version WHERE ps_document_id = ? ORDER BY ident_version_no
+SELECT id, ps_document_id, version_no, status, language, origin, body, source_file, word_count, char_count, student_reviewed_on, delivery_notes, ps_writing_standard_id, reviewed_ps_id, created_at, updated_at, updated_by, row_version, model_version FROM ps_version WHERE ps_document_id = ? ORDER BY version_no
 `
 
 func (q *Queries) ListVersionsByDocument(ctx context.Context, psDocumentID string) ([]PsVersion, error) {
@@ -721,7 +725,7 @@ func (q *Queries) ListVersionsByDocument(ctx context.Context, psDocumentID strin
 		if err := rows.Scan(
 			&i.ID,
 			&i.PsDocumentID,
-			&i.IdentVersionNo,
+			&i.VersionNo,
 			&i.Status,
 			&i.Language,
 			&i.Origin,
