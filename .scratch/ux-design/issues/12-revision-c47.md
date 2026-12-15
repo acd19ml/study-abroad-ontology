@@ -1,6 +1,6 @@
 # 12 白皮书修订候选 C47：元模型决定前端组件集合
 
-Status: ready-for-human
+Status: resolved
 Type: grilling
 出处：Q-123 之后的提议。记录：2026-12-14。
 
@@ -11,3 +11,7 @@ Type: grilling
 ## 建议
 
 记为候选，与 C41～C46 一起成批采纳。
+
+## Answer
+
+2026-12-15，Q-137。按五点范围记为 C47，位置第 6 章和 10.7，状态提议。
