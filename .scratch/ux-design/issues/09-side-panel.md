@@ -1,6 +1,6 @@
 # 09 推理图改为侧栏，侧栏作检视器
 
-Status: ready-for-human
+Status: resolved
 Type: grilling
 出处：Q-124 第 1、2 条。记录：2026-12-14。
 
@@ -11,3 +11,7 @@ Type: grilling
 ## 建议
 
 改为侧栏；默认关闭，点“推理过程”或元素打开，可固定，固定后下次保持打开。
+
+## Answer
+
+2026-12-15，Q-134。第一个节点出现时自动弹出（参照 ChatGPT、Claude 侧面板）；标签“推理”“依据”；按问切换，生成中跟随最新。PRD US-1803-AC7。
