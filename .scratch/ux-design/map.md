@@ -61,7 +61,7 @@
 
 | 编号 | 事项 | 类型 | 状态 | 依赖 |
 |---|---|---|---|---|
-| [29](issues/29-batch-adopt-c41-c46.md) | 成批采纳修订候选 C41～C48 | grilling | ready-for-human | 12 |
+| [29](issues/29-batch-adopt-c41-c46.md) | 成批采纳修订候选 C41～C49 | grilling | ready-for-human | 12 |
 | [30](issues/30-early-leftovers.md) | 早期遗留的待确认项 | task | needs-triage | — |
 
 ## 已决
