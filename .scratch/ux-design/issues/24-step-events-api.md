@@ -12,3 +12,7 @@ Blocked by: 07, 08
 ## 建议
 
 设计定稿后与 OpenAPI 草案一起定事件类别和字段。
+
+## 归属（2026-12-15）
+
+移入切片 2 交付第一步，见 .scratch/slice-2-delivery/issues/04-delivery-step1-data-flow.md（Q-149）。

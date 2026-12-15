@@ -16,3 +16,7 @@ Blocked by: 23
 ## 参考
 
 假接口在分支 `proto/ui-pages` 的 `app/agent/proto_api.py`（`git show proto/ui-pages:app/agent/proto_api.py`），按 ADR 0003 第 2 节的约定写；Q-126～Q-138 之后的模型改动（新活动、策略、事件）需一并反映。
+
+## 归属（2026-12-15）
+
+移入切片 2 交付第一步，见 .scratch/slice-2-delivery/issues/04-delivery-step1-data-flow.md（Q-149）。
