@@ -29,7 +29,7 @@
 | 编号 | 事项 | 类型 | 状态 | 依赖 |
 |---|---|---|---|---|
 | [13](issues/13-check-policy-triggered.md) | 检查 PS、交顾问确认改为策略触发 | grilling | resolved | — |
-| [14](issues/14-rule-on-result-state.md) | 规则引用活动的结果状态 | task | needs-triage | — |
+| [14](issues/14-rule-on-result-state.md) | 规则引用活动的结果状态 | task | resolved | — |
 | [15](issues/15-over-limit-undetermined.md) | 长度都未录入时“是否超长”不判定 | task | ready-for-agent | — |
 | [16](issues/16-missing-preconditions.md) | 两项活动缺前置条件 | grilling | resolved | — |
 | [17](issues/17-fixed-values-not-user-input.md) | 活动写入的固定取值不由用户选择 | task | ready-for-agent | — |
@@ -89,3 +89,4 @@
 | 29 | C44 并入 C50；8 条写入白皮书 v3.10；C46 暂缓待 14 | Q-141 |
 | 34 | AI 活动按把关时点定执行等级；确定性工作归“系统”；项目建议可由 AI 起草；删去 initiated_by | Q-142、C51 |
 | 31 | 检查意见成为对象，逐条记录处理；对 AI 的评价放平台；通用初稿为“不检查长度” | Q-143、C52 |
+| 14 | 超长规则改为 PS 版本的不变量；C46 改写为约束位置的说明 | Q-144、C46 |

@@ -31,8 +31,9 @@ cases:
 - {id: C-017, target: rule.apply.no_other_students, source: GS-018, given: {参数.输入含其他学生的经历或成稿: 否}, expect: 不触发}
 - {id: C-018, target: rule.apply.material_conflict, source: GS-038, given: {参数.核对时间版本和含义后仍解释不了: 是}, expect: escalate}
 - {id: C-019, target: rule.apply.material_conflict, source: GS-038, given: {参数.核对时间版本和含义后仍解释不了: 否}, expect: 不触发}
-- {id: C-020, target: rule.apply.over_limit_not_pass, source: GS-026, given: {PS 版本.是否超长: 是}, expect: deny}
-- {id: C-021, target: rule.apply.over_limit_not_pass, source: GS-027, given: {PS 版本.是否超长: 否}, expect: 不触发}
+- {id: C-020, target: rule.apply.over_limit_not_pass, source: GS-026, given: {PS 版本.状态: 检查合格, PS 版本.是否超长: 是}, expect: deny}
+- {id: C-021, target: rule.apply.over_limit_not_pass, source: GS-027, given: {PS 版本.状态: 检查合格, PS 版本.是否超长: 否}, expect: 不触发}
+- {id: C-021a, target: rule.apply.over_limit_not_pass, source: Q-144, given: {PS 版本.状态: 检查不合格, PS 版本.是否超长: 是}, expect: 不触发}
 - id: C-022
   target: rule.apply.final_confirm_checked_current
   source: GS-029

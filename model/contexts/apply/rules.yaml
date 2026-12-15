@@ -198,12 +198,12 @@ rules:
   status: active
   kind: constraint
   strength: normative
-  applies_to: act.apply.check_ps
-  condition: PS 版本.是否超长 = 是
-  check: {"any": [["PS 版本.是否超长", "=", "是"]]}
+  applies_to: obj.apply.ps_version
+  condition: PS 版本.状态 = 检查合格，且 PS 版本.是否超长 = 是
+  check: {"all": [["PS 版本.状态", "=", "检查合格"], ["PS 版本.是否超长", "=", "是"]]}
   result: deny
-  description: 拒绝的是判为合格，两项上限超出任一项都算超长。不能因“规则太死”改判
-  refs: [BR-17, Q-111, US-0706-AC2, US-0706-AC4, B7, Q-077]
+  description: 不变量：约束的是检查的结果，不是能否检查。超长稿照常检查，结果只能是不合格；拒绝的是判为合格，任何活动执行后都不得出现超长而合格的版本。两项上限超出任一项都算超长。不能因“规则太死”改判（Q-144）
+  refs: [BR-17, Q-111, US-0706-AC2, US-0706-AC4, B7, Q-077, Q-144]
 
 - id: rule.apply.unverified_detail
   name: 背景事实中没有的经历细节要标出
