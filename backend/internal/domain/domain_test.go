@@ -93,6 +93,10 @@ func TestSinglePSChain(t *testing.T) {
 		len(r.Followed[0].Followed) != 1 || r.Followed[0].Followed[0].Activity != "act.apply.submit_for_review" {
 		t.Fatalf("followed: %+v", r.Followed)
 	}
+	// 交顾问确认记下时间（Q-160）
+	if v, _ := store.New(s.DB).GetVersion(ctx, v1); !v.SubmittedForReviewAt.Valid {
+		t.Fatal("submitted_for_review_at not recorded")
+	}
 	// 幂等：同一键重放返回同一回执，不再建版本
 	r2, _ := s.DraftPs(ctx, me, "k1", app)
 	if r2.ObjectID != v1 {

@@ -143,7 +143,7 @@ export function PsDocumentPage({ id }: { id: string }) {
               <Label k="ps_over_limit" />：<Val k="ps_over_limit" v={v.facts.ps_over_limit} />
               <div style={{ fontSize: 12, color: "#888" }}>不能驳回；认为不对时改正计数</div>
             </div>
-            <b>内容检查</b>
+            <b>内容检查</b>（<Label k="comments_handling" />：{v.facts.comments_handling}）
             {categories.map((cat) => {
               const group = v.check_comments.filter((c) => (c.category ?? "") === cat);
               if (group.length === 0) return null;

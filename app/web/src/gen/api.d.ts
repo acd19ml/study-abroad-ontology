@@ -313,7 +313,9 @@ export interface components {
             facts: {
                 ps_over_limit: string;
                 is_current_version: string;
+                comments_handling: string;
             };
+            submitted_for_review_at?: string | null;
         };
         CheckComment: {
             seq: number;

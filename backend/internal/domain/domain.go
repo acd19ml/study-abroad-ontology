@@ -747,7 +747,11 @@ func (s *Service) SubmitForReview(ctx context.Context, actor Actor, versionID st
 			UpdatedAt: t.now, UpdatedBy: t.actor.String(), ID: versionID}); err != nil {
 			return err
 		}
-		t.write("ps_version.delivery_notes")
+		if err := t.q.SetVersionSubmittedForReview(t.ctx, store.SetVersionSubmittedForReviewParams{SubmittedForReviewAt: ns(t.now),
+			UpdatedAt: t.now, UpdatedBy: t.actor.String(), ID: versionID}); err != nil {
+			return err
+		}
+		t.write("ps_version.delivery_notes", "ps_version.submitted_for_review_at")
 		return nil
 	})
 }

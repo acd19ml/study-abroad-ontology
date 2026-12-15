@@ -117,6 +117,14 @@ func evaluate(c caseItem) (string, bool) {
 		return IsCurrentVersion(versionOf(g).VersionNo, versionNos(g)), true
 	case "fact.apply.not_submitted":
 		return NotSubmitted(key(g["申请.状态"])), true
+	case "fact.apply.comments_handling":
+		var hs []bool
+		cs, _ := g["PS 版本.检查意见"].([]any)
+		for _, x := range cs {
+			m, _ := x.(map[string]any)
+			hs = append(hs, m["检查意见.处理结果"] != nil)
+		}
+		return CommentsHandling(g["PS 版本.交顾问确认时间"] != nil, hs), true
 	case "fact.apply.reviewed_ps":
 		return ReviewedPS(versionOf(g)), true
 	case "rule.apply.over_limit_not_pass":

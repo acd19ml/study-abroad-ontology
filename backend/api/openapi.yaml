@@ -262,8 +262,9 @@ components:
         check_comments: {type: array, items: {$ref: "#/components/schemas/CheckComment"}}
         facts:
           type: object
-          required: [ps_over_limit, is_current_version]
-          properties: {ps_over_limit: {type: string}, is_current_version: {type: string}}
+          required: [ps_over_limit, is_current_version, comments_handling]
+          properties: {ps_over_limit: {type: string}, is_current_version: {type: string}, comments_handling: {type: string}}
+        submitted_for_review_at: {type: string, nullable: true}
     CheckComment:
       type: object
       required: [seq]

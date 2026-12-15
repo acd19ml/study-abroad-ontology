@@ -138,17 +138,19 @@ type PsVersion struct {
 	CreatedAt     string         `json:"created_at"`
 	DeliveryNotes *string        `json:"delivery_notes"`
 	Facts         struct {
+		CommentsHandling string `json:"comments_handling"`
 		IsCurrentVersion string `json:"is_current_version"`
 		PsOverLimit      string `json:"ps_over_limit"`
 	} `json:"facts"`
-	Id                string  `json:"id"`
-	Language          *string `json:"language"`
-	Origin            *string `json:"origin"`
-	SourceFile        *string `json:"source_file"`
-	Status            string  `json:"status"`
-	StudentReviewedOn *string `json:"student_reviewed_on"`
-	VersionNo         int     `json:"version_no"`
-	WordCount         *int    `json:"word_count"`
+	Id                   string  `json:"id"`
+	Language             *string `json:"language"`
+	Origin               *string `json:"origin"`
+	SourceFile           *string `json:"source_file"`
+	Status               string  `json:"status"`
+	StudentReviewedOn    *string `json:"student_reviewed_on"`
+	SubmittedForReviewAt *string `json:"submitted_for_review_at"`
+	VersionNo            int     `json:"version_no"`
+	WordCount            *int    `json:"word_count"`
 }
 
 // Receipt defines model for Receipt.

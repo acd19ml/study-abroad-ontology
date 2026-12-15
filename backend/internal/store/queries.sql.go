@@ -192,7 +192,7 @@ func (q *Queries) GetStudent(ctx context.Context, id string) (Student, error) {
 }
 
 const getVersion = `-- name: GetVersion :one
-SELECT id, ps_document_id, version_no, status, language, origin, body, source_file, word_count, char_count, student_reviewed_on, delivery_notes, ps_writing_standard_id, reviewed_ps_id, created_at, updated_at, updated_by, row_version, model_version FROM ps_version WHERE id = ?
+SELECT id, ps_document_id, version_no, status, language, origin, body, source_file, word_count, char_count, student_reviewed_on, submitted_for_review_at, delivery_notes, ps_writing_standard_id, reviewed_ps_id, created_at, updated_at, updated_by, row_version, model_version FROM ps_version WHERE id = ?
 `
 
 func (q *Queries) GetVersion(ctx context.Context, id string) (PsVersion, error) {
@@ -210,6 +210,7 @@ func (q *Queries) GetVersion(ctx context.Context, id string) (PsVersion, error) 
 		&i.WordCount,
 		&i.CharCount,
 		&i.StudentReviewedOn,
+		&i.SubmittedForReviewAt,
 		&i.DeliveryNotes,
 		&i.PsWritingStandardID,
 		&i.ReviewedPsID,
@@ -724,7 +725,7 @@ func (q *Queries) ListStudents(ctx context.Context) ([]ListStudentsRow, error) {
 }
 
 const listVersionsByDocument = `-- name: ListVersionsByDocument :many
-SELECT id, ps_document_id, version_no, status, language, origin, body, source_file, word_count, char_count, student_reviewed_on, delivery_notes, ps_writing_standard_id, reviewed_ps_id, created_at, updated_at, updated_by, row_version, model_version FROM ps_version WHERE ps_document_id = ? ORDER BY version_no
+SELECT id, ps_document_id, version_no, status, language, origin, body, source_file, word_count, char_count, student_reviewed_on, submitted_for_review_at, delivery_notes, ps_writing_standard_id, reviewed_ps_id, created_at, updated_at, updated_by, row_version, model_version FROM ps_version WHERE ps_document_id = ? ORDER BY version_no
 `
 
 func (q *Queries) ListVersionsByDocument(ctx context.Context, psDocumentID string) ([]PsVersion, error) {
@@ -748,6 +749,7 @@ func (q *Queries) ListVersionsByDocument(ctx context.Context, psDocumentID strin
 			&i.WordCount,
 			&i.CharCount,
 			&i.StudentReviewedOn,
+			&i.SubmittedForReviewAt,
 			&i.DeliveryNotes,
 			&i.PsWritingStandardID,
 			&i.ReviewedPsID,
@@ -768,6 +770,27 @@ func (q *Queries) ListVersionsByDocument(ctx context.Context, psDocumentID strin
 		return nil, err
 	}
 	return items, nil
+}
+
+const setVersionSubmittedForReview = `-- name: SetVersionSubmittedForReview :exec
+UPDATE ps_version SET submitted_for_review_at = ?, updated_at = ?, updated_by = ?, row_version = row_version + 1 WHERE id = ?
+`
+
+type SetVersionSubmittedForReviewParams struct {
+	SubmittedForReviewAt sql.NullString `json:"submitted_for_review_at"`
+	UpdatedAt            string         `json:"updated_at"`
+	UpdatedBy            string         `json:"updated_by"`
+	ID                   string         `json:"id"`
+}
+
+func (q *Queries) SetVersionSubmittedForReview(ctx context.Context, arg SetVersionSubmittedForReviewParams) error {
+	_, err := q.db.ExecContext(ctx, setVersionSubmittedForReview,
+		arg.SubmittedForReviewAt,
+		arg.UpdatedAt,
+		arg.UpdatedBy,
+		arg.ID,
+	)
+	return err
 }
 
 const updateAnswerCount = `-- name: UpdateAnswerCount :exec

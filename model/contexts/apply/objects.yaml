@@ -549,6 +549,12 @@ objects:
       meaning: 学生核对这一版（中文或英文）并确认内容属实，由顾问录入，不需要附截图；确认对应这一个版本
       when_empty: 学生还没核对确认
       refs: [BR-14, US-0703-AC2, US-0703-AC3]
+    - key: submitted_for_review_at
+      name: 交顾问确认时间
+      type: 时间
+      meaning: 内容检查完成、这一版的检查意见交给顾问的时间。交顾问确认不改变版本状态，这一时间让人和 AI 都能看出内容检查已经做完
+      when_empty: 内容检查还没完成
+      refs: [US-0707-AC2, US-0707-AC3, Q-160]
     - key: delivery_notes
       name: 交付说明
       type: 文本
@@ -804,6 +810,17 @@ facts:
   when_missing: 否
   retained: false
   refs: [US-0708-AC3, BR-16]
+
+- id: fact.apply.comments_handling
+  name: 检查意见处理情况
+  status: active
+  of: obj.apply.ps_version
+  values: [未交顾问, 待处理, 已处理完]
+  rule: 还没交顾问确认的为未交顾问；交了、还有检查意见没有处理结果的为待处理；其余为已处理完（没有检查意见的也算已处理完）
+  expr: {"cases": [{"when": ["PS 版本.交顾问确认时间", "未录入"], "value": "未交顾问"}, {"when": {"exists": "PS 版本.检查意见", "where": ["检查意见.处理结果", "未录入"]}, "value": "待处理"}], "else": "已处理完"}
+  when_missing: 未交顾问
+  retained: false
+  refs: [US-0707-AC2, US-0707-AC4, Q-160]
 
 - id: fact.apply.reviewed_ps
   name: 已审核的 PS

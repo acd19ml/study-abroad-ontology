@@ -411,8 +411,8 @@ activities:
   pre: PS 版本.是当前版本 = 是（过时版本的检查单不再交给顾问；检查不合格的照样交，顾问要据此出修改意见）
   pre_check: ["PS 版本.是当前版本", "=", "是"]
   post:
-    effect: 附上交付说明
-    attributes: [PS 版本.交付说明]
+    effect: 附上交付说明，记下交顾问确认的时间
+    attributes: [PS 版本.交付说明, PS 版本.交顾问确认时间]
   role: role.apply.system
   # 由策略 pol.apply.review_after_content_check 触发（Q-126）
   refs: [US-0707, B6, Q-056, Q-126, Q-138]

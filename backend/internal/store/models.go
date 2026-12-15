@@ -142,25 +142,26 @@ type PsDocument struct {
 }
 
 type PsVersion struct {
-	ID                  string         `json:"id"`
-	PsDocumentID        string         `json:"ps_document_id"`
-	VersionNo           int64          `json:"version_no"`
-	Status              string         `json:"status"`
-	Language            sql.NullString `json:"language"`
-	Origin              sql.NullString `json:"origin"`
-	Body                sql.NullString `json:"body"`
-	SourceFile          sql.NullString `json:"source_file"`
-	WordCount           sql.NullInt64  `json:"word_count"`
-	CharCount           sql.NullInt64  `json:"char_count"`
-	StudentReviewedOn   sql.NullString `json:"student_reviewed_on"`
-	DeliveryNotes       sql.NullString `json:"delivery_notes"`
-	PsWritingStandardID sql.NullString `json:"ps_writing_standard_id"`
-	ReviewedPsID        sql.NullString `json:"reviewed_ps_id"`
-	CreatedAt           string         `json:"created_at"`
-	UpdatedAt           string         `json:"updated_at"`
-	UpdatedBy           string         `json:"updated_by"`
-	RowVersion          int64          `json:"row_version"`
-	ModelVersion        string         `json:"model_version"`
+	ID                   string         `json:"id"`
+	PsDocumentID         string         `json:"ps_document_id"`
+	VersionNo            int64          `json:"version_no"`
+	Status               string         `json:"status"`
+	Language             sql.NullString `json:"language"`
+	Origin               sql.NullString `json:"origin"`
+	Body                 sql.NullString `json:"body"`
+	SourceFile           sql.NullString `json:"source_file"`
+	WordCount            sql.NullInt64  `json:"word_count"`
+	CharCount            sql.NullInt64  `json:"char_count"`
+	StudentReviewedOn    sql.NullString `json:"student_reviewed_on"`
+	SubmittedForReviewAt sql.NullString `json:"submitted_for_review_at"`
+	DeliveryNotes        sql.NullString `json:"delivery_notes"`
+	PsWritingStandardID  sql.NullString `json:"ps_writing_standard_id"`
+	ReviewedPsID         sql.NullString `json:"reviewed_ps_id"`
+	CreatedAt            string         `json:"created_at"`
+	UpdatedAt            string         `json:"updated_at"`
+	UpdatedBy            string         `json:"updated_by"`
+	RowVersion           int64          `json:"row_version"`
+	ModelVersion         string         `json:"model_version"`
 }
 
 type PsVersionBackgroundFact struct {

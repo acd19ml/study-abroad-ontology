@@ -109,6 +109,7 @@ CREATE TABLE ps_version (
   word_count INTEGER,
   char_count INTEGER,
   student_reviewed_on TEXT,
+  submitted_for_review_at TEXT,     -- 交顾问确认时间（Q-160）
   delivery_notes TEXT,
   ps_writing_standard_id TEXT REFERENCES ps_writing_standard(id),  -- 引用：version_uses_standard
   reviewed_ps_id TEXT REFERENCES ps_version(id),                    -- 引用：version_refers_reviewed_ps

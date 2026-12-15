@@ -80,6 +80,9 @@ UPDATE ps_version SET status = ?, updated_at = ?, updated_by = ?, row_version = 
 -- name: UpdateVersionDeliveryNotes :exec
 UPDATE ps_version SET delivery_notes = ?, updated_at = ?, updated_by = ?, row_version = row_version + 1 WHERE id = ?;
 
+-- name: SetVersionSubmittedForReview :exec
+UPDATE ps_version SET submitted_for_review_at = ?, updated_at = ?, updated_by = ?, row_version = row_version + 1 WHERE id = ?;
+
 -- name: UpdateVersionStudentReviewed :exec
 UPDATE ps_version SET student_reviewed_on = ?, updated_at = ?, updated_by = ?, row_version = row_version + 1 WHERE id = ?;
 

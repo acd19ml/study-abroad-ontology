@@ -313,7 +313,9 @@ func (s *Server) GetPsDocument(ctx context.Context, req api.GetPsDocumentRequest
 			al = append(al, map[string]any{"seq": x.Seq, "word_count": nint(x.WordCount)})
 		}
 		cl := []map[string]any{}
+		handled := []bool{}
 		for _, c := range cms {
+			handled = append(handled, c.Handling.Valid)
 			cl = append(cl, map[string]any{"seq": c.Seq, "text": nstr(c.Text), "quote": nstr(c.Quote), "basis": nstr(c.Basis), "category": nstr(c.Category),
 				"origin": nstr(c.Origin), "handling": nstr(c.Handling), "reject_reason": nstr(c.RejectReason), "wording": nstr(c.Wording)})
 		}
@@ -325,7 +327,9 @@ func (s *Server) GetPsDocument(ctx context.Context, req api.GetPsDocumentRequest
 			"facts": map[string]any{
 				"ps_over_limit":      rules.PSOverLimit(domain.RuleVersion(v, ans), domain.RuleRequirement(r)),
 				"is_current_version": rules.IsCurrentVersion(int(v.VersionNo), nos),
+				"comments_handling":  rules.CommentsHandling(v.SubmittedForReviewAt.Valid, handled),
 			},
+			"submitted_for_review_at": nstr(v.SubmittedForReviewAt),
 		})
 	}
 	return conv[api.GetPsDocument200JSONResponse](map[string]any{"id": d.ID, "application_id": d.ApplicationID, "versions": versions}), nil

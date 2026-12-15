@@ -302,3 +302,7 @@ cases:
   source: Q-107
   given: {申请.其他材料已定稿: 否, 申请.PS 稿件: [{PS 稿件.PS 版本: [{PS 版本.状态: 学生已最终确认, PS 版本.语言: 英文}]}]}
   expect: 否
+- {id: C-160a, target: fact.apply.comments_handling, source: Q-160, given: {PS 版本.交顾问确认时间: null, PS 版本.检查意见: [{检查意见.处理结果: null}]}, expect: 未交顾问}
+- {id: C-160b, target: fact.apply.comments_handling, source: Q-160, given: {PS 版本.交顾问确认时间: "2026-12-15T23:40:00Z", PS 版本.检查意见: [{检查意见.处理结果: 认同}, {检查意见.处理结果: null}]}, expect: 待处理}
+- {id: C-160c, target: fact.apply.comments_handling, source: Q-160, given: {PS 版本.交顾问确认时间: "2026-12-15T23:40:00Z", PS 版本.检查意见: [{检查意见.处理结果: 认同}, {检查意见.处理结果: 驳回}]}, expect: 已处理完}
+- {id: C-160d, target: fact.apply.comments_handling, source: Q-160, given: {PS 版本.交顾问确认时间: "2026-12-15T23:40:00Z", PS 版本.检查意见: []}, expect: 已处理完}

@@ -281,6 +281,9 @@ US-0707-AC4:
 US-0707-AC5:
   - {at: obj.apply.check_comment/意见类别, p: 检查单按类别分组显示}
   - {at: obj.apply.check_comment/意见类别, p: 底线问题没处理完也不拦录入学生最终确认}
+US-0707-AC6:
+  - {at: obj.apply.ps_version/交顾问确认时间, p: 交给顾问的时间}
+  - {at: fact.apply.comments_handling, p: 还有检查意见没有处理结果的为待处理}
 US-0707-AC3:
   - {at: act.apply.submit_for_review, p: 过时版本的检查单不再交给顾问；检查不合格的照样交}
 US-0707-AC1:

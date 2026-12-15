@@ -69,6 +69,19 @@ func PSOverLimit(v Version, r Requirement) string {
 	return "no"
 }
 
+// CommentsHandling 实现 fact.apply.comments_handling：没交顾问的为未交顾问；有意见没有处理结果的为待处理；其余已处理完。
+func CommentsHandling(submittedForReview bool, handled []bool) string {
+	if !submittedForReview {
+		return "未交顾问"
+	}
+	for _, h := range handled {
+		if !h {
+			return "待处理"
+		}
+	}
+	return "已处理完"
+}
+
 // IsCurrentVersion 实现 fact.apply.is_current_version：版本号是该稿件最大的。
 func IsCurrentVersion(versionNo int, allVersionNos []int) string {
 	max := 0
