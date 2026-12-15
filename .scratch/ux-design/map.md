@@ -55,7 +55,7 @@
 | [24](issues/24-step-events-api.md) | 按步骤推送事件的接口 | task | needs-triage | 07, 08 |
 | [25](issues/25-openapi-draft.md) | 假接口整理为 OpenAPI 草案 | task | needs-triage | 23 |
 | [26](issues/26-backend-architecture.md) | 后端架构 | task | needs-triage | 25 |
-| [27](issues/27-adr-0003-section-5.md) | 修改 ADR 0003 第 5 节 | task | needs-triage | 23 |
+| [27](issues/27-adr-0003-section-5.md) | 修改 ADR 0003 第 5 节 | task | resolved | 23 |
 | [28](issues/28-prototype-code-fate.md) | 未提交的代码原型的去留 | grilling | resolved | — |
 
 ## 方法论
@@ -94,3 +94,4 @@
 | 17、18 | 活动的固定写入用 post.fixed 标出；PS 稿件两种备选标识，标题组成随切片 2 前端 | Q-146、C53 |
 | 30 | 阈值、首个切片已由 Q-071、Q-114 定；就绪与完成定义挪到切片 1 待办 02 收尾 | 用户 2026-12-15 |
 | 23 | PS 稿件页单独一页：正文与意见定位、版本对比、下一步；上传任意格式先解析再核对 | Q-147、设计稿 1797316337-442b |
+| 27 | ADR 0003 第 5 节改为页面按任务设计、模型核对，增加微组件与问 AI 约定 | ADR 0003 |
