@@ -422,11 +422,6 @@ objects:
       type: 数值
       meaning: 词数和字符数都记录，检查时分别与词数上限、字符数上限比较
       refs: [US-0706-AC4, Q-107]
-    - key: check_notes
-      name: 检查记录
-      type: 文本
-      meaning: 规则检查结果（不合格的原因，如超长）和内容提示（如用了背景事实中没有的经历、与项目不匹配）；内容提示只提示，不拦住
-      refs: [US-0706-AC1, US-0706-AC3, BR-36]
     - key: student_reviewed_on
       name: 学生核对确认
       type: 日期
@@ -440,19 +435,66 @@ objects:
       refs: [US-0707-AC1]
   states:
     key: status
-    values: [{key: pending_check, name: 待检查}, {key: check_passed, name: 检查合格}, {key: check_failed, name: 检查不合格}, {key: student_final_confirmed, name: 学生已最终确认}]
+    values: [{key: pending_check, name: 待检查}, {key: check_passed, name: 检查合格}, {key: check_failed, name: 检查不合格}, {key: student_final_confirmed, name: 学生已最终确认}, {key: no_length_check, name: 不检查长度}]
     initial: 待检查
     transitions:
-      - { from: null, to: 待检查, by: act.apply.draft_ps, refs: [BR-16] }
-      - { from: null, to: 待检查, by: act.apply.revise_ps, refs: [BR-16, US-0705-AC2] }
+      - { from: null, to: 待检查, by: act.apply.draft_ps, when: PS 稿件.稿件类型 = 项目最终稿, refs: [BR-16] }
+      - { from: null, to: 待检查, by: act.apply.revise_ps, when: PS 稿件.稿件类型 = 项目最终稿, refs: [BR-16, US-0705-AC2] }
+      - { from: null, to: 不检查长度, by: act.apply.draft_ps, when: PS 稿件.稿件类型 = 方向通用初稿, refs: [US-0702-AC4, US-0702-AC5] }
+      - { from: null, to: 不检查长度, by: act.apply.revise_ps, when: PS 稿件.稿件类型 = 方向通用初稿, refs: [US-0702-AC4, US-0702-AC5] }
       - { from: null, to: 待检查, by: act.apply.upload_student_edit, refs: [BR-16, US-0705-AC4] }
       - { from: 待检查, to: 检查合格, by: act.apply.check_ps, when: PS 版本.是否超长 = 否, refs: [US-0706] }
       - { from: 待检查, to: 检查不合格, by: act.apply.check_ps, refs: [BR-17, US-0706-AC2] }
       - { from: 检查不合格, to: 待检查, by: act.apply.record_ps_counts, refs: [Q-126] }
       - { from: 检查合格, to: 待检查, by: act.apply.record_ps_counts, refs: [Q-126] }
       - { from: 检查合格, to: 学生已最终确认, by: act.apply.record_final_confirmation, when: PS 版本.是当前版本 = 是, refs: [BR-18, US-0708-AC3] }
-    note: 每个版本只经历一次检查；修改不改变旧版本的状态，而是形成新版本（从“待检查”开始）。
+    note: 每个版本只经历一次检查；修改不改变旧版本的状态，而是形成新版本（从“待检查”开始）。方向通用初稿没有长度上限可比，它的版本停在“不检查长度”，内容检查照做；改写成项目最终稿是另一篇稿件（Q-143）。
+  retired_keys: [check_notes]  # 检查记录：改为逐条的检查意见（Q-143）
   refs: [US-0705, US-0706, US-0708, GLOSSARY]
+
+- id: obj.apply.check_comment
+  name: 检查意见
+  status: active
+  description: 内容检查对一版 PS 提出的一条意见，或顾问补充的一条，以及顾问的处理。处理结果决定业务的下一步（认同的作为修改依据，驳回的不改）；AI 判断得对不对的评价记在平台的观测记录中，引用本对象，不写在这里（Q-143）。长度检查的结论不是检查意见，见 PS 版本的状态
+  identity: [PS 版本, 序号]
+  attributes:
+    - key: seq
+      name: 序号
+      type: 数值
+    - key: text
+      name: 意见内容
+      type: 文本
+      meaning: AI 提出的原文；顾问补充的为顾问写的内容
+      refs: [US-0706-AC1, US-0706-AC3]
+    - key: basis
+      name: 意见依据
+      type: 文本
+      meaning: 意见所依据的项目要求、背景事实或写作标准，附出处
+      refs: [US-0707-AC1]
+    - key: origin
+      name: 意见来源
+      type: 枚举
+      values: [{key: ai, name: AI 检查}, {key: consultant, name: 顾问补充}]
+      meaning: 顾问补充的即 AI 漏报
+      refs: [US-0707-AC2]
+    - key: handling
+      name: 处理结果
+      type: 枚举
+      values: [{key: agreed, name: 认同}, {key: rejected, name: 驳回}]
+      when_empty: 顾问还没处理；不处理的不计入 AI 的质量评价
+      refs: [US-0707-AC2, US-0707-AC4]
+    - key: reject_reason
+      name: 驳回原因
+      type: 枚举
+      values: [{key: fact_unrecorded, name: 事实有但没录}, {key: wrong_judgment, name: 判断不对}, {key: student_insists, name: 学生坚持要这么写}, {key: other, name: 其他}]
+      meaning: 只在驳回时填写，原因不够时再加预设。“事实有但没录”是资料缺口，提示补录背景事实；“学生坚持要这么写”的，下一版同一处未改动时不再提
+      refs: [US-0707-AC2, US-0706-AC6, Q-126]
+    - key: wording
+      name: 发给学生的措辞
+      type: 文本
+      meaning: 顾问改过措辞才有；改措辞只保存改动，不算对 AI 的评价
+      refs: [US-0707-AC2]
+  refs: [US-0707, Q-126, Q-143, GLOSSARY]
 
 - id: obj.apply.other_document
   name: 其他文书
@@ -653,6 +695,7 @@ relations:
 - { id: rel.apply.checklist_has_items, status: active, name: 清单的各项, from: obj.apply.material_checklist, to: obj.apply.checklist_item, kind: composition, cardinality: "1:n", refs: [US-1101-AC6] }
 - { id: rel.apply.application_has_ps, status: active, name: 申请的项目最终稿, from: obj.apply.ps_document, to: obj.apply.application, kind: reference, cardinality: "1:1", description: 一个项目一篇 PS。用引用而不用组合：PS 的起草、检查、确认不需要与申请状态在同一次活动内保持一致，跨对象的要求（已递交不再改稿、改稿后清单项重新确认）由前置条件和“更换清单项材料”处理, refs: [BR-33, US-0702-AC1, US-0702-AC2] }
 - { id: rel.apply.document_has_versions, status: active, name: 稿件的版本, from: obj.apply.ps_document, to: obj.apply.ps_version, kind: composition, cardinality: "1:n", refs: [US-0705] }
+- { id: rel.apply.version_has_comments, status: active, name: 版本的检查意见, from: obj.apply.ps_version, to: obj.apply.check_comment, kind: composition, cardinality: "1:n", refs: [US-0707-AC2, Q-143] }
 - { id: rel.apply.item_refers_version, status: active, name: 清单项对应的最终版本, from: obj.apply.checklist_item, to: obj.apply.ps_version, kind: reference, cardinality: "n:1", description: PS 一项对应学生已最终确认的版本；其他材料的版本对象不在本次范围, refs: [US-1101-AC1, US-1101-AC7] }
 - { id: rel.apply.version_cites_facts, status: active, name: 稿件引用的背景事实, from: obj.apply.ps_version, to: obj.apply.background_fact, kind: reference, cardinality: "n:m", description: 更正某条事实时，只影响引用了它的稿件, refs: [US-1701-AC1, US-0604] }
 - { id: rel.apply.version_refers_reviewed_ps, status: active, name: 参考的已审核 PS, from: obj.apply.ps_version, to: obj.apply.ps_version, kind: reference, cardinality: "n:m", description: 只能是同一学生其他项目的已审核的 PS, refs: [BR-13, BR-19, US-0701-AC1] }

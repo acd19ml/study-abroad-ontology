@@ -303,7 +303,7 @@ activities:
   name: 修改 PS
   status: active
   capability: cap.apply.writing
-  inputs: [obj.apply.ps_version, 学生或顾问的反馈]
+  inputs: [obj.apply.ps_version, 这一版顾问认同的检查意见（含顾问补充的，按发给学生的措辞）, 学生或顾问的反馈]
   outputs: [obj.apply.ps_version]
   pre: 申请.还没递交 = 是
   pre_check: ["申请.还没递交", "=", "是"]
@@ -358,8 +358,7 @@ activities:
   pre: PS 版本.状态 = 待检查
   pre_check: ["PS 版本.状态", "=", "待检查"]
   post:
-    effect: 规则检查：长度按记录的词数上限和字符数上限检查，超出即不合格；要求不可用时列为待核对。内容检查另见“检查 PS 内容”
-    attributes: [PS 版本.检查记录]
+    effect: 规则检查：长度按记录的词数上限和字符数上限检查，超出即不合格；要求不可用时列为待核对。结论体现为版本状态，不是检查意见，不能驳回；认为不对时改正录入的计数。内容检查另见“检查 PS 内容”
     emits: [evt.apply.ps_checked]
   role: role.apply.system
   # 由策略 pol.apply.check_on_counts 触发（Q-126）
@@ -370,12 +369,12 @@ activities:
   status: active
   untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   capability: cap.apply.writing
-  inputs: [obj.apply.ps_version, 项目要求和课程, 本学生的已确认背景事实和素材]
-  outputs: [obj.apply.ps_version]
+  inputs: [obj.apply.ps_version, 项目要求和课程, 本学生的已确认背景事实和素材, 此前版本中驳回原因为“学生坚持要这么写”的检查意见]
+  outputs: [obj.apply.check_comment]
   pre: —
   post:
-    effect: 检查题目回应、字数和格式、背景真实、项目匹配、语言与结构（长度由“检查 PS”判定）；结果是逐条的检查意见，交顾问逐条确认
-    attributes: [PS 版本.检查记录]
+    effect: 检查题目回应、字数和格式、背景真实、项目匹配、语言与结构（长度由“检查 PS”判定）；结果是逐条的检查意见，附依据，交顾问逐条处理。学生坚持要这么写的地方，同一处内容未改动的不再提
+    attributes: [检查意见.序号, 检查意见.意见内容, 检查意见.意见依据, 检查意见.意见来源]
     emits: [evt.apply.ps_content_checked]
   role: role.apply.ai_assistant
   execution_level: 执行后复核  # 检查意见由顾问逐条处理（Q-126）
@@ -396,6 +395,21 @@ activities:
   role: role.apply.system
   # 由策略 pol.apply.review_after_content_check 触发（Q-126）
   refs: [US-0707, B6, Q-056, Q-126, Q-138]
+
+- id: act.apply.handle_check_comments
+  name: 处理检查意见
+  status: active
+  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
+  capability: cap.apply.writing
+  inputs: [交顾问确认的检查单]
+  outputs: [obj.apply.check_comment, 发给学生的修改意见]
+  pre: —
+  post:
+    effect: 顾问逐条认同或驳回（选原因），可以补一条、改措辞；确认后由认同的意见生成修改意见，顾问复制到微信发给学生，系统不对外发送。确认后还可以对某一条补“答错了”，这是对 AI 的评价，记在平台的观测记录中
+    attributes: [检查意见.处理结果, 检查意见.驳回原因, 检查意见.发给学生的措辞, 检查意见.序号, 检查意见.意见内容, 检查意见.意见来源]
+  role: role.apply.consultant
+  execution_level: 仅人工  # 顾问的判断（Q-143）
+  refs: [US-0707-AC2, US-0707-AC4, BR-28, Q-126, Q-143]
 
 - id: act.apply.record_student_review
   name: 录入学生核对确认

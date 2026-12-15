@@ -219,11 +219,21 @@ US-0706-AC5:
   - {at: act.apply.record_ps_counts, p: 改正后重新检查}
 US-0702-AC4:
   - {at: pol.apply.check_on_counts, p: 方向通用初稿没有长度上限可比，只做内容检查}
+US-0702-AC5:
+  - {at: obj.apply.ps_version, p: 它的版本停在“不检查长度”}
 US-0707-AC2:
   - {at: pol.apply.review_after_content_check, p: 'then": "act.apply.submit_for_review'}
-  - {at: act.apply.check_ps_content, p: 结果是逐条的检查意见，交顾问逐条确认}
+  - {at: act.apply.check_ps_content, p: 结果是逐条的检查意见，附依据，交顾问逐条处理}
+  - {at: act.apply.handle_check_comments, p: 顾问逐条认同或驳回（选原因），可以补一条、改措辞}
+  - {at: obj.apply.check_comment/驳回原因, p: 事实有但没录}
+  - {at: act.apply.check_ps, p: 结论体现为版本状态，不是检查意见，不能驳回}
 US-0703-AC4:
   - {at: act.apply.record_student_review, p: 不要求检查合格或已交顾问确认}
+US-0706-AC6:
+  - {at: act.apply.check_ps_content, p: 学生坚持要这么写的地方，同一处内容未改动的不再提}
+US-0707-AC4:
+  - {at: obj.apply.check_comment, p: AI 判断得对不对的评价记在平台的观测记录中}
+  - {at: act.apply.revise_ps, p: 这一版顾问认同的检查意见}
 US-0707-AC3:
   - {at: act.apply.submit_for_review, p: 过时版本的检查单不再交给顾问；检查不合格的照样交}
 US-0707-AC1:

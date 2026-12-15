@@ -54,7 +54,7 @@ flows:
   status: active
   value_stream: vs.apply.full_service
   main_object: obj.apply.ps_document
-  activities: [act.apply.draft_ps, act.apply.record_ps_counts, act.apply.check_ps, act.apply.check_ps_content, act.apply.submit_for_review, act.apply.record_student_review, act.apply.revise_ps, act.apply.upload_student_edit, act.apply.record_final_confirmation]
+  activities: [act.apply.draft_ps, act.apply.record_ps_counts, act.apply.check_ps, act.apply.check_ps_content, act.apply.submit_for_review, act.apply.handle_check_comments, act.apply.record_student_review, act.apply.revise_ps, act.apply.upload_student_edit, act.apply.record_final_confirmation]
   start: obj.apply.ps_version/待检查
   end: obj.apply.ps_version/学生已最终确认
   description: 每个已选项目都要准备 PS，这是本服务的必须项

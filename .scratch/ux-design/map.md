@@ -35,7 +35,7 @@
 | [17](issues/17-fixed-values-not-user-input.md) | 活动写入的固定取值不由用户选择 | task | ready-for-agent | — |
 | [18](issues/18-titles-from-identity.md) | 页面标题按对象标识组成 | task | ready-for-agent | — |
 | [34](issues/34-execution-level.md) | 业务活动的执行等级（AI 可否代办、是否需确认） | task | resolved | — |
-| [31](issues/31-check-items-modeling.md) | 检查意见的逐条记录怎样建模；通用初稿的检查状态 | task | needs-triage | — |
+| [31](issues/31-check-items-modeling.md) | 检查意见的逐条记录怎样建模；通用初稿的检查状态 | task | resolved | — |
 
 ## 设计待办
 
@@ -88,3 +88,4 @@
 | 13 | 规则检查在录入计数时触发，内容检查在新版本产生时触发，之后自动交顾问确认 | Q-126 |
 | 29 | C44 并入 C50；8 条写入白皮书 v3.10；C46 暂缓待 14 | Q-141 |
 | 34 | AI 活动按把关时点定执行等级；确定性工作归“系统”；项目建议可由 AI 起草；删去 initiated_by | Q-142、C51 |
+| 31 | 检查意见成为对象，逐条记录处理；对 AI 的评价放平台；通用初稿为“不检查长度” | Q-143、C52 |
