@@ -63,3 +63,10 @@ func TestCheckParse(t *testing.T) {
 		t.Fatal("提示词缺少学生坚持的原文")
 	}
 }
+
+func TestStripNotes(t *testing.T) {
+	in := "Para one.\n\nLast line (2025).\n（全文约 405 词，在 500 词与 4000 字符上限内。）\n"
+	if got := stripNotes(in); got != "Para one.\n\nLast line (2025)." {
+		t.Fatalf("%q", got)
+	}
+}

@@ -133,7 +133,7 @@ const outputFormat = `请按以下格式输出：
 ## 写作任务单
 （每个写作要点写什么、用哪些背景事实（写编号）、分配多少词；编写标准中这次不适用的维度及理由）
 ## 正文
-（英文 PS；按要点分别作答的，用“Answer 1”“Answer 2”分开）
+（只放英文 PS 原文，不加字数统计、注释或说明；按要点分别作答的，用“Answer 1”“Answer 2”分开）
 ## 缺少的资料
 （写作要点需要、但背景事实中没有的内容，说明需要向学生收集什么；没有则写“无”）
 `
@@ -228,7 +228,7 @@ func (l LLM) draft(ctx context.Context, in DraftInput, user string) (DraftOutput
 		}
 		sec[text[m[2]:m[3]]] = strings.TrimSpace(text[m[1]:end])
 	}
-	body := sec["正文"]
+	body := stripNotes(sec["正文"])
 	if body == "" {
 		return DraftOutput{Usage: u}, fmt.Errorf("模型输出没有“正文”一节")
 	}
@@ -296,4 +296,15 @@ func (l LLM) Check(ctx context.Context, in CheckInput) (CheckOutput, error) {
 		out.Comments = append(out.Comments, Comment{Text: r["意见"], Quote: r["所指原文"], Basis: r["依据"], Category: categoryKey[r["类别"]]})
 	}
 	return out, nil
+}
+
+// stripNotes 去掉正文末尾模型自加的中文说明行（如“（全文约 405 词……）”）：正文只放 PS 原文，顾问不直接编辑正文（US-0705-AC9）。
+var noteLine = regexp.MustCompile(`^\s*[（(][^A-Za-z]*[\p{Han}][^A-Za-z]*[）)]\s*$`)
+
+func stripNotes(body string) string {
+	lines := strings.Split(strings.TrimSpace(body), "\n")
+	for len(lines) > 0 && (noteLine.MatchString(lines[len(lines)-1]) || strings.TrimSpace(lines[len(lines)-1]) == "") {
+		lines = lines[:len(lines)-1]
+	}
+	return strings.Join(lines, "\n")
 }
