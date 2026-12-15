@@ -258,6 +258,21 @@ cases:
   source: GS-041
   given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: 6000, PS 版本.词数: 490, PS 版本.字符数: 6100}
   expect: 是
+- id: C-148a
+  target: fact.apply.ps_over_limit
+  source: Q-145
+  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: 3000, PS 版本.词数: null, PS 版本.字符数: null}
+  expect: 不判定
+- id: C-148b
+  target: fact.apply.ps_over_limit
+  source: Q-145
+  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: 3000, PS 版本.词数: 480, PS 版本.字符数: null}
+  expect: 不判定
+- id: C-148c
+  target: fact.apply.ps_over_limit
+  source: Q-145
+  given: {项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: 3000, PS 版本.词数: 520, PS 版本.字符数: null}
+  expect: 是
 - id: C-150
   target: fact.apply.materials_finalized
   source: Q-107
