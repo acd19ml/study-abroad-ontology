@@ -1,6 +1,6 @@
 # 19 侧栏里的推理图重新排版
 
-Status: ready-for-agent
+Status: resolved
 Type: task
 Blocked by: 09
 出处：Q-124 设计稿。记录：2026-12-14。
@@ -12,3 +12,7 @@ Blocked by: 09
 ## 建议
 
 按侧栏宽度（约 470px）改为纵向布局。
+
+## Answer
+
+2026-12-15：侧栏图按 468px 宽重新排版，不缩放（画板 8）。

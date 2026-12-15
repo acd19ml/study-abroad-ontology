@@ -40,11 +40,11 @@
 
 | 编号 | 事项 | 类型 | 状态 | 依赖 |
 |---|---|---|---|---|
-| [19](issues/19-relayout-graph-for-panel.md) | 侧栏里的推理图重新排版 | task | ready-for-agent | 09 |
-| [20](issues/20-streaming-multi-turn.md) | 画板 9 补多轮追问 | task | ready-for-agent | 07, 10 |
-| [21](issues/21-observe-by-session.md) | 观测台和运行详情按会话分组 | task | ready-for-agent | 11 |
-| [22](issues/22-catalogue-remaining-kinds.md) | 微组件目录补齐其余类别 | task | ready-for-agent | 08 |
-| [33](issues/33-apply-resolved-to-design.md) | 按已决项修改设计稿（01、03～10 起，持续追加） | task | ready-for-agent | — |
+| [19](issues/19-relayout-graph-for-panel.md) | 侧栏里的推理图重新排版 | task | resolved | 09 |
+| [20](issues/20-streaming-multi-turn.md) | 画板 9 补多轮追问 | task | resolved | 07, 10 |
+| [21](issues/21-observe-by-session.md) | 观测台和运行详情按会话分组 | task | resolved | 11 |
+| [22](issues/22-catalogue-remaining-kinds.md) | 微组件目录补齐其余类别 | task | resolved | 08 |
+| [33](issues/33-apply-resolved-to-design.md) | 按已决项修改设计稿（01、03～10 起，持续追加） | task | resolved | — |
 | [23](issues/23-walkthrough-and-ps-page.md) | 走查设计稿，之后细化 PS 稿件页 | grilling | ready-for-human | — |
 
 ## 后续工程（设计定稿后）
@@ -82,4 +82,5 @@
 | 11 | 会话只自己可见；模型负责人在观测台只读看整段；删除只隐藏；暂不分享 | Q-136 |
 | 12 | C47 按五点记入，第 6 章和 10.7 | Q-137 |
 | 28 | 检查脚本修正进 main；页面原型和假接口存分支 proto/ui-pages | Q-139 |
+| 19～22、33 | 设计稿按已决项修改并发布，待走查（23） | 设计稿 1797306297-2642 |
 | 13 | 规则检查在录入计数时触发，内容检查在新版本产生时触发，之后自动交顾问确认 | Q-126 |
