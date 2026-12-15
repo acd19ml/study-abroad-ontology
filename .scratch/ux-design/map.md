@@ -17,7 +17,7 @@
 | [05](issues/05-reasoning-graph-display.md) | 推理图的显示规则 | grilling | resolved | — |
 | [06](issues/06-one-graph-three-places.md) | 同一张推理图用在三处 | grilling | resolved | — |
 | [07](issues/07-streaming-rules.md) | 流式输出的交互规则 | grilling | resolved | — |
-| [08](issues/08-component-sizes-states.md) | 微组件的三种尺寸与流式状态 | grilling | ready-for-human | — |
+| [08](issues/08-component-sizes-states.md) | 微组件的三种尺寸与流式状态 | grilling | resolved | — |
 | [09](issues/09-side-panel.md) | 推理图改为侧栏，侧栏作检视器 | grilling | ready-for-human | — |
 | [10](issues/10-session-context.md) | 会话关联业务对象 | grilling | ready-for-human | — |
 | [11](issues/11-session-visibility.md) | 会话的可见范围 | grilling | ready-for-human | — |
@@ -44,7 +44,7 @@
 | [20](issues/20-streaming-multi-turn.md) | 画板 9 补多轮追问 | task | ready-for-agent | 07, 10 |
 | [21](issues/21-observe-by-session.md) | 观测台和运行详情按会话分组 | task | ready-for-agent | 11 |
 | [22](issues/22-catalogue-remaining-kinds.md) | 微组件目录补齐其余类别 | task | ready-for-agent | 08 |
-| [33](issues/33-apply-resolved-to-design.md) | 按已决项修改设计稿（01、03～07 起，持续追加） | task | ready-for-agent | — |
+| [33](issues/33-apply-resolved-to-design.md) | 按已决项修改设计稿（01、03～08 起，持续追加） | task | ready-for-agent | — |
 | [23](issues/23-walkthrough-and-ps-page.md) | 走查设计稿，之后细化 PS 稿件页 | grilling | ready-for-human | — |
 
 ## 后续工程（设计定稿后）
@@ -75,4 +75,5 @@
 | 05 | 按类别着色；未用到的元素问 AI 默认隐藏、观测台默认显示；回放只在观测台 | Q-130 |
 | 06 | 同一组件三处不同默认；依据挂在每条意见上；问 AI 与后台结果用侧栏，观测台用整页 | Q-131 |
 | 07 | 确定的先给、慢的后给；停止不计入评价；出错分缺信息和执行失败；离开页面生成继续 | Q-132 |
+| 08 | 三种尺寸，业务页面同用；六种状态按类别取用 | Q-133 |
 | 13 | 规则检查在录入计数时触发，内容检查在新版本产生时触发，之后自动交顾问确认 | Q-126 |

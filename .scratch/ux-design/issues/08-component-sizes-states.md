@@ -1,6 +1,6 @@
 # 08 微组件的三种尺寸与流式状态
 
-Status: ready-for-human
+Status: resolved
 Type: grilling
 出处：Q-123 推断。记录：2026-12-14。
 
@@ -11,3 +11,7 @@ Type: grilling
 ## 建议
 
 同意。
+
+## Answer
+
+2026-12-15，Q-133。三种尺寸，业务页面也用；六种状态（加“已停止”），按类别只用适用的几种。PRD NFR-10。
