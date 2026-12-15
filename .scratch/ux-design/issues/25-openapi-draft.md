@@ -12,3 +12,7 @@ Blocked by: 23
 ## 建议
 
 设计定稿后做。
+
+## 参考
+
+假接口在分支 `proto/ui-pages` 的 `app/agent/proto_api.py`（`git show proto/ui-pages:app/agent/proto_api.py`），按 ADR 0003 第 2 节的约定写；Q-126～Q-138 之后的模型改动（新活动、策略、事件）需一并反映。

@@ -55,7 +55,7 @@
 | [25](issues/25-openapi-draft.md) | 假接口整理为 OpenAPI 草案 | task | needs-triage | 23 |
 | [26](issues/26-backend-architecture.md) | 后端架构 | task | needs-triage | 25 |
 | [27](issues/27-adr-0003-section-5.md) | 修改 ADR 0003 第 5 节 | task | needs-triage | 23 |
-| [28](issues/28-prototype-code-fate.md) | 未提交的代码原型的去留 | grilling | ready-for-human | — |
+| [28](issues/28-prototype-code-fate.md) | 未提交的代码原型的去留 | grilling | resolved | — |
 
 ## 方法论
 
@@ -81,4 +81,5 @@
 | 10 | 问 AI 是统一入口、与页面并存；对话中用组件选对象，形成焦点，指代按焦点解释 | Q-135 |
 | 11 | 会话只自己可见；模型负责人在观测台只读看整段；删除只隐藏；暂不分享 | Q-136 |
 | 12 | C47 按五点记入，第 6 章和 10.7 | Q-137 |
+| 28 | 检查脚本修正进 main；页面原型和假接口存分支 proto/ui-pages | Q-139 |
 | 13 | 规则检查在录入计数时触发，内容检查在新版本产生时触发，之后自动交顾问确认 | Q-126 |
