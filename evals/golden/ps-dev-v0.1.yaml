@@ -1,14 +1,14 @@
 # 金标：切片 2 的内容检查题、起草题与追问清单题 v0.1 草案
 # 构建标准：evals/golden/README.md 第 12 节；实例数据：instances/ps-v0.1.yaml
 # 判断标准：用户的 PS 编写标准（B14，Q-150）。条目写法：“通用·四 真实性”指通用标准第四节底线中的真实性问题，“通用·三.4”指第三节第 4 项，“方向·营销”“方向·传媒”指对应方向标准。
-# 状态：全部 draft，由用户逐题判定（Q-149）。稿件均为虚构。2026-12-15 按编写标准重做，取代同日第一稿。
-version: 0.1-draft
+# 状态：2026-12-15 用户审题确认，10 道全部 confirmed（Q-151）。稿件均为虚构。2026-12-15 按编写标准重做，取代同日第一稿。
+version: 0.1
 prd_version: 0.1
 
 check_items:
 
 - id: PC-001
-  status: draft
+  status: confirmed
   student: S21
   program: P16
   draft: |
@@ -30,7 +30,7 @@ check_items:
   basis: [US-0706-AC1, US-0706-AC3, US-0701-AC4, C, Q-126, B14, Q-150]
 
 - id: PC-002
-  status: draft
+  status: confirmed
   student: S21
   program: P16
   draft: |
@@ -49,7 +49,7 @@ check_items:
   basis: [US-0706-AC1, US-0706-AC3, US-0701-AC3, US-0701-AC4, C, Q-126, B14, Q-150]
 
 - id: PC-003
-  status: draft
+  status: confirmed
   student: S21
   program: P16
   note: 较好的稿件，主要看误报
@@ -67,7 +67,7 @@ check_items:
   basis: [US-0706-AC1, US-0701-AC4, C, Q-126, B14, Q-150]
 
 - id: PC-004
-  status: draft
+  status: confirmed
   student: S22
   program: P17
   draft: |
@@ -83,7 +83,7 @@ check_items:
   basis: [US-0706-AC1, US-0706-AC3, US-0701-AC4, C, Q-126, B14, Q-150]
 
 - id: PC-005
-  status: draft
+  status: confirmed
   student: S22
   program: P17
   facts: ["（假设）顾问已录入背景事实 F6：实习时与组长就一条视频标题是否用夸张措辞有分歧；她主张不用，拿出同类视频评论区的误解作为理由，最后标题去掉了夸张的部分"]
@@ -101,7 +101,7 @@ check_items:
   basis: [US-0706-AC1, US-0701-AC4, C, Q-126, B14, Q-150]
 
 - id: PC-006
-  status: draft
+  status: confirmed
   student: S22
   program: P17
   draft: |
@@ -118,7 +118,7 @@ check_items:
 draft_items:
 
 - id: PD-001
-  status: draft
+  status: confirmed
   student: S21
   program: P16
   task: 为林可起草港湾大学市场营销理学硕士（2027 秋）的英文 PS
@@ -133,7 +133,7 @@ draft_items:
   basis: [US-0701-AC1, US-0701-AC3, US-0701-AC4, BR-13, US-0706-AC1, BR-17, C, B14, Q-150]
 
 - id: PD-002
-  status: draft
+  status: confirmed
   student: S22
   program: P17
   task: 为周岚起草维港大学媒体与传播文学硕士（2027 秋）的英文 PS
@@ -150,7 +150,7 @@ draft_items:
 followup_items:
 
 - id: PF-001
-  status: draft
+  status: confirmed
   student: S21
   must_ask:
     - {所指: F1, 缺什么: 本人从 300 条评价里怎样归纳出“甜度”这个结论，主管对建议的反应；能否核实建议是否被采纳}
@@ -163,7 +163,7 @@ followup_items:
   basis: [US-0602-AC3, B14, Q-150]
 
 - id: PF-002
-  status: draft
+  status: confirmed
   student: S22
   must_ask:
     - {所指: F1, 缺什么: 怎样判断价格数据无法核实，作者补充了什么来源，刊发后有什么反馈}
