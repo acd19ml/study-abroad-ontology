@@ -238,7 +238,7 @@ def check_terms(els):
     gloss = {}
     for m in re.finditer(r"^\*\*(.+?)\*\*:\n(.+)\n(?:别名：(.+)\n)?", text, re.M):
         gloss[m.group(1)] = [a.strip() for a in m.group(3).split("、")] if m.group(3) else []
-    terms = [e for e in els.values() if e["_type"] == "term"]
+    terms = [e for e in els.values() if e["_type"] == "term" and e.get("status") != "deprecated"]  # 停用的术语已从术语表删去
     owner = {}
     for t in terms:
         if t["name"] not in gloss:

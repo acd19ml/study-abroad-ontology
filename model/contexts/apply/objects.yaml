@@ -171,8 +171,25 @@ objects:
     - key: content
       name: 内容
       type: 文本
+      meaning: 通用标准，加上各申请方向的方向标准；起草、内容检查、生成追问清单时读取（Q-150）
       recorded_by: role.apply.consultant
-  refs: [US-0701-AC1, B11, Q-092, GLOSSARY]
+  refs: [US-0701-AC1, US-0701-AC4, B11, Q-092, B14, Q-150, GLOSSARY]
+
+- id: obj.apply.followup_list
+  name: 追问清单
+  status: active
+  description: AI 依据学生的背景事实和 PS 编写标准，列出的待向学生追问的细节；只是建议，问不问、怎么问由顾问决定（Q-150）
+  identity: [学生, 生成时间]
+  attributes:
+    - key: generated_at
+      name: 生成时间
+      type: 时间
+    - key: items
+      name: 追问内容
+      type: 文本
+      meaning: 逐条列出哪段经历还缺什么细节（本人做了什么、判断依据、结果等），附所指的背景事实
+      refs: [US-0602-AC3]
+  refs: [US-0602, B14, Q-150, GLOSSARY]
 
 # ---------- 学生与背景事实（E06） ----------
 
@@ -379,20 +396,10 @@ objects:
 - id: obj.apply.ps_document
   name: PS 稿件
   status: active
-  description: 一篇 PS。项目最终稿属于一个申请；方向通用初稿不是必经步骤。
-  identity: [[申请], [学生, 方向]]  # 两种稿件各一种标识：项目最终稿按申请，方向通用初稿按学生与方向（Q-146）
-  attributes:
-    - key: doc_type
-      name: 稿件类型
-      type: 枚举
-      values: [{key: program_final, name: 项目最终稿}, {key: direction_generic, name: 方向通用初稿}]
-      recorded_by: role.apply.consultant
-      refs: [US-0702-AC1, US-0702-AC3]
-    - key: direction
-      name: 方向
-      type: 文本
-      meaning: 方向通用初稿所属的申请方向（“方向”暂不建对象，Q-096 G4）
-      recorded_by: role.apply.consultant
+  description: 一篇项目最终稿，属于一个申请；学生选定项目后才写正文（Q-150）。
+  identity: [申请]
+  attributes: []
+  retired_keys: [doc_type, direction]  # 稿件类型、方向：方向通用初稿取消（Q-150）
   refs: [US-0702, GLOSSARY]
 
 - id: obj.apply.ps_version
@@ -446,20 +453,18 @@ objects:
       refs: [US-0707-AC1]
   states:
     key: status
-    values: [{key: pending_check, name: 待检查}, {key: check_passed, name: 检查合格}, {key: check_failed, name: 检查不合格}, {key: student_final_confirmed, name: 学生已最终确认}, {key: no_length_check, name: 不检查长度}]
+    values: [{key: pending_check, name: 待检查}, {key: check_passed, name: 检查合格}, {key: check_failed, name: 检查不合格}, {key: student_final_confirmed, name: 学生已最终确认}]  # 退役取值 no_length_check（不检查长度，Q-150）
     initial: 待检查
     transitions:
-      - { from: null, to: 待检查, by: act.apply.draft_ps, when: PS 稿件.稿件类型 = 项目最终稿, refs: [BR-16] }
-      - { from: null, to: 待检查, by: act.apply.revise_ps, when: PS 稿件.稿件类型 = 项目最终稿, refs: [BR-16, US-0705-AC2] }
-      - { from: null, to: 不检查长度, by: act.apply.draft_ps, when: PS 稿件.稿件类型 = 方向通用初稿, refs: [US-0702-AC4, US-0702-AC5] }
-      - { from: null, to: 不检查长度, by: act.apply.revise_ps, when: PS 稿件.稿件类型 = 方向通用初稿, refs: [US-0702-AC4, US-0702-AC5] }
+      - { from: null, to: 待检查, by: act.apply.draft_ps, refs: [BR-16] }
+      - { from: null, to: 待检查, by: act.apply.revise_ps, refs: [BR-16, US-0705-AC2] }
       - { from: null, to: 待检查, by: act.apply.upload_student_edit, refs: [BR-16, US-0705-AC4] }
       - { from: 待检查, to: 检查合格, by: act.apply.check_ps, when: PS 版本.是否超长 = 否, refs: [US-0706] }
       - { from: 待检查, to: 检查不合格, by: act.apply.check_ps, refs: [BR-17, US-0706-AC2] }
       - { from: 检查不合格, to: 待检查, by: act.apply.record_ps_counts, refs: [Q-126] }
       - { from: 检查合格, to: 待检查, by: act.apply.record_ps_counts, refs: [Q-126] }
       - { from: 检查合格, to: 学生已最终确认, by: act.apply.record_final_confirmation, when: PS 版本.是当前版本 = 是, refs: [BR-18, US-0708-AC3] }
-    note: 每个版本只经历一次检查；修改不改变旧版本的状态，而是形成新版本（从“待检查”开始）。方向通用初稿没有长度上限可比，它的版本停在“不检查长度”，内容检查照做；改写成项目最终稿是另一篇稿件（Q-143）。
+    note: 每个版本只经历一次检查；修改不改变旧版本的状态，而是形成新版本（从“待检查”开始）。
   retired_keys: [check_notes]  # 检查记录：改为逐条的检查意见（Q-143）
   refs: [US-0705, US-0706, US-0708, GLOSSARY]
 
@@ -703,7 +708,7 @@ relations:
 - { id: rel.apply.student_has_facts, status: active, name: 学生的背景事实, from: obj.apply.student, to: obj.apply.background_fact, kind: composition, cardinality: "1:n", refs: [BR-11, BR-12] }
 - { id: rel.apply.student_has_materials, status: active, name: 学生的客户材料, from: obj.apply.student, to: obj.apply.client_material, kind: composition, cardinality: "1:n", refs: [US-0601] }
 - { id: rel.apply.student_has_recommendations, status: active, name: 学生的项目建议, from: obj.apply.student, to: obj.apply.program_recommendation, kind: composition, cardinality: "1:n", refs: [US-0501] }
-- { id: rel.apply.generic_draft_of_student, status: active, name: 方向通用初稿属于学生, from: obj.apply.ps_document, to: obj.apply.student, kind: reference, cardinality: "n:1", description: 只用于稿件类型为方向通用初稿的 PS 稿件；PS 稿件单独成为一致性边界（与申请之间用引用），见 application_has_ps, refs: [US-0702-AC1] }
+- { id: rel.apply.generic_draft_of_student, status: deprecated, name: 方向通用初稿属于学生, from: obj.apply.ps_document, to: obj.apply.student, kind: reference, cardinality: "n:1", description: 只用于稿件类型为方向通用初稿的 PS 稿件；PS 稿件单独成为一致性边界（与申请之间用引用），见 application_has_ps, refs: [US-0702-AC1] }
 - { id: rel.apply.student_has_other_documents, status: active, name: 学生的其他文书, from: obj.apply.student, to: obj.apply.other_document, kind: composition, cardinality: "1:n", refs: [US-1701-AC1] }
 - { id: rel.apply.student_has_language_followup, status: active, name: 学生的语言准备跟进, from: obj.apply.student, to: obj.apply.language_followup, kind: composition, cardinality: "1:1", refs: [US-1001] }
 - { id: rel.apply.application_of_student, status: active, name: 申请属于学生, from: obj.apply.application, to: obj.apply.student, kind: reference, cardinality: "n:1", refs: [US-1103] }
@@ -716,7 +721,8 @@ relations:
 - { id: rel.apply.item_refers_version, status: active, name: 清单项对应的最终版本, from: obj.apply.checklist_item, to: obj.apply.ps_version, kind: reference, cardinality: "n:1", description: PS 一项对应学生已最终确认的版本；其他材料的版本对象不在本次范围, refs: [US-1101-AC1, US-1101-AC7] }
 - { id: rel.apply.version_cites_facts, status: active, name: 稿件引用的背景事实, from: obj.apply.ps_version, to: obj.apply.background_fact, kind: reference, cardinality: "n:m", description: 更正某条事实时，只影响引用了它的稿件, refs: [US-1701-AC1, US-0604] }
 - { id: rel.apply.version_refers_reviewed_ps, status: active, name: 参考的已审核 PS, from: obj.apply.ps_version, to: obj.apply.ps_version, kind: reference, cardinality: "n:m", description: 只能是同一学生其他项目的已审核的 PS, refs: [BR-13, BR-19, US-0701-AC1] }
-- { id: rel.apply.version_refers_generic_draft, status: active, name: 参考的方向通用初稿, from: obj.apply.ps_version, to: obj.apply.ps_document, kind: reference, cardinality: "n:0..1", refs: [US-0701-AC1, US-0702-AC3] }
+- { id: rel.apply.version_refers_generic_draft, status: deprecated, name: 参考的方向通用初稿, from: obj.apply.ps_version, to: obj.apply.ps_document, kind: reference, cardinality: "n:0..1", refs: [US-0701-AC1, US-0702-AC3] }
+- { id: rel.apply.followup_list_of_student, status: active, name: 学生的追问清单, from: obj.apply.student, to: obj.apply.followup_list, kind: composition, cardinality: "1:n", refs: [US-0602-AC3, Q-150] }
 - { id: rel.apply.version_uses_standard, status: active, name: 依据的 PS 编写标准, from: obj.apply.ps_version, to: obj.apply.ps_writing_standard, kind: reference, cardinality: "n:1", refs: [US-0701-AC1] }
 - { id: rel.apply.other_document_cites_facts, status: active, name: 其他文书引用的背景事实, from: obj.apply.other_document, to: obj.apply.background_fact, kind: reference, cardinality: "n:m", refs: [US-1701-AC1] }
 - { id: rel.apply.recommendation_uses_requirement, status: active, name: 项目建议依据的要求, from: obj.apply.program_recommendation, to: obj.apply.program_requirement, kind: reference, cardinality: "n:1", refs: [US-0501, US-1701-AC2] }

@@ -330,9 +330,8 @@ policies:
   status: active
   untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   trigger: evt.apply.ps_counts_recorded
-  when: PS 稿件.稿件类型 = 项目最终稿（方向通用初稿没有长度上限可比，只做内容检查）
   then: act.apply.check_ps
-  refs: [US-0706-AC5, US-0702-AC4, Q-126]
+  refs: [US-0706-AC5, Q-126]
 
 - id: pol.apply.check_content_on_new_version
   name: 新版本即检查内容

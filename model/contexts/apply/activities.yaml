@@ -255,6 +255,21 @@ activities:
   execution_level: 执行前确认  # AI 从材料读出，顾问确认后录入（Q-142）
   refs: [BR-11, US-0602, US-0603, US-0606, B4, Q-022, B12, Q-094]
 
+- id: act.apply.generate_followup_list
+  name: 生成追问清单
+  status: active
+  untested: 开发集 v0.1 没有题目检验（Q-150）
+  capability: cap.apply.background_facts
+  inputs: [本学生的已确认背景事实和素材, PS 编写标准（通用标准和该方向的方向标准）]
+  outputs: [obj.apply.followup_list]
+  pre: —
+  post:
+    effect: 对照编写标准，逐段经历列出还缺的细节（本人做了什么、判断依据、结果等），供顾问与学生沟通时使用；不编造，不替学生回答
+    attributes: [追问清单.生成时间, 追问清单.追问内容]
+  role: role.apply.ai_assistant
+  execution_level: 自动执行  # 只是建议，不改业务事实；问不问由顾问决定（Q-150）
+  refs: [US-0602-AC3, B14, Q-150]
+
 - id: act.apply.correct_background_fact
   name: 更正背景事实
   status: active
@@ -289,7 +304,7 @@ activities:
   name: 起草 PS
   status: active
   capability: cap.apply.writing
-  inputs: [项目要求和课程, 本学生的已确认背景事实和素材, 方向通用初稿（如有）, 本学生其他项目的已审核的 PS, PS 编写标准, 已确认的中文稿（如有）]
+  inputs: [项目要求和课程, 本学生的已确认背景事实和素材, 本学生其他项目的已审核的 PS, PS 编写标准（通用标准和该方向的方向标准）, 已确认的中文稿（如有）]
   outputs: [obj.apply.ps_version]
   pre: 申请.还没递交 = 是
   pre_check: ["申请.还没递交", "=", "是"]
@@ -300,24 +315,24 @@ activities:
     emits: [evt.apply.ps_version_created]
   role: role.apply.ai_assistant
   execution_level: 执行后复核  # 新版本经检查后交顾问确认（US-0707）
-  refs: [US-0701, US-0702, US-0704, BR-13, BR-15, BR-19, BR-31, BR-33, B6, B7, Q-063, Q-066, Q-092]
+  refs: [US-0701, US-0702, US-0704, BR-13, BR-15, BR-19, BR-31, BR-33, B6, B7, Q-063, Q-066, Q-092, Q-150]
 
 - id: act.apply.revise_ps
   name: 修改 PS
   status: active
   capability: cap.apply.writing
-  inputs: [obj.apply.ps_version, 这一版顾问认同的检查意见（含顾问补充的，按发给学生的措辞）, 学生或顾问的反馈]
+  inputs: [obj.apply.ps_version, 这一版顾问认同的检查意见（含顾问补充的，按发给学生的措辞）, 学生或顾问的反馈, 本学生的已确认背景事实和素材]
   outputs: [obj.apply.ps_version]
   pre: 申请.还没递交 = 是
   pre_check: ["申请.还没递交", "=", "是"]
   post:
-    effect: 涉及经历内容或只涉及英文措辞的修改，都可以直接改英文，不必回到中文；形成新版本
+    effect: 涉及经历内容或只涉及英文措辞的修改，都可以直接改英文，不必回到中文；形成新版本。反馈中补充的新经历细节，先由顾问录入背景事实，再据此修改，不把只出现在反馈里的细节写进稿件
     attributes: [PS 版本.来源, PS 版本.正文]
     fixed: {PS 版本.来源: 依据反馈修改}  # 活动固定写入，不由执行者填写（Q-146）
     emits: [evt.apply.ps_version_created]
   role: role.apply.ai_assistant
   execution_level: 执行后复核  # 新版本经检查后交顾问确认（US-0707）
-  refs: [BR-16, US-0705-AC1, US-0705-AC2, US-0705-AC7, B8, Q-079, Q-092]
+  refs: [BR-16, US-0705-AC1, US-0705-AC2, US-0705-AC7, US-0705-AC10, B8, Q-079, Q-092, Q-150]
 
 - id: act.apply.upload_student_edit
   name: 上传学生自改稿
@@ -374,18 +389,18 @@ activities:
   status: active
   untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   capability: cap.apply.writing
-  inputs: [obj.apply.ps_version, 项目要求和课程, 本学生的已确认背景事实和素材, 此前版本中驳回原因为“学生坚持要这么写”的检查意见]
+  inputs: [obj.apply.ps_version, 项目要求和课程, 本学生的已确认背景事实和素材, PS 编写标准（通用标准和该方向的方向标准）, 此前版本中驳回原因为“学生坚持要这么写”的检查意见]
   outputs: [obj.apply.check_comment]
   pre: —
   post:
-    effect: 检查题目回应、字数和格式、背景真实、项目匹配、语言与结构（长度由“检查 PS”判定）；结果是逐条的检查意见，附依据，交顾问逐条处理。学生坚持要这么写的地方，同一处内容未改动的不再提
+    effect: 检查题目回应、字数和格式、背景真实、项目匹配、语言与结构（长度由“检查 PS”判定）；结果是逐条的检查意见，依据引用项目要求、背景事实或 PS 编写标准中的条目，交顾问逐条处理。学生坚持要这么写的地方，同一处内容未改动的不再提
     attributes: [检查意见.序号, 检查意见.意见内容, 检查意见.所指原文, 检查意见.意见依据, 检查意见.意见来源]
     fixed: {检查意见.意见来源: AI 检查}  # 活动固定写入，不由执行者填写（Q-146）
     emits: [evt.apply.ps_content_checked]
   role: role.apply.ai_assistant
   execution_level: 执行后复核  # 检查意见由顾问逐条处理（Q-126）
   # 由策略 pol.apply.check_content_on_new_version 触发（Q-126）
-  refs: [US-0706-AC1, US-0706-AC3, US-0705-AC6, BR-36, C, Q-126]
+  refs: [US-0706-AC1, US-0706-AC3, US-0705-AC6, US-0701-AC4, BR-36, C, Q-126, Q-150]
 
 - id: act.apply.submit_for_review
   name: 交顾问确认

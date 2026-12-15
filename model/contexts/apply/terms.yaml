@@ -33,8 +33,8 @@ terms:
 - { id: term.apply.t29, name: 参考稿, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.client_material/用途 }
 - { id: term.apply.t30, name: 文书交付稿, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }
 - { id: term.apply.t31, name: 中文核对稿, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.ps_version/语言, aliases: [中文稿] }
-- { id: term.apply.t32, name: PS 通用初稿, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.ps_document/稿件类型, aliases: [方向通用初稿, 通用初稿] }
-- { id: term.apply.t33, name: PS 项目最终递交稿, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.ps_document/稿件类型, aliases: [项目最终稿, 最终递交稿] }
+- { id: term.apply.t32, name: PS 通用初稿, status: deprecated, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.ps_document/稿件类型, aliases: [方向通用初稿, 通用初稿] }
+- { id: term.apply.t33, name: PS 项目最终递交稿, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.ps_document, aliases: [项目最终稿, 最终递交稿] }
 - { id: term.apply.t34, name: 英文生成稿, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.ps_version/语言, aliases: [英文稿] }
 - { id: term.apply.t35, name: 已审核的 PS, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: fact.apply.reviewed_ps, aliases: [已定稿的英文 PS] }
 - { id: term.apply.t36, name: PS 编写标准, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.ps_writing_standard }

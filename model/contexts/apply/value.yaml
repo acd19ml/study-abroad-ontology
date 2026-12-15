@@ -44,7 +44,7 @@ flows:
   status: active
   value_stream: vs.apply.full_service
   main_object: obj.apply.student
-  activities: [act.apply.record_background_fact, act.apply.correct_background_fact, act.apply.resolve_material_conflict]
+  activities: [act.apply.generate_followup_list, act.apply.record_background_fact, act.apply.correct_background_fact, act.apply.resolve_material_conflict]
   start: null
   end: null
   refs: [US-0602, US-0603, US-0605, US-0606]

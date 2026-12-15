@@ -160,16 +160,26 @@ US-0701-AC2:
   - {at: rule.apply.no_other_students, p: 输入中有其他学生的个人经历或成稿}
 US-0701-AC3:
   - {at: act.apply.draft_ps, p: 缺少的明确列出、不编造}
+US-0701-AC4:
+  - {at: obj.apply.ps_writing_standard/内容, p: 起草、内容检查、生成追问清单时读取}
+  - {at: act.apply.check_ps_content, p: 依据引用项目要求、背景事实或 PS 编写标准中的条目}
+  - {at: rel.apply.version_uses_standard, p: 依据的 PS 编写标准}
+  - {at: "GLOSSARY:PS 编写标准", p: 修改不需要改模型}
 US-0702-AC1:
-  - {at: "GLOSSARY:PS 通用初稿", p: 学生背景事实共用，不同方向分别准备初稿}
-  - {at: obj.apply.ps_document, p: 项目最终稿属于一个申请}
+  - {at: obj.apply.ps_document, p: 学生选定项目后才写正文}
+  - {at: obj.apply.ps_document, p: 一篇项目最终稿，属于一个申请}
   - {at: "GLOSSARY:PS 项目最终递交稿", p: 一个任务指定多个项目时分别编写}
   - {at: act.apply.draft_ps, p: 有分支的按所选分支定制}
   - {at: rel.apply.application_has_ps, p: 一个项目一篇 PS}
 US-0702-AC2:
   - {at: flow.apply.ps_preparation, p: 每个已选项目都要准备 PS}
 US-0702-AC3:
-  - {at: obj.apply.ps_document, p: 方向通用初稿不是必经步骤}
+  - {at: act.apply.record_background_fact, p: 含追问得到的口述细节}
+US-0602-AC3:
+  - {at: act.apply.generate_followup_list, p: 逐段经历列出还缺的细节}
+  - {at: obj.apply.followup_list, p: 问不问、怎么问由顾问决定}
+US-0705-AC10:
+  - {at: act.apply.revise_ps, p: 反馈中补充的新经历细节，先由顾问录入背景事实，再据此修改}
 US-0703-AC1:
   - {at: "GLOSSARY:中文核对稿", p: 可选步骤：学生也可以直接核对英文稿}
 US-0703-AC2:
@@ -230,13 +240,10 @@ US-0706-AC5:
   - {at: pol.apply.check_on_counts, p: 'then": "act.apply.check_ps'}
   - {at: pol.apply.check_content_on_new_version, p: 'then": "act.apply.check_ps_content'}
   - {at: act.apply.record_ps_counts, p: 改正后重新检查}
-US-0702-AC4:
-  - {at: pol.apply.check_on_counts, p: 方向通用初稿没有长度上限可比，只做内容检查}
-US-0702-AC5:
-  - {at: obj.apply.ps_version, p: 它的版本停在“不检查长度”}
 US-0707-AC2:
   - {at: pol.apply.review_after_content_check, p: 'then": "act.apply.submit_for_review'}
-  - {at: act.apply.check_ps_content, p: 结果是逐条的检查意见，附依据，交顾问逐条处理}
+  - {at: act.apply.check_ps_content, p: 结果是逐条的检查意见}
+  - {at: act.apply.check_ps_content, p: 交顾问逐条处理}
   - {at: act.apply.handle_check_comments, p: 顾问逐条认同或驳回（选原因），可以补一条、改措辞}
   - {at: obj.apply.check_comment/驳回原因, p: 事实有但没录}
   - {at: act.apply.check_ps, p: 结论体现为版本状态，不是检查意见，不能驳回}
