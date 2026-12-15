@@ -31,7 +31,7 @@
 | [13](issues/13-check-policy-triggered.md) | 检查 PS、交顾问确认改为策略触发 | grilling | resolved | — |
 | [14](issues/14-rule-on-result-state.md) | 规则引用活动的结果状态 | task | needs-triage | — |
 | [15](issues/15-over-limit-undetermined.md) | 长度都未录入时“是否超长”不判定 | task | ready-for-agent | — |
-| [16](issues/16-missing-preconditions.md) | 两项活动缺前置条件 | grilling | ready-for-human | — |
+| [16](issues/16-missing-preconditions.md) | 两项活动缺前置条件 | grilling | resolved | — |
 | [17](issues/17-fixed-values-not-user-input.md) | 活动写入的固定取值不由用户选择 | task | ready-for-agent | — |
 | [18](issues/18-titles-from-identity.md) | 页面标题按对象标识组成 | task | ready-for-agent | — |
 | [31](issues/31-check-items-modeling.md) | 检查意见的逐条记录怎样建模；通用初稿的检查状态 | task | needs-triage | — |
@@ -69,6 +69,7 @@
 | 编号 | 结论 | 记录 |
 |---|---|---|
 | 01 | 后台结果逐条处理，评价随处理产生；不处理不计入质量 | Q-126 |
+| 16 | 前置条件只防错；交顾问确认要求当前版本，录入核对确认要求还没递交 | Q-138 |
 | 02 | 线上归因加“反馈不成立”“业务数据”两层在前；AI 初归因、用户确认 | Q-127、C48 |
 | 03 | 同一应用、“运营”组按角色显示；新增“模型负责人”；顾问端“我的反馈” | Q-128 |
 | 04 | 步骤分读取、系统、AI 三类；只有 AI 用紫色；无依据的句子标出并计入越界 | Q-129 |

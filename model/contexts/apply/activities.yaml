@@ -369,13 +369,14 @@ activities:
   capability: cap.apply.writing
   inputs: [obj.apply.ps_version]
   outputs: [obj.apply.ps_version]
-  pre: —
+  pre: PS 版本.是当前版本 = 是（过时版本的检查单不再交给顾问；检查不合格的照样交，顾问要据此出修改意见）
+  pre_check: ["PS 版本.是当前版本", "=", "是"]
   post:
     effect: 附上交付说明
     attributes: [PS 版本.交付说明]
   role: role.apply.ai_assistant
   # 由策略 pol.apply.review_after_content_check 触发（Q-126）
-  refs: [US-0707, B6, Q-056, Q-126]
+  refs: [US-0707, B6, Q-056, Q-126, Q-138]
 
 - id: act.apply.record_student_review
   name: 录入学生核对确认
@@ -383,13 +384,14 @@ activities:
   capability: cap.apply.writing
   inputs: [obj.apply.ps_version]
   outputs: [obj.apply.ps_version]
-  pre: —
+  pre: 申请.还没递交 = 是（只记下学生说这一版内容属实，不要求检查合格或已交顾问确认；定稿由录入学生最终确认拦截）
+  pre_check: ["申请.还没递交", "=", "是"]
   post:
     effect: 学生在微信中核对，顾问录入
     attributes: [PS 版本.学生核对确认]
   role: role.apply.consultant
   confirmed_by: role.apply.student
-  refs: [BR-14, US-0703, B4, B8, Q-074, Q-092]
+  refs: [BR-14, US-0703, B4, B8, Q-074, Q-092, Q-138]
 
 - id: act.apply.record_final_confirmation
   name: 录入学生最终确认

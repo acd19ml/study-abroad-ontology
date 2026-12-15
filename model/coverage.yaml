@@ -220,6 +220,10 @@ US-0702-AC4:
 US-0707-AC2:
   - {at: pol.apply.review_after_content_check, p: 'then": "act.apply.submit_for_review'}
   - {at: act.apply.check_ps_content, p: 结果是逐条的检查意见，交顾问逐条确认}
+US-0703-AC4:
+  - {at: act.apply.record_student_review, p: 不要求检查合格或已交顾问确认}
+US-0707-AC3:
+  - {at: act.apply.submit_for_review, p: 过时版本的检查单不再交给顾问；检查不合格的照样交}
 US-0707-AC1:
   - {at: obj.apply.ps_version/交付说明, p: 采用的关键要求及出处、使用的背景依据、检查结果、需要顾问决定的问题}
 US-0708-AC1:
