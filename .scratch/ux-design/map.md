@@ -13,7 +13,7 @@
 | [01](issues/01-bg-agent-evaluation.md) | 后台 agent 怎样评价 | grilling | resolved | — |
 | [02](issues/02-attribution-order.md) | 坏例归因的顺序与裁决人 | grilling | resolved | — |
 | [03](issues/03-ops-nav-and-user.md) | 观测台与运营闭环的位置和使用者 | grilling | resolved | — |
-| [04](issues/04-reasoning-step-types.md) | 推理步骤的三类标注 | grilling | ready-for-human | — |
+| [04](issues/04-reasoning-step-types.md) | 推理步骤的三类标注 | grilling | resolved | — |
 | [05](issues/05-reasoning-graph-display.md) | 推理图的显示规则 | grilling | ready-for-human | — |
 | [06](issues/06-one-graph-three-places.md) | 同一张推理图用在三处 | grilling | ready-for-human | — |
 | [07](issues/07-streaming-rules.md) | 流式输出的交互规则 | grilling | ready-for-human | — |
@@ -44,6 +44,7 @@
 | [20](issues/20-streaming-multi-turn.md) | 画板 9 补多轮追问 | task | ready-for-agent | 07, 10 |
 | [21](issues/21-observe-by-session.md) | 观测台和运行详情按会话分组 | task | ready-for-agent | 11 |
 | [22](issues/22-catalogue-remaining-kinds.md) | 微组件目录补齐其余类别 | task | ready-for-agent | 08 |
+| [33](issues/33-apply-resolved-to-design.md) | 按已决项修改设计稿（01、03、04 起，持续追加） | task | ready-for-agent | — |
 | [23](issues/23-walkthrough-and-ps-page.md) | 走查设计稿，之后细化 PS 稿件页 | grilling | ready-for-human | — |
 
 ## 后续工程（设计定稿后）
@@ -70,4 +71,5 @@
 | 01 | 后台结果逐条处理，评价随处理产生；不处理不计入质量 | Q-126 |
 | 02 | 线上归因加“反馈不成立”“业务数据”两层在前；AI 初归因、用户确认 | Q-127、C48 |
 | 03 | 同一应用、“运营”组按角色显示；新增“模型负责人”；顾问端“我的反馈” | Q-128 |
+| 04 | 步骤分读取、系统、AI 三类；只有 AI 用紫色；无依据的句子标出并计入越界 | Q-129 |
 | 13 | 规则检查在录入计数时触发，内容检查在新版本产生时触发，之后自动交顾问确认 | Q-126 |
