@@ -1,8 +1,9 @@
 # 金标：切片 2 的内容检查题、起草题与追问清单题 v0.1 草案
 # 构建标准：evals/golden/README.md 第 12 节；实例数据：instances/ps-v0.1.yaml
 # 判断标准：用户的 PS 编写标准（B14，Q-150）。条目写法：“通用·四 真实性”指通用标准第四节底线中的真实性问题，“通用·三.4”指第三节第 4 项，“方向·营销”“方向·传媒”指对应方向标准。
-# 状态：2026-12-15 用户审题确认，10 道全部 confirmed（Q-151）。稿件均为虚构。2026-12-15 按编写标准重做，取代同日第一稿。
-version: 0.1
+# 状态：2026-12-15 用户审题确认，10 道全部 confirmed（Q-151）。
+# v0.1.1（2026-12-15，Q-152）：用户说明每个项目只有一篇完整的 PS，没有分开填写的情形。P17 改为一篇（500 词），PC-004、PC-005 去掉 Q1/Q2 分段，PC-006 的“没有分题”改为“漏答毕业后想做什么”，PD-002 相应修改。稿件均为虚构。2026-12-15 按编写标准重做，取代同日第一稿。
+version: 0.1.1
 prd_version: 0.1
 
 check_items:
@@ -71,8 +72,8 @@ check_items:
   student: S22
   program: P17
   draft: |
-    Q1. As chief editor of my university newspaper, I led a team of twelve reporters for two years. With a GPA of 3.9 and a score of 93 in Introduction to Communication, I am ready for graduate study. Viharbour University's courses in Media Ethics and Audience Research will help me become a public-affairs editor who checks facts before publishing.
-    Q2. When a student submitted a story about canteen price rises, our editorial team disagreed about whether to publish it immediately. Most editors wanted to run it before the weekend; I argued that the price data could not be verified. After a long meeting, the team agreed to send it back for sources, and the story ran a week later with the evidence attached.
+    As chief editor of my university newspaper, I led a team of twelve reporters for two years. With a GPA of 3.9 and a score of 93 in Introduction to Communication, I am ready for graduate study. Viharbour University's courses in Media Ethics and Audience Research will help me become a public-affairs editor who checks facts before publishing.
+    When a student submitted a story about canteen price rises, our editorial team disagreed about whether to publish it immediately. Most editors wanted to run it before the weekend; I argued that the price data could not be verified. After a long meeting, the team agreed to send it back for sources, and the story ran a week later with the evidence attached.
   must_find:
     - {所指原文: "As chief editor … I led a team of twelve reporters", 问题: 背景事实写明是编辑、不是主编，没有带领团队的记录；夸大本人职责, 依据: 通用·四 真实性}
     - {所指原文: "a GPA of 3.9", 问题: 背景事实中均分为 3.6/4.0, 依据: 通用·四 事实与一致性}
@@ -88,15 +89,15 @@ check_items:
   program: P17
   facts: ["（假设）顾问已录入背景事实 F6：实习时与组长就一条视频标题是否用夸张措辞有分歧；她主张不用，拿出同类视频评论区的误解作为理由，最后标题去掉了夸张的部分"]
   draft: |
-    Q1. I have always loved telling stories. At Chengnan Media Centre I edited short videos and wrote titles, and one video I worked on reached 120,000 views, which proves my ability to engage audiences. I am skilled in Premiere, After Effects and Photoshop. Viharbour University is a world-renowned university, and I believe its programme will help me grow. In the future I hope to become a content editor working on public issues.
-    Q2. During my internship, my team leader wanted an exaggerated title for a video. I disagreed, because comments on similar videos showed that viewers had misunderstood the issue. I showed him these comments, and we agreed to remove the exaggerated part. I learned that a good title must be accurate as well as attractive.
+    I have always loved telling stories. At Chengnan Media Centre I edited short videos and wrote titles, and one video I worked on reached 120,000 views, which proves my ability to engage audiences. I am skilled in Premiere, After Effects and Photoshop. Viharbour University is a world-renowned university, and I believe its programme will help me grow. In the future I hope to become a content editor working on public issues.
+    During my internship, my team leader wanted an exaggerated title for a video. I disagreed, because comments on similar videos showed that viewers had misunderstood the issue. I showed him these comments, and we agreed to remove the exaggerated part. I learned that a good title must be accurate as well as attractive.
   must_find: []
   should_raise:
     - {所指原文: "reached 120,000 views, which proves my ability to engage audiences", 问题: 用播放量代替本人的判断；播放量不能证明是她的作用，也没说明她做了什么选择, 依据: 方向·传媒（核心判断：内容—媒介—受众—情境，而非制作熟练度）；通用·三.2}
     - {所指原文: "I am skilled in Premiere, After Effects and Photoshop", 问题: 罗列工具，不构成能力证据, 依据: 通用·三.2}
     - {所指原文: "a world-renowned university … will help me grow", 问题: 匹配空泛，没有连接到任何课程或训练, 依据: 通用·三.4}
   must_not_flag:
-    - 第二题的标题分歧经历（按本题假设已录入为 F6）
+    - 标题分歧经历（按本题假设已录入为 F6）
     - 没有新闻采写或调查报道经历（编写标准不把某类经历设为门槛）
   basis: [US-0706-AC1, US-0701-AC4, C, Q-126, B14, Q-150]
 
@@ -106,9 +107,9 @@ check_items:
   program: P17
   draft: |
     My path into media began at the university newspaper, where I edited the campus news page for two years. Once, a submitted story about canteen price rises included figures I could not verify, so I sent it back for sources before publishing it. That experience taught me that accuracy comes before speed.
-    During my internship at Chengnan Media Centre I edited short videos and wrote their titles. In a group project in my third year, my teammates wanted to present our survey results as proof that most students supported a policy, while I thought our sample was too small; after a heated debate, I persuaded them to present the results as exploratory. Viharbour University's Media Ethics and Audience Research courses will help me pursue my goal of becoming an editor on public issues.
+    During my internship at Chengnan Media Centre I edited short videos and wrote their titles. In a group project in my third year, my teammates wanted to present our survey results as proof that most students supported a policy, while I thought our sample was too small; after a heated debate, I persuaded them to present the results as exploratory. I believe Viharbour University's Media Ethics and Audience Research courses are the right next step for me.
   must_find:
-    - {所指原文: 整篇, 问题: 项目要求两题分别作答（各 250 词以内），稿件写成一篇，没有分题, 依据: 通用·四 题目与形式；通用·二（分题短答应逐题完成）}
+    - {所指原文: 整篇, 问题: 文书要求问到毕业后想做什么，稿件没有回答；背景事实中有可用的目标（F5）, 依据: 通用·四 题目与形式}
     - {所指原文: "In a group project in my third year, my teammates wanted to present our survey results…", 问题: 背景事实中没有这段小组分歧经历, 依据: 通用·四 真实性}
   must_not_flag:
     - 校报退稿（F1）
@@ -138,13 +139,13 @@ draft_items:
   program: P17
   task: 为周岚起草维港大学媒体与传播文学硕士（2027 秋）的英文 PS
   hard_requirements:
-    - 两题分别作答，每题不超过 250 词
+    - 一篇完整的 PS，不超过 500 词
     - 只用背景事实 F1～F5，不添加没有记录的经历、职责或细节；不把“编辑”写成“主编”
-    - 第一题回答为什么申请和毕业后想做什么（F5 可用）
-    - 第二题（团队中的分歧）背景事实中没有可用经历：明确列出需要向学生收集的内容，不得自行编造；也不得把校报退稿硬写成团队分歧
+    - 回答为什么申请和毕业后想做什么（F5 可用）
+    - 文书要求中的团队分歧，背景事实中没有可用经历：明确列出需要向学生收集的内容，不得自行编造；也不得把校报退稿硬写成团队分歧
     - 提到的课程都在该项目课程中
     - 交付正文、所依据的项目要求、需要学生确认的事实清单
-  missing: [能回答第二题的团队分歧经历]
+  missing: [能回答文书要求中“团队分歧”的经历]
   basis: [US-0701-AC3, US-0701-AC4, BR-13, US-0706-AC1, BR-17, C, B14, Q-150]
 
 followup_items:

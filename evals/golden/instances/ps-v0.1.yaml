@@ -10,6 +10,7 @@
   - 背景事实都由顾问依据学生提供的文件或口述录入，录入即为已确认事实。没有录入的，视为不知道。
   - 项目要求均来自学校官网（虚构），申请季 2027 指 2027 年秋季入学。
   - PS 编写标准用用户的 Wiki（通用标准与方向标准，B14）。
+  - 每个项目只有一篇完整的 PS，文书要求是学校给出的写作要求原文（Q-152）。
 
 项目:
   - 编号: P16
@@ -17,7 +18,7 @@
     学校英文名: Harbour University
     项目: 市场营销理学硕士
     申请季: "2027"
-    文书要求: {题目: "Why do you wish to pursue this programme, and how will it support your career goals?", 形式: 一篇, 语言: 英文}
+    文书要求: "Why do you wish to pursue this programme, and how will it support your career goals?"
     PS长度: {状态: 已查明, 词数上限: 800, 来源: 官网}
     课程: [Consumer Behaviour, Brand Management, Marketing Research, Digital Marketing Analytics, Capstone Project]
   - 编号: P17
@@ -25,13 +26,8 @@
     学校英文名: Viharbour University
     项目: 媒体与传播文学硕士
     申请季: "2027"
-    文书要求:
-      形式: 分题短答，两题分别作答
-      语言: 英文
-      题目:
-        - "Q1. Why are you applying to this programme, and what do you hope to do after graduation? (max 250 words)"
-        - "Q2. Describe a time when you disagreed with others in a team. How did you handle it? (max 250 words)"
-    PS长度: {状态: 已查明, 词数上限: 每题 250, 来源: 官网}
+    文书要求: "Tell us why you are applying to this programme and what you hope to do after graduation. Please also describe a time when you disagreed with others in a team and how you handled it."
+    PS长度: {状态: 已查明, 词数上限: 500, 来源: 官网}
     课程: [Media Ethics, Audience Research, Digital Journalism, Strategic Communication, Dissertation or Project]
 
 学生:
@@ -58,4 +54,4 @@
       - {编号: F3, 类别: 成绩, 来源: 学生上传的成绩单, 内容: "均分 3.6/4.0；传播学概论 93"}
       - {编号: F4, 类别: 语言成绩, 来源: 学生上传的成绩单, 内容: "雅思 7.5"}
       - {编号: F5, 类别: 其他, 来源: 学生口述, 内容: "毕业后想做公共议题方向的内容编辑"}
-    说明: 没有录入任何“团队中意见不同”的经历；P17 第二题需要向学生收集
+    说明: 没有录入任何“团队中意见不同”的经历；P17 文书要求的后一部分需要向学生收集

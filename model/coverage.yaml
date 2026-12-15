@@ -28,6 +28,9 @@ US-0401-AC4:
   - {at: "GLOSSARY:项目分支", p: 从学校官网提取并记入项目知识库}
   - {at: act.apply.query_requirement, p: 含分支选项和各分支要求}
   - {at: act.apply.query_requirement, p: 各分支的要求按官网如实记录，不预先判断分支之间是否有差别}
+US-0401-AC5:
+  - {at: obj.apply.program_requirement/文书要求, p: 每个项目只有一篇完整的 PS}
+  - {at: "GLOSSARY:文书要求", p: 学校官网给出的 PS 写作要求原文}
 US-0402-AC1:
   - {at: "obj.apply.program_requirement/PS 长度要求确定程度", p: 不等于没有限制}
 US-0402-AC2:

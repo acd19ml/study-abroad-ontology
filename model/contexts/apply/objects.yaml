@@ -43,6 +43,11 @@ objects:
       meaning: 该项目对语言成绩的要求；雅思不是所有项目的统一门槛，以各项目要求为准
       when_empty: 暂无记录
       refs: [US-1001-AC2]
+    - key: ps_prompt
+      name: 文书要求
+      type: 文本
+      meaning: 学校官网给出的 PS 写作要求原文，说明要回答什么；每个项目只有一篇完整的 PS（Q-152）。起草和内容检查的题目回应都依据它
+      refs: [US-0401-AC5, US-0706-AC1]
     - key: curriculum
       name: 课程
       type: 文本
