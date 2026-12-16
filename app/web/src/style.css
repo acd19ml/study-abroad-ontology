@@ -1,4 +1,4 @@
-/* 切片 1 的最小样式；切片 2 引入 Ant Design 后改用其主题（ADR 0003 第 5 节） */
+/* 切片 1 的最小样式；切片 2 引入 Ant Design 后改用其主题（docs/design/architecture.md 第 1 节） */
 :root { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; color: #1f2328; background: #f6f7f9; }
 body { margin: 0; }
 .layout { padding: 24px; }

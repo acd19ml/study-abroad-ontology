@@ -1,4 +1,4 @@
-// Package rules：模型中业务事实与约束的 Go 实现（A 类：由模型推出，ADR 0003 第 2、3 节）。
+// Package rules：模型中业务事实与约束的 Go 实现（A 类：按设计编写，ADR 0003 第 1 节；正反例两边一致，第 2 节）。
 // 切片 2 第一步由编码 agent 按模型手写；正反例 model/cases.yaml 在 Python 与 Go 两边都要通过（rules_test.go）。
 // 取值用取值编号；模型中没有编号的取值（如“可用”“是”）用名称。
 // nil 表示“未录入”（数据库 NULL）。

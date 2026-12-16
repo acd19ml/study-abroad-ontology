@@ -191,7 +191,7 @@ def ask(question: str, focus: dict | None = None) -> dict:
 
 
 def feedback(run_id: str, note: str = "", by: str = "") -> dict:
-    """“答错了”：只记录，不改模型；由起草 agent 定期归因（ADR 0003 第 6 节）。"""
+    """“答错了”：只记录，不改模型；由起草 agent 定期归因（docs/design/architecture.md 第 3 节）。"""
     rec = {"run_id": run_id, "time": dt.datetime.now().isoformat(timespec="seconds"), "by": by, "note": note}
     _append(FEEDBACK, rec)
     return rec

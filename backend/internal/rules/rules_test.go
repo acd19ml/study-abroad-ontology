@@ -1,6 +1,6 @@
 package rules
 
-// 正反例对照：model/cases.yaml 中本包实现的元素，在 Go 侧逐条跑（ADR 0003 第 4 节“规则两边一致”）。
+// 正反例对照：model/cases.yaml 中本包实现的元素，在 Go 侧逐条跑（docs/design/architecture.md 第 4 节“规则两边一致”）。
 // 用例里的取值是名称，这里按模型换成取值编号。
 
 import (

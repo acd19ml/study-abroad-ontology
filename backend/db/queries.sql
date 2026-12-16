@@ -1,4 +1,4 @@
--- Derived from the model (class A, hand-written stage, ADR 0003 sec. 2-3): reads and writes for the PS chain; sqlc generates Go.
+-- Derived from the model (class A, written to the design, ADR 0003 sec. 1; docs/design/implementation.md): reads and writes for the PS chain; sqlc generates Go.
 -- Write statements are called only from activity entry points in internal/domain (no bypass writes).
 -- Keep this file ASCII: the sqlc SQLite parser slices statements by byte offset and breaks on multibyte comments.
 

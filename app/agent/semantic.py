@@ -367,7 +367,7 @@ class Model:
         return "对象名.成员名"
 
     def examples(self) -> dict:
-        """工具描述中的示例，全部取自模型（ADR 0003：工具描述属于由模型生成的内容）。"""
+        """工具描述中的示例，全部取自模型（ADR 0003 第 2 节：工具描述在运行时读取模型）。"""
         def first(kind, cond=lambda e: True):
             return next((i for i, e in sorted(self.el.items()) if self.kind[i] == kind and cond(e)), None)
         obj = first("业务对象", lambda e: e.get("attributes"))

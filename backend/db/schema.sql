@@ -1,4 +1,4 @@
--- 由模型推出（A 类，ADR 0003 第 2、3 节：切片 2 第一次由编码 agent 按约定手写，翻译层沉淀后改为生成）。
+-- A 类，按设计编写（ADR 0003 第 1 节）：编码 agent 按实现设计（docs/design/implementation.md）第 1 节的数据库映射手写。
 -- 模型：model/contexts/apply/objects.yaml。范围：切片 2 第一步的 PS 链（Q-157）。
 -- 表名取对象 ID 的名称部分；列名取成员编号；枚举和状态存取值编号。
 -- 标识的组成部分是记录属性或关系（Q-158），标识即唯一约束。
@@ -173,7 +173,7 @@ CREATE TABLE event (
   model_version TEXT NOT NULL
 );
 
--- 运行记录（ADR 0003 第 6 节）：每次业务活动一条
+-- 运行记录（docs/design/architecture.md 第 3 节）：每次业务活动一条
 CREATE TABLE run_record (
   id TEXT PRIMARY KEY,
   activity TEXT NOT NULL,              -- 活动 ID 的名称部分

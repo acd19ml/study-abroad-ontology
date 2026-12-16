@@ -1,6 +1,6 @@
 # 后端：PS 链（切片 2，Q-157；待办 05 接入真实模型）
 
-按 [ADR 0003](../docs/adr/0003-engineering-conventions.md) 第 2、3 节由编码 agent 手写（翻译层沉淀前）。AI 起草、修改、内容检查默认是假实现，不调用大模型；启动时加 `-ai=llm` 才接真实模型（按次计费）。
+A 类代码（[ADR 0003](../docs/adr/0003-engineering-conventions.md) 第 1 节），由编码 agent 按[架构设计](../docs/design/architecture.md)和[实现设计](../docs/design/implementation.md)手写。AI 起草、修改、内容检查默认是假实现，不调用大模型；启动时加 `-ai=llm` 才接真实模型（按次计费）。
 
 | 目录 | 类别 | 内容 |
 |---|---|---|

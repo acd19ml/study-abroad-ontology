@@ -1,4 +1,4 @@
-// 界面微组件（B 类：读模型运行，不写业务内容）。名称和含义从 /api/model/labels 取，改名不用改页面（ADR 0003 第 5 节）。
+// 界面微组件（B 类：读模型运行，不写业务内容）。名称和含义从 /api/model/labels 取，改名不用改页面（docs/ux/conventions.md 第 1 节）。
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { Alert, Tag, Tooltip } from "antd";
 import createClient from "openapi-fetch";

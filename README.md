@@ -26,8 +26,10 @@
 |---|---|
 | `docs/requirements/` | 产品需求文档（需求聚合体） |
 | `GLOSSARY.md` | 业务术语表，术语的唯一定义处，PRD 引用它 |
-| `docs/adr/` | 已确认且难以回退的决定（按需创建） |
-| `docs/agents/` | 技能配置：issue tracker、triage 标签、领域文档规则 |
+| `docs/adr/` | 技术提案层：已确认且难以回退的决定（按需创建） |
+| `docs/design/` | 架构设计、实现设计（草稿，待按六步法评审；Q-162、Q-166） |
+| `docs/ux/` | 界面约定、页面清单 |
+| `docs/agents/` | 技能配置：issue tracker、triage 标签、领域文档规则；交付轨的 agent 分工 |
 | `docs/sources/` | 事实源：用户陈述的整理记录、合同条文索引 |
 | `docs/standard/revisions.md` | 实践标准（白皮书）的修订记录 |
 | `docs/standard/metamodel-alignment.md` | 元模型对齐工作文档：白皮书、外部 v3 元模型、S2A 三层架构的对照与待定事项（Q-096） |

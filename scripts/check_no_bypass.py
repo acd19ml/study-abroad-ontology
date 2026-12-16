@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""无旁路写入（ADR 0003 第 4 节）：业务活动入口之外没有写库代码。
+"""无旁路写入（docs/design/architecture.md 第 2、4 节）：业务活动入口之外没有写库代码。
 
 后端 Go 代码中，调用写语句（Insert*/Update*/Delete*）或直接写 SQL 的，只允许出现在：
 - backend/internal/domain/（活动入口）
