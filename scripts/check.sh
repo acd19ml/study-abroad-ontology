@@ -15,7 +15,7 @@ run "泄题"         python3 scripts/check_leak.py
 run "单元测试"     python3 -m unittest discover -s tests -q
 run "规则两边一致"   bash -c "cd backend && go test ./internal/rules/"
 run "后端用例路径"   bash -c "cd backend && go vet ./... && go test ./internal/domain/"
-skip "生成区未改动"               "沉淀出翻译层后启用"
+skip "生成区未改动"               "白皮书 v4.0 已去掉生成器，待按 Q-163 修订 ADR 0003 后改为合入门禁检查"
 skip "编号不变、变更分类、迁移往返" "切片 2 首次生成数据库时启用 model/diff.py"
 run "无旁路写入"     python3 scripts/check_no_bypass.py
 exit $fail
