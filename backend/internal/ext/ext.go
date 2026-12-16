@@ -18,6 +18,7 @@ type Fact struct {
 // Requirement 是起草和检查要读的项目要求（PS 写作要求）。
 type Requirement struct {
 	School, Program, Season string
+	SchoolEn, ProgramEn     string // 英文官方名称，没有记录时为空（Q-161）
 	Points                  []string
 	AnswerMode              string // single / per_point
 	WordLimit, CharLimit    *int
@@ -84,6 +85,9 @@ type CheckInput struct {
 type Drafter interface {
 	Draft(ctx context.Context, in DraftInput) (DraftOutput, error)
 	Revise(ctx context.Context, in DraftInput) (DraftOutput, error)
+	// TaskList 只生成写作任务单，供没有任务单的版本（学生自改稿）在内容检查前使用（Q-161）。
+	// 返回的文本以“## 写作任务单”开头。
+	TaskList(ctx context.Context, in DraftInput) (string, Usage, error)
 }
 
 // ContentChecker 实现内容检查（act.apply.check_ps_content）。
@@ -122,6 +126,11 @@ func (f Fake) Draft(_ context.Context, in DraftInput) (DraftOutput, error) {
 		cited = append(cited, fa.No)
 	}
 	return DraftOutput{Language: "en", Body: strings.TrimSpace(body.String()), DeliveryNotes: notes, AnswerSeqs: seqs, CitedFacts: cited}, nil
+}
+
+func (f Fake) TaskList(_ context.Context, in DraftInput) (string, Usage, error) {
+	notes, _ := f.taskList(in)
+	return notes, Usage{}, nil
 }
 
 func (f Fake) Revise(ctx context.Context, in DraftInput) (DraftOutput, error) {

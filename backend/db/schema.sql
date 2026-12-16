@@ -10,6 +10,8 @@ CREATE TABLE program (
   id TEXT PRIMARY KEY,
   school TEXT NOT NULL,          -- 标识：学校
   program_name TEXT NOT NULL,    -- 标识：项目名称
+  school_en TEXT,                      -- 学校英文名称（Q-161）
+  program_name_en TEXT,                -- 项目英文名称（Q-161）
   streams TEXT,                        -- 分支选项（JSON 列表）
   created_at TEXT NOT NULL, updated_at TEXT NOT NULL, updated_by TEXT NOT NULL,
   row_version INTEGER NOT NULL DEFAULT 1, model_version TEXT NOT NULL,

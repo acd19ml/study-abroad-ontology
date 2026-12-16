@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"semantic/backend/internal/ext"
@@ -337,7 +338,7 @@ func IntNos(vs []store.PsVersion) []int {
 func extRequirement(app store.GetApplicationRow, r store.ProgramRequirement) ext.Requirement {
 	var points []string
 	_ = json.Unmarshal([]byte(r.PsPoints.String), &points)
-	return ext.Requirement{School: app.School, Program: app.ProgramName, Season: app.Season, Points: points,
+	return ext.Requirement{School: app.School, Program: app.ProgramName, SchoolEn: app.SchoolEn.String, ProgramEn: app.ProgramNameEn.String, Season: app.Season, Points: points,
 		AnswerMode: r.PsAnswerMode.String, WordLimit: ip(r.PsWordLimit), CharLimit: ip(r.PsCharLimit),
 		PointWordLimit: ip(r.PsPointWordLimit), Extra: r.PsExtra.String, Curriculum: r.Curriculum.String}
 }
@@ -458,6 +459,10 @@ func (t *tx) usage(u ext.Usage) {
 	}
 	if t.r.Outputs == nil {
 		t.r.Outputs = map[string]string{}
+	}
+	if prev := t.r.Outputs["AI 调用"]; prev != "" { // 一次活动调用多次大模型时依次记下
+		t.r.Outputs["AI 调用"] = prev + "；" + u.String()
+		return
 	}
 	t.r.Outputs["AI 调用"] = u.String()
 }
@@ -684,6 +689,7 @@ func (s *Service) CheckPs(ctx context.Context, actor Actor, versionID string) (R
 // CheckPsContent 实现 act.apply.check_ps_content：AI 逐条给出检查意见。扩展点在事务之前调用。
 func (s *Service) CheckPsContent(ctx context.Context, actor Actor, versionID string) (Receipt, error) {
 	var out ext.CheckOutput
+	var newTaskList string // 这一版没有写作任务单时，检查前生成的任务单（Q-161）
 	return s.runWith(ctx, "check_ps_content", actor, "", func(t *tx) error {
 		c, err := t.loadVersion(versionID)
 		if err != nil {
@@ -706,8 +712,19 @@ func (s *Service) CheckPsContent(ctx context.Context, actor Actor, versionID str
 		for _, i := range insisted {
 			quotes = append(quotes, i.Quote.String)
 		}
+		notes := c.v.DeliveryNotes.String
+		if !strings.Contains(notes, "## 写作任务单") {
+			tl, u, err := s.Drafter.TaskList(t.ctx, ext.DraftInput{StudentName: c.app.StudentName, Requirement: extRequirement(c.app, c.req),
+				Facts: facts, Standard: std.Content.String})
+			t.usage(u)
+			if err != nil {
+				return err
+			}
+			newTaskList = tl
+			notes = tl + notes
+		}
 		out, err = s.Checker.Check(t.ctx, ext.CheckInput{Body: c.v.Body.String, Requirement: extRequirement(c.app, c.req), Facts: facts,
-			Standard: std.Content.String, DeliveryNotes: c.v.DeliveryNotes.String, Insisted: quotes, StudentEdit: c.v.Origin.String == "student_edit"})
+			Standard: std.Content.String, DeliveryNotes: notes, Insisted: quotes, StudentEdit: c.v.Origin.String == "student_edit"})
 		t.usage(out.Usage)
 		return err
 	}, func(t *tx) error {
@@ -726,6 +743,13 @@ func (s *Service) CheckPsContent(ctx context.Context, actor Actor, versionID str
 			}
 		}
 		t.write("check_comment.seq", "check_comment.text", "check_comment.quote", "check_comment.basis", "check_comment.category", "check_comment.origin")
+		if newTaskList != "" && !strings.Contains(c.v.DeliveryNotes.String, "## 写作任务单") {
+			if err := t.q.UpdateVersionDeliveryNotes(t.ctx, store.UpdateVersionDeliveryNotesParams{DeliveryNotes: ns(newTaskList + c.v.DeliveryNotes.String),
+				UpdatedAt: t.now, UpdatedBy: t.actor.String(), ID: versionID}); err != nil {
+				return err
+			}
+			t.write("ps_version.delivery_notes")
+		}
 		return t.emit("ps_content_checked", versionID, map[string]any{"comments": len(out.Comments)})
 	})
 }

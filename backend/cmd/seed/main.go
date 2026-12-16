@@ -62,6 +62,14 @@ func num(v any) any {
 
 func str(v any) string { s, _ := v.(string); return s }
 
+// nz 把空字符串写成 NULL。
+func nz(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
 func nullIf(s string, empty ...string) any {
 	if s == "" {
 		return nil
@@ -113,8 +121,8 @@ func main() {
 	for _, p := range inst["项目"].([]any) {
 		m := p.(map[string]any)
 		pid := meta.NewID()
-		exec(`INSERT INTO program (id, school, program_name, created_at, updated_at, updated_by, model_version) VALUES (?,?,?,?,?,?,?)`,
-			append([]any{pid, str(m["学校"]), str(m["项目"])}, common...)...)
+		exec(`INSERT INTO program (id, school, program_name, school_en, program_name_en, created_at, updated_at, updated_by, model_version) VALUES (?,?,?,?,?,?,?,?,?)`,
+			append([]any{pid, str(m["学校"]), str(m["项目"]), nz(str(m["学校英文名"])), nz(str(m["项目英文名"]))}, common...)...)
 		w, _ := m["PS写作要求"].(map[string]any)
 		l, _ := m["PS长度"].(map[string]any)
 		points, _ := json.Marshal(w["写作要点"])

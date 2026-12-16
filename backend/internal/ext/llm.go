@@ -140,7 +140,20 @@ const outputFormat = `请按以下格式输出：
 
 func requirementText(r Requirement) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "【项目】%s %s，申请季 %s\n【PS 写作要求】\n", r.School, r.Program, r.Season)
+	fmt.Fprintf(&b, "【项目】%s %s，申请季 %s\n", r.School, r.Program, r.Season)
+	en := []string{}
+	if r.SchoolEn != "" {
+		en = append(en, "学校 "+r.SchoolEn)
+	}
+	if r.ProgramEn != "" {
+		en = append(en, "项目 "+r.ProgramEn)
+	}
+	if len(en) > 0 {
+		fmt.Fprintf(&b, "【英文官方名称】%s\n", strings.Join(en, "；"))
+	} else {
+		b.WriteString("【英文官方名称】没有记录\n")
+	}
+	b.WriteString("【PS 写作要求】\n")
 	mode := "一篇完整的 PS"
 	if r.AnswerMode == "per_point" {
 		mode = "按要点分别作答"
@@ -210,6 +223,34 @@ func (l LLM) Revise(ctx context.Context, in DraftInput) (DraftOutput, error) {
 		"\n【上一版正文】\n" + in.PriorBody + "\n\n【顾问认同的修改意见】\n" + fb.String() + "\n" + outputFormat +
 		"（写作任务单中说明这次改了哪些地方、依据哪条意见。）\n"
 	return l.draft(ctx, in, user)
+}
+
+const taskListFormat = `这一版 PS 是学生自己改的稿件，没有写作任务单。请不看稿件，只按项目的 PS 写作要求、学生背景事实和编写标准，生成这个申请的写作任务单，供内容检查使用。只输出：
+## 写作任务单
+（每个写作要点写什么、用哪些背景事实（写编号）、分配多少词；编写标准中这次不适用的维度及理由）
+`
+
+func (l LLM) TaskList(ctx context.Context, in DraftInput) (string, Usage, error) {
+	user := "请为下面的学生生成这个项目的 PS 写作任务单。\n\n" + requirementText(in.Requirement) +
+		"\n【学生】" + in.StudentName + "\n" + factsText(in.Facts) + "\n" + taskListFormat
+	text, u, err := l.DraftEP.Chat(ctx, fmt.Sprintf(draftSystem, in.Standard), user)
+	if err != nil {
+		return "", u, err
+	}
+	idx := sectionRe.FindAllStringSubmatchIndex(text, -1)
+	for i, m := range idx {
+		if text[m[2]:m[3]] != "写作任务单" {
+			continue
+		}
+		end := len(text)
+		if i+1 < len(idx) {
+			end = idx[i+1][0]
+		}
+		if t := strings.TrimSpace(text[m[1]:end]); t != "" {
+			return "## 写作任务单\n" + t + "\n", u, nil
+		}
+	}
+	return "", u, fmt.Errorf("模型输出没有“写作任务单”一节")
 }
 
 var sectionRe = regexp.MustCompile(`(?m)^#{1,3}\s*(写作任务单|正文|缺少的资料)\s*$`)

@@ -74,6 +74,7 @@ US-0404-AC3:
   - {at: fact.apply.ps_limit_usable, p: 有手动修正记录的，按修正值}
 US-0501-AC1:
   - {at: obj.apply.program_recommendation, p: 15 个字段}
+  - {at: obj.apply.program/项目英文名称, p: 项目的英文官方名称}
 US-0501-AC2:
   - {at: obj.apply.program_recommendation/匹配度, p: 申请机会判断与方向适合理由}
   - {at: obj.apply.program_recommendation/匹配度, p: 定性判断加依据，不打分}
@@ -182,8 +183,8 @@ US-0701-AC4:
   - {at: "GLOSSARY:PS 编写标准", p: 修改不需要改模型}
 US-0701-AC5:
   - {at: act.apply.draft_ps, p: 先生成写作任务单（官方要求决定写什么，编写标准决定怎样写好，真实性底线不退让）}
-  - {at: obj.apply.ps_version/交付说明, p: 起草和修改的版本还有写作任务单}
-  - {at: "GLOSSARY:写作任务单", p: 写在交付说明中，不单独确认}
+  - {at: obj.apply.ps_version/交付说明, p: 每一版都有写作任务单}
+  - {at: "GLOSSARY:写作任务单", p: 写在这一版的交付说明中，不单独确认}
 US-0702-AC1:
   - {at: obj.apply.ps_document, p: 学生选定项目后才写正文}
   - {at: obj.apply.ps_document, p: 一篇项目最终稿，属于一个申请}
@@ -264,6 +265,7 @@ US-0706-AC5:
   - {at: act.apply.record_ps_counts, p: 改正后重新检查}
 US-0706-AC8:
   - {at: act.apply.check_ps_content, p: 质量意见只针对写作任务单中要写的内容，任务单写明不适用的维度不提}
+  - {at: act.apply.check_ps_content, p: 这一版没有写作任务单（学生自改稿）的，先按当期项目要求、背景事实和编写标准生成一份}
 US-0707-AC2:
   - {at: pol.apply.review_after_content_check, p: 'then": "act.apply.submit_for_review'}
   - {at: act.apply.check_ps_content, p: 结果是逐条的检查意见}

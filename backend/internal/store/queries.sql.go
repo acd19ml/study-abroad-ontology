@@ -12,7 +12,7 @@ import (
 
 const getApplication = `-- name: GetApplication :one
 SELECT a.id, a.status, a.student_id, s.name AS student_name, a.program_requirement_id,
-       p.school, p.program_name, r.season, d.id AS ps_document_id
+       p.school, p.program_name, p.school_en, p.program_name_en, r.season, d.id AS ps_document_id
 FROM application a
 JOIN student s ON s.id = a.student_id
 JOIN program_requirement r ON r.id = a.program_requirement_id
@@ -29,6 +29,8 @@ type GetApplicationRow struct {
 	ProgramRequirementID string         `json:"program_requirement_id"`
 	School               string         `json:"school"`
 	ProgramName          string         `json:"program_name"`
+	SchoolEn             sql.NullString `json:"school_en"`
+	ProgramNameEn        sql.NullString `json:"program_name_en"`
 	Season               string         `json:"season"`
 	PsDocumentID         sql.NullString `json:"ps_document_id"`
 }
@@ -44,6 +46,8 @@ func (q *Queries) GetApplication(ctx context.Context, id string) (GetApplication
 		&i.ProgramRequirementID,
 		&i.School,
 		&i.ProgramName,
+		&i.SchoolEn,
+		&i.ProgramNameEn,
 		&i.Season,
 		&i.PsDocumentID,
 	)

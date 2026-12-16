@@ -5,6 +5,7 @@ package domain
 
 import (
 	"context"
+	"strings"
 	"database/sql"
 	"errors"
 	"os"
@@ -192,4 +193,25 @@ func TestSubmittedApplicationBlocksDraft(t *testing.T) {
 	}
 	_, err := s.DraftPs(context.Background(), me, "", app)
 	wantViolation(t, err, "act.apply.draft_ps")
+}
+
+// 学生自改稿没有写作任务单：内容检查先生成一份，写入这一版的交付说明（Q-161）。
+func TestStudentEditGetsTaskList(t *testing.T) {
+	ctx := context.Background()
+	s, app := setup(t, "single", 500, nil)
+	if _, err := s.DraftPs(ctx, me, "", app); err != nil {
+		t.Fatal(err)
+	}
+	doc, _ := store.New(s.DB).GetPsDocumentByApplication(ctx, app)
+	r, err := s.UploadStudentEdit(ctx, me, "", doc.ID, "My own words.", "", nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, _ := store.New(s.DB).GetVersion(ctx, r.ObjectID)
+	if !strings.Contains(v.DeliveryNotes.String, "## 写作任务单") {
+		t.Fatalf("student edit has no task list after content check: %q", v.DeliveryNotes.String)
+	}
+	if strings.Count(v.DeliveryNotes.String, "## 写作任务单") != 1 {
+		t.Fatalf("task list written twice: %q", v.DeliveryNotes.String)
+	}
 }

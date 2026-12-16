@@ -81,15 +81,17 @@ type FactPsOverLimit struct {
 }
 
 type Program struct {
-	ID           string         `json:"id"`
-	School       string         `json:"school"`
-	ProgramName  string         `json:"program_name"`
-	Streams      sql.NullString `json:"streams"`
-	CreatedAt    string         `json:"created_at"`
-	UpdatedAt    string         `json:"updated_at"`
-	UpdatedBy    string         `json:"updated_by"`
-	RowVersion   int64          `json:"row_version"`
-	ModelVersion string         `json:"model_version"`
+	ID            string         `json:"id"`
+	School        string         `json:"school"`
+	ProgramName   string         `json:"program_name"`
+	SchoolEn      sql.NullString `json:"school_en"`
+	ProgramNameEn sql.NullString `json:"program_name_en"`
+	Streams       sql.NullString `json:"streams"`
+	CreatedAt     string         `json:"created_at"`
+	UpdatedAt     string         `json:"updated_at"`
+	UpdatedBy     string         `json:"updated_by"`
+	RowVersion    int64          `json:"row_version"`
+	ModelVersion  string         `json:"model_version"`
 }
 
 type ProgramRequirement struct {

@@ -20,6 +20,18 @@ objects:
       name: 项目名称
       type: 文本
       meaning: 项目的官方名称，按官网写法
+    - key: school_en
+      name: 学校英文名称
+      type: 文本
+      meaning: 院校的英文官方名称，按官网写法。英文 PS 中写校名用，内容检查据此核对校名是否写对。单列一项为 Agent 推断，待确认（Q-161）
+      when_empty: 没有记录英文校名
+      refs: [US-0501-AC1, Q-161]
+    - key: program_name_en
+      name: 项目英文名称
+      type: 文本
+      meaning: 项目的英文官方名称，按官网写法
+      when_empty: 没有记录英文项目名
+      refs: [US-0501-AC1, Q-161]
     - key: streams
       name: 分支选项
       type: 列表
@@ -558,8 +570,8 @@ objects:
     - key: delivery_notes
       name: 交付说明
       type: 文本
-      meaning: 交顾问确认时附上的采用的关键要求及出处、使用的背景依据、检查结果、需要顾问决定的问题；起草和修改的版本还有写作任务单（每个官方要点写什么、用哪些背景事实、篇幅，编写标准中不适用的维度及理由）
-      refs: [US-0707-AC1, US-0701-AC5]
+      meaning: 交顾问确认时附上的采用的关键要求及出处、使用的背景依据、检查结果、需要顾问决定的问题；每一版都有写作任务单（每个官方要点写什么、用哪些背景事实、篇幅，编写标准中不适用的维度及理由）：起草和修改时生成，学生自改稿由内容检查生成
+      refs: [US-0707-AC1, US-0701-AC5, US-0706-AC8, Q-161]
   states:
     key: status
     values: [{key: pending_check, name: 待检查}, {key: check_passed, name: 检查合格}, {key: check_failed, name: 检查不合格}, {key: student_final_confirmed, name: 学生已最终确认}]  # 退役取值 no_length_check（不检查长度，Q-150）

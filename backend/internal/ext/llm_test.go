@@ -70,3 +70,17 @@ func TestStripNotes(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+func TestTaskListParse(t *testing.T) {
+	var seen string
+	reply := "## 写作任务单\n要点 1 用 F1；官方没问课程，项目匹配不适用。\n"
+	l := LLM{DraftEP: stub(t, reply, &seen)}
+	tl, u, err := l.TaskList(context.Background(), DraftInput{StudentName: "X",
+		Requirement: Requirement{School: "S", Program: "P", SchoolEn: "S Univ", Points: []string{"a"}}})
+	if err != nil || !strings.HasPrefix(tl, "## 写作任务单\n要点 1") || u.In != 100 {
+		t.Fatalf("解析不对：%q %+v %v", tl, u, err)
+	}
+	if !strings.Contains(seen, "S Univ") || !strings.Contains(seen, "不看稿件") {
+		t.Fatalf("提示词缺少英文名称或任务说明：%s", seen)
+	}
+}
