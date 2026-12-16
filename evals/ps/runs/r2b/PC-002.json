@@ -1,0 +1,266 @@
+{
+  "case": "PC-002",
+  "application": {
+    "facts": {
+      "not_submitted": "是"
+    },
+    "id": "94ee595c-5659-4eaa-8cf3-3a12ada23648",
+    "program_name": "市场营销理学硕士",
+    "program_requirement": {
+      "curriculum": "Consumer Behaviour; Brand Management; Marketing Research; Digital Marketing Analytics; Capstone Project",
+      "facts": {
+        "ps_limit_usable": "可用"
+      },
+      "id": "953fec72-e172-4364-8491-2ce31e64953c",
+      "ps_answer_mode": "single",
+      "ps_char_limit": 4000,
+      "ps_extra": null,
+      "ps_limit_certainty": "found",
+      "ps_point_word_limit": null,
+      "ps_points": [
+        "Why you wish to pursue this programme and which aspects of it interest you most",
+        "Your relevant academic or professional experience",
+        "Your career plans after graduation and how the programme will support them"
+      ],
+      "ps_submission": "fill_in",
+      "ps_word_limit": 500,
+      "source_page": "研究生院申请说明页（虚构），核实日期 2026-12-10",
+      "verified_at": "2026-12-10"
+    },
+    "ps_document_id": "cb9335d2-f00d-443d-b667-93c378dab089",
+    "school": "港湾大学",
+    "season": "2027",
+    "status": "preparing",
+    "student_id": "e1e49a26-6e38-46aa-b17c-df79ed2311f5",
+    "student_name": "林可"
+  },
+  "background_facts": [
+    {
+      "category": "experience",
+      "content": "2025 年 7–8 月在青禾茶饮市场部实习 8 周：整理门店顾客评价 300 余条，归纳出最常见的抱怨是甜度选择少，写了一页建议交给主管。之后新品增加了三档甜度，是否与她的建议有关，她不清楚",
+      "fact_no": "F1",
+      "id": "aa8a81bf-d4b7-48a1-ade4-382030031fe7",
+      "source": "student_verbal"
+    },
+    {
+      "category": "experience",
+      "content": "课程项目《校园二手平台的定位》，4 人小组；本人负责 12 次用户访谈和访谈总结。结论是学生更在意交易安全，而不是价格",
+      "fact_no": "F2",
+      "id": "108ea479-ef11-42b3-83f6-74cb8b149562",
+      "source": "student_file"
+    },
+    {
+      "category": "grade",
+      "content": "均分 3.4/4.0；消费者行为学 91",
+      "fact_no": "F3",
+      "id": "9015c536-3a9f-4a2c-adca-eb3191f1d552",
+      "source": "student_file"
+    },
+    {
+      "category": "language_score",
+      "content": "雅思 7.0",
+      "fact_no": "F4",
+      "id": "8c2122d5-bf96-4e83-9f8d-5c8fc203f579",
+      "source": "student_file"
+    },
+    {
+      "category": "other",
+      "content": "毕业后想做新消费品牌的用户研究或品牌策略",
+      "fact_no": "F5",
+      "id": "5b61460f-e988-45cd-bb03-70d574649f6d",
+      "source": "student_verbal"
+    }
+  ],
+  "request": {
+    "ps_document_id": "cb9335d2-f00d-443d-b667-93c378dab089",
+    "body": "Reading 300 customer reviews during my internship at Qinghe Tea taught me that customers rarely describe what they want directly. I noticed that complaints about sweetness appeared across different stores and wrote a one-page proposal suggesting more sweetness options. My proposal led the company to launch three sweetness levels for its new products.\nMy course project on a campus second-hand platform pushed this further. Through 12 interviews I found that students worried more about being cheated than about price, which changed our team's positioning from \"cheapest\" to \"safest\".\nI now want to understand consumers more rigorously. Harbour University's Consumer Behaviour and Marketing Research courses will give me the methods to test what I could only observe, and the Luxury Brand Management elective will help me understand how brands build long-term trust.\n",
+    "word_count": 131,
+    "char_count": 868
+  },
+  "receipt": {
+    "activity": "act.apply.upload_student_edit",
+    "events": [
+      "evt.apply.ps_version_created",
+      "evt.apply.ps_counts_recorded"
+    ],
+    "followed": [
+      {
+        "activity": "act.apply.check_ps_content",
+        "events": [
+          "evt.apply.ps_content_checked"
+        ],
+        "followed": [
+          {
+            "activity": "act.apply.submit_for_review",
+            "events": [],
+            "model_version": "model-v0+853d1bd",
+            "object_id": "0e334cf4-88ff-4ceb-b1eb-84a03fe7ec37",
+            "transition": null,
+            "written": [
+              "ps_version.delivery_notes",
+              "ps_version.submitted_for_review_at"
+            ]
+          }
+        ],
+        "model_version": "model-v0+853d1bd",
+        "object_id": "0e334cf4-88ff-4ceb-b1eb-84a03fe7ec37",
+        "outputs": {
+          "AI 调用": "DeepSeek-V4.1-Flash-1214，输入 10444 / 输出 3130 tokens，16 秒；Hy4-Flash，输入 11379 / 输出 10071 tokens，59 秒"
+        },
+        "transition": null,
+        "written": [
+          "check_comment.seq",
+          "check_comment.text",
+          "check_comment.quote",
+          "check_comment.basis",
+          "check_comment.category",
+          "check_comment.origin",
+          "ps_version.delivery_notes"
+        ]
+      },
+      {
+        "activity": "act.apply.check_ps",
+        "events": [
+          "evt.apply.ps_checked"
+        ],
+        "model_version": "model-v0+853d1bd",
+        "object_id": "0e334cf4-88ff-4ceb-b1eb-84a03fe7ec37",
+        "outputs": {
+          "fact.apply.ps_over_limit": "no"
+        },
+        "transition": {
+          "from": "pending_check",
+          "to": "check_passed"
+        },
+        "written": []
+      }
+    ],
+    "model_version": "model-v0+853d1bd",
+    "object_id": "0e334cf4-88ff-4ceb-b1eb-84a03fe7ec37",
+    "transition": {
+      "from": null,
+      "to": "pending_check"
+    },
+    "written": [
+      "ps_version.version_no",
+      "ps_version.origin",
+      "ps_version.source_file",
+      "ps_version.body",
+      "ps_version.word_count",
+      "ps_version.char_count",
+      "ps_answer.seq",
+      "ps_answer.word_count"
+    ]
+  },
+  "version": {
+    "answers": [],
+    "body": "Reading 300 customer reviews during my internship at Qinghe Tea taught me that customers rarely describe what they want directly. I noticed that complaints about sweetness appeared across different stores and wrote a one-page proposal suggesting more sweetness options. My proposal led the company to launch three sweetness levels for its new products.\nMy course project on a campus second-hand platform pushed this further. Through 12 interviews I found that students worried more about being cheated than about price, which changed our team's positioning from \"cheapest\" to \"safest\".\nI now want to understand consumers more rigorously. Harbour University's Consumer Behaviour and Marketing Research courses will give me the methods to test what I could only observe, and the Luxury Brand Management elective will help me understand how brands build long-term trust.\n",
+    "char_count": 868,
+    "check_comments": [
+      {
+        "basis": "F1；任务单写作要点2注意“不把F1写成因果成果”；编写标准第五节真实性底线（夸大本人作用、未经确认成果）",
+        "category": "bottom_line",
+        "handling": null,
+        "origin": "ai",
+        "quote": "My proposal led the company to launch three sweetness levels for its new products.",
+        "reject_reason": null,
+        "seq": 1,
+        "text": "这里写成了提案直接导致公司推出三档甜度，但F1明确说她不清楚新品变化是否与建议有关；这是未经确认的因果和本人作用，影响真实性。建议删除因果表述，只写到提交一页建议；若要提到后续新品，必须写明无法判断二者关系。",
+        "wording": null
+      },
+      {
+        "basis": "F2；任务单写作要点2；编写标准第五节真实性底线（背景事实中没有的经历或成果、夸大本人作用）",
+        "category": "bottom_line",
+        "handling": null,
+        "origin": "ai",
+        "quote": "which changed our team's positioning from \"cheapest\" to \"safest\".",
+        "reject_reason": null,
+        "seq": 2,
+        "text": "背景事实只记录课程项目结论是学生更在意交易安全，没有记录团队曾把定位从“cheapest”改为“safest”，也没有记录这是由本人发现直接导致。当前写法把未记录的团队成果和因果作为事实，容易夸大个人作用。建议删除；若确有此事，先向申请人确认并补录背景事实后再保留。",
+        "wording": null
+      },
+      {
+        "basis": "F1；编写标准第十节交付要求（经历细节应可追溯）",
+        "category": "to_confirm",
+        "handling": null,
+        "origin": "ai",
+        "quote": "complaints about sweetness appeared across different stores",
+        "reject_reason": null,
+        "seq": 3,
+        "text": "F1只说整理了门店顾客评价300余条，未说明这些评价来自不同门店。该细节会增强问题的普遍性，需核实；若不能确认，建议改为appeared repeatedly in the reviews。",
+        "wording": null
+      },
+      {
+        "basis": "官方课程列表；任务单写作要点1、3；编写标准第五节事实与一致性问题（课程错误、写了项目没有的课程）",
+        "category": "bottom_line",
+        "handling": null,
+        "origin": "ai",
+        "quote": "the Luxury Brand Management elective",
+        "reject_reason": null,
+        "seq": 4,
+        "text": "已给课程列表是Brand Management，没有Luxury Brand Management，也没有elective信息；这属于课程信息错误。建议改为Brand Management，并把它与F5中的品牌策略方向或F1中的顾客偏好判断连接起来，不要补写未给课程或选课性质。",
+        "wording": null
+      },
+      {
+        "basis": "官方写作要点3；F5；F1；F2；编写标准第五节底线问题（遗漏官方必答问题）",
+        "category": "bottom_line",
+        "handling": null,
+        "origin": "ai",
+        "quote": "I now want to understand consumers more rigorously.",
+        "reject_reason": null,
+        "seq": 5,
+        "text": "官方要点3要求写明毕业后职业计划以及项目如何支持；当前只表达想更严谨理解消费者，没有出现F5的新消费品牌用户研究或品牌策略目标，读者无法判断毕业后的具体方向。建议在本段明确After graduation, I hope to pursue user research or brand strategy roles for new consumer brands，再接课程如何补足F2的小样本访谈局限和F1中无法判断建议影响的问题。",
+        "wording": null
+      },
+      {
+        "basis": "F2；任务单写作要点2；编写标准第四节第2、3项（能力有证据、有反思）",
+        "category": "quality",
+        "handling": null,
+        "origin": "ai",
+        "quote": "Through 12 interviews I found",
+        "reject_reason": null,
+        "seq": 6,
+        "text": "这一点已经写到相关经历，但没有说明课程项目是4人小组、本人负责12次用户访谈和访谈总结，个人贡献还不够可辨认；也缺少样本范围有限、需要系统研究训练的反思。建议补明小组与本人职责，并用一句说明这次访谈让她看到小样本观察的边界。",
+        "wording": null
+      },
+      {
+        "basis": "F2；编写标准第四节第6项（表达准确）和真实性底线",
+        "category": "to_confirm",
+        "handling": null,
+        "origin": "ai",
+        "quote": "students worried more about being cheated than about price",
+        "reject_reason": null,
+        "seq": 7,
+        "text": "F2的表述是更在意交易安全，不一定是具体担心被骗。若访谈中确实是欺骗风险，可保留；否则建议改为students cared more about transaction safety than about price，避免把结论缩窄为背景事实未记录的发现。",
+        "wording": null
+      },
+      {
+        "basis": "官方写作要点1；F1；F2；F5；编写标准第四节第4项（项目匹配具体）",
+        "category": "quality",
+        "handling": null,
+        "origin": "ai",
+        "quote": "Harbour University's Consumer Behaviour and Marketing Research courses will give me the methods to test what I could only observe",
+        "reject_reason": null,
+        "seq": 8,
+        "text": "课程匹配目前偏概括，主要说课程会提供方法，但没有清楚回应“最感兴趣哪些方面”以及为什么这些方面对应她的缺口。建议在改正课程名后，用一句把过往问题—训练—应用连起来：小样本访谈与无法判断建议影响，使她需要Marketing Research和Consumer Behaviour；顾客偏好与长期信任问题，使她需要Brand Management。",
+        "wording": null
+      }
+    ],
+    "created_at": "2026-12-16T01:38:40.231059Z",
+    "delivery_notes": "## 写作任务单\n- 项目：港湾大学 市场营销理学硕士（Harbour University），申请季 2027\n- 官方形式：一篇完整 PS；全文不超过 500 词，且不超过 4000 字符；无附带要求\n- 总词数建议：约 500 词以内，按三个要点分配，优先满足 4000 字符上限\n\n### 写作要点 1：Why you wish to pursue this programme and which aspects of it interest you most\n- **写什么：**说明由 F2 课程项目发现“学生更在意交易安全而非价格”，由此形成对消费者行为与用户研究的兴趣；由 F1 实习中整理顾客评价、归纳甜度选择问题，引出对品牌管理与营销研究的关注；用 F3“消费者行为学 91”简要支撑学术准备，用 F5“新消费品牌用户研究或品牌策略”说明方向。项目方面只连接已给课程中最相关的 Consumer Behaviour、Brand Management、Marketing Research，说明这些训练如何回应上述兴趣与缺口；Digital Marketing Analytics、Capstone Project 可一句带过，不展开未核实细节。\n- **使用背景事实：**F2、F1、F3、F5；项目课程信息以已给列表为限\n- **建议词数：**约 180 词\n- **注意：**不写成排名、声望或行业前景赞美；不把 F1 的“新品增加三档甜度”写成个人成果。\n\n### 写作要点 2：Your relevant academic or professional experience\n- **写什么：**主要展开 F2：4 人小组、本人负责 12 次用户访谈和访谈总结，结论是学生更在意交易安全而非价格；可反思样本范围有限，说明需要更系统的营销研究训练。其次展开 F1：2025 年 7–8 月在青禾茶饮市场部实习 8 周，整理 300 余条门店顾客评价，归纳最常见抱怨为甜度选择少，写一页建议交主管；之后新品增加三档甜度，但是否与她的建议有关她不清楚，正文须如实保留这一不确定性。F3 可一句带过作为学术准备，不单独成段。\n- **使用背景事实：**F2、F1、F3\n- **建议词数：**约 180 词\n- **注意：**写清本人承担的任务与行动；不把团队项目成果全部归为己有；不把 F1 写成因果成果；不罗列简历式经历。\n\n### 写作要点 3：Your career plans after graduation and how the programme will support them\n- **写什么：**以 F5 为目标，说明毕业后希望从事新消费品牌的用户研究或品牌策略；连接项目训练说明如何补足 F2 的小样本访谈局限和 F1 中难以判断建议实际影响的缺口：通过 Marketing Research、Consumer Behaviour、Brand Management 建立更系统的受众研究、品牌判断与效果评估能力，Digital Marketing Analytics 与 Capstone Project 可作为整合实践的补充。说明学习如何支持下一步，不承诺职位、薪资或必然就业结果。\n- **使用背景事实：**F5、F2、F1；项目课程信息以已给列表为限\n- **建议词数：**约 140 词\n\n### 编写标准中本次不适用的维度及理由\n- **不单独设“为什么选择香港”段：**官方三个要点未要求，学生背景事实中也没有与香港学习或发展路径相关的经历；如不涉及具体学习需求，不硬加。\n- **不设“转专业补足行动”：**背景事实未显示转专业情形，不按转专业申请组织论证。\n- **不要求作品集、媒体制作或创意产业类组件：**本项目为市场营销方向，学生背景事实也不支持此类材料。\n- **不单独设“学术成绩”段：**F3 仅用于一句支撑消费者行为相关准备，不单独展开成绩。\n- **不做课程清单式匹配：**官方未要求逐门课程说明，只选与 F1、F2、F5 直接相关的课程名；不编造课程内容、选修、师资或实习机会。\n- **不强制量化成果或因果证明：**F1 中新品变化与本人建议的关系不明确，按事实边界表述，不用数字制造因果。\n- **项目匹配与后续方向仍适用：**按“营销与品牌”方向检查受众、价值主张、证据边界和职业路径连接，不额外增加官方未问的维度。\n\n## 检查结果\n检查意见 8 条，待顾问逐条处理。\n",
+    "facts": {
+      "comments_handling": "待处理",
+      "is_current_version": "是",
+      "ps_over_limit": "no"
+    },
+    "id": "0e334cf4-88ff-4ceb-b1eb-84a03fe7ec37",
+    "language": "en",
+    "origin": "student_edit",
+    "source_file": null,
+    "status": "check_passed",
+    "student_reviewed_on": null,
+    "submitted_for_review_at": "2026-12-16T01:39:55.65751Z",
+    "version_no": 3,
+    "word_count": 131
+  }
+}

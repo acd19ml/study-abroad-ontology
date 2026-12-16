@@ -1,0 +1,16 @@
+{
+  "mode": "llm",
+  "golden_version": "0.1.6",
+  "commit": "853d1bd9b1ca2decba548e335cf8269a3f8c0e2f",
+  "cases": [
+    "PC-001",
+    "PC-002",
+    "PC-003",
+    "PC-004",
+    "PC-005",
+    "PC-006",
+    "PC-007",
+    "PD-001",
+    "PD-002"
+  ]
+}

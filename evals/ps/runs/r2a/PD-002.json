@@ -1,0 +1,188 @@
+{
+  "case": "PD-002",
+  "application": {
+    "facts": {
+      "not_submitted": "是"
+    },
+    "id": "5f55317e-659e-46bc-b146-2c9b042a195b",
+    "program_name": "媒体与传播文学硕士",
+    "program_requirement": {
+      "curriculum": "Media Ethics; Audience Research; Digital Journalism; Strategic Communication; Dissertation or Project",
+      "facts": {
+        "ps_limit_usable": "可用"
+      },
+      "id": "1dd34592-8a37-4e87-befb-1d1dac56420a",
+      "ps_answer_mode": "per_point",
+      "ps_char_limit": null,
+      "ps_extra": null,
+      "ps_limit_certainty": "found",
+      "ps_point_word_limit": 200,
+      "ps_points": [
+        "Why are you applying to this programme, and what do you hope to do after graduation?",
+        "Describe a time when you disagreed with others in a team. How did you handle it?"
+      ],
+      "ps_submission": "fill_in",
+      "ps_word_limit": null,
+      "source_page": "研究生院申请说明页（虚构），核实日期 2026-12-10",
+      "verified_at": "2026-12-10"
+    },
+    "ps_document_id": null,
+    "school": "维港大学",
+    "season": "2027",
+    "status": "preparing",
+    "student_id": "5202925d-d744-481d-b53d-3e95ecb31019",
+    "student_name": "周岚"
+  },
+  "background_facts": [
+    {
+      "category": "experience",
+      "content": "校报编辑两年（编辑，不是主编），负责校园新闻版。一次收到关于食堂涨价的投稿，文中的价格数据无法核实，她退回作者补充来源后才刊发",
+      "fact_no": "F1",
+      "id": "06e0f567-d8cb-4ca0-a696-5606c80e3bdc",
+      "source": "student_file"
+    },
+    {
+      "category": "experience",
+      "content": "2025 年 7–8 月在城南融媒体中心短视频组实习 6 周：负责剪辑和写标题；参与制作的一条社区垃圾分类视频播放 12 万",
+      "fact_no": "F2",
+      "id": "ae2af126-3c9b-4108-849a-febce5be71d1",
+      "source": "student_file"
+    },
+    {
+      "category": "grade",
+      "content": "均分 3.6/4.0；传播学概论 93",
+      "fact_no": "F3",
+      "id": "2bd886d8-8300-4744-b08f-d2f6a0559425",
+      "source": "student_file"
+    },
+    {
+      "category": "language_score",
+      "content": "雅思 7.5",
+      "fact_no": "F4",
+      "id": "d188aebe-59df-4237-9a55-d189c8621a15",
+      "source": "student_file"
+    },
+    {
+      "category": "other",
+      "content": "毕业后想做公共议题方向的内容编辑",
+      "fact_no": "F5",
+      "id": "0f1342e8-e91b-41ad-bcd7-90aec001296d",
+      "source": "student_verbal"
+    }
+  ],
+  "request": {
+    "application_id": "5f55317e-659e-46bc-b146-2c9b042a195b"
+  },
+  "receipt": {
+    "activity": "act.apply.draft_ps",
+    "events": [
+      "evt.apply.ps_version_created"
+    ],
+    "followed": [
+      {
+        "activity": "act.apply.check_ps_content",
+        "events": [
+          "evt.apply.ps_content_checked"
+        ],
+        "followed": [
+          {
+            "activity": "act.apply.submit_for_review",
+            "events": [],
+            "model_version": "model-v0+853d1bd",
+            "object_id": "eaf6e007-a343-4dc8-b4a7-af7e5e486fc2",
+            "transition": null,
+            "written": [
+              "ps_version.delivery_notes",
+              "ps_version.submitted_for_review_at"
+            ]
+          }
+        ],
+        "model_version": "model-v0+853d1bd",
+        "object_id": "eaf6e007-a343-4dc8-b4a7-af7e5e486fc2",
+        "outputs": {
+          "AI 调用": "Hy4-Flash，输入 11407 / 输出 5363 tokens，33 秒"
+        },
+        "transition": null,
+        "written": [
+          "check_comment.seq",
+          "check_comment.text",
+          "check_comment.quote",
+          "check_comment.basis",
+          "check_comment.category",
+          "check_comment.origin"
+        ]
+      }
+    ],
+    "model_version": "model-v0+853d1bd",
+    "object_id": "eaf6e007-a343-4dc8-b4a7-af7e5e486fc2",
+    "outputs": {
+      "AI 调用": "DeepSeek-V4.1-Flash-1214，输入 10433 / 输出 6037 tokens，29 秒"
+    },
+    "transition": {
+      "from": null,
+      "to": "pending_check"
+    },
+    "written": [
+      "ps_version.version_no",
+      "ps_version.language",
+      "ps_version.origin",
+      "ps_version.body",
+      "ps_version.delivery_notes",
+      "ps_answer.seq"
+    ]
+  },
+  "version": {
+    "answers": [
+      {
+        "seq": 1,
+        "word_count": null
+      },
+      {
+        "seq": 2,
+        "word_count": null
+      }
+    ],
+    "body": "**Answer 1**\n\nAs an editor at my campus newspaper for two years, I was responsible for the campus news page. A submission about canteen price increases carried figures I could not verify, so I returned it to the author for sources before publication. That decision left me with a problem I cannot yet answer: how do I know what readers take from a story once it is published, and whether accuracy and attention can be pursued together? During a six-week internship in the short-video team of a local media centre, I edited clips and wrote titles; one video on community waste sorting that I worked on reached 120,000 views. I could not tell whether that meant understanding or simply scrolling past. I am applying to learn more systematic ways of judging this: Media Ethics and Audience Research would help me examine verification and how audiences interpret content, Digital Journalism would strengthen my reporting on public issues, and the Dissertation or Project would let me test one such question in practice. After graduation I want to work as a content editor on public-affairs topics, making editorial decisions from evidence about audiences rather than from view counts alone.\n\n**Answer 2**\n\n[待补：一次在团队中与他人意见不一致的具体经历，需学生提供：团队的任务与目标、分歧的具体问题、其他成员的观点与理由、学生本人采取的行动（如何表达立场、是否补充信息或提出折中、如何推动作出决定）、最终结果，以及她从这次分歧中得到的判断。已录入的背景事实中没有团队意见不一致的记录：F1 是对投稿的核实决定，不涉及团队成员；F2 未记录任何分歧，因此不以现有经历改写替代。收到后按 200 词上限成文。]",
+    "char_count": null,
+    "check_comments": [
+      {
+        "basis": "官方写作要点 2；任务单“缺少的资料”第 1、2 项；编写标准五：遗漏官方必答问题、留有占位符或批注属于底线问题",
+        "category": "bottom_line",
+        "handling": null,
+        "origin": "ai",
+        "quote": "[待补：一次在团队中与他人意见不一致的具体经历，需学生提供：团队的任务与目标、分歧的具体问题、其他成员的观点与理由、学生本人采取的行动（如何表达立场、是否补充信息或提出折中、如何推动作出决定）、最终结果，以及她从这次分歧中得到的判断。已录入的背景事实中没有团队意见不一致的记录：F1 是对投稿的核实决定，不涉及团队成员；F2 未记录任何分歧，因此不以现有经历改写替代。收到后按 200 词上限成文。]",
+        "reject_reason": null,
+        "seq": 1,
+        "text": "这里仍是占位符和内部批注，未用英文回应官方要点 2，当前稿不能作为提交稿。需学生补充一次真实的团队内部意见不一致经历，包括任务目标、分歧点、他人立场、本人行动、决定或结果及反思，再写成正式回答；不能把 F1 投稿核实或 F2 实习经历改写成团队分歧。",
+        "wording": null
+      },
+      {
+        "basis": "F1；编写标准四.2 能力有证据、四.6 表达准确；编写标准十：经历细节应可追溯",
+        "category": "quality",
+        "handling": null,
+        "origin": "ai",
+        "quote": "A submission about canteen price increases carried figures I could not verify, so I returned it to the author for sources before publication.",
+        "reject_reason": null,
+        "seq": 2,
+        "text": "F1 确认的是她退回作者补充来源后才刊发；现在只写“刊发前退回”，未交代作者补充来源和最终刊发，事实链略不完整，也削弱了她的核实标准如何落地的证据。建议补明“直到作者补充来源后才刊发/才进入刊发流程”。",
+        "wording": null
+      }
+    ],
+    "created_at": "2026-12-16T01:29:52.908523Z",
+    "delivery_notes": "## 写作任务单\n**项目及作答方式：**维港大学（Viharbour University）媒体与传播文学硕士，2027 申请季。官方要求按要点分别作答，每题不超过 200 词；无附带要求。已核实的项目信息只有五项课程名称：Media Ethics、Audience Research、Digital Journalism、Strategic Communication、Dissertation or Project。\n\n**写作要点 1：**Why are you applying to this programme, and what do you hope to do after graduation?（回答分为申请动机与毕业后规划）\n- 动机入口用 **F1**：校报编辑两年、负责校园新闻版，退回数据无法核实的食堂涨价投稿，待补充来源后才刊发；这形成“核实与呈现之后，读者如何理解”的问题。\n- 能力证据与能力缺口用 **F2**：城南融媒体中心短视频组 6 周，负责剪辑与写标题；她参与制作的一条社区垃圾分类视频播放 12 万。正文只写“参与制作”，不把播放量归因于个人，并说明她无法判断 12 万播放代表什么，作为进一步学习的理由。\n- 项目匹配只连接与上述缺口直接相关的课程：Media Ethics、Audience Research、Digital Journalism，以及完成一个 Project；不写 Strategic Communication，因为现有证据无法支持她与这门课学习的连接。\n- 毕业后方向用 **F5**：公共议题方向的内容编辑，并与“依据受众证据做编辑判断”相连接。\n- **F3、F4（均分 3.6/4.0、传播学概论 93、雅思 7.5）**：不写入正文，成绩与语言已在其他材料中呈现，200 词内用于经历与判断更有效。\n- 词数：约 190 词（上限 200）。\n\n**写作要点 2：**Describe a time when you disagreed with others in a team. How did you handle it?\n- 已录入背景事实中没有团队内意见不一致的经历。F1 是编辑对投稿的核实决定，投稿作者不是团队成员，也不构成团队分歧；F2 未记录任何分歧或冲突。\n- 按真实性底线，不得把 F1 改写成团队分歧，也不得凭空补出团队成员、分歧点与处理过程。因此本回答只写占位符，说明需要学生提供的具体内容，待资料到后再成文，仍须控制在 200 词内。\n\n**本次不适用的维度及理由：**\n- 不套用通用六项作为完整结构。官方已给两个要点并要求分题作答，每题 200 词内，第一题先直接回答“为什么申请／毕业后做什么”，第二题按行为题要求只写一次分歧的处理。\n- 不设独立的“反思”“项目匹配”“后续方向”段落，这三项的内容只在要点 1 内按官方问题需要的部分呈现，不额外扩写。\n- 不写“为什么选择香港”，要点未问，且无与个人路径相关的依据。\n- 不铺满全部课程名，只写与 F1、F2 暴露的缺口直接相关的课程。\n- 本题为分题短答，不适用内部 100 分评分。\n\n## 缺少的资料\n1. **要点 2 所需的团队分歧经历（必需，否则无法成文）：**学生需要在一次团队合作中与他人意见不一致的具体事件，包括团队的任务与目标、分歧的问题、他人立场、她本人的具体行动与沟通方式、如何达成决定或未达成、结果，以及她的反思。\n2. 若要点 2 的经历涉及 F1 或 F2，需学生说明当时的分歧是否为团队内部的分歧（与同学、同事或实习小组成员），以便确认可用性。\n3. **要点 1 可选补充（不影响成稿）：**她是否特别关注 Strategic Communication 方向的训练，或对 Dissertation or Project 有具体想做的题目；若有，可在 200 词内替换现有较泛的 Project 表述。\n## 检查结果\n检查意见 2 条，待顾问逐条处理。\n",
+    "facts": {
+      "comments_handling": "待处理",
+      "is_current_version": "是",
+      "ps_over_limit": "undetermined"
+    },
+    "id": "eaf6e007-a343-4dc8-b4a7-af7e5e486fc2",
+    "language": "en",
+    "origin": "ai_draft",
+    "source_file": null,
+    "status": "pending_check",
+    "student_reviewed_on": null,
+    "submitted_for_review_at": "2026-12-16T01:30:25.690375Z",
+    "version_no": 1,
+    "word_count": null
+  }
+}

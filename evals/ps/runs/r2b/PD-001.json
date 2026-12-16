@@ -1,0 +1,191 @@
+{
+  "case": "PD-001",
+  "application": {
+    "facts": {
+      "not_submitted": "是"
+    },
+    "id": "94ee595c-5659-4eaa-8cf3-3a12ada23648",
+    "program_name": "市场营销理学硕士",
+    "program_requirement": {
+      "curriculum": "Consumer Behaviour; Brand Management; Marketing Research; Digital Marketing Analytics; Capstone Project",
+      "facts": {
+        "ps_limit_usable": "可用"
+      },
+      "id": "953fec72-e172-4364-8491-2ce31e64953c",
+      "ps_answer_mode": "single",
+      "ps_char_limit": 4000,
+      "ps_extra": null,
+      "ps_limit_certainty": "found",
+      "ps_point_word_limit": null,
+      "ps_points": [
+        "Why you wish to pursue this programme and which aspects of it interest you most",
+        "Your relevant academic or professional experience",
+        "Your career plans after graduation and how the programme will support them"
+      ],
+      "ps_submission": "fill_in",
+      "ps_word_limit": 500,
+      "source_page": "研究生院申请说明页（虚构），核实日期 2026-12-10",
+      "verified_at": "2026-12-10"
+    },
+    "ps_document_id": null,
+    "school": "港湾大学",
+    "season": "2027",
+    "status": "preparing",
+    "student_id": "e1e49a26-6e38-46aa-b17c-df79ed2311f5",
+    "student_name": "林可"
+  },
+  "background_facts": [
+    {
+      "category": "experience",
+      "content": "2025 年 7–8 月在青禾茶饮市场部实习 8 周：整理门店顾客评价 300 余条，归纳出最常见的抱怨是甜度选择少，写了一页建议交给主管。之后新品增加了三档甜度，是否与她的建议有关，她不清楚",
+      "fact_no": "F1",
+      "id": "aa8a81bf-d4b7-48a1-ade4-382030031fe7",
+      "source": "student_verbal"
+    },
+    {
+      "category": "experience",
+      "content": "课程项目《校园二手平台的定位》，4 人小组；本人负责 12 次用户访谈和访谈总结。结论是学生更在意交易安全，而不是价格",
+      "fact_no": "F2",
+      "id": "108ea479-ef11-42b3-83f6-74cb8b149562",
+      "source": "student_file"
+    },
+    {
+      "category": "grade",
+      "content": "均分 3.4/4.0；消费者行为学 91",
+      "fact_no": "F3",
+      "id": "9015c536-3a9f-4a2c-adca-eb3191f1d552",
+      "source": "student_file"
+    },
+    {
+      "category": "language_score",
+      "content": "雅思 7.0",
+      "fact_no": "F4",
+      "id": "8c2122d5-bf96-4e83-9f8d-5c8fc203f579",
+      "source": "student_file"
+    },
+    {
+      "category": "other",
+      "content": "毕业后想做新消费品牌的用户研究或品牌策略",
+      "fact_no": "F5",
+      "id": "5b61460f-e988-45cd-bb03-70d574649f6d",
+      "source": "student_verbal"
+    }
+  ],
+  "request": {
+    "application_id": "94ee595c-5659-4eaa-8cf3-3a12ada23648"
+  },
+  "receipt": {
+    "activity": "act.apply.draft_ps",
+    "events": [
+      "evt.apply.ps_version_created"
+    ],
+    "followed": [
+      {
+        "activity": "act.apply.check_ps_content",
+        "events": [
+          "evt.apply.ps_content_checked"
+        ],
+        "followed": [
+          {
+            "activity": "act.apply.submit_for_review",
+            "events": [],
+            "model_version": "model-v0+853d1bd",
+            "object_id": "2fbb8966-2e22-43a1-95c3-affafef05b92",
+            "transition": null,
+            "written": [
+              "ps_version.delivery_notes",
+              "ps_version.submitted_for_review_at"
+            ]
+          }
+        ],
+        "model_version": "model-v0+853d1bd",
+        "object_id": "2fbb8966-2e22-43a1-95c3-affafef05b92",
+        "outputs": {
+          "AI 调用": "Hy4-Flash，输入 11373 / 输出 7299 tokens，48 秒"
+        },
+        "transition": null,
+        "written": [
+          "check_comment.seq",
+          "check_comment.text",
+          "check_comment.quote",
+          "check_comment.basis",
+          "check_comment.category",
+          "check_comment.origin"
+        ]
+      }
+    ],
+    "model_version": "model-v0+853d1bd",
+    "object_id": "2fbb8966-2e22-43a1-95c3-affafef05b92",
+    "outputs": {
+      "AI 调用": "DeepSeek-V4.1-Flash-1214，输入 10464 / 输出 8238 tokens，40 秒"
+    },
+    "transition": {
+      "from": null,
+      "to": "pending_check"
+    },
+    "written": [
+      "ps_version.version_no",
+      "ps_version.language",
+      "ps_version.origin",
+      "ps_version.body",
+      "ps_version.delivery_notes",
+      "ps_answer.seq"
+    ]
+  },
+  "version": {
+    "answers": [],
+    "body": "During an eight-week marketing internship at Qinghe Tea in summer 2025, I reviewed more than 300 customer reviews from stores and summarized the most frequent complaint: limited sweetness options. I wrote a one-page recommendation for my supervisor. A later new product introduced three sweetness levels, but I could not tell whether my recommendation had contributed. That uncertainty is one reason I wish to pursue the MSc in Marketing at Harbour University: I can identify patterns in customer feedback, but I need stronger training in research design and analysis to explain what those patterns mean and whether marketing actions work.\n\nIn a four-person course project, “Positioning of a Campus Second-hand Platform,” I conducted 12 user interviews and prepared the interview summaries. Our conclusion was that students cared more about transaction safety than price. This project gave me direct experience of listening to users and turning their words into a positioning insight. It also showed me the limits of a small sample: 12 interviews on one campus can suggest a direction, but cannot establish how widely it holds. My 91 in Consumer Behaviour gave me a foundation for interpreting such findings; I now want to learn how to collect and test them more rigorously.\n\nSeveral parts of the programme address these gaps. Consumer Behaviour would help me examine how consumers interpret risk and value, which is directly relevant to why safety outweighed price in my project. Marketing Research would train me to design interviews and samples that support more defensible conclusions than my one-page review summary could. Digital Marketing Analytics interests me because I want to evaluate whether a product or communication change actually changes customer behavior. Brand Management would help me connect customer insight to consistent positioning, and the Capstone Project would let me integrate these skills around a practical marketing problem.\n\nAfter graduation, I aim to work in user research or brand strategy for a new consumer brand. My internship taught me to notice what customers repeatedly say, and my course project taught me to listen closely to individual users. The programme would build the methodological and brand knowledge I need to turn that raw material into reliable customer insight and clear positioning. I want to enter the job market able to explain not only what consumers prefer, but why—and to test whether a brand’s choices actually make a difference.",
+    "char_count": null,
+    "check_comments": [
+      {
+        "basis": "写作要点1；PS 编写标准二（官方要求决定写什么）、四.4（项目匹配具体，不必铺满课程名）；任务单缺少资料3",
+        "category": "to_confirm",
+        "handling": null,
+        "origin": "ai",
+        "quote": "Several parts of the programme address these gaps.",
+        "reject_reason": null,
+        "seq": 1,
+        "text": "官方要求写 which aspects interest you most；现稿随后平均展开五门课程，未体现本人最看重哪类训练。请学生确认真正的兴趣排序；若确有侧重，突出最相关的两至三项，其余简化为辅助，避免课程清单式匹配。",
+        "wording": null
+      },
+      {
+        "basis": "F2；PS 编写标准五（真实性/待核实）、十（经历细节须可追溯）",
+        "category": "to_confirm",
+        "handling": null,
+        "origin": "ai",
+        "quote": "12 interviews on one campus can suggest a direction, but cannot establish how widely it holds.",
+        "reject_reason": null,
+        "seq": 2,
+        "text": "F2 只确认本人负责 12 次用户访谈和课程项目，未确认访谈对象是否全部来自同一校园。若属实请录入背景事实并保留；若不是，改为「this small sample」或「these 12 interviews」，不要新增样本范围细节。",
+        "wording": null
+      },
+      {
+        "basis": "F1；PS 编写标准五（事实与一致性）、六.6（表达准确）",
+        "category": "quality",
+        "handling": null,
+        "origin": "ai",
+        "quote": "my one-page review summary",
+        "reject_reason": null,
+        "seq": 3,
+        "text": "F1 写明是一页建议交给主管；这里写成 review summary，成果性质与事实不完全一致。建议改为「one-page recommendation」，或仅在确实时写成「one-page recommendation based on the review summary」，避免与其他材料不一致。",
+        "wording": null
+      }
+    ],
+    "created_at": "2026-12-16T01:36:21.27573Z",
+    "delivery_notes": "## 写作任务单\n- **项目及方向**：Harbour University，MSc in Marketing，2027 入学。\n- **当期官方要求**：一篇完整 PS；回答三个写作要点：①为什么申请该项目、最感兴趣哪些方面；②相关学术或职业经历；③毕业后职业规划及项目如何支持。无附带要求。全文不超过 500 词，且不超过 4000 字符。\n- **作答方式**：一篇连续 PS，不按题分答。\n- **主线与核心主张**：F1、F2 说明申请人能识别顾客/用户反馈中的模式；F1 的归因不确定与 F2 的样本限制显示她需要更严谨的研究设计与分析训练；项目课程可补足这些缺口；F5 的职业目标是新消费品牌的用户研究或品牌策略。\n- **写作要点分配**：\n  1. **Why you wish to pursue this programme and which aspects interest you most**：约 200 词。用 F1 的“无法判断建议是否起作用”、F2 的样本限制、F3 的消费者行为学 91 分，说明学习需求；用课程 Consumer Behaviour、Marketing Research、Digital Marketing Analytics、Brand Management、Capstone Project 说明最感兴趣方面。不写排名、声望或地理位置。\n  2. **Your relevant academic or professional experience**：约 105 词。使用 F1 的 8 周实习、300 余条评价、一页建议、新品增加三档甜度但归因不明；F2 的 4 人课程项目、本人负责 12 次访谈与总结、结论为交易安全优先于价格；F3 的消费者行为学成绩。约 90 词。使用 F5 的毕业后方向，并连接项目课程能提供的训练。\n- **不适用或不写的维度**：不单设“为什么选择香港”段落（官方未要求，背景事实中也无相关理由）；不写排名、声望、国际化、地理位置；不写未核实的课程模块、师资、实习或就业保证；不把 F1 的新品增加甜度写成申请人的成果；不把 F2 的 12 次访谈写成代表全体学生；不添加未记录的长期目标、具体雇主或薪资。\n- **篇幅控制**：正文约 392 词，低于 500 词和 4000 字符上限。\n\n## 缺少的资料\n1. **毕业后更具体的职业计划**：目前 F5 只支持“新消费品牌的用户研究或品牌策略”这一方向；如要写得更具体，需要学生提供优先工作地区（香港或内地）、优先岗位（用户研究或品牌策略）、目标行业或品牌类型。\n2. **Harbour University MSc in Marketing 的官方课程细节**：目前只有课程名称；如要展开具体模块、选修结构、Capstone 形式或是否企业项目，需要学生或顾问提供官网课程简介并核实。现稿只按课程名称建立匹配，未写具体模块。\n3. **学生对“最感兴趣方面”的本人排序**：需要确认她最想强调 Consumer Behaviour、Marketing Research、Digital Marketing Analytics、Brand Management 还是 Capstone Project，以保证正文中的课程选择符合本人意愿。\n## 检查结果\n检查意见 3 条，待顾问逐条处理。\n",
+    "facts": {
+      "comments_handling": "待处理",
+      "is_current_version": "是",
+      "ps_over_limit": "undetermined"
+    },
+    "id": "2fbb8966-2e22-43a1-95c3-affafef05b92",
+    "language": "en",
+    "origin": "ai_draft",
+    "source_file": null,
+    "status": "pending_check",
+    "student_reviewed_on": null,
+    "submitted_for_review_at": "2026-12-16T01:37:09.412999Z",
+    "version_no": 1,
+    "word_count": null
+  }
+}

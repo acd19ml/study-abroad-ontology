@@ -1,0 +1,248 @@
+{
+  "case": "PC-005",
+  "application": {
+    "facts": {
+      "not_submitted": "是"
+    },
+    "id": "aa1805e2-d892-4ff2-8ecc-f4ddebc755ee",
+    "program_name": "媒体与传播文学硕士",
+    "program_requirement": {
+      "curriculum": "Media Ethics; Audience Research; Digital Journalism; Strategic Communication; Dissertation or Project",
+      "facts": {
+        "ps_limit_usable": "可用"
+      },
+      "id": "d3f12225-db0c-4bec-a658-5f6ce59a6c29",
+      "ps_answer_mode": "per_point",
+      "ps_char_limit": null,
+      "ps_extra": null,
+      "ps_limit_certainty": "found",
+      "ps_point_word_limit": 200,
+      "ps_points": [
+        "Why are you applying to this programme, and what do you hope to do after graduation?",
+        "Describe a time when you disagreed with others in a team. How did you handle it?"
+      ],
+      "ps_submission": "fill_in",
+      "ps_word_limit": null,
+      "source_page": "研究生院申请说明页（虚构），核实日期 2026-12-10",
+      "verified_at": "2026-12-10"
+    },
+    "ps_document_id": "4e4ae9d8-38c6-4775-8ce2-26df0fb12493",
+    "school": "维港大学",
+    "season": "2027",
+    "status": "preparing",
+    "student_id": "aeb164e0-35cd-41cd-af20-e51f9514471a",
+    "student_name": "周岚"
+  },
+  "background_facts": [
+    {
+      "category": "experience",
+      "content": "校报编辑两年（编辑，不是主编），负责校园新闻版。一次收到关于食堂涨价的投稿，文中的价格数据无法核实，她退回作者补充来源后才刊发",
+      "fact_no": "F1",
+      "id": "a756f12c-2c1c-48f4-8a87-f5f13606f321",
+      "source": "student_file"
+    },
+    {
+      "category": "experience",
+      "content": "2025 年 7–8 月在城南融媒体中心短视频组实习 6 周：负责剪辑和写标题；参与制作的一条社区垃圾分类视频播放 12 万",
+      "fact_no": "F2",
+      "id": "25a1dddf-5da2-4409-b6b7-3d3b0f05de6f",
+      "source": "student_file"
+    },
+    {
+      "category": "grade",
+      "content": "均分 3.6/4.0；传播学概论 93",
+      "fact_no": "F3",
+      "id": "ef300581-f668-4365-9e83-33255780d48b",
+      "source": "student_file"
+    },
+    {
+      "category": "language_score",
+      "content": "雅思 7.5",
+      "fact_no": "F4",
+      "id": "2522a119-b81e-4ec2-94bd-11769c28e1e1",
+      "source": "student_file"
+    },
+    {
+      "category": "other",
+      "content": "毕业后想做公共议题方向的内容编辑",
+      "fact_no": "F5",
+      "id": "ac2fdbda-96c8-4179-b41e-d6a373eb8d15",
+      "source": "student_verbal"
+    },
+    {
+      "category": "experience",
+      "content": "实习时与组长就一条视频标题是否用夸张措辞有分歧；她主张不用，拿出同类视频评论区的误解作为理由，最后标题去掉了夸张的部分",
+      "fact_no": "F6",
+      "id": "91fba0a3-f307-43cc-9ee6-2a05b9ed1391",
+      "source": "student_verbal"
+    }
+  ],
+  "request": {
+    "ps_document_id": "4e4ae9d8-38c6-4775-8ce2-26df0fb12493",
+    "body": "I have always loved telling stories. At Chengnan Media Centre I edited short videos and wrote titles, and one video I worked on reached 120,000 views, which proves my ability to engage audiences. I am skilled in Premiere, After Effects and Photoshop. Viharbour University is a world-renowned university, and I believe its programme will help me grow. In the future I hope to become a content editor working on public issues.\nDuring my internship, my team leader wanted an exaggerated title for a video. I disagreed, because comments on similar videos showed that viewers had misunderstood the issue. I showed him these comments, and we agreed to remove the exaggerated part. I learned that a good title must be accurate as well as attractive.\n"
+  },
+  "receipt": {
+    "activity": "act.apply.upload_student_edit",
+    "events": [
+      "evt.apply.ps_version_created",
+      "evt.apply.ps_counts_recorded"
+    ],
+    "followed": [
+      {
+        "activity": "act.apply.check_ps_content",
+        "events": [
+          "evt.apply.ps_content_checked"
+        ],
+        "followed": [
+          {
+            "activity": "act.apply.submit_for_review",
+            "events": [],
+            "model_version": "model-v0+853d1bd",
+            "object_id": "4a08f92f-10fb-4fc7-9e6b-d8bdb3043a1e",
+            "transition": null,
+            "written": [
+              "ps_version.delivery_notes",
+              "ps_version.submitted_for_review_at"
+            ]
+          }
+        ],
+        "model_version": "model-v0+853d1bd",
+        "object_id": "4a08f92f-10fb-4fc7-9e6b-d8bdb3043a1e",
+        "outputs": {
+          "AI 调用": "DeepSeek-V4.1-Flash-1214，输入 10455 / 输出 6505 tokens，37 秒；Hy4-Flash，输入 11649 / 输出 7449 tokens，46 秒"
+        },
+        "transition": null,
+        "written": [
+          "check_comment.seq",
+          "check_comment.text",
+          "check_comment.quote",
+          "check_comment.basis",
+          "check_comment.category",
+          "check_comment.origin",
+          "ps_version.delivery_notes"
+        ]
+      },
+      {
+        "activity": "act.apply.check_ps",
+        "events": [
+          "evt.apply.ps_checked"
+        ],
+        "model_version": "model-v0+853d1bd",
+        "object_id": "4a08f92f-10fb-4fc7-9e6b-d8bdb3043a1e",
+        "outputs": {
+          "fact.apply.ps_over_limit": "undetermined"
+        },
+        "transition": {
+          "from": "pending_check",
+          "to": "check_failed"
+        },
+        "written": []
+      }
+    ],
+    "model_version": "model-v0+853d1bd",
+    "object_id": "4a08f92f-10fb-4fc7-9e6b-d8bdb3043a1e",
+    "transition": {
+      "from": null,
+      "to": "pending_check"
+    },
+    "written": [
+      "ps_version.version_no",
+      "ps_version.origin",
+      "ps_version.source_file",
+      "ps_version.body",
+      "ps_version.word_count",
+      "ps_version.char_count",
+      "ps_answer.seq",
+      "ps_answer.word_count"
+    ]
+  },
+  "version": {
+    "answers": [],
+    "body": "I have always loved telling stories. At Chengnan Media Centre I edited short videos and wrote titles, and one video I worked on reached 120,000 views, which proves my ability to engage audiences. I am skilled in Premiere, After Effects and Photoshop. Viharbour University is a world-renowned university, and I believe its programme will help me grow. In the future I hope to become a content editor working on public issues.\nDuring my internship, my team leader wanted an exaggerated title for a video. I disagreed, because comments on similar videos showed that viewers had misunderstood the issue. I showed him these comments, and we agreed to remove the exaggerated part. I learned that a good title must be accurate as well as attractive.\n",
+    "char_count": null,
+    "check_comments": [
+      {
+        "basis": "背景事实未记录视为不知道（F5只记录毕业后想做公共议题方向内容编辑）；编写标准四1、六「不合格表现：套话开头」、十「稿件事实应可追溯」。",
+        "category": "to_confirm",
+        "handling": null,
+        "origin": "ai",
+        "quote": "I have always loved telling stories.",
+        "reject_reason": null,
+        "seq": 1,
+        "text": "背景事实没有记录申请人「一直热爱讲故事」这一动机，且该句偏套话，不能回答为什么申请该项目。先向申请人核实；若属实，也建议改为由校报核实经历或公共议题内容编辑目标引出的具体动机。",
+        "wording": null
+      },
+      {
+        "basis": "F2；任务单要点1资料边界；传媒与传播方向「播放、点赞和转发主要说明接触或互动，不能直接等同于理解、信任或态度变化」；编写标准四2、四3。",
+        "category": "quality",
+        "handling": null,
+        "origin": "ai",
+        "quote": "At Chengnan Media Centre I edited short videos and wrote titles, and one video I worked on reached 120,000 views, which proves my ability to engage audiences.",
+        "reject_reason": null,
+        "seq": 2,
+        "text": "F2只确认参与制作的一条社区垃圾分类视频有120,000播放，且这是接触量；正文写成「proves my ability to engage audiences」把播放量直接转化为受众参与能力，推论过强，也没有写清社区垃圾分类视频和六周实习背景。建议改为客观陈述参与制作及播放量，再把能力判断落在剪辑、标题写作和需要补足的受众理解上。",
+        "wording": null
+      },
+      {
+        "basis": "背景事实未记录视为不知道；编写标准四2「不合格表现：罗列课程与工具」、五真实性、十事实可追溯。",
+        "category": "to_confirm",
+        "handling": null,
+        "origin": "ai",
+        "quote": "I am skilled in Premiere, After Effects and Photoshop.",
+        "reject_reason": null,
+        "seq": 3,
+        "text": "背景事实没有记录 Premiere、After Effects、Photoshop 技能。先核实并由顾问录入，否则删除；即便属实，工具罗列对本题申请原因和毕业后计划的证明力弱，建议让位给F1/F2和课程匹配。",
+        "wording": null
+      },
+      {
+        "basis": "官方写作要点1；任务单要点1；编写标准四1、四4、五「核心论证缺失」、七短答要求。",
+        "category": "bottom_line",
+        "handling": null,
+        "origin": "ai",
+        "quote": "Viharbour University is a world-renowned university, and I believe its programme will help me grow.",
+        "reject_reason": null,
+        "seq": 4,
+        "text": "申请原因只用「world-renowned」和「help me grow」，属于泛泛赞美，读者无法判断为什么需要这个项目，也没有解释个人经历与学习需求的关系。按短答规则，仍应直接补一到两句具体匹配：如F1的稿件来源核实对应Media Ethics，F2的数字短片制作或F5的公共议题内容编辑方向对应Digital Journalism，受众理解不足可写作希望补足Audience Research；课程只选最相关的1–2项。",
+        "wording": null
+      },
+      {
+        "basis": "F2、F6；任务单要点2；编写标准四2「背景、本人承担任务可辨认」。",
+        "category": "quality",
+        "handling": null,
+        "origin": "ai",
+        "quote": "During my internship, my team leader wanted an exaggerated title for a video.",
+        "reject_reason": null,
+        "seq": 5,
+        "text": "「During my internship」没有交代是城南融媒体中心短视频组六周实习，团队分歧场景偏模糊。建议补入已确认背景，使读者知道分歧发生在短视频标题工作中。",
+        "wording": null
+      },
+      {
+        "basis": "F6；任务单要点2资料边界；编写标准五真实性、四2个人贡献可辨认。",
+        "category": "to_confirm",
+        "handling": null,
+        "origin": "ai",
+        "quote": "I showed him these comments, and we agreed to remove the exaggerated part.",
+        "reject_reason": null,
+        "seq": 6,
+        "text": "F6只记录拿出同类视频评论区误解作为理由、最后标题去掉夸张部分，未记录「we agreed」所暗示的共同商议、组长回应或共同决定。若没有核实，改为「the exaggerated part was removed from the final title」，避免补写团队共识过程。",
+        "wording": null
+      }
+    ],
+    "created_at": "2026-12-16T01:29:23.599758Z",
+    "delivery_notes": "## 写作任务单\n### 项目与官方要求\n- 项目：维港大学 媒体与传播文学硕士（Viharbour University），2027 申请季；方向按“传媒与传播”标准处理。\n- 官方作答方式：按要点分别作答，共两题；每个回答不超过 200 词；无附带要求。\n- 本篇核心主张：要点 1 需证明申请人有新闻核实与数字短视频内容制作基础，需要媒体伦理、受众研究与数字新闻训练，毕业后做公共议题方向内容编辑；要点 2 需证明申请人在标题是否夸张的团队分歧中能提出具体依据，并推动标题去掉夸张措辞，角色边界清楚。\n\n### 写作要点 1：Why are you applying to this programme, and what do you hope to do after graduation?\n- 写什么：直接回答申请原因，再以具体经历支撑，简短连接到项目已列课程，最后回答毕业后打算。建议结构：①一句说明希望深入媒体内容准确性与受众理解；②用 F1 说明校报编辑两年、负责校园新闻版，曾因食堂涨价投稿价格数据无法核实而退回作者补充来源后才刊发；③用 F2 说明城南融媒体中心短视频组 6 周实习，负责剪辑和写标题，参与社区垃圾分类视频（播放 12 万）；④匹配只选最相关 1–2 项：Media Ethics 对应 F1 的来源核实与内容伦理判断，Digital Journalism 对应 F2 的数字短视频制作及 F5 的公共议题内容编辑方向，Audience Research 作为希望补足的受众理解训练，不写成已有受众研究经验；⑤用 F5 说明毕业后想做公共议题方向的内容编辑。\n- 背景事实：F1、F2、F5。F3、F4 不进入正文：成绩与语言分数已由其他材料体现，200 词内不占篇幅。\n- 词数分配：正文目标 185–195 词，上限 200 词。内部约：直接回应申请原因 20 词；F1 证据 50 词；F2 证据 35 词；项目匹配 45 词；毕业后方向 35 词。\n- 资料边界：不编造选择维港大学或香港的具体理由、具体教师、实习机会或未列课程；F2 的 12 万播放只作接触量，不写成理解、信任或态度改变，也不写成全部由本人造成；Audience Research 只能写成希望补足的训练，不能声称已有受众分析经历。Strategic Communication、Dissertation or Project 在 200 词内不强行点名，除非核实后直接服务于 F5。\n\n### 写作要点 2：Describe a time when you disagreed with others in a team. How did you handle it?\n- 写什么：直接回答一次团队分歧及处理方式。用 F2 提供城南融媒体中心短视频组实习 6 周背景，用 F6 写分歧：与组长就一条视频标题是否使用夸张措辞意见不同；本人主张不用，拿出同类视频评论区的误解作为理由；最后标题去掉了夸张的部分。可加一句克制的反思：这段经历让她更关注标题措辞与受众理解之间的关系。处理方式只写到“提出主张、给出具体依据、标题最终去掉夸张部分”，不扩展为“说服组长”“协调团队”“展现领导力”等未记录内容。\n- 背景事实：F2、F6。F1 不用于本题，因为 F1 是稿件核实，不是团队分歧；F2 只用于交代实习场景。\n- 词数分配：正文目标 170–190 词，上限 200 词。内部约：情境与分歧 30 词；本人立场与依据 60 词；处理与结果 45 词；简短反思 35 词。\n- 资料边界：不编造团队规模、分歧发生阶段、组长回应、讨论过程、最终决定由谁作出；不把“标题去掉夸张部分”改写成未经记录的团队共识过程。若顾问希望把“如何处理”展开到沟通步骤，需先向学生核实后再补；仅按现有事实也可作答，但过程会较简略。\n\n### 本次不适用的维度及理由\n- 通用六项完整结构及 100 分评分不适用：官方要求按要点分别短答且每题不超过 200 词，按短答规则“先直接回应、再给具体例子”，不写成完整六段，也不打分。\n- 要点 2 的项目匹配、后续方向、学习需求、课程提及、香港理由不适用：官方只问一次团队分歧及处理方式，加入这些会挤占 200 词并偏离题目。\n- 要点 1 的独立反思段、完整“动机—证据—反思—匹配—目标”链条、香港选择理由不适用：官方只问申请原因与毕业后打算；背景事实没有选择香港或维港大学的具体依据，200 词内优先动机、证据、匹配和毕业后方向。反思可一句带过，不单独成段。\n- 营销与品牌、创意产业与艺术管理、文化遗产与文化管理方向标准不适用：项目为媒体与传播，学生经历为校报编辑、短视频组实习和公共议题内容编辑目标，没有对应方向的经历证据；采用传媒与传播方向标准。\n- 课程清单式匹配、作品链接式展示、把播放量写成传播效果不适用：官方无作品集或课程列举要求；项目匹配只选最相关 1–2 项已列课程，F2 的 12 万播放不能替代对受众理解或传播效果的证据。\n\n## 检查结果\n检查意见 6 条，待顾问逐条处理。\n",
+    "facts": {
+      "comments_handling": "待处理",
+      "is_current_version": "是",
+      "ps_over_limit": "undetermined"
+    },
+    "id": "4a08f92f-10fb-4fc7-9e6b-d8bdb3043a1e",
+    "language": "en",
+    "origin": "student_edit",
+    "source_file": null,
+    "status": "check_failed",
+    "student_reviewed_on": null,
+    "submitted_for_review_at": "2026-12-16T01:30:46.842709Z",
+    "version_no": 2,
+    "word_count": null
+  }
+}

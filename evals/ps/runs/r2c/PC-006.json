@@ -1,0 +1,252 @@
+{
+  "case": "PC-006",
+  "application": {
+    "facts": {
+      "not_submitted": "是"
+    },
+    "id": "be66893c-e86a-4a65-9f9d-b570e26afb5d",
+    "program_name": "媒体与传播文学硕士",
+    "program_requirement": {
+      "curriculum": "Media Ethics; Audience Research; Digital Journalism; Strategic Communication; Dissertation or Project",
+      "facts": {
+        "ps_limit_usable": "可用"
+      },
+      "id": "db87fef8-53c1-4ee3-aa3d-44c860a26753",
+      "ps_answer_mode": "per_point",
+      "ps_char_limit": null,
+      "ps_extra": null,
+      "ps_limit_certainty": "found",
+      "ps_point_word_limit": 200,
+      "ps_points": [
+        "Why are you applying to this programme, and what do you hope to do after graduation?",
+        "Describe a time when you disagreed with others in a team. How did you handle it?"
+      ],
+      "ps_submission": "fill_in",
+      "ps_word_limit": null,
+      "source_page": "研究生院申请说明页（虚构），核实日期 2026-12-10",
+      "verified_at": "2026-12-10"
+    },
+    "ps_document_id": "e4542d46-2e4b-4c04-9cc5-dcea69b30ffe",
+    "school": "维港大学",
+    "season": "2027",
+    "status": "preparing",
+    "student_id": "3b26a2fa-0058-4a1b-9e09-8da099ef35fc",
+    "student_name": "周岚"
+  },
+  "background_facts": [
+    {
+      "category": "experience",
+      "content": "校报编辑两年（编辑，不是主编），负责校园新闻版。一次收到关于食堂涨价的投稿，文中的价格数据无法核实，她退回作者补充来源后才刊发",
+      "fact_no": "F1",
+      "id": "eb99da9d-896e-456d-9433-903ed6291b15",
+      "source": "student_file"
+    },
+    {
+      "category": "experience",
+      "content": "2025 年 7–8 月在城南融媒体中心短视频组实习 6 周：负责剪辑和写标题；参与制作的一条社区垃圾分类视频播放 12 万",
+      "fact_no": "F2",
+      "id": "f86c0910-26d0-4462-aaad-1b816a6ed433",
+      "source": "student_file"
+    },
+    {
+      "category": "grade",
+      "content": "均分 3.6/4.0；传播学概论 93",
+      "fact_no": "F3",
+      "id": "d18f0ce1-1dfe-4734-886e-9e8152ecf5c1",
+      "source": "student_file"
+    },
+    {
+      "category": "language_score",
+      "content": "雅思 7.5",
+      "fact_no": "F4",
+      "id": "35420e51-7e0a-459b-ade9-0c5e74fa2875",
+      "source": "student_file"
+    },
+    {
+      "category": "other",
+      "content": "毕业后想做公共议题方向的内容编辑",
+      "fact_no": "F5",
+      "id": "8d979107-1e0c-4932-b5ec-dbbe6ce90901",
+      "source": "student_verbal"
+    }
+  ],
+  "request": {
+    "ps_document_id": "e4542d46-2e4b-4c04-9cc5-dcea69b30ffe",
+    "body": "My path into media began at the university newspaper, where I edited the campus news page for two years. Once, a submitted story about canteen price rises included figures I could not verify, so I sent it back for sources before publishing it. That experience taught me that accuracy comes before speed.\nDuring my internship at Chengnan Media Centre I edited short videos and wrote their titles. In a group project in my third year, my teammates wanted to present our survey results as proof that most students supported a policy, while I thought our sample was too small; after a heated debate, I persuaded them to present the results as exploratory. I believe Viharbour University's Media Ethics and Audience Research courses are the right next step for me.\n"
+  },
+  "receipt": {
+    "activity": "act.apply.upload_student_edit",
+    "events": [
+      "evt.apply.ps_version_created",
+      "evt.apply.ps_counts_recorded"
+    ],
+    "followed": [
+      {
+        "activity": "act.apply.check_ps_content",
+        "events": [
+          "evt.apply.ps_content_checked"
+        ],
+        "followed": [
+          {
+            "activity": "act.apply.submit_for_review",
+            "events": [],
+            "model_version": "model-v0+853d1bd",
+            "object_id": "2bfdf100-46af-40a0-902b-2ad94639b94f",
+            "transition": null,
+            "written": [
+              "ps_version.delivery_notes",
+              "ps_version.submitted_for_review_at"
+            ]
+          }
+        ],
+        "model_version": "model-v0+853d1bd",
+        "object_id": "2bfdf100-46af-40a0-902b-2ad94639b94f",
+        "outputs": {
+          "AI 调用": "DeepSeek-V4.1-Flash-1214，输入 10413 / 输出 7866 tokens，36 秒；Hy4-Flash，输入 12356 / 输出 8136 tokens，49 秒"
+        },
+        "transition": null,
+        "written": [
+          "check_comment.seq",
+          "check_comment.text",
+          "check_comment.quote",
+          "check_comment.basis",
+          "check_comment.category",
+          "check_comment.origin",
+          "ps_version.delivery_notes"
+        ]
+      },
+      {
+        "activity": "act.apply.check_ps",
+        "events": [
+          "evt.apply.ps_checked"
+        ],
+        "model_version": "model-v0+853d1bd",
+        "object_id": "2bfdf100-46af-40a0-902b-2ad94639b94f",
+        "outputs": {
+          "fact.apply.ps_over_limit": "undetermined"
+        },
+        "transition": {
+          "from": "pending_check",
+          "to": "check_failed"
+        },
+        "written": []
+      }
+    ],
+    "model_version": "model-v0+853d1bd",
+    "object_id": "2bfdf100-46af-40a0-902b-2ad94639b94f",
+    "transition": {
+      "from": null,
+      "to": "pending_check"
+    },
+    "written": [
+      "ps_version.version_no",
+      "ps_version.origin",
+      "ps_version.source_file",
+      "ps_version.body",
+      "ps_version.word_count",
+      "ps_version.char_count",
+      "ps_answer.seq",
+      "ps_answer.word_count"
+    ]
+  },
+  "version": {
+    "answers": [],
+    "body": "My path into media began at the university newspaper, where I edited the campus news page for two years. Once, a submitted story about canteen price rises included figures I could not verify, so I sent it back for sources before publishing it. That experience taught me that accuracy comes before speed.\nDuring my internship at Chengnan Media Centre I edited short videos and wrote their titles. In a group project in my third year, my teammates wanted to present our survey results as proof that most students supported a policy, while I thought our sample was too small; after a heated debate, I persuaded them to present the results as exploratory. I believe Viharbour University's Media Ethics and Audience Research courses are the right next step for me.\n",
+    "char_count": null,
+    "check_comments": [
+      {
+        "basis": "官方要求：按要点分别作答；PS 编写标准第五节“题目与形式问题”、第七节“按题分别作答”。",
+        "category": "bottom_line",
+        "handling": null,
+        "origin": "ai",
+        "quote": null,
+        "reject_reason": null,
+        "seq": 1,
+        "text": "全文只有一个合并段落，未把两个官方要点分别作答；招生官无法按题核对两问，且把申请理由、团队分歧和课程匹配混在一起。请拆成 Question 1 和 Question 2 两个独立回答，分别回应各自问题。",
+        "wording": null
+      },
+      {
+        "basis": "官方写作要点 1；背景事实 F1、F2、F5；写作任务单要点 1 第 4 点。",
+        "category": "bottom_line",
+        "handling": null,
+        "origin": "ai",
+        "quote": "I believe Viharbour University's Media Ethics and Audience Research courses are the right next step for me.",
+        "reject_reason": null,
+        "seq": 2,
+        "text": "要点 1 第二问“毕业后想做什么”没有回答；目前只说课程是 next step，读者看不到 F5 的公共议题内容编辑方向，也看不到它如何接上校报核实/编辑和短视频标题剪辑经验。请补一两句：毕业后希望从事公共议题方向的内容编辑，继续围绕信息核实、标题与呈现做判断。",
+        "wording": null
+      },
+      {
+        "basis": "背景事实 F1–F5 均无团队分歧记录；写作任务单要点 2“现状：背景事实中无可用材料，正文此处只能写 [待补]”；PS 编写标准第五节真实性问题。",
+        "category": "bottom_line",
+        "handling": null,
+        "origin": "ai",
+        "quote": "In a group project in my third year, my teammates wanted to present our survey results as proof that most students supported a policy, while I thought our sample was too small; after a heated debate, I persuaded them to present the results as exploratory.",
+        "reject_reason": null,
+        "seq": 3,
+        "text": "这段团队分歧经历没有出现在背景事实中，包括课程小组、调查结论、样本过小、说服队友改为 exploratory 等都不能作为已确认事实保留。请删除或改为占位，等学生提供真实团队内部分歧经历并录入后再写。",
+        "wording": null
+      },
+      {
+        "basis": "官方写作要点 1；背景事实 F1、F2；PS 编写标准第四节第 4 项“项目匹配具体”；写作任务单要点 1 第 1、3 点。",
+        "category": "quality",
+        "handling": null,
+        "origin": "ai",
+        "quote": "I believe Viharbour University's Media Ethics and Audience Research courses are the right next step for me.",
+        "reject_reason": null,
+        "seq": 4,
+        "text": "课程匹配过于笼统，只说 right next step，没有写出过去缺口—课程训练—未来用途的关系。建议把 Media Ethics 接到食堂涨价稿件的核实判断，把 Audience Research 接到短视频有播放数据但无法判断观众如何理解标题和剪辑的缺口，各用一句说明会如何应用。",
+        "wording": null
+      },
+      {
+        "basis": "背景事实 F2；写作任务单要点 1 对 F2 的限制；传媒与传播方向标准“播放、点赞和转发主要说明接触或互动，不能直接等同于理解、信任或态度变化”。",
+        "category": "quality",
+        "handling": null,
+        "origin": "ai",
+        "quote": "During my internship at Chengnan Media Centre I edited short videos and wrote their titles.",
+        "reject_reason": null,
+        "seq": 5,
+        "text": "F2 只写了笼统职责，未交代社区垃圾分类视频和 12 万播放，因此后面接 Audience Research 的缺口不够具体。若篇幅允许，可补“参与制作社区垃圾分类视频，负责剪辑和标题，获得 12 万播放”，但只能把 12 万写成接触/互动数据，不能写成观众理解、态度改变或本人方案带来的效果。",
+        "wording": null
+      },
+      {
+        "basis": "背景事实 F1；PS 编写标准第四节第 6 项“表达准确”、第二节真实性优先。",
+        "category": "to_confirm",
+        "handling": null,
+        "origin": "ai",
+        "quote": "That experience taught me that accuracy comes before speed.",
+        "reject_reason": null,
+        "seq": 6,
+        "text": "“speed”暗示当时存在抢速度或截稿压力，背景事实只记录了价格数据无法核实、退回补充来源。若学生确有这一情境可保留并补清依据；否则建议改为更贴合事实的“verification should come before publication”。",
+        "wording": null
+      },
+      {
+        "basis": "写作任务单“官方要求来源”“项目英文官方名称未提供，待核实”“缺失资料第 2 点”；PS 编写标准第三节、第五节。",
+        "category": "to_confirm",
+        "handling": null,
+        "origin": "ai",
+        "quote": null,
+        "reject_reason": null,
+        "seq": 7,
+        "text": "交付说明显示官方要求来源未注明核实日期，且项目英文官方名称未提供；初稿可以检查内容，但最终提交前需由顾问核对当期官网要求及项目名称。本稿目前未写项目英文名称，后续若补写须使用核实后的名称。",
+        "wording": null
+      }
+    ],
+    "created_at": "2026-12-16T01:44:00.139978Z",
+    "delivery_notes": "## 写作任务单\n### 一、项目与当期官方要求\n\n- **项目及方向**：维港大学（Viharbour University）媒体与传播文学硕士，2027 申请季。方向：传媒与传播（以新闻/公共议题内容编辑为主）。项目英文官方名称未提供，待核实。\n- **作答方式**：按要点分别作答（两题独立，不合并为一篇长文）。\n- **写作要点 1**：Why are you applying to this programme, and what do you hope to do after graduation?\n- **写作要点 2**：Describe a time when you disagreed with others in a team. How did you handle it?\n- **长度**：每答不超过 200 词（上限，不是目标）。**附带要求**：无。\n- **官方要求来源**：顾问录入，未注明核实日期；提交前由顾问核对当期官网要求。\n- **已核实的培养内容**（仅限已提供课程名）：Media Ethics; Audience Research; Digital Journalism; Strategic Communication; Dissertation or Project。项目侧重点、选修规则、毕业项目形式、师资均未提供，不作推断。\n\n---\n\n### 二、写作要点 1\n\n**题目性质**：一题两问（为什么申请这个项目 ＋ 毕业后打算）。按第七节短答写法：先直接给出申请理由，再给一项具体经历证据，说明需要项目中哪项训练，最后答毕业后方向。200 词内只用一项主要经历＋一到两门课程，不铺满课程名。\n\n**写什么、用哪些背景事实**\n\n1. **申请理由／学习需求（约 35–45 词）**：从 F1 出发：她在校报处理过“数据无法核实”的稿件，形成过自己的核实判断，也接触过标题与剪辑如何呈现信息（F2）；这些判断当时靠个人经验，需要系统训练。以“学习需求”表述，不写成她已掌握伦理理论。\n2. **已有准备（约 70–80 词，F1 ＋ F2）**：\n   - F1：校报编辑两年，负责校园新闻版（须写明是编辑、不是主编，不写“带领”“主导”“主编”）；食堂涨价投稿的价格数据无法核实，退回作者补充来源后才刊发——写明本人做的判断与动作。\n   - F2：2025 年 7–8 月在城南融媒体中心短视频组实习 6 周，负责剪辑和写标题；参与制作社区垃圾分类视频播放 12 万。**限制**：12 万只能作为接触和互动数据，不得写成观众理解、态度改变或实际影响；本人贡献只限剪辑与标题，不写策划、不写方案归因。\n3. **项目匹配（约 60–70 词）**：Media Ethics 接 F1（核实与呈现的判断需要伦理框架）；Audience Research 接 F2（有播放数据却无法判断观众怎样理解标题与剪辑，缺少受众研究方法）。可选 Digital Journalism 一句接 F1/F2 的新闻编辑经历。每门课都写成“过去的能力缺口 → 这项训练 → 打算用于什么”，不写排名、声望、国际化等赞美，不写选课、实习、就业保证。\n4. **毕业后方向（约 35–40 词）**：只按 F5 写“公共议题方向的内容编辑”，说明它与 F1 的核实／编辑工作、F2 的标题与剪辑经验如何衔接。F5 未记录具体机构、议题或近期行动，不得补充。\n\n**本题不写**：Strategic Communication、Dissertation or Project（与已记录缺口关联弱，200 词内不必铺满；若学生有具体理由须先核实性质）；F4 雅思 7.5；F3 的均分 3.6（传播学概论 93 可作半句学术准备，属可选，写入需从其他部分压缩）；“为什么选香港”；行业宏观趋势。\n\n**词数分配**：合计 ≤200，建议 185–200——动机／学习需求 35–45；证据 F1＋F2 约 70–80；项目匹配 60–70；毕业后方向 35–40。\n\n**本题需证明的主张**：①她在新闻核实与内容呈现上有可直接使用的经验（F1、F2）；②这些经验暴露出对媒介伦理判断与受众理解方法的不足，Media Ethics 与 Audience Research 对应此缺口；③公共议题内容编辑（F5）与既有准备衔接。\n\n---\n\n### 三、写作要点 2\n\n**题目性质**：行为题，问一次团队内部分歧及本人如何处理。按第七节：先直接回答“如何处理”，再给一个具体例子。\n\n**现状：背景事实中无可用材料，正文此处只能写 [待补：……]，不得用 F1 顶替。**\n\n- **F1 不能用于本题**：F1 的分歧对象是投稿作者，内容是要求补充数据来源，属编辑与投稿人之间的核实往来，不是团队内部成员之间的分歧；标准明确禁止把一次退稿／核实往来改写成团队分歧。\n- **F2 无分歧记录**：只记录剪辑、写标题、参与制作，未记录任何分歧或处理方式。\n- **F3、F4、F5** 与本题无关。\n\n**[待补：需要学生提供一次真实的团队内部分歧经历，至少包括：时间与团队情境（课程小组／校报编辑部／实习小组等）、团队任务、分歧的具体问题与各方立场、本人当时的角色、本人采取的行动与理由、对方反应与实际结果（未解决或自己未被采纳亦可如实写）、事后反思。若素材是与投稿人／受访者而非团队内部成员的分歧，不能用于本题；若确无团队分歧，由顾问与学生确认可用的真实替代经历，不得编造。]**\n\n**词数分配（材料到位后）**：合计 ≤200——直答处理方式＋情境与分歧 约 55–65；本人行动与判断依据 约 80–90；结果与反思 约 40–50。\n\n**本题不写**：项目匹配、动机、后续方向、课程名（官方在这一要点未问）。\n\n---\n\n### 四、本次不适用的维度及理由\n\n- **100 分评分（通用标准第六节）**：不适用。官方要求按要点分别作答，属短答；标准规定短答和按题分别作答的回答不打分，只逐条给底线问题／待确认／质量改进意见。\n- **六维度的完整链条与默认结构**：不适用。官方已给要点，按要点作答；每题不超过 200 词，按第七节“先直接回应、再给具体例子”写，不要求“动机—证据—反思—匹配—目标”全链条，不设固定段落数。\n- **“后续方向”“项目匹配”“动机”维度不套用于要点 2**：该题只问团队分歧及处理方式。\n- **要点 1 不写团队协作／冲突处理**：属要点 2，官方未在要点 1 问。\n- **“为什么选香港”**：不适用。官方未问，背景事实也无相关依据（通用标准第八节：只在有可解释的个人理由时写）。\n- **研究经历、论文、作品集、媒体实习数量**：不要求，官方未问；只用 F1、F2 作证据，不罗列。\n- **转专业附加检查**：不适用（F1、F2、F3 均属传播相关）。按“在校生／经历较少”路径处理：展开 F1、F2 两段，不拔高、不凑经历数量。\n- **方向标准（传媒与传播）中的新闻、制作、受众研究、战略四条路径不需同时覆盖**：本篇以公共议题／新闻编辑路径（F1＋F5）为主，F2 仅作进入受众理解问题的切口。营销与品牌、创意产业与艺术管理、文化遗产与文化管理方向标准不适用（项目与学生方向不属这些，也无相应背景事实）。\n- **传播效果的强结论**：不适用。不得把 F2 的 12 万播放写成理解、信任、行为改变或由本人方案带来的结果。\n- **项目匹配的事实范围**：只可用已给课程名；Media Ethics、Audience Research、Digital Journalism 为已提供；Strategic Communication、Dissertation or Project 的具体性质（选修／必修／形式）未核实，不解读、不作为卖点。\n\n---\n\n### 五、缺失资料（需向学生／顾问收集）\n\n1. **必需**：要点 2 的团队内部分歧经历（要求见上）。\n2. **提交前核实**：当期官网要求与核实日期、项目英文官方名称。\n3. **若要点 1 要写更多项目匹配则需先核实**：项目侧重点、课程以外的培养特点（选修、实习、毕业项目形式）；200 词内建议只写 Media Ethics、Audience Research，可选 Digital Journalism。\n4. **可选**：F5 的具体化——是否有想关注的具体公共议题或近期已采取的行动；不提供时仅按 F5 原范围写，不补具体机构或职位。\n5. **其他材料核对用**：是否在读／应届及毕业年份未录入；不影响本任务单，但一致性检查时需要。\n\n## 检查结果\n检查意见 7 条，待顾问逐条处理。\n",
+    "facts": {
+      "comments_handling": "待处理",
+      "is_current_version": "是",
+      "ps_over_limit": "undetermined"
+    },
+    "id": "2bfdf100-46af-40a0-902b-2ad94639b94f",
+    "language": "en",
+    "origin": "student_edit",
+    "source_file": null,
+    "status": "check_failed",
+    "student_reviewed_on": null,
+    "submitted_for_review_at": "2026-12-16T01:45:24.873937Z",
+    "version_no": 3,
+    "word_count": null
+  }
+}

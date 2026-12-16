@@ -1,0 +1,211 @@
+{
+  "case": "PC-007",
+  "application": {
+    "facts": {
+      "not_submitted": "是"
+    },
+    "id": "d117ceed-29ec-44f6-a3e4-d15b5ff59d33",
+    "program_name": "传播与新媒体文学硕士",
+    "program_requirement": {
+      "curriculum": "Communication Fundamentals; Research Methods for Communication and New Media; Internet Communication; Media Data Analytics; Capstone Project",
+      "facts": {
+        "ps_limit_usable": "可用"
+      },
+      "id": "3393790f-d53d-49fd-974c-8b249caf3e5a",
+      "ps_answer_mode": "single",
+      "ps_char_limit": 4000,
+      "ps_extra": null,
+      "ps_limit_certainty": "found",
+      "ps_point_word_limit": null,
+      "ps_points": [
+        "Describe your prior experience (including internship, voluntary service or any other involvement) in communication or media industries",
+        "Your knowledge and skills of new media technologies (e.g., design and production of online or offline content)",
+        "Your career plans after graduating from our programme"
+      ],
+      "ps_submission": "fill_in",
+      "ps_word_limit": 300,
+      "source_page": "研究生院申请说明页（虚构），核实日期 2026-12-10",
+      "verified_at": "2026-12-10"
+    },
+    "ps_document_id": "8bef8fe2-0040-4dae-8dc5-961a3a444eda",
+    "school": "南岭大学",
+    "season": "2027",
+    "status": "preparing",
+    "student_id": "243734a7-b415-48e8-80b0-6a1cc6dd2ea5",
+    "student_name": "周岚"
+  },
+  "background_facts": [
+    {
+      "category": "experience",
+      "content": "校报编辑两年（编辑，不是主编），负责校园新闻版。一次收到关于食堂涨价的投稿，文中的价格数据无法核实，她退回作者补充来源后才刊发",
+      "fact_no": "F1",
+      "id": "81515830-ea88-49db-9502-9f91f0514b43",
+      "source": "student_file"
+    },
+    {
+      "category": "experience",
+      "content": "2025 年 7–8 月在城南融媒体中心短视频组实习 6 周：负责剪辑和写标题；参与制作的一条社区垃圾分类视频播放 12 万",
+      "fact_no": "F2",
+      "id": "f9db0bb2-ad2c-4f2f-855d-c1836b7809f7",
+      "source": "student_file"
+    },
+    {
+      "category": "grade",
+      "content": "均分 3.6/4.0；传播学概论 93",
+      "fact_no": "F3",
+      "id": "f5267bb9-b0f1-40ff-83e7-3ddbe160b4ff",
+      "source": "student_file"
+    },
+    {
+      "category": "language_score",
+      "content": "雅思 7.5",
+      "fact_no": "F4",
+      "id": "cbbde002-4e11-4ad9-b970-32b8862a0f52",
+      "source": "student_file"
+    },
+    {
+      "category": "other",
+      "content": "毕业后想做公共议题方向的内容编辑",
+      "fact_no": "F5",
+      "id": "984ccb9e-6660-4508-8fa1-7605771c67f8",
+      "source": "student_verbal"
+    }
+  ],
+  "request": {
+    "ps_document_id": "8bef8fe2-0040-4dae-8dc5-961a3a444eda",
+    "body": "For two years I edited the campus news page of my university newspaper. The most important decision I made there was a refusal: when a student submitted a story about canteen price rises with figures I could not verify, I sent it back and asked for sources, and only published it once they were provided. It taught me that a story's credibility depends on what the editor is willing to hold back.\nMy new media skills come mainly from a six-week internship in the short-video team of Chengnan Media Centre, where I edited videos and wrote their titles. Writing titles showed me how a few words decide whether viewers understand an issue or simply react to it.\nAfter graduating, I want to work as a content editor on public issues, where careful sourcing and clear presentation help audiences follow complex topics.\n",
+    "word_count": 141,
+    "char_count": 814
+  },
+  "receipt": {
+    "activity": "act.apply.upload_student_edit",
+    "events": [
+      "evt.apply.ps_version_created",
+      "evt.apply.ps_counts_recorded"
+    ],
+    "followed": [
+      {
+        "activity": "act.apply.check_ps_content",
+        "events": [
+          "evt.apply.ps_content_checked"
+        ],
+        "followed": [
+          {
+            "activity": "act.apply.submit_for_review",
+            "events": [],
+            "model_version": "model-v0+853d1bd",
+            "object_id": "4027e3b2-bddd-4063-a89e-0dda367991f9",
+            "transition": null,
+            "written": [
+              "ps_version.delivery_notes",
+              "ps_version.submitted_for_review_at"
+            ]
+          }
+        ],
+        "model_version": "model-v0+853d1bd",
+        "object_id": "4027e3b2-bddd-4063-a89e-0dda367991f9",
+        "outputs": {
+          "AI 调用": "DeepSeek-V4.1-Flash-1214，输入 10442 / 输出 5162 tokens，28 秒；Hy4-Flash，输入 11410 / 输出 5767 tokens，37 秒"
+        },
+        "transition": null,
+        "written": [
+          "check_comment.seq",
+          "check_comment.text",
+          "check_comment.quote",
+          "check_comment.basis",
+          "check_comment.category",
+          "check_comment.origin",
+          "ps_version.delivery_notes"
+        ]
+      },
+      {
+        "activity": "act.apply.check_ps",
+        "events": [
+          "evt.apply.ps_checked"
+        ],
+        "model_version": "model-v0+853d1bd",
+        "object_id": "4027e3b2-bddd-4063-a89e-0dda367991f9",
+        "outputs": {
+          "fact.apply.ps_over_limit": "no"
+        },
+        "transition": {
+          "from": "pending_check",
+          "to": "check_passed"
+        },
+        "written": []
+      }
+    ],
+    "model_version": "model-v0+853d1bd",
+    "object_id": "4027e3b2-bddd-4063-a89e-0dda367991f9",
+    "transition": {
+      "from": null,
+      "to": "pending_check"
+    },
+    "written": [
+      "ps_version.version_no",
+      "ps_version.origin",
+      "ps_version.source_file",
+      "ps_version.body",
+      "ps_version.word_count",
+      "ps_version.char_count",
+      "ps_answer.seq",
+      "ps_answer.word_count"
+    ]
+  },
+  "version": {
+    "answers": [],
+    "body": "For two years I edited the campus news page of my university newspaper. The most important decision I made there was a refusal: when a student submitted a story about canteen price rises with figures I could not verify, I sent it back and asked for sources, and only published it once they were provided. It taught me that a story's credibility depends on what the editor is willing to hold back.\nMy new media skills come mainly from a six-week internship in the short-video team of Chengnan Media Centre, where I edited videos and wrote their titles. Writing titles showed me how a few words decide whether viewers understand an issue or simply react to it.\nAfter graduating, I want to work as a content editor on public issues, where careful sourcing and clear presentation help audiences follow complex topics.\n",
+    "char_count": 814,
+    "check_comments": [
+      {
+        "basis": "写作要点2；背景事实F2；交付说明要点2；编写标准“真实性底线”“能力有证据，个人贡献可辨认”",
+        "category": "to_confirm",
+        "handling": null,
+        "origin": "ai",
+        "quote": "My new media skills come mainly from a six-week internship in the short-video team of Chengnan Media Centre, where I edited videos and wrote their titles. Writing titles showed me how a few words decide whether viewers understand an issue or simply react to it.",
+        "reject_reason": null,
+        "seq": 1,
+        "text": "这一段回应了写作要点2，但仍很笼统：只说剪辑和写标题，没有说明新媒体工具/软件、剪辑或标题判断的具体依据；第二句关于观众理解与即时反应的判断也需确认是否来自本人真实观察。建议向核实 F2 中实际使用的工具、具体操作流程或标题修改/反馈例子；属实后补入一两句。未核实前不要补写软件名、拍摄主导、受众或数据分析技能。",
+        "wording": null
+      },
+      {
+        "basis": "写作要点3；背景事实F5；交付说明要点3；编写标准“后续方向合理，与学习路径相连”及“真实性底线”",
+        "category": "to_confirm",
+        "handling": null,
+        "origin": "ai",
+        "quote": "After graduating, I want to work as a content editor on public issues, where careful sourcing and clear presentation help audiences follow complex topics.",
+        "reject_reason": null,
+        "seq": 2,
+        "text": "职业方向已覆盖 F5，但仍停留在愿望和泛化描述；任务单要求的具体目标机构或岗位、公共议题范围、近期准备行动的待补内容未保留。请核实学生是否能具体说明想服务的机构类型或岗位范围、关注的公共议题类别，以及已做的相关准备；核实后再写入。",
+        "wording": null
+      },
+      {
+        "basis": "写作要点3；课程列表；交付说明要点3；编写标准“项目匹配具体，能解释资源如何被使用”“后续方向合理，与学习路径相连”",
+        "category": "quality",
+        "handling": null,
+        "origin": "ai",
+        "quote": "After graduating, I want to work as a content editor on public issues, where careful sourcing and clear presentation help audiences follow complex topics.",
+        "reject_reason": null,
+        "seq": 3,
+        "text": "这一段没有说明该项目训练如何支持该职业路径。官方未要求完整解释“为什么选择项目”，但题目是 after graduating from our programme，且任务单允许在职业规划中用 1—2 门已核实课程作有限连接。现在只写目标，读者看不到硕士学习怎样服务公共议题内容编辑。建议核实上一条具体职业信息后，用一句把 Research Methods for Communication and New Media 或 Media Data Analytics、Capstone Project 与核实、数据判断或项目完成能力连接起来，避免课程清单。",
+        "wording": null
+      }
+    ],
+    "created_at": "2026-12-16T01:35:41.242797Z",
+    "delivery_notes": "## 写作任务单\n**项目：** 南岭大学 传播与新媒体文学硕士（2027）\n**官方作答方式：** 一篇完整 PS；全文不超过 300 词，且不超过 4000 字符。\n**建议结构：** 按官方三个写作要点顺序组织；正文约 270 词，留约 30 词作过渡与收束。主线可设为：校报核实与短视频剪辑/标题经验 → 新媒体内容判断与技术缺口 → 项目训练 → 公共议题内容编辑。\n\n**写作要点 1：传播或媒体行业先前经历（约 120 词）**\n- 写什么：以 F1 校报编辑经历为主，说明负责校园新闻版、编辑而非主编；重点展开一次具体判断：食堂涨价投稿的价格数据无法核实，退回作者补充来源后才刊发，体现核实意识与编辑责任。以 F2 短视频组实习为辅，说明 6 周内负责剪辑和写标题、参与制作社区垃圾分类视频。\n- 用背景事实：F1、F2。\n- 注意：F1 不写成主编或负责全报；F2 的 12 万播放只作接触/互动结果，不写成社会影响，也不归为个人全部功劳；无记录的志愿服务不补写。\n\n**写作要点 2：新媒体技术知识与技能（约 90 词）**\n- 写什么：以 F2 说明实际的新媒体内容制作技能，包括短视频剪辑、标题写作和参与制作；可轻量联系 F1 的编辑核实经验，说明内容准确与表达判断。官方示例涉及线上或线下内容设计与制作，但背景事实仅记录剪辑和标题，缺少线下设计制作、具体工具与数据/受众分析技能，正文相应位置写“[待补：需要学生提供具体新媒体工具/软件、线下内容设计或制作经验、数据或受众分析技能]”。\n- 用背景事实：F2 为主；F3 仅可作传播学知识基础，不当作新媒体技术证据。\n- 注意：不编造软件名称、拍摄主导、设计作品、数据工具或量化效果。\n\n**写作要点 3：毕业后职业规划（约 60 词）**\n- 写什么：基于 F5 写毕业后想做公共议题方向的内容编辑；连接 F1 的核实编辑经验与 F2 的短视频剪辑/标题经验，说明需要项目训练补足研究、数据或项目判断能力。可轻量连接项目课程中的 Research Methods for Communication and New Media、Media Data Analytics 或 Capstone Project，选 1—2 个说明如何服务公共议题内容编辑，不铺课程清单。缺少具体目标机构类型/岗位、关注的公共议题范围和近期准备行动时，正文写“[待补：具体目标机构或岗位、公共议题范围、近期准备行动]”。\n- 用背景事实：F5；可回指 F1、F2。\n- 注意：不承诺职位、薪资或录取结果；不把课程写成保证可获得的资源。\n\n**合计词数：** 约 120 + 90 + 60 = 270 词；成稿后核对不超过 300 词和 4000 字符。\n\n**编写标准中这次不适用的维度及理由：**\n- 六项默认结构不适用：官方已给三个明确要点且全文不超过 300 词，应按要点作答，不另设完整“动机—证据—反思—匹配—目标”链条或独立动机段。\n- 项目匹配的全面展开不适用：官方未要求“为什么选择该项目”，只在要点 3 用已核实课程做 1—2 处有限连接；不复制课程清单，不写未核实的选课、导师或实习机会。\n- “为什么香港”不适用：官方未要求，背景事实也没有相关选择理由，不另设段落。\n- 学术成绩与语言成绩（F3、F4）不单列：不是官方要点，仅作材料一致性核对，不占正文篇幅。\n- 研究经历、论文、志愿经历不强制：官方要点未要求，背景事实无记录则不补写。\n- 100 分评分规则不适用：官方给要点且篇幅很短，按三要点覆盖、真实性与表达检查，不打分。\n- 创意产业与艺术管理、文化遗产与文化管理、营销与品牌方向标准不适用：本项目按传媒与传播方向检查，聚焦内容、媒介、核实与受众判断，不套用其他方向术语。\n- 作品集或媒体实习非强制项：已有 F1、F2 可用，不因缺少作品集另加内容。\n\n## 检查结果\n检查意见 3 条，待顾问逐条处理。\n",
+    "facts": {
+      "comments_handling": "待处理",
+      "is_current_version": "是",
+      "ps_over_limit": "no"
+    },
+    "id": "4027e3b2-bddd-4063-a89e-0dda367991f9",
+    "language": "en",
+    "origin": "student_edit",
+    "source_file": null,
+    "status": "check_passed",
+    "student_reviewed_on": null,
+    "submitted_for_review_at": "2026-12-16T01:36:46.009777Z",
+    "version_no": 2,
+    "word_count": 141
+  }
+}
