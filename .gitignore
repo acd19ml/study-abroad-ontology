@@ -11,6 +11,5 @@ evals/baseline/.env
 var/
 
 # lab/ 中来自企业材料的过程内容只留在本地：照录了企业元模型定义（external-docs 本就不入库），或含个人信息
-lab/designs/
 lab/notes/
 lab/inputs/
