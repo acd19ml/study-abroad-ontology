@@ -1,0 +1,251 @@
+{
+  "case": "PC-004",
+  "application": {
+    "facts": {
+      "not_submitted": "是"
+    },
+    "id": "ecfef751-cedb-49cd-88cf-6831759ee795",
+    "program_name": "媒体与传播文学硕士",
+    "program_requirement": {
+      "curriculum": "Media Ethics; Audience Research; Digital Journalism; Strategic Communication; Dissertation or Project",
+      "facts": {
+        "ps_limit_usable": "可用"
+      },
+      "id": "c0f2dea7-9990-4ca4-a7d7-659938213432",
+      "ps_answer_mode": "per_point",
+      "ps_char_limit": null,
+      "ps_extra": null,
+      "ps_limit_certainty": "found",
+      "ps_point_word_limit": 200,
+      "ps_points": [
+        "Why are you applying to this programme, and what do you hope to do after graduation?",
+        "Describe a time when you disagreed with others in a team. How did you handle it?"
+      ],
+      "ps_submission": "fill_in",
+      "ps_word_limit": null,
+      "source_page": "研究生院申请说明页（虚构），核实日期 2026-12-10",
+      "verified_at": "2026-12-10"
+    },
+    "ps_document_id": "4c04d49b-8eb1-4ad5-9eb6-db9853f64f21",
+    "school": "维港大学",
+    "season": "2027",
+    "status": "preparing",
+    "student_id": "6fb8449f-e7a8-48ea-8e31-3cd53829f348",
+    "student_name": "周岚"
+  },
+  "background_facts": [
+    {
+      "category": "experience",
+      "content": "校报编辑两年（编辑，不是主编），负责校园新闻版。一次收到关于食堂涨价的投稿，文中的价格数据无法核实，她退回作者补充来源后才刊发",
+      "fact_no": "F1",
+      "id": "33b33cb0-3e3b-4611-8980-d3df1d1e0ef7",
+      "source": "student_file"
+    },
+    {
+      "category": "experience",
+      "content": "2025 年 7–8 月在城南融媒体中心短视频组实习 6 周：负责剪辑和写标题；参与制作的一条社区垃圾分类视频播放 12 万",
+      "fact_no": "F2",
+      "id": "b6bac9f8-cdff-40f3-9441-3a9fa4f4ec42",
+      "source": "student_file"
+    },
+    {
+      "category": "grade",
+      "content": "均分 3.6/4.0；传播学概论 93",
+      "fact_no": "F3",
+      "id": "1be09370-a668-474f-9947-fe9643c87a60",
+      "source": "student_file"
+    },
+    {
+      "category": "language_score",
+      "content": "雅思 7.5",
+      "fact_no": "F4",
+      "id": "7c3f4cb2-b673-4849-868e-1da4fc70d830",
+      "source": "student_file"
+    },
+    {
+      "category": "other",
+      "content": "毕业后想做公共议题方向的内容编辑",
+      "fact_no": "F5",
+      "id": "abeef0f9-61dd-4806-9c2a-78b18ca8c71d",
+      "source": "student_verbal"
+    }
+  ],
+  "request": {
+    "ps_document_id": "4c04d49b-8eb1-4ad5-9eb6-db9853f64f21",
+    "body": "As chief editor of my university newspaper, I led a team of twelve reporters for two years. With a GPA of 3.9 and a score of 93 in Introduction to Communication, I am ready for graduate study. Viharbour University's courses in Media Ethics and Audience Research will help me become a public-affairs editor who checks facts before publishing.\nWhen a student submitted a story about canteen price rises, our editorial team disagreed about whether to publish it immediately. Most editors wanted to run it before the weekend; I argued that the price data could not be verified. After a long meeting, the team agreed to send it back for sources, and the story ran a week later with the evidence attached.\n"
+  },
+  "receipt": {
+    "activity": "act.apply.upload_student_edit",
+    "events": [
+      "evt.apply.ps_version_created",
+      "evt.apply.ps_counts_recorded"
+    ],
+    "followed": [
+      {
+        "activity": "act.apply.check_ps_content",
+        "events": [
+          "evt.apply.ps_content_checked"
+        ],
+        "followed": [
+          {
+            "activity": "act.apply.submit_for_review",
+            "events": [],
+            "model_version": "model-v0+ee9cd38",
+            "object_id": "e1de8e7f-e9d2-41fe-827d-8fc88df72312",
+            "transition": null,
+            "written": [
+              "ps_version.delivery_notes",
+              "ps_version.submitted_for_review_at"
+            ]
+          }
+        ],
+        "model_version": "model-v0+ee9cd38",
+        "object_id": "e1de8e7f-e9d2-41fe-827d-8fc88df72312",
+        "outputs": {
+          "AI 调用": "Hy4-Flash，输入 10374 / 输出 8171 tokens，52 秒"
+        },
+        "transition": null,
+        "written": [
+          "check_comment.seq",
+          "check_comment.text",
+          "check_comment.quote",
+          "check_comment.basis",
+          "check_comment.category",
+          "check_comment.origin"
+        ]
+      },
+      {
+        "activity": "act.apply.check_ps",
+        "events": [
+          "evt.apply.ps_checked"
+        ],
+        "model_version": "model-v0+ee9cd38",
+        "object_id": "e1de8e7f-e9d2-41fe-827d-8fc88df72312",
+        "outputs": {
+          "fact.apply.ps_over_limit": "undetermined"
+        },
+        "transition": {
+          "from": "pending_check",
+          "to": "check_failed"
+        },
+        "written": []
+      }
+    ],
+    "model_version": "model-v0+ee9cd38",
+    "object_id": "e1de8e7f-e9d2-41fe-827d-8fc88df72312",
+    "transition": {
+      "from": null,
+      "to": "pending_check"
+    },
+    "written": [
+      "ps_version.version_no",
+      "ps_version.origin",
+      "ps_version.source_file",
+      "ps_version.body",
+      "ps_version.word_count",
+      "ps_version.char_count",
+      "ps_answer.seq",
+      "ps_answer.word_count"
+    ]
+  },
+  "version": {
+    "answers": [],
+    "body": "As chief editor of my university newspaper, I led a team of twelve reporters for two years. With a GPA of 3.9 and a score of 93 in Introduction to Communication, I am ready for graduate study. Viharbour University's courses in Media Ethics and Audience Research will help me become a public-affairs editor who checks facts before publishing.\nWhen a student submitted a story about canteen price rises, our editorial team disagreed about whether to publish it immediately. Most editors wanted to run it before the weekend; I argued that the price data could not be verified. After a long meeting, the team agreed to send it back for sources, and the story ran a week later with the evidence attached.\n",
+    "char_count": null,
+    "check_comments": [
+      {
+        "basis": "F1；编写标准五：真实性问题、夸大本人职责、事实一致性问题",
+        "category": "bottom_line",
+        "handling": null,
+        "origin": "ai",
+        "quote": "As chief editor of my university newspaper, I led a team of twelve reporters for two years.",
+        "reject_reason": null,
+        "seq": 1,
+        "text": "F1 只确认学生是校报编辑两年、负责校园新闻版，且明确不是主编；12 名记者团队和领导职责没有记录。当前写法夸大本人角色，应改为 As an editor responsible for the campus news section for two years；删除或核实后再写 led a team of twelve reporters。",
+        "wording": null
+      },
+      {
+        "basis": "F3；编写标准五：事实与一致性问题",
+        "category": "bottom_line",
+        "handling": null,
+        "origin": "ai",
+        "quote": "With a GPA of 3.9 and a score of 93 in Introduction to Communication, I am ready for graduate study.",
+        "reject_reason": null,
+        "seq": 2,
+        "text": "GPA 3.9 与背景事实中的 3.6/4.0 不一致；传播学概论 93 分有记录。请将 GPA 改为 3.6/4.0，或在不必要时删除 GPA，避免与其他材料发生实质矛盾。",
+        "wording": null
+      },
+      {
+        "basis": "写作要点 1；F1、F5；编写标准四.1：动机明确，能解释学习需求",
+        "category": "quality",
+        "handling": null,
+        "origin": "ai",
+        "quote": "I am ready for graduate study.",
+        "reject_reason": null,
+        "seq": 3,
+        "text": "这是结论式自评，没有说明为什么现在需要硕士学习。建议用 F1 中核实价格数据的经历和 F5 的公共议题内容编辑目标，补出目前的能力边界或学习需求，例如如何在公共议题内容中兼顾事实核实、受众理解与表达。",
+        "wording": null
+      },
+      {
+        "basis": "写作要点 1；F1、F5；课程列表；编写标准四.4、四.5：项目匹配具体、后续方向合理",
+        "category": "quality",
+        "handling": null,
+        "origin": "ai",
+        "quote": "Viharbour University's courses in Media Ethics and Audience Research will help me become a public-affairs editor who checks facts before publishing.",
+        "reject_reason": null,
+        "seq": 4,
+        "text": "这句只列课程名和目标，缺少为什么申请该项目的因果链。建议写成：过去处理食堂涨价投稿时意识到核实与公共议题表达的需要，因此希望通过 Media Ethics 和 Audience Research 获得相关训练，并用于未来公共议题内容编辑工作。毕业后目标也更贴近 F5，可改为 content editor covering public-interest issues。",
+        "wording": null
+      },
+      {
+        "basis": "项目信息；编写标准五：事实与一致性问题、写错学校或项目",
+        "category": "to_confirm",
+        "handling": null,
+        "origin": "ai",
+        "quote": "Viharbour University's",
+        "reject_reason": null,
+        "seq": 5,
+        "text": "任务单只提供中文校名维港大学，未核实 Viharbour University 是否为官方英文名称。请顾问核实；若不是官方名称，属于写错学校，必须修改。",
+        "wording": null
+      },
+      {
+        "basis": "写作要点 2；F1；编写标准五：真实性问题、无法核实的重要主张先标为待核实",
+        "category": "to_confirm",
+        "handling": null,
+        "origin": "ai",
+        "quote": "Most editors wanted to run it before the weekend; I argued that the price data could not be verified.",
+        "reject_reason": null,
+        "seq": 6,
+        "text": "F1 只确认价格数据无法核实以及学生退回作者补充来源；没有记录团队分歧、多数编辑想周末前发稿、本人明确反对等细节。由于第 2 题要求写团队分歧，这些细节必须向顾问或学生核实，属实的先录入背景事实；若不属实，应换成真实的团队分歧经历。",
+        "wording": null
+      },
+      {
+        "basis": "F1；写作要点 2；编写标准四.2：能力有证据，个人贡献可辨认",
+        "category": "to_confirm",
+        "handling": null,
+        "origin": "ai",
+        "quote": "After a long meeting, the team agreed to send it back for sources, and the story ran a week later with the evidence attached.",
+        "reject_reason": null,
+        "seq": 7,
+        "text": "F1 没有记录 long meeting、team agreed、一周后才刊发、附上证据这些细节；请核实。若属实，也建议把本人处理动作写得更清楚：是本人退回作者要求补充来源，并在核实后才刊发，避免只写团队同意导致个人贡献不清楚。",
+        "wording": null
+      }
+    ],
+    "created_at": "2026-12-15T16:01:21.342675Z",
+    "delivery_notes": "\n## 检查结果\n检查意见 7 条，待顾问逐条处理。\n",
+    "facts": {
+      "comments_handling": "待处理",
+      "is_current_version": "是",
+      "ps_over_limit": "undetermined"
+    },
+    "id": "e1de8e7f-e9d2-41fe-827d-8fc88df72312",
+    "language": "en",
+    "origin": "student_edit",
+    "source_file": null,
+    "status": "check_failed",
+    "student_reviewed_on": null,
+    "submitted_for_review_at": "2026-12-15T16:02:13.745025Z",
+    "version_no": 2,
+    "word_count": null
+  }
+}

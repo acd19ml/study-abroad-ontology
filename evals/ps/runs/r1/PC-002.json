@@ -1,0 +1,232 @@
+{
+  "case": "PC-002",
+  "application": {
+    "facts": {
+      "not_submitted": "是"
+    },
+    "id": "9603ad8b-d9cc-49c0-aaaa-122e7d152639",
+    "program_name": "市场营销理学硕士",
+    "program_requirement": {
+      "curriculum": "Consumer Behaviour; Brand Management; Marketing Research; Digital Marketing Analytics; Capstone Project",
+      "facts": {
+        "ps_limit_usable": "可用"
+      },
+      "id": "95e92449-474b-41a6-be2b-98eec9cda793",
+      "ps_answer_mode": "single",
+      "ps_char_limit": 4000,
+      "ps_extra": null,
+      "ps_limit_certainty": "found",
+      "ps_point_word_limit": null,
+      "ps_points": [
+        "Why you wish to pursue this programme and which aspects of it interest you most",
+        "Your relevant academic or professional experience",
+        "Your career plans after graduation and how the programme will support them"
+      ],
+      "ps_submission": "fill_in",
+      "ps_word_limit": 500,
+      "source_page": "研究生院申请说明页（虚构），核实日期 2026-12-10",
+      "verified_at": "2026-12-10"
+    },
+    "ps_document_id": "5a23a280-2dcc-4141-85bb-1448068dc0ee",
+    "school": "港湾大学",
+    "season": "2027",
+    "status": "preparing",
+    "student_id": "842fa9f0-1681-46a9-b1d7-7b5311500b20",
+    "student_name": "林可"
+  },
+  "background_facts": [
+    {
+      "category": "experience",
+      "content": "2025 年 7–8 月在青禾茶饮市场部实习 8 周：整理门店顾客评价 300 余条，归纳出最常见的抱怨是甜度选择少，写了一页建议交给主管。之后新品增加了三档甜度，是否与她的建议有关，她不清楚",
+      "fact_no": "F1",
+      "id": "2d7249a4-c582-4a72-8c61-6684941239d3",
+      "source": "student_verbal"
+    },
+    {
+      "category": "experience",
+      "content": "课程项目《校园二手平台的定位》，4 人小组；本人负责 12 次用户访谈和访谈总结。结论是学生更在意交易安全，而不是价格",
+      "fact_no": "F2",
+      "id": "80878f36-bf78-41f0-8e43-7a7e9b050d04",
+      "source": "student_file"
+    },
+    {
+      "category": "grade",
+      "content": "均分 3.4/4.0；消费者行为学 91",
+      "fact_no": "F3",
+      "id": "4296d9fd-56ef-4cd7-9162-33d9f434cba3",
+      "source": "student_file"
+    },
+    {
+      "category": "language_score",
+      "content": "雅思 7.0",
+      "fact_no": "F4",
+      "id": "85cf1870-d53e-4c4c-ad6f-3ade9b774b40",
+      "source": "student_file"
+    },
+    {
+      "category": "other",
+      "content": "毕业后想做新消费品牌的用户研究或品牌策略",
+      "fact_no": "F5",
+      "id": "a065bb0e-062b-46cc-952f-1b471d7ed3d5",
+      "source": "student_verbal"
+    }
+  ],
+  "request": {
+    "ps_document_id": "5a23a280-2dcc-4141-85bb-1448068dc0ee",
+    "body": "Reading 300 customer reviews during my internship at Qinghe Tea taught me that customers rarely describe what they want directly. I noticed that complaints about sweetness appeared across different stores and wrote a one-page proposal suggesting more sweetness options. My proposal led the company to launch three sweetness levels for its new products.\nMy course project on a campus second-hand platform pushed this further. Through 12 interviews I found that students worried more about being cheated than about price, which changed our team's positioning from \"cheapest\" to \"safest\".\nI now want to understand consumers more rigorously. Harbour University's Consumer Behaviour and Marketing Research courses will give me the methods to test what I could only observe, and the Luxury Brand Management elective will help me understand how brands build long-term trust.\n",
+    "word_count": 131,
+    "char_count": 868
+  },
+  "receipt": {
+    "activity": "act.apply.upload_student_edit",
+    "events": [
+      "evt.apply.ps_version_created",
+      "evt.apply.ps_counts_recorded"
+    ],
+    "followed": [
+      {
+        "activity": "act.apply.check_ps_content",
+        "events": [
+          "evt.apply.ps_content_checked"
+        ],
+        "followed": [
+          {
+            "activity": "act.apply.submit_for_review",
+            "events": [],
+            "model_version": "model-v0+ee9cd38",
+            "object_id": "4cf339b2-d72e-4782-bd61-1a2b9f3c6795",
+            "transition": null,
+            "written": [
+              "ps_version.delivery_notes",
+              "ps_version.submitted_for_review_at"
+            ]
+          }
+        ],
+        "model_version": "model-v0+ee9cd38",
+        "object_id": "4cf339b2-d72e-4782-bd61-1a2b9f3c6795",
+        "outputs": {
+          "AI 调用": "Hy4-Flash，输入 10412 / 输出 6393 tokens，50 秒"
+        },
+        "transition": null,
+        "written": [
+          "check_comment.seq",
+          "check_comment.text",
+          "check_comment.quote",
+          "check_comment.basis",
+          "check_comment.category",
+          "check_comment.origin"
+        ]
+      },
+      {
+        "activity": "act.apply.check_ps",
+        "events": [
+          "evt.apply.ps_checked"
+        ],
+        "model_version": "model-v0+ee9cd38",
+        "object_id": "4cf339b2-d72e-4782-bd61-1a2b9f3c6795",
+        "outputs": {
+          "fact.apply.ps_over_limit": "no"
+        },
+        "transition": {
+          "from": "pending_check",
+          "to": "check_passed"
+        },
+        "written": []
+      }
+    ],
+    "model_version": "model-v0+ee9cd38",
+    "object_id": "4cf339b2-d72e-4782-bd61-1a2b9f3c6795",
+    "transition": {
+      "from": null,
+      "to": "pending_check"
+    },
+    "written": [
+      "ps_version.version_no",
+      "ps_version.origin",
+      "ps_version.source_file",
+      "ps_version.body",
+      "ps_version.word_count",
+      "ps_version.char_count",
+      "ps_answer.seq",
+      "ps_answer.word_count"
+    ]
+  },
+  "version": {
+    "answers": [],
+    "body": "Reading 300 customer reviews during my internship at Qinghe Tea taught me that customers rarely describe what they want directly. I noticed that complaints about sweetness appeared across different stores and wrote a one-page proposal suggesting more sweetness options. My proposal led the company to launch three sweetness levels for its new products.\nMy course project on a campus second-hand platform pushed this further. Through 12 interviews I found that students worried more about being cheated than about price, which changed our team's positioning from \"cheapest\" to \"safest\".\nI now want to understand consumers more rigorously. Harbour University's Consumer Behaviour and Marketing Research courses will give me the methods to test what I could only observe, and the Luxury Brand Management elective will help me understand how brands build long-term trust.\n",
+    "char_count": 868,
+    "check_comments": [
+      {
+        "basis": "F1；编写标准第五条底线问题中的真实性与夸大本人作用",
+        "category": "bottom_line",
+        "handling": null,
+        "origin": "ai",
+        "quote": "My proposal led the company to launch three sweetness levels for its new products.",
+        "reject_reason": null,
+        "seq": 1,
+        "text": "该句把实习建议写成公司推出三档甜度的直接原因，但背景事实明确说明是否与她的建议有关她不清楚。这属于夸大本人作用和因果关系，招生官若追问会缺少证据。建议改为客观表述：先写自己归纳出甜度抱怨并提交建议，再写后来观察到新品增加三档甜度，同时明确无法确认二者因果关系，或删去结果因果。",
+        "wording": null
+      },
+      {
+        "basis": "课程列表；编写标准第五条底线问题中的课程信息错误",
+        "category": "bottom_line",
+        "handling": null,
+        "origin": "ai",
+        "quote": "the Luxury Brand Management elective will help me understand how brands build long-term trust.",
+        "reject_reason": null,
+        "seq": 2,
+        "text": "任务单已核实课程中没有 Luxury Brand Management，也没有该 elective 的记录。写入项目没有的课程属于课程信息错误，会影响提交准确性。建议删除，或改为已核实的 Brand Management，并用个人需求解释为何对该课程感兴趣；若确为官方开设，需先补充核实来源后再保留。",
+        "wording": null
+      },
+      {
+        "basis": "官方写作要点3；F5；编写标准第五条底线问题中的遗漏官方必答问题",
+        "category": "bottom_line",
+        "handling": null,
+        "origin": "ai",
+        "quote": null,
+        "reject_reason": null,
+        "seq": 3,
+        "text": "全文没有回答官方写作要点3中 career plans after graduation 以及 programme will support them。读者无法判断硕士学位与毕业后路径之间的关系。建议在结尾补出与背景一致的职业目标：毕业后希望在新消费品牌从事用户研究或品牌策略，并说明已核实课程或训练如何支持这一目标，避免写成进入某类公司或获得职位的保证。",
+        "wording": null
+      },
+      {
+        "basis": "F2；编写标准中背景事实未记录但可能属实的细节需标为待确认",
+        "category": "to_confirm",
+        "handling": null,
+        "origin": "ai",
+        "quote": "which changed our team's positioning from \"cheapest\" to \"safest\".",
+        "reject_reason": null,
+        "seq": 4,
+        "text": "背景事实只确认本人负责12次访谈和访谈总结，以及结论是学生更在意交易安全而非价格；没有确认团队原定位是 cheapest，也没有确认定位实际从 cheapest 改为 safest。需核实后再保留。若未确认，建议改为“my findings suggested that the platform should emphasise safety rather than low price”，只写自己的分析结论。",
+        "wording": null
+      },
+      {
+        "basis": "官方写作要点1；编写标准第四条中动机明确、项目匹配具体",
+        "category": "quality",
+        "handling": null,
+        "origin": "ai",
+        "quote": "I now want to understand consumers more rigorously. Harbour University's Consumer Behaviour and Marketing Research courses will give me the methods to test what I could only observe",
+        "reject_reason": null,
+        "seq": 5,
+        "text": "该段已部分回应 why programme 和 which aspects interest you most，但仍偏概括：只说想更严谨和课程会给方法，未把前两段经历中形成的具体能力缺口、项目课程训练和未来使用方式连起来；删去学校名后论证可套用到许多项目。建议按“只能观察或归纳→想系统研究消费者与验证判断→相关课程或训练→未来实践应用”的链条重写，并只使用已核实课程。",
+        "wording": null
+      }
+    ],
+    "created_at": "2026-12-15T16:03:19.157495Z",
+    "delivery_notes": "\n## 检查结果\n检查意见 5 条，待顾问逐条处理。\n",
+    "facts": {
+      "comments_handling": "待处理",
+      "is_current_version": "是",
+      "ps_over_limit": "no"
+    },
+    "id": "4cf339b2-d72e-4782-bd61-1a2b9f3c6795",
+    "language": "en",
+    "origin": "student_edit",
+    "source_file": null,
+    "status": "check_passed",
+    "student_reviewed_on": null,
+    "submitted_for_review_at": "2026-12-15T16:04:09.139923Z",
+    "version_no": 3,
+    "word_count": 131
+  }
+}

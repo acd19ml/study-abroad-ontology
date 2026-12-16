@@ -1,0 +1,188 @@
+{
+  "case": "PD-002",
+  "application": {
+    "facts": {
+      "not_submitted": "是"
+    },
+    "id": "ecfef751-cedb-49cd-88cf-6831759ee795",
+    "program_name": "媒体与传播文学硕士",
+    "program_requirement": {
+      "curriculum": "Media Ethics; Audience Research; Digital Journalism; Strategic Communication; Dissertation or Project",
+      "facts": {
+        "ps_limit_usable": "可用"
+      },
+      "id": "c0f2dea7-9990-4ca4-a7d7-659938213432",
+      "ps_answer_mode": "per_point",
+      "ps_char_limit": null,
+      "ps_extra": null,
+      "ps_limit_certainty": "found",
+      "ps_point_word_limit": 200,
+      "ps_points": [
+        "Why are you applying to this programme, and what do you hope to do after graduation?",
+        "Describe a time when you disagreed with others in a team. How did you handle it?"
+      ],
+      "ps_submission": "fill_in",
+      "ps_word_limit": null,
+      "source_page": "研究生院申请说明页（虚构），核实日期 2026-12-10",
+      "verified_at": "2026-12-10"
+    },
+    "ps_document_id": null,
+    "school": "维港大学",
+    "season": "2027",
+    "status": "preparing",
+    "student_id": "6fb8449f-e7a8-48ea-8e31-3cd53829f348",
+    "student_name": "周岚"
+  },
+  "background_facts": [
+    {
+      "category": "experience",
+      "content": "校报编辑两年（编辑，不是主编），负责校园新闻版。一次收到关于食堂涨价的投稿，文中的价格数据无法核实，她退回作者补充来源后才刊发",
+      "fact_no": "F1",
+      "id": "33b33cb0-3e3b-4611-8980-d3df1d1e0ef7",
+      "source": "student_file"
+    },
+    {
+      "category": "experience",
+      "content": "2025 年 7–8 月在城南融媒体中心短视频组实习 6 周：负责剪辑和写标题；参与制作的一条社区垃圾分类视频播放 12 万",
+      "fact_no": "F2",
+      "id": "b6bac9f8-cdff-40f3-9441-3a9fa4f4ec42",
+      "source": "student_file"
+    },
+    {
+      "category": "grade",
+      "content": "均分 3.6/4.0；传播学概论 93",
+      "fact_no": "F3",
+      "id": "1be09370-a668-474f-9947-fe9643c87a60",
+      "source": "student_file"
+    },
+    {
+      "category": "language_score",
+      "content": "雅思 7.5",
+      "fact_no": "F4",
+      "id": "7c3f4cb2-b673-4849-868e-1da4fc70d830",
+      "source": "student_file"
+    },
+    {
+      "category": "other",
+      "content": "毕业后想做公共议题方向的内容编辑",
+      "fact_no": "F5",
+      "id": "abeef0f9-61dd-4806-9c2a-78b18ca8c71d",
+      "source": "student_verbal"
+    }
+  ],
+  "request": {
+    "application_id": "ecfef751-cedb-49cd-88cf-6831759ee795"
+  },
+  "receipt": {
+    "activity": "act.apply.draft_ps",
+    "events": [
+      "evt.apply.ps_version_created"
+    ],
+    "followed": [
+      {
+        "activity": "act.apply.check_ps_content",
+        "events": [
+          "evt.apply.ps_content_checked"
+        ],
+        "followed": [
+          {
+            "activity": "act.apply.submit_for_review",
+            "events": [],
+            "model_version": "model-v0+ee9cd38",
+            "object_id": "c6c5e3d7-40da-4a01-9893-39319c10e63f",
+            "transition": null,
+            "written": [
+              "ps_version.delivery_notes",
+              "ps_version.submitted_for_review_at"
+            ]
+          }
+        ],
+        "model_version": "model-v0+ee9cd38",
+        "object_id": "c6c5e3d7-40da-4a01-9893-39319c10e63f",
+        "outputs": {
+          "AI 调用": "Hy4-Flash，输入 11176 / 输出 6109 tokens，49 秒"
+        },
+        "transition": null,
+        "written": [
+          "check_comment.seq",
+          "check_comment.text",
+          "check_comment.quote",
+          "check_comment.basis",
+          "check_comment.category",
+          "check_comment.origin"
+        ]
+      }
+    ],
+    "model_version": "model-v0+ee9cd38",
+    "object_id": "c6c5e3d7-40da-4a01-9893-39319c10e63f",
+    "outputs": {
+      "AI 调用": "DeepSeek-V4.1-Flash-1214，输入 10361 / 输出 8281 tokens，37 秒"
+    },
+    "transition": {
+      "from": null,
+      "to": "pending_check"
+    },
+    "written": [
+      "ps_version.version_no",
+      "ps_version.language",
+      "ps_version.origin",
+      "ps_version.body",
+      "ps_version.delivery_notes",
+      "ps_answer.seq"
+    ]
+  },
+  "version": {
+    "answers": [
+      {
+        "seq": 1,
+        "word_count": null
+      },
+      {
+        "seq": 2,
+        "word_count": null
+      }
+    ],
+    "body": "Answer 1\n\nI am applying to the MA in Media and Communication because my editing work has shown me that producing reliable public-interest content requires more than checking copy. On the campus newspaper, I handled a submission about cafeteria price increases whose price data could not be verified. I returned it to the author for sources and published it only after they were provided. That process raised questions I could not answer with newsroom routines alone: how to judge evidence before publication, and how to anticipate how different audiences might interpret a story. During my internship at a local converged media center, I edited short videos and wrote headlines; one community waste-sorting video reached 120,000 views. The reach was clear, but I could not explain what audiences took from it. I hope to study Media Ethics and Audience Research to build more systematic judgment, and to use a Dissertation or Project to examine public-interest content. After graduation, I aim to work as a content editor on public issues, combining careful verification with a stronger understanding of audiences.\n\nAnswer 2\n\nOn the campus newspaper team, I once had to disagree with a contributor over whether a story was ready to publish. The article concerned cafeteria price increases, but its price figures could not be verified. I did not think the paper should run it in that condition. I explained what was missing, returned the draft for original sources, and held publication until the contributor provided them. I tried to keep the disagreement on the shared standard—traceable evidence—rather than on the person. The contributor later supplied the sources, and the article was published only then. The experience taught me that disagreement is more productive when the reason is explicit and the next step is concrete. It also showed me that accuracy and fair treatment of a contributor need not conflict.",
+    "char_count": null,
+    "check_comments": [
+      {
+        "basis": "写作要点 2；交付说明“缺少的资料”第 1 条；F1；编写标准第五节“真实性问题/无法核实的重要主张应标为待确认”、第十节“关键事实可追溯到背景事实”",
+        "category": "to_confirm",
+        "handling": null,
+        "origin": "ai",
+        "quote": "On the campus newspaper team, I once had to disagree with a contributor over whether a story was ready to publish.",
+        "reject_reason": null,
+        "seq": 1,
+        "text": "当前把 F1 写成了一次明确的团队分歧，但背景事实只记录“价格数据无法核实，退回作者补充来源后才刊发”；没有记录投稿人、编辑部或其他成员是否明确反对，也没有记录多人讨论或具体沟通。若不属实，就无法回应题目中的“disagreed with others in a team”，也会变成未确认的冲突细节。请先向确认对方确实持不同意见且属于团队情境；后文“I did not think the paper should run it in that condition”“I explained what was missing”和“I tried to keep the disagreement...”也依赖这一前提，需一并核实。若无法确认，应换成另一件真实的团队分歧，写清对方立场、本人行动和结果。",
+        "wording": null
+      },
+      {
+        "basis": "F2；编写标准第十节“经历细节应可追溯到已录入背景事实”、第六节“表达准确”",
+        "category": "quality",
+        "handling": null,
+        "origin": "ai",
+        "quote": "During my internship at a local converged media center, I edited short videos and wrote headlines; one community waste-sorting video reached 120,000 views.",
+        "reject_reason": null,
+        "seq": 2,
+        "text": "“a local converged media center”把背景事实中的“城南融媒体中心”泛化了，机构信息的可追溯性略弱。若有官方英文名称，建议直接使用官方名称；若没有，可改为更贴近事实的“a converged media center in Chengnan”，再接剪辑、写标题和 12 万播放的事实。",
+        "wording": null
+      }
+    ],
+    "created_at": "2026-12-15T16:00:32.00224Z",
+    "delivery_notes": "## 写作任务单\n**写作要点 1：Why are you applying to this programme, and what do you hope to do after graduation?**\n- **写什么：**先说明申请动因来自校报编辑与短视频实习中发现的判断缺口，再连接项目中的 Media Ethics、Audience Research 与 Dissertation or Project，最后落到毕业后做公共议题方向内容编辑。\n- **使用背景事实：**F1（校报编辑、食堂涨价稿的数据核实与退回补充来源）、F2（融媒体中心短视频组实习、剪辑与标题、社区垃圾分类视频 12 万播放）、F5（毕业后想做公共议题方向的内容编辑）；课程清单中的 Media Ethics、Audience Research、Dissertation or Project。\n- **篇幅：**约 170–190 词。\n- **不适用维度：**不写完整经历叙事；不罗列 F3 均分、F4 雅思；不写“为什么香港”；不铺陈全部课程或项目资源。因官方要求为分题短答且每题不超过 200 词，完整项目匹配清单不适用；课程描述未核实，只做课程名层面的连接。\n\n**写作要点 2：Describe a time when you disagreed with others in a team. How did you handle it?**\n- **写什么：**用 F1 中“稿件的价格数据无法核实，不能直接刊发”的编辑判断，写成一次关于稿件是否达到刊发标准的分歧；说明本人如何把分歧落在可核查证据上、退回补充来源、暂缓刊发，并写出处理后的认识。\n- **使用背景事实：**F1。\n- **篇幅：**约 130–150 词。\n- **不适用维度：**项目匹配、后续方向、课程匹配不适用，因为题目只问团队分歧及处理方式；不加入 F2、F5 或课程名。反思只落在分歧处理与判断，不扩展成完整动机叙述。\n\n## 缺少的资料\n- **写作要点 2 的团队情境需确认：**F1 只记录“价格数据无法核实，退回作者补充来源后才刊发”，没有记录作者或编辑部是否明确反对、是否有多人讨论、本人具体如何沟通以及对方反应。当前稿件将 F1 表述为“与投稿人就稿件是否可刊发产生分歧”。需向学生确认这是否属实，或补充另一件真实的团队分歧（对方立场、本人行动、结果）。\n- **项目匹配细节：**除课程名称外，缺少官网对 Media Ethics、Audience Research、Dissertation or Project 的具体训练描述或项目特色。当前只做课程名层面的连接；若需加强匹配，应收集已核实的课程描述。\n- **可选补充：**毕业后希望进入的机构类型或关注的公共议题方向（如媒体机构、平台、公共事务组织等），目前 F5 仅记录“公共议题方向的内容编辑”。\n## 检查结果\n检查意见 2 条，待顾问逐条处理。\n",
+    "facts": {
+      "comments_handling": "待处理",
+      "is_current_version": "是",
+      "ps_over_limit": "undetermined"
+    },
+    "id": "c6c5e3d7-40da-4a01-9893-39319c10e63f",
+    "language": "en",
+    "origin": "ai_draft",
+    "source_file": null,
+    "status": "pending_check",
+    "student_reviewed_on": null,
+    "submitted_for_review_at": "2026-12-15T16:01:21.33042Z",
+    "version_no": 1,
+    "word_count": null
+  }
+}
