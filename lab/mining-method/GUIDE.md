@@ -1,6 +1,6 @@
 # mining-method 使用指南
 
-**包地址：<https://github.com/acd19ml/study-abroad-ontology/tree/main/mining-method>**
+**包地址：<https://github.com/acd19ml/study-abroad-ontology/tree/main/lab/mining-method>**
 
 这是一份给人看的说明：mining-method 是什么、为什么这样设计、你在日常维护流水线时该在什么时候做什么。agent 读的是各技能目录下的 `SKILL.md`；方法论的完整结构和理由在 [DESIGN.md](DESIGN.md)。
 
@@ -114,13 +114,13 @@ agent 不会问你“这个字段是什么意思”：那是元模型的事。�
 
 **让 agent 来装**（推荐）。在你正在用的 agent 里对它说：
 
-> 克隆 https://github.com/acd19ml/study-abroad-ontology ，进入 mining-method，用 `python3 install.py --agent <你自己：claude、cac 或 dsh>` 把各技能装进你自己的技能目录（Windows 上用 `py` 代替 `python3`），然后运行它最后打印的自检命令。
+> 克隆 https://github.com/acd19ml/study-abroad-ontology ，进入 lab/mining-method，用 `python3 install.py --agent <你自己：claude、cac 或 dsh>` 把各技能装进你自己的技能目录（Windows 上用 `py` 代替 `python3`），然后运行它最后打印的自检命令。
 
 **手动安装：**
 
 ```bash
 git clone https://github.com/acd19ml/study-abroad-ontology.git
-cd study-abroad-ontology/mining-method
+cd study-abroad-ontology/lab/mining-method
 python3 install.py --agent cac --dry-run   # 先看看会做什么
 python3 install.py --agent cac             # 把各技能链接到 ~/.cac/skills/
 python3 -m unittest discover -b -s mining-toolkit/scripts/tests   # 自检

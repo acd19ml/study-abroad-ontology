@@ -9,3 +9,9 @@ evals/baseline/.env
 
 # 本地运行数据：运行记录、反馈、开发数据库（ADR 0003 第 6 节）
 var/
+
+# lab/ 中来自企业材料的内容只留在本地：照录了企业元模型定义（external-docs 本就不入库），或含个人信息
+lab/skills/job-semantic-extraction/
+lab/designs/
+lab/notes/
+lab/inputs/
