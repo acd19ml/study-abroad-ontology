@@ -14,8 +14,9 @@
 | `contexts/apply/value.yaml` | 限界上下文、价值流、业务流、业务能力（含只登记边界的能力） |
 | `contexts/apply/objects.yaml` | 业务对象（状态、记录属性）、业务事实、对象关系 |
 | `contexts/apply/activities.yaml` | 业务活动、事件 |
-| `contexts/apply/rules.yaml` | 规则（约束、计算）、策略 |
-| `contexts/apply/scenes.yaml` | L2 决策场景与方案 |
+| `contexts/apply/rules.yaml` | BA-L1 规则（用途为约束、计算）、策略 |
+| `contexts/apply/scenes.yaml` | BA-L2 决策场景与方案，以及场景识别规则、方案启用规则（白皮书 v4.1，5.6） |
+| `contexts/apply/maps.yaml` | 映射边：方案 → 逻辑工具（逻辑工具由业务活动一对一推出，不手写；Q-165） |
 | `contexts/apply/roles.yaml` | 角色 |
 | `contexts/apply/terms.yaml` | 术语与元素的对应 |
 | `validate.py` | 白皮书 5.8 的校验、正反例题、金标依据覆盖率与能力解锁 |

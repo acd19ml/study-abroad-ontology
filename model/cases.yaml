@@ -180,22 +180,22 @@ cases:
 
 # ---------- 决策场景的识别条件 ----------
 
-- {id: C-120, target: scn.apply.not_eligible, source: GS-011, given: {申请.达标判断: 未达标, 申请.状态: 准备中, 申请.客户确认仍申请: null}, expect: 命中}
-- {id: C-121, target: scn.apply.not_eligible, source: GS-049, given: {申请.达标判断: 未达标, 申请.状态: 准备中, 申请.客户确认仍申请: "2026-11-18"}, expect: 不命中}
+- {id: C-120, target: rule.apply.recognize_not_eligible, source: GS-011, given: {申请.达标判断: 未达标, 申请.状态: 准备中, 申请.客户确认仍申请: null}, expect: 命中}
+- {id: C-121, target: rule.apply.recognize_not_eligible, source: GS-049, given: {申请.达标判断: 未达标, 申请.状态: 准备中, 申请.客户确认仍申请: "2026-11-18"}, expect: 不命中}
 - id: C-122
-  target: scn.apply.requirement_conflict
+  target: rule.apply.recognize_requirement_conflict
   source: GS-046
   given: {项目要求.冲突记录: [{冲突记录.人工确认: null}], 冲突记录.人工确认: null}
   expect: 命中
 - id: C-123
-  target: scn.apply.requirement_conflict
+  target: rule.apply.recognize_requirement_conflict
   source: 用户确认 2026-12-14
   given: {项目要求.冲突记录: [{冲突记录.人工确认: 保留冲突}], 冲突记录.人工确认: 保留冲突}
   expect: 不命中
-- {id: C-124, target: scn.apply.language_score_supplement, source: GS-050, given: {背景事实.类别: 语言成绩, 申请.状态: 已递交, 申请.申请结果: null}, expect: 命中}
-- {id: C-125, target: scn.apply.language_score_supplement, source: GS-037, given: {背景事实.类别: 语言成绩, 申请.状态: 准备中, 申请.申请结果: null}, expect: 不命中}
-- {id: C-126, target: scn.apply.student_edit_failed, source: 用户确认 2026-12-14, given: {PS 版本.来源: 学生自改, PS 版本.状态: 检查不合格}, expect: 命中}
-- {id: C-127, target: scn.apply.student_edit_failed, source: 用户确认 2026-12-14, given: {PS 版本.来源: AI 起草, PS 版本.状态: 检查不合格}, expect: 不命中}
+- {id: C-124, target: rule.apply.recognize_language_score_supplement, source: GS-050, given: {背景事实.类别: 语言成绩, 申请.状态: 已递交, 申请.申请结果: null}, expect: 命中}
+- {id: C-125, target: rule.apply.recognize_language_score_supplement, source: GS-037, given: {背景事实.类别: 语言成绩, 申请.状态: 准备中, 申请.申请结果: null}, expect: 不命中}
+- {id: C-126, target: rule.apply.recognize_student_edit_failed, source: 用户确认 2026-12-14, given: {PS 版本.来源: 学生自改, PS 版本.状态: 检查不合格}, expect: 命中}
+- {id: C-127, target: rule.apply.recognize_student_edit_failed, source: 用户确认 2026-12-14, given: {PS 版本.来源: AI 起草, PS 版本.状态: 检查不合格}, expect: 不命中}
 
 # ---------- 业务事实（Q-107 补结构后） ----------
 

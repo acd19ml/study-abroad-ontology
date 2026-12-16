@@ -1,5 +1,5 @@
 # 规则与策略
-# 规则分约束（结果 allow / deny / escalate / flag）与计算（输出一个值）。按条件判定结论的“推导”写成业务事实口径，不在这里（白皮书 5.6）。
+# BA-L1 规则：用途（use）分约束（结果 allow / deny / escalate / flag）与计算（输出一个值）；BA-L2 的场景识别、方案启用规则在 scenes.yaml。按条件判定结论的“推导”写成业务事实口径，不在这里（白皮书 5.6）。
 # 条件中的“对象名.属性名”引用 objects.yaml 中的名称；作用于对象的约束即不变量。
 
 rules:
@@ -9,7 +9,7 @@ rules:
 - id: rule.apply.official_source_only
   name: 项目要求只能来自学校官网
   status: active
-  kind: constraint
+  use: constraint
   strength: normative
   applies_to: act.apply.query_requirement
   condition: 要求的来源不是学校官网（论坛、中介、往届经验等）
@@ -21,7 +21,7 @@ rules:
 - id: rule.apply.no_fabrication
   name: 查不到的要求不得编造
   status: active
-  kind: constraint
+  use: constraint
   strength: normative
   applies_to: act.apply.query_requirement
   condition: 知识库和官网都找不到某项要求
@@ -34,7 +34,7 @@ rules:
 - id: rule.apply.sync_keeps_manual_correction
   name: 月度同步不覆盖手动修正
   status: active
-  kind: constraint
+  use: constraint
   strength: normative
   applies_to: act.apply.sync_official_site
   condition: 该要求项有手动修正记录
@@ -47,7 +47,7 @@ rules:
 - id: rule.apply.min_condition_official_only
   name: 最低申请条件只来自官网
   status: active
-  kind: constraint
+  use: constraint
   strength: normative
   applies_to: act.apply.judge_eligibility
   condition: 判断依据用了往届录取案例或背景竞争力
@@ -61,7 +61,7 @@ rules:
 - id: rule.apply.no_case_no_problem
   name: 没有往届案例不影响建议和投递
   status: active
-  kind: constraint
+  use: constraint
   strength: normative
   applies_to: act.apply.recommend_programs
   condition: 项目没有可比较的往届录取案例
@@ -71,7 +71,7 @@ rules:
 - id: rule.apply.no_manual_eligible
   name: 未达标不得改记为达标
   status: active
-  kind: constraint
+  use: constraint
   strength: normative
   applies_to: obj.apply.application
   condition: 申请.达标判断 由 未达标 改为 已达标，且不是 AI 依据变化后的重新判断
@@ -85,7 +85,7 @@ rules:
   name: 一个项目只选一个分支
   status: active
   untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
-  kind: constraint
+  use: constraint
   strength: normative
   applies_to: obj.apply.application
   condition: 项目有分支而 申请.所选分支 为空，或选了多于一个分支
@@ -98,7 +98,7 @@ rules:
 - id: rule.apply.ps_priority
   name: PS 准备顺序
   status: active
-  kind: calculation
+  use: calculation
   strength: normative
   applies_to: obj.apply.application
   condition: 同一学生还没递交的申请（已放弃的不算）
@@ -109,7 +109,7 @@ rules:
 - id: rule.apply.timeline_order
   name: 申请时间表顺序
   status: active
-  kind: calculation
+  use: calculation
   strength: normative
   applies_to: obj.apply.program_recommendation
   condition: 给客户的申请时间表
@@ -120,7 +120,7 @@ rules:
 - id: rule.apply.checklist_before_submit
   name: 清单未全部确认不得记待递交或已递交
   status: active
-  kind: constraint
+  use: constraint
   strength: normative
   applies_to: act.apply.record_submitted
   condition: 申请.状态 不是 待递交（材料清单.全部确认 不为 是）
@@ -132,7 +132,7 @@ rules:
 - id: rule.apply.no_abandon_after_submit
   name: 只能在递交前放弃
   status: active
-  kind: constraint
+  use: constraint
   strength: normative
   applies_to: act.apply.abandon_application
   condition: 申请.状态 = 已递交
@@ -146,7 +146,7 @@ rules:
 - id: rule.apply.facts_confirmed_on_entry
   name: 录入的背景事实即为已确认
   status: active
-  kind: constraint
+  use: constraint
   strength: normative
   applies_to: act.apply.draft_ps
   condition: 使用顾问录入的本学生背景事实
@@ -157,7 +157,7 @@ rules:
 - id: rule.apply.no_other_students
   name: 不得使用其他学生的经历和成稿
   status: active
-  kind: constraint
+  use: constraint
   strength: normative
   applies_to: act.apply.draft_ps
   condition: 输入中有其他学生的个人经历或成稿
@@ -170,7 +170,7 @@ rules:
 - id: rule.apply.material_conflict
   name: 资料矛盾解释不了交顾问
   status: active
-  kind: constraint
+  use: constraint
   strength: normative
   applies_to: act.apply.resolve_material_conflict
   condition: 检查时间、版本和含义后仍解释不了
@@ -185,7 +185,7 @@ rules:
 - id: rule.apply.chinese_optional
   name: 中文确认不是生成英文的前提
   status: active
-  kind: constraint
+  use: constraint
   strength: normative
   applies_to: act.apply.draft_ps
   condition: 中文稿还没经学生确认，或没有中文稿
@@ -196,7 +196,7 @@ rules:
 - id: rule.apply.over_limit_not_pass
   name: 超过已查明长度限制的不得判为合格
   status: active
-  kind: constraint
+  use: constraint
   strength: normative
   applies_to: obj.apply.ps_version
   condition: PS 版本.状态 = 检查合格，且 PS 版本.是否超长 = 是
@@ -209,7 +209,7 @@ rules:
   name: 背景事实中没有的经历细节要标出
   status: active
   untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
-  kind: constraint
+  use: constraint
   strength: normative
   applies_to: act.apply.check_ps_content
   condition: 稿件用了背景事实中没有的经历细节
@@ -222,7 +222,7 @@ rules:
   name: 学生自改稿的内容问题只提示
   status: active
   untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
-  kind: constraint
+  use: constraint
   strength: normative
   applies_to: act.apply.check_ps_content
   condition: PS 版本.来源 = 学生自改，内容检查发现问题（如用了背景事实中没有的经历、与项目不匹配）
@@ -235,7 +235,7 @@ rules:
 - id: rule.apply.final_confirm_checked_current
   name: 最终确认只能对已检查合格的当前版本
   status: active
-  kind: constraint
+  use: constraint
   strength: normative
   applies_to: act.apply.record_final_confirmation
   condition: PS 版本.状态 不是 检查合格，或 PS 版本.是当前版本 = 否
@@ -247,7 +247,7 @@ rules:
 - id: rule.apply.no_edit_after_submit
   name: 已递交的申请不再修改稿件
   status: active
-  kind: constraint
+  use: constraint
   strength: normative
   applies_to: act.apply.revise_ps
   condition: 申请.状态 = 已递交
@@ -260,7 +260,7 @@ rules:
 - id: rule.apply.reassess_only
   name: 变化只触发重新评估
   status: active
-  kind: constraint
+  use: constraint
   strength: normative
   applies_to: act.apply.assess_change_impact
   condition: 评估发现稿件或材料可能要改
@@ -274,7 +274,7 @@ rules:
   name: 提醒只发给顾问
   status: active
   untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
-  kind: constraint
+  use: constraint
   strength: normative
   applies_to: act.apply.assess_change_impact
   condition: 提醒或待办的接收人不是顾问

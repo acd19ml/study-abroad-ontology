@@ -1,0 +1,13 @@
+# BA-L2 → BA-L3 映射边：方案 → 逻辑工具（按顺序；白皮书 v4.1，5.1、5.6）
+# 边没有 ID。逻辑工具由业务活动一对一推出（tool.apply.x 对应 act.apply.x），不手写（Q-165）。
+# 写明系统外办理（outside）的方案没有映射边。
+
+maps:
+
+- { from: plan.apply.supplement_by_email, to: [tool.apply.draft_school_email], kind: plan_tool }
+- { from: plan.apply.continue_anyway, to: [tool.apply.record_continue_decision], kind: plan_tool }
+- { from: plan.apply.stop_applying, to: [tool.apply.abandon_application], kind: plan_tool }
+- { from: plan.apply.keep_both, to: [tool.apply.confirm_conflict], kind: plan_tool }
+- { from: plan.apply.update_correction, to: [tool.apply.record_manual_correction], kind: plan_tool }
+- { from: plan.apply.ai_revises, to: [tool.apply.revise_ps], kind: plan_tool }
+- { from: plan.apply.student_reedits, to: [tool.apply.upload_student_edit], kind: plan_tool }

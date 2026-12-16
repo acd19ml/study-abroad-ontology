@@ -122,7 +122,7 @@ US-0506-AC3:
   - {at: rule.apply.no_manual_eligible, p: 与达标判断分别记录}
   - {at: obj.apply.application/客户确认仍申请, p: 不改变达标判断、官网条件和学生事实}
 US-0506-AC4:
-  - {at: scn.apply.not_eligible, p: 申请.还没递交 = 是，且 申请.客户确认仍申请 未录入}
+  - {at: rule.apply.recognize_not_eligible, p: 申请.还没递交 = 是，且 申请.客户确认仍申请 未录入}
   - {at: obj.apply.application/客户确认仍申请, p: 未达标且还没递交的，需要与客户沟通}
 US-0507-AC1:
   - {at: rule.apply.ps_priority, p: 已达标的优先，组内按申请截止日期从早到晚}
@@ -220,8 +220,8 @@ US-0705-AC2:
   - {at: obj.apply.ps_version, p: 修改即形成新版本}
   - {at: obj.apply.ps_version, p: 新版本要重新检查、重新经学生确认，不沿用旧版本的确认}
 US-0705-AC3:
-  - {at: plan.apply.ai_revises, p: 学生希望由顾问修改}
-  - {at: plan.apply.student_reedits, p: 学生希望自己再改}
+  - {at: rule.apply.enable_ai_revises, p: 学生希望由顾问修改}
+  - {at: rule.apply.enable_student_reedits, p: 学生希望自己再改}
 US-0705-AC4:
   - {at: "GLOSSARY:学生自改稿", p: 形成新版本}
   - {at: "GLOSSARY:学生自改稿", p: 仍要通过规则检查}
@@ -233,7 +233,7 @@ US-0705-AC6:
   - {at: rule.apply.student_edit_content_hint, p: 只有规则检查（如字数）不通过才拦住}
 US-0705-AC7:
   - {at: plan.apply.ai_revises, p: 由顾问交学生确认}
-  - {at: plan.apply.student_reedits, p: 学生希望自己再改}
+  - {at: rule.apply.enable_student_reedits, p: 学生希望自己再改}
 US-0705-AC8:
   - {at: obj.apply.ps_version/原始文件, p: 上传后解析为正文}
   - {at: act.apply.upload_student_edit, p: 文件解析为正文后再进入检查}

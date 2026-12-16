@@ -27,7 +27,7 @@ TYPE = {"ctx": "限界上下文", "vs": "价值流", "flow": "业务流", "cap":
         "plan": "方案", "role": "角色", "term": "业务术语"}
 SECTIONS = ["contexts", "value_streams", "flows", "capabilities", "objects", "facts", "relations", "activities",
             "events", "rules", "policies", "scenes", "roles", "terms"]
-TEXT_FIELDS = ["description", "meaning", "condition", "result", "boundary", "rule", "recognize", "applies_when",
+TEXT_FIELDS = ["description", "meaning", "condition", "result", "boundary", "rule", "outside",
                "tradeoff", "guidance", "outcome", "effect", "when", "note", "scope", "when_empty", "when_missing"]
 # 字段到关系类别（关系探索按类别过滤）
 FIELD_KIND = {"applies_to": "约束", "trigger": "触发", "then": "触发", "emits": "触发", "source": "触发",
@@ -35,16 +35,18 @@ FIELD_KIND = {"applies_to": "约束", "trigger": "触发", "then": "触发", "em
               "main_object": "所属", "inputs": "输入输出", "outputs": "输入输出", "by": "状态转换",
               "maps_to": "术语", "executes": "角色", "confirms": "角色", "chooses": "角色", "chosen_by": "角色",
               "role": "角色", "confirmed_by": "角色", "initiated_by": "角色", "recorded_by": "角色", "plans": "包含", "facts": "包含",
+              "via_tool": "触发",
               "activities": "包含", "flows": "包含", "start": "状态", "end": "状态"}
 # 被指向端展示反向关系时的字段名（C35）
 INV_LABEL = {"capability": "所属能力", "inputs": "输入", "outputs": "输出", "main_object": "主对象", "trigger": "触发条件",
              "then": "执行", "rejudge_on": "据此重新判定", "applies_to": "约束", "recorded_by": "录入角色",
              "chosen_by": "选定角色", "initiated_by": "发起角色", "maps_to": "对应术语", "of": "所属对象", "by": "引起状态转换", "emits": "产生",
              "role": "执行角色", "confirmed_by": "确认角色", "activities": "包含", "flows": "包含", "value_stream": "所属价值流",
-             "flow": "所属业务流", "plans": "包含"}
+             "flow": "所属业务流", "plans": "包含", "via_tool": "选定后执行"}
 # 已有专门组合的反向关系（读取时另有更完整的展示），不在“指向本元素的元素”中重复
-INV_SHOWN = {"业务活动": ("applies_to", "then", "by", "activities"), "业务对象": ("of",),
-             "角色": ("role", "confirmed_by", "chosen_by"), "事件": ("emits",)}
+INV_SHOWN = {"业务活动": ("applies_to", "then", "via_tool", "by", "activities"), "业务对象": ("of",),
+             "角色": ("role", "confirmed_by", "chosen_by"), "事件": ("emits",),
+             "决策场景": ("result",), "方案": ("result",)}  # 识别、启用规则另以识别条件、适用条件展示
 STOP = ["能不能", "是不是", "可不可以", "什么", "怎么", "怎样", "如何", "可以", "这个", "那个", "一下", "哪些", "哪个",
         "需要", "现在", "已经", "还是", "还没", "吗", "呢", "吧", "啊", "我", "你", "他", "她", "的", "了", "要", "会",
         "还", "是", "有", "在", "和", "就", "都", "先", "把", "给", "帮", "让", "被", "对", "从", "到", "里", "说"]
@@ -97,8 +99,10 @@ class Model:
         self.el: dict[str, dict] = {}        # id -> 元素（含成员 obj/成员名）
         self.kind: dict[str, str] = {}       # id -> 类型中文名
         self.parent: dict[str, str] = {}     # 成员、方案 -> 所属元素
+        self.maps: list[dict] = []           # 映射边（maps.yaml，没有 ID；白皮书 v4.1，5.1）
         for f in sorted(MODEL.glob("*/*.yaml")):
             data = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+            self.maps += data.get("maps") or []
             for sec in SECTIONS:
                 for e in data.get(sec) or []:
                     V.normalize(e)  # 取值带编号时还原成名称列表（ADR 0002）
@@ -304,6 +308,14 @@ class Model:
     def _derive_inverse(self):
         """模型中关系只写一端（白皮书 5.3，C35）；这里反推另一端，供读取时展示和沿边展开。"""
         acts = [i for i in self.el if self.kind[i] == "业务活动"]
+        # BA-L2（v4.1）：识别、启用规则挂回决策场景和方案；方案 → 逻辑工具的映射边换算成业务活动（一对一推出）
+        for i, r in [(i, r) for i, r in self.el.items() if self.kind[i] == "规则" and r.get("use") in ("recognize", "enable")]:
+            if r.get("result") in self.el:
+                self.el[r["result"]].setdefault("recognized_by" if r["use"] == "recognize" else "enabled_by", []).append(i)
+        for m in self.maps:
+            if m.get("kind") == "plan_tool" and m.get("from") in self.el:
+                to = m["to"] if isinstance(m["to"], list) else [m["to"]]
+                self.el[m["from"]]["via_tool"] = ["act." + t.split(".", 1)[1] for t in to]
         for i in [i for i in self.el if self.kind[i] == "业务流"]:
             for a in self.el[i].get("activities") or []:
                 if a in self.el:
@@ -468,7 +480,7 @@ class Model:
                     if o in self.el and self.kind[o] == "业务对象" and self.el[o].get("description")}
             if outs:
                 e["输出对象说明"] = outs
-            plans = [p for p in self.el if self.kind[p] == "方案" and self.el[p].get("then") == id]
+            plans = [p for p in self.el if self.kind[p] == "方案" and id in (self.el[p].get("via_tool") or [])]
             if plans:
                 e["选定后执行本活动的方案"] = [{"方案": self.label(p), "所属决策场景": self.label(self.parent.get(p)),
                                          "选定角色": self.label(self.el[p].get("chosen_by")),
@@ -519,6 +531,16 @@ class Model:
                 e["判定方式"] = how
                 e["判定需要的概念"] = self.needs(e[f])
                 e.pop(f)
+        # BA-L2（v4.1）：识别条件、适用条件写在规则上，读取决策场景、方案时一并展示
+        if self.kind[id] == "决策场景":
+            rs = [self.el[r] for r in e.get("recognized_by") or []]
+            e["识别条件"] = "；".join(r.get("condition") or "" for r in rs) or None
+            chk = [r["check"] for r in rs if r.get("check") is not None]
+            if chk:
+                e["判定方式"] = "系统判定（用 check_action）"
+                e["判定需要的概念"] = sorted({c for x in chk for c in self.needs(x)})
+        if self.kind[id] == "方案":
+            e["适用条件"] = "；".join(self.el[r].get("condition") or "" for r in e.get("enabled_by") or []) or None
         if self.kind[id] == "规则" and "判定方式" not in e:
             e["判定方式"] = "AI 理解（只有文字，按条件文字引用）"
         if e.get("params"):
@@ -771,16 +793,27 @@ class Model:
         return self.envelope(body)
 
     def match_scenes(self, given: dict) -> list[dict]:
+        """对场景识别规则求值，列出命中的决策场景和候选方案（白皮书 v4.1，5.6）。规则只给候选，不替人选择。"""
         out = []
         for sid, s in self.el.items():
-            if self.kind[sid] != "决策场景" or s.get("check") is None:
+            if self.kind[sid] != "决策场景":
                 continue
-            if X.holds3(s["check"], X.Situation3(given, self.facts_by_ref)):
-                out.append({"id": sid, "名称": s["name"], "识别条件": s.get("recognize"), "出处": s.get("refs"),
-                            "方案": [{"id": p["id"], "名称": p["name"], "适用条件": p.get("applies_when"),
-                                    "取舍": p.get("tradeoff"), "由谁选定": self.label(p.get("chosen_by")),
-                                    "判断指引": p.get("guidance"), "选定后的活动": self.label(p["then"]) if p.get("then") else None,
-                                    "状态": p.get("status"), "出处": p.get("refs")} for p in s.get("plans") or []]})
+            rules = [self.el[r] for r in s.get("recognized_by") or [] if self.el[r].get("check") is not None]
+            hit = [r for r in rules if X.holds3(r["check"], X.Situation3(given, self.facts_by_ref))]
+            if not hit:
+                continue
+
+            def cond(p, k):
+                xs = [self.el[r].get("condition") for r in self.el[p["id"]].get(k) or []]
+                return "；".join(x for x in xs if x) or None
+            out.append({"id": sid, "名称": s["name"], "识别条件": "；".join(r.get("condition") or "" for r in hit),
+                        "识别规则": [r["id"] for r in hit], "出处": s.get("refs"),
+                        "方案": [{"id": p["id"], "名称": p["name"], "适用条件": cond(p, "enabled_by"),
+                                "取舍": p.get("tradeoff"), "选定方式": p.get("selection"), "由谁选定": self.label(p.get("chosen_by")),
+                                "判断指引": p.get("guidance"),
+                                "选定后的活动": "、".join(self.label(a) for a in p.get("via_tool") or []) or None,
+                                "系统外办理": p.get("outside"),
+                                "状态": p.get("status"), "出处": p.get("refs")} for p in s.get("plans") or []]})
         return out
 
 

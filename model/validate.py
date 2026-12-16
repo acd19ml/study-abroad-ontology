@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""业务语义模型校验（白皮书 v3.0 第 5.8 节）与金标依据覆盖率。
+"""业务语义模型校验（白皮书 v4.1 第 5.8 节）与金标依据覆盖率。
 
 不调用大模型，没有费用。用法：
     python3 model/validate.py            # 校验模型；有依据链文件时一并统计覆盖率
@@ -32,6 +32,11 @@ SECTIONS = {
     "activities": "activity", "events": "event", "roles": "role", "objects": "object", "facts": "fact",
     "relations": "relation", "rules": "rule", "policies": "policy", "scenes": "scene", "terms": "term",
 }
+EDGE_SECTIONS = {"maps"}  # 边没有 ID，不作为元素加载（白皮书 v4.1，5.4）
+MAP_KINDS = ("intent_scene", "scene_default", "plan_tool")
+RULE_USES = ("constraint", "calculation", "recognize", "enable")
+SELECTIONS = ("default", "ai", "human")
+edges = []
 REQUIRED = {
     "context": ["name", "scope"],
     "value_stream": ["name", "outcome", "flows"],
@@ -42,12 +47,12 @@ REQUIRED = {
     "object": ["name", "identity"],
     "relation": ["name", "from", "to", "kind", "cardinality"],
     "fact": ["name", "of", "values", "rule", "when_missing", "retained"],
-    "rule": ["name", "kind", "strength", "applies_to", "condition", "result"],
+    "rule": ["name", "use", "condition", "result"],  # 约束另要求 strength、applies_to（规则完整）
     "policy": ["name", "trigger", "then"],
     "event": ["name", "payload"],
     "term": ["name", "definition"],
-    "scene": ["name", "recognize", "plans"],
-    "plan": ["name", "applies_when", "tradeoff", "chosen_by"],
+    "scene": ["name", "plans"],
+    "plan": ["name", "tradeoff", "selection"],  # human 时 chosen_by、guidance 必填（角色覆盖）
 }
 
 errors, warnings = [], []
@@ -89,6 +94,10 @@ def load():
     for f in sorted(MODEL.rglob("*.yaml")):
         data = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
         for sec, items in data.items():
+            if sec in EDGE_SECTIONS:
+                for x in items or []:
+                    edges.append(dict(x, _file=f.name))
+                continue
             typ = SECTIONS.get(sec)
             if typ is None:
                 err("结构", f"{f.name}: 未知的分节 {sec}")
@@ -161,7 +170,7 @@ def check_exprs(els):
             return tail in (params or {})
         return head in vocab and tail in vocab[head]
 
-    fields = [("rule", "check", "condition"), ("fact", "expr", "rule"), ("activity", "pre_check", "pre"), ("scene", "check", "recognize")]
+    fields = [("rule", "check", "condition"), ("fact", "expr", "rule"), ("activity", "pre_check", "pre")]
     text_only = []
     for e in els.values():
         for typ, f, txt in fields:
@@ -197,14 +206,14 @@ def check_exprs(els):
         try:
             if t["_type"] == "rule" and "among" in t.get("check", {}):
                 got = X.order_of(t["check"], c["items"], sit)
+            elif t["_type"] == "rule" and t.get("use") == "recognize":
+                got = "命中" if X.holds(t["check"], sit) else "不命中"
             elif t["_type"] == "rule":
                 got = t["result"] if X.holds(t["check"], sit) else "不触发"
             elif t["_type"] == "fact":
                 got = X.value_of(t["expr"], sit)
             elif t["_type"] == "activity":
                 got = "满足" if X.holds(t["pre_check"], sit) else "不满足"
-            elif t["_type"] == "scene":
-                got = "命中" if X.holds(t["check"], sit) else "不命中"
             else:
                 err("正反例题", f"{c['id']} 的对象类型 {t['_type']} 不支持")
                 continue
@@ -603,12 +612,68 @@ def main():
 
     # 5 规则完整
     for r in (e for e in els.values() if e["_type"] == "rule"):
-        if r["kind"] not in ("constraint", "calculation"):
-            err("规则完整", f"{r['id']} 类型不合法")
-        if r["strength"] not in ("normative", "reference"):
+        use = r.get("use")
+        if "kind" in r:
+            err("规则完整", f"{r['id']} 仍写 kind；白皮书 v4.1 改为 use（Q-165）")
+        if use not in RULE_USES:
+            err("规则完整", f"{r['id']} 用途不合法：{use}")
+        if use == "constraint":
+            for k in ("strength", "applies_to"):
+                if not r.get(k):
+                    err("规则完整", f"{r['id']} 是约束规则，缺少 {k}")
+        if "strength" in r and r["strength"] not in ("normative", "reference"):
             err("规则完整", f"{r['id']} 约束强度不合法")
-        if r["kind"] == "constraint" and r["strength"] == "normative" and r["result"] not in ("allow", "deny", "escalate", "flag"):
+        if use == "constraint" and r.get("strength") == "normative" and r["result"] not in ("allow", "deny", "escalate", "flag"):
             err("规则完整", f"{r['id']} 规范性约束的结果不合法：{r['result']}")
+        if use == "recognize" and els.get(r["result"], {}).get("_type") != "scene":
+            err("规则完整", f"{r['id']} 是场景识别规则，输出不是决策场景：{r['result']}")
+        if use == "enable" and els.get(r["result"], {}).get("_type") != "plan":
+            err("规则完整", f"{r['id']} 是方案启用规则，输出不是方案：{r['result']}")
+        if use in ("recognize", "enable") and r.get("applies_to"):
+            err("规则完整", f"{r['id']} 是 BA-L2 规则，不写作用对象")
+
+    # 决策场景完整（白皮书 v4.1，5.8；C62：方案可写明系统外办理）
+    tool_of = {}  # 逻辑工具由业务活动一对一推出：tool.<ctx>.x ↔ act.<ctx>.x
+    for a in (e for e in els.values() if e["_type"] == "activity"):
+        tool_of["tool." + a["id"].split(".", 1)[1]] = a["id"]
+    plan_tools = {}
+    for ed in edges:
+        k, src, dst = ed.get("kind"), ed.get("from"), ed.get("to")
+        if k not in MAP_KINDS:
+            err("决策场景完整", f"{ed.get('_file')} 中边的类型不合法：{k}")
+            continue
+        dst = dst if isinstance(dst, list) else [dst]
+        if k == "plan_tool":
+            if els.get(src, {}).get("_type") != "plan":
+                err("决策场景完整", f"映射边的起点不是方案：{src}")
+                continue
+            for x in dst:
+                if x not in tool_of:
+                    err("决策场景完整", f"{src} 映射到的逻辑工具没有对应的业务活动：{x}")
+            plan_tools.setdefault(src, []).extend(dst)
+    recognized = {r["result"] for r in els.values() if r["_type"] == "rule" and r.get("use") == "recognize"}
+    recognized |= {ed.get("to") for ed in edges if ed.get("kind") == "intent_scene" and isinstance(ed.get("to"), str)}
+    defaults = {ed.get("from") for ed in edges if ed.get("kind") == "scene_default"}
+    for sc in (e for e in els.values() if e["_type"] == "scene"):
+        if sc["id"] not in recognized:
+            err("决策场景完整", f"{sc['id']} 没有识别它的规则或映射边")
+        if len(sc.get("plans") or []) < 2 and sc["id"] not in defaults:
+            err("决策场景完整", f"{sc['id']} 少于两个方案，也没有默认方案")
+    for p in (e for e in els.values() if e["_type"] == "plan"):
+        if p.get("selection") not in SELECTIONS:
+            err("决策场景完整", f"{p['id']} 的选定方式不合法：{p.get('selection')}")
+        if p.get("selection") == "ai":
+            for t in plan_tools.get(p["id"], []):
+                lv = els.get(tool_of.get(t), {}).get("execution_level")
+                if lv not in ("自动执行", "执行后复核"):
+                    err("决策场景完整", f"{p['id']} 由 AI 推荐，但 {tool_of.get(t)} 的执行等级不允许 agent 自主执行：{lv}")
+        if p.get("outside") and p["id"] in plan_tools:
+            err("决策场景完整", f"{p['id']} 写明系统外办理，又有映射边")
+        if not p.get("outside") and p["id"] not in plan_tools:
+            err("决策场景完整", f"{p['id']} 没有到逻辑工具的映射边，也没有写明系统外办理")
+        for k in ("applies_when", "then"):
+            if k in p:
+                err("结构", f"{p['id']} 仍写 {k}；白皮书 v4.1 改为方案启用规则和映射边（Q-165）")
 
     # 6 概念引用、7 事实可判定：文本中的“对象名.成员名”
     names = sorted(by_name, key=len, reverse=True)
@@ -623,7 +688,7 @@ def main():
                 if not any(rest.startswith(x) for x in by_name[n]):
                     err("概念引用", f"{owner} 引用了 {n} 上不存在的成员：{n}.{rest[:12]}")
     for e in els.values():
-        for k in ("condition", "rule", "pre", "when", "recognize", "applies_when"):
+        for k in ("condition", "rule", "pre", "when"):
             check_text(e["id"], e.get(k))
         for t in (e.get("states") or {}).get("transitions", []):
             check_text(e["id"], t.get("when"))
@@ -688,11 +753,13 @@ def main():
         if ev["id"] not in emitted:
             err("引用完整", f"{ev['id']} 没有产生它的业务活动")
     for p in (e for e in els.values() if e["_type"] == "plan"):
-        role = els.get(p["chosen_by"], {})
-        if role.get("kind") == "human" and not p.get("guidance"):
-            err("角色覆盖", f"{p['id']} 由人选定但没有判断指引")
+        if p.get("selection") != "human" and not p.get("chosen_by"):
+            continue
+        role = els.get(p.get("chosen_by"), {})
+        if p.get("selection") == "human" and not p.get("guidance"):
+            err("角色覆盖", f"{p['id']} 由人确认但没有判断指引")
         if role.get("_type") != "role":
-            err("角色覆盖", f"{p['id']} 的选定角色不是角色：{p['chosen_by']}")
+            err("角色覆盖", f"{p['id']} 的选定角色不是角色：{p.get('chosen_by')}")
     for po in (e for e in els.values() if e["_type"] == "policy"):
         on = po["trigger"] if isinstance(po["trigger"], list) else [po["trigger"]]
         for x in on:
@@ -767,7 +834,11 @@ def main():
                 e = dict(els.get(x, {}))
                 if e.get("_type") == "activity":
                     e["flow"] = flow_of.get(x)
-                for k in ("of", "flow", "capability", "role", "confirmed_by", "value_stream", "main_object", "scene", "from", "to", "applies_to", "chosen_by", "then"):
+                if e.get("_type") in ("scene", "plan"):  # 识别、启用它的规则，方案映射到的逻辑工具对应的业务活动（v4.1）
+                    nxt |= {r for r, y in els.items() if y["_type"] == "rule" and y.get("result") == x}
+                if e.get("_type") == "plan":
+                    nxt |= {tool_of[t] for t in plan_tools.get(x, []) if t in tool_of}
+                for k in ("of", "flow", "capability", "role", "confirmed_by", "value_stream", "main_object", "scene", "from", "to", "applies_to", "chosen_by", "then", "result"):
                     v = e.get(k)
                     if isinstance(v, str) and v.partition("/")[0] in els:
                         nxt.add(v.partition("/")[0])
