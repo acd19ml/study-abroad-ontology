@@ -69,6 +69,11 @@ func TestStripNotes(t *testing.T) {
 	if got := stripNotes(in); got != "Para one.\n\nLast line (2025)." {
 		t.Fatalf("%q", got)
 	}
+	// 正文末尾的“待补”占位要保留（Q-161）
+	keep := "Answer 2\n[待补：需要学生提供一次团队分歧的经历]"
+	if got := stripNotes(keep + "\n"); got != keep {
+		t.Fatalf("placeholder stripped: %q", got)
+	}
 }
 
 func TestTaskListParse(t *testing.T) {

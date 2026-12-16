@@ -551,3 +551,6 @@ BR-38:
   - {at: act.apply.resolve_material_conflict, p: 'execution_level": "执行后复核'}
   - {at: act.apply.draft_school_email, p: 'execution_level": "执行后复核'}
   - {at: obj.apply.student/负责顾问, p: 顾问凭负责关系查看和处理这个学生及其申请、稿件}
+US-0701-AC6:
+  - {at: act.apply.draft_ps, p: 支持不了的在正文中标“待补”并列进缺少的资料}
+  - {at: act.apply.draft_ps, p: 不把已有经历改写成题目要的情形}
