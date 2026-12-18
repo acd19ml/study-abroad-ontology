@@ -45,6 +45,11 @@ objects:
       meaning: 项目的英文官方名称，按官网写法
       when_empty: 没有记录英文项目名
       refs: [US-0501-AC1, Q-161]
+    - key: program_page
+      name: 项目页链接
+      type: 文本
+      meaning: 项目的官网页面链接，新建项目时由顾问给出，必填；查官网只查顾问定义的链接，不由 AI 搜索
+      refs: [US-0401-AC2, Q-179]
     - key: streams
       name: 分支选项
       type: 列表
@@ -155,6 +160,12 @@ objects:
       type: 日期
       meaning: 最近一次在官网核实的日期
       refs: [US-0401-AC6]
+    - key: obtained_by
+      name: 取得方式
+      type: 枚举
+      values: [{key: rule_parsed, name: 规则解析}, {key: ai_unverified, name: AI 抽取待核对}, {key: ai_verified, name: AI 抽取已核对}]
+      meaning: 规则解析是按该校的解析规则从页面确定性取得；该校还没有解析规则时由 AI 抽取，标待核对，顾问核对后为已核对；规则对不上页面时不用 AI 猜，这一项列为待核对（Q-179）
+      refs: [US-0401-AC2, Q-179]
   retired_keys: [ps_prompt]  # 文书要求：改为 PS 写作要点等（Q-153）
   refs: [US-0401, US-0402, US-0403, GLOSSARY]
 
@@ -175,6 +186,12 @@ objects:
       meaning: 例如城大：PS 写作要求以研究生院 Applicant Statement 页为准
       recorded_by: role.apply.consultant
       refs: [US-0401-AC6]
+    - key: common_pages
+      name: 学校公共页面
+      type: 列表
+      meaning: 该校各项目共用的官方页面链接（如研究生院申请说明页），由顾问定义，每所学校定义一次
+      recorded_by: role.apply.consultant
+      refs: [US-0401-AC2, Q-179]
   refs: [US-0401-AC6, B14, Q-153, GLOSSARY]
 
 - id: obj.apply.min_condition_item

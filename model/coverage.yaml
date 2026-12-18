@@ -34,7 +34,7 @@ US-0401-AC1:
   - {at: obj.apply.program_requirement/来源, p: 要求只能来自学校官网}
   - {at: "GLOSSARY:项目知识库（项目要求库）", p: 结构化保存学校官网项目要求}
 US-0401-AC2:
-  - {at: act.apply.query_requirement, p: 缺少才去学校官网查找}
+  - {at: act.apply.query_requirement, p: 缺少才去这些官网页面查找}
   - {at: act.apply.query_requirement, p: 下次先查知识库}
   - nonmodel: 入库与使用的先后顺序属于工程实现，PRD 明确不作规定
 US-0401-AC3:
@@ -482,7 +482,7 @@ BR-01:
   - {at: obj.apply.program_requirement/来源, p: 要求只能来自学校官网}
   - {at: obj.apply.program_requirement, p: 某项目某申请季}
 BR-02:
-  - {at: act.apply.query_requirement, p: 缺少才去学校官网查找}
+  - {at: act.apply.query_requirement, p: 缺少才去这些官网页面查找}
 BR-03:
   - {at: "obj.apply.program_requirement/PS 长度要求确定程度", p: 不等于没有限制}
 BR-04:
@@ -591,7 +591,8 @@ BR-39:
   - {at: rule.apply.score_needs_file, p: 成绩类事实只能来自学生上传的成绩文件}
   - {at: rule.apply.score_needs_file, p: 获奖与技能仍可凭口述录入}
 BR-38:
-  - {at: act.apply.query_requirement, p: 'execution_level": "自动执行'}
+  - {at: pol.apply.fetch_on_new_program, p: 'then": "act.apply.query_requirement'}
+  - {at: act.apply.ai_extract_requirement, p: 'execution_level": "执行后复核'}
   - {at: act.apply.draft_ps, p: 'execution_level": "执行后复核'}
   - {at: act.apply.revise_ps, p: 'execution_level": "执行后复核'}
   - {at: act.apply.resolve_material_conflict, p: 'execution_level": "执行后复核'}

@@ -314,6 +314,15 @@ rules:
 
 policies:
 
+- id: pol.apply.fetch_on_new_program
+  name: 新建项目即查官网
+  status: active
+  untested: 开发集没有题目检验
+  trigger: evt.apply.program_added
+  then: act.apply.query_requirement
+  description: 该校还没有解析规则时，转“AI 抽取项目要求”
+  refs: [US-0401-AC2, Q-178, Q-179]
+
 - id: pol.apply.monthly_sync
   name: 每月同步官网
   status: active
