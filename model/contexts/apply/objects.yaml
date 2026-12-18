@@ -135,7 +135,7 @@ objects:
     - key: ps_char_limit
       name: PS 字符数上限
       type: 数值
-      meaning: 正文不超过的字符数；官网上常常看不到，由顾问依据网申系统手动补充。字符数以网申系统的计数为准
+      meaning: 正文不超过的字符数；官网上常常看不到，由顾问依据网申系统手动补充。稿件的字符数由系统按“稿件计数算法”计算，与某家网申系统不一致时由用户反馈新需求（Q-178）
       when_empty: 没有字符数上限（有的学校没有）
       refs: [US-0404-AC2, US-0706-AC4, B11, Q-111]
     - key: ps_limit_certainty
@@ -406,8 +406,20 @@ objects:
     - key: text
       name: 原文
       type: 文本
-      meaning: 粘贴的全文，不改写
+      meaning: 粘贴的全文，或从上传文件读出的全文，不改写
       refs: [US-0603-AC4]
+    - key: source
+      name: 来源
+      type: 枚举
+      values: [{key: student_file, name: 学生上传的文件}, {key: student_verbal, name: 学生口述}]
+      meaning: 提取出的背景事实沿用这一来源
+      refs: [BR-11, Q-176]
+    - key: file
+      name: 原始文件
+      type: 文件
+      meaning: 上传的文件（如雅思成绩单 PDF）；粘贴文本时为空
+      when_empty: 粘贴的文本
+      refs: [US-0603-AC9, Q-178]
   refs: [US-0603-AC1, US-0603-AC4, B15, Q-171, Q-172, Q-176]
 
 - id: obj.apply.pending_score_file
@@ -635,8 +647,8 @@ objects:
     - key: char_count
       name: 字符数
       type: 数值
-      meaning: 词数和字符数都记录，检查时分别与词数上限、字符数上限比较
-      refs: [US-0706-AC4, Q-107]
+      meaning: 词数和字符数都记录，检查时分别与词数上限、字符数上限比较。上传后由系统按“稿件计数算法”从正文计算，不由顾问录入（Q-178）
+      refs: [US-0706-AC4, Q-107, BR-40, Q-178]
     - key: student_reviewed_on
       name: 学生核对确认
       type: 日期
@@ -665,8 +677,6 @@ objects:
       - { from: null, to: 待检查, by: act.apply.upload_manual_draft, refs: [BR-16, US-0705-AC5, Q-176] }
       - { from: 待检查, to: 检查合格, by: act.apply.check_ps, when: PS 版本.是否超长 = 否, refs: [US-0706] }
       - { from: 待检查, to: 检查不合格, by: act.apply.check_ps, refs: [BR-17, US-0706-AC2] }
-      - { from: 检查不合格, to: 待检查, by: act.apply.record_ps_counts, refs: [Q-126] }
-      - { from: 检查合格, to: 待检查, by: act.apply.record_ps_counts, refs: [Q-126] }
       - { from: 检查合格, to: 学生已最终确认, by: act.apply.record_final_confirmation, when: PS 版本.是当前版本 = 是, refs: [BR-18, US-0708-AC3] }
     note: 每个版本只经历一次检查；修改不改变旧版本的状态，而是形成新版本（从“待检查”开始）。
   retired_keys: [check_notes]  # 检查记录：改为逐条的检查意见（Q-143）
@@ -685,7 +695,7 @@ objects:
     - key: word_count
       name: 词数
       type: 数值
-      meaning: 这个回答的词数，随版本录入
+      meaning: 这个回答的词数，由系统按“稿件计数算法”计算（Q-178）
       refs: [US-0706-AC4]
   refs: [US-0702-AC4, US-0706-AC4, Q-154]
 

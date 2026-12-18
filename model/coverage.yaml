@@ -26,6 +26,10 @@ US-0103-AC7:
   - gap: 签约前初步匹配在后续发布，轮到该发布时深入建模（Q-174，OQ-31）
 US-0103-AC8:
   - gap: 签约前初步匹配在后续发布，轮到该发布时深入建模（Q-174，OQ-31）
+US-0403-AC6:
+  - gap: 发布 1 在工作台列出涉及进行中申请的要求变化；工作台待办在 BA-L1 中尚未建模，补画板时一并补（Q-178）
+US-0504-AC5:
+  - {at: act.apply.record_intention, p: 发布 1 从项目知识库直接选}
 US-0401-AC1:
   - {at: obj.apply.program_requirement/来源, p: 要求只能来自学校官网}
   - {at: "GLOSSARY:项目知识库（项目要求库）", p: 结构化保存学校官网项目要求}
@@ -54,7 +58,7 @@ US-0401-AC8:
   - nonmodel: 列表页的分组和显示哪些列属于界面（OQ-29）
 US-0401-AC7:
   - {at: fact.apply.ps_over_limit, p: 任一 PS 回答.词数 超过 项目要求.每个回答的词数上限}
-  - {at: obj.apply.ps_answer/词数, p: 随版本录入}
+  - {at: obj.apply.ps_answer/词数, p: 由系统按“稿件计数算法”计算}
 US-0706-AC7:
   - {at: act.apply.check_ps_content, p: 题目回应按 PS 写作要点逐条核对，漏掉要点属底线问题}
 US-0402-AC1:
@@ -169,7 +173,7 @@ US-0603-AC3:
   - {at: act.apply.extract_background_facts, p: 可能重复的标出}
 US-0603-AC4:
   - {at: act.apply.extract_background_facts, p: 草稿经顾问逐条确认后}
-  - {at: obj.apply.background_source_text/原文, p: 粘贴的全文，不改写}
+  - {at: obj.apply.background_source_text/原文, p: 从上传文件读出的全文，不改写}
 US-0603-AC5:
   - {at: obj.apply.background_fact/更正记录, p: 学生对真实性的说明（如“采访其实没做”）按原话记为更正或限定}
 US-0603-AC6:
@@ -180,6 +184,9 @@ US-0603-AC7:
 US-0603-AC8:
   - {at: obj.apply.pending_score_file, p: 原有成绩不变，上传文件并更新成绩后关闭}
   - {at: act.apply.extract_background_facts, p: 口述提到新成绩的记为待补成绩文件，不更新原有成绩}
+US-0603-AC9:
+  - {at: act.apply.extract_background_facts, p: 前期以雅思成绩单示范（总分和各单项），提取字段逐步扩展}
+  - {at: obj.apply.background_source_text/原始文件, p: 如雅思成绩单 PDF}
 US-0603-AC2:
   - {at: "GLOSSARY:背景事实", p: 录入即为已确认事实，不需要学生逐条核对}
   - {at: rule.apply.facts_confirmed_on_entry, p: 背景事实都来自学生提供}
@@ -269,7 +276,7 @@ US-0705-AC7:
   - {at: rule.apply.enable_student_reedits, p: 学生希望自己再改}
 US-0705-AC8:
   - {at: obj.apply.ps_version/原始文件, p: 上传后解析为正文}
-  - {at: act.apply.upload_student_edit, p: 文件解析为正文后再进入检查}
+  - {at: act.apply.upload_student_edit, p: 解析出的正文先给顾问核对}
 US-0705-AC9:
   - nonmodel: 界面不提供编辑正文；修改的来源只有模型中的三种（AI 起草、依据反馈修改、学生自改），由来源的取值表达
 US-0711-AC1:
@@ -291,11 +298,11 @@ US-0706-AC4:
   - {at: fact.apply.ps_over_limit, p: 两项都有记录时都要满足，只有一项的按这一项}
   - {at: act.apply.record_manual_correction, p: 补充包括官网上看不到的要求项，如 PS 字符数上限}
   - {at: act.apply.sync_official_site, p: 项目要求.PS 词数上限, 项目要求.PS 字符数上限}
-  - {at: obj.apply.program_requirement/PS 字符数上限, p: 字符数以网申系统的计数为准}
+  - {at: rule.apply.count_algorithm, p: 与某家网申系统的计数不一致时，由用户反馈新需求}
 US-0706-AC5:
   - {at: pol.apply.check_on_counts, p: 'then": "act.apply.check_ps'}
   - {at: pol.apply.check_content_on_new_version, p: 'then": "act.apply.check_ps_content'}
-  - {at: act.apply.record_ps_counts, p: 改正后重新检查}
+  - {at: act.apply.upload_student_edit, p: 系统按“稿件计数算法”从正文计数后进入检查}
 US-0706-AC8:
   - {at: act.apply.check_ps_content, p: 质量意见只针对写作任务单中要写的内容，任务单写明不适用的维度不提}
   - {at: act.apply.check_ps_content, p: 这一版没有写作任务单（学生自改稿）的，先按当期项目要求、背景事实和编写标准生成一份}
@@ -577,6 +584,9 @@ BR-37:
   - {at: "GLOSSARY:申请状态", p: 录取（含有条件录取）、被拒、等待结果}
   - {at: act.apply.record_result, p: 录入申请结果或申请进展}
   - {at: obj.apply.application/申请进展, p: 不算申请结果}
+BR-40:
+  - {at: rule.apply.count_algorithm, p: 连续的非空白字符算一个词}
+  - {at: rule.apply.count_algorithm, p: 换行算一个字符，首尾空白不计}
 BR-39:
   - {at: rule.apply.score_needs_file, p: 成绩类事实只能来自学生上传的成绩文件}
   - {at: rule.apply.score_needs_file, p: 获奖与技能仍可凭口述录入}
