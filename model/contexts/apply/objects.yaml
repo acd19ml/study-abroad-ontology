@@ -46,10 +46,11 @@ objects:
       when_empty: 没有记录英文项目名
       refs: [US-0501-AC1, Q-161]
     - key: program_page
-      name: 项目页链接
-      type: 文本
-      meaning: 项目的官网页面链接，新建项目时由顾问给出，必填；查官网只查顾问定义的链接，不由 AI 搜索
-      refs: [US-0401-AC2, Q-179]
+      name: 官网页面集合
+      type: 列表
+      meaning: 该项目要求所在的官网页面（往往不止一个，信息分散），在后台维护，不在顾问界面呈现和修改；查官网只查这些页面，不由 AI 搜索。维护方式待定（OQ-32）
+      recorded_by: role.apply.consultant
+      refs: [US-0401-AC2, Q-179, Q-180]
     - key: streams
       name: 分支选项
       type: 列表
@@ -129,7 +130,7 @@ objects:
     - key: required_materials
       name: 材料要求
       type: 列表
-      meaning: 该项目要求递交的材料，如 PS、CV、推荐信、成绩单、语言成绩；材料清单按它列出
+      meaning: 该项目要求递交的材料，如 PS、CV、推荐信、成绩单、语言成绩；申请材料清单按它列出
       refs: [US-1101-AC6]
     - key: ps_word_limit
       name: PS 词数上限
@@ -189,9 +190,9 @@ objects:
     - key: common_pages
       name: 学校公共页面
       type: 列表
-      meaning: 该校各项目共用的官方页面链接（如研究生院申请说明页），由顾问定义，每所学校定义一次
+      meaning: 该校各项目共用的官方页面链接（如研究生院申请说明页），每所学校定义一次，在后台维护，不在顾问界面呈现和修改（OQ-32）
       recorded_by: role.apply.consultant
-      refs: [US-0401-AC2, Q-179]
+      refs: [US-0401-AC2, Q-179, Q-180]
   refs: [US-0401-AC6, B14, Q-153, GLOSSARY]
 
 - id: obj.apply.min_condition_item
@@ -545,17 +546,16 @@ objects:
       name: 其他材料已定稿
       type: 枚举
       values: [{key: "yes", name: 是}, {key: "no", name: 否}]
-      meaning: PS 以外的材料是否都已定稿，由顾问在发出材料清单前确认；其他材料的定稿方式不在本次范围
+      meaning: PS 以外的材料是否都已定稿，由顾问在发出申请材料清单前确认；其他材料的定稿方式不在本次范围
       when_empty: 否
       recorded_by: role.apply.consultant
       refs: [US-1101-AC7, Q-095, Q-107]
-    - key: status_before_abandon
-      name: 放弃前状态
-      type: 枚举
-      values: [{key: preparing, name: 准备中}, {key: ready_to_submit, name: 待递交}]
-      meaning: 恢复时回到这个状态，原有确认继续有效
-      when_empty: 没有放弃过
-      refs: [BR-20, US-1103-AC5]
+    - key: submit_corrections
+      name: 递交记录改正
+      type: 列表
+      meaning: 记错“已递交”时的改正记录，每条有原因和时间；递交后要改材料的，由顾问给学校发邮件，不改正递交记录（Q-180）
+      when_empty: 没有改正过
+      refs: [US-1103-AC6, Q-180]
     - key: result
       name: 申请结果
       type: 枚举
@@ -569,22 +569,20 @@ objects:
       refs: [US-1104-AC3]
   states:
     key: status
-    values: [{key: preparing, name: 准备中}, {key: ready_to_submit, name: 待递交}, {key: submitted, name: 已递交}, {key: abandoned, name: 已放弃}]
+    values: [{key: preparing, name: 准备中}, {key: submitted, name: 已递交}, {key: abandoned, name: 已放弃}]  # 退役取值 ready_to_submit（待递交改由业务事实算出，Q-180）
     initial: 准备中
     transitions:
       - { from: null, to: 准备中, by: act.apply.record_intention, refs: [US-1103-AC1] }
-      - { from: 准备中, to: 待递交, by: act.apply.record_checklist_confirmation, when: 材料清单.全部确认 = 是, refs: [BR-34, US-1103-AC2] }
-      - { from: 待递交, to: 已递交, by: act.apply.record_submitted, refs: [BR-34, US-1103-AC3, US-0710-AC3] }
-      - { from: 待递交, to: 准备中, by: act.apply.replace_checklist_material, refs: [BR-35, US-1103-AC4] }
+      - { from: 准备中, to: 已递交, by: act.apply.record_submitted, when: 申请.待递交 = 是, refs: [BR-34, US-1103-AC3, US-0710-AC3] }
       - { from: 准备中, to: 已放弃, by: act.apply.abandon_application, refs: [BR-20, US-1103-AC5] }
-      - { from: 待递交, to: 已放弃, by: act.apply.abandon_application, refs: [BR-20, US-1103-AC5] }
-      - { from: 已放弃, to: 准备中, by: act.apply.restore_application, when: 申请.放弃前状态 = 准备中, refs: [BR-20, US-1103-AC5] }
-      - { from: 已放弃, to: 待递交, by: act.apply.restore_application, when: 申请.放弃前状态 = 待递交, refs: [BR-20, US-1103-AC5] }
-    note: 已递交是终点，没有撤回或递交后放弃的转换（US-1103-AC6）。
+      - { from: 已放弃, to: 准备中, by: act.apply.restore_application, refs: [BR-20, US-1103-AC5] }
+      - { from: 已递交, to: 准备中, by: act.apply.correct_submitted, refs: [US-1103-AC6, Q-180] }
+    note: 只存准备中、已递交、已放弃三个状态；界面上的“待递交”由业务事实“待递交”算出，出新版本、上限变化后自然正确，不需要退回类的转换（Q-180）。已递交在业务上没有撤回或递交后放弃，只有记错时的改正（US-1103-AC6）。
+  retired_keys: [status_before_abandon]  # 放弃前状态：只剩准备中一种，恢复即回到准备中（Q-180）
   refs: [US-1103, US-1104, US-0504, GLOSSARY]
 
 - id: obj.apply.material_checklist
-  name: 材料清单
+  name: 申请材料清单
   status: active
   identity: [申请]
   refs: [BR-24, US-1101, B13, Q-095, GLOSSARY]
@@ -592,8 +590,8 @@ objects:
 - id: obj.apply.checklist_item
   name: 清单项
   status: active
-  description: 材料清单中的一项，对应一份材料的最终版本（PS 具体到定稿版本）或所选分支。
-  identity: [材料清单, 材料]
+  description: 申请材料清单中的一项，对应一份材料的最终版本（PS 具体到定稿版本）或所选分支。
+  identity: [申请材料清单, 材料]
   attributes:
     - key: material
       name: 材料
@@ -608,7 +606,7 @@ objects:
     - key: confirmed_on
       name: 确认日期
       type: 日期
-      meaning: 客户确认这一项的日期，由顾问录入；这一项的材料换了版本，确认失效、清空
+      meaning: 客户确认这一项的日期，由顾问记录，可以撤销；这一项的材料换了版本，确认失效、清空（PS 项由系统清空，Q-180）
       when_empty: 未确认
       refs: [US-1101-AC5, US-1101-AC8]
   refs: [US-1101, B13, Q-095]
@@ -693,9 +691,14 @@ objects:
       - { from: null, to: 待检查, by: act.apply.upload_student_edit, refs: [BR-16, US-0705-AC4] }
       - { from: null, to: 待检查, by: act.apply.upload_manual_draft, refs: [BR-16, US-0705-AC5, Q-176] }
       - { from: 待检查, to: 检查合格, by: act.apply.check_ps, when: PS 版本.是否超长 = 否, refs: [US-0706] }
-      - { from: 待检查, to: 检查不合格, by: act.apply.check_ps, refs: [BR-17, US-0706-AC2] }
+      - { from: 待检查, to: 检查不合格, by: act.apply.check_ps, when: PS 版本.是否超长 = 是, refs: [BR-17, US-0706-AC2] }
       - { from: 检查合格, to: 学生已最终确认, by: act.apply.record_final_confirmation, when: PS 版本.是当前版本 = 是, refs: [BR-18, US-0708-AC3] }
-    note: 每个版本只经历一次检查；修改不改变旧版本的状态，而是形成新版本（从“待检查”开始）。
+      - { from: 学生已最终确认, to: 检查合格, by: act.apply.undo_final_confirmation, refs: [Q-180] }
+      - { from: 待检查, to: 检查合格, by: act.apply.recheck_ps, when: PS 版本.是否超长 = 否, refs: [Q-180] }
+      - { from: 待检查, to: 检查不合格, by: act.apply.recheck_ps, when: PS 版本.是否超长 = 是, refs: [BR-17, Q-180] }
+      - { from: 检查合格, to: 检查不合格, by: act.apply.recheck_ps, when: PS 版本.是否超长 = 是, refs: [BR-17, Q-180] }
+      - { from: 学生已最终确认, to: 检查不合格, by: act.apply.recheck_ps, when: PS 版本.是否超长 = 是, refs: [BR-17, Q-180] }
+    note: 修改不改变旧版本的状态，而是形成新版本（从“待检查”开始）。长度要求不可用时停在待检查；长度上限变化、待核对的上限经顾问核对、申请恢复时，由系统按当前要求重新检查当前版本，超长的改为检查不合格，任何时候都不出现超长而合格的版本（BR-17，Q-180）。
   retired_keys: [check_notes]  # 检查记录：改为逐条的检查意见（Q-143）
   refs: [US-0705, US-0706, US-0708, GLOSSARY]
 
@@ -745,7 +748,7 @@ objects:
       name: 意见类别
       type: 枚举
       values: [{key: bottom_line, name: 底线问题}, {key: to_confirm, name: 待确认}, {key: quality, name: 质量改进}]
-      meaning: 检查单按类别分组显示。底线问题指编写标准中不可用高分抵消的底线（如漏掉写作要点、用了背景事实中没有的经历）；待确认指要顾问或学生核实的内容；质量改进指写到了但可以写得更好。底线问题没处理完也不拦录入学生最终确认，由顾问判断（Q-154）
+      meaning: 检查单按类别分组显示。底线问题指编写标准中不可用高分抵消的底线（如漏掉写作要点、用了背景事实中没有的经历）；待确认指要顾问或学生核实的内容；质量改进指写到了但可以写得更好。底线问题没处理完也不拦记录学生最终确认，由顾问判断（Q-154）
       refs: [US-0707-AC5, US-0706-AC7, Q-154]
     - key: origin
       name: 意见来源
@@ -847,11 +850,11 @@ facts:
   status: active
   of: obj.apply.program_requirement
   values: [可用, 不可用]
-  rule: 项目要求.PS 长度要求确定程度 为 已查明 或 官方明确没有限制 时可用；有手动修正记录的，按修正值
-  expr: {"cases": [{"when": ["项目要求.PS 长度要求确定程度", "in", ["已查明", "官方明确没有限制"]], "value": "可用"}], "else": "不可用"}
+  rule: 项目要求.PS 长度要求确定程度 为 已查明 或 官方明确没有限制 时可用；有手动修正记录的，按修正值。取得方式为 AI 抽取待核对的，顾问核对前不可用（Q-180）
+  expr: {"cases": [{"when": ["项目要求.取得方式", "=", "AI 抽取待核对"], "value": "不可用"}, {"when": ["项目要求.PS 长度要求确定程度", "in", ["已查明", "官方明确没有限制"]], "value": "可用"}], "else": "不可用"}
   when_missing: 不可用
   retained: false
-  refs: [BR-03, BR-04, US-0402, US-0404-AC3]
+  refs: [BR-03, BR-04, US-0402, US-0404-AC3, Q-180]
 
 - id: fact.apply.requirement_in_conflict
   name: 要求存在冲突
@@ -882,8 +885,8 @@ facts:
   status: active
   of: obj.apply.application
   values: [是, 否]
-  rule: 申请.状态 为 准备中 或 待递交
-  expr: {"cases": [{"when": ["申请.状态", "in", ["准备中", "待递交"]], "value": "是"}], "else": "否"}
+  rule: 申请.状态 为 准备中（界面上的待递交也是准备中，Q-180）
+  expr: {"cases": [{"when": ["申请.状态", "in", ["准备中"]], "value": "是"}], "else": "否"}
   when_missing: 否
   retained: false
   refs: [BR-22, BR-34]
@@ -894,11 +897,22 @@ facts:
   untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   of: obj.apply.application
   values: [是, 否]
-  rule: PS 一项为该申请的 PS 稿件有一个版本 已审核的 PS = 是；PS 以外的材料以 申请.其他材料已定稿 为准（由顾问确认，其他材料的定稿方式不在本次范围）
-  expr: {"cases": [{"when": {"all": [["申请.其他材料已定稿", "=", "是"], {"exists": "申请.PS 稿件", "where": {"exists": "PS 稿件.PS 版本", "where": ["PS 版本.已审核的 PS", "=", "是"]}}]}, "value": "是"}], "else": "否"}
+  rule: PS 一项为该申请的 PS 稿件的当前版本 状态 = 学生已最终确认（以当前版本为准，曾经确认过的旧版本不算，Q-180）；PS 以外的材料以 申请.其他材料已定稿 为准（由顾问整体标一次，其他材料的定稿方式不在本次范围）
+  expr: {"cases": [{"when": {"all": [["申请.其他材料已定稿", "=", "是"], {"exists": "申请.PS 稿件", "where": {"exists": "PS 稿件.PS 版本", "where": {"all": [["PS 版本.是当前版本", "=", "是"], ["PS 版本.状态", "=", "学生已最终确认"]]}}}]}, "value": "是"}], "else": "否"}
   when_missing: 否
   retained: false
-  refs: [US-1101-AC7, Q-095]
+  refs: [US-1101-AC7, Q-095, Q-180]
+
+- id: fact.apply.ready_to_submit
+  name: 待递交
+  status: active
+  of: obj.apply.application
+  values: [是, 否]
+  rule: 申请.状态 = 准备中，材料已全部定稿 = 是（PS 当前版本已学生最终确认），且申请材料清单的每一项都已确认。界面把这种准备中显示为待递交；出新版本、上限变化使确认失效后自然变回准备中（Q-180）
+  expr: {"cases": [{"when": {"all": [["申请.状态", "=", "准备中"], ["申请.材料已全部定稿", "=", "是"], {"exists": "申请.申请材料清单", "where": {"all": [{"exists": "申请材料清单.清单项"}, {"every": "申请材料清单.清单项", "then": ["清单项.确认日期", "已录入"]}]}}]}, "value": "是"}], "else": "否"}
+  when_missing: 否
+  retained: false
+  refs: [BR-34, BR-35, US-1103-AC2, US-1103-AC4, Q-180]
 
 - id: fact.apply.checklist_all_confirmed
   name: 全部确认
@@ -906,7 +920,7 @@ facts:
   of: obj.apply.material_checklist
   values: [是, 否]
   rule: 每个清单项.确认日期 都已录入
-  expr: {"cases": [{"when": {"all": [{"exists": "材料清单.清单项"}, {"every": "材料清单.清单项", "then": ["清单项.确认日期", "已录入"]}]}, "value": "是"}], "else": "否"}
+  expr: {"cases": [{"when": {"all": [{"exists": "申请材料清单.清单项"}, {"every": "申请材料清单.清单项", "then": ["清单项.确认日期", "已录入"]}]}, "value": "是"}], "else": "否"}
   when_missing: 否
   retained: false
   refs: [BR-34, US-1101, US-1103-AC2]
@@ -990,7 +1004,7 @@ relations:
 - { id: rel.apply.student_has_language_followup, status: active, name: 学生的语言准备跟进, from: obj.apply.student, to: obj.apply.language_followup, kind: composition, cardinality: "1:1", refs: [US-1001] }
 - { id: rel.apply.application_of_student, status: active, name: 申请属于学生, from: obj.apply.application, to: obj.apply.student, kind: reference, cardinality: "n:1", refs: [US-1103] }
 - { id: rel.apply.application_uses_requirement, status: active, name: 申请适用的要求, from: obj.apply.application, to: obj.apply.program_requirement, kind: reference, cardinality: "n:1", description: 按申请的项目、申请季和所选分支确定；其他申请季的要求与它无关, refs: [BR-01, US-0401-AC3, US-1701-AC3] }
-- { id: rel.apply.application_has_checklist, status: active, name: 申请的材料清单, from: obj.apply.application, to: obj.apply.material_checklist, kind: composition, cardinality: "1:0..1", refs: [US-1101] }
+- { id: rel.apply.application_has_checklist, status: active, name: 申请材料清单, from: obj.apply.application, to: obj.apply.material_checklist, kind: composition, cardinality: "1:0..1", refs: [US-1101] }
 - { id: rel.apply.checklist_has_items, status: active, name: 清单的各项, from: obj.apply.material_checklist, to: obj.apply.checklist_item, kind: composition, cardinality: "1:n", refs: [US-1101-AC6] }
 - { id: rel.apply.application_has_ps, status: active, name: 申请的项目最终稿, from: obj.apply.ps_document, to: obj.apply.application, kind: reference, cardinality: "1:1", description: 一个项目一篇 PS。用引用而不用组合：PS 的起草、检查、确认不需要与申请状态在同一次活动内保持一致，跨对象的要求（已递交不再改稿、改稿后清单项重新确认）由前置条件和“更换清单项材料”处理, refs: [BR-33, US-0702-AC1, US-0702-AC2] }
 - { id: rel.apply.document_has_versions, status: active, name: 稿件的版本, from: obj.apply.ps_document, to: obj.apply.ps_version, kind: composition, cardinality: "1:n", refs: [US-0705] }

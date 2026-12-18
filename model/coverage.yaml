@@ -112,7 +112,7 @@ US-0503-AC3:
   - {at: cap.apply.school_planning, p: 尚未定义：申请时间表遇到多轮截止或截止未知时如何显示}
 US-0504-AC1:
   - {at: obj.apply.program_recommendation/是否申请, p: 不等于递交授权}
-  - {at: rule.apply.checklist_before_submit, p: 不能替代材料清单的逐项确认}
+  - {at: rule.apply.checklist_before_submit, p: 不能替代申请材料清单的逐项确认}
 US-0504-AC2:
   - {at: act.apply.record_intention, p: 没有单独认可 AI 分析的环节}
 US-0504-AC3:
@@ -322,7 +322,7 @@ US-0707-AC4:
   - {at: act.apply.revise_ps, p: 这一版顾问认同的检查意见}
 US-0707-AC5:
   - {at: obj.apply.check_comment/意见类别, p: 检查单按类别分组显示}
-  - {at: obj.apply.check_comment/意见类别, p: 底线问题没处理完也不拦录入学生最终确认}
+  - {at: obj.apply.check_comment/意见类别, p: 底线问题没处理完也不拦记录学生最终确认}
 US-0707-AC6:
   - {at: obj.apply.ps_version/交顾问确认时间, p: 交给顾问的时间}
   - {at: fact.apply.comments_handling, p: 还有检查意见没有处理结果的为待处理}
@@ -331,7 +331,7 @@ US-0707-AC3:
 US-0707-AC1:
   - {at: obj.apply.ps_version/交付说明, p: 采用的关键要求及出处、使用的背景依据、检查结果、需要顾问决定的问题}
 US-0708-AC1:
-  - {at: act.apply.record_final_confirmation, p: 学生在微信中最终确认，顾问录入，不需要附依据}
+  - {at: act.apply.record_final_confirmation, p: 学生在微信中最终确认，顾问点“学生已定稿”记下，不需要附依据}
   - {at: cap.apply.writing, p: 系统建成后由学生在系统中确认}
 US-0708-AC2:
   - {at: rule.apply.final_confirm_checked_current, p: 没有越过的例外}
@@ -340,10 +340,13 @@ US-0708-AC3:
 US-0708-AC4:
   - {at: "GLOSSARY:已审核的 PS", p: 可供同一学生的其他项目参考}
   - {at: fact.apply.reviewed_ps, p: PS 版本.状态 为 学生已最终确认}
+US-0708-AC5:
+  - {at: act.apply.undo_final_confirmation, p: 记错时撤销，版本回到检查合格，留下撤销记录}
+  - {at: act.apply.recheck_ps, p: 原已最终确认的最终确认作废、工作台列出}
 US-0709-AC1:
   - {at: act.apply.abandon_application, p: 递交前任何时候都可以放弃，不记原因}
 US-0709-AC2:
-  - {at: act.apply.restore_application, p: 回到放弃前的状态和进度，不重新开始}
+  - {at: act.apply.restore_application, p: 回到准备中，原有进度和确认保留，不重新开始}
 US-0709-AC3:
   - {at: act.apply.abandon_application, p: 未达标后客户决定不申请的，同样记为放弃}
 US-0709-AC4:
@@ -356,23 +359,23 @@ US-0710-AC2:
   - {at: act.apply.record_submitted, p: 之后不再提醒稿件和项目要求的变化，也不再修改该项目的稿件}
   - {at: act.apply.record_submitted, p: 语言成绩更新除外}
 US-0710-AC3:
-  - {at: act.apply.record_submitted, p: "pre: 申请.状态 = 待递交"}
+  - {at: act.apply.record_submitted, p: "pre: 申请.待递交 = 是"}
 US-1001-AC1:
   - {at: "GLOSSARY:语言准备跟进", p: 不包括日常学习管理}
 US-1001-AC2:
   - {at: obj.apply.program_requirement/语言要求, p: 雅思不是所有项目的统一门槛，以各项目要求为准}
 US-1101-AC1:
-  - {at: "GLOSSARY:材料清单", p: 递交某项目前发给客户逐项确认的清单}
+  - {at: "GLOSSARY:申请材料清单", p: 递交某项目前发给客户逐项确认的清单}
   - {at: rel.apply.item_refers_version, p: PS 一项对应学生已最终确认的版本}
   - {at: act.apply.send_checklist, p: 不需要查看顾问的内部台账}
 US-1101-AC2:
-  - {at: rule.apply.checklist_before_submit, p: 客户的选择意向、对修改稿的超期未回复，都不能替代材料清单的逐项确认}
+  - {at: rule.apply.checklist_before_submit, p: 客户的选择意向、对修改稿的超期未回复，都不能替代申请材料清单的逐项确认}
 US-1101-AC3:
-  - {at: "GLOSSARY:客户", p: 材料清单由学生还是家长确认，需求未定义}
+  - {at: "GLOSSARY:客户", p: 申请材料清单由学生还是家长确认，需求未定义}
 US-1101-AC4:
   - {at: obj.apply.checklist_item, p: 或所选分支}
 US-1101-AC5:
-  - {at: act.apply.record_checklist_confirmation, p: 客户在微信中逐项回复确认，顾问逐项录入}
+  - {at: act.apply.record_checklist_confirmation, p: 顾问点“客户已确认”逐项记下}
   - {at: act.apply.record_checklist_confirmation, p: 改为客户在系统中自己确认}
 US-1101-AC6:
   - {at: obj.apply.checklist_item/材料, p: 如 PS、CV、推荐信、成绩单、语言成绩、所选分支}
@@ -382,32 +385,36 @@ US-1101-AC7:
 US-1101-AC8:
   - {at: act.apply.replace_checklist_material, p: 这一项换成新的最终版本、确认失效，要重新确认}
   - {at: act.apply.replace_checklist_material, p: 其他项的确认保留}
+  - {at: act.apply.refresh_checklist_ps, p: 清空清单中 PS 项的确认日期}
+US-1101-AC9:
+  - {at: act.apply.record_checklist_confirmation, p: 点“客户确认了全部”一次记下所有待确认项}
+  - {at: act.apply.undo_checklist_confirmation, p: 记错时撤销，清空确认日期，留下撤销记录}
 US-1102-AC1:
   - {at: cap.apply.submission, p: 递交由顾问手动完成后在系统中记录}
 US-1102-AC2:
   - {at: cap.apply.submission, p: 尚未定义：一般网申由谁实际操作}
 US-1103-AC1:
-  - {at: obj.apply.application, p: "values: [准备中, 待递交, 已递交, 已放弃]"}
+  - {at: obj.apply.application, p: "values: [准备中, 已递交, 已放弃]"}
   - {at: act.apply.record_intention, p: 客户选择申请的项目建立申请，状态为准备中}
 US-1103-AC2:
-  - {at: obj.apply.application, p: "from: 准备中, to: 待递交, by: act.apply.record_checklist_confirmation, when: 材料清单.全部确认 = 是"}
+  - {at: fact.apply.ready_to_submit, p: 申请材料清单的每一项都已确认}
 US-1103-AC3:
   - {at: act.apply.record_submitted, p: 顾问在网申系统手动递交后在系统中确认记录}
-  - {at: obj.apply.application, p: "from: 待递交, to: 已递交"}
+  - {at: obj.apply.application, p: "from: 准备中, to: 已递交"}
 US-1103-AC4:
-  - {at: act.apply.replace_checklist_material, p: 待递交的申请退回准备中}
+  - {at: fact.apply.ready_to_submit, p: 使确认失效后自然变回准备中}
 US-1103-AC5:
   - {at: act.apply.abandon_application, p: 递交前任何时候都可以放弃}
-  - {at: act.apply.restore_application, p: 原有确认继续有效}
+  - {at: act.apply.restore_application, p: 原有进度和确认保留}
   - {at: act.apply.restore_application, p: 导致材料要改的按更换清单项材料处理}
 US-1103-AC6:
-  - {at: obj.apply.application, p: 已递交是终点，没有撤回或递交后放弃的转换}
+  - {at: obj.apply.application, p: 已递交在业务上没有撤回或递交后放弃，只有记错时的改正}
   - {at: "GLOSSARY:申请状态", p: 申请结果另行记录}
   - {at: rule.apply.no_abandon_after_submit, p: 业务上不存在递交后客户不再申请的情形}
 US-1104-AC1:
   - {at: "GLOSSARY:申请状态", p: 录取（含有条件录取）、被拒、等待结果}
 US-1104-AC2:
-  - {at: act.apply.record_result, p: 录入申请结果或申请进展}
+  - {at: act.apply.record_result, p: 记录申请结果或申请进展}
   - {at: "GLOSSARY:申请结果", p: 未录入时为等待结果}
 US-1104-AC3:
   - {at: obj.apply.application/申请进展, p: 候补、面试邀请等过程记录，不算申请结果}
@@ -531,7 +538,7 @@ BR-19:
   - {at: "GLOSSARY:已审核的 PS", p: 可供同一学生的其他项目参考}
 BR-20:
   - {at: act.apply.abandon_application, p: 递交前任何时候都可以放弃，不记原因}
-  - {at: obj.apply.application/放弃前状态, p: 恢复时回到这个状态}
+  - {at: act.apply.restore_application, p: 回到准备中，原有进度和确认保留}
 BR-21:
   - {at: act.apply.record_submitted, p: 之后不再提醒稿件和项目要求的变化，也不再修改该项目的稿件}
   - {at: act.apply.record_submitted, p: 语言成绩更新除外}
@@ -541,7 +548,7 @@ BR-22:
 BR-23:
   - {at: rule.apply.reassess_only, p: 只提醒顾问重新评估，不自动重写或执行}
 BR-24:
-  - {at: "GLOSSARY:递交确认", p: 按材料清单对拟递交项目}
+  - {at: "GLOSSARY:递交确认", p: 按申请材料清单对拟递交项目}
 BR-25:
   - {at: cap.apply.recommendation_letter, p: 三种状态分别记录}
 BR-26:
@@ -568,21 +575,21 @@ BR-33:
   - {at: act.apply.query_requirement, p: 含分支选项和各分支要求}
   - {at: "GLOSSARY:项目分支", p: 一个项目只能选一个分支}
   - {at: act.apply.draft_ps, p: 有分支的按所选分支定制}
-  - {at: "GLOSSARY:材料清单", p: 及所选分支}
+  - {at: "GLOSSARY:申请材料清单", p: 及所选分支}
   - {at: rule.apply.one_stream, p: 换分支按换项目处理}
 BR-34:
-  - {at: obj.apply.application, p: "values: [准备中, 待递交, 已递交, 已放弃]"}
-  - {at: obj.apply.application, p: "when: 材料清单.全部确认 = 是"}
-  - {at: obj.apply.application, p: "from: 待递交, to: 已递交"}
+  - {at: obj.apply.application, p: "values: [准备中, 已递交, 已放弃]"}
+  - {at: fact.apply.ready_to_submit, p: 申请材料清单的每一项都已确认}
+  - {at: obj.apply.application, p: "from: 准备中, to: 已递交"}
 BR-35:
-  - {at: act.apply.replace_checklist_material, p: 待递交的申请退回准备中}
+  - {at: fact.apply.ready_to_submit, p: 使确认失效后自然变回准备中}
   - {at: act.apply.replace_checklist_material, p: 这一项换成新的最终版本、确认失效，要重新确认}
 BR-36:
   - {at: rule.apply.student_edit_content_hint, p: 只有规则检查（如字数）不通过才拦住}
   - {at: rule.apply.student_edit_content_hint, p: 交顾问判断，不拦住}
 BR-37:
   - {at: "GLOSSARY:申请状态", p: 录取（含有条件录取）、被拒、等待结果}
-  - {at: act.apply.record_result, p: 录入申请结果或申请进展}
+  - {at: act.apply.record_result, p: 记录申请结果或申请进展}
   - {at: obj.apply.application/申请进展, p: 不算申请结果}
 BR-40:
   - {at: rule.apply.count_algorithm, p: 连续的非空白字符算一个词}

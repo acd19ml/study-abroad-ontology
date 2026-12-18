@@ -18,7 +18,7 @@ terms:
 - { id: term.apply.t14, name: 项目知识库（项目要求库）, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.program_requirement, aliases: [知识库, 项目要求] }
 - { id: term.apply.t15, name: 申请意向, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.program_recommendation/是否申请, aliases: [选择意向, 客户选择, 是否申请] }
 - { id: term.apply.t16, name: 递交确认, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: act.apply.record_checklist_confirmation }
-- { id: term.apply.t17, name: 材料清单, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.material_checklist }
+- { id: term.apply.t17, name: 申请材料清单, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.material_checklist }
 - { id: term.apply.t18, name: 申请状态, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.application }
 - { id: term.apply.t19, name: 持续咨询, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }
 - { id: term.apply.t20, name: 语言准备跟进, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.language_followup }

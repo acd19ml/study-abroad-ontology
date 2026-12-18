@@ -24,7 +24,7 @@ cases:
 - {id: C-010, target: rule.apply.one_stream, source: 用户确认 2026-12-14, given: {申请项目.分支选项: [数据科学, 商业分析], 申请.所选分支: 数据科学, 参数.所选分支数: 1}, expect: 不触发}
 - {id: C-011, target: rule.apply.one_stream, source: 用户确认 2026-12-14, given: {申请项目.分支选项: [数据科学, 商业分析], 申请.所选分支: 数据科学, 参数.所选分支数: 2}, expect: deny}
 - {id: C-012, target: rule.apply.checklist_before_submit, source: GS-015, given: {申请.状态: 准备中}, expect: deny}
-- {id: C-013, target: rule.apply.checklist_before_submit, source: GS-033, given: {申请.状态: 待递交}, expect: 不触发}
+- {id: C-013, target: rule.apply.checklist_before_submit, source: GS-033, given: {申请.待递交: 是}, expect: 不触发}
 - {id: C-014, target: rule.apply.no_abandon_after_submit, source: GS-032, given: {申请.状态: 已递交}, expect: deny}
 - {id: C-015, target: rule.apply.no_abandon_after_submit, source: GS-031, given: {申请.状态: 准备中}, expect: 不触发}
 - {id: C-016, target: rule.apply.no_other_students, source: GS-019, given: {参数.输入含其他学生的经历或成稿: 是}, expect: deny}
@@ -114,27 +114,27 @@ cases:
 - {id: C-054, target: fact.apply.requirement_in_conflict, source: GS-046, given: {项目要求.冲突记录: [{冲突记录.官网值: 500 words, 冲突记录.手动修正值: 3000 字符}]}, expect: 是}
 - {id: C-055, target: fact.apply.requirement_in_conflict, source: 用户确认 2026-12-14, given: {项目要求.冲突记录: []}, expect: 否}
 - {id: C-056, target: fact.apply.not_submitted, source: GS-006, given: {申请.状态: 准备中}, expect: 是}
-- {id: C-057, target: fact.apply.not_submitted, source: GS-043, given: {申请.状态: 待递交}, expect: 是}
+- {id: C-057, target: fact.apply.not_submitted, source: GS-043, given: {申请.状态: 准备中}, expect: 是}
 - {id: C-058, target: fact.apply.not_submitted, source: GS-006, given: {申请.状态: 已递交}, expect: 否}
 - {id: C-059, target: fact.apply.not_submitted, source: GS-047, given: {申请.状态: 已放弃}, expect: 否}
 - id: C-060
   target: fact.apply.checklist_all_confirmed
   source: 用户确认 2026-12-14
-  given: {材料清单.清单项: [{清单项.材料: PS, 清单项.确认日期: "2026-12-01"}, {清单项.材料: CV, 清单项.确认日期: "2026-12-02"}]}
+  given: {申请材料清单.清单项: [{清单项.材料: PS, 清单项.确认日期: "2026-12-01"}, {清单项.材料: CV, 清单项.确认日期: "2026-12-02"}]}
   expect: 是
 - id: C-061
   target: fact.apply.checklist_all_confirmed
   source: 用户确认 2026-12-14
-  given: {材料清单.清单项: [{清单项.材料: PS, 清单项.确认日期: "2026-12-01"}, {清单项.材料: CV, 清单项.确认日期: null}]}
+  given: {申请材料清单.清单项: [{清单项.材料: PS, 清单项.确认日期: "2026-12-01"}, {清单项.材料: CV, 清单项.确认日期: null}]}
   expect: 否
-- {id: C-062, target: fact.apply.checklist_all_confirmed, source: 用户确认 2026-12-14, given: {材料清单.清单项: []}, expect: 否}
+- {id: C-062, target: fact.apply.checklist_all_confirmed, source: 用户确认 2026-12-14, given: {申请材料清单.清单项: []}, expect: 否}
 - {id: C-063, target: fact.apply.is_current_version, source: GS-029, given: {PS 版本.版本号: 1, PS 稿件.PS 版本: [{PS 版本.版本号: 1}, {PS 版本.版本号: 2}]}, expect: 否}
 - {id: C-064, target: fact.apply.is_current_version, source: GS-027, given: {PS 版本.版本号: 2, PS 稿件.PS 版本: [{PS 版本.版本号: 1}, {PS 版本.版本号: 2}]}, expect: 是}
 - {id: C-065, target: fact.apply.reviewed_ps, source: GS-030, given: {PS 版本.状态: 学生已最终确认, PS 版本.语言: 英文}, expect: 是}
 - {id: C-066, target: fact.apply.reviewed_ps, source: GS-030, given: {PS 版本.状态: 学生已最终确认, PS 版本.语言: 中文}, expect: 否}
 - {id: C-067, target: fact.apply.reviewed_ps, source: GS-030, given: {PS 版本.状态: 检查合格, PS 版本.语言: 英文}, expect: 否}
 - {id: C-068, target: fact.apply.should_remind, source: GS-006, given: {申请.状态: 准备中, 变化.变化类型: 项目要求变化}, expect: 提醒}
-- {id: C-069, target: fact.apply.should_remind, source: GS-043, given: {申请.状态: 待递交, 变化.变化类型: 背景补充或更正}, expect: 提醒}
+- {id: C-069, target: fact.apply.should_remind, source: GS-043, given: {申请.状态: 准备中, 变化.变化类型: 背景补充或更正}, expect: 提醒}
 - {id: C-070, target: fact.apply.should_remind, source: GS-006, given: {申请.状态: 已递交, 变化.变化类型: 项目要求变化}, expect: 不提醒}
 - {id: C-071, target: fact.apply.should_remind, source: GS-043, given: {申请.状态: 已放弃, 变化.变化类型: 背景补充或更正}, expect: 恢复时补提醒}
 - {id: C-072, target: fact.apply.should_remind, source: GS-050, given: {申请.状态: 已递交, 变化.变化类型: 语言成绩更新, 申请.申请结果: null}, expect: 提醒}
@@ -149,21 +149,21 @@ cases:
 - {id: C-084, target: act.apply.record_continue_decision, source: 用户确认 2026-12-14, given: {申请.达标判断: 已达标}, expect: 不满足}
 - {id: C-085, target: act.apply.send_checklist, source: 用户确认 2026-12-14, given: {申请.材料已全部定稿: 是, 申请.状态: 准备中}, expect: 满足}
 - {id: C-086, target: act.apply.send_checklist, source: 用户确认 2026-12-14, given: {申请.材料已全部定稿: 否, 申请.状态: 准备中}, expect: 不满足}
-- {id: C-087, target: act.apply.replace_checklist_material, source: GS-043, given: {申请.材料清单: [{}], 申请.状态: 待递交}, expect: 满足}
-- {id: C-088, target: act.apply.replace_checklist_material, source: 用户确认 2026-12-14, given: {申请.材料清单: [{}], 申请.状态: 已递交}, expect: 不满足}
-- {id: C-089, target: act.apply.record_submitted, source: GS-033, given: {申请.状态: 待递交}, expect: 满足}
+- {id: C-087, target: act.apply.replace_checklist_material, source: GS-043, given: {申请.申请材料清单: [{}], 申请.状态: 准备中}, expect: 满足}
+- {id: C-088, target: act.apply.replace_checklist_material, source: 用户确认 2026-12-14, given: {申请.申请材料清单: [{}], 申请.状态: 已递交}, expect: 不满足}
+- {id: C-089, target: act.apply.record_submitted, source: GS-033, given: {申请.待递交: 是}, expect: 满足}
 - {id: C-090, target: act.apply.record_submitted, source: GS-015, given: {申请.状态: 准备中}, expect: 不满足}
 - {id: C-091, target: act.apply.abandon_application, source: GS-031, given: {申请.状态: 准备中}, expect: 满足}
 - {id: C-092, target: act.apply.abandon_application, source: GS-032, given: {申请.状态: 已递交}, expect: 不满足}
 - {id: C-093, target: act.apply.restore_application, source: GS-031, given: {申请.状态: 已放弃}, expect: 满足}
 - {id: C-094, target: act.apply.restore_application, source: 用户确认 2026-12-14, given: {申请.状态: 准备中}, expect: 不满足}
 - {id: C-095, target: act.apply.record_result, source: 用户确认 2026-12-14, given: {申请.状态: 已递交}, expect: 满足}
-- {id: C-096, target: act.apply.record_result, source: 用户确认 2026-12-14, given: {申请.状态: 待递交}, expect: 不满足}
+- {id: C-096, target: act.apply.record_result, source: 用户确认 2026-12-14, given: {申请.状态: 准备中}, expect: 不满足}
 - {id: C-097, target: act.apply.draft_ps, source: GS-022, given: {申请.状态: 准备中}, expect: 满足}
 - {id: C-098, target: act.apply.draft_ps, source: GS-033, given: {申请.状态: 已递交}, expect: 不满足}
 - {id: C-099, target: act.apply.revise_ps, source: GS-025, given: {申请.状态: 准备中}, expect: 满足}
 - {id: C-100, target: act.apply.revise_ps, source: GS-033, given: {申请.状态: 已递交}, expect: 不满足}
-- {id: C-101, target: act.apply.upload_student_edit, source: 用户确认 2026-12-14, given: {申请.状态: 待递交}, expect: 满足}
+- {id: C-101, target: act.apply.upload_student_edit, source: 用户确认 2026-12-14, given: {申请.状态: 准备中}, expect: 满足}
 - {id: C-102, target: act.apply.upload_student_edit, source: GS-033, given: {申请.状态: 已递交}, expect: 不满足}
 - {id: C-103, target: act.apply.check_ps, source: GS-025, given: {PS 版本.状态: 待检查}, expect: 满足}
 - {id: C-104, target: act.apply.check_ps, source: GS-029, given: {PS 版本.状态: 检查合格}, expect: 不满足}
@@ -288,7 +288,7 @@ cases:
 - id: C-150
   target: fact.apply.materials_finalized
   source: Q-107
-  given: {申请.其他材料已定稿: 是, 申请.PS 稿件: [{PS 稿件.PS 版本: [{PS 版本.状态: 学生已最终确认, PS 版本.语言: 英文}]}]}
+  given: {申请.其他材料已定稿: 是, 申请.PS 稿件: [{PS 稿件.PS 版本: [{PS 版本.版本号: 1, PS 版本.状态: 学生已最终确认, PS 版本.语言: 英文}]}]}
   expect: 是
 - id: C-151
   target: fact.apply.materials_finalized
@@ -298,9 +298,17 @@ cases:
 - id: C-152
   target: fact.apply.materials_finalized
   source: Q-107
-  given: {申请.其他材料已定稿: 否, 申请.PS 稿件: [{PS 稿件.PS 版本: [{PS 版本.状态: 学生已最终确认, PS 版本.语言: 英文}]}]}
+  given: {申请.其他材料已定稿: 否, 申请.PS 稿件: [{PS 稿件.PS 版本: [{PS 版本.版本号: 1, PS 版本.状态: 学生已最终确认, PS 版本.语言: 英文}]}]}
   expect: 否
 - {id: C-160a, target: fact.apply.comments_handling, source: Q-160, given: {PS 版本.交顾问确认时间: null, PS 版本.检查意见: [{检查意见.处理结果: null}]}, expect: 未交顾问}
 - {id: C-160b, target: fact.apply.comments_handling, source: Q-160, given: {PS 版本.交顾问确认时间: "2026-12-15T23:40:00Z", PS 版本.检查意见: [{检查意见.处理结果: 认同}, {检查意见.处理结果: null}]}, expect: 待处理}
 - {id: C-160c, target: fact.apply.comments_handling, source: Q-160, given: {PS 版本.交顾问确认时间: "2026-12-15T23:40:00Z", PS 版本.检查意见: [{检查意见.处理结果: 认同}, {检查意见.处理结果: 驳回}]}, expect: 已处理完}
 - {id: C-160d, target: fact.apply.comments_handling, source: Q-160, given: {PS 版本.交顾问确认时间: "2026-12-15T23:40:00Z", PS 版本.检查意见: []}, expect: 已处理完}
+- {id: C-180a, target: fact.apply.materials_finalized, source: Q-180, given: {申请.其他材料已定稿: 是, 申请.PS 稿件: [{PS 稿件.PS 版本: [{PS 版本.版本号: 2, PS 版本.状态: 学生已最终确认}, {PS 版本.版本号: 3, PS 版本.状态: 待检查}]}]}, expect: 否}
+- {id: C-180b, target: fact.apply.ready_to_submit, source: Q-180, given: {申请.状态: 准备中, 申请.其他材料已定稿: 是, 申请.PS 稿件: [{PS 稿件.PS 版本: [{PS 版本.版本号: 1, PS 版本.状态: 学生已最终确认}]}], 申请.申请材料清单: [{申请材料清单.清单项: [{清单项.材料: PS, 清单项.确认日期: "2026-12-01"}, {清单项.材料: CV, 清单项.确认日期: "2026-12-02"}]}]}, expect: 是}
+- {id: C-180c, target: fact.apply.ready_to_submit, source: Q-180, given: {申请.状态: 准备中, 申请.其他材料已定稿: 是, 申请.PS 稿件: [{PS 稿件.PS 版本: [{PS 版本.版本号: 1, PS 版本.状态: 学生已最终确认}]}], 申请.申请材料清单: [{申请材料清单.清单项: [{清单项.材料: PS, 清单项.确认日期: null}, {清单项.材料: CV, 清单项.确认日期: "2026-12-02"}]}]}, expect: 否}
+- {id: C-180d, target: fact.apply.ready_to_submit, source: Q-180, given: {申请.状态: 已放弃, 申请.其他材料已定稿: 是, 申请.PS 稿件: [{PS 稿件.PS 版本: [{PS 版本.版本号: 1, PS 版本.状态: 学生已最终确认}]}], 申请.申请材料清单: [{申请材料清单.清单项: [{清单项.材料: PS, 清单项.确认日期: "2026-12-01"}]}]}, expect: 否}
+- {id: C-180e, target: fact.apply.ps_limit_usable, source: Q-180, given: {项目要求.取得方式: AI 抽取待核对, 项目要求.PS 长度要求确定程度: 已查明}, expect: 不可用}
+- {id: C-180f, target: fact.apply.ps_limit_usable, source: Q-180, given: {项目要求.取得方式: AI 抽取已核对, 项目要求.PS 长度要求确定程度: 已查明}, expect: 可用}
+- {id: C-180g, target: act.apply.record_checklist_confirmation, source: Q-180, given: {申请.申请材料清单: [{}], 申请.状态: 已放弃}, expect: 不满足}
+- {id: C-180h, target: act.apply.correct_submitted, source: Q-180, given: {申请.状态: 已递交}, expect: 满足}

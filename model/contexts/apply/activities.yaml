@@ -10,31 +10,30 @@ activities:
   name: 查询项目要求
   status: active
   capability: cap.apply.program_knowledge
-  inputs: [项目（顾问新建项目时给出学校和项目名称，或官网链接）, 申请季]
+  inputs: [项目（后台维护的官网页面集合）, 申请季]
   outputs: [obj.apply.program_requirement]
   pre: —
   post:
-    effect: 顾问新建项目时，或库中缺少某项要求时执行，不由顾问手动录入（Q-178）。只查顾问定义的链接（项目页链接和学校公共页面），按该校的解析规则确定性取得，不用大模型；规则对不上页面的项列为待核对并提醒顾问；该校还没有解析规则的，转“AI 抽取项目要求”（Q-179）。先查知识库；缺少才去这些官网页面查找（说法不一时按学校来源策略取值），把查到的要求（含分支选项和各分支要求）记入知识库，下次先查知识库。各分支的要求按官网如实记录，不预先判断分支之间是否有差别。官网也找不到的记为“没找到限制”
+    effect: 同步发现新项目时，或库中缺少某项要求时执行，不由顾问手动录入（Q-178）。只查后台定义的页面（项目的官网页面集合和学校公共页面，OQ-32），按该校的解析规则确定性取得，不用大模型；规则对不上页面的项列为待核对并提醒顾问；该校还没有解析规则的，转“AI 抽取项目要求”（Q-179）。先查知识库；缺少才去这些官网页面查找（说法不一时按学校来源策略取值），把查到的要求（含分支选项和各分支要求）记入知识库，下次先查知识库。各分支的要求按官网如实记录，不预先判断分支之间是否有差别。官网也找不到的记为“没找到限制”
     attributes: [项目要求.申请截止日期, 项目要求.最低申请条件, 最低申请条件项.成绩项, 最低申请条件项.最低值, 项目要求.语言要求, 项目要求.课程, 项目要求.PS 写作要点, 项目要求.PS 作答方式, 项目要求.每个回答的词数上限, 项目要求.PS 提交方式, 项目要求.PS 附带要求, 项目要求.核实日期, 项目要求.材料要求, 项目要求.PS 长度要求确定程度, 项目要求.PS 词数上限, 项目要求.PS 字符数上限, 项目要求.来源, 项目要求.取得方式, 项目要求.申请季, 项目要求.分支, 学校.学校名称, 学校.学校英文名称, 学校.国家或地区, 申请项目.项目名称, 申请项目.项目英文名称, 申请项目.分支选项]
   role: role.apply.system
-  # 确定性解析，直接记入知识库，与月度同步一致（BR-05；Q-142，Q-178、Q-179）；由策略“新建项目即查官网”触发
+  # 确定性解析，直接记入知识库，与月度同步一致（BR-05；Q-142，Q-178、Q-179）；由策略“发现新项目即查官网”触发
   refs: [BR-01, BR-02, BR-04, US-0401, US-0401-AC2, US-0402, B6, Q-050, Q-054, Q-178, Q-179]
 
-- id: act.apply.add_program
-  name: 新建项目
+- id: act.apply.request_resync
+  name: 重新同步官网
   status: active
   untested: 开发集没有题目检验
   capability: cap.apply.program_knowledge
-  inputs: [学校, 项目名称, 项目页链接, 申请季]
-  outputs: [obj.apply.program]
+  inputs: [库中全部项目要求]
+  outputs: [obj.apply.requirement_change]
   pre: —
   post:
-    effect: 顾问给出学校、项目名称和项目页链接，建立项目；新学校同时建立学校，学校公共页面在该校的来源策略中定义。之后由系统查官网入库，不由顾问录入要求
-    attributes: [申请项目.项目名称, 申请项目.项目页链接]
-    emits: [evt.apply.program_added]
+    effect: 顾问发现官网出了新项目或要求有变时，手动发起一次同步，不等每月定时；项目不由顾问在前端新建（Q-180）。同步的范围和逻辑待详设（OQ-32）
+    emits: [evt.apply.resync_requested]
   role: role.apply.consultant
   execution_level: 仅人工
-  refs: [US-0401-AC2, Q-178, Q-179]
+  refs: [US-0401-AC2, US-0403, Q-180]
 
 - id: act.apply.ai_extract_requirement
   name: AI 抽取项目要求
@@ -65,6 +64,7 @@ activities:
     effect: 顾问对照官网页面核对 AI 抽取的要求项，确认或改正后标为已核对
     attributes: [项目要求.取得方式, 项目要求.核实日期]
     fixed: {项目要求.取得方式: AI 抽取已核对}
+    emits: [evt.apply.requirement_verified]
   role: role.apply.consultant
   execution_level: 仅人工
   refs: [US-0401-AC2, Q-179]
@@ -79,10 +79,10 @@ activities:
   post:
     effect: 覆盖库中全部项目、按申请季区分；抓取顾问定义的链接，按该校的解析规则确定性取得，与库中比较，不用大模型；规则对不上页面的项列为待核对（Q-179）；差异直接生效，不需要先审核，并写差异记录；同一项要求的官网值与手动修正值不同时写冲突记录并提醒顾问人工确认，不静默处理；手动补充的要求项保留，不提醒
     attributes: [项目要求.申请截止日期, 项目要求.最低申请条件, 最低申请条件项.成绩项, 最低申请条件项.最低值, 项目要求.语言要求, 项目要求.课程, 项目要求.PS 写作要点, 项目要求.PS 作答方式, 项目要求.每个回答的词数上限, 项目要求.PS 提交方式, 项目要求.PS 附带要求, 项目要求.核实日期, 项目要求.材料要求, 项目要求.PS 长度要求确定程度, 项目要求.PS 词数上限, 项目要求.PS 字符数上限, 差异记录.要求项, 差异记录.旧值, 差异记录.新值, 差异记录.同步时间, 冲突记录.要求项, 冲突记录.发现时间, 冲突记录.官网值, 冲突记录.手动修正值, 冲突记录.来源与时间]
-    emits: [evt.apply.requirement_changed, evt.apply.conflict_found]
+    emits: [evt.apply.requirement_changed, evt.apply.conflict_found, evt.apply.program_found]
   role: role.apply.system
-  # 差异直接生效，冲突交顾问确认（BR-05、BR-31）；由策略“每月同步官网”触发
-  refs: [BR-05, BR-31, US-0403, B8, Q-076, B11, Q-092, Q-179]
+  # 差异直接生效，冲突交顾问确认（BR-05、BR-31）；由策略“每月同步官网”“按顾问要求同步”触发；发现新项目的逻辑待详设（OQ-32）
+  refs: [BR-05, BR-31, US-0403, B8, Q-076, B11, Q-092, Q-179, Q-180]
 
 - id: act.apply.record_manual_correction
   name: 录入手动修正
@@ -179,7 +179,7 @@ activities:
   refs: [BR-07, US-0506, B6, Q-061, Q-062, Q-116]
 
 - id: act.apply.send_checklist
-  name: 发出材料清单
+  name: 发出申请材料清单
   status: active
   capability: cap.apply.submission
   inputs: [obj.apply.application]
@@ -187,26 +187,43 @@ activities:
   pre: 申请.材料已全部定稿 = 是；申请.状态 = 准备中
   pre_check: {"all": [["申请.材料已全部定稿", "=", "是"], ["申请.状态", "=", "准备中"]]}
   post:
-    effect: 按项目要求列出材料清单，顾问在微信中发给客户；客户逐项确认清单，不需要查看顾问的内部台账
+    effect: 按项目要求列出申请材料清单，顾问在微信中发给客户；客户逐项确认清单，不需要查看顾问的内部台账
     attributes: [清单项.材料, 清单项.最终版本]
   role: role.apply.consultant
   execution_level: 执行前确认  # 同上（Q-142）
   refs: [BR-24, US-1101-AC1, US-1101-AC5, US-1101-AC6, US-1101-AC7, B13, Q-095]
 
 - id: act.apply.record_checklist_confirmation
-  name: 录入清单项确认
+  name: 记录清单项确认
   status: active
   capability: cap.apply.submission
-  inputs: [obj.apply.checklist_item]
+  inputs: [清单项（一项，或全部待确认项）]
   outputs: [obj.apply.checklist_item]
-  pre: —
+  pre: 已发出申请材料清单，申请.状态 = 准备中
+  pre_check: {"all": [{"exists": "申请.申请材料清单"}, ["申请.状态", "=", "准备中"]]}
   post:
-    effect: 客户在微信中逐项回复确认，顾问逐项录入；全部确认后申请记为待递交。客户能使用系统后，改为客户在系统中自己确认（长期方向）
+    effect: 客户在微信中确认后，顾问点“客户已确认”逐项记下，或点“客户确认了全部”一次记下所有待确认项，记下发生日期（默认当天）；全部确认且材料已全部定稿时，申请显示为待递交（由系统算出，Q-180）。客户能使用系统后，改为客户在系统中自己确认（长期方向）
     attributes: [清单项.确认日期]
   role: role.apply.consultant
   confirmed_by: role.apply.client
   execution_level: 仅人工  # 同上（Q-142）
-  refs: [BR-24, US-1101-AC5, US-1103-AC2, Q-095]
+  refs: [BR-24, US-1101-AC5, US-1103-AC2, Q-095, Q-180]
+
+- id: act.apply.undo_checklist_confirmation
+  name: 撤销清单项确认
+  status: active
+  untested: 开发集没有题目检验
+  capability: cap.apply.submission
+  inputs: [obj.apply.checklist_item]
+  outputs: [obj.apply.checklist_item]
+  pre: 申请.状态 = 准备中
+  pre_check: ["申请.状态", "=", "准备中"]
+  post:
+    effect: 记错时撤销，清空确认日期，留下撤销记录
+    attributes: [清单项.确认日期]
+  role: role.apply.consultant
+  execution_level: 仅人工
+  refs: [US-1101-AC5, Q-180]
 
 - id: act.apply.replace_checklist_material
   name: 更换清单项材料
@@ -214,14 +231,30 @@ activities:
   capability: cap.apply.submission
   inputs: [obj.apply.checklist_item, 新的最终版本]
   outputs: [obj.apply.checklist_item]
-  pre: 已发出材料清单，申请.还没递交 = 是
-  pre_check: {"all": [{"exists": "申请.材料清单"}, ["申请.还没递交", "=", "是"]]}
+  pre: 已发出申请材料清单，申请.还没递交 = 是
+  pre_check: {"all": [{"exists": "申请.申请材料清单"}, ["申请.还没递交", "=", "是"]]}
   post:
-    effect: 清单确认后、递交前某项材料又改了，这一项换成新的最终版本、确认失效，要重新确认；其他项的确认保留。待递交的申请退回准备中
+    effect: 清单发出后、递交前 PS 以外的某项材料又改了，顾问把这一项换成新的最终版本、确认失效，要重新确认；其他项的确认保留。PS 项由系统处理（见“更新清单中的 PS 项”，Q-180）
     attributes: [清单项.最终版本, 清单项.确认日期]
   role: role.apply.consultant
   execution_level: 执行前确认  # 同上（Q-142）
-  refs: [BR-35, US-1101-AC8, US-1103-AC4, Q-095]
+  refs: [BR-35, US-1101-AC8, US-1103-AC4, Q-095, Q-180]
+
+- id: act.apply.refresh_checklist_ps
+  name: 更新清单中的 PS 项
+  status: active
+  untested: 开发集没有题目检验
+  capability: cap.apply.submission
+  inputs: [obj.apply.checklist_item]
+  outputs: [obj.apply.checklist_item]
+  pre: 已发出申请材料清单，申请.还没递交 = 是
+  pre_check: {"all": [{"exists": "申请.申请材料清单"}, ["申请.还没递交", "=", "是"]]}
+  post:
+    effect: 一切以 PS 当前版本为准：PS 出现新版本、最终确认被撤销或因重新检查作废时，清空清单中 PS 项的确认日期；新版本学生最终确认后，PS 项换成这一版本，等客户再确认。其他项的确认保留
+    attributes: [清单项.最终版本, 清单项.确认日期]
+  role: role.apply.system
+  # 由策略“PS 版本变化即更新清单”触发（Q-180）
+  refs: [BR-35, US-1101-AC8, US-1103-AC4, Q-180]
 
 - id: act.apply.record_submitted
   name: 记录已递交
@@ -229,14 +262,30 @@ activities:
   capability: cap.apply.submission
   inputs: [obj.apply.application]
   outputs: [obj.apply.application]
-  pre: 申请.状态 = 待递交
-  pre_check: ["申请.状态", "=", "待递交"]
+  pre: 申请.待递交 = 是
+  pre_check: ["申请.待递交", "=", "是"]
   post:
     effect: 顾问在网申系统手动递交后在系统中确认记录。之后不再提醒稿件和项目要求的变化，也不再修改该项目的稿件；语言成绩更新除外
     emits: [evt.apply.application_submitted]
   role: role.apply.consultant
   execution_level: 执行前确认  # 同上（Q-142）
-  refs: [BR-21, BR-34, US-0710, US-1102, US-1103-AC3, B8, Q-078, Q-095]
+  refs: [BR-21, BR-34, US-0710, US-1102, US-1103-AC3, B8, Q-078, Q-095, Q-180]
+
+- id: act.apply.correct_submitted
+  name: 改正递交记录
+  status: active
+  untested: 开发集没有题目检验
+  capability: cap.apply.submission
+  inputs: [obj.apply.application, 原因]
+  outputs: [obj.apply.application]
+  pre: 申请.状态 = 已递交
+  pre_check: ["申请.状态", "=", "已递交"]
+  post:
+    effect: 只用于记错“已递交”（手误），申请回到准备中；必须写原因，留下改正记录。真正递交后要改材料的，由顾问给学校发邮件，不在系统中改正递交记录（Q-180）
+    attributes: [申请.递交记录改正]
+  role: role.apply.consultant
+  execution_level: 仅人工
+  refs: [US-1103-AC6, Q-180]
 
 - id: act.apply.abandon_application
   name: 记录放弃
@@ -247,9 +296,7 @@ activities:
   pre: 申请.还没递交 = 是
   pre_check: ["申请.还没递交", "=", "是"]
   post:
-    effect: 递交前任何时候都可以放弃，不记原因；记下放弃前状态。未达标后客户决定不申请的，同样记为放弃
-    attributes: [申请.放弃前状态]
-    fixed: {申请.放弃前状态: {ref: 申请.状态}}  # 活动固定写入，不由执行者填写（Q-146）
+    effect: 递交前任何时候都可以放弃，不记原因。未达标后客户决定不申请的，同样记为放弃。放弃期间不能上传稿件、不能记录清单确认，要先恢复（Q-180）
   role: role.apply.consultant
   confirmed_by: role.apply.client
   execution_level: 仅人工  # 同上（Q-142）
@@ -264,15 +311,15 @@ activities:
   pre: 申请.状态 = 已放弃
   pre_check: ["申请.状态", "=", "已放弃"]
   post:
-    effect: 回到放弃前的状态和进度，不重新开始，原有确认继续有效；补提醒放弃期间的变化，导致材料要改的按更换清单项材料处理
+    effect: 回到准备中，原有进度和确认保留，不重新开始；系统按当前要求重新检查 PS 当前版本（Q-180）；补提醒放弃期间的变化，导致材料要改的按更换清单项材料处理
     emits: [evt.apply.application_restored]
   role: role.apply.consultant
   confirmed_by: role.apply.client
   execution_level: 仅人工  # 同上（Q-142）
-  refs: [BR-20, BR-22, US-0709, US-1103-AC5, B12, Q-094]
+  refs: [BR-20, BR-22, US-0709, US-1103-AC5, B12, Q-094, Q-180]
 
 - id: act.apply.record_result
-  name: 录入申请结果
+  name: 记录申请结果
   status: active
   untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   capability: cap.apply.submission
@@ -281,7 +328,7 @@ activities:
   pre: 申请.状态 = 已递交
   pre_check: ["申请.状态", "=", "已递交"]
   post:
-    effect: 录入申请结果或申请进展
+    effect: 记录申请结果或申请进展
     attributes: [申请.申请结果, 申请.申请进展]
   role: role.apply.consultant
   execution_level: 执行前确认  # 同上（Q-142）
@@ -502,23 +549,39 @@ activities:
   refs: [US-0707-AC2, US-0707-AC4, BR-28, Q-126, Q-143]
 
 - id: act.apply.record_student_review
-  name: 录入学生核对确认
+  name: 记录学生核对确认
   status: active
   capability: cap.apply.writing
   inputs: [obj.apply.ps_version]
   outputs: [obj.apply.ps_version]
-  pre: 申请.还没递交 = 是（只记下学生说这一版内容属实，不要求检查合格或已交顾问确认；定稿由录入学生最终确认拦截）
+  pre: 申请.还没递交 = 是（只记下学生说这一版内容属实，不要求检查合格或已交顾问确认；定稿由记录学生最终确认拦截）
   pre_check: ["申请.还没递交", "=", "是"]
   post:
-    effect: 学生在微信中核对，顾问录入
+    effect: 学生在微信中核对，顾问点“学生已核对”记下
     attributes: [PS 版本.学生核对确认]
   role: role.apply.consultant
   confirmed_by: role.apply.student
   execution_level: 仅人工  # 记录学生在系统外的确认（Q-142）
-  refs: [BR-14, US-0703, B4, B8, Q-074, Q-092, Q-138]
+  refs: [BR-14, US-0703, B4, B8, Q-074, Q-092, Q-138, Q-180]
+
+- id: act.apply.undo_student_review
+  name: 撤销学生核对确认
+  status: active
+  untested: 开发集没有题目检验
+  capability: cap.apply.writing
+  inputs: [obj.apply.ps_version]
+  outputs: [obj.apply.ps_version]
+  pre: 申请.还没递交 = 是
+  pre_check: ["申请.还没递交", "=", "是"]
+  post:
+    effect: 记错时撤销，留下撤销记录
+    attributes: [PS 版本.学生核对确认]
+  role: role.apply.consultant
+  execution_level: 仅人工
+  refs: [US-0703, Q-180]
 
 - id: act.apply.record_final_confirmation
-  name: 录入学生最终确认
+  name: 记录学生最终确认
   status: active
   capability: cap.apply.writing
   inputs: [obj.apply.ps_version]
@@ -526,11 +589,44 @@ activities:
   pre: PS 版本.状态 = 检查合格；PS 版本.是当前版本 = 是
   pre_check: {"all": [["PS 版本.状态", "=", "检查合格"], ["PS 版本.是当前版本", "=", "是"]]}
   post:
-    effect: 学生在微信中最终确认，顾问录入，不需要附依据
+    effect: 学生在微信中最终确认，顾问点“学生已定稿”记下，不需要附依据
+    emits: [evt.apply.ps_final_confirmed]
   role: role.apply.consultant
   confirmed_by: role.apply.student
   execution_level: 仅人工  # 同上（Q-142）
-  refs: [BR-15, BR-18, BR-19, US-0708, B8, Q-077, Q-092]
+  refs: [BR-15, BR-18, BR-19, US-0708, B8, Q-077, Q-092, Q-180]
+
+- id: act.apply.undo_final_confirmation
+  name: 撤销学生最终确认
+  status: active
+  untested: 开发集没有题目检验
+  capability: cap.apply.writing
+  inputs: [obj.apply.ps_version]
+  outputs: [obj.apply.ps_version]
+  pre: PS 版本.状态 = 学生已最终确认；申请.还没递交 = 是
+  pre_check: ["PS 版本.状态", "=", "学生已最终确认"]
+  post:
+    effect: 记错时撤销，版本回到检查合格，留下撤销记录；清单中的 PS 项由系统清空确认
+    emits: [evt.apply.ps_final_confirmation_voided]
+  role: role.apply.consultant
+  execution_level: 仅人工
+  refs: [US-0708, Q-180]
+
+- id: act.apply.recheck_ps
+  name: 重新检查 PS
+  status: active
+  untested: 开发集没有题目检验
+  capability: cap.apply.writing
+  inputs: [obj.apply.ps_version, obj.apply.program_requirement]
+  outputs: [obj.apply.ps_version]
+  pre: PS 版本.是当前版本 = 是；申请.还没递交 = 是（已递交的不重查）
+  pre_check: ["PS 版本.是当前版本", "=", "是"]
+  post:
+    effect: 长度上限变化（每月同步或手动同步）、待核对的上限经顾问核对、申请恢复时，按当前要求重新检查 PS 当前版本：超长的改为检查不合格，原已最终确认的最终确认作废、工作台列出；待检查的按检查 PS 的规则判定；没超长的保持不变；长度要求不可用时保持不变（Q-180）
+    emits: [evt.apply.ps_checked, evt.apply.ps_final_confirmation_voided]
+  role: role.apply.system
+  # 由策略“长度要求变化即重新检查”触发（Q-180）
+  refs: [BR-17, US-0706, Q-180]
 
 # ---------- 变化与提醒 ----------
 
@@ -570,7 +666,11 @@ activities:
 
 events:
 
-- { id: evt.apply.program_added, status: active, name: 项目已新建, payload: [项目, 项目页链接, 申请季], refs: [US-0401-AC2, Q-179] }
+- { id: evt.apply.resync_requested, status: active, name: 顾问要求同步官网, payload: [时间], refs: [US-0401-AC2, Q-180] }
+- { id: evt.apply.program_found, status: active, name: 发现新项目, payload: [项目, 申请季], refs: [US-0401-AC2, Q-180] }
+- { id: evt.apply.requirement_verified, status: active, name: AI 抽取的要求已核对, payload: [项目要求], refs: [US-0401-AC2, Q-180] }
+- { id: evt.apply.ps_final_confirmed, status: active, name: PS 已学生最终确认, payload: [PS 版本], refs: [US-0708, Q-180] }
+- { id: evt.apply.ps_final_confirmation_voided, status: active, name: PS 最终确认已作废, payload: [PS 版本, 原因], refs: [US-0708, Q-180] }
 - { id: evt.apply.requirement_changed, status: active, name: 项目要求已变化, payload: [项目, 申请季, 要求项, 旧值, 新值, 时间], refs: [BR-05, US-0403-AC3] }
 - { id: evt.apply.conflict_found, status: active, name: 发现要求冲突, payload: [项目要求, 官网值, 手动修正值], refs: [BR-31] }
 - { id: evt.apply.background_fact_changed, status: active, name: 背景事实已补充或更正, payload: [学生, 背景事实编号, 类别, 成绩类型, 旧内容, 新内容], description: 成绩类型为语言成绩时即语言成绩更新, refs: [US-0606] }

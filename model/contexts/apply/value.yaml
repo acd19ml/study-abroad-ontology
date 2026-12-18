@@ -34,7 +34,7 @@ flows:
   status: active
   value_stream: vs.apply.full_service
   main_object: obj.apply.program
-  activities: [act.apply.add_program, act.apply.query_requirement, act.apply.ai_extract_requirement, act.apply.verify_ai_requirement, act.apply.sync_official_site, act.apply.record_manual_correction, act.apply.confirm_conflict]
+  activities: [act.apply.request_resync, act.apply.query_requirement, act.apply.ai_extract_requirement, act.apply.verify_ai_requirement, act.apply.sync_official_site, act.apply.record_manual_correction, act.apply.confirm_conflict]
   start: null
   end: null
   refs: [US-0401, US-0403, US-0404]
@@ -54,7 +54,7 @@ flows:
   status: active
   value_stream: vs.apply.full_service
   main_object: obj.apply.ps_document
-  activities: [act.apply.draft_ps, act.apply.check_ps, act.apply.check_ps_content, act.apply.submit_for_review, act.apply.handle_check_comments, act.apply.record_student_review, act.apply.revise_ps, act.apply.upload_student_edit, act.apply.upload_manual_draft, act.apply.record_final_confirmation]
+  activities: [act.apply.draft_ps, act.apply.check_ps, act.apply.check_ps_content, act.apply.submit_for_review, act.apply.handle_check_comments, act.apply.record_student_review, act.apply.revise_ps, act.apply.upload_student_edit, act.apply.upload_manual_draft, act.apply.record_final_confirmation, act.apply.undo_student_review, act.apply.undo_final_confirmation, act.apply.recheck_ps]
   start: obj.apply.ps_version/待检查
   end: obj.apply.ps_version/学生已最终确认
   description: 每个已选项目都要准备 PS，这是本服务的必须项
@@ -65,7 +65,7 @@ flows:
   status: active
   value_stream: vs.apply.full_service
   main_object: obj.apply.application
-  activities: [act.apply.record_intention, act.apply.judge_eligibility, act.apply.record_continue_decision, act.apply.send_checklist, act.apply.record_checklist_confirmation, act.apply.replace_checklist_material, act.apply.record_submitted, act.apply.record_result, act.apply.abandon_application, act.apply.restore_application]
+  activities: [act.apply.record_intention, act.apply.judge_eligibility, act.apply.record_continue_decision, act.apply.send_checklist, act.apply.record_checklist_confirmation, act.apply.undo_checklist_confirmation, act.apply.replace_checklist_material, act.apply.refresh_checklist_ps, act.apply.record_submitted, act.apply.correct_submitted, act.apply.record_result, act.apply.abandon_application, act.apply.restore_application]
   start: obj.apply.application/准备中
   end: obj.apply.application/已递交
   refs: [US-1103, US-1101, US-1104]
@@ -115,7 +115,7 @@ capabilities:
 - id: cap.apply.submission
   name: 递交管理
   status: active
-  description: 材料清单确认、申请状态、记录已递交、申请结果（E11）
+  description: 申请材料清单确认、申请状态、记录已递交、申请结果（E11）
   boundary: 系统不操作学校网申系统、不代为递交，递交由顾问手动完成后在系统中记录；系统不自动更新申请结果。尚未定义：一般网申由谁实际操作（US-1102-AC2）
   refs: [US-1101, US-1103, US-1104, US-1102-AC2, BR-28, B6, Q-078]
 
