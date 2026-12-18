@@ -76,11 +76,6 @@ objects:
       meaning: 项目有分支的，各分支的要求分别记录
       when_empty: 项目没有分支
       refs: [BR-33, Q-094]
-    - key: deadline
-      name: 申请截止日期
-      type: 日期
-      when_empty: 暂无记录
-      refs: [US-0501-AC1, US-0503]
     - key: min_requirements
       name: 最低申请条件
       type: 文本
@@ -167,7 +162,7 @@ objects:
       values: [{key: rule_parsed, name: 规则解析}, {key: ai_unverified, name: AI 抽取待核对}, {key: ai_verified, name: AI 抽取已核对}]
       meaning: 规则解析是按该校的解析规则从页面确定性取得；该校还没有解析规则时由 AI 抽取，标待核对，顾问核对后为已核对；规则对不上页面时不用 AI 猜，这一项列为待核对（Q-179）
       refs: [US-0401-AC2, Q-179]
-  retired_keys: [ps_prompt]  # 文书要求：改为 PS 写作要点等（Q-153）
+  retired_keys: [ps_prompt, deadline]  # 文书要求：改为 PS 写作要点等（Q-153）；申请截止日期：改为按申请批次记录（Q-181）
   refs: [US-0401, US-0402, US-0403, GLOSSARY]
 
 - id: obj.apply.school_source_policy
@@ -194,6 +189,37 @@ objects:
       recorded_by: role.apply.consultant
       refs: [US-0401-AC2, Q-179, Q-180]
   refs: [US-0401-AC6, B14, Q-153, GLOSSARY]
+
+- id: obj.apply.application_round
+  name: 申请批次
+  status: active
+  description: 某项目某申请季的一个申请批次，有自己的申请窗口；一个项目的申请往往分为多个批次（Q-181）。由官网同步取得，每项带出处。
+  identity: [项目要求, 批次名称]
+  attributes:
+    - key: round_name
+      name: 批次名称
+      type: 文本
+      meaning: 按官网写法，如 Round 1、第一轮
+    - key: opens_on
+      name: 开放日期
+      type: 日期
+      when_empty: 官网没有写
+    - key: closes_on
+      name: 截止日期
+      type: 日期
+      meaning: 这一批的申请截止日期；滚动录取的批次没有固定截止
+      when_empty: 官网没有写，或滚动录取
+    - key: results_on
+      name: 结果公布日期
+      type: 日期
+      when_empty: 官网没有写
+    - key: rolling
+      name: 滚动录取
+      type: 枚举
+      values: [{key: "yes", name: 是}, {key: "no", name: 否}]
+      meaning: 官网写“额满即止”等、没有固定截止的为是
+      when_empty: 否
+  refs: [US-0401-AC9, BR-41, Q-181, GLOSSARY]
 
 - id: obj.apply.min_condition_item
   name: 最低申请条件项
@@ -550,6 +576,12 @@ objects:
       when_empty: 否
       recorded_by: role.apply.consultant
       refs: [US-1101-AC7, Q-095, Q-107]
+    - key: target_round
+      name: 目标批次
+      type: 引用
+      meaning: 打算赶的申请批次；建立申请时默认为还没截止的最早一批，顾问可以改选。已递交的申请即为实际递交的批次（Q-181）
+      when_empty: 项目还没有批次信息
+      refs: [US-0504-AC6, BR-41, Q-181]
     - key: submit_corrections
       name: 递交记录改正
       type: 列表
@@ -903,6 +935,16 @@ facts:
   retained: false
   refs: [US-1101-AC7, Q-095, Q-180]
 
+- id: fact.apply.round_window
+  name: 目标批次窗口
+  status: active
+  of: obj.apply.application
+  values: [未开放, 开放中, 已截止, 本申请季已截止, 滚动录取, 未知]
+  rule: 按今天与目标批次的开放日期、截止日期比较；目标批次已截止而还有没截止的批次时为已截止（提示改选下一批），所有批次都已截止时为本申请季已截止；目标批次为滚动录取的为滚动录取；没有批次信息的为未知（Q-181）
+  when_missing: 未知
+  retained: false
+  refs: [BR-41, US-0504-AC6, Q-181]
+
 - id: fact.apply.ready_to_submit
   name: 待递交
   status: active
@@ -989,6 +1031,8 @@ relations:
 
 - { id: rel.apply.program_has_requirements, status: active, name: 项目有各申请季的要求, from: obj.apply.program, to: obj.apply.program_requirement, kind: composition, cardinality: "1:n", refs: [BR-01, US-0401-AC3] }
 - { id: rel.apply.requirement_has_corrections, status: active, name: 要求的手动修正, from: obj.apply.program_requirement, to: obj.apply.manual_correction, kind: composition, cardinality: "1:n", refs: [BR-31] }
+- { id: rel.apply.requirement_has_rounds, status: active, name: 要求的申请批次, from: obj.apply.program_requirement, to: obj.apply.application_round, kind: composition, cardinality: "1:n", refs: [BR-41, Q-181] }
+- { id: rel.apply.application_targets_round, status: active, name: 申请的目标批次, from: obj.apply.application, to: obj.apply.application_round, kind: reference, cardinality: "n:1", refs: [BR-41, Q-181] }
 - { id: rel.apply.requirement_has_min_conditions, status: active, name: 要求的最低申请条件项, from: obj.apply.program_requirement, to: obj.apply.min_condition_item, kind: composition, cardinality: "1:n", refs: [BR-06, Q-107] }
 - { id: rel.apply.requirement_has_conflicts, status: active, name: 要求的冲突记录, from: obj.apply.program_requirement, to: obj.apply.requirement_conflict, kind: composition, cardinality: "1:n", refs: [BR-31] }
 - { id: rel.apply.requirement_has_changes, status: active, name: 要求的差异记录, from: obj.apply.program_requirement, to: obj.apply.requirement_change, kind: composition, cardinality: "1:n", refs: [BR-05] }

@@ -102,8 +102,8 @@ rules:
   strength: normative
   applies_to: obj.apply.application
   condition: 同一学生还没递交的申请（已放弃的不算）
-  check: {"among": "申请", "include": ["申请.还没递交", "=", "是"], "order": [{"key": "申请.达标判断", "rank": ["已达标", "未达标"]}, {"key": "项目要求.申请截止日期"}], "undefined_when": ["申请.达标判断", "=", "未知"]}
-  result: 已达标的优先，组内按申请截止日期从早到晚；未达标的排在已达标之后，客户已确认仍申请的照常准备，还没确认的需与客户沟通是否仍申请；客户不申请的已记为放弃，不参与排序
+  check: {"among": "申请", "include": ["申请.还没递交", "=", "是"], "order": [{"key": "申请.达标判断", "rank": ["已达标", "未达标"]}, {"key": "申请批次.截止日期"}], "undefined_when": ["申请.达标判断", "=", "未知"]}
+  result: 已达标的优先，组内按目标批次的截止日期从早到晚；未达标的排在已达标之后，客户已确认仍申请的照常准备，还没确认的需与客户沟通是否仍申请；客户不申请的已记为放弃，不参与排序
   refs: [BR-08, US-0507, B6, Q-061, Q-109, Q-116]
 
 - id: rule.apply.timeline_order
@@ -113,8 +113,8 @@ rules:
   strength: normative
   applies_to: obj.apply.program_recommendation
   condition: 给客户的申请时间表
-  check: {"among": "申请", "include": ["申请.还没递交", "=", "是"], "order": [{"key": "项目要求.申请截止日期"}]}
-  result: 按申请截止日期排序并显示剩余天数；与 PS 准备顺序是两回事
+  check: {"among": "申请", "include": ["申请.还没递交", "=", "是"], "order": [{"key": "申请批次.截止日期"}]}
+  result: 按目标批次的截止日期排序并显示剩余天数；与 PS 准备顺序是两回事（Q-181）
   refs: [US-0503, US-0507-AC2, B5]
 
 - id: rule.apply.checklist_before_submit

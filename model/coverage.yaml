@@ -30,6 +30,10 @@ US-0403-AC6:
   - gap: 发布 1 在工作台列出涉及进行中申请的要求变化；工作台待办在 BA-L1 中尚未建模，补画板时一并补（Q-178）
 US-0504-AC5:
   - {at: act.apply.record_intention, p: 发布 1 从项目知识库直接选}
+US-0504-AC6:
+  - {at: obj.apply.application/目标批次, p: 建立申请时默认为还没截止的最早一批，顾问可以改选}
+  - {at: fact.apply.round_window, p: 所有批次都已截止时为本申请季已截止}
+  - {at: act.apply.change_target_round, p: 改选同一项目同一申请季的另一批次}
 US-0401-AC1:
   - {at: obj.apply.program_requirement/来源, p: 要求只能来自学校官网}
   - {at: "GLOSSARY:项目知识库（项目要求库）", p: 结构化保存学校官网项目要求}
@@ -56,6 +60,9 @@ US-0401-AC6:
 US-0401-AC8:
   - {at: obj.apply.school/国家或地区, p: 项目知识库列表按它分组}
   - nonmodel: 列表页的分组和显示哪些列属于界面（OQ-29）
+US-0401-AC9:
+  - {at: obj.apply.application_round, p: 一个项目的申请往往分为多个批次}
+  - {at: obj.apply.application_round/滚动录取, p: 官网写“额满即止”等、没有固定截止的为是}
 US-0401-AC7:
   - {at: fact.apply.ps_over_limit, p: 任一 PS 回答.词数 超过 项目要求.每个回答的词数上限}
   - {at: obj.apply.ps_answer/词数, p: 由系统按“稿件计数算法”计算}
@@ -143,7 +150,7 @@ US-0506-AC4:
   - {at: rule.apply.recognize_not_eligible, p: 申请.还没递交 = 是，且 申请.客户确认仍申请 未录入}
   - {at: obj.apply.application/客户确认仍申请, p: 未达标且还没递交的，需要与客户沟通}
 US-0507-AC1:
-  - {at: rule.apply.ps_priority, p: 已达标的优先，组内按申请截止日期从早到晚}
+  - {at: rule.apply.ps_priority, p: 已达标的优先，组内按目标批次的截止日期从早到晚}
 US-0507-AC2:
   - {at: rule.apply.timeline_order, p: 与 PS 准备顺序是两回事}
 US-0507-AC3:
@@ -198,7 +205,7 @@ US-0606-AC1:
 US-0606-AC2:
   - {at: cap.apply.change_alert, p: 评估变化影响、提醒顾问}
 US-0503-AC1:
-  - {at: rule.apply.timeline_order, p: 按申请截止日期排序并显示剩余天数}
+  - {at: rule.apply.timeline_order, p: 按目标批次的截止日期排序并显示剩余天数}
 US-0508-AC2:
   - {at: cap.apply.school_planning, p: 不外推到跨申请季或合同外服务}
 US-0602-AC1:
@@ -506,7 +513,7 @@ BR-07:
   - {at: rule.apply.no_manual_eligible, p: 申请.达标判断 由 未达标 改为 已达标}
   - {at: rule.apply.no_manual_eligible, p: 客户坚持申请时记录客户确认仍申请，与达标判断分别记录}
 BR-08:
-  - {at: rule.apply.ps_priority, p: 已达标的优先，组内按申请截止日期从早到晚}
+  - {at: rule.apply.ps_priority, p: 已达标的优先，组内按目标批次的截止日期从早到晚}
 BR-09:
   - {at: obj.apply.program_recommendation/是否申请, p: 不等于递交授权}
 BR-10:
@@ -594,6 +601,9 @@ BR-37:
 BR-40:
   - {at: rule.apply.count_algorithm, p: 连续的非空白字符算一个词}
   - {at: rule.apply.count_algorithm, p: 换行算一个字符，首尾空白不计}
+BR-41:
+  - {at: obj.apply.application_round, p: 有自己的申请窗口}
+  - {at: rule.apply.timeline_order, p: 按目标批次的截止日期排序}
 BR-39:
   - {at: rule.apply.score_needs_file, p: 成绩类事实只能来自学生上传的成绩文件}
   - {at: rule.apply.score_needs_file, p: 获奖与技能仍可凭口述录入}

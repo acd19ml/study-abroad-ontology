@@ -47,7 +47,7 @@ terms:
 - { id: term.apply.t43, name: 手动修正记录, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.manual_correction, aliases: [手动修正, 人工修正] }
 - { id: term.apply.t44, name: 差异记录, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.requirement_change, aliases: [差异变化] }
 - { id: term.apply.t45, name: 每月同步官网, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: pol.apply.monthly_sync, aliases: [月度同步, 每月同步] }
-- { id: term.apply.t46, name: 申请截止日期, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.program_requirement/申请截止日期, aliases: [截止日期, 截止时间] }
+- { id: term.apply.t46, name: 申请截止日期, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.application_round/截止日期, aliases: [截止日期, 截止时间] }
 - { id: term.apply.t47, name: PS 长度上限, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.program_requirement/PS 词数上限, aliases: [字数限制, 字数要求, 长度限制] }
 - { id: term.apply.t48, name: 学生最终确认, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: act.apply.record_final_confirmation, aliases: [定稿] }
 - { id: term.apply.t49, name: 客户确认仍申请, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108, Q-116], maps_to: obj.apply.application/客户确认仍申请, aliases: [坚持申请, 继续申请] }
@@ -57,3 +57,5 @@ terms:
 - { id: term.apply.t53, name: 背景事实, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.background_fact }
 - { id: term.apply.t54, name: 背景原文, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-176], maps_to: obj.apply.background_source_text }
 - { id: term.apply.t55, name: 待补成绩文件, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-176], maps_to: obj.apply.pending_score_file }
+- { id: term.apply.t56, name: 申请批次, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-181], maps_to: obj.apply.application_round, aliases: [批次, 轮次, Round] }
+- { id: term.apply.t57, name: 目标批次, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-181], maps_to: obj.apply.application/目标批次 }
