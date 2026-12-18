@@ -15,6 +15,17 @@ US-0103-AC2:
   - {at: "GLOSSARY:候选项目清单", p: 随了解深入和经历变化调整}
 US-0103-AC3:
   - {at: cap.apply.presales, p: 没有往届录取案例不影响建议和投递}
+US-0103-AC4:
+  - gap: 签约前初步匹配在后续发布，轮到该发布时深入建模（Q-174，OQ-31）
+US-0103-AC5:
+  - {at: obj.apply.school/国家或地区, p: 签约前匹配按它筛选}
+  - gap: 差距的口径未定（OQ-30），轮到该发布时深入建模
+US-0103-AC6:
+  - gap: 签约前初步匹配在后续发布，轮到该发布时深入建模（Q-174，OQ-31）
+US-0103-AC7:
+  - gap: 签约前初步匹配在后续发布，轮到该发布时深入建模（Q-174，OQ-31）
+US-0103-AC8:
+  - gap: 签约前初步匹配在后续发布，轮到该发布时深入建模（Q-174，OQ-31）
 US-0401-AC1:
   - {at: obj.apply.program_requirement/来源, p: 要求只能来自学校官网}
   - {at: "GLOSSARY:项目知识库（项目要求库）", p: 结构化保存学校官网项目要求}
@@ -38,6 +49,9 @@ US-0401-AC6:
   - {at: act.apply.query_requirement, p: 说法不一时按学校来源策略取值}
   - {at: obj.apply.school_source_policy, p: 每所学校单独确定}
   - {at: obj.apply.program_requirement/核实日期, p: 最近一次在官网核实的日期}
+US-0401-AC8:
+  - {at: obj.apply.school/国家或地区, p: 项目知识库列表按它分组}
+  - nonmodel: 列表页的分组和显示哪些列属于界面（OQ-29）
 US-0401-AC7:
   - {at: fact.apply.ps_over_limit, p: 任一 PS 回答.词数 超过 项目要求.每个回答的词数上限}
   - {at: obj.apply.ps_answer/词数, p: 随版本录入}
@@ -147,7 +161,25 @@ US-0602-AC2:
   - {at: cap.apply.background_facts, p: 系统不读取微信、不自动给客户发消息，沟通内容由顾问录入}
 US-0603-AC1:
   - {at: act.apply.record_background_fact, p: 含追问得到的口述细节}
+  - {at: act.apply.extract_background_facts, p: 与已有事实的关系（新增、补充已有、更正或限定已有）}
+  - {at: obj.apply.background_fact/类别, p: 按 GLOSSARY“背景事实”的四类}
   - {at: obj.apply.background_fact/内容, p: 实习的任务过程、工具、成果}
+US-0603-AC3:
+  - {at: act.apply.extract_background_facts, p: 原文没有的项留空并列为待追问的点，不补细节}
+  - {at: act.apply.extract_background_facts, p: 可能重复的标出}
+US-0603-AC4:
+  - {at: act.apply.extract_background_facts, p: 草稿经顾问逐条确认后}
+  - {at: obj.apply.background_source_text/原文, p: 粘贴的全文，不改写}
+US-0603-AC5:
+  - {at: obj.apply.background_fact/更正记录, p: 学生对真实性的说明（如“采访其实没做”）按原话记为更正或限定}
+US-0603-AC6:
+  - {at: act.apply.extract_background_facts, p: 编造请求单列给顾问并提示 PS 不能写背景事实中没有的经历}
+US-0603-AC7:
+  - {at: act.apply.extract_background_facts, p: 给顾问的提问和请求单列为“给你的事项”}
+  - nonmodel: 发布 1 只显示、不进工作台待办，属于界面范围
+US-0603-AC8:
+  - {at: obj.apply.pending_score_file, p: 原有成绩不变，上传文件并更新成绩后关闭}
+  - {at: act.apply.extract_background_facts, p: 口述提到新成绩的记为待补成绩文件，不更新原有成绩}
 US-0603-AC2:
   - {at: "GLOSSARY:背景事实", p: 录入即为已确认事实，不需要学生逐条核对}
   - {at: rule.apply.facts_confirmed_on_entry, p: 背景事实都来自学生提供}
@@ -228,6 +260,7 @@ US-0705-AC4:
   - {at: act.apply.upload_student_edit, p: 学生确认这一稿不需要再改，它就作为最终稿}
 US-0705-AC5:
   - {at: act.apply.upload_student_edit, p: 作为新版本上传并注明学生自改}
+  - {at: act.apply.upload_manual_draft, p: 只用于发布 1，发布 2 有了 AI 起草后撤掉}
 US-0705-AC6:
   - {at: rule.apply.student_edit_content_hint, p: 交顾问判断，不拦住}
   - {at: rule.apply.student_edit_content_hint, p: 只有规则检查（如字数）不通过才拦住}
@@ -544,6 +577,9 @@ BR-37:
   - {at: "GLOSSARY:申请状态", p: 录取（含有条件录取）、被拒、等待结果}
   - {at: act.apply.record_result, p: 录入申请结果或申请进展}
   - {at: obj.apply.application/申请进展, p: 不算申请结果}
+BR-39:
+  - {at: rule.apply.score_needs_file, p: 成绩类事实只能来自学生上传的成绩文件}
+  - {at: rule.apply.score_needs_file, p: 获奖与技能仍可凭口述录入}
 BR-38:
   - {at: act.apply.query_requirement, p: 'execution_level": "自动执行'}
   - {at: act.apply.draft_ps, p: 'execution_level": "执行后复核'}

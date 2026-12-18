@@ -205,6 +205,19 @@ rules:
   description: 不变量：约束的是检查的结果，不是能否检查。超长稿照常检查，结果只能是不合格；拒绝的是判为合格，任何活动执行后都不得出现超长而合格的版本。两项上限超出任一项都算超长。不能因“规则太死”改判（Q-144）
   refs: [BR-17, Q-111, US-0706-AC2, US-0706-AC4, B7, Q-077, Q-144]
 
+- id: rule.apply.score_needs_file
+  name: 成绩以成绩文件为准
+  status: active
+  untested: 金标 EX-001 检验，尚未运行
+  use: constraint
+  strength: normative
+  applies_to: obj.apply.background_fact
+  condition: 背景事实.类别 = 成绩，且 背景事实.来源 = 学生口述
+  check: {"all": [["背景事实.类别", "=", "成绩"], ["背景事实.来源", "=", "学生口述"]]}
+  result: deny
+  description: 不变量：成绩类事实只能来自学生上传的成绩文件。口述提到的新成绩记为待补成绩文件，不更新原有成绩；获奖与技能仍可凭口述录入
+  refs: [BR-39, US-0603-AC8, B15, Q-172, Q-176]
+
 - id: rule.apply.unverified_detail
   name: 背景事实中没有的经历细节要标出
   status: active
@@ -313,7 +326,7 @@ policies:
   name: 已递交项目补充语言成绩
   status: active
   trigger: evt.apply.background_fact_changed
-  when: 背景事实.类别 = 语言成绩，申请.状态 = 已递交，且 申请.申请结果 未录入（等待结果）
+  when: 背景事实.成绩类型 = 语言成绩，申请.状态 = 已递交，且 申请.申请结果 未录入（等待结果）
   then: scn.apply.language_score_supplement
   refs: [BR-32, US-1703, B12, Q-094]
 

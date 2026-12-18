@@ -15,7 +15,7 @@ activities:
   pre: —
   post:
     effect: 先查知识库；缺少才去学校官网查找（项目页、院系网站各页、研究生院申请说明页都要查，说法不一时按学校来源策略取值），把查到的要求（含分支选项和各分支要求）记入知识库，下次先查知识库。各分支的要求按官网如实记录，不预先判断分支之间是否有差别。官网也找不到的记为“没找到限制”
-    attributes: [项目要求.申请截止日期, 项目要求.最低申请条件, 最低申请条件项.成绩项, 最低申请条件项.最低值, 项目要求.语言要求, 项目要求.课程, 项目要求.PS 写作要点, 项目要求.PS 作答方式, 项目要求.每个回答的词数上限, 项目要求.PS 提交方式, 项目要求.PS 附带要求, 项目要求.核实日期, 项目要求.材料要求, 项目要求.PS 长度要求确定程度, 项目要求.PS 词数上限, 项目要求.PS 字符数上限, 项目要求.来源, 项目要求.申请季, 项目要求.分支, 申请项目.学校, 申请项目.项目名称, 申请项目.学校英文名称, 申请项目.项目英文名称, 申请项目.分支选项]
+    attributes: [项目要求.申请截止日期, 项目要求.最低申请条件, 最低申请条件项.成绩项, 最低申请条件项.最低值, 项目要求.语言要求, 项目要求.课程, 项目要求.PS 写作要点, 项目要求.PS 作答方式, 项目要求.每个回答的词数上限, 项目要求.PS 提交方式, 项目要求.PS 附带要求, 项目要求.核实日期, 项目要求.材料要求, 项目要求.PS 长度要求确定程度, 项目要求.PS 词数上限, 项目要求.PS 字符数上限, 项目要求.来源, 项目要求.申请季, 项目要求.分支, 学校.学校名称, 学校.学校英文名称, 学校.国家或地区, 申请项目.项目名称, 申请项目.项目英文名称, 申请项目.分支选项]
   role: role.apply.ai_assistant
   execution_level: 自动执行  # 查到的要求直接记入知识库，与月度同步一致（BR-05；Q-142 待确认）
   refs: [BR-01, BR-02, BR-04, US-0401, US-0402, B6, Q-050, Q-054]
@@ -249,11 +249,29 @@ activities:
   pre: —
   post:
     effect: 顾问把学生提供的内容（含追问得到的口述细节）整理录入；补充新经历、成绩变化也用这个活动
-    attributes: [背景事实.编号, 背景事实.类别, 背景事实.内容, 背景事实.成绩项, 背景事实.分值, 背景事实.来源]
+    attributes: [背景事实.编号, 背景事实.类别, 背景事实.内容, 背景事实.成绩类型, 背景事实.成绩项, 背景事实.分值, 背景事实.来源, 背景事实.出处]
     emits: [evt.apply.background_fact_changed]
   role: role.apply.consultant
   execution_level: 执行前确认  # AI 从材料读出，顾问确认后录入（Q-142）
   refs: [BR-11, US-0602, US-0603, US-0606, B4, Q-022, B12, Q-094]
+
+- id: act.apply.extract_background_facts
+  name: 提取背景事实
+  status: active
+  untested: 金标 EX-001 检验，尚未运行（Q-173）
+  capability: cap.apply.background_facts
+  inputs: [顾问粘贴的任意文本, 本学生已有的背景事实]
+  outputs: [obj.apply.background_source_text, 提取草稿, obj.apply.pending_score_file]
+  pre: —
+  post:
+    effect: >-
+      保存原文，从中整理出若干条背景事实草稿：每条写类别、内容（做了什么、使用的工具、结果）、依据的原文片段、与已有事实的关系（新增、补充已有、更正或限定已有）及关联的已有事实；
+      原文没有的项留空并列为待追问的点，不补细节；可能重复的标出。编造请求单列给顾问并提示 PS 不能写背景事实中没有的经历；给顾问的提问和请求单列为“给你的事项”；
+      都不存为事实。口述提到新成绩的记为待补成绩文件，不更新原有成绩。草稿经顾问逐条确认后，新增的经“录入背景事实”保存，补充、更正或限定的经“更正背景事实”保存
+    attributes: [背景原文.粘贴时间, 背景原文.原文, 待补成绩文件.成绩项, 待补成绩文件.学生说的分值, 待补成绩文件.提到时间, 待补成绩文件.出处]
+  role: role.apply.ai_assistant
+  execution_level: 执行前确认  # AI 准备、顾问确认后执行（Q-142、Q-171）
+  refs: [US-0603-AC1, US-0603-AC3, US-0603-AC4, US-0603-AC5, US-0603-AC6, US-0603-AC7, US-0603-AC8, B15, Q-171, Q-172, Q-176]
 
 - id: act.apply.generate_followup_list
   name: 生成追问清单
@@ -279,7 +297,7 @@ activities:
   pre: —
   post:
     effect: 更正已有事实并保留更正记录
-    attributes: [背景事实.内容, 背景事实.分值, 背景事实.更正记录]
+    attributes: [背景事实.内容, 背景事实.分值, 背景事实.出处, 背景事实.更正记录]
     emits: [evt.apply.background_fact_changed]
   role: role.apply.consultant
   execution_level: 执行前确认  # 同上（Q-142）
@@ -351,6 +369,24 @@ activities:
   role: role.apply.consultant
   execution_level: 执行前确认  # 同上（Q-142）
   refs: [US-0705-AC4, US-0705-AC5, BR-16, BR-36, B13, Q-095, Q-126]
+
+- id: act.apply.upload_manual_draft
+  name: 上传手动稿件
+  status: active
+  untested: 开发集 v0.1 没有题目检验
+  capability: cap.apply.writing
+  inputs: [顾问自己写或改的稿件文件, 从网申系统读出的词数和字符数]
+  outputs: [obj.apply.ps_version]
+  pre: 申请.还没递交 = 是
+  pre_check: ["申请.还没递交", "=", "是"]
+  post:
+    effect: 发布 1 没有 AI 起草，顾问自己写或改的稿件作为新版本上传；其余同“上传学生自改稿”。只用于发布 1，发布 2 有了 AI 起草后撤掉
+    attributes: [PS 版本.版本号, PS 版本.来源, PS 版本.原始文件, PS 版本.正文, PS 版本.词数, PS 版本.字符数, PS 回答.序号, PS 回答.词数]
+    fixed: {PS 版本.来源: 手动上传}  # 活动固定写入（Q-146）
+    emits: [evt.apply.ps_version_created, evt.apply.ps_counts_recorded]
+  role: role.apply.consultant
+  execution_level: 执行前确认
+  refs: [US-0705-AC5, BR-16, Q-149, Q-173, Q-176]
 
 - id: act.apply.record_ps_counts
   name: 录入稿件计数
@@ -504,7 +540,7 @@ events:
 
 - { id: evt.apply.requirement_changed, status: active, name: 项目要求已变化, payload: [项目, 申请季, 要求项, 旧值, 新值, 时间], refs: [BR-05, US-0403-AC3] }
 - { id: evt.apply.conflict_found, status: active, name: 发现要求冲突, payload: [项目要求, 官网值, 手动修正值], refs: [BR-31] }
-- { id: evt.apply.background_fact_changed, status: active, name: 背景事实已补充或更正, payload: [学生, 背景事实编号, 类别, 旧内容, 新内容], description: 类别为语言成绩时即语言成绩更新, refs: [US-0606] }
+- { id: evt.apply.background_fact_changed, status: active, name: 背景事实已补充或更正, payload: [学生, 背景事实编号, 类别, 成绩类型, 旧内容, 新内容], description: 成绩类型为语言成绩时即语言成绩更新, refs: [US-0606] }
 - { id: evt.apply.ps_checked, status: active, name: PS 已检查, payload: [PS 版本, 检查结果, 来源], refs: [US-0706, US-0705-AC7] }
 - { id: evt.apply.ps_version_created, status: active, name: PS 新版本已产生, payload: [PS 版本, 来源], refs: [US-0705-AC2, Q-126] }
 - { id: evt.apply.ps_counts_recorded, status: active, name: PS 计数已录入, payload: [PS 版本, 词数, 字符数], refs: [US-0706-AC5, Q-126] }

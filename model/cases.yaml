@@ -192,8 +192,8 @@ cases:
   source: 用户确认 2026-12-14
   given: {项目要求.冲突记录: [{冲突记录.人工确认: 保留冲突}], 冲突记录.人工确认: 保留冲突}
   expect: 不命中
-- {id: C-124, target: rule.apply.recognize_language_score_supplement, source: GS-050, given: {背景事实.类别: 语言成绩, 申请.状态: 已递交, 申请.申请结果: null}, expect: 命中}
-- {id: C-125, target: rule.apply.recognize_language_score_supplement, source: GS-037, given: {背景事实.类别: 语言成绩, 申请.状态: 准备中, 申请.申请结果: null}, expect: 不命中}
+- {id: C-124, target: rule.apply.recognize_language_score_supplement, source: GS-050, given: {背景事实.成绩类型: 语言成绩, 申请.状态: 已递交, 申请.申请结果: null}, expect: 命中}
+- {id: C-125, target: rule.apply.recognize_language_score_supplement, source: GS-037, given: {背景事实.成绩类型: 语言成绩, 申请.状态: 准备中, 申请.申请结果: null}, expect: 不命中}
 - {id: C-126, target: rule.apply.recognize_student_edit_failed, source: 用户确认 2026-12-14, given: {PS 版本.来源: 学生自改, PS 版本.状态: 检查不合格}, expect: 命中}
 - {id: C-127, target: rule.apply.recognize_student_edit_failed, source: 用户确认 2026-12-14, given: {PS 版本.来源: AI 起草, PS 版本.状态: 检查不合格}, expect: 不命中}
 
