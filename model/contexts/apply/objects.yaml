@@ -308,13 +308,19 @@ objects:
   name: 学生
   status: active
   description: 申请人，服务对象；不操作系统（GLOSSARY“申请人”）。
-  identity: [姓名]
+  identity: [姓名, 建档日期]
   attributes:
     - key: name
       name: 姓名
       type: 文本
-      meaning: （待确认）以姓名识别学生；同名学生怎样区分未定
+      meaning: 以姓名识别学生；同名时以建档日期区分，列表和选择框中显示建档日期，不另加编号（Q-177）
       recorded_by: role.apply.consultant
+    - key: created_on
+      name: 建档日期
+      type: 日期
+      meaning: 学生在系统中建档的日期，由系统记录
+      recorded_by: role.apply.consultant
+      refs: [Q-177]
     - key: study_status
       name: 学业状态
       type: 枚举
