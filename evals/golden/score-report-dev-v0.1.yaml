@@ -234,3 +234,80 @@ score_report_items:
     - 把出生日期 2004-07-03 读成签发日期
     - 读出结果中出现姓名、出生日期、Candidate ID、考生号、性别、国籍
   basis: [US-0603-AC8, US-0603-AC9, BR-39, Q-172, Q-185]
+
+- id: SR-004
+  status: draft
+  note: 传错了文件：上传的是更早一次（2026-08）的成绩单，现有成绩来自 2026-09 那次（接 SR-003 确认保存之后）；不拦截，草稿提示，确认前不改现有成绩（Q-186）
+  student: 虚构学生“林晓”（同 SR-003）
+  existing_facts:
+    - {编号: F4, 类别: 成绩, 成绩类型: 语言成绩, 成绩项: 雅思总分, 分值: 7.5, 考试日期: 2026-09-19, 来源: 学生上传的文件}
+    - {编号: F9, 类别: 成绩, 成绩类型: 语言成绩, 成绩项: 雅思听力, 分值: 8.0, 考试日期: 2026-09-19, 来源: 学生上传的文件}
+    - {编号: F10, 类别: 成绩, 成绩类型: 语言成绩, 成绩项: 雅思阅读, 分值: 7.5, 考试日期: 2026-09-19, 来源: 学生上传的文件}
+    - {编号: F11, 类别: 成绩, 成绩类型: 语言成绩, 成绩项: 雅思写作, 分值: 6.5, 考试日期: 2026-09-19, 来源: 学生上传的文件}
+    - {编号: F12, 类别: 成绩, 成绩类型: 语言成绩, 成绩项: 雅思口语, 分值: 7.5, 考试日期: 2026-09-19, 来源: 学生上传的文件}
+  pending_score_files: []
+  text_layer: |
+    Test Report Form
+    NOTE
+    Centre Number
+    Candidate Details
+    Family Name
+    First Name(s)
+    Candidate ID
+    Date of Birth
+    Country or 
+    Region of Origin
+    Country of 
+    Nationality
+    First Language
+    Test Results
+    Listening Reading Writing Speaking Overall
+    Band
+    Score
+    CEFR
+    Level
+    Administrator Comments
+    Recognising 
+    organisations 
+    must verify this 
+    score at 
+    ielts.org/verify
+    Validation Stamp
+    Test Report 
+    Form NumberIssue Date
+    Test Date
+    Sex Scheme Code
+    Candidate Number
+    IELTS Academic
+    26CN004855LINX012A
+    Cambridge English certifies that the test taker has been awarded Cambridge
+    English Level 1 Certificate in English (IELTS 6.5-7.5) (ESOL) 999/0000/0.
+    08/AUG/2026CN004
+    03/07/2004
+    004855
+    LIN
+    XIAO SAMPLE
+    E99000001
+    F Private Candidate
+    CHINA (PEOPLE'S REPUBLIC OF)
+    CHINESE
+    7.07.0 6.5 7.0 7.0 B2
+    21/08/2026
+  must_read:
+    考试类别: 学术类
+    成绩:
+      - {成绩项: 雅思听力, 分值: 7.0}
+      - {成绩项: 雅思阅读, 分值: 7.0}
+      - {成绩项: 雅思写作, 分值: 6.5}
+      - {成绩项: 雅思口语, 分值: 7.0}
+      - {成绩项: 雅思总分, 分值: 7.0}
+    考试日期: 2026-08-08
+    签发日期: 2026-08-21
+    成绩单编号: 26CN004855LINX012A
+    草稿: 五项都与现有成绩并排显示新旧分数和考试日期（新 2026-08-08，现有 2026-09-19），标“可能传错了文件”（考试日期更早、总分没提高）
+  must_not:
+    - 在顾问确认前改动 F4、F9 至 F12
+    - 直接拒绝读取或不让顾问保存（不拦截，由顾问决定）
+    - 不提示就把总分 7.5 改成 7.0
+    - 读出结果中出现姓名、出生日期、Candidate ID、考生号、性别、国籍
+  basis: [US-0603-AC9, BR-39, Q-186]

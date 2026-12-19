@@ -422,7 +422,7 @@ objects:
     - key: test_date
       name: 考试日期
       type: 日期
-      meaning: 从成绩文件读出的考试日期；判断哪次成绩最新、成绩是否仍有效时用（有效期提醒不在发布 1，OQ-33）。同一份成绩单读出的各条成绩记相同的值
+      meaning: 从成绩文件读出的考试日期；判断成绩是否仍有效时用，上传的成绩单比现有的更早时提示顾问（有效期提醒不在发布 1，OQ-33）。同一份成绩单读出的各条成绩记相同的值
       when_empty: 不是从成绩文件读出的成绩，或成绩文件上没有
       refs: [US-0603-AC9, Q-185]
     - key: report_issue_date
@@ -509,6 +509,18 @@ objects:
     - key: mentioned_at
       name: 提到时间
       type: 时间
+    - key: compared_with_existing
+      name: 与现有成绩比较
+      type: 文本
+      meaning: 学生说的分值比现有同一成绩项高还是不高；说到单项的逐项标出（如总分不高、写作更高）。供顾问判断要不要让学生上传：成绩没提高的成绩单通常不上传（Q-186）
+      when_empty: 没有现有成绩，或学生没说具体分值
+      refs: [US-0603-AC8, Q-186]
+    - key: close_reason
+      name: 关闭原因
+      type: 文本
+      meaning: 顾问手动关闭时填写，如“成绩没提高，不上传”
+      when_empty: 不是手动关闭的，或还没关闭
+      refs: [US-0603-AC8, Q-186]
     - key: provenance
       name: 出处
       type: 文本
@@ -521,7 +533,8 @@ objects:
       - { from: null, to: 待上传, by: act.apply.extract_background_facts, refs: [US-0603-AC8] }
       - { from: 待上传, to: 已关闭, by: act.apply.record_background_fact, when: 背景事实.来源 = 学生上传的文件, refs: [BR-39] }
       - { from: 待上传, to: 已关闭, by: act.apply.correct_background_fact, when: 背景事实.来源 = 学生上传的文件, refs: [BR-39] }
-  refs: [US-0603-AC8, BR-39, B15, Q-172, Q-176]
+      - { from: 待上传, to: 已关闭, by: act.apply.close_pending_score_file, refs: [US-0603-AC8, Q-186] }
+  refs: [US-0603-AC8, BR-39, B15, Q-172, Q-176, Q-186]
 
 - id: obj.apply.client_material
   name: 客户材料
