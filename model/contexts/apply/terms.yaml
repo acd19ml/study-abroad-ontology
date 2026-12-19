@@ -56,6 +56,5 @@ terms:
 - { id: term.apply.t52, name: 网申系统, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], aliases: [申请系统] }
 - { id: term.apply.t53, name: 背景事实, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.background_fact }
 - { id: term.apply.t54, name: 背景原文, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-176], maps_to: obj.apply.background_source_text }
-- { id: term.apply.t55, name: 待补成绩文件, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-176], maps_to: obj.apply.pending_score_file }
 - { id: term.apply.t56, name: 申请批次, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-181], maps_to: obj.apply.application_round, aliases: [批次, 轮次, Round] }
 - { id: term.apply.t57, name: 目标批次, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-181], maps_to: obj.apply.application/目标批次 }

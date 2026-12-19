@@ -416,13 +416,13 @@ objects:
     - key: score
       name: 分值
       type: 数值
-      meaning: 类别为成绩时填写，以学生上传的成绩文件为准（BR-39）；更正后记最新的值，旧值见更正记录
+      meaning: 类别为成绩时填写，以学生上传的成绩文件为准（BR-39）；同一成绩项只保留当前值，上传新的成绩文件直接覆盖，旧值不保留（Q-188）
       when_empty: 不是成绩类事实
       refs: [BR-06, US-0505, Q-107]
     - key: test_date
       name: 考试日期
       type: 日期
-      meaning: 从成绩文件读出的考试日期；判断成绩是否仍有效时用，上传的成绩单比现有的更早时提示顾问（有效期提醒不在发布 1，OQ-33）。同一份成绩单读出的各条成绩记相同的值
+      meaning: 从成绩文件读出的考试日期；判断成绩是否仍有效时用，上传的成绩单比现有的更早时提示顾问；随新成绩文件覆盖（有效期提醒不在发布 1，OQ-33）。同一份成绩单读出的各条成绩记相同的值
       when_empty: 不是从成绩文件读出的成绩，或成绩文件上没有
       refs: [US-0603-AC9, Q-185]
     - key: report_issue_date
@@ -458,8 +458,8 @@ objects:
     - key: corrections
       name: 更正记录
       type: 列表
-      meaning: 补充或更正的时间、旧内容、新内容；学生对真实性的说明（如“采访其实没做”）按原话记为更正或限定
-      when_empty: 没有更正过
+      meaning: 补充或更正的时间、旧内容、新内容；学生对真实性的说明（如“采访其实没做”）按原话记为更正或限定。成绩类事实不记更正记录：分值、考试日期等随新成绩文件覆盖，不保存旧版本（Q-188）
+      when_empty: 没有更正过，或是成绩类事实
       refs: [US-0606, US-0603-AC5]
   refs: [BR-11, US-0603, US-0606, B4, Q-022, B12, Q-094]
 
@@ -486,55 +486,10 @@ objects:
     - key: file
       name: 原始文件
       type: 文件
-      meaning: 上传的文件（如雅思成绩单 PDF）；粘贴文本时为空
+      meaning: 上传的文件（如雅思成绩单 PDF）；粘贴文本时为空。成绩文件只保留当前一份：新的成绩文件确认保存后替换旧的，旧文件及从中读出的原文不保留（Q-188）
       when_empty: 粘贴的文本
-      refs: [US-0603-AC9, Q-178]
+      refs: [US-0603-AC9, Q-178, Q-188]
   refs: [US-0603-AC1, US-0603-AC4, B15, Q-171, Q-172, Q-176]
-
-- id: obj.apply.pending_score_file
-  name: 待补成绩文件
-  status: active
-  description: 学生口述提到新成绩、还没上传成绩文件时记下的一项；原有成绩不变，上传文件并更新成绩后关闭（BR-39，Q-176）。
-  identity: [学生, 成绩项, 提到时间]
-  attributes:
-    - key: score_item
-      name: 成绩项
-      type: 文本
-      meaning: 如雅思总分；与背景事实的成绩项对应
-    - key: stated_score
-      name: 学生说的分值
-      type: 文本
-      meaning: 按原话记录，不作为成绩使用
-      when_empty: 学生没说具体分值
-    - key: mentioned_at
-      name: 提到时间
-      type: 时间
-    - key: compared_with_existing
-      name: 与现有成绩比较
-      type: 文本
-      meaning: 学生说的分值比现有同一成绩项高还是不高；说到单项的逐项标出（如总分不高、写作更高）。供顾问判断要不要让学生上传：总分和各单项都没提高的成绩单不上传，有单项提高就上传（Q-186）
-      when_empty: 没有现有成绩，或学生没说具体分值
-      refs: [US-0603-AC8, Q-186]
-    - key: close_reason
-      name: 关闭原因
-      type: 文本
-      meaning: 顾问手动关闭时填写，如“成绩没提高，不上传”
-      when_empty: 不是手动关闭的，或还没关闭
-      refs: [US-0603-AC8, Q-186]
-    - key: provenance
-      name: 出处
-      type: 文本
-      meaning: 依据的背景原文和其中的片段
-  states:
-    key: status
-    values: [{key: waiting, name: 待上传}, {key: closed, name: 已关闭}]
-    initial: 待上传
-    transitions:
-      - { from: null, to: 待上传, by: act.apply.extract_background_facts, refs: [US-0603-AC8] }
-      - { from: 待上传, to: 已关闭, by: act.apply.record_background_fact, when: 背景事实.来源 = 学生上传的文件, refs: [BR-39] }
-      - { from: 待上传, to: 已关闭, by: act.apply.correct_background_fact, when: 背景事实.来源 = 学生上传的文件, refs: [BR-39] }
-      - { from: 待上传, to: 已关闭, by: act.apply.close_pending_score_file, refs: [US-0603-AC8, Q-186] }
-  refs: [US-0603-AC8, BR-39, B15, Q-172, Q-176, Q-186]
 
 - id: obj.apply.client_material
   name: 客户材料
@@ -551,7 +506,7 @@ objects:
     - key: version
       name: 版本
       type: 文本
-      meaning: 同一材料客户重新提供的，按提供先后区分
+      meaning: 同一材料客户重新提供的，按提供先后区分；成绩文件（如雅思成绩单）不分版本，只保留当前一份，新的替换旧的（Q-188）
       recorded_by: role.apply.consultant
     - key: usage
       name: 用途
@@ -1077,7 +1032,6 @@ relations:
 - { id: rel.apply.program_of_school, status: active, name: 项目所属学校, from: obj.apply.school, to: obj.apply.program, kind: association, cardinality: "1:n", refs: [US-0401-AC8, Q-176] }
 - { id: rel.apply.student_has_source_texts, status: active, name: 学生的背景原文, from: obj.apply.student, to: obj.apply.background_source_text, kind: composition, cardinality: "1:n", refs: [US-0603-AC4, Q-176] }
 - { id: rel.apply.fact_from_source_text, status: active, name: 事实依据的原文, from: obj.apply.background_fact, to: obj.apply.background_source_text, kind: reference, cardinality: "n:m", description: 一条事实可能经几段原文提取和更正, refs: [US-0603-AC1, Q-176] }
-- { id: rel.apply.student_has_pending_score_files, status: active, name: 学生的待补成绩文件, from: obj.apply.student, to: obj.apply.pending_score_file, kind: composition, cardinality: "1:n", refs: [US-0603-AC8, Q-176] }
 - { id: rel.apply.student_has_facts, status: active, name: 学生的背景事实, from: obj.apply.student, to: obj.apply.background_fact, kind: composition, cardinality: "1:n", refs: [BR-11, BR-12] }
 - { id: rel.apply.student_has_materials, status: active, name: 学生的客户材料, from: obj.apply.student, to: obj.apply.client_material, kind: composition, cardinality: "1:n", refs: [US-0601] }
 - { id: rel.apply.student_has_recommendations, status: active, name: 学生的项目建议, from: obj.apply.student, to: obj.apply.program_recommendation, kind: composition, cardinality: "1:n", refs: [US-0501] }

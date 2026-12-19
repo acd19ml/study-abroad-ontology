@@ -189,16 +189,15 @@ US-0603-AC7:
   - {at: act.apply.extract_background_facts, p: 给顾问的提问和请求单列为“给你的事项”}
   - nonmodel: 发布 1 只显示、不进工作台待办，属于界面范围
 US-0603-AC8:
-  - {at: obj.apply.pending_score_file, p: 原有成绩不变，上传文件并更新成绩后关闭}
-  - {at: act.apply.extract_background_facts, p: 口述提到新成绩的记为待补成绩文件，不更新原有成绩}
-  - {at: obj.apply.pending_score_file/与现有成绩比较, p: 总分和各单项都没提高的成绩单不上传}
-  - {at: act.apply.close_pending_score_file, p: 顾问决定不上传这次成绩时手动关闭，记关闭原因}
+  - nonmodel: 已撤销（Q-188），口述的成绩不提取，见 rule.apply.score_needs_file
 US-0603-AC9:
   - {at: act.apply.extract_background_facts, p: 读考试类别、听说读写四个单项和总分、考试日期、签发日期、成绩单编号}
   - {at: act.apply.extract_background_facts, p: 姓名、出生日期、证件号等个人信息不读}
   - {at: act.apply.extract_background_facts, p: 提取字段逐步扩展}
   - {at: obj.apply.background_fact/成绩单编号, p: 网申时由顾问填写}
   - {at: act.apply.extract_background_facts, p: 同一成绩项只留一条，以最近上传的为准}
+  - {at: obj.apply.background_fact/分值, p: 同一成绩项只保留当前值}
+  - {at: obj.apply.background_source_text/原始文件, p: 成绩文件只保留当前一份}
   - {at: act.apply.extract_background_facts, p: 新成绩单考试日期更早或总分没提高的标“可能传错了文件”}
   - {at: obj.apply.background_fact/考试日期, p: 同一份成绩单读出的各条成绩记相同的值}
   - {at: obj.apply.background_source_text/原始文件, p: 如雅思成绩单 PDF}
@@ -608,7 +607,7 @@ BR-37:
   - {at: obj.apply.application/申请进展, p: 不算申请结果}
 BR-40:
   - {at: rule.apply.count_algorithm, p: 连续的非空白字符算一个词}
-  - {at: rule.apply.count_algorithm, p: 换行算一个字符，首尾空白不计}
+  - {at: rule.apply.count_algorithm, p: 首尾空白不计}
 BR-41:
   - {at: obj.apply.application_round, p: 有自己的申请窗口}
   - {at: rule.apply.timeline_order, p: 按目标批次的截止日期排序}
