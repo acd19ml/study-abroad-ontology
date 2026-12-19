@@ -1,0 +1,63 @@
+{
+ "_说明": "期望值来自浏览器调查（docs/sources/official-site-survey-hkbu-2026-12-19.md）；课程数为该次读到的条数",
+ "R-05": {
+  "申请季": "2027-09",
+  "开放日期": "2026-10-06",
+  "截止日期": {
+   "非本地": "2027-06-07",
+   "本地": "2027-07-23"
+  },
+  "页首截止日期": "2027-07-23",
+  "PS 词数上限": 500,
+  "语言要求": {
+   "托福": 79,
+   "雅思总分": 6.5,
+   "成绩有效期": "two years from the date of issuance of the Admission Offer letter"
+  },
+  "PS 写作要点": "outlining the applicant's interests, and present knowledge/understanding of the field of the study",
+  "分支": [],
+  "课程数": 20,
+  "材料中的 PS": {
+   "词数上限": 500,
+   "写作要点": "outline of academic interest and development orientation"
+  }
+ },
+ "R-06": {
+  "申请季": "2027-09",
+  "开放日期": "2026-10-06",
+  "截止日期": {
+   "非本地": "2027-06-07",
+   "本地": "2027-07-23"
+  },
+  "页首截止日期": "2027-07-23",
+  "PS 词数上限": 500,
+  "语言要求": {
+   "托福": 79,
+   "雅思总分": 6.5,
+   "成绩有效期": "two years from the date of issuance of the Admission Offer letter"
+  },
+  "PS 写作要点": "outlining the applicant’s academic interests and objectives",
+  "分支": [
+   "Interactive Media Concentration"
+  ],
+  "课程数": 85
+ },
+ "R-07": {
+  "申请季": "2027-09",
+  "开放日期": "2026-10-06",
+  "截止日期": {
+   "非本地": "2027-06-07",
+   "本地": "2027-07-23"
+  },
+  "页首截止日期": "2027-07-23",
+  "PS 词数上限": 500,
+  "语言要求": {
+   "托福": 79,
+   "雅思总分": 6.5,
+   "成绩有效期": "two years from the date of issuance of the Admission Offer letter"
+  },
+  "PS 写作要点": "outlining their academic interests and objectives",
+  "分支": [],
+  "课程数": 74
+ }
+}

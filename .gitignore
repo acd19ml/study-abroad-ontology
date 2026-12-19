@@ -16,3 +16,4 @@ lab/inputs/
 
 # 真实样本文件（如雅思成绩单），含个人信息，只留在本地，不入库（Q-183）
 local-private/
+.scratch/release1-f1/sync-prototype/out/

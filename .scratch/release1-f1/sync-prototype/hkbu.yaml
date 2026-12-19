@@ -1,0 +1,22 @@
+# 原型：浸大官网页面集合（对应 BA-L1“项目.官网页面集合”，后台维护方式见 OQ-32）
+# 页面和来源顺序来自 2026-12-19 用户教的找法与答复（docs/sources/official-site-survey-hkbu-2026-12-19.md）：
+#   AR 项目页为准；课程信息读项目网站的课程结构；材料清单只在部分项目网站上有。
+school: 浸大
+list_page: https://ar.hkbu.edu.hk/tpg-admissions/programmes
+programmes:
+  - id: R-05
+    name: Master of Arts (MA) in Producing for Film, Television and New Media
+    pages:
+      - {parser: ar_programme, url: "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-arts-ma-in-producing-for-film-television-and-new-media"}
+      - {parser: af_programme, url: "https://af.hkbu.edu.hk/en/programmes/ma-ftnm.html"}
+      - {parser: af_structure, url: "https://af.hkbu.edu.hk/en/programmes/ma-ftnm/mapftnm-programme-structure.html"}
+  - id: R-06
+    name: Master of Arts (MA) in Communication
+    pages:
+      - {parser: ar_programme, url: "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-arts-ma-in-communication"}
+      - {parser: comm_structure, url: "https://comm.hkbu.edu.hk/en/programmes/taught-postgraduate-programmes/macomm.html"}
+  - id: R-07
+    name: Master of Social Sciences (MSocSc) in Media Management
+    pages:
+      - {parser: ar_programme, url: "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-social-sciences-msocsc-in-media-management"}
+      - {parser: comm_structure, url: "https://comm.hkbu.edu.hk/en/programmes/taught-postgraduate-programmes/mmgt.html"}
