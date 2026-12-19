@@ -221,6 +221,7 @@ rules:
 - id: rule.apply.count_algorithm
   name: 稿件计数算法
   status: active
+  untested: 金标 CT-001 至 CT-014 检验，尚未运行；不换行空格、全角空格、中文、表情符号未规定（Q-187）
   use: calculation
   strength: normative
   applies_to: obj.apply.ps_version

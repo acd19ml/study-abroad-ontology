@@ -191,7 +191,7 @@ US-0603-AC7:
 US-0603-AC8:
   - {at: obj.apply.pending_score_file, p: 原有成绩不变，上传文件并更新成绩后关闭}
   - {at: act.apply.extract_background_facts, p: 口述提到新成绩的记为待补成绩文件，不更新原有成绩}
-  - {at: obj.apply.pending_score_file/与现有成绩比较, p: 成绩没提高的成绩单通常不上传}
+  - {at: obj.apply.pending_score_file/与现有成绩比较, p: 总分和各单项都没提高的成绩单不上传}
   - {at: act.apply.close_pending_score_file, p: 顾问决定不上传这次成绩时手动关闭，记关闭原因}
 US-0603-AC9:
   - {at: act.apply.extract_background_facts, p: 读考试类别、听说读写四个单项和总分、考试日期、签发日期、成绩单编号}
