@@ -419,6 +419,31 @@ objects:
       meaning: 类别为成绩时填写，以学生上传的成绩文件为准（BR-39）；更正后记最新的值，旧值见更正记录
       when_empty: 不是成绩类事实
       refs: [BR-06, US-0505, Q-107]
+    - key: test_date
+      name: 考试日期
+      type: 日期
+      meaning: 从成绩文件读出的考试日期；判断哪次成绩最新、成绩是否仍有效时用（有效期提醒不在发布 1，OQ-33）。同一份成绩单读出的各条成绩记相同的值
+      when_empty: 不是从成绩文件读出的成绩，或成绩文件上没有
+      refs: [US-0603-AC9, Q-185]
+    - key: report_issue_date
+      name: 签发日期
+      type: 日期
+      meaning: 成绩单的签发日期
+      when_empty: 不是从成绩文件读出的成绩，或成绩文件上没有
+      refs: [US-0603-AC9, Q-185]
+    - key: report_number
+      name: 成绩单编号
+      type: 文本
+      meaning: 成绩单上的编号，如雅思的 Test Report Form Number；网申时由顾问填写
+      when_empty: 不是从成绩文件读出的成绩，或成绩文件上没有
+      refs: [US-0603-AC9, Q-185]
+    - key: test_module
+      name: 考试类别
+      type: 枚举
+      values: [{key: academic, name: 学术类}, {key: general_training, name: 培训类}]
+      meaning: 雅思成绩的考试类别；对照入学要求时用（一般研究生项目要求学术类，待确认，以各项目要求为准）
+      when_empty: 不是雅思成绩
+      refs: [US-0603-AC9, Q-185]
     - key: source
       name: 来源
       type: 枚举
