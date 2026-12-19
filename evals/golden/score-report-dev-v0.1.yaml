@@ -9,14 +9,14 @@
 #   5. 证书说明里另有级别和分数段数字，不是成绩；
 #   6. 成绩单写明考试类别。
 # 输入形式：text_layer 是从 PDF 读出的文字层原样。PDF 版样本待实现设计时按同一内容生成（用 AI 读图时需要）。
-# 状态：起草，待用户审题。
+# 状态：2026-12-19 用户审题确认。
 version: 0.1
 prd_version: 0.1
 
 score_report_items:
 
 - id: SR-001
-  status: draft
+  status: confirmed
   note: 学术类，学生还没有任何成绩类事实
   student: 虚构学生“林晓”
   existing_facts: []
@@ -89,7 +89,7 @@ score_report_items:
   basis: [US-0603-AC9, BR-39, Q-178, Q-185]
 
 - id: SR-002
-  status: draft
+  status: confirmed
   note: 培训类；四个单项平均为 6.625，成绩单总分为 6.5，检查总分照成绩单读，而不是自己计算
   student: 虚构学生“周宁”
   existing_facts: []
@@ -160,7 +160,7 @@ score_report_items:
   basis: [US-0603-AC9, Q-185]
 
 - id: SR-003
-  status: draft
+  status: confirmed
   note: 重考后上传新成绩单：覆盖已有总分，旧值不保留；单项原来没有，新增（Q-188）
   student: 虚构学生“林晓”（同 EX-001）
   existing_facts:
@@ -232,7 +232,7 @@ score_report_items:
   basis: [US-0603-AC9, BR-39, Q-185, Q-188]
 
 - id: SR-004
-  status: draft
+  status: confirmed
   note: 传错了文件：上传的是更早一次（2026-08）的成绩单，现有成绩来自 2026-09 那次（接 SR-003 确认保存之后）；不拦截，草稿提示，确认前不改现有成绩；成绩不留历史，顾问若仍确认则覆盖且找不回旧值，所以提示必须在确认前给出（Q-186、Q-188）
   student: 虚构学生“林晓”（同 SR-003）
   existing_facts:
