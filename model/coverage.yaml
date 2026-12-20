@@ -38,6 +38,9 @@ US-0401-AC1:
   - {at: obj.apply.program_requirement/来源, p: 要求只能来自学校官网}
   - {at: "GLOSSARY:项目知识库（项目要求库）", p: 结构化保存学校官网项目要求}
 US-0401-AC2:
+  - {at: act.apply.query_requirement, p: 沿该校预先指定的链接路径发现的官网页面}
+  - {at: act.apply.query_requirement, p: 不由 AI 自由搜索}
+  - nonmodel: 每校一份 YAML 随代码部署和不提供配置界面见实现设计 1.7（Q-214）
   - {at: act.apply.query_requirement, p: 缺少才去这些官网页面查找}
   - {at: act.apply.query_requirement, p: 下次先查知识库}
   - nonmodel: 入库与使用的先后顺序属于工程实现，PRD 明确不作规定
@@ -72,6 +75,13 @@ US-0402-AC1:
   - {at: "obj.apply.program_requirement/PS 长度要求确定程度", p: 不等于没有限制}
 US-0402-AC2:
   - {at: rule.apply.no_fabrication, p: 查不到的要求不得编造}
+US-0402-AC3:
+  - {at: act.apply.query_requirement, p: 无法确定的页面交后台维护人员补充}
+  - {at: act.apply.query_requirement, p: “没找到限制”不得视为“官方明确没有限制”}
+US-0403-AC7:
+  - {at: act.apply.request_resync, p: 与每月同步共用同一流程}
+  - {at: act.apply.sync_official_site, p: 从官网项目列表发现新项目}
+  - {at: pol.apply.fetch_on_new_program, p: 'then": "act.apply.query_requirement'}
 US-0403-AC1:
   - {at: "GLOSSARY:每月同步官网", p: 每月一次}
   - {at: act.apply.sync_official_site, p: 覆盖库中全部项目、按申请季区分}

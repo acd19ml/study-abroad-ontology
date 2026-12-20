@@ -320,7 +320,7 @@ policies:
   untested: 开发集没有题目检验
   trigger: evt.apply.resync_requested
   then: act.apply.sync_official_site
-  refs: [US-0401-AC2, Q-180]
+  refs: [US-0401-AC2, US-0403-AC7, Q-180, Q-214]
 
 - id: pol.apply.recheck_on_limit_change
   name: 长度要求变化即重新检查
@@ -346,8 +346,8 @@ policies:
   untested: 开发集没有题目检验
   trigger: evt.apply.program_found
   then: act.apply.query_requirement
-  description: 该校还没有解析规则时，转“AI 抽取项目要求”
-  refs: [US-0401-AC2, Q-178, Q-179, Q-180]
+  description: 将新项目、申请季和发现的项目入口页交给查询项目要求
+  refs: [US-0401-AC2, US-0403-AC7, Q-178, Q-179, Q-180, Q-214]
 
 - id: pol.apply.monthly_sync
   name: 每月同步官网

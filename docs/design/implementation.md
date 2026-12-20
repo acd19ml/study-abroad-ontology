@@ -44,7 +44,7 @@
 | 原则 | 做法 |
 |---|---|
 | 键 | 代理主键 UUID；模型身份建唯一约束；关联表用两侧外键作联合主键 |
-| 第一范式 | 被引用的列表拆子表：`program_stream`（分支选项）、`requirement_material`（材料要求）；带结构的历史记录拆子表：`background_fact_correction`、`application_submit_correction`；只作展示的链接列表（官网页面）保留 `text[]`，待 OQ-32 |
+| 第一范式 | 被引用的列表拆子表：`program_stream`（分支选项）、`requirement_material`（材料要求）；带结构的历史记录拆子表：`background_fact_correction`、`application_submit_correction`；官网页面列表保留 `text[]` 记录同步结果（第 1.7 节） |
 | 第三范式 | 可推算的业务事实不存；保留的冗余写明理由：计数是检查当时的快照（计数算法可能变）；冲突记录的两个值是发现时的快照；`application.program_requirement_id` 由复合外键保证与项目、申请季、所选分支一致 |
 | 完整性 | 可空按模型推出；枚举和状态带 CHECK；目标批次、所选分支、要求的分支用复合外键约束在同一条项目要求内；复合外键做不到的（清单项的最终版本、材料）由入口检查 |
 | 删除 | 组合关系级联删除；引用关系禁止删除被引用方；不做软删除 |
@@ -67,7 +67,6 @@
 | `run_feedback` | “答错了” | 运行 ID、反馈人、说明 |
 | `conversation`、`conversation_message` | 问 AI 的会话与消息 | 所属用户；每问的对话焦点、运行 ID |
 | `idempotency_key` | 命令接口的幂等键 | 键、接口、回执、过期时间 |
-| `site_parse_rule`（占位） | 各校官网解析规则与页面的后台维护 | 待 OQ-32 定后设计 |
 
 ### 1.4 业务事实
 
@@ -85,9 +84,10 @@
 - 学校来源策略用文本成员“学校”关联学校：是 BA-L1 的缺口，已改为组合关系 `rel.apply.school_has_source_policy`。
 - 申请的唯一约束只用“学生 + 项目要求”，约束不住“同一项目同一申请季一条申请”：是表设计问题，已改为按模型身份 `(student_id, program_id, season)` 建唯一约束，用复合外键指向项目要求；“一个项目只选一个分支”（`rule.apply.one_stream`）由数据库直接保证。
 
-### 1.7 待确认
+### 1.7 官网页面配置与入库结果（Q-214）
 
-- 官网页面与解析规则的维护表等 OQ-32。
+- 来源配置随代码部署，发布 1 无需维护表和配置接口。配置文件与解析规则的分工见[项目知识库模块](modules/program_knowledge.md)第 2 节。
+- `school_source_policy.common_pages`、`program.program_page` 记录同步取得的学校公共页面和项目页面。下次允许访问哪些页面仍由配置和解析规则决定，数据库中的链接不能扩大访问范围。项目要求的“来源”按要求项记实际出处，页面清单不能替代逐项出处。
 
 ## 2. 接口（定稿，Q-198、Q-199、Q-207）
 
@@ -120,7 +120,7 @@
 | 接口 | BA-L1 |
 |---|---|
 | `GET /programs?country=&school=`；`GET /programs/{id}`（各申请季、分支的要求，手动修正、冲突、差异） | `obj.apply.program`、`obj.apply.program_requirement` 等 |
-| `POST /programs/resync` | `act.apply.request_resync` |
+| `POST /programs/resync`（按每月同步范围发起，返回任务 ID，不传新项目或任意网址，Q-214） | `act.apply.request_resync` |
 | `POST /requirements/{id}/verify` | `act.apply.verify_ai_requirement` |
 | `POST /requirements/{id}/manual-corrections` | `act.apply.record_manual_correction` |
 | `POST /conflicts/{id}/confirm`（选定方案） | `act.apply.confirm_conflict` |

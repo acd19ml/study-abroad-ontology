@@ -18,11 +18,11 @@ objects:
       kind: 外部适配
       varies_by: 学校
       serves: [act.apply.query_requirement, act.apply.sync_official_site]
-      meaning: 按该校官网页面的结构确定性取得项目要求，不用大模型；取得的成员为两个活动后置结果中列出的项目要求、申请批次等成员（Q-179）
-      input: {官网页面: 文本, 学校: 学校, 申请项目: 申请项目, 申请季: 项目要求.申请季}
-      output: {项目要求: 项目要求, 申请批次: [申请批次], 对不上的项: [文本]}
-      on_failure: 规则对不上页面的项列为待核对并提醒顾问；该校还没有解析规则的转“AI 抽取项目要求”
-      refs: [Q-179, Q-193, Q-211]
+      meaning: 按该校规则解析官网列表取得项目及入口页，按预先指定的链接路径发现其他官网页面，解析要求并逐项保留出处。按页面种类返回相应结果，不用大模型
+      input: {官网页面: 文本, 页面地址: 文本, 学校: 学校, 申请季: 项目要求.申请季}
+      output: {列表中的项目: [申请项目], 后续官网页面: [文本], 项目要求: 项目要求, 申请批次: [申请批次], 对不上的项: [文本]}
+      on_failure: 无法确定的页面由后台维护人员补充，受影响的要求项列为待核对并提醒顾问。规则失配不转 AI
+      refs: [Q-179, Q-193, Q-211, Q-214]
   attributes:
     - key: school_name
       name: 学校名称
@@ -60,9 +60,8 @@ objects:
     - key: program_page
       name: 官网页面集合
       type: 列表
-      meaning: 该项目要求所在的官网页面（往往不止一个，信息分散），在后台维护，不在顾问界面呈现和修改；查官网只查这些页面，不由 AI 搜索。维护方式待定（OQ-32）
-      recorded_by: role.apply.consultant
-      refs: [US-0401-AC2, Q-179, Q-180]
+      meaning: 该项目要求所在的官网页面，包括后台指定的页面和按该校规则发现的页面。顾问不在界面维护，AI 不自由搜索
+      refs: [US-0401-AC2, Q-179, Q-180, Q-214]
     - key: streams
       name: 分支选项
       type: 列表
@@ -75,7 +74,7 @@ objects:
 - id: obj.apply.program_requirement
   name: 项目要求
   status: active
-  description: 某项目某申请季（有分支的按分支）的官方要求，结构化记录在项目知识库中。申请季是标识的一部分，不是作用域（Q-096 G3）。
+  description: 某项目某申请季（有分支的按分支）的官方要求，结构化记录在项目知识库中。申请季是标识的一部分，不是作用域（Q-096 G3）。页面尚未找齐时，受影响项待核对，不能凭空值断定官网没有要求（Q-214）。
   identity: [申请项目, 申请季, 分支]
   extension_points:
     - id: ext.apply.ai_extract_requirement
@@ -83,11 +82,11 @@ objects:
       status: active
       kind: 大模型调用
       serves: [act.apply.ai_extract_requirement]
-      meaning: 由大模型从顾问定义的官网页面抽取要求项，每项记出处页面；找不到的记“没找到限制”，不编造（Q-179）
+      meaning: 由大模型仅从后台已指定的官网页面抽取要求项，每项记出处页面；找不到的记“没找到限制”，不编造（Q-179）
       input: {官网页面: 文本}
       output: {项目要求: 项目要求, 申请批次: [申请批次], 出处页面: [文本]}
       on_failure: 重试后仍失败的，任务记为失败并在工作台列出，由顾问重新同步
-      refs: [Q-179, Q-195, Q-211]
+      refs: [Q-179, Q-195, Q-211, Q-214]
   attributes:
     - key: season
       name: 申请季
@@ -206,9 +205,8 @@ objects:
     - key: common_pages
       name: 学校公共页面
       type: 列表
-      meaning: 该校各项目共用的官方页面链接（如研究生院申请说明页），每所学校定义一次，在后台维护，不在顾问界面呈现和修改（OQ-32）
-      recorded_by: role.apply.consultant
-      refs: [US-0401-AC2, Q-179, Q-180]
+      meaning: 该校各项目共用的官方页面链接（如研究生院申请说明页），每所学校在后台指定一次，不在顾问界面维护
+      refs: [US-0401-AC2, Q-179, Q-180, Q-214]
   retired_keys: [school]  # 学校：文本成员改为关系“学校的来源策略”（Q-202）
   refs: [US-0401-AC6, B14, Q-153, Q-202, GLOSSARY]
 
