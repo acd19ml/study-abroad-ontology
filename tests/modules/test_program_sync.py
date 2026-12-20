@@ -87,3 +87,40 @@ def test_unreachable_page_keeps_the_value_lists_it_pending_and_next_success_clea
     env.resync()
     assert env.detail(R07)["requirements"][0]["pending"] == []
 
+
+
+# ---------- 兜底（临时）：同步的后置结果。基于模型的测试覆盖系统活动后删除（工单 06 第 3 段，用户选 A 先以 B 兜底） ----------
+
+def _word_limit_450(url, html):
+    return html.replace("500-word", "450-word") if "producing" in url else html
+
+
+def test_bridge_changed_official_value_overwrites_and_records_the_difference(env):
+    env.resync()
+    env.page["edit"] = _word_limit_450
+    env.resync()
+    q = env.detail(R05)["requirements"][0]
+    assert q["ps_word_limit"] == 450
+    assert [(c["item"], c["old_value"], c["new_value"]) for c in q["changes"]] == [("ps_word_limit", "500", "450")]
+
+
+def test_bridge_manual_correction_is_kept_and_a_differing_official_value_becomes_one_conflict(env):
+    env.resync()
+    rid = env.detail(R05)["requirements"][0]["id"]
+    r = env.client.post(f"/api/requirements/{rid}/manual-corrections", json={"item": "ps_word_limit", "value": 600})
+    assert r.status_code == 200, r.text
+    env.page["edit"] = _word_limit_450
+    env.resync()
+    env.resync()
+    q = env.detail(R05)["requirements"][0]
+    assert q["ps_word_limit"] == 600 and q["changes"] == []
+    assert [(c["item"], c["official_value"], c["manual_value"]) for c in q["conflicts"]] == [("ps_word_limit", "450", "600")]
+
+
+def test_bridge_unreadable_rounds_are_pending_and_the_old_rounds_stay(env):
+    env.resync()
+    env.page["edit"] = lambda url, html: html.replace("(non-local)", "(nonlocal)") if "media-management" in url else html
+    env.resync()
+    q = env.detail(R07)["requirements"][0]
+    assert [p["item"] for p in q["pending"]] == ["rounds"]
+    assert [x["round_name"] for x in q["rounds"]] == ["non-local", "local"]
