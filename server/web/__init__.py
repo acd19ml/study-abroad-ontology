@@ -31,6 +31,8 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
     app.state.db_url, app.state.projection, app.state.registry = db_url, projection, registry
     app.state.clock = clock or (lambda: datetime.now(timezone.utc))
     app.state.workbench_providers = []  # 各模块登记事项提供方（工单 06 起）
+    app.state.task_kinds = {}  # 各模块登记的任务类别 -> 处理函数（执行者另起时一并加载）
+    app.state.resumers = {}  # 任务类别 -> 等待输入后的续办函数（tasks.md 第 2 节）
     allowed = _origins()
     secure = os.environ.get("APP_COOKIE_SECURE", "0") == "1"
 
@@ -99,6 +101,16 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
             raise NotVisible()
         return {"id": str(row[0]), "status": row[1], "attempts": row[2], "error": row[3],
                 "object": [row[4], row[5]] if row[4] else None}
+
+    @api.post("/tasks/{task_id}/pasted-text", operation_id="task_pasted_text")
+    def task_pasted_text(task_id: UUID, text: str = Body(embed=True, min_length=1), s: auth.Subject = Depends(subject),
+                         c=Depends(conn)):
+        """等待输入的任务收到用户粘贴的文字，由续办函数完成（tasks.md 第 2 节）。"""
+        from server import tasks
+        try:
+            return {"result": tasks.provide_input(c, str(task_id), text, app.state.resumers)}
+        except tasks.NotWaiting:
+            return JSONResponse({"kind": "not_waiting", "detail": "这个任务不在等待输入"}, status_code=409)
 
     app.state.api = api
     return app

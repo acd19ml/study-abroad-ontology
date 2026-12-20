@@ -109,3 +109,27 @@ def test_monthly_schedule_registers_once_per_period(conn):
     assert tasks.schedule_due(conn, p, feb_1 + timedelta(hours=5)) == feb  # 进程重启后再查：不重复登记
     keys = [k for (k,) in conn.execute("SELECT idempotency_key FROM task ORDER BY created_at")]
     assert keys == ["pol.t.monthly:2027-01", "pol.t.monthly:2027-02"]
+
+
+def test_waiting_for_input_resumes_with_the_pasted_text_and_releases_dependents(conn):
+    """解析兜底的最后一步（模块设计 tasks.md 第 2 节）：等人输入，不重领；输入后由续办函数完成，依赖它的任务再执行。"""
+    def ask(c, params):
+        raise tasks.NeedsInput({"tried": ["text_layer"]})
+
+    def resume(c, params, text, waiting):
+        return {"text": text, "file": params["file"], "tried": waiting["tried"]}
+
+    tid = tasks.enqueue(conn, "parse", {"file": "f1"}, "p")
+    after = tasks.enqueue(conn, "use", {}, "u", after=[tid])
+    ran = []
+    h = {"parse": ask, "use": lambda c, p: ran.append("use") or {}}
+    assert tasks.run_one(conn, h, T0) == tid
+    assert conn.execute("SELECT status, result FROM task WHERE id = %s", (tid,)).fetchone() == (
+        "waiting_input", {"tried": ["text_layer"]})
+    assert tasks.run_one(conn, h, T0 + timedelta(hours=1)) is None  # 不重领，依赖它的也不执行
+    with pytest.raises(tasks.NotWaiting):
+        tasks.provide_input(conn, after, "x", {"parse": resume})
+    tasks.provide_input(conn, tid, "顾问粘贴的正文", {"parse": resume})
+    assert conn.execute("SELECT status, result FROM task WHERE id = %s", (tid,)).fetchone() == (
+        "done", {"text": "顾问粘贴的正文", "file": "f1", "tried": ["text_layer"]})
+    assert tasks.run_one(conn, h, T0 + timedelta(hours=1)) == after and ran == ["use"]

@@ -1,0 +1,152 @@
+"""文件与解析（模块设计 files.md 第 4 节）：兜底链每一步用虚构样本，阈值边界，大模型失败转下一步，粘贴后完成；类型与大小限制。
+经接口上传、经后台执行解析、经接口读结果；大模型用假实现。"""
+import io
+from datetime import datetime, timezone
+
+import pytest
+from fastapi.testclient import TestClient
+
+from server import llm, worker
+from server.db.migrate import migrate
+from server.main import create_app, login
+
+NOW = datetime(2027, 1, 10, 12, 0, tzinfo=timezone.utc)
+PROSE = "This is a fictional reference letter for a made-up applicant who studied media in a made-up college. "
+
+
+def pdf(content: bytes, xobject: bytes | None = None) -> bytes:
+    """手写的最小 PDF：一页，Helvetica 文字流；可带一张 JPEG 图像（扫描件）。"""
+    objs = [b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >>"
+            + (b" /XObject << /Im1 6 0 R >>" if xobject else b"") + b" >> >>",
+            b"<< /Length %d >>\nstream\n" % len(content) + content + b"\nendstream",
+            b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    if xobject:
+        objs.append(b"<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /ColorSpace /DeviceGray /BitsPerComponent 8"
+                    b" /Filter /DCTDecode /Length %d >>\nstream\n" % len(xobject) + xobject + b"\nendstream")
+    out, offsets = bytearray(b"%PDF-1.4\n"), []
+    for i, o in enumerate(objs, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % i + o + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1) + b"".join(b"%010d 00000 n \n" % x for x in offsets)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, xref)
+    return bytes(out)
+
+
+def text_pdf(text: str) -> bytes:
+    return pdf(b"BT /F1 10 Tf 20 700 Td (" + text.encode("latin-1") + b") Tj ET")
+
+
+def docx(text: str) -> bytes:
+    import docx as d
+    doc, buf = d.Document(), io.BytesIO()
+    doc.add_paragraph(text)
+    doc.save(buf)
+    return buf.getvalue()
+
+
+class FakeVision:
+    def __init__(self, text="扫描件上读出的文字", fail=False):
+        self.text, self.fail, self.calls = text, fail, []
+
+    def vision_text(self, task, image, content_type, run_id, **kw):
+        self.calls.append(content_type)
+        if self.fail:
+            raise llm.LlmError("HTTP 503")
+        return self.text, llm.Usage("m-v", 10, 10, 1, 0.0, 0)
+
+
+@pytest.fixture
+def make(empty_db, tmp_path):
+    migrate(empty_db)
+
+    def _make(vision=None):
+        app = create_app(empty_db, clock=lambda: NOW, llm_client=vision, data_dir=tmp_path)
+        return login(TestClient(app), "consultant")
+    return _make
+
+
+def upload(c, data, name, ctype, vision=False):
+    return c.post(f"/api/files?name={name}&vision={'true' if vision else 'false'}", content=data, headers={"content-type": ctype})
+
+
+def parsed(c, fid):
+    worker.drain(c.app.state.db_url, c.app.state.projection, c.app.state.registry, lambda: NOW, extra=c.app.state.task_kinds)
+    return c.get(f"/api/files/{fid}").json()
+
+
+def test_pdf_with_a_text_layer_is_parsed_by_the_text_layer(make):
+    c = make(FakeVision())
+    r = upload(c, text_pdf(PROSE * 3), "letter.pdf", "application/pdf")
+    assert r.status_code == 200, r.text
+    f = parsed(c, r.json()["id"])
+    assert (f["status"], f["step"], f["via_llm"]) == ("parsed", "text_layer", False)
+    assert "fictional reference letter" in f["text"]
+    assert c.get(f"/api/files/{r.json()['id']}/content").content == text_pdf(PROSE * 3)
+
+
+def test_docx_and_plain_text_use_the_text_layer(make):
+    c = make()
+    f = parsed(c, upload(c, docx("虚构的经历描述。" * 30), "cv.docx",
+                         "application/vnd.openxmlformats-officedocument.wordprocessingml.document").json()["id"])
+    assert (f["status"], f["step"]) == ("parsed", "text_layer") and f["text"].startswith("虚构的经历描述。")
+    f = parsed(c, upload(c, ("虚构的口述记录" * 40).encode(), "notes.txt", "text/plain").json()["id"])
+    assert (f["status"], f["step"]) == ("parsed", "text_layer")
+
+
+def test_text_layer_threshold_counts_non_whitespace_characters(make):
+    c = make()
+    at = parsed(c, upload(c, text_pdf("a b " * 100), "at.pdf", "application/pdf").json()["id"])  # 200 个非空白字符
+    below = parsed(c, upload(c, text_pdf("a b " * 99 + "a"), "below.pdf", "application/pdf").json()["id"])  # 199 个
+    assert at["status"] == "parsed" and below["status"] == "pending" and below["task"]["status"] == "waiting_input"
+
+
+def test_garbled_text_layer_falls_through_to_the_next_step(make):
+    v = FakeVision()
+    c = make(v)
+    junk = "".join(chr(1 + i % 20) for i in range(400))  # 控制字符：字体没有编码映射时常见
+    f = parsed(c, upload(c, pdf(b"BT /F1 10 Tf 20 700 Td (" + junk.encode("latin-1") + b") Tj ET", b"\xff\xd8fakejpeg\xff\xd9"),
+                         "scan.pdf", "application/pdf", vision=True).json()["id"])
+    assert (f["status"], f["step"], f["via_llm"]) == ("parsed", "vision", True) and v.calls == ["image/jpeg"]
+
+
+def test_scanned_pdf_and_image_go_to_the_vision_model_when_allowed(make):
+    v = FakeVision()
+    c = make(v)
+    f = parsed(c, upload(c, pdf(b"q Q", b"\xff\xd8fakejpeg\xff\xd9"), "scan.pdf", "application/pdf", vision=True).json()["id"])
+    assert (f["status"], f["step"], f["text"]) == ("parsed", "vision", "扫描件上读出的文字")
+    f = parsed(c, upload(c, b"\x89PNG\r\n\x1a\nfake", "photo.png", "image/png", vision=True).json()["id"])
+    assert (f["step"], v.calls) == ("vision", ["image/jpeg", "image/png"])
+
+
+def test_vision_is_skipped_when_not_allowed(make):
+    v = FakeVision()
+    c = make(v)
+    f = parsed(c, upload(c, b"\x89PNG\r\n\x1a\nfake", "photo.png", "image/png", vision=False).json()["id"])
+    assert f["task"]["status"] == "waiting_input" and v.calls == []
+
+
+def test_vision_failure_moves_on_to_pasting(make):
+    c = make(FakeVision(fail=True))
+    f = parsed(c, upload(c, b"\x89PNG\r\n\x1a\nfake2", "photo.png", "image/png", vision=True).json()["id"])
+    assert f["status"] == "pending" and f["task"]["status"] == "waiting_input"
+    assert [s["step"] for s in f["task"]["result"]["tried"]] == ["text_layer", "ocr", "vision"]
+
+
+def test_pasted_text_completes_the_parse(make):
+    c = make()
+    fid = upload(c, b"\x89PNG\r\n\x1a\nfake", "photo.png", "image/png").json()["id"]
+    f = parsed(c, fid)
+    r = c.post(f"/api/tasks/{f['task']['id']}/pasted-text", json={"text": "顾问粘贴的正文"})
+    assert r.status_code == 200, r.text
+    f = c.get(f"/api/files/{fid}").json()
+    assert (f["status"], f["step"], f["text"], f["task"]["status"]) == ("parsed", "pasted", "顾问粘贴的正文", "done")
+    assert c.post(f"/api/tasks/{f['task']['id']}/pasted-text", json={"text": "再贴一次"}).status_code == 409
+
+
+def test_unsupported_type_and_oversized_files_are_refused(make, monkeypatch):
+    c = make()
+    assert upload(c, b"MZ...", "a.exe", "application/octet-stream").status_code == 422
+    monkeypatch.setenv("FILES_MAX_BYTES", "100")
+    assert upload(c, b"x" * 101, "big.txt", "text/plain").status_code == 422

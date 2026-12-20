@@ -15,13 +15,18 @@ from server.projection import Projection
 PROJECTION = Path(__file__).with_name("projection") / "data" / "projection.json"
 
 
+_UNSET = object()
+
+
 def create_app(db_url: str | None = None, clock=None, projection: Projection | None = None, registry: Registry | None = None,
-               fetch=None):
+               fetch=None, llm_client=_UNSET, data_dir=None):
+    """llm_client：大模型出口，缺省按环境变量配置（没配为 None）；测试传假实现。data_dir：上传文件的数据盘目录。"""
     import json
     db_url = db_url or os.environ.get("DATABASE_URL", "postgresql://apply:apply-local@127.0.0.1:54329/apply")
     if projection is None:
         projection = Projection.load(PROJECTION, expect_version=json.loads(PROJECTION.read_text(encoding="utf-8"))["version"])
-    from server import program_knowledge, student_profile
+    from server import files, llm, program_knowledge, student_profile
+    from server.files import api as files_api
     from server.activity import check_registry
     from server.program_knowledge import api as program_api
     from server.student_profile import api as student_api
@@ -29,7 +34,13 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
         registry = Registry()
         program_knowledge.register(registry, projection, fetch=fetch, clock=clock)
         student_profile.register(registry, projection, clock=clock)
+    if llm_client is _UNSET:
+        cfg = llm.Config.from_env()
+        llm_client = llm.Llm(cfg, db_url) if cfg else None
+    data_dir = Path(data_dir or os.environ.get("DATA_DIR", Path(__file__).parent.parent / "var" / "data"))
     app = web.build(db_url, projection, registry, clock)
+    app.state.llm = llm_client
+    files_api.mount(app, files.Deps(data_dir, projection.version, vision=llm_client))
     program_api.mount(app)
     student_api.mount(app)
     check_registry(projection, registry, program_knowledge.ACTIVITIES + student_profile.ACTIVITIES)

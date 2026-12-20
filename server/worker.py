@@ -16,13 +16,14 @@ IDLE_SECONDS = 2
 SCHEDULE_EVERY = 60
 
 
-def handlers(projection, registry) -> dict:
-    return {"activity": task_handler(projection, registry)}
+def handlers(projection, registry, extra: dict | None = None) -> dict:
+    """extra：各模块登记的任务类别（app.state.task_kinds，如文件解析）。"""
+    return {"activity": task_handler(projection, registry)} | (extra or {})
 
 
-def drain(db_url: str, projection, registry, now, limit: int = 10_000) -> int:
+def drain(db_url: str, projection, registry, now, limit: int = 10_000, extra: dict | None = None) -> int:
     """执行到没有可执行的任务为止，返回执行的个数（测试与手动运行用）。now() 给当前时间。"""
-    n, h = 0, handlers(projection, registry)
+    n, h = 0, handlers(projection, registry, extra)
     with psycopg.connect(db_url, autocommit=True) as c:
         while n < limit and tasks.run_one(c, h, now()) is not None:
             n += 1
@@ -32,7 +33,7 @@ def drain(db_url: str, projection, registry, now, limit: int = 10_000) -> int:
 def main() -> None:
     from server.main import create_app
     st = create_app().state
-    h, last = handlers(st.projection, st.registry), None
+    h, last = handlers(st.projection, st.registry, st.task_kinds), None
     while True:
         now = st.clock()
         with psycopg.connect(st.db_url, autocommit=True) as c:

@@ -41,6 +41,31 @@ class Blocked(Exception):
         return self.rule_id
 
 
+class NeedsInput(Exception):
+    """要人输入才能继续（如解析兜底的最后一步）：任务进入“等待输入”，result 记已做的情况；输入经 provide_input 续办。"""
+    def __init__(self, result: dict | None = None):
+        super().__init__("等待输入")
+        self.result = result or {}
+
+
+class NotWaiting(Exception):
+    """任务不在“等待输入”状态。"""
+
+
+def provide_input(conn, task_id: str, text: str, resumers: dict) -> dict:
+    """收到人的输入：按任务类别的续办函数 resumer(conn, params, text, waiting) 完成任务，与之同一事务；
+    waiting 为进入等待时记下的情况（NeedsInput.result）。"""
+    with conn.transaction():
+        row = conn.execute("SELECT kind, params, result FROM task WHERE id = %s AND status = 'waiting_input' FOR UPDATE",
+                           (task_id,)).fetchone()
+        if row is None:
+            raise NotWaiting(task_id)
+        result = resumers[row[0]](conn, row[1], text, row[2] or {})
+        conn.execute("UPDATE task SET status = 'done', result = %s, updated_at = now() WHERE id = %s",
+                     (json.dumps(result, ensure_ascii=False, default=str), task_id))
+    return result
+
+
 def claim(conn, now: datetime, lease: timedelta = LEASE) -> Task | None:
     """领取一个可执行的任务：待执行且已到点、依赖都已完成；或执行中而租约已过期（执行者卡住或重启）。"""
     with conn.transaction():
@@ -67,6 +92,9 @@ def run_one(conn, handlers: dict, now: datetime) -> str | None:
             result = handlers[t.kind](conn, t.params)
             conn.execute("UPDATE task SET status = 'done', result = %s, lease_until = NULL, updated_at = now() WHERE id = %s",
                          (json.dumps(result, ensure_ascii=False, default=str), t.id))
+    except NeedsInput as ex:
+        conn.execute("UPDATE task SET status = 'waiting_input', result = %s, lease_until = NULL, updated_at = now() WHERE id = %s",
+                     (json.dumps(ex.result, ensure_ascii=False, default=str), t.id))
     except Blocked as ex:
         conn.execute("UPDATE task SET status = 'blocked', rule_id = %s, lease_until = NULL, updated_at = now() WHERE id = %s",
                      (ex.blocked_by, t.id))

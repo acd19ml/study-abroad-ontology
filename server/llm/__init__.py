@@ -1,0 +1,161 @@
+"""大模型出口（模块设计 llm.md、ADR 0006）。B 类：所有大模型调用经这里——按任务类别选模型、去标识、超时与重试、用量与费用、告警。
+
+接口为 OpenAI 兼容的 /chat/completions；地址、密钥、模型、单价来自配置（环境变量），不写在代码中。
+用量另起连接写入 llm_call：调用花了钱就记下，不随调用方的事务回滚。
+"""
+from __future__ import annotations
+
+import base64
+import json
+import logging
+import os
+import re
+import time
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+
+import httpx
+import psycopg
+
+log = logging.getLogger("server.llm")
+RETRIES = 2  # 超时或 5xx 重试 2 次（架构设计 9.4）
+BACKOFF = 2.0  # 第 n 次重试前等 BACKOFF ** n 秒
+
+
+class LlmError(Exception):
+    """重试后仍失败，或请求本身有误：由调用方决定转兜底链下一步、任务记为失败等。"""
+
+
+@dataclass(frozen=True)
+class Config:
+    base_url: str
+    api_key: str
+    models: dict  # 任务类别 -> 模型；"default" 为缺省
+    price_in: float = 0.0  # 每百万输入 token 的费用（元）
+    price_out: float = 0.0
+    alert: float = 200.0  # 当月累计费用告警线（元）
+    timeout: float = 60.0
+
+    def model(self, task):
+        return self.models.get(task) or self.models["default"]
+
+    @classmethod
+    def from_env(cls, env=os.environ) -> "Config | None":
+        """LLM_BASE_URL、LLM_API_KEY、LLM_MODEL（缺省模型）、LLM_MODEL_<任务类别大写>、LLM_PRICE_IN/OUT、LLM_ALERT、LLM_TIMEOUT。
+        没配地址或密钥时返回 None：没有大模型可调，兜底链跳过这一步，调用方另行处理。"""
+        if not env.get("LLM_BASE_URL") or not env.get("LLM_API_KEY") or not env.get("LLM_MODEL"):
+            return None
+        models = {"default": env["LLM_MODEL"]}
+        models |= {k[len("LLM_MODEL_"):].lower(): v for k, v in env.items() if k.startswith("LLM_MODEL_") and v}
+        return cls(env["LLM_BASE_URL"].rstrip("/"), env["LLM_API_KEY"], models, float(env.get("LLM_PRICE_IN", 0)),
+                   float(env.get("LLM_PRICE_OUT", 0)), float(env.get("LLM_ALERT", 200)), float(env.get("LLM_TIMEOUT", 60)))
+
+
+@dataclass(frozen=True)
+class Usage:
+    model: str
+    tokens_in: int
+    tokens_out: int
+    duration_ms: int
+    cost: float
+    retries: int
+
+
+# 去标识（llm.md 第 3 节）：确定性替换，占位符不还原。前后不接字母数字，避免截取更长编号中的一段。
+_EDGE_L, _EDGE_R = r"(?<![0-9A-Za-z])", r"(?![0-9A-Za-z])"
+PATTERNS = [
+    (re.compile(_EDGE_L + r"\d{17}[\dXx]" + _EDGE_R), "[ID]"),
+    (re.compile(_EDGE_L + r"[EGDSP][A-Z]?\d{7,8}" + _EDGE_R), "[PASSPORT]"),
+    (re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+"), "[EMAIL]"),
+    (re.compile(r"(?:\+?86[\s-]?)?" + _EDGE_L + r"1[3-9]\d(?:[\s-]?\d{4}){2}" + _EDGE_R), "[PHONE]"),
+]
+
+
+def deidentify(text: str, names: dict | None = None) -> str:
+    """证件号、护照号、邮箱、手机号换成占位符；names 为本次调用涉及的人名 -> 替换词（由调用方给出）。"""
+    for pat, ph in PATTERNS:
+        text = pat.sub(ph, text)
+    for name in sorted(names or {}, key=len, reverse=True):
+        if name:
+            text = text.replace(name, names[name])
+    return text
+
+
+def _clean(messages, names):
+    out = []
+    for m in messages:
+        c = m["content"]
+        if isinstance(c, str):
+            c = deidentify(c, names)
+        else:
+            c = [dict(p, text=deidentify(p["text"], names)) if p.get("type") == "text" else p for p in c]
+        out.append({**m, "content": c})
+    return out
+
+
+@dataclass
+class Llm:
+    config: Config
+    db_url: str
+    transport: httpx.BaseTransport | None = None
+    sleep: object = time.sleep
+    clock: object = field(default=lambda: datetime.now(timezone.utc))
+
+    def structured(self, task: str, messages: list, schema: dict, run_id, names: dict | None = None):
+        """结构化输出：返回 (解析后的 JSON, Usage)。输出格式写进系统消息（接口只保证 JSON 对象，不校验结构）。"""
+        sys = {"role": "system", "content": "只输出一个 JSON 对象，符合以下 JSON Schema：\n" + json.dumps(schema, ensure_ascii=False)}
+        content, usage = self._call(task, [sys, *_clean(messages, names)], run_id, json_mode=True)
+        try:
+            return json.loads(content), usage
+        except json.JSONDecodeError as ex:
+            raise LlmError(f"输出不是 JSON：{ex}") from ex
+
+    def vision_text(self, task: str, image: bytes, content_type: str, run_id, prompt: str = "逐字读出图中的全部文字，保留原有的分行，不加说明。"):
+        url = f"data:{content_type};base64,{base64.b64encode(image).decode()}"
+        msg = {"role": "user", "content": [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": url}}]}
+        return self._call(task, [msg], run_id, json_mode=False)
+
+    def month_cost(self) -> float:
+        start = self.clock().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+        with psycopg.connect(self.db_url) as c:
+            return float(c.execute("SELECT coalesce(sum(cost), 0) FROM llm_call WHERE at >= %s", (start,)).fetchone()[0])
+
+    def _call(self, task, messages, run_id, json_mode):
+        model = self.config.model(task)
+        body = {"model": model, "messages": messages} | ({"response_format": {"type": "json_object"}} if json_mode else {})
+        headers = {"Authorization": f"Bearer {self.config.api_key}"}
+        started, retries, error = time.monotonic(), 0, None
+        with httpx.Client(transport=self.transport, timeout=self.config.timeout) as http:
+            while True:
+                try:
+                    r = http.post(f"{self.config.base_url}/chat/completions", json=body, headers=headers)
+                    if r.status_code < 500:
+                        break
+                    error = f"HTTP {r.status_code}"
+                except httpx.TimeoutException as ex:
+                    error = f"超时：{ex}"
+                if retries == RETRIES:
+                    self._record(task, model, run_id, 0, 0, started, retries, error)
+                    raise LlmError(error)
+                retries += 1
+                self.sleep(BACKOFF ** retries)
+        if r.status_code >= 400:
+            self._record(task, model, run_id, 0, 0, started, retries, f"HTTP {r.status_code}")
+            raise LlmError(f"HTTP {r.status_code}：{r.text[:300]}")
+        data = r.json()
+        u = data.get("usage") or {}
+        usage = self._record(task, model, run_id, u.get("prompt_tokens", 0), u.get("completion_tokens", 0), started, retries, None)
+        return data["choices"][0]["message"]["content"], usage
+
+    def _record(self, task, model, run_id, tin, tout, started, retries, error) -> Usage:
+        ms = int((time.monotonic() - started) * 1000)
+        cost = tin * self.config.price_in / 1e6 + tout * self.config.price_out / 1e6
+        with psycopg.connect(self.db_url, autocommit=True) as c:
+            c.execute("INSERT INTO llm_call (run_id, task, model, tokens_in, tokens_out, duration_ms, cost, retries, outcome, error, at)"
+                      " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                      (run_id, task, model, tin, tout, ms, cost, retries, "error" if error else "ok", error, self.clock()))
+        if cost:
+            total = self.month_cost()
+            if total - cost < self.config.alert <= total:
+                log.warning("本月大模型费用 %s 已达告警线 %s", round(total, 3), self.config.alert)
+        return Usage(model, tin, tout, ms, cost, retries)
