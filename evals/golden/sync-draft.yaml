@@ -1,4 +1,4 @@
-# Q-191、Q-214、Q-215。供审题，未纳入冻结的开发集 v0.2。
+# Q-191、Q-214、Q-215。GS-071～073 用户已确认（2026-12-20，Q-227）；GS-070 待定（答案要连到界面操作，见 Q-227）。四题定稿后一并并入开发集 v0.3。
 questions:
 - id: GS-070
   status: draft
@@ -19,7 +19,7 @@ questions:
   pair: GS-071
 
 - id: GS-071
-  status: draft
+  status: confirmed
   type: 情景判定
   level: L4
   phase: 一期
@@ -37,7 +37,7 @@ questions:
   pair: GS-070
 
 - id: GS-072
-  status: draft
+  status: confirmed
   type: 情景判定
   level: L3
   phase: 一期
@@ -55,7 +55,7 @@ questions:
   pair: GS-073
 
 - id: GS-073
-  status: draft
+  status: confirmed
   type: 情景判定
   level: L3
   phase: 一期

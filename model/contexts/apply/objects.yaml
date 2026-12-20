@@ -277,7 +277,6 @@ objects:
 - id: obj.apply.requirement_item_source
   name: 要求项出处
   status: active
-  untested: 待用户审题（Q-223）
   description: 项目要求中某一项的官网出处和最近一次核实日期，每项一条。各项分别核实，其他项核实成功不刷新本项（Q-215、Q-223）
   identity: [项目要求, 要求项]
   attributes:
@@ -299,7 +298,6 @@ objects:
 - id: obj.apply.pending_requirement_item
   name: 待核对项
   status: active
-  untested: 待用户审题（Q-215）
   description: 项目要求中本次未能核实的项。已有核实值继续有效，首次未知的项仍未知。同一项重复未核实只保留一条，核实后解除
   identity: [项目要求, 要求项]
   attributes:
