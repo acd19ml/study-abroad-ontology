@@ -270,6 +270,15 @@ def test_members_are_removed_one_by_one_and_only_under_the_current_root(conn):
     assert conn.execute("SELECT id FROM item ORDER BY id").fetchall() == [(2,), (3,)]
 
 
+def test_removal_accepts_a_target_key_given_as_text(conn):
+    """任务参数是 JSON，目标主键以文本给出；与库中取出的主键类型不同也是同一个根。"""
+    conn.execute("INSERT INTO item (id, box_id, weight) VALUES (1, 1, 1)")
+    reg = Registry()
+    reg.handles("act.t.unpack")(lambda ctx: Writes(removes=[("item", 1)]))
+    r = invoke(P, reg, ActivityRequest("act.t.unpack", ("盒子", "1"), {}, CONSULTANT, "page"), conn)
+    assert r.removed == {"item": [1]}
+
+
 @pytest.mark.parametrize("failures,ok", [(1, True), (2, False)])
 def test_deadlock_or_serialization_failure_is_retried_once(conn, failures, ok):
     reg = Registry()

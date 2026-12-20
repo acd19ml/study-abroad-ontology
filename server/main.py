@@ -15,7 +15,8 @@ from server.projection import Projection
 PROJECTION = Path(__file__).with_name("projection") / "data" / "projection.json"
 
 
-def create_app(db_url: str | None = None, clock=None, projection: Projection | None = None, registry: Registry | None = None):
+def create_app(db_url: str | None = None, clock=None, projection: Projection | None = None, registry: Registry | None = None,
+               fetch=None):
     import json
     db_url = db_url or os.environ.get("DATABASE_URL", "postgresql://apply:apply-local@127.0.0.1:54329/apply")
     if projection is None:
@@ -25,7 +26,7 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
     from server.program_knowledge import api as program_api
     if registry is None:
         registry = Registry()
-        program_knowledge.register(registry)
+        program_knowledge.register(registry, fetch=fetch, clock=clock)
     app = web.build(db_url, projection, registry, clock)
     program_api.mount(app)
     check_registry(projection, registry, program_knowledge.ACTIVITIES)

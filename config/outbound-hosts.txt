@@ -4,3 +4,6 @@
 localhost      # 本机开发
 127.0.0.1      # 本机开发与测试库
 testserver     # 测试客户端（FastAPI TestClient）的虚拟主机名，只在进程内，不外发
+ar.hkbu.edu.hk     # 浸大教务处研究生招生页（config/schools/hkbu.yaml，Q-214、Q-235）
+af.hkbu.edu.hk     # 浸大电影学院项目网站
+comm.hkbu.edu.hk   # 浸大传理学院项目网站

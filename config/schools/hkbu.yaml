@@ -1,0 +1,28 @@
+# 香港浸会大学的官网页面配置（模块设计 program_knowledge.md 2.1，Q-214、Q-235）。随代码部署；顾问不维护。
+# 页面与找法来自浏览器调查（docs/sources/official-site-survey-hkbu-2026-12-19.md）：AR 项目页为准；课程读项目网站的课程结构。
+code: hkbu
+school_name: 香港浸会大学
+school_en: Hong Kong Baptist University
+region: 中国香港
+timezone: Asia/Hong_Kong          # “今天”按学校所在地
+parser: hkbu                      # server/program_knowledge/extensions/site_parsers/hkbu.py
+list_page: https://ar.hkbu.edu.hk/tpg-admissions/programmes
+follow:                           # 从列表页允许跟随的项目入口页
+  - '^https://ar\.hkbu\.edu\.hk/tpg-admissions/programmes/[\w-]+$'
+entry_parser: ar_programme        # 发现的项目入口页用哪个解析规则
+defaults:
+  ps_submission: fill_in          # 用户答复：PS 在网申系统填文本框（Q-184 进展）
+programs:
+  - name: Master of Arts (MA) in Producing for Film, Television and New Media
+    pages:
+      - {parser: ar_programme, url: "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-arts-ma-in-producing-for-film-television-and-new-media"}
+      - {parser: af_programme, url: "https://af.hkbu.edu.hk/en/programmes/ma-ftnm.html"}
+      - {parser: af_structure, url: "https://af.hkbu.edu.hk/en/programmes/ma-ftnm/mapftnm-programme-structure.html"}
+  - name: Master of Arts (MA) in Communication
+    pages:
+      - {parser: ar_programme, url: "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-arts-ma-in-communication"}
+      - {parser: comm_structure, url: "https://comm.hkbu.edu.hk/en/programmes/taught-postgraduate-programmes/macomm.html"}
+  - name: Master of Social Sciences (MSocSc) in Media Management
+    pages:
+      - {parser: ar_programme, url: "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-social-sciences-msocsc-in-media-management"}
+      - {parser: comm_structure, url: "https://comm.hkbu.edu.hk/en/programmes/taught-postgraduate-programmes/mmgt.html"}

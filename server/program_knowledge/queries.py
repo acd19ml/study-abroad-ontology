@@ -1,16 +1,20 @@
 """项目知识库的查询（模块设计第 3 节）。只读，不经业务活动入口。"""
+import json
 from uuid import UUID
 
 LIST = """
-WITH latest AS (SELECT program_id, max(season) AS season FROM program_requirement GROUP BY program_id),
+WITH local AS (SELECT s.id AS school_id, (%(now)s::timestamptz AT TIME ZONE coalesce(%(tz)s::jsonb ->> s.school_name, 'UTC'))::date AS today
+               FROM school s),
+latest AS (SELECT program_id, max(season) AS season FROM program_requirement GROUP BY program_id),
 rounds AS (
-  SELECT q.program_id, r.closes_on FROM application_round r
+  SELECT q.program_id, r.closes_on, lo.today FROM application_round r
   JOIN program_requirement q ON q.id = r.program_requirement_id
-  JOIN latest l ON l.program_id = q.program_id AND l.season = q.season)
+  JOIN latest l ON l.program_id = q.program_id AND l.season = q.season
+  JOIN program pp ON pp.id = q.program_id JOIN local lo ON lo.school_id = pp.school_id)
 SELECT s.region, s.school_name, p.id::text, p.program_name, l.season,
-  (SELECT min(closes_on) FROM rounds WHERE program_id = p.id AND closes_on >= %(today)s),
+  (SELECT min(closes_on) FROM rounds WHERE program_id = p.id AND closes_on >= today),
   EXISTS (SELECT 1 FROM rounds WHERE program_id = p.id)
-    AND NOT EXISTS (SELECT 1 FROM rounds WHERE program_id = p.id AND (closes_on IS NULL OR closes_on >= %(today)s)),
+    AND NOT EXISTS (SELECT 1 FROM rounds WHERE program_id = p.id AND (closes_on IS NULL OR closes_on >= today)),
   (SELECT count(*) FROM pending_requirement_item i JOIN program_requirement q ON q.id = i.program_requirement_id
    WHERE q.program_id = p.id) AS pending
 FROM program p JOIN school s ON s.id = p.school_id LEFT JOIN latest l ON l.program_id = p.id
@@ -19,11 +23,12 @@ ORDER BY s.region, s.school_name, pending DESC, p.program_name
 """
 
 
-def program_list(conn, today, country=None, school=None) -> dict:
-    """按国家或地区、学校分组；每项给最新申请季、该季最早一个还没截止的截止日期（都已截止时 all_closed）、待核对项数（Q-229）。"""
+def program_list(conn, now, timezones: dict, country=None, school=None) -> dict:
+    """按国家或地区、学校分组；每项给最新申请季、该季最早一个还没截止的截止日期（都已截止时 all_closed）、待核对项数（Q-229）。
+    “还没截止”按学校所在地的当天（timezones：学校名称 -> 时区，没有配置的按 UTC）。"""
     groups: list[dict] = []
     for region, school_name, pid, name, season, deadline, closed, pending in conn.execute(
-            LIST, {"today": today, "country": country, "school": school}):
+            LIST, {"now": now, "tz": json.dumps(timezones), "country": country, "school": school}):
         if not groups or groups[-1]["region"] != region:
             groups.append({"region": region, "schools": []})
         schools = groups[-1]["schools"]

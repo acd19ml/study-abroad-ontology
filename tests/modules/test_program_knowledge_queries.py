@@ -111,3 +111,12 @@ def test_detail_shows_each_season_and_stream_with_sources_pending_corrections_co
 def test_detail_of_a_missing_program_is_not_found(seeded):
     c, _ = seeded
     assert c.get("/api/programs/00000000-0000-0000-0000-000000000000").status_code == 404
+
+
+def test_deadlines_are_judged_by_the_date_where_the_school_is(seeded):
+    c, ids = seeded
+    late_evening_utc = datetime(2026, 12, 19, 18, 0, tzinfo=timezone.utc)  # 香港已是 12 月 20 日
+    other = login(TestClient(create_app(c.app.state.db_url, clock=lambda: late_evening_utc)), "consultant")
+    progs = {p["id"]: p for g in other.get("/api/programs").json()["groups"] for s in g["schools"] for p in s["programs"]}
+    assert progs[ids["新闻"]]["all_closed"] is True  # 浸大按香港日期：12-19 截止的已过
+    assert progs[ids["教育"]]["next_deadline"] == "2026-12-20"  # 没有配置的学校按 UTC

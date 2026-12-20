@@ -3572,7 +3572,7 @@
     "when_empty": "否"
    },
    "obj.apply.application_round/round_name": {
-    "meaning": "按官网写法，如 Round 1、第一轮",
+    "meaning": "按官网写法，如 Round 1、第一轮；只按本地、非本地申请人区分截止日期的，记为两个批次，名称按官网写法，如 non-local、local（Q-235）",
     "name": "批次名称"
    },
    "obj.apply.background_fact/category": {
@@ -5175,6 +5175,7 @@
   },
   {
    "id": "pol.apply.monthly_sync",
+   "schedule": "monthly",
    "then": "act.apply.sync_official_site",
    "trigger": [
     "定时：每月一次"
@@ -5285,5 +5286,5 @@
    }
   }
  ],
- "version": "model-v0+0e9f0c1+dirty"
+ "version": "model-v0+4731454+dirty"
 }

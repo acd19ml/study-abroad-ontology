@@ -7,7 +7,7 @@ from fastapi import Body, Depends, Path, Request
 from fastapi.responses import JSONResponse
 
 from server import web
-from server.program_knowledge import queries
+from server.program_knowledge import queries, site
 from server.program_knowledge import (CONFIRM, CONFIRM_ORIGINAL, CORRECT, CORRECTED, KEEP_BOTH, REQ, RESYNC, UPDATE_CORRECTION,
                                       VERIFY_AI, VERIFY_ITEM, InputError, item_keys)
 
@@ -27,13 +27,12 @@ def mount(app) -> None:
         except InputError as ex:
             return JSONResponse({"kind": "input", "activity_id": aid, "detail": str(ex)}, status_code=422)
 
-    def today():  # 待第 3 段换成按学校所在地的“今天”（每校 YAML 的时区）
-        return app.state.clock().date()
+    timezones = {name: cfg["timezone"] for name, cfg in site.load_schools().items()}
 
     @api.get("/programs", operation_id="program_list")
     def program_list(country: str | None = None, school: str | None = None, s=Depends(app.state.dep_subject),
                      c=Depends(app.state.dep_conn)):
-        return queries.program_list(c, today(), country, school)
+        return queries.program_list(c, app.state.clock(), timezones, country, school)
 
     @api.get("/programs/{id}", operation_id="program_detail")
     def program_detail(id: UUID, s=Depends(app.state.dep_subject), c=Depends(app.state.dep_conn)):

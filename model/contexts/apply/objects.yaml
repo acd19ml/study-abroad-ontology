@@ -209,7 +209,7 @@ objects:
     - key: round_name
       name: 批次名称
       type: 文本
-      meaning: 按官网写法，如 Round 1、第一轮
+      meaning: 按官网写法，如 Round 1、第一轮；只按本地、非本地申请人区分截止日期的，记为两个批次，名称按官网写法，如 non-local、local（Q-235）
     - key: opens_on
       name: 开放日期
       type: 日期

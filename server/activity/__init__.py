@@ -246,6 +246,11 @@ def _lock(conn, p, target):
     return root
 
 
+def _differs(a, b) -> bool:
+    """两个实例引用是否不同（主键可能一边是文本、一边是库中类型）。"""
+    return a is None or (a[0], str(a[1])) != (b[0], str(b[1]))
+
+
 def _remove(conn, p, a, root, removes) -> dict:
     """逐个移除组合成员：表须是本活动写的、成员须在当前根对象下（Q-215）。"""
     out = {}
@@ -253,7 +258,7 @@ def _remove(conn, p, a, root, removes) -> dict:
         spec = p.object_of_table(table)
         if table not in a.writes or spec is None or spec.owner is None:
             raise ScopeError(f"{a.id} 不能移除 {table} 的成员")
-        if root is None or _root(conn, p, (spec.name, pk)) != root:
+        if root is None or _differs(_root(conn, p, (spec.name, pk)), root):
             raise ScopeError(f"{a.id} 要移除的 {table} {pk} 不在当前根对象下")
         conn.execute(sql.SQL("DELETE FROM {} WHERE id = %s").format(_q(table)), (pk,))
         out.setdefault(table, []).append(pk)

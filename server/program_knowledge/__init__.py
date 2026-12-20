@@ -5,7 +5,7 @@
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 
 from server import rules
 from server.activity import Registry, Row, Writes
@@ -16,7 +16,9 @@ VERIFY_AI = "act.apply.verify_ai_requirement"
 VERIFY_ITEM = "act.apply.verify_requirement_item"
 CORRECT = "act.apply.record_manual_correction"
 CONFIRM = "act.apply.confirm_conflict"
-ACTIVITIES = [RESYNC, VERIFY_AI, VERIFY_ITEM, CORRECT, CONFIRM]
+SYNC = "act.apply.sync_official_site"
+QUERY = "act.apply.query_requirement"
+ACTIVITIES = [RESYNC, VERIFY_AI, VERIFY_ITEM, CORRECT, CONFIRM, SYNC, QUERY]
 
 CONFIRM_ORIGINAL, CORRECTED = "确认原值", "更正"
 KEEP_BOTH, UPDATE_CORRECTION = "保留冲突，暂不裁决", "核实后更新手动修正"
@@ -44,8 +46,16 @@ def _value(item, raw):
     return str(raw)
 
 
-def _today():
-    return date.today()
+# 各对象所属学校的名称（“今天”按学校所在地，Q-209）
+SCHOOL_OF = {
+    "program": "SELECT s.school_name FROM program p JOIN school s ON s.id = p.school_id WHERE p.id = %s",
+    "program_requirement": "SELECT s.school_name FROM program_requirement q JOIN program p ON p.id = q.program_id"
+                           " JOIN school s ON s.id = p.school_id WHERE q.id = %s",
+    "application": "SELECT s.school_name FROM application a JOIN program p ON p.id = a.program_id"
+                   " JOIN school s ON s.id = p.school_id WHERE a.id = %s",
+    "application_round": "SELECT s.school_name FROM application_round r JOIN program_requirement q ON q.id = r.program_requirement_id"
+                         " JOIN program p ON p.id = q.program_id JOIN school s ON s.id = p.school_id WHERE r.id = %s",
+}
 
 
 def _now():
@@ -56,7 +66,25 @@ def _one(conn, sql, *args):
     return conn.execute(sql, args).fetchone()
 
 
-def register(reg: Registry) -> None:
+def register(reg: Registry, fetch=None, clock=None, schools=None) -> None:
+    """fetch(url) -> html：默认联网抓取，测试换成录下的页面；clock() -> 带时区的当前时间。"""
+    from server.program_knowledge import fetch as fetcher
+    from server.program_knowledge import site, sync
+    clock = clock or _now
+    schools = site.load_schools() if schools is None else schools
+    sync.register(reg, sync.Deps(fetch or fetcher.get, clock, schools))
+
+    def today(conn, table, pk):
+        sql = SCHOOL_OF.get(table)
+        row = conn.execute(sql, (pk,)).fetchone() if sql else None
+        return site.local_date(schools.get(row[0]) if row else None, clock())
+
+    def today_param(p, target, conn):
+        """系统参数“今天”：目标所属学校所在地的当天日期；找不到学校时为未录入。"""
+        table = p.object(target[0]).table
+        row = conn.execute(SCHOOL_OF[table], (target[1],)).fetchone() if table in SCHOOL_OF else None
+        return site.local_date(schools[row[0]], clock()).isoformat() if row and row[0] in schools else None
+    rules.register_system_param("今天", today_param)
     reg.handles(RESYNC)(lambda ctx: Writes(payload={}))  # 只发出请求；同步由策略登记的任务执行（2.5）
 
     @reg.handles(VERIFY_AI)
@@ -69,7 +97,7 @@ def register(reg: Registry) -> None:
             raise InputError(f"不能更正的项：{bad}")
         rows = [Row("program_requirement", rid, {k: _value(k, v) for k, v in fixes.items()})]
         for (sid,) in ctx.conn.execute("SELECT id FROM requirement_item_source WHERE program_requirement_id = %s", (rid,)):
-            rows.append(Row("requirement_item_source", sid, {"verified_at": _today()}))
+            rows.append(Row("requirement_item_source", sid, {"verified_at": today(ctx.conn, "program_requirement", rid)}))
         return Writes(rows=rows)  # 待核对项不动（2.5：不得顺带清空规则解析产生的待核对项）
 
     @reg.handles(VERIFY_ITEM)
@@ -91,7 +119,7 @@ def register(reg: Registry) -> None:
             manual = _one(conn, "SELECT corrected_value, corrected_at FROM manual_correction WHERE program_requirement_id = %s"
                           " AND corrected_item = %s ORDER BY corrected_at DESC LIMIT 1", rid, item)
             if manual and str(new) != manual[0]:
-                now = _now()
+                now = clock()
                 rows.append(Row("requirement_conflict", None, {
                     "program_requirement_id": rid, "item": item, "found_at": now, "official_value": str(new),
                     "manual_value": manual[0],
@@ -102,7 +130,7 @@ def register(reg: Registry) -> None:
         src = _one(conn, "SELECT id, verified_at FROM requirement_item_source WHERE program_requirement_id = %s AND item = %s",
                    rid, item)
         if mode == CORRECTED or (src and src[1] is not None):  # 确认原值只重新核实已核实过的出处
-            vals = {"source_page": page, "verified_at": _today()}
+            vals = {"source_page": page, "verified_at": today(conn, "program_requirement", rid)}
             rows.append(Row("requirement_item_source", src[0], vals) if src else
                         Row("requirement_item_source", None, {"program_requirement_id": rid, "item": item, **vals}))
         pending = _one(conn, "SELECT id FROM pending_requirement_item WHERE program_requirement_id = %s AND item = %s", rid, item)
@@ -115,7 +143,7 @@ def register(reg: Registry) -> None:
         old = _one(ctx.conn, f'SELECT "{item}" FROM program_requirement WHERE id = %s', rid)[0]
         return Writes(rows=[
             Row("manual_correction", None, {"program_requirement_id": rid, "corrected_item": item, "corrected_value": str(value),
-                                            "corrected_by_id": ctx.request.actor[0], "corrected_at": _now()}),
+                                            "corrected_by_id": ctx.request.actor[0], "corrected_at": clock()}),
             Row("program_requirement", rid, {item: value})],
             events=["evt.apply.requirement_changed"] if value != old else [])
 
@@ -131,7 +159,7 @@ def register(reg: Registry) -> None:
             old = _one(conn, f'SELECT "{item}" FROM program_requirement WHERE id = %s', rid)[0]
             rows += [Row("manual_correction", None, {"program_requirement_id": rid, "corrected_item": item,
                                                      "corrected_value": str(value), "source": "online_application",
-                                                     "corrected_by_id": ctx.request.actor[0], "corrected_at": _now()}),
+                                                     "corrected_by_id": ctx.request.actor[0], "corrected_at": clock()}),
                      Row("program_requirement", rid, {item: value})]
             if value != old:
                 events.append("evt.apply.requirement_changed")

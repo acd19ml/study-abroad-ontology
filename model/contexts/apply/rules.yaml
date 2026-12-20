@@ -409,6 +409,7 @@ policies:
   name: 每月同步官网
   status: active
   trigger: 定时：每月一次
+  schedule: monthly  # 定时策略的周期；具体时刻在部署配置（tasks.md 第 4 节，默认每月 1 日 03:00）
   then: act.apply.sync_official_site
   refs: [BR-05, US-0403-AC1]
 
