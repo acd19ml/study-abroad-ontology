@@ -21,7 +21,7 @@ MODEL = ROOT / "model" / "contexts"
 PRD = ROOT / "docs" / "requirements" / "product-requirements-v0.1.md"
 QUESTIONS = ROOT / "docs" / "scenarios" / "first-scenario" / "questions.md"
 GOLDEN = ROOT / "evals" / "golden" / "dev-v0.2.yaml"
-EVIDENCE = ROOT / "evals" / "golden" / "evidence-dev-v0.1.yaml"
+EVIDENCE = ROOT / "evals" / "golden" / "evidence-dev-v0.2.yaml"
 CASES = ROOT / "model" / "cases.yaml"
 GLOSSARY = ROOT / "GLOSSARY.md"
 

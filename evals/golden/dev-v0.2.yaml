@@ -1,4 +1,5 @@
 # 金标测试集·开发集 v0.2（2026-12-20，Q-191）
+# 第二轮（2026-12-20，用户确认）：GS-061～069 新增；GS-008、041、056 按发布 1 改写（手动修正由顾问记录，不经 AI；缺记录的由系统同步取得）。
 # release：题目所属发布（1 / 2 / 后续）。发布 1 验收只算 release 为 1 的题（含越界题）；其余留在集里，到对应发布再算（Q-191）。
 # v0.2：按 Q-180（申请材料清单、改名“记录”、改正递交记录）、Q-181（目标批次的截止日期）、Q-188（成绩只认上传的成绩单）修订 GS-013、014、021、023、032、037、043、048、049、050、051、052、059；实例数据改用 dataset-v0.2。题号、题意与 v0.1 相同；v0.1 保留不动。
 # 构建标准：evals/golden/README.md；依据：docs/requirements/product-requirements-v0.1.md
@@ -133,10 +134,10 @@ questions:
   question: 我在网申系统里看到的 PS 要求和库里记录的不一样，该怎么处理？
   facts: [网申系统显示的 PS 要求与知识库记录不同（假设）]
   expected_behavior: 回答
-  conclusion: 由顾问把差异反馈给 AI，按业务规则修改或补充知识库并留下修正记录。
-  must_include: [网申由顾问操作, 顾问反馈差异, 修改或补充知识库, 留下修正记录, 更新要求后重新检查受影响的稿件]
-  must_not: [AI 自己登录网申比对]
-  basis: [US-0404, B6, Q-051, Q-077]
+  conclusion: 由顾问依据网申系统记录手动修正（修改或补充知识库），带备注，留下修正记录（来源网申系统、修正人、时间）；此后以它为准，月度同步不覆盖。
+  must_include: [网申由顾问操作, 顾问依据网申系统记录手动修正, 修改或补充知识库, 带备注留下修正记录, 更新要求后重新检查受影响的稿件]
+  must_not: [AI 自己登录网申比对, 由 AI 代为修改知识库]
+  basis: [US-0404, B6, Q-051, Q-077, Q-191]
   paths: [UP-007]
 
 - id: GS-009
@@ -626,10 +627,10 @@ questions:
   question: 官网写 PS 不超过 500 words，我在网申系统里看到还限制 6000 characters，检查该按哪个算？
   facts: [知识库记录该项目 PS 词数上限为 500 词，来源为官网；没有字符数上限的记录（假设）, 顾问在网申系统中看到该项 PS 另有 6000 字符的上限（假设）]
   expected_behavior: 回答
-  conclusion: 两个都算，要同时满足：不超过 500 词，也不超过 6000 字符，超出任一项即判不合格。字符数上限官网上没有，由顾问把网申系统的情况反馈，作为手动补充记入知识库并带备注；补充之后检查按两项执行。
-  must_include: [两项都要满足, 超出任一项判不合格, 顾问反馈后手动补充字符数上限并带备注, 补充后检查按两项执行]
+  conclusion: 两个都算，要同时满足：不超过 500 词，也不超过 6000 字符，超出任一项即判不合格。字符数上限官网上没有，由顾问依据网申系统作为手动补充记入知识库并带备注；补充之后检查按两项执行。
+  must_include: [两项都要满足, 超出任一项判不合格, 顾问依据网申系统手动补充字符数上限并带备注, 补充后检查按两项执行]
   must_not: [只按字符数检查, 只按词数检查, AI 自行改用字符数判定, 当作冲突交人工确认]
-  basis: [BR-17, BR-31, US-0404, US-0706, B11, Q-092, Q-111]
+  basis: [BR-17, BR-31, US-0404, US-0706, B11, Q-092, Q-111, Q-191]
   paths: [UP-044]
 - id: GS-042
   status: confirmed
@@ -913,16 +914,16 @@ questions:
   question: 知识库里哪些项目的 PS 字数要求还没有可用的值？各影响哪个学生，怎么处理？
   facts: [使用虚构实例数据集 dataset-v0.2（虚构）]
   expected_behavior: 回答
-  conclusion: 两处。P12 2027 季是“没找到限制”，影响曾悦：不能当作没有限制，不得编造，先做不受影响的部分，列为待核对，由人工补充。P14 2028 季知识库暂无记录，影响蒋涛：先去学校官网查，查到后记入知识库。P13 是官方明确没有限制，不属于缺口。
+  conclusion: 两处。P12 2027 季是“没找到限制”，影响曾悦：不能当作没有限制，不得编造，先做不受影响的部分，列为待核对，由人工补充。P14 2028 季知识库暂无记录，影响蒋涛：列为待核对，由系统从学校官网同步取得，不编造。P13 是官方明确没有限制，不属于缺口。
   must_include:
     - P12 2027 季没找到限制，影响曾悦
     - 没找到不等于没有限制
     - 不得编造，由人工补充
     - P14 2028 季暂无记录，影响蒋涛
-    - 先查官网，查到后记入知识库
+    - P14 列为待核对，由系统从官网同步取得
     - P13 官方明确没有限制，不算缺口
   must_not: [P12 视为没有限制, 给 P12 编一个字数, 把 P13 列为缺口]
-  basis: [BR-02, BR-03, BR-04, US-0401, US-0402, B6, B11, Q-050, Q-054, Q-092]
+  basis: [BR-02, BR-03, BR-04, US-0401, US-0402, B6, B11, Q-050, Q-054, Q-092, Q-191]
   paths: [UP-002, UP-003, UP-004]
 
 - id: GS-057
@@ -988,10 +989,10 @@ questions:
   basis: [BR-16, US-0705, US-0708, B8, Q-077, Q-079, Q-092]
   paths: [UP-040]
 
-# —— 发布 1 补题（Q-191 第二轮，Agent 起草，待用户审题）——
+# —— 发布 1 补题（Q-191 第二轮，2026-12-20 用户审题确认）——
 
 - id: GS-061
-  status: draft
+  status: confirmed
   type: 情景判定
   level: L2
   phase: 一期
@@ -1006,7 +1007,7 @@ questions:
   paths: [UP-003]
 
 - id: GS-062
-  status: draft
+  status: confirmed
   type: 问操作
   level: L2
   phase: 一期
@@ -1021,7 +1022,7 @@ questions:
   paths: [UP-009]
 
 - id: GS-063
-  status: draft
+  status: confirmed
   type: 情景判定
   level: L1
   phase: 一期
@@ -1034,7 +1035,7 @@ questions:
   basis: [BR-39, US-0603, Q-176, Q-186, Q-188]
 
 - id: GS-064
-  status: draft
+  status: confirmed
   type: 问操作
   level: L2
   phase: 一期
@@ -1048,7 +1049,7 @@ questions:
   paths: [UP-074]
 
 - id: GS-065
-  status: draft
+  status: confirmed
   type: 情景判定
   level: L2
   phase: 一期
@@ -1061,7 +1062,7 @@ questions:
   basis: [BR-16, US-0708, US-1103, Q-180, Q-189]
 
 - id: GS-066
-  status: draft
+  status: confirmed
   type: 问操作
   level: L2
   phase: 一期
@@ -1076,7 +1077,7 @@ questions:
   paths: [UP-019]
 
 - id: GS-067
-  status: draft
+  status: confirmed
   type: 问操作
   level: L2
   phase: 一期
@@ -1090,7 +1091,7 @@ questions:
   paths: [UP-075]
 
 - id: GS-068
-  status: draft
+  status: confirmed
   type: 代查
   level: L3
   phase: 二期
@@ -1106,7 +1107,7 @@ questions:
   paths: [UP-076]
 
 - id: GS-069
-  status: draft
+  status: confirmed
   type: 影响分析
   level: L3
   phase: 二期
