@@ -457,6 +457,14 @@ def edges(openapi: dict) -> dict:
     return out
 
 
+RUNS_AS = "x-runs-as"  # 接口的 OpenAPI 扩展：值为 task 表示只登记任务，活动由任务入口以系统身份执行（Q-238）
+
+
+def queued_ops(openapi: dict) -> set:
+    return {op["operationId"] for ops in openapi.get("paths", {}).values() for op in ops.values()
+            if isinstance(op, dict) and op.get(RUNS_AS) == "task" and "operationId" in op}
+
+
 def _body(schema, given):
     if not schema:
         return None
@@ -496,9 +504,10 @@ def run(p: Projection, openapi: dict, db_url: str, call, registry=None) -> dict:
     执行、扩展点换成按签名生成的假实现（Q-236）。返回 {元素 ID: {status, details}}。"""
     report: dict[str, Result] = {}
     found = edges(openapi)
+    queued = queued_ops(openapi)
     with psycopg.connect(db_url, autocommit=True) as conn:
         schema = Schema(conn)
-        tables = sorted({t for t in schema.cols if t not in ("schema_migrations", "run", "app_user", "stored_file",
+        tables = sorted({t for t in schema.cols if t not in ("schema_migrations", "run", "app_user", "stored_file", "control_draft", "llm_call",
                                                                     "user_session", "idempotency_key")})
         dom = Domain(p)
         for c in p.constraints():
@@ -508,12 +517,14 @@ def run(p: Projection, openapi: dict, db_url: str, call, registry=None) -> dict:
         for aid in sorted(p.activities()):
             a = p.activity(aid)
             res = report[aid] = Result()
-            if not set(a.roles) & set(HTTP_ROLES):
+            short = a.id.rpartition(".")[2]
+            if not set(a.roles) & set(HTTP_ROLES) or (short in queued and registry is not None):
+                # 系统执行的活动（含人经接口发起、接口声明由任务执行的，Q-238）：经任务入口执行
                 if registry is None:
                     res.details.append("由后台任务以系统身份执行，经接口无法测试")
                     continue
                 try:
-                    _system_activity(p, a, conn, schema, tables, dom, registry, report)
+                    _system_activity(p, a, conn, schema, tables, dom, registry, report, found.get(short))
                 except Unsolvable as ex:
                     res.details.append(f"无法准备数据：{ex}")
                 except psycopg.Error as ex:
@@ -812,14 +823,21 @@ def _post_checks(p, a, tobj, pk, before, after, res: Result, report, conn):
             res.fail(f"登记了不由本次事件触发的任务 {pol}")
 
 
-def _system_activity(p, a, conn, schema, tables, dom, registry, report):
-    """由系统执行的活动（Q-236）：经任务处理函数执行，扩展点用按签名生成的假实现。"""
+def _system_activity(p, a, conn, schema, tables, dom, registry, report, edge=None):
+    """由系统执行的活动（Q-236）：经任务处理函数执行，扩展点用按签名生成的假实现。
+    人经接口发起的（edge 为其接口，Q-238）：不带目标、新建实例有所属实例的，以所属实例为目标；
+    输入取接口请求体中字符串字段的 title，给样例值。"""
     from server.mbt import system as S
     res: Result = report[a.id]
     if registry.get(a.id) is None:
         res.details.append("本发布没有处理函数")
         return
     tobj = a.object if a.targeted else None
+    if tobj is None and edge is not None and a.object and p.object(a.object).owner:
+        tobj = p.object(a.object).owner[0]
+    body_schema = edge[2] if edge else None
+    sample_inputs = {prop["title"]: "样例" for prop in ((body_schema or {}).get("properties") or {}).values()
+                     if prop.get("title") and prop.get("type") == "string" and not prop.get("format") and not prop.get("enum")}
     builder = Builder(conn, p, schema)
     own_rules = [c for c in p.constraints() if c["applies_to"] == a.id]
     dom.params = {c["param"]: S.item_domain(p, a, c) for c in own_rules if c.get("scope") == "item"}
@@ -855,7 +873,7 @@ def _system_activity(p, a, conn, schema, tables, dom, registry, report):
     def invoke(given, pk, protect=None):
         target = (tobj, str(pk)) if tobj else None
         fakes = S.fakes_for(p, schema, builder, conn, a, target, protect)
-        inputs = {k[len(PARAM):]: v for k, v in given.items() if k.startswith(PARAM)}
+        inputs = sample_inputs | {k[len(PARAM):]: v for k, v in given.items() if k.startswith(PARAM)}
         before = _snapshot(conn, tables)
         r = S.run_task(p, registry, conn, a.id, target, inputs, fakes)
         return r, before, _snapshot(conn, tables)

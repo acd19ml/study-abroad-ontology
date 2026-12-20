@@ -98,6 +98,7 @@
    "emits": [
     "evt.t.box_made"
    ],
+   "execution_level": "仅人工",
    "fixed": {
     "box": {
      "color": "red"
@@ -169,6 +170,7 @@
     ]
    },
    "emits": [],
+   "execution_level": "执行前确认",
    "object": "物品",
    "pre": null,
    "roles": [
@@ -268,6 +270,26 @@
    "writes": {
     "box": [
      "note"
+    ]
+   }
+  },
+  "act.t.queue_item": {
+   "creates": {
+    "item": [
+     "box_id"
+    ]
+   },
+   "emits": [],
+   "execution_level": "执行前确认",
+   "object": "物品",
+   "pre": null,
+   "roles": [
+    "system",
+    "consultant"
+   ],
+   "writes": {
+    "item": [
+     "label"
     ]
    }
   },

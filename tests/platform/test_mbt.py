@@ -109,5 +109,11 @@ def test_system_activity_runs_through_the_task_handler_with_a_generated_extensio
     assert any("color" in d for d in report["act.t.measure_bad"]["details"]), report["act.t.measure_bad"]
 
 
+def test_activity_requested_by_a_person_and_run_by_the_system_goes_through_the_task_handler(report):
+    """顾问发起、系统执行（Q-238）：经任务入口执行；目标为新实例的所属实例，输入按接口请求体字段的 title 给样例值。"""
+    assert status(report, "act.t.queue_item") == "pass", report["act.t.queue_item"]
+    assert report["act.t.queue_item"]["details"] == [], report["act.t.queue_item"]
+
+
 def test_system_activity_without_a_handler_is_untestable(report):
     assert status(report, "act.t.not_built") == "untestable"

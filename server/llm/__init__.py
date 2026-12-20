@@ -11,7 +11,7 @@ import logging
 import os
 import re
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 
 import httpx
@@ -104,11 +104,15 @@ class Llm:
     def structured(self, task: str, messages: list, schema: dict, run_id, names: dict | None = None):
         """结构化输出：返回 (解析后的 JSON, Usage)。输出格式写进系统消息（接口只保证 JSON 对象，不校验结构）。"""
         sys = {"role": "system", "content": "只输出一个 JSON 对象，符合以下 JSON Schema：\n" + json.dumps(schema, ensure_ascii=False)}
-        content, usage = self._call(task, [sys, *_clean(messages, names)], run_id, json_mode=True)
-        try:
-            return json.loads(content), usage
-        except json.JSONDecodeError as ex:
-            raise LlmError(f"输出不是 JSON：{ex}") from ex
+        msgs = [sys, *_clean(messages, names)]
+        for attempt in range(RETRIES + 1):  # 输出不是 JSON 也在同一重试次数内重问（实测偶发，工单 07）
+            content, usage = self._call(task, msgs, run_id, json_mode=True)
+            try:
+                return json.loads(content), replace(usage, retries=usage.retries + attempt)
+            except json.JSONDecodeError as ex:
+                if attempt == RETRIES:
+                    raise LlmError(f"输出不是 JSON：{ex}") from ex
+                self.sleep(BACKOFF ** (attempt + 1))
 
     def vision_text(self, task: str, image: bytes, content_type: str, run_id, prompt: str = "逐字读出图中的全部文字，保留原有的分行，不加说明。"):
         url = f"data:{content_type};base64,{base64.b64encode(image).decode()}"

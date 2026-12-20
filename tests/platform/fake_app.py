@@ -91,6 +91,14 @@ def build(db_url: str) -> FastAPI:
     def name_item(id: int = PathParam(title="盒子"), label: str = Body(embed=True, title="名称"), x_role: str = Header()):
         return run("act.t.name_item", ("盒子", id), {"名称": label}, x_role)
 
+    # 顾问发起、系统执行（如提取背景事实）：接口只登记任务，活动由任务入口以系统身份执行
+    reg.handles("act.t.queue_item")(lambda ctx: Writes(rows=[Row("item", None, {"box_id": ctx.request.target[1],
+                                                                                "label": ctx.request.inputs["名称"]})]))
+
+    @app.post("/boxes/{id}/queued-items", operation_id="queue_item", openapi_extra={"x-runs-as": "task"})
+    def queue_item(id: int = PathParam(title="盒子"), label: str = Body(embed=True, title="名称"), x_role: str = Header()):
+        return {"task": "登记任务（假应用不执行）"}
+
     # —— 故意出错的 ——
     @app.post("/boxes/{id}/relabel", operation_id="relabel")  # 绕过入口：不查权限和前置条件
     def relabel(id: int, x_role: str = Header()):

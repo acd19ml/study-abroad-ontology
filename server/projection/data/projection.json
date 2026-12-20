@@ -2062,6 +2062,10 @@
      "many": false,
      "type": "背景原文.原文"
     },
+    "学生姓名": {
+     "many": false,
+     "type": "学生.姓名"
+    },
     "已有背景事实": {
      "many": true,
      "type": "背景事实"
@@ -5672,5 +5676,5 @@
    }
   }
  ],
- "version": "model-v0+7eae4c3+dirty"
+ "version": "model-v0+f61ed74+dirty"
 }

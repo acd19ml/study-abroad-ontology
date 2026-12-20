@@ -30,13 +30,13 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
     from server.activity import check_registry
     from server.program_knowledge import api as program_api
     from server.student_profile import api as student_api
-    if registry is None:
-        registry = Registry()
-        program_knowledge.register(registry, projection, fetch=fetch, clock=clock)
-        student_profile.register(registry, projection, clock=clock)
     if llm_client is _UNSET:
         cfg = llm.Config.from_env()
         llm_client = llm.Llm(cfg, db_url) if cfg else None
+    if registry is None:
+        registry = Registry()
+        program_knowledge.register(registry, projection, fetch=fetch, clock=clock)
+        student_profile.register(registry, projection, clock=clock, llm_client=llm_client, db_url=db_url)
     data_dir = Path(data_dir or os.environ.get("DATA_DIR", Path(__file__).parent.parent / "var" / "data"))
     app = web.build(db_url, projection, registry, clock)
     app.state.llm = llm_client

@@ -122,3 +122,12 @@ def test_crossing_the_monthly_alert_line_logs_a_warning_once(db, caplog):
         c.structured("t", [{"role": "user", "content": "x"}], {}, run_id=None)
     assert [r.message for r in caplog.records if "告警线" in r.message] == ["本月大模型费用 1.004 已达告警线 1.0"]
     assert c.month_cost() == pytest.approx(1.010)
+
+
+def test_output_that_is_not_json_is_retried_within_the_same_budget(db):
+    """实测（工单 07 录样例时）模型偶尔输出不合法的 JSON：在重试次数内重问，仍不行才抛出。"""
+    answers = iter(['{"a": 1,, }', '{"a": 1}'])
+    obj, usage = client(db, lambda req: reply(next(answers))).structured("t", [{"role": "user", "content": "x"}], {}, run_id=None)
+    assert obj == {"a": 1} and usage.retries == 1
+    with pytest.raises(llm.LlmError):
+        client(db, lambda req: reply("不是 JSON")).structured("t", [{"role": "user", "content": "x"}], {}, run_id=None)

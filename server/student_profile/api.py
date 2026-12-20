@@ -1,5 +1,6 @@
 """学生与背景事实的接口（实现设计 2.4；录入、更正各一个接口，Q-238）。请求字段的 title 用 BA-L1 的成员或参数名称，
 基于模型的测试据此对应（implementation.md 2.1）；取值用成员的取值编号。"""
+import uuid
 from datetime import date
 from typing import Literal
 from uuid import UUID
@@ -8,13 +9,17 @@ import psycopg
 from fastapi import Body, Depends, Path, Request
 from fastapi.responses import JSONResponse
 
-from server import web
+from server import control, tasks, web
 from server.student_profile import CORRECT, CREATE, FACT, RECORD, queries
+from server.student_profile.extract import EXTRACT, FACT_FIELDS
+
+RUNS_AS_TASK = {"x-runs-as": "task"}  # 只登记任务，活动由任务入口以系统身份执行（Q-238）
 
 
 def mount(app) -> None:
     api, p = app.state.api, app.state.projection
     fact, student = p.object(FACT), p.object("学生")
+    subject, conn = app.state.dep_subject, app.state.dep_conn
 
     def keys(spec, member):
         return Literal[tuple(spec.members[member].values)]
@@ -22,16 +27,36 @@ def mount(app) -> None:
     Status, Category, ScoreType = keys(student, "学业状态"), keys(fact, "类别"), keys(fact, "成绩类型")
     Module, Source = keys(fact, "考试类别"), keys(fact, "来源")
     categories = list(fact.members["类别"].values)
+    api_name = {name: col for col, name in FACT_FIELDS.items()}
+
+    def draft_conflict(c, draft, item):
+        """确认草稿中的一条（Q-238）：草稿和这一条须待确认；否则返回 409。"""
+        if draft is None:
+            return None
+        try:
+            d = control.get(p, c, draft)
+        except control.NotFound:
+            raise web.NotVisible()
+        items = d["content"]["items"]
+        if d["status"] != "pending" or item is None or not 0 <= item < len(items) or items[item]["status"] != "pending":
+            return JSONResponse({"kind": "draft_handled", "detail": "这一条已经处理过"}, status_code=409)
+        return None
+
+    def confirm(c, s, draft, item, final, receipt):
+        if draft is not None and isinstance(receipt, dict):
+            control.settle(c, draft, item, "confirmed", s.user_id, final, receipt)
+        return receipt
 
     @api.get("/students", operation_id="student_list")
-    def student_list(s=Depends(app.state.dep_subject), c=Depends(app.state.dep_conn)):
+    def student_list(s=Depends(subject), c=Depends(conn)):
         return queries.student_list(c)
 
     @api.get("/students/{id}", operation_id="student_detail")
-    def student_detail(id: UUID, s=Depends(app.state.dep_subject), c=Depends(app.state.dep_conn)):
+    def student_detail(id: UUID, s=Depends(subject), c=Depends(conn)):
         d = queries.student_detail(c, id, categories)
         if d is None:
             raise web.NotVisible()
+        d["drafts"] = [x for x in control.pending(c, EXTRACT) if x["object_pk"] == str(id)]
         return d
 
     @api.post("/students", operation_id="create_student")
@@ -43,7 +68,7 @@ def mount(app) -> None:
             return JSONResponse({"kind": "duplicate", "detail": "今天已建过同姓名的学生：请在姓名后加区分，或确认是否重复建档"},
                                 status_code=409)
 
-    # 新建类活动：路径参数指所属实例（学生）
+    # 新建类活动：路径参数指所属实例（学生）。draft、item：确认的是哪份草稿的哪一条
     @api.post("/students/{id}/background-facts", operation_id="record_background_fact")
     def record_background_fact(request: Request, id: UUID = Path(title="学生"),
                                category: Category = Body(embed=True, title="类别"),
@@ -56,14 +81,65 @@ def mount(app) -> None:
                                test_date: date | None = Body(None, embed=True, title="考试日期"),
                                report_issue_date: date | None = Body(None, embed=True, title="签发日期"),
                                report_number: str | None = Body(None, embed=True, title="成绩单编号"),
-                               test_module: Module | None = Body(None, embed=True, title="考试类别")):
-        return web.command(request, RECORD, ("学生", str(id)), {
-            "类别": category, "内容": content, "来源": source, "出处": provenance, "成绩类型": score_type, "成绩项": score_item,
-            "分值": score, "考试日期": test_date, "签发日期": report_issue_date, "成绩单编号": report_number, "考试类别": test_module})
+                               test_module: Module | None = Body(None, embed=True, title="考试类别"),
+                               draft: UUID | None = Body(None, embed=True), item: int | None = Body(None, embed=True),
+                               s=Depends(subject), c=Depends(conn)):
+        if (bad := draft_conflict(c, draft, item)) is not None:
+            return bad
+        inputs = {"类别": category, "内容": content, "来源": source, "出处": provenance, "成绩类型": score_type, "成绩项": score_item,
+                  "分值": score, "考试日期": test_date, "签发日期": report_issue_date, "成绩单编号": report_number,
+                  "考试类别": test_module}
+        return confirm(c, s, draft, item, inputs, web.command(request, RECORD, ("学生", str(id)), inputs))
 
     @api.post("/background-facts/{id}/corrections", operation_id="correct_background_fact")
     def correct_background_fact(request: Request, id: UUID = Path(title=FACT),
                                 content: str = Body(embed=True, title="内容", min_length=1),
                                 provenance: str | None = Body(None, embed=True, title="出处"),
-                                score: float | None = Body(None, embed=True, title="分值")):
-        return web.command(request, CORRECT, (FACT, str(id)), {"内容": content, "出处": provenance, "分值": score})
+                                score: float | None = Body(None, embed=True, title="分值"),
+                                draft: UUID | None = Body(None, embed=True), item: int | None = Body(None, embed=True),
+                                s=Depends(subject), c=Depends(conn)):
+        if (bad := draft_conflict(c, draft, item)) is not None:
+            return bad
+        inputs = {"内容": content, "出处": provenance, "分值": score}
+        return confirm(c, s, draft, item, inputs, web.command(request, CORRECT, (FACT, str(id)), inputs))
+
+    @api.post("/students/{id}/fact-extractions", operation_id="extract_background_facts", openapi_extra=RUNS_AS_TASK)
+    def extract_background_facts(id: UUID = Path(title="学生"), text: str | None = Body(None, embed=True, title="原文"),
+                                 file: UUID | None = Body(None, embed=True, title="文件"), s=Depends(subject), c=Depends(conn)):
+        """粘贴文本或已上传的文件（二选一），登记提取任务；文件等解析任务完成后再提取（任务依赖）。返回任务 ID。"""
+        if (text is None or not text.strip()) == (file is None):
+            return JSONResponse({"kind": "input", "detail": "请粘贴文本或选择一个已上传的文件（二选一）"}, status_code=422)
+        if c.execute("SELECT 1 FROM student WHERE id = %s", (id,)).fetchone() is None:
+            raise web.NotVisible()
+        after, inputs = [], {"原文": text}
+        if file is not None:
+            parse = c.execute("SELECT id FROM task WHERE kind = 'file_parse' AND object_pk = %s", (str(file),)).fetchone()
+            if parse is None:
+                raise web.NotVisible()
+            after, inputs = [str(parse[0])], {"文件": str(file)}
+        tid = tasks.enqueue(c, "activity", {"activity_id": EXTRACT, "target": ["学生", str(id)], "inputs": inputs},
+                            f"extract:{id}:{uuid.uuid4()}", after=after, obj=("student", str(id)))
+        return {"task": tid}
+
+    @api.get("/fact-extractions/{id}", operation_id="fact_extraction")
+    def fact_extraction(id: UUID, s=Depends(subject), c=Depends(conn)):
+        """草稿各条（事实按接口字段与取值编号给出，确认时原样提交）、待追问、给你的事项、编造请求。"""
+        try:
+            d = control.get(p, c, id)
+        except control.NotFound:
+            raise web.NotVisible()
+        for it in d["content"]["items"]:
+            f = {k: v for k, v in (it.get("事实") or {}).items() if k in fact.members}
+            it["fact"] = {api_name[n]: (fact.members[n].key_of(v) if isinstance(v, str) else v) for n, v in f.items() if n in api_name}
+        return d
+
+    @api.post("/fact-extractions/{id}/discard", operation_id="discard_fact_extraction")
+    def discard_fact_extraction(id: UUID, item: int | None = Body(None, embed=True), s=Depends(subject), c=Depends(conn)):
+        """丢弃一条（item），或整份。"""
+        try:
+            control.discard(c, id, s.user_id, item)
+        except control.NotFound:
+            raise web.NotVisible()
+        except control.AlreadyHandled:
+            return JSONResponse({"kind": "draft_handled", "detail": "已经处理过"}, status_code=409)
+        return control.get(p, c, id)
