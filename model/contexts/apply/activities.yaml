@@ -63,12 +63,12 @@ activities:
   pre_check: ["项目要求.取得方式", "=", "AI 抽取待核对"]
   post:
     effect: 顾问对照官网页面核对 AI 抽取的要求项，确认或改正后标为已核对
-    attributes: [项目要求.取得方式, 要求项出处.核实日期]
+    attributes: [申请批次.批次名称, 申请批次.开放日期, 申请批次.截止日期, 申请批次.结果公布日期, 申请批次.滚动录取, 项目要求.语言要求, 项目要求.PS 写作要点, 项目要求.PS 作答方式, 项目要求.每个回答的词数上限, 项目要求.PS 提交方式, 项目要求.PS 附带要求, 要求项出处.核实日期, 项目要求.材料要求, 项目要求.PS 长度要求确定程度, 项目要求.PS 词数上限, 项目要求.PS 字符数上限, 要求项出处.要求项, 要求项出处.来源页面, 项目要求.取得方式]
     fixed: {项目要求.取得方式: AI 抽取已核对}
     emits: [evt.apply.requirement_verified]
   role: role.apply.consultant
   execution_level: 仅人工
-  refs: [US-0401-AC2, Q-179]
+  refs: [US-0401-AC2, Q-179, Q-234]
 
 - id: act.apply.verify_requirement_item
   name: 核对单项要求

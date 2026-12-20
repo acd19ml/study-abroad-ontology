@@ -59,6 +59,32 @@ rules:
   description: 拒绝的是覆盖；与官网核实值不一致时冲突交人工确认
   refs: [US-0403-AC4, Q-215, Q-232, Q-233]
 
+- id: rule.apply.confirm_needs_verified_value
+  name: 没有核实过的原值不能确认原值
+  status: active
+  use: constraint
+  strength: normative
+  applies_to: act.apply.verify_requirement_item
+  condition: 顾问选确认原值，而该项没有核实过的出处
+  check: {"all": [["参数.核对方式", "=", "确认原值"], {"not": {"exists": "项目要求.要求项出处", "where": {"all": [["要求项出处.要求项", "=", {"ref": "参数.要求项"}], ["要求项出处.核实日期", "已录入"]]}}}]}
+  params: {"核对方式": {"values": ["确认原值", "更正"], "by": "调用方输入"}, "要求项": {"by": "调用方输入"}}
+  result: deny
+  description: 没有已核实原值时必须提供核实结果（更正值和官网依据）
+  refs: [US-0402-AC5, Q-215, Q-234]
+
+- id: rule.apply.update_correction_needs_value
+  name: 更新手动修正须给网申系统中核实的值
+  status: active
+  use: constraint
+  strength: normative
+  applies_to: act.apply.confirm_conflict
+  condition: 顾问选核实后更新手动修正，却没有给出网申系统中核实的值
+  check: {"all": [["参数.选定方案", "=", "核实后更新手动修正"], ["参数.网申系统中核实的值", "未录入"]]}
+  params: {"选定方案": {"values": ["保留冲突，暂不裁决", "核实后更新手动修正"], "by": "调用方输入"}, "网申系统中核实的值": {"by": "调用方输入"}}
+  result: deny
+  description: 按核实的值写回项目要求上对应的上限，没有值无从写回
+  refs: [US-0403-AC4, Q-190, Q-225, Q-234]
+
 - id: rule.apply.min_condition_official_only
   name: 最低申请条件只来自官网
   status: active

@@ -392,3 +392,12 @@ cases:
 - {id: C-312, target: pol.apply.unfinished_ps_for_failed_student_edit, source: Q-231, given: {PS 版本.来源: 学生自改, PS 版本.状态: 检查不合格}, expect: 登记}
 - {id: C-313, target: pol.apply.unfinished_ps_for_failed_student_edit, source: Q-231, given: {PS 版本.来源: AI 起草, PS 版本.状态: 检查不合格}, expect: 不登记}
 - {id: C-314, target: pol.apply.language_score_supplement, source: Q-231, given: {申请.状态: 已递交, 申请.申请结果: null}, expect: 登记}
+- {id: C-315, target: rule.apply.verify_keeps_manual_correction, source: Q-233, given: {参数.要求项: PS 字符数上限, 项目要求.手动修正记录: [{手动修正记录.修正的要求项: PS 字符数上限}]}, expect: deny}
+- {id: C-316, target: rule.apply.verify_keeps_manual_correction, source: Q-233, given: {参数.要求项: PS 词数上限, 项目要求.手动修正记录: [{手动修正记录.修正的要求项: PS 字符数上限}]}, expect: 不触发}
+- {id: C-317, target: rule.apply.confirm_needs_verified_value, source: Q-234, given: {参数.核对方式: 确认原值, 参数.要求项: PS 词数上限, 项目要求.要求项出处: []}, expect: deny}
+- {id: C-318, target: rule.apply.confirm_needs_verified_value, source: Q-234, given: {参数.核对方式: 确认原值, 参数.要求项: PS 词数上限, 项目要求.要求项出处: [{要求项出处.要求项: PS 词数上限, 要求项出处.核实日期: '2026-12-01'}]}, expect: 不触发}
+- {id: C-319, target: rule.apply.confirm_needs_verified_value, source: Q-234, given: {参数.核对方式: 确认原值, 参数.要求项: PS 词数上限, 项目要求.要求项出处: [{要求项出处.要求项: PS 字符数上限, 要求项出处.核实日期: '2026-12-01'}]}, expect: deny}
+- {id: C-320, target: rule.apply.confirm_needs_verified_value, source: Q-234, given: {参数.核对方式: 更正, 参数.要求项: PS 词数上限, 项目要求.要求项出处: []}, expect: 不触发}
+- {id: C-321, target: rule.apply.update_correction_needs_value, source: Q-234, given: {参数.选定方案: 核实后更新手动修正, 参数.网申系统中核实的值: null}, expect: deny}
+- {id: C-322, target: rule.apply.update_correction_needs_value, source: Q-234, given: {参数.选定方案: 核实后更新手动修正, 参数.网申系统中核实的值: 450}, expect: 不触发}
+- {id: C-323, target: rule.apply.update_correction_needs_value, source: Q-234, given: {参数.选定方案: 保留冲突，暂不裁决, 参数.网申系统中核实的值: null}, expect: 不触发}

@@ -1423,10 +1423,16 @@
   },
   "act.apply.verify_ai_requirement": {
    "creates": {
+    "application_round": [
+     "program_requirement_id"
+    ],
     "program_requirement": [
      "program_id"
     ],
     "requirement_item_source": [
+     "program_requirement_id"
+    ],
+    "requirement_material": [
      "program_requirement_id"
     ]
    },
@@ -1450,8 +1456,31 @@
     "consultant"
    ],
    "writes": {
+    "application_round": [
+     "closes_on",
+     "opens_on",
+     "results_on",
+     "rolling",
+     "round_name"
+    ],
+    "program_requirement": [
+     "language_requirement",
+     "ps_answer_mode",
+     "ps_char_limit",
+     "ps_extra",
+     "ps_limit_certainty",
+     "ps_point_word_limit",
+     "ps_points",
+     "ps_submission",
+     "ps_word_limit"
+    ],
     "requirement_item_source": [
+     "item",
+     "source_page",
      "verified_at"
+    ],
+    "requirement_material": [
+     "material"
     ]
    }
   },
@@ -1559,6 +1588,40 @@
     ]
    },
    "id": "rule.apply.checklist_before_submit",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.verify_requirement_item",
+   "check": {
+    "all": [
+     [
+      "参数.核对方式",
+      "=",
+      "确认原值"
+     ],
+     {
+      "not": {
+       "exists": "项目要求.要求项出处",
+       "where": {
+        "all": [
+         [
+          "要求项出处.要求项",
+          "=",
+          {
+           "ref": "参数.要求项"
+          }
+         ],
+         [
+          "要求项出处.核实日期",
+          "已录入"
+         ]
+        ]
+       }
+      }
+     }
+    ]
+   },
+   "id": "rule.apply.confirm_needs_verified_value",
    "result": "deny"
   },
   {
@@ -1848,6 +1911,24 @@
    },
    "id": "rule.apply.unverified_detail",
    "result": "flag"
+  },
+  {
+   "applies_to": "act.apply.confirm_conflict",
+   "check": {
+    "all": [
+     [
+      "参数.选定方案",
+      "=",
+      "核实后更新手动修正"
+     ],
+     [
+      "参数.网申系统中核实的值",
+      "未录入"
+     ]
+    ]
+   },
+   "id": "rule.apply.update_correction_needs_value",
+   "result": "deny"
   },
   {
    "applies_to": "act.apply.verify_requirement_item",
@@ -3002,6 +3083,10 @@
     "description": "学生核对中文稿或英文稿均可；最终英文稿须经学生最终确认",
     "name": "中文确认不是生成英文的前提"
    },
+   "rule.apply.confirm_needs_verified_value": {
+    "description": "没有已核实原值时必须提供核实结果（更正值和官网依据）",
+    "name": "没有核实过的原值不能确认原值"
+   },
    "rule.apply.count_algorithm": {
     "description": "采用通用文本框计数的做法；部分网申系统直接上传 PDF，计数方式无从得知，同样按本算法（Q-178）",
     "name": "稿件计数算法"
@@ -3137,6 +3222,10 @@
    "rule.apply.unverified_detail": {
     "description": "稿件用了背景事实中没有的经历细节",
     "name": "背景事实中没有的经历细节要标出"
+   },
+   "rule.apply.update_correction_needs_value": {
+    "description": "按核实的值写回项目要求上对应的上限，没有值无从写回",
+    "name": "更新手动修正须给网申系统中核实的值"
    },
    "rule.apply.verify_keeps_manual_correction": {
     "description": "拒绝的是覆盖；与官网核实值不一致时冲突交人工确认",
@@ -5174,5 +5263,5 @@
    }
   }
  ],
- "version": "model-v0+0a5db42+dirty"
+ "version": "model-v0+603045c+dirty"
 }
