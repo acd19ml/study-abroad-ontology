@@ -93,6 +93,9 @@ class Registry:
     def __contains__(self, activity_id):
         return activity_id in self._handlers
 
+    def ids(self) -> list[str]:
+        return sorted(self._handlers)
+
 
 def _q(name):
     return sql.Identifier(name)

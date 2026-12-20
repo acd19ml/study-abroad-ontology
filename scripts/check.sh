@@ -1,18 +1,3 @@
 #!/usr/bin/env bash
-# 提交前检查（ADR 0003 第 3 节；清单见 docs/design/architecture.md 第 4 节）。本项目没有持续集成服务；未启用的检查报“未启用”，不报通过。
-set -u
-cd "$(dirname "$0")/.."
-fail=0
-run() {  # run <名称> <命令...>
-  local name=$1; shift
-  if out=$("$@" 2>&1); then echo "通过    $name"; else echo "不通过  $name"; echo "$out" | tail -20 | sed 's/^/        /'; fail=1; fi
-}
-skip() { echo "未启用  $1（$2）"; }
-
-run "模型校验"     bash -c 'python3 model/validate.py | tail -1 | grep -q "^错误 0 条"'
-run "读模型运行的代码无业务内容" python3 scripts/check_no_business.py app/agent app/web/src/App.tsx app/web/src/api.ts app/web/src/main.tsx app/web/src/components
-run "泄题"         python3 scripts/check_leak.py
-run "单元测试"     python3 -m unittest discover -s tests -q
-skip "合入门禁的模型扫描"           "试行方式另行讨论（ADR 0003 第 3 节）"
-skip "编号不变、变更分类、迁移往返" "切片 2 首次生成数据库时启用 model/diff.py"
-exit $fail
+# 旧入口，保留兼容：改为调用合入门禁（工单 04）。冻结的 app/ 及其旧单元测试不再检查，随 app/ 删除一并删除。
+exec "$(dirname "$0")/gate" "$@"

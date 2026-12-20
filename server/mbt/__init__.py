@@ -462,9 +462,9 @@ def run(p: Projection, openapi: dict, db_url: str, call) -> dict:
         dom = Domain(p)
         for c in p.constraints():
             report[c["id"]] = Result()
-        for pol in p._policies:
+        for pol in p.policies():
             report[pol["id"]] = Result()
-        for aid in sorted(p._activities):
+        for aid in sorted(p.activities()):
             a = p.activity(aid)
             res = report[aid] = Result()
             if not set(a.roles) & set(HTTP_ROLES):
@@ -585,7 +585,7 @@ def _activity(p, a, edge, conn, schema, tables, dom, call, report):
     # 策略：给事件所属实例挂一个满足策略条件的目标实例，看任务是否登记
     for e in a.emits:
         for pol in p.policies_for(e):
-            then = p._activities.get(pol["then"])
+            then = p.activities().get(pol["then"])
             if then is None or then.object is None or not params or tobj != a.object:
                 continue
             rel = next((r for r in p.object(a.object).relations.values() if r.object == then.object and r.many), None)

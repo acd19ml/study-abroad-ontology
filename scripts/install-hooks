@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# 把合入门禁装进本地提交前钩子（本项目不接持续集成，工单 04）。
+cd "$(dirname "$0")/.." || exit 1
+printf '#!/usr/bin/env bash\nexec "$(git rev-parse --show-toplevel)/scripts/gate"\n' > .git/hooks/pre-commit
+chmod +x .git/hooks/pre-commit
+echo "已安装 .git/hooks/pre-commit → scripts/gate"

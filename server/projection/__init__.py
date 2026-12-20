@@ -155,6 +155,15 @@ class Projection:
         except KeyError:
             raise ProjectionError(f"投影中没有对象 {name}") from None
 
+    def objects(self) -> dict[str, ObjectSpec]:
+        return dict(self._objects)
+
+    def activities(self) -> dict[str, ActivitySpec]:
+        return dict(self._activities)
+
+    def policies(self) -> tuple:
+        return self._policies
+
     def has_object(self, name) -> bool:
         return name in self._objects
 

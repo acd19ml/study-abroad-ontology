@@ -16,6 +16,7 @@ STATUS = {"permission": 403, "precondition": 409, "missing_info": 409, "constrai
 def build(db_url: str) -> FastAPI:
     app = FastAPI()
     reg = Registry()
+    app.state.registry = reg
 
     def run(aid, target, inputs, role, after=None):
         with psycopg.connect(db_url, autocommit=True) as c:

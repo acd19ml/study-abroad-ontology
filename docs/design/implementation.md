@@ -114,6 +114,7 @@
 - 查询不按页面层层嵌套，用关联查询（`/applications?student=`）；可按关系展开；事实随对象返回。
 - 权限点 `<角色>:<活动名称部分>`：顾问拥有发布 1 全部活动；运营只有观测台的查询（Q-196）。
 - 耗时操作（上传解析、提取、重新同步）返回任务 ID，页面轮询任务状态（Q-194）。
+- 基于模型的测试依赖的约定（工单 04，`server/mbt`）：命令的 `operationId` 为活动 ID 的名称部分；拦截的返回体带 `kind`、`activity_id`、`failed`（前置条件时）、`rule_id`（约束时）；成功回执带 `flags`（提示、交人工的规则）；请求体中对应活动参数的字段，以 OpenAPI 的 `title` 写参数名称（如 `Body(title=…)`），执行器据此填入参数。应用由 `server/main.py` 提供 `create_app(db_url)`（`app.state.projection`、`app.state.registry`）和测试登录 `login(client, role)`（工单 05）。
 - 接口不按页面定制；接口版本随模型版本整体发布（白皮书 6.8），不另设 v2。
 
 ### 2.2 登录

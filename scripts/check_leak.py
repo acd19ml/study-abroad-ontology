@@ -1,7 +1,7 @@
 """泄题检查（docs/design/architecture.md 第 4 节，白皮书 10.7）：答题方能看到的内容里不得出现金标。
 
 查两样：金标题号；金标题目、结论、要点中连续 10 个字以上的原文片段。
-范围：app/ 下的代码和加载后的工具描述（工具描述的示例取自模型，要按实际生成的文字查）。
+范围：app/（冻结的旧实现）、server/、web/ 下的代码与投影，以及旧实现加载后的工具描述（工具描述的示例取自模型，要按实际生成的文字查）。
 """
 import json
 import re
@@ -22,15 +22,18 @@ def golden_fragments():
             for t in texts:
                 t = re.sub(r"\s+", "", t)
                 frags.update(t[i:i + N] for i in range(0, max(0, len(t) - N + 1)))
-    return frags
+    # BA-L1 本身是答题方可读的知识：同样出现在模型源中的片段不算泄题（工单 04：投影进入 server/ 后，模型名称与金标措辞重合）
+    model = re.sub(r"\s+", "", "".join(f.read_text(encoding="utf-8") for f in sorted((ROOT / "model/contexts").rglob("*.yaml"))))
+    return {f for f in frags if f not in model}
 
 
 def main():
     sys.path.insert(0, str(ROOT / "app/agent"))
     from tools import TOOLS
     sources = {str(p.relative_to(ROOT)): p.read_text(encoding="utf-8")
-               for p in sorted((ROOT / "app").rglob("*")) if p.suffix in (".py", ".ts", ".tsx", ".md", ".txt")
-               and not {"node_modules", "dist"} & set(p.parts)}
+               for root in ("app", "server", "web") if (ROOT / root).exists()
+               for p in sorted((ROOT / root).rglob("*")) if p.suffix in (".py", ".ts", ".tsx", ".md", ".txt", ".json")
+               and not {"node_modules", "dist", "__pycache__"} & set(p.parts)}
     sources["工具描述（加载后）"] = json.dumps(TOOLS, ensure_ascii=False)
     frags, hits = golden_fragments(), []
     for name, text in sources.items():
