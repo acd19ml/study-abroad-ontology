@@ -312,3 +312,30 @@ cases:
 - {id: C-180f, target: fact.apply.ps_limit_usable, source: Q-180, given: {项目要求.取得方式: AI 抽取已核对, 项目要求.PS 长度要求确定程度: 已查明}, expect: 可用}
 - {id: C-180g, target: act.apply.record_checklist_confirmation, source: Q-180, given: {申请.申请材料清单: [{}], 申请.状态: 已放弃}, expect: 不满足}
 - {id: C-180h, target: act.apply.correct_submitted, source: Q-180, given: {申请.状态: 已递交}, expect: 满足}
+
+# ---------- Q-189：发布 1 补齐关键例子（用户 2026-12-20 确认） ----------
+- {id: C-189a, target: act.apply.change_target_round, source: Q-189, given: {申请.状态: 准备中}, expect: 满足}
+- {id: C-189b, target: act.apply.change_target_round, source: Q-189, given: {申请.状态: 已递交}, expect: 不满足}
+- {id: C-189c, target: act.apply.recheck_ps, source: Q-189, given: {PS 版本.是当前版本: 是, 申请.状态: 准备中}, expect: 满足}
+- {id: C-189d, target: act.apply.recheck_ps, source: Q-189, given: {PS 版本.是当前版本: 否, 申请.状态: 准备中}, expect: 不满足}
+- {id: C-189e, target: act.apply.recheck_ps, source: Q-189, given: {PS 版本.是当前版本: 是, 申请.状态: 已递交}, expect: 不满足}
+- {id: C-189f, target: act.apply.refresh_checklist_ps, source: Q-189, given: {申请.申请材料清单: [{}], 申请.状态: 准备中}, expect: 满足}
+- {id: C-189g, target: act.apply.refresh_checklist_ps, source: Q-189, given: {申请.申请材料清单: [], 申请.状态: 准备中}, expect: 不满足}
+- {id: C-189h, target: act.apply.refresh_checklist_ps, source: Q-189, given: {申请.申请材料清单: [{}], 申请.状态: 已递交}, expect: 不满足}
+- {id: C-189i, target: act.apply.undo_checklist_confirmation, source: Q-189, given: {清单项.确认日期: 2027-01-05, 申请.状态: 准备中}, expect: 满足}
+- {id: C-189j, target: act.apply.undo_checklist_confirmation, source: Q-189, given: {清单项.确认日期: null, 申请.状态: 准备中}, expect: 不满足}
+- {id: C-189k, target: act.apply.undo_checklist_confirmation, source: Q-189, given: {清单项.确认日期: 2027-01-05, 申请.状态: 已递交}, expect: 不满足}
+- {id: C-189l, target: act.apply.undo_final_confirmation, source: Q-189, given: {PS 版本.状态: 学生已最终确认, 申请.状态: 准备中}, expect: 满足}
+- {id: C-189m, target: act.apply.undo_final_confirmation, source: Q-189, given: {PS 版本.状态: 检查合格, 申请.状态: 准备中}, expect: 不满足}
+- {id: C-189n, target: act.apply.undo_final_confirmation, source: Q-189, given: {PS 版本.状态: 学生已最终确认, 申请.状态: 已递交}, expect: 不满足}
+- {id: C-189o, target: act.apply.undo_student_review, source: Q-189, given: {PS 版本.学生核对确认: 2027-01-03, 申请.状态: 准备中}, expect: 满足}
+- {id: C-189p, target: act.apply.undo_student_review, source: Q-189, given: {PS 版本.学生核对确认: null, 申请.状态: 准备中}, expect: 不满足}
+- {id: C-189q, target: act.apply.undo_student_review, source: Q-189, given: {PS 版本.学生核对确认: 2027-01-03, 申请.状态: 已递交}, expect: 不满足}
+- {id: C-189r, target: act.apply.upload_manual_draft, source: Q-189, given: {申请.状态: 准备中}, expect: 满足}
+- {id: C-189s, target: act.apply.upload_manual_draft, source: Q-189, given: {申请.状态: 已递交}, expect: 不满足}
+- {id: C-189t, target: act.apply.verify_ai_requirement, source: Q-189, given: {项目要求.取得方式: AI 抽取待核对}, expect: 满足}
+- {id: C-189u, target: act.apply.verify_ai_requirement, source: Q-189, given: {项目要求.取得方式: 规则解析}, expect: 不满足}
+- {id: C-189v, target: act.apply.verify_ai_requirement, source: Q-189, given: {项目要求.取得方式: AI 抽取已核对}, expect: 不满足}
+- {id: C-189w, target: rule.apply.score_needs_file, source: Q-189, given: {背景事实.类别: 成绩, 背景事实.来源: 学生口述}, expect: deny}
+- {id: C-189x, target: rule.apply.score_needs_file, source: Q-189, given: {背景事实.类别: 成绩, 背景事实.来源: 学生上传的文件}, expect: 不触发}
+- {id: C-189y, target: rule.apply.score_needs_file, source: Q-189, given: {背景事实.类别: 获奖与技能, 背景事实.来源: 学生口述}, expect: 不触发}

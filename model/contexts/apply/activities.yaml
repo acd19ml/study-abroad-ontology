@@ -232,8 +232,8 @@ activities:
   capability: cap.apply.submission
   inputs: [obj.apply.checklist_item]
   outputs: [obj.apply.checklist_item]
-  pre: 申请.状态 = 准备中
-  pre_check: ["申请.状态", "=", "准备中"]
+  pre: 这一项已确认；申请.状态 = 准备中（Q-189）
+  pre_check: {"all": [["清单项.确认日期", "已录入"], ["申请.状态", "=", "准备中"]]}
   post:
     effect: 记错时撤销，清空确认日期，留下撤销记录
     attributes: [清单项.确认日期]
@@ -266,7 +266,7 @@ activities:
   pre: 已发出申请材料清单，申请.还没递交 = 是
   pre_check: {"all": [{"exists": "申请.申请材料清单"}, ["申请.还没递交", "=", "是"]]}
   post:
-    effect: 一切以 PS 当前版本为准：PS 出现新版本、最终确认被撤销或因重新检查作废时，清空清单中 PS 项的确认日期；新版本学生最终确认后，PS 项换成这一版本，等客户再确认。其他项的确认保留
+    effect: 一切以 PS 当前版本为准：PS 出现新版本、最终确认被撤销或因重新检查作废时，清空清单中 PS 项的确认日期，PS 项仍指向原来的版本；新版本学生最终确认后，PS 项换成这一版本，等客户再确认这一项。其他项的确认保留（Q-189）
     attributes: [清单项.最终版本, 清单项.确认日期]
   role: role.apply.system
   # 由策略“PS 版本变化即更新清单”触发（Q-180）
@@ -587,8 +587,8 @@ activities:
   capability: cap.apply.writing
   inputs: [obj.apply.ps_version]
   outputs: [obj.apply.ps_version]
-  pre: 申请.还没递交 = 是
-  pre_check: ["申请.还没递交", "=", "是"]
+  pre: 已记学生核对确认；申请.还没递交 = 是（Q-189）
+  pre_check: {"all": [["PS 版本.学生核对确认", "已录入"], ["申请.还没递交", "=", "是"]]}
   post:
     effect: 记错时撤销，留下撤销记录
     attributes: [PS 版本.学生核对确认]
@@ -620,7 +620,7 @@ activities:
   inputs: [obj.apply.ps_version]
   outputs: [obj.apply.ps_version]
   pre: PS 版本.状态 = 学生已最终确认；申请.还没递交 = 是
-  pre_check: ["PS 版本.状态", "=", "学生已最终确认"]
+  pre_check: {"all": [["PS 版本.状态", "=", "学生已最终确认"], ["申请.还没递交", "=", "是"]]}  # Q-189 补齐
   post:
     effect: 记错时撤销，版本回到检查合格，留下撤销记录；清单中的 PS 项由系统清空确认
     emits: [evt.apply.ps_final_confirmation_voided]
@@ -636,7 +636,7 @@ activities:
   inputs: [obj.apply.ps_version, obj.apply.program_requirement]
   outputs: [obj.apply.ps_version]
   pre: PS 版本.是当前版本 = 是；申请.还没递交 = 是（已递交的不重查）
-  pre_check: ["PS 版本.是当前版本", "=", "是"]
+  pre_check: {"all": [["PS 版本.是当前版本", "=", "是"], ["申请.还没递交", "=", "是"]]}  # Q-189 补齐
   post:
     effect: 长度上限变化（每月同步或手动同步）、待核对的上限经顾问核对、申请恢复时，按当前要求重新检查 PS 当前版本：超长的改为检查不合格，原已最终确认的最终确认作废、工作台列出；待检查的按检查 PS 的规则判定；没超长的保持不变；长度要求不可用时保持不变（Q-180）
     emits: [evt.apply.ps_checked, evt.apply.ps_final_confirmation_voided]
