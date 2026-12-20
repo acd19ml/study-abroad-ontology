@@ -29,7 +29,7 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-GOLDEN = ROOT / "evals/golden/dev-v0.1.yaml"
+GOLDEN = ROOT / "evals/golden/dev-v0.2.yaml"
 INSTANCES = ROOT / "evals/golden/instances"
 CONTEXT_FILES = {
     "prd": ROOT / "docs/requirements/product-requirements-v0.1.md",
