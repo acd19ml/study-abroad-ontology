@@ -68,7 +68,7 @@ flowchart LR
 - **实现边界**：
   - 写成受限表达式的前置条件和约束规则，运行时从规则库读取，由同一个求值器判定；agent 预判与执行时拦截用同一份。规则改了只重新发布规则库，不改代码。
   - 状态转换和业务流程写进代码，由基于模型的测试检验。
-  - 扩展点（各写手写测试）：稿件计数算法（BR-40）、各校官网解析规则、上传文件解析、两个调用大模型的业务活动。
+  - 扩展点（在 BA-L1 业务对象上声明，各写手写测试，Q-211）：稿件计数（BR-40）、回答切分、语言识别、各校官网解析规则、成绩单模板解析、AI 抽取项目要求、AI 提取背景事实。上传文件解析（文件转文字）不含业务内容，属平台模块 `files`。
 
 ### 5.2 质量目标与方案
 
@@ -141,10 +141,10 @@ flowchart TB
 
 | 模块 | BA-L1 能力 | 写入的表 | 业务活动 | 扩展点 |
 |---|---|---|---|---|
-| `program_knowledge` 项目知识库 | `cap.apply.program_knowledge` | `school`、`school_source_policy`、`program`、`program_stream`、`program_requirement`、`requirement_material`、`application_round`、`min_condition_item`、`manual_correction`、`requirement_conflict`、`requirement_change` | 查询项目要求、重新同步官网、AI 抽取项目要求、核对 AI 抽取的要求、月度同步官网、录入手动修正、人工确认冲突 | 各校官网解析规则 |
-| `student_profile` 学生与背景事实 | `cap.apply.background_facts` | `student`、`background_source_text`、`background_fact`、`background_fact_correction`、`background_fact__background_source_text` | 建立学生、录入背景事实、提取背景事实、更正背景事实 | 成绩单模板解析 |
+| `program_knowledge` 项目知识库 | `cap.apply.program_knowledge` | `school`、`school_source_policy`、`program`、`program_stream`、`program_requirement`、`requirement_material`、`application_round`、`min_condition_item`、`manual_correction`、`requirement_conflict`、`requirement_change` | 查询项目要求、重新同步官网、AI 抽取项目要求、核对 AI 抽取的要求、月度同步官网、录入手动修正、人工确认冲突 | 官网解析规则、AI 抽取项目要求 |
+| `student_profile` 学生与背景事实 | `cap.apply.background_facts` | `student`、`background_source_text`、`background_fact`、`background_fact_correction`、`background_fact__background_source_text` | 建立学生、录入背景事实、提取背景事实、更正背景事实 | 成绩单模板解析、AI 提取背景事实 |
 | `application` 申请与递交 | `cap.apply.submission`、`cap.apply.school_planning`（记录选择意向、改选目标批次） | `application`、`application_submit_correction`、`material_checklist`、`checklist_item` | 记录选择意向、改选目标批次、标记 / 撤销其他材料已定稿、发出申请材料清单、记录 / 撤销清单项确认、更换清单项材料、更新清单中的 PS 项、记录已递交、改正递交记录、记录放弃、恢复申请 | — |
-| `ps` PS 稿件 | `cap.apply.writing` | `ps_document`、`ps_version`、`ps_answer`、`fact_ps_over_limit` | 上传学生自改稿、上传手动稿件、检查 PS、重新检查 PS、记录 / 撤销学生核对确认、记录 / 撤销学生最终确认 | 稿件计数算法、回答切分 |
+| `ps` PS 稿件 | `cap.apply.writing` | `ps_document`、`ps_version`、`ps_answer`、`fact_ps_over_limit` | 上传学生自改稿、上传手动稿件、检查 PS、重新检查 PS、记录 / 撤销学生核对确认、记录 / 撤销学生最终确认 | 稿件计数、回答切分、语言识别 |
 
 **平台模块**：不含业务内容（读模型运行的代码不出现元素 ID 和业务名称，第 13 节“B 类无业务”检查）。
 
@@ -380,10 +380,10 @@ flowchart TB
 
 | 业务活动 | 执行等级 | 承载 | 扩展点 |
 |---|---|---|---|
-| `act.apply.query_requirement` 查询项目要求 | 系统 | 后台任务：官网同步与解析规则 | 各校官网解析规则 |
-| `act.apply.sync_official_site` 月度同步官网 | 系统 | 后台任务：定时调度 → 官网同步 | 各校官网解析规则 |
+| `act.apply.query_requirement` 查询项目要求 | 系统 | 后台任务：官网同步与解析规则 | 官网解析规则 |
+| `act.apply.sync_official_site` 月度同步官网 | 系统 | 后台任务：定时调度 → 官网同步 | 官网解析规则 |
 | `act.apply.request_resync` 重新同步官网 | 仅人工 | 页面 → 入口，登记同步任务 | — |
-| `act.apply.ai_extract_requirement` AI 抽取项目要求 | 执行后复核 | 后台 AI 活动 → 控制层 → 入口 | 调用大模型的活动 |
+| `act.apply.ai_extract_requirement` AI 抽取项目要求 | 执行后复核 | 后台 AI 活动 → 控制层 → 入口 | AI 抽取项目要求 |
 | `act.apply.verify_ai_requirement` 核对 AI 抽取的要求 | 仅人工 | 页面 → 入口（复核列表） | — |
 | `act.apply.record_manual_correction` 录入手动修正 | 执行前确认 | 页面 → 入口 | — |
 | `act.apply.confirm_conflict` 人工确认冲突 | 仅人工 | 页面 → 入口 | — |
@@ -402,16 +402,18 @@ flowchart TB
 | `act.apply.abandon_application` 记录放弃 | 仅人工 | 页面 → 入口 | — |
 | `act.apply.restore_application` 恢复申请 | 仅人工 | 页面 → 入口 | — |
 | `act.apply.record_background_fact` 录入背景事实 | 执行前确认 | 页面 → 入口 | — |
-| `act.apply.extract_background_facts` 提取背景事实 | 执行前确认 | 后台 AI 活动 → 控制层（草稿）→ 顾问确认 → 入口 | 上传文件解析；调用大模型的活动 |
+| `act.apply.extract_background_facts` 提取背景事实 | 执行前确认 | 后台 AI 活动 → 控制层（草稿）→ 顾问确认 → 入口 | 成绩单模板解析；AI 提取背景事实 |
 | `act.apply.correct_background_fact` 更正背景事实 | 执行前确认 | 页面 → 入口（经提取背景事实） | — |
-| `act.apply.upload_student_edit` 上传学生自改稿 | 执行前确认 | 页面 → 后台任务：解析兜底链 → 入口 | 上传文件解析；稿件计数算法 |
-| `act.apply.upload_manual_draft` 上传手动稿件 | 执行前确认 | 页面 → 后台任务：解析兜底链 → 入口 | 上传文件解析；稿件计数算法 |
-| `act.apply.check_ps` 检查 PS | 系统 | 后台任务（由“计数已记录”事件经策略登记，Q-210） | 稿件计数算法 |
-| `act.apply.recheck_ps` 重新检查 PS | 系统 | 后台任务（由要求变化或新版本事件登记） | 稿件计数算法 |
+| `act.apply.upload_student_edit` 上传学生自改稿 | 执行前确认 | 页面 → 后台任务：解析兜底链 → 入口 | 稿件计数；回答切分；语言识别 |
+| `act.apply.upload_manual_draft` 上传手动稿件 | 执行前确认 | 页面 → 后台任务：解析兜底链 → 入口 | 稿件计数；回答切分；语言识别 |
+| `act.apply.check_ps` 检查 PS | 系统 | 后台任务（由“计数已记录”事件经策略登记，Q-210） | — |
+| `act.apply.recheck_ps` 重新检查 PS | 系统 | 后台任务（由要求变化或新版本事件登记） | — |
 | `act.apply.record_student_review` 记录学生核对确认 | 仅人工 | 页面 → 入口 | — |
 | `act.apply.undo_student_review` 撤销学生核对确认 | 仅人工 | 页面 → 入口 | — |
 | `act.apply.record_final_confirmation` 记录学生最终确认 | 仅人工 | 页面 → 入口 | — |
 | `act.apply.undo_final_confirmation` 撤销学生最终确认 | 仅人工 | 页面 → 入口 | — |
+
+“扩展点”列为 BA-L1 中声明的扩展点名称（`serves` 列出该活动），由 `model/validate.py` 核对一致（Q-211）。
 
 不在发布 1 的业务活动：生成追问清单、修改 PS、检查 PS 内容、起草 PS、交顾问确认、处理检查意见（发布 2）；提出项目建议、判断达标、记录客户确认仍申请、记录申请结果、核对资料矛盾、评估变化影响并提醒、起草学校邮件（后续）。表中“执行前确认”的顾问活动，发布 1 由顾问在页面上直接执行，该等级留给代操作上线时使用（Q-142）。
 

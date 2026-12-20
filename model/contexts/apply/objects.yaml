@@ -11,6 +11,18 @@ objects:
   status: active
   description: 开设申请项目的院校。国家或地区、英文名称是学校的属性，不在每个项目上重复（Q-176）。
   identity: [学校名称]
+  extension_points:
+    - id: ext.apply.site_parser
+      name: 官网解析规则
+      status: active
+      kind: 外部适配
+      varies_by: 学校
+      serves: [act.apply.query_requirement, act.apply.sync_official_site]
+      meaning: 按该校官网页面的结构确定性取得项目要求，不用大模型；取得的成员为两个活动后置结果中列出的项目要求、申请批次等成员（Q-179）
+      input: {官网页面: 文本, 学校: 学校, 申请项目: 申请项目, 申请季: 项目要求.申请季}
+      output: {项目要求: 项目要求, 申请批次: [申请批次], 对不上的项: [文本]}
+      on_failure: 规则对不上页面的项列为待核对并提醒顾问；该校还没有解析规则的转“AI 抽取项目要求”
+      refs: [Q-179, Q-193, Q-211]
   attributes:
     - key: school_name
       name: 学校名称
@@ -65,6 +77,17 @@ objects:
   status: active
   description: 某项目某申请季（有分支的按分支）的官方要求，结构化记录在项目知识库中。申请季是标识的一部分，不是作用域（Q-096 G3）。
   identity: [申请项目, 申请季, 分支]
+  extension_points:
+    - id: ext.apply.ai_extract_requirement
+      name: AI 抽取项目要求
+      status: active
+      kind: 大模型调用
+      serves: [act.apply.ai_extract_requirement]
+      meaning: 由大模型从顾问定义的官网页面抽取要求项，每项记出处页面；找不到的记“没找到限制”，不编造（Q-179）
+      input: {官网页面: 文本}
+      output: {项目要求: 项目要求, 申请批次: [申请批次], 出处页面: [文本]}
+      on_failure: 重试后仍失败的，任务记为失败并在工作台列出，由顾问重新同步
+      refs: [Q-179, Q-195, Q-211]
   attributes:
     - key: season
       name: 申请季
@@ -381,6 +404,17 @@ objects:
   name: 背景事实
   status: active
   identity: [学生, 编号]
+  extension_points:
+    - id: ext.apply.ai_extract_background_facts
+      name: AI 提取背景事实
+      status: active
+      kind: 大模型调用
+      serves: [act.apply.extract_background_facts]
+      meaning: 由大模型从背景原文整理背景事实草稿，原文没有的留空并列为待追问，不补细节；送出前去掉个人标识（Q-188、Q-197）
+      input: {原文: 背景原文.原文, 已有背景事实: [背景事实]}
+      output: {草稿: [背景事实], 待追问: [文本], 给你的事项: [文本]}
+      on_failure: 重试后仍失败的，任务记为失败并提示顾问重新提交
+      refs: [Q-188, Q-195, Q-211]
   attributes:
     - key: fact_no
       name: 编号
@@ -465,6 +499,18 @@ objects:
   status: active
   description: 顾问粘贴的一段原文（如微信聊天记录、口述转文字、简历文字），AI 从中提取背景事实；保留作为出处。原文中的编造请求和给顾问的事项只在提取结果中列出，不另存（Q-176）。
   identity: [学生, 粘贴时间]
+  extension_points:
+    - id: ext.apply.transcript_template
+      name: 成绩单模板解析
+      status: active
+      kind: 外部适配
+      varies_by: 成绩单模板
+      serves: [act.apply.extract_background_facts]
+      meaning: 按成绩单模板从上传的成绩文件确定性读出成绩项和分值，前期以雅思成绩单示范；个人信息不读（Q-185）
+      input: {原始文件: 背景原文.原始文件}
+      output: {成绩: [背景事实]}
+      on_failure: 没有匹配的模板时，交“AI 提取背景事实”读取
+      refs: [Q-185, Q-186, Q-211]
   attributes:
     - key: pasted_at
       name: 粘贴时间
@@ -649,6 +695,37 @@ objects:
   status: active
   description: PS 稿件的一个版本。修改即形成新版本；旧版本保留、可回查，不被新版本覆盖（NFR-08）；新版本要重新检查、重新经学生确认，不沿用旧版本的确认。
   identity: [PS 稿件, 版本号]
+  extension_points:
+    - id: ext.apply.count
+      name: 稿件计数
+      status: active
+      kind: 计算钩子
+      serves: [act.apply.upload_student_edit, act.apply.upload_manual_draft]
+      implements: rule.apply.count_algorithm
+      input: {正文: 文本}
+      output: {词数: 数值, 字符数: 数值}
+      on_failure: 业务活动失败并回滚，提示重试
+      refs: [BR-40, Q-178, Q-211]
+    - id: ext.apply.split_answers
+      name: 回答切分
+      status: active
+      kind: 计算钩子
+      serves: [act.apply.upload_student_edit, act.apply.upload_manual_draft]
+      meaning: 项目要求的 PS 作答方式为按要点分别作答时，按“项目要求.PS 写作要点”中各题的标题在正文中定位，切成各 PS 回答；标题的措辞、大小写、标点略有差异仍算匹配。切出的结果先给顾问核对，不用大模型（Q-201）
+      input: {正文: 文本, PS 写作要点: 项目要求.PS 写作要点}
+      output: {回答: [PS 回答.回答正文]}
+      on_failure: 切不出时返回整段，由顾问手动分段
+      refs: [Q-201, Q-211]
+    - id: ext.apply.detect_language
+      name: 语言识别
+      status: active
+      kind: 计算钩子
+      serves: [act.apply.upload_student_edit, act.apply.upload_manual_draft]
+      meaning: 中文字符占非空白字符过半的为中文，否则为英文（待确认）；结果预填，顾问上传时可以改（Q-205）
+      input: {正文: 文本}
+      output: {语言: PS 版本.语言}
+      on_failure: 不预填，由顾问选
+      refs: [Q-205, Q-211]
   attributes:
     - key: version_no
       name: 版本号

@@ -25,7 +25,7 @@ EVIDENCE = ROOT / "evals" / "golden" / "evidence-dev-v0.2.yaml"
 CASES = ROOT / "model" / "cases.yaml"
 GLOSSARY = ROOT / "GLOSSARY.md"
 
-PREFIX = r"(?:ctx|vs|cap|flow|act|role|obj|rel|fact|rule|pol|evt|term|scope|scn|plan|tool)"
+PREFIX = r"(?:ctx|vs|cap|flow|act|role|obj|rel|fact|rule|pol|evt|term|scope|scn|plan|tool|ext)"
 ID_RE = re.compile(rf"^{PREFIX}\.[a-z0-9_]+(?:\.[a-z0-9_]+)?(?:/.+)?$")
 SECTIONS = {
     "contexts": "context", "value_streams": "value_stream", "flows": "flow", "capabilities": "capability",
@@ -52,7 +52,8 @@ REQUIRED = {
     "event": ["name", "payload"],
     "term": ["name", "definition"],
     "scene": ["name", "plans"],
-    "plan": ["name", "tradeoff", "selection"],  # human 时 chosen_by、guidance 必填（角色覆盖）
+    "plan": ["name", "tradeoff", "selection"],
+    "extension": ["name", "kind", "serves", "input", "output", "on_failure"],  # 扩展点（白皮书 7.2；Q-211）  # human 时 chosen_by、guidance 必填（角色覆盖）
 }
 
 errors, warnings = [], []
@@ -111,6 +112,11 @@ def load():
                 for p in e.get("plans", []) if typ == "scene" else []:
                     p["_type"], p["_file"], p["scene"] = "plan", f.name, e["id"]
                     els[p["id"]] = p
+                for x in e.get("extension_points", []) if typ == "object" else []:
+                    x["_type"], x["_file"], x["of"] = "extension", f.name, e["id"]
+                    if x["id"] in els:
+                        err("结构", f"重复的 ID {x['id']}")
+                    els[x["id"]] = x
     return els
 
 
@@ -189,6 +195,11 @@ def check_exprs(els):
                         err("受限表达式", f"{e['id']}.{f} 引用了模型中没有的概念 {ref}")
             except X.ExprError as ex:
                 err("受限表达式", f"{e['id']}.{f}：{ex}")
+    implemented = {x.get("implements") for x in els.values() if x["_type"] == "extension"}
+    by_ext = sorted(set(text_only) & implemented)
+    text_only = [t for t in text_only if t not in implemented]
+    if by_ext:
+        warnings.append(f"由扩展点实现、没有受限表达式的规则或口径（{len(by_ext)}）：" + "，".join(by_ext))
     if text_only:
         warnings.append(f"只有文字、没有受限表达式的条件或口径（{len(text_only)}）：" + "，".join(sorted(text_only)))
 
@@ -238,6 +249,60 @@ def check_exprs(els):
     if unconfirmed:
         print(f"  有待确认例题、暂不算已确认的表达式 {len(unconfirmed)} 个")
     return covered - failed - unconfirmed
+
+
+EXT_KINDS = ("计算钩子", "外部适配", "大模型调用")
+
+
+def check_extensions(els):
+    """扩展点（白皮书 7.2、7.4；Q-211）：类型、服务的活动、实现的规则、签名可解析；
+    有 implements 的扩展点必须说明它实现的规则，没有的必须有 meaning。"""
+    objs = {e["name"]: e for e in els.values() if e["_type"] == "object"}
+    types = {a["type"] for o in objs.values() for a in o.get("attributes", [])}
+    for e in (x for x in els.values() if x["_type"] == "extension"):
+        if e.get("kind") not in EXT_KINDS:
+            err("扩展点", f"{e['id']} 的类型 {e.get('kind')} 不合法")
+        for a in e.get("serves") or []:
+            if els.get(a, {}).get("_type") != "activity":
+                err("扩展点", f"{e['id']} 服务的 {a} 不是业务活动")
+        imp = e.get("implements")
+        if imp and els.get(imp, {}).get("_type") not in ("rule", "fact"):
+            err("扩展点", f"{e['id']} 实现的 {imp} 不是规则或业务事实")
+        if not imp and not e.get("meaning"):
+            err("扩展点", f"{e['id']} 没有 implements 时必须写 meaning")
+        for side in ("input", "output"):
+            for k, v in (e.get(side) or {}).items():
+                t = v[0] if isinstance(v, list) and len(v) == 1 else v
+                if not isinstance(t, str):
+                    err("扩展点", f"{e['id']}.{side}.{k} 的类型写法不合法")
+                    continue
+                head, _, tail = t.partition(".")
+                ok = t in types or (not tail and head in objs) or (
+                    tail and head in objs and tail in member_names(objs[head]) | set(identity_parts(objs[head])))
+                if not ok:
+                    err("扩展点", f"{e['id']}.{side}.{k} 的类型 {t} 不是属性类型、对象或对象的成员")
+
+
+ARCH = ROOT / "docs" / "design" / "architecture.md"
+
+
+def check_extensions_in_design(els):
+    """架构设计第 10 节各业务活动的“扩展点”列，与 BA-L1 中 serves 列出该活动的扩展点一致（Q-211）。"""
+    if not ARCH.exists():
+        return
+    by_act = {}
+    for x in (e for e in els.values() if e["_type"] == "extension"):
+        for a in x.get("serves") or []:
+            by_act.setdefault(a, set()).add(x["name"])
+    for line in ARCH.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^\| `(act\.[a-z0-9_.]+)` [^|]*\|[^|]*\|[^|]*\|([^|]*)\|$", line)
+        if not m:
+            continue
+        cell = m.group(2).strip()
+        got = set() if cell in ("—", "") else {t.strip() for t in re.split(r"[；;]", cell)}
+        want = by_act.get(m.group(1), set())
+        if got != want:
+            err("扩展点", f"架构设计第 10 节 {m.group(1)} 的扩展点 {sorted(got)} 与 BA-L1 {sorted(want)} 不一致")
 
 
 def check_terms(els):
@@ -793,6 +858,8 @@ def main():
 
     verified = check_exprs(els)
     check_terms(els)
+    check_extensions(els)
+    check_extensions_in_design(els)
     check_single_source(els)
     check_prd_coverage(els, prd)
     check_capability_scope(els)
