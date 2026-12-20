@@ -1,6 +1,6 @@
 # 模块详细设计：`observe` 运行观测与反馈
 
-- 状态：第 4 批，待用户审阅（Q-222，按 Q-226 修订）。B 类，写 `run`、`run_feedback`。
+- 状态：用户已审阅（2026-12-20，Q-222、Q-226）。
 - 依据：[PRD](../../requirements/product-requirements-v0.1.md) F9、US-1901、US-1906、NFR-13，[架构设计](../architecture.md) 9.5、QS-3，Q-126、Q-136、Q-170、Q-176、Q-219、Q-221。
 
 ## 1. 写入边界

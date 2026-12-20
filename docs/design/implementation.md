@@ -2,7 +2,7 @@
 
 - 状态：草稿。内容来自 [ADR 0003](../adr/0003-engineering-conventions.md) 原第 2 节，用户已于 Q-117 确认；2026-12-16 按三类决策层级移入本文（Q-166），只搬原文，去掉翻译层，未加新的设计决定。
 - 进度：接口与数据表已定稿（2026-12-20，Q-207）；模块划分已写回架构设计 6.1（Q-206）；工程约定已写（第 5 节）；模块详细设计第 1、2 批已审阅（第 6 节，Q-208、Q-210）；扩展点已在 BA-L1 声明（Q-211）。尚未按六步法评审（Q-162 第 3、4 条）。现有代码（`backend/`、`app/`）按 ADR 0004 重写，不作本文依据；接口初版、数据表、模块划分时在本文上修改，偏离模型推出的形状处记理由。
-- 定稿后补充（Q-213）：第 2.9 节列出问 AI 对接口与存储的影响，第 5.4 节补充测试范围。回答协议按探针结果收缩（Q-224、Q-226），第 4 批据此修订待审（Q-222）。
+- 定稿后补充（Q-213）：第 2.9 节列出问 AI 对接口与存储的影响，第 5.4 节补充测试范围。回答协议按探针结果收缩（Q-224、Q-226），第 4 批据此修订并经用户审阅（Q-222）。
 - Q-215 补充逐项核对的数据表与接口（1.7、2.3、2.8），更新后的数据表由脚本生成。
 - 成员编号的唯一来源是 [ADR 0002](../adr/0002-stable-member-keys-and-evolution.md)。
 
@@ -181,7 +181,7 @@
 - `POST /conversations` 新建会话；`GET /conversations` 只返回自己的会话（Q-136）。
 - `POST /conversations/{id}/messages`（问题、对话焦点）：SSE 返回推理、回答两类内容，结束事件带运行 ID（Q-198）。事件为推理步骤、系统结果卡片、比较表、选择组件、按段解析过引用的 AI 文字、进度和结束（[回答协议](ask-ai-answer.md)第 4 节，Q-226）。
 
-**第 4 批（Q-222，按 Q-226 修订，待审）**
+**第 4 批（Q-222，按 Q-226 修订，已审阅）**
 
 - 另有 `GET /conversations/{id}/messages` 取历史、`PUT /conversations/{id}/focus` 保存焦点、`POST /conversations/{id}/messages/{message_id}/stop` 停止、`DELETE /conversations/{id}` 隐藏会话。重试即重新发问；断点续传、从失败步骤续答排在上线后（Q-223）。
 - `conversation` 存所属用户与当前焦点；`conversation_message` 存问题、发送时焦点、模型版本、回答各部分的最终内容、状态、运行 ID；工具返回与引用解析结果记在 `run`。不涉及业务表。
@@ -191,7 +191,7 @@
 
 - `POST /runs/{id}/feedback`：顾问标“答错了”。
 - `GET /runs?type=&view=&from=`、`GET /runs/{id}`：运营查看轨迹、评价、费用。
-- 第 4 批建议（Q-222，待审）：按 NFR-13 补 `POST /runs/{id}/reveal-advisor`，仅供运营在联系核实时查看顾问身份。由 [observe](modules/observe.md) 在该运行下追加访问记录，记录成功才返回身份。
+- 第 4 批（Q-222，已审阅）：按 NFR-13 补 `POST /runs/{id}/reveal-advisor`，仅供运营在联系核实时查看顾问身份。由 [observe](modules/observe.md) 在该运行下追加访问记录，记录成功才返回身份。
 
 ### 2.11 投影
 
@@ -273,4 +273,4 @@ migrations/              按 model/migrations/ 的迁移声明手写的迁移
 | 1 | [`activity` 业务活动入口](modules/activity.md)、[`rules` 规则与事实](modules/rules.md)、[`projection` 投影](modules/projection.md) | 已审阅 |
 | 2 | [`ps` PS 稿件](modules/ps.md)、[`application` 申请与递交](modules/application.md) | 已审阅 |
 | 3 | [`program_knowledge`](modules/program_knowledge.md)、[`student_profile`](modules/student_profile.md)、[`control`](modules/control.md)、[`tasks`](modules/tasks.md)、[`files`](modules/files.md)、[`llm`](modules/llm.md) | 已审阅 |
-| 4 | [`ask_ai`](modules/ask_ai.md)、[`semantic`](modules/semantic.md)、[`observe`](modules/observe.md)、[`auth`](modules/auth.md)、[`web`](modules/web.md) | 待审阅（按 Q-226 修订），共用[回答协议](ask-ai-answer.md) |
+| 4 | [`ask_ai`](modules/ask_ai.md)、[`semantic`](modules/semantic.md)、[`observe`](modules/observe.md)、[`auth`](modules/auth.md)、[`web`](modules/web.md) | 已审阅，共用[回答协议](ask-ai-answer.md) |
