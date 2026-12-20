@@ -3,6 +3,7 @@ from pathlib import Path
 
 import psycopg
 from fastapi import Body, FastAPI, Header
+from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse
 
 from server.activity import ActivityRequest, Registry, Rejection, Row, Writes, invoke
@@ -81,6 +82,14 @@ def build(db_url: str) -> FastAPI:
     @app.post("/boxes/{id}/items", operation_id="add_item")
     def add_item(id: int, x_role: str = Header()):
         return run("act.t.add_item", ("盒子", id), {}, x_role)
+
+    # 新建类活动：对象约束的值来自请求体
+    reg.handles("act.t.name_item")(lambda ctx: Writes(rows=[Row("item", None, {"box_id": ctx.request.target[1],
+                                                                               "label": ctx.request.inputs["名称"]})]))
+
+    @app.post("/boxes/{id}/named-items", operation_id="name_item")
+    def name_item(id: int = PathParam(title="盒子"), label: str = Body(embed=True, title="名称"), x_role: str = Header()):
+        return run("act.t.name_item", ("盒子", id), {"名称": label}, x_role)
 
     # —— 故意出错的 ——
     @app.post("/boxes/{id}/relabel", operation_id="relabel")  # 绕过入口：不查权限和前置条件

@@ -162,6 +162,24 @@
     ]
    }
   },
+  "act.t.name_item": {
+   "creates": {
+    "item": [
+     "box_id"
+    ]
+   },
+   "emits": [],
+   "object": "物品",
+   "pre": null,
+   "roles": [
+    "consultant"
+   ],
+   "writes": {
+    "item": [
+     "label"
+    ]
+   }
+  },
   "act.t.not_built": {
    "emits": [],
    "object": "盒子",
@@ -462,6 +480,16 @@
    "protects": "盒子",
    "result": "deny",
    "scope": "item"
+  },
+  {
+   "applies_to": "物品",
+   "check": [
+    "物品.名称",
+    "=",
+    "禁运"
+   ],
+   "id": "rule.t.no_banned_label",
+   "result": "deny"
   }
  ],
  "extensions": {

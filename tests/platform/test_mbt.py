@@ -81,6 +81,12 @@ def test_constraint_not_enforced_by_one_implementation_fails_both(report):
     assert any("rule.t.small_sealed" in d for d in report["act.t.relabel"]["details"])
 
 
+def test_object_constraint_on_a_new_instance_is_exercised_through_the_request_body(report):
+    """新建实例的活动（如录入一条事实）：约束读到的新实例成员由请求体给出，不预先建库中的行（Q-238）。"""
+    assert status(report, "rule.t.no_banned_label") == "pass", report["rule.t.no_banned_label"]
+    assert not any("走不到" in d for d in report["act.t.name_item"]["details"]), report["act.t.name_item"]
+
+
 def test_policy_registration_is_exercised(report):
     assert status(report, "pol.t.label_on_seal") == "pass", report["pol.t.label_on_seal"]
 

@@ -175,6 +175,12 @@ def build(version: str) -> dict:
             tc = column_of(ref)
             if tc is None:
                 continue
+            o, _, m = ref.partition(".")
+            lst = objects.get(o, {}).get("members", {}).get(m, {}).get("list")
+            if lst and ref not in (post.get("fixed") or {}):  # 列表子表：写一条记录要写它的全部值列（如更正记录的时间、旧内容、新内容）
+                writes.setdefault(lst["table"], set()).update(
+                    c for c, _, _, cons, _ in tables[lst["table"]]["cols"] if c != "id" and not cons.startswith("FK"))
+                continue
             if ref in (post.get("fixed") or {}):
                 fixed.setdefault(tc[0], {})[tc[1]] = value_key(ref, post["fixed"][ref])
             else:
@@ -240,8 +246,18 @@ def build(version: str) -> dict:
             labels["members"][f"{e['id']}/status"] = {"name": "状态", "values": vals(e["states"]["values"])}
 
     # 扩展点签名（Q-236）：处理函数经入口调用，入口核对服务本活动；基于模型的测试按输出签名生成假实现
+    def one(v):
+        """一个字段的签名：type 为属性类型、对象或成员；枚举另给 values；结构给 fields（Q-238）。"""
+        many = isinstance(v, list)
+        t = v[0] if many else v
+        if isinstance(t, dict) and set(t) == {"枚举"}:
+            return {"type": "枚举", "values": t["枚举"], "many": many}
+        if isinstance(t, dict):
+            return {"type": "结构", "fields": {k: one(x) for k, x in t.items()}, "many": many}
+        return {"type": t, "many": many}
+
     def sig(side):
-        return {k: {"type": v[0] if isinstance(v, list) else v, "many": isinstance(v, list)} for k, v in (side or {}).items()}
+        return {k: one(v) for k, v in (side or {}).items()}
     extensions = {x["id"]: {"name": x["name"], "serves": x.get("serves") or [], "input": sig(x.get("input")),
                             "output": sig(x.get("output"))}
                   for o in els.values() for x in o.get("extension_points") or [] if x.get("status", "active") == "active"}

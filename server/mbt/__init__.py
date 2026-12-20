@@ -549,11 +549,26 @@ def _activity(p, a, edge, conn, schema, tables, dom, call, report):
     pre_true = [] if pre is None else [(pre, True)]
     builder = Builder(conn, p, schema)
 
+    # 新建实例的活动（目标是所属实例）：新实例的成员值由请求体给出（字段 title 为成员名称），不预先建行（Q-238）
+    fields = {prop.get("title") for prop in ((body_schema or {}).get("properties") or {}).values()}
+    created = a.object if a.object and a.object != tobj and not a.targeted else None
+
+    def as_inputs(given):
+        out = {}
+        for ref, v in given.items():
+            head, _, tail = ref.partition(".")
+            if head == created and tail in fields and tail in p.object(created).members:
+                out[f"{PARAM}{tail}"] = p.object(created).members[tail].key_of(v) if isinstance(v, str) else v
+            else:
+                out[ref] = v
+        return out
+
     def prepare(given, conds):
         given = complete(given, [c for c, _ in conds], p, dom, schema.notnull)
         for c, want in conds:
             if check(c, given, p) is not want:
                 return None, None
+        given = as_inputs(given)
         pk = builder.build(tobj, given) if params else None
         return given, pk
 
@@ -616,7 +631,8 @@ def _activity(p, a, edge, conn, schema, tables, dom, call, report):
         violated = _after_transition(c["check"], p, a, tobj)
         if violated is None:
             continue
-        written = _written_refs(violated, p, a)  # 读到本活动写入的成员：写入后的值无法预先构造，只在拦下时算通过
+        written = [r for r in _written_refs(violated, p, a)  # 读到本活动写入的成员：写入后的值无法预先构造，只在拦下时算通过
+                   if not (r.partition(".")[0] == created and r.partition(".")[2] in fields)]  # 请求体给出的新实例成员除外
         conds = pre_true + [(violated, True)] + keep(c["id"])
         try:
             cands = solve(conj(conds), True, dom, _facts_for_expr(p))

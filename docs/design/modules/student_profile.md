@@ -12,8 +12,10 @@
 |---|---|---|
 | `act.apply.create_student` 建立学生 | 顾问 | `POST /students` |
 | `act.apply.extract_background_facts` 提取背景事实 | 顾问发起，后台执行 | `POST /students/{id}/fact-extractions`（返回任务 ID） |
-| `act.apply.record_background_fact` 录入背景事实 | 顾问确认草稿后经 `control` | `POST /fact-extractions/{id}/confirm` |
-| `act.apply.correct_background_fact` 更正背景事实 | 同上（草稿中关系为补充、更正或限定的条目） | 同上 |
+| `act.apply.record_background_fact` 录入背景事实 | 顾问逐条确认草稿中关系为新增的条目 | `POST /students/{id}/background-facts` |
+| `act.apply.correct_background_fact` 更正背景事实 | 顾问逐条确认草稿中关系为补充、更正或限定的条目 | `POST /background-facts/{id}/corrections` |
+
+录入、更正各有自己的接口（Q-238）：发布 1 顾问的执行前确认活动在页面上直接执行（`control` 第 1 节，Q-142），基于模型的测试按每个业务活动的接口检验。
 
 ## 2. 处理函数
 
@@ -31,7 +33,7 @@
 
 ### 2.3 顾问确认草稿
 
-`POST /fact-extractions/{id}/confirm` 收逐条的决定（确认、修改后确认、丢弃）。`control` 按条调入口：
+确认页逐条调用录入或更正的接口（确认、修改后确认），请求带草稿编号和条目序号，由 `control` 记下该条的处理结果；丢弃经 `POST /fact-extractions/{id}/discard`（条目序号，或整份）。按条目的关系：
 
 - 关系为新增：`record_background_fact`，写背景事实，编号为该学生下一个序号；与背景原文的关联写关联表。
 - 关系为补充、更正、限定：`correct_background_fact`，改内容、出处，追加一条更正记录（时间、旧内容、新内容）。
@@ -43,7 +45,7 @@
 
 | 接口 | 返回 |
 |---|---|
-| `GET /students` | 姓名、建档日期、学业状态、负责顾问、申请数 |
+| `GET /students` | 姓名、建档日期、学业状态、负责顾问、申请数；新建的在前 |
 | `GET /students/{id}` | 背景事实（按类别分组，含来源、出处、“AI 读取”标记、更正记录）、背景原文列表、申请列表（经 `application` 的查询） |
 | `GET /fact-extractions/{id}` | 草稿各条、待追问、给你的事项、编造请求 |
 

@@ -241,7 +241,7 @@
    "roles": [
     "consultant"
    ],
-   "targeted": false,
+   "targeted": true,
    "writes": {
     "background_fact": [
      "content",
@@ -249,7 +249,9 @@
      "score"
     ],
     "background_fact_correction": [
-     "corrected_at"
+     "corrected_at",
+     "new_content",
+     "old_content"
     ]
    }
   },
@@ -280,7 +282,8 @@
    "targeted": true,
    "writes": {
     "application_submit_correction": [
-     "corrected_at"
+     "corrected_at",
+     "reason"
     ]
    }
   },
@@ -2074,9 +2077,44 @@
      "many": true,
      "type": "文本"
     },
-    "草稿": {
+    "编造请求": {
      "many": true,
-     "type": "背景事实"
+     "type": "文本"
+    },
+    "草稿": {
+     "fields": {
+      "事实": {
+       "many": false,
+       "type": "背景事实"
+      },
+      "依据片段": {
+       "many": false,
+       "type": "文本"
+      },
+      "关系": {
+       "many": false,
+       "type": "枚举",
+       "values": [
+        "新增",
+        "补充已有",
+        "更正或限定已有"
+       ]
+      },
+      "关联事实": {
+       "many": false,
+       "type": "背景事实.编号"
+      },
+      "可能重复": {
+       "many": false,
+       "type": "枚举",
+       "values": [
+        "是",
+        "否"
+       ]
+      }
+     },
+     "many": true,
+     "type": "结构"
     }
    },
    "serves": [
@@ -5634,5 +5672,5 @@
    }
   }
  ],
- "version": "model-v0+e8b57a1+dirty"
+ "version": "model-v0+7eae4c3+dirty"
 }

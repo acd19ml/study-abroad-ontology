@@ -293,17 +293,29 @@ def check_extensions(els):
             err("扩展点", f"{e['id']} 实现的 {imp} 不是规则或业务事实")
         if not imp and not e.get("meaning"):
             err("扩展点", f"{e['id']} 没有 implements 时必须写 meaning")
+        def check_sig(where, v):
+            """类型写法：属性类型、对象、对象的成员、{枚举: [取值]}；[类型] 为多个；{字段: 类型} 为结构（Q-238）。"""
+            t = v[0] if isinstance(v, list) and len(v) == 1 else v
+            if isinstance(t, dict) and set(t) == {"枚举"}:
+                if not (isinstance(t["枚举"], list) and t["枚举"] and all(isinstance(x, str) for x in t["枚举"])):
+                    err("扩展点", f"{where} 的枚举取值写法不合法")
+                return
+            if isinstance(t, dict):
+                for fk, fv in t.items():
+                    check_sig(f"{where}.{fk}", fv)
+                return
+            if not isinstance(t, str):
+                err("扩展点", f"{where} 的类型写法不合法")
+                return
+            head, _, tail = t.partition(".")
+            ok = t in types or (not tail and head in objs) or (
+                tail and head in objs and tail in member_names(objs[head]) | set(identity_parts(objs[head])))
+            if not ok:
+                err("扩展点", f"{where} 的类型 {t} 不是属性类型、对象或对象的成员")
+
         for side in ("input", "output"):
             for k, v in (e.get(side) or {}).items():
-                t = v[0] if isinstance(v, list) and len(v) == 1 else v
-                if not isinstance(t, str):
-                    err("扩展点", f"{e['id']}.{side}.{k} 的类型写法不合法")
-                    continue
-                head, _, tail = t.partition(".")
-                ok = t in types or (not tail and head in objs) or (
-                    tail and head in objs and tail in member_names(objs[head]) | set(identity_parts(objs[head])))
-                if not ok:
-                    err("扩展点", f"{e['id']}.{side}.{k} 的类型 {t} 不是属性类型、对象或对象的成员")
+                check_sig(f"{e['id']}.{side}.{k}", v)
 
 
 ARCH = ROOT / "docs" / "design" / "architecture.md"

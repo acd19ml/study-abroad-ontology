@@ -143,8 +143,9 @@
 | `GET /students`；`GET /students/{id}`（背景事实、申请列表） | `obj.apply.student`、`obj.apply.background_fact` |
 | `POST /students` | `act.apply.create_student`（Q-199） |
 | `POST /students/{id}/fact-extractions`（粘贴文本或文件 ID），返回任务 ID | `act.apply.extract_background_facts`（出草稿） |
-| `GET /fact-extractions/{id}`（草稿）；`POST /fact-extractions/{id}/confirm`（逐条确认或修改） | 控制层确认 → `act.apply.record_background_fact` |
-| `POST /background-facts/{id}/corrections`（经提取流程） | `act.apply.correct_background_fact` |
+| `GET /fact-extractions/{id}`（草稿）；`POST /fact-extractions/{id}/discard`（丢弃条目或整份） | 控制层草稿 |
+| `POST /students/{id}/background-facts`（确认草稿中新增的条目，带草稿编号和条目序号） | `act.apply.record_background_fact`（Q-238） |
+| `POST /background-facts/{id}/corrections`（确认草稿中补充、更正或限定的条目） | `act.apply.correct_background_fact` |
 
 ### 2.5 F6 申请、申请材料清单与递交
 

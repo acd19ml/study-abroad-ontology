@@ -21,15 +21,18 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
     db_url = db_url or os.environ.get("DATABASE_URL", "postgresql://apply:apply-local@127.0.0.1:54329/apply")
     if projection is None:
         projection = Projection.load(PROJECTION, expect_version=json.loads(PROJECTION.read_text(encoding="utf-8"))["version"])
-    from server import program_knowledge
+    from server import program_knowledge, student_profile
     from server.activity import check_registry
     from server.program_knowledge import api as program_api
+    from server.student_profile import api as student_api
     if registry is None:
         registry = Registry()
         program_knowledge.register(registry, projection, fetch=fetch, clock=clock)
+        student_profile.register(registry, projection, clock=clock)
     app = web.build(db_url, projection, registry, clock)
     program_api.mount(app)
-    check_registry(projection, registry, program_knowledge.ACTIVITIES)
+    student_api.mount(app)
+    check_registry(projection, registry, program_knowledge.ACTIVITIES + student_profile.ACTIVITIES)
     return web.finish(app)
 
 

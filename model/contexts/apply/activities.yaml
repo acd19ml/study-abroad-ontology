@@ -475,6 +475,7 @@ activities:
   name: 更正背景事实
   status: active
   capability: cap.apply.background_facts
+  acts_on: obj.apply.background_fact  # 更正已有的事实（Q-238）
   inputs: [obj.apply.background_fact]
   outputs: [obj.apply.background_fact]
   pre: —
@@ -484,7 +485,7 @@ activities:
     emits: [evt.apply.background_fact_changed]
   role: role.apply.consultant
   execution_level: 执行前确认  # 同上（Q-142）
-  refs: [US-0606, B6, Q-052]
+  refs: [US-0606, B6, Q-052, Q-238]
 
 - id: act.apply.resolve_material_conflict
   name: 核对资料矛盾
