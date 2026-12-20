@@ -260,5 +260,5 @@ migrations/              按 model/migrations/ 的迁移声明手写的迁移
 |---|---|---|
 | 1 | [`activity` 业务活动入口](modules/activity.md)、[`rules` 规则与事实](modules/rules.md)、[`projection` 投影](modules/projection.md) | 已审阅 |
 | 2 | [`ps` PS 稿件](modules/ps.md)、[`application` 申请与递交](modules/application.md) | 已审阅 |
-| 3 | `program_knowledge`、`student_profile`、`control`、`tasks`、`files`、`llm` | 待写 |
+| 3 | [`program_knowledge`](modules/program_knowledge.md)、[`student_profile`](modules/student_profile.md)、[`control`](modules/control.md)、[`tasks`](modules/tasks.md)、[`files`](modules/files.md)、[`llm`](modules/llm.md) | 待审阅 |
 | 4 | `ask_ai`、`semantic`、`observe`、`auth`、`web` | 待写 |
