@@ -1,6 +1,6 @@
 # 模块详细设计：`application` 申请与递交
 
-- 状态：待用户审阅（Q-210）。
+- 状态：用户已审阅（2026-12-20，Q-210）。
 - 类别：A 类（按设计编写）。
 - 依据：架构设计 6.1；实现设计第 2.5 节；[数据表明细](../data-tables.md)；[状态机](../states.md)“申请”；BA-L1 能力 `cap.apply.submission`、`cap.apply.school_planning`。
 
