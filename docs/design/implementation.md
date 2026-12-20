@@ -36,32 +36,294 @@
 
 ### 1.1 ER 图（发布 1 的业务表）
 
+物理 ER 图，按第 1 节映射规则从 BA-L1 推出（Q-203）。按业务区分三张，`app_user`、`stored_file` 等跨区的表重复出现，只列与本图相关的列。
+
+记法：
+- 鸦脚记法：`||` 恰好一个，`|o` 零或一个，`o{` 零或多个。外键列不可空的一端画 `||`，可空的画 `|o`。
+- 每张表只列主键、外键和模型成员对应的列；通用列（`created_at`、`updated_at`、`updated_by`、`row_version`、`model_version`）不画。
+- `UK` 标在组合唯一约束的各列上，组合方式见第 1.2 节；`FK,UK` 表示该列既是外键又在唯一约束中。
+- 列名取成员编号，引号中是成员名称；枚举列存取值编号。
+- 连线上的文字是 BA-L1 关系的名称。
+
+#### 项目知识库
+
 ```mermaid
 erDiagram
+  school ||--o| school_source_policy : "学校的来源策略"
   school ||--o{ program : "项目所属学校"
-  school ||--o| school_source_policy : "来源策略"
-  program ||--o{ program_requirement : "各申请季的要求"
-  program_requirement ||--o{ application_round : "申请批次"
-  program_requirement ||--o{ min_condition_item : "最低申请条件项"
-  program_requirement ||--o{ manual_correction : "手动修正"
-  program_requirement ||--o{ requirement_conflict : "冲突记录"
-  program_requirement ||--o{ requirement_change : "差异记录"
-  student ||--o{ background_source_text : "背景原文"
-  student ||--o{ background_fact : "背景事实"
-  background_fact }o--o{ background_source_text : "依据的原文"
-  student ||--o{ application : "申请"
-  program_requirement ||--o{ application : "适用的要求"
-  application_round ||--o{ application : "目标批次"
-  application ||--o| material_checklist : "申请材料清单"
-  material_checklist ||--o{ checklist_item : "清单项"
-  application ||--|| ps_document : "项目最终稿"
-  ps_document ||--o{ ps_version : "版本"
-  ps_version ||--o{ ps_answer : "回答"
-  ps_version ||--o| fact_ps_over_limit : "是否超长（留存）"
-  checklist_item }o--o| ps_version : "最终版本"
-  stored_file ||--o{ ps_version : "原始文件"
-  stored_file ||--o{ background_source_text : "原始文件"
+  program ||--o{ program_requirement : "项目有各申请季的要求"
+  program_requirement ||--o{ application_round : "要求的申请批次"
+  program_requirement ||--o{ min_condition_item : "要求的最低申请条件项"
+  program_requirement ||--o{ manual_correction : "要求的手动修正"
+  program_requirement ||--o{ requirement_conflict : "要求的冲突记录"
+  program_requirement ||--o{ requirement_change : "要求的差异记录"
+  app_user ||--o{ manual_correction : "修正人"
+  school {
+    uuid id PK
+    text school_name UK "学校名称"
+    text school_en "学校英文名称"
+    text region "国家或地区"
+  }
+  school_source_policy {
+    uuid id PK
+    uuid school_id FK,UK "学校"
+    text priority "来源优先规则"
+    text[] common_pages "学校公共页面"
+  }
+  program {
+    uuid id PK
+    uuid school_id FK,UK "学校"
+    text program_name UK "项目名称"
+    text program_name_en "项目英文名称"
+    text[] program_page "官网页面集合"
+    text[] streams "分支选项"
+  }
+  program_requirement {
+    uuid id PK
+    uuid program_id FK,UK "申请项目"
+    text season UK "申请季"
+    text stream UK "分支"
+    text min_requirements "最低申请条件"
+    text language_requirement "语言要求"
+    text ps_points "PS 写作要点"
+    text ps_answer_mode "PS 作答方式"
+    integer ps_point_word_limit "每个回答的词数上限"
+    text ps_submission "PS 提交方式"
+    text ps_extra "PS 附带要求"
+    text curriculum "课程"
+    text[] required_materials "材料要求"
+    integer ps_word_limit "PS 词数上限"
+    integer ps_char_limit "PS 字符数上限"
+    text ps_limit_certainty "PS 长度要求确定程度"
+    text source_page "来源"
+    date verified_at "核实日期"
+    text obtained_by "取得方式"
+  }
+  application_round {
+    uuid id PK
+    uuid program_requirement_id FK,UK "项目要求"
+    text round_name UK "批次名称"
+    date opens_on "开放日期"
+    date closes_on "截止日期"
+    date results_on "结果公布日期"
+    text rolling "滚动录取"
+  }
+  min_condition_item {
+    uuid id PK
+    uuid program_requirement_id FK,UK "项目要求"
+    text score_item UK "成绩项"
+    numeric min_value "最低值"
+  }
+  manual_correction {
+    uuid id PK
+    uuid program_requirement_id FK,UK "项目要求"
+    text corrected_item UK "修正的要求项"
+    text corrected_value "修正值"
+    text source "来源"
+    uuid corrected_by_id FK "修正人"
+    date corrected_at "修正时间"
+  }
+  requirement_conflict {
+    uuid id PK
+    uuid program_requirement_id FK,UK "项目要求"
+    text item UK "要求项"
+    timestamptz found_at UK "发现时间"
+    text official_value "官网值"
+    text manual_value "手动修正值"
+    text sources_and_times "来源与时间"
+    text human_confirmation "人工确认"
+  }
+  requirement_change {
+    uuid id PK
+    uuid program_requirement_id FK,UK "项目要求"
+    text item UK "要求项"
+    text old_value "旧值"
+    text new_value "新值"
+    date synced_at UK "同步时间"
+  }
+  app_user {
+    uuid id PK
+    text login UK "登录名"
+    text role "角色"
+  }
+```
+
+#### 学生与背景事实
+
+```mermaid
+erDiagram
   app_user ||--o{ student : "负责顾问"
+  student ||--o{ background_source_text : "学生的背景原文"
+  student ||--o{ background_fact : "学生的背景事实"
+  background_fact ||--o{ background_fact__background_source_text : "事实依据的原文"
+  background_source_text ||--o{ background_fact__background_source_text : "事实依据的原文"
+  stored_file |o--o{ background_source_text : "原始文件"
+  app_user {
+    uuid id PK
+    text login UK "登录名"
+    text role "角色"
+  }
+  student {
+    uuid id PK
+    text name UK "姓名"
+    date created_on UK "建档日期"
+    text study_status "学业状态"
+    uuid responsible_consultant_id FK "负责顾问"
+  }
+  background_source_text {
+    uuid id PK
+    uuid student_id FK,UK "学生"
+    timestamptz pasted_at UK "粘贴时间"
+    text text "原文"
+    text source "来源"
+    uuid file_id FK "原始文件"
+  }
+  background_fact {
+    uuid id PK
+    uuid student_id FK,UK "学生"
+    text fact_no UK "编号"
+    text category "类别"
+    text score_type "成绩类型"
+    text content "内容"
+    text score_item "成绩项"
+    numeric score "分值"
+    date test_date "考试日期"
+    date report_issue_date "签发日期"
+    text report_number "成绩单编号"
+    text test_module "考试类别"
+    text source "来源"
+    text provenance "出处"
+    jsonb corrections "更正记录"
+  }
+  background_fact__background_source_text {
+    uuid background_fact_id PK,FK "背景事实"
+    uuid background_source_text_id PK,FK "背景原文"
+  }
+  stored_file {
+    uuid id PK
+    text path "数据盘路径"
+    text sha256 "哈希"
+  }
+```
+
+#### 申请、申请材料清单与 PS
+
+```mermaid
+erDiagram
+  program_requirement ||--o{ application_round : "要求的申请批次"
+  student ||--o{ application : "申请属于学生"
+  program_requirement ||--o{ application : "申请适用的要求"
+  application_round |o--o{ application : "申请的目标批次"
+  application ||--o| material_checklist : "申请材料清单"
+  material_checklist ||--o{ checklist_item : "清单的各项"
+  application ||--|| ps_document : "申请的项目最终稿"
+  ps_document ||--o{ ps_version : "稿件的版本"
+  ps_version ||--o{ ps_answer : "版本的回答"
+  ps_version |o--o{ checklist_item : "清单项对应的最终版本"
+  stored_file |o--o{ ps_version : "原始文件"
+  ps_version ||--o| fact_ps_over_limit : "是否超长（留存的事实）"
+  student {
+    uuid id PK
+    text name UK "姓名"
+    date created_on UK "建档日期"
+    text study_status "学业状态"
+    uuid responsible_consultant_id FK "负责顾问"
+  }
+  program_requirement {
+    uuid id PK
+    uuid program_id FK,UK "申请项目"
+    text season UK "申请季"
+    text stream UK "分支"
+    text min_requirements "最低申请条件"
+    text language_requirement "语言要求"
+    text ps_points "PS 写作要点"
+    text ps_answer_mode "PS 作答方式"
+    integer ps_point_word_limit "每个回答的词数上限"
+    text ps_submission "PS 提交方式"
+    text ps_extra "PS 附带要求"
+    text curriculum "课程"
+    text[] required_materials "材料要求"
+    integer ps_word_limit "PS 词数上限"
+    integer ps_char_limit "PS 字符数上限"
+    text ps_limit_certainty "PS 长度要求确定程度"
+    text source_page "来源"
+    date verified_at "核实日期"
+    text obtained_by "取得方式"
+  }
+  application_round {
+    uuid id PK
+    uuid program_requirement_id FK,UK "项目要求"
+    text round_name UK "批次名称"
+    date opens_on "开放日期"
+    date closes_on "截止日期"
+    date results_on "结果公布日期"
+    text rolling "滚动录取"
+  }
+  application {
+    uuid id PK
+    uuid student_id FK,UK "学生"
+    uuid program_id FK,UK "申请项目；与 season、selected_stream 组成复合外键"
+    text season FK,UK "申请季（项目要求的身份）"
+    text selected_stream FK "所选分支"
+    date still_apply_confirmed_on "客户确认仍申请"
+    text ineligible_reason "未达标原因"
+    text other_materials_final "其他材料已定稿"
+    uuid target_round_id FK "目标批次"
+    jsonb submit_corrections "递交记录改正"
+    text result "申请结果"
+    jsonb progress "申请进展"
+    text status "状态"
+  }
+  material_checklist {
+    uuid id PK
+    uuid application_id FK,UK "申请"
+  }
+  checklist_item {
+    uuid id PK
+    uuid material_checklist_id FK,UK "申请材料清单"
+    text material UK "材料"
+    uuid final_version_id FK "最终版本"
+    date confirmed_on "确认日期"
+  }
+  ps_document {
+    uuid id PK
+    uuid application_id FK,UK "申请"
+  }
+  ps_version {
+    uuid id PK
+    uuid ps_document_id FK,UK "PS 稿件"
+    integer version_no UK "版本号"
+    text language "语言"
+    text origin "来源"
+    text body "正文"
+    uuid source_file_id FK "原始文件"
+    integer word_count "词数"
+    integer char_count "字符数"
+    date student_reviewed_on "学生核对确认"
+    timestamptz submitted_for_review_at "交顾问确认时间"
+    text delivery_notes "交付说明"
+    text status "状态"
+  }
+  ps_answer {
+    uuid id PK
+    uuid ps_version_id FK,UK "PS 版本"
+    integer seq UK "序号"
+    text answer_text "回答正文"
+    integer word_count "词数"
+  }
+  fact_ps_over_limit {
+    uuid id PK
+    uuid ps_version_id FK,UK "PS 版本"
+    text value "取值编号"
+    jsonb basis "依据：检查时的上限与计数"
+    timestamptz computed_at "计算时间"
+    text model_version "模型版本"
+  }
+  stored_file {
+    uuid id PK
+    text path "数据盘路径"
+    text sha256 "哈希"
+  }
 ```
 
 ### 1.2 业务表清单
