@@ -133,7 +133,69 @@ flowchart TB
 | 官网同步与解析规则 | 按学校的解析规则从后台维护的页面取得要求，与库中比较 | 读学校官网；结果经入口写入 | 任务执行器 |
 | 投影生成 | 发布前从 `model/` 确定性生成规则库、语义服务索引、界面取用的名称与口径，带模型版本号 | 读 `model/`，写投影文件 | 发布流水线，不在服务内运行 |
 
-模块划分：数据表初版之后写回本节（Q-175）。
+### 6.1 模块划分（Q-206，待用户审阅）
+
+按软件工程基线第 2 节第 6 步：表的边界决定模块边界，一张表只由一个模块写入；代码量小的合并；跨模块只经公开接口或事件。表见[数据表明细](data-tables.md)。
+
+**业务模块**：每个对应 BA-L1 的一个业务能力，持有该能力业务活动的处理代码和扩展点。
+
+| 模块 | BA-L1 能力 | 写入的表 | 业务活动 | 扩展点 |
+|---|---|---|---|---|
+| `program_knowledge` 项目知识库 | `cap.apply.program_knowledge` | `school`、`school_source_policy`、`program`、`program_stream`、`program_requirement`、`requirement_material`、`application_round`、`min_condition_item`、`manual_correction`、`requirement_conflict`、`requirement_change` | 查询项目要求、重新同步官网、AI 抽取项目要求、核对 AI 抽取的要求、月度同步官网、录入手动修正、人工确认冲突 | 各校官网解析规则 |
+| `student_profile` 学生与背景事实 | `cap.apply.background_facts` | `student`、`background_source_text`、`background_fact`、`background_fact_correction`、`background_fact__background_source_text` | 建立学生、录入背景事实、提取背景事实、更正背景事实 | 成绩单模板解析 |
+| `application` 申请与递交 | `cap.apply.submission`、`cap.apply.school_planning`（记录选择意向、改选目标批次） | `application`、`application_submit_correction`、`material_checklist`、`checklist_item` | 记录选择意向、改选目标批次、标记 / 撤销其他材料已定稿、发出申请材料清单、记录 / 撤销清单项确认、更换清单项材料、更新清单中的 PS 项、记录已递交、改正递交记录、记录放弃、恢复申请 | — |
+| `ps` PS 稿件 | `cap.apply.writing` | `ps_document`、`ps_version`、`ps_answer`、`fact_ps_over_limit` | 上传学生自改稿、上传手动稿件、检查 PS、重新检查 PS、记录 / 撤销学生核对确认、记录 / 撤销学生最终确认 | 稿件计数算法、回答切分 |
+
+**平台模块**：不含业务内容（读模型运行的代码不出现元素 ID 和业务名称，第 13 节“B 类无业务”检查）。
+
+| 模块 | 职责 | 写入的表 |
+|---|---|---|
+| `activity` 业务活动入口 | 入口的固定顺序（9.1）；按业务活动 ID 调用业务模块注册的处理函数；发布事件；按投影中的策略（事件 → 业务活动）把后续活动登记为任务 | `event` |
+| `rules` 规则与事实 | 受限表达式求值（复用 `model/expr.py`）；业务事实现算；按投影中的对象和成员只读取数 | —（只读） |
+| `projection` 投影 | 加载投影：规则库、语义服务索引、名称与口径；提供模型版本号 | — |
+| `semantic` 语义服务与上下文组装 | 白皮书 6.5 | — |
+| `ask_ai` 问 AI | agent 运行时接口、LangChain 适配、只读工具、SSE | `conversation`、`conversation_message` |
+| `control` 控制层 | 执行前确认的草稿、执行后复核的标记 | `control_draft` |
+| `llm` 大模型出口 | 统一调用、按配置选模型、去标识、重试、用量与费用 | — |
+| `files` 文件与解析 | 保存原始文件、解析兜底链、OCR 适配 | `stored_file` |
+| `tasks` 任务 | 任务表、租约、重试、定时调度 | `task` |
+| `observe` 运行观测 | 运行记录与反馈的写入和查询 | `run`、`run_feedback` |
+| `auth` 登录与权限 | 账号、会话、权限点检查 | `app_user`、`user_session` |
+| `web` 接口层 | FastAPI 应用、各模块路由的挂载、幂等键、工作台聚合查询 | `idempotency_key` |
+
+**依赖**
+
+```mermaid
+flowchart TB
+  web --> program_knowledge & student_profile & application & ps & ask_ai & observe & auth
+  program_knowledge & student_profile & application & ps --> activity
+  student_profile --> control
+  program_knowledge --> control
+  activity --> rules --> projection
+  activity --> tasks
+  activity --> observe
+  ask_ai --> semantic --> projection
+  ask_ai --> rules
+  ask_ai --> llm
+  ask_ai --> observe
+  control --> activity
+  student_profile & program_knowledge --> llm
+  student_profile & ps --> files
+  files --> llm
+  files --> tasks
+  llm --> observe
+```
+
+- 业务模块之间没有代码依赖。跨模块的后续处理都经 BA-L1 的策略：事件由 `activity` 发布，按投影中的策略登记为任务，由对方模块的处理函数执行。发布 1 跨模块的策略有：申请已恢复 → 重新检查 PS；项目要求已变化、要求已核对 → 重新检查 PS；PS 出新版本、最终确认、确认失效 → 更新清单中的 PS 项。
+- 前置条件和约束要读别的模块的数据（如上传稿件要看“申请.还没递交”，发出清单要看 PS 当前版本是否已最终确认），由 `rules` 按投影只读取数，不调用对方模块。只读不违反“一张表只由一个模块写入”。
+- `control` 依赖 `activity`（确认后调入口）；业务模块的后台 AI 活动把结果交给 `control`，不直接写库。
+
+**一致性（白皮书 B.5、5.5）**
+
+- 一个业务活动在一个数据库事务内完成：写本模块的表、状态转换、写事件、登记后续任务、写运行记录。BA-L1 的一致性边界（组合关系内的对象）都在同一模块内，所以一个事务不跨模块写入。
+- 跨模块的后续处理经任务表最终一致：前一个活动提交后才登记的任务才会被领取，任务幂等。
+
+**回头调整接口和数据表**：本次划分没有改动接口初版和数据表初版。接口路由按模块分组挂载（第 2.3～2.10 节的分组与模块一一对应，工作台聚合查询归 `web`）。
 
 ## 7. 运行时场景
 
