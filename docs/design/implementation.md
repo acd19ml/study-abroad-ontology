@@ -1,10 +1,10 @@
 # 实现设计（草稿）
 
 - 状态：草稿。内容来自 [ADR 0003](../adr/0003-engineering-conventions.md) 原第 2 节，用户已于 Q-117 确认；2026-12-16 按三类决策层级移入本文（Q-166），只搬原文，去掉翻译层，未加新的设计决定。
-- 进度：接口初版（Q-199）、数据表初版（Q-200～Q-204）已写，待用户审阅；模块划分、定稿、详细设计待做。尚未按六步法评审（Q-162 第 3、4 条）。现有代码（`backend/`、`app/`）按 ADR 0004 重写，不作本文依据；接口初版、数据表、模块划分时在本文上修改，偏离模型推出的形状处记理由。
+- 进度：接口与数据表已定稿（2026-12-20，Q-207）；模块划分已写回架构设计 6.1（Q-206）；模块详细设计待做。尚未按六步法评审（Q-162 第 3、4 条）。现有代码（`backend/`、`app/`）按 ADR 0004 重写，不作本文依据；接口初版、数据表、模块划分时在本文上修改，偏离模型推出的形状处记理由。
 - 成员编号的唯一来源是 [ADR 0002](../adr/0002-stable-member-keys-and-evolution.md)。
 
-## 1. 数据表（初版）
+## 1. 数据表（定稿，Q-200～Q-207）
 
 ### 映射规则
 
@@ -88,9 +88,9 @@
 
 - 官网页面与解析规则的维护表等 OQ-32。
 
-## 2. 接口（初版，Q-198、Q-199）
+## 2. 接口（定稿，Q-198、Q-199、Q-207）
 
-初版按白皮书第 10 步：以 BA-L1 为底稿，结合原型的页面任务，更看逻辑关联；模块划分后定稿。只覆盖发布 1，不为发布 2 预留。编码时用 FastAPI 从代码生成 OpenAPI 并入库，本地检查比对与本节一致。
+按白皮书第 10 步：以 BA-L1 为底稿，结合原型的页面任务，更看逻辑关联；模块划分后定稿（Q-207）。路由按模块分组：2.3 `program_knowledge`、2.4 `student_profile`、2.5 `application`、2.6 `ps`、2.7 `files`、2.8 `web`、2.9 `ask_ai`、2.10 `observe`、2.2 `auth`、2.11 `projection`。只覆盖发布 1，不为发布 2 预留。编码时用 FastAPI 从代码生成 OpenAPI 并入库，本地检查比对与本节一致。
 
 ### 2.1 通用约定
 
@@ -155,13 +155,14 @@
 | 接口 | BA-L1 |
 |---|---|
 | `GET /applications/{id}/ps`（稿件、版本时间线、状态和下一步）；`GET /ps-versions/{id}`（正文、计数、检查结果）；`GET /ps-versions/{id}/diff?against=` | `obj.apply.ps_document`、`obj.apply.ps_version` |
-| `POST /applications/{id}/ps/student-edits`；`POST /applications/{id}/ps/manual-drafts`（文件 ID），返回任务 ID | `act.apply.upload_student_edit`、`act.apply.upload_manual_draft` |
+| `POST /applications/{id}/ps/student-edits`；`POST /applications/{id}/ps/manual-drafts`：请求是文件 ID 和顾问核对后的正文、语言、各回答（按要点作答时）；文件先经 `POST /files` 解析（第 2.7 节），解析结果由顾问核对后再提交本命令（Q-147、Q-207） | `act.apply.upload_student_edit`、`act.apply.upload_manual_draft` |
 | `POST /ps-versions/{id}/record-student-review`、`/undo-student-review`、`/record-final-confirmation`、`/undo-final-confirmation` | `act.apply.record_student_review`、`act.apply.undo_student_review`、`act.apply.record_final_confirmation`、`act.apply.undo_final_confirmation` |
 | 不提供接口：系统执行 | `act.apply.check_ps`、`act.apply.recheck_ps` |
 
 ### 2.7 文件与任务
 
-- `POST /files` 上传，返回文件 ID；原始文件照常保存。
+- `POST /files` 上传，返回文件 ID 和解析任务 ID；原始文件照常保存。
+- `GET /files/{id}`：解析结果——正文、识别出的语言、按写作要点切分的回答、解析成功的步骤、是否经大模型读取（供顾问核对，Q-207）。
 - `GET /tasks/{id}` 任务状态。
 - `POST /tasks/{id}/pasted-text` 兜底链最后一步，顾问粘贴正文。
 - `POST /tasks/{id}/retry` 重试“失败待处理”的任务。
