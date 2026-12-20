@@ -195,6 +195,22 @@ def check_exprs(els):
                         err("受限表达式", f"{e['id']}.{f} 引用了模型中没有的概念 {ref}")
             except X.ExprError as ex:
                 err("受限表达式", f"{e['id']}.{f}：{ex}")
+    # 状态转换与策略的条件（Q-231）：有文字条件必有 when_check；策略的 when_check 可为 null（只描述发生了什么变化）
+    conds = [(f"{e['id']} {t.get('from')}→{t.get('to')}", t, False)
+             for e in els.values() for t in (e.get("states") or {}).get("transitions", []) if t.get("when")]
+    conds += [(e["id"], e, True) for e in els.values() if e["_type"] == "policy" and e.get("when")]
+    for name, c, nullable in conds:
+        if "when_check" not in c or (c["when_check"] is None and not nullable):
+            err("受限表达式", f"{name} 有条件 {c['when']}，没有 when_check")
+            continue
+        if c["when_check"] is None:
+            continue
+        try:
+            for ref, _ in X.refs(c["when_check"]):
+                if not resolve(ref, c.get("params")):
+                    err("受限表达式", f"{name}.when_check 引用了模型中没有的概念 {ref}")
+        except X.ExprError as ex:
+            err("受限表达式", f"{name}.when_check：{ex}")
     implemented = {x.get("implements") for x in els.values() if x["_type"] == "extension"}
     by_ext = sorted(set(text_only) & implemented)
     text_only = [t for t in text_only if t not in implemented]
@@ -223,8 +239,15 @@ def check_exprs(els):
                 got = t["result"] if X.holds(t["check"], sit) else "不触发"
             elif t["_type"] == "fact":
                 got = X.value_of(t["expr"], sit)
+            elif t["_type"] == "activity" and "transition_from" in c:
+                # 状态转换（Q-231）：按（当前状态, 活动）取第一个条件成立的转换，都不成立为“状态不变”
+                cands = [x for e in els.values() for x in (e.get("states") or {}).get("transitions", [])
+                         if x["by"] == t["id"] and x["from"] == c["transition_from"]]
+                got = next((x["to"] for x in cands if x.get("when_check") is None or X.holds(x["when_check"], sit)), "状态不变")
             elif t["_type"] == "activity":
                 got = "满足" if X.holds(t["pre_check"], sit) else "不满足"
+            elif t["_type"] == "policy":
+                got = "登记" if t.get("when_check") is None or X.holds(t["when_check"], sit) else "不登记"
             else:
                 err("正反例题", f"{c['id']} 的对象类型 {t['_type']} 不支持")
                 continue

@@ -3,6 +3,7 @@
 # source：答案取自哪道已确认的金标题；或由 Agent 按需求起草、经业务方确认（写确认日期）；或直接来自用户已确认的结论（Q-nnn）。
 # 尚未确认的写“待确认”，此时该表达式不算已确认（model/validate.py）。
 # expect 的取值：规则为其结果（deny、escalate、flag）或“不触发”；业务事实为其取值；活动为“满足/不满足”；场景为“命中/不命中”；计算规则为排序后的编号或“未定义”。
+# 状态转换：target 为活动、另给 transition_from（当前状态），expect 为目标状态或“状态不变”；策略：expect 为“登记/不登记”（Q-231）。
 
 cases:
 
@@ -374,3 +375,20 @@ cases:
 - {id: C-215g, target: fact.apply.ps_over_limit, source: Q-215, given: {<<: *last_verified_500, 项目要求.待核对项: [], 项目要求.PS 词数上限: 450}, expect: 是}
 - {id: C-215h, target: fact.apply.ps_over_limit, source: Q-215, given: {<<: *last_verified_500, 项目要求.待核对项: [], 项目要求.PS 词数上限: 480}, expect: 否}
 - {id: C-215i, target: fact.apply.ps_over_limit, source: Q-180, given: {项目要求.取得方式: AI 抽取待核对, 项目要求.PS 长度要求确定程度: 官方明确没有限制, PS 版本.词数: 480}, expect: 不判定}
+
+# ---------- 状态转换与策略的条件（Q-231，用户确认 2026-12-20） ----------
+
+- {id: C-301, target: act.apply.check_ps, source: Q-231, transition_from: 待检查, given: {PS 版本.是否超长: 否}, expect: 检查合格}
+- {id: C-302, target: act.apply.check_ps, source: Q-231, transition_from: 待检查, given: {PS 版本.是否超长: 是}, expect: 检查不合格}
+- {id: C-303, target: act.apply.recheck_ps, source: Q-231, transition_from: 检查合格, given: {PS 版本.是否超长: 是}, expect: 检查不合格}
+- {id: C-304, target: act.apply.recheck_ps, source: Q-231, transition_from: 检查合格, given: {PS 版本.是否超长: 否}, expect: 状态不变}
+- {id: C-305, target: act.apply.recheck_ps, source: Q-231, transition_from: 学生已最终确认, given: {PS 版本.是否超长: 是}, expect: 检查不合格}
+- {id: C-306, target: act.apply.record_final_confirmation, source: Q-231, transition_from: 检查合格, given: {PS 版本.是当前版本: 是}, expect: 学生已最终确认}
+- {id: C-307, target: act.apply.record_final_confirmation, source: Q-231, transition_from: 检查合格, given: {PS 版本.是当前版本: 否}, expect: 状态不变}
+- {id: C-308, target: act.apply.record_submitted, source: Q-231, transition_from: 准备中, given: {申请.待递交: 是}, expect: 已递交}
+- {id: C-309, target: pol.apply.refresh_checklist_on_ps_change, source: Q-231, given: {申请.申请材料清单: {申请材料清单.清单项: []}, 申请.还没递交: 是}, expect: 登记}
+- {id: C-310, target: pol.apply.refresh_checklist_on_ps_change, source: Q-231, given: {申请.申请材料清单: null, 申请.还没递交: 是}, expect: 不登记}
+- {id: C-311, target: pol.apply.recheck_on_limit_change, source: Q-231, given: {申请.还没递交: 否}, expect: 不登记}
+- {id: C-312, target: pol.apply.unfinished_ps_for_failed_student_edit, source: Q-231, given: {PS 版本.来源: 学生自改, PS 版本.状态: 检查不合格}, expect: 登记}
+- {id: C-313, target: pol.apply.unfinished_ps_for_failed_student_edit, source: Q-231, given: {PS 版本.来源: AI 起草, PS 版本.状态: 检查不合格}, expect: 不登记}
+- {id: C-314, target: pol.apply.language_score_supplement, source: Q-231, given: {申请.状态: 已递交, 申请.申请结果: null}, expect: 登记}

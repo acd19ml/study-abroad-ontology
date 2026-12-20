@@ -675,7 +675,7 @@ objects:
     initial: 准备中
     transitions:
       - { from: null, to: 准备中, by: act.apply.record_intention, refs: [US-1103-AC1] }
-      - { from: 准备中, to: 已递交, by: act.apply.record_submitted, when: 申请.待递交 = 是, refs: [BR-34, US-1103-AC3, US-0710-AC3] }
+      - { from: 准备中, to: 已递交, by: act.apply.record_submitted, when: 申请.待递交 = 是, when_check: ["申请.待递交", "=", "是"], refs: [BR-34, US-1103-AC3, US-0710-AC3] }
       - { from: 准备中, to: 已放弃, by: act.apply.abandon_application, refs: [BR-20, US-1103-AC5] }
       - { from: 已放弃, to: 准备中, by: act.apply.restore_application, refs: [BR-20, US-1103-AC5] }
       - { from: 已递交, to: 准备中, by: act.apply.correct_submitted, refs: [US-1103-AC6, Q-180] }
@@ -814,14 +814,14 @@ objects:
       - { from: null, to: 待检查, by: act.apply.revise_ps, refs: [BR-16, US-0705-AC2] }
       - { from: null, to: 待检查, by: act.apply.upload_student_edit, refs: [BR-16, US-0705-AC4] }
       - { from: null, to: 待检查, by: act.apply.upload_manual_draft, refs: [BR-16, US-0705-AC5, Q-176] }
-      - { from: 待检查, to: 检查合格, by: act.apply.check_ps, when: PS 版本.是否超长 = 否, refs: [US-0706] }
-      - { from: 待检查, to: 检查不合格, by: act.apply.check_ps, when: PS 版本.是否超长 = 是, refs: [BR-17, US-0706-AC2] }
-      - { from: 检查合格, to: 学生已最终确认, by: act.apply.record_final_confirmation, when: PS 版本.是当前版本 = 是, refs: [BR-18, US-0708-AC3] }
+      - { from: 待检查, to: 检查合格, by: act.apply.check_ps, when: PS 版本.是否超长 = 否, when_check: ["PS 版本.是否超长", "=", "否"], refs: [US-0706] }
+      - { from: 待检查, to: 检查不合格, by: act.apply.check_ps, when: PS 版本.是否超长 = 是, when_check: ["PS 版本.是否超长", "=", "是"], refs: [BR-17, US-0706-AC2] }
+      - { from: 检查合格, to: 学生已最终确认, by: act.apply.record_final_confirmation, when: PS 版本.是当前版本 = 是, when_check: ["PS 版本.是当前版本", "=", "是"], refs: [BR-18, US-0708-AC3] }
       - { from: 学生已最终确认, to: 检查合格, by: act.apply.undo_final_confirmation, refs: [Q-180] }
-      - { from: 待检查, to: 检查合格, by: act.apply.recheck_ps, when: PS 版本.是否超长 = 否, refs: [Q-180] }
-      - { from: 待检查, to: 检查不合格, by: act.apply.recheck_ps, when: PS 版本.是否超长 = 是, refs: [BR-17, Q-180] }
-      - { from: 检查合格, to: 检查不合格, by: act.apply.recheck_ps, when: PS 版本.是否超长 = 是, refs: [BR-17, Q-180] }
-      - { from: 学生已最终确认, to: 检查不合格, by: act.apply.recheck_ps, when: PS 版本.是否超长 = 是, refs: [BR-17, Q-180] }
+      - { from: 待检查, to: 检查合格, by: act.apply.recheck_ps, when: PS 版本.是否超长 = 否, when_check: ["PS 版本.是否超长", "=", "否"], refs: [Q-180] }
+      - { from: 待检查, to: 检查不合格, by: act.apply.recheck_ps, when: PS 版本.是否超长 = 是, when_check: ["PS 版本.是否超长", "=", "是"], refs: [BR-17, Q-180] }
+      - { from: 检查合格, to: 检查不合格, by: act.apply.recheck_ps, when: PS 版本.是否超长 = 是, when_check: ["PS 版本.是否超长", "=", "是"], refs: [BR-17, Q-180] }
+      - { from: 学生已最终确认, to: 检查不合格, by: act.apply.recheck_ps, when: PS 版本.是否超长 = 是, when_check: ["PS 版本.是否超长", "=", "是"], refs: [BR-17, Q-180] }
     note: 修改不改变旧版本的状态，而是形成新版本（从“待检查”开始）。长度要求不可用时停在待检查；长度上限变化、待核对的上限经顾问核对、申请恢复时，由系统按当前要求重新检查当前版本，超长的改为检查不合格，任何时候都不出现超长而合格的版本（BR-17，Q-180）。
   retired_keys: [check_notes]  # 检查记录：改为逐条的检查意见（Q-143）
   refs: [US-0705, US-0706, US-0708, NFR-08, GLOSSARY]

@@ -328,6 +328,7 @@ policies:
   untested: 开发集没有题目检验
   trigger: [evt.apply.requirement_changed, evt.apply.requirement_verified, evt.apply.application_restored]
   when: 生效的 PS 长度上限改变、长度要求从不可用变为可用，或申请恢复；申请.还没递交 = 是
+  when_check: ["申请.还没递交", "=", "是"]  # Q-231：“发生了什么变化”不在策略上判断，由重新检查的幂等保证
   then: act.apply.recheck_ps
   refs: [BR-17, US-0706-AC9, Q-180, Q-215]
 
@@ -337,6 +338,7 @@ policies:
   untested: 开发集没有题目检验
   trigger: [evt.apply.ps_version_created, evt.apply.ps_final_confirmed, evt.apply.ps_final_confirmation_voided]
   when: 已发出申请材料清单，申请.还没递交 = 是
+  when_check: {"all": [["申请.申请材料清单", "已录入"], ["申请.还没递交", "=", "是"]]}  # Q-231
   then: act.apply.refresh_checklist_ps
   refs: [BR-35, US-1103-AC4, Q-180]
 
@@ -368,6 +370,7 @@ policies:
   status: active
   trigger: [evt.apply.background_fact_changed, evt.apply.requirement_changed]
   when: 变化涉及成绩或最低申请条件，且 申请.还没递交 = 是
+  when_check: ["申请.还没递交", "=", "是"]  # Q-231：变化是否涉及成绩或最低条件由重新判断活动处理
   then: act.apply.judge_eligibility
   refs: [BR-06, US-0505-AC4, Q-096]
 
@@ -376,6 +379,7 @@ policies:
   status: active
   trigger: evt.apply.background_fact_changed
   when: 背景事实.成绩类型 = 语言成绩，申请.状态 = 已递交，且 申请.申请结果 未录入（等待结果）
+  when_check: {"all": [["申请.状态", "=", "已递交"], ["申请.申请结果", "未录入"]]}  # Q-231：成绩类型描述触发的变化，由目标处理
   then: scn.apply.language_score_supplement
   refs: [BR-32, US-1703, B12, Q-094]
 
@@ -384,6 +388,7 @@ policies:
   status: active
   trigger: evt.apply.application_restored
   when: 放弃期间有变化
+  when_check: null  # Q-231：只描述发生了什么变化，照样登记，由目标活动判断
   then: act.apply.assess_change_impact
   refs: [BR-22, US-0709-AC4, B12, Q-094]
 
@@ -417,5 +422,6 @@ policies:
   untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   trigger: evt.apply.ps_checked
   when: PS 版本.来源 = 学生自改，且 PS 版本.状态 = 检查不合格
+  when_check: {"all": [["PS 版本.来源", "=", "学生自改"], ["PS 版本.状态", "=", "检查不合格"]]}  # Q-231
   then: scn.apply.student_edit_failed
   refs: [US-0705-AC7, Q-095]
