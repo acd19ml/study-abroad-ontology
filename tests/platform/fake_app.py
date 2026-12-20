@@ -1,0 +1,90 @@
+"""测试执行器用的假应用：不含业务内容。几个活动实现正确，另几个故意出错，看执行器能否拦下。"""
+from pathlib import Path
+
+import psycopg
+from fastapi import Body, FastAPI, Header
+from fastapi.responses import JSONResponse
+
+from server.activity import ActivityRequest, Registry, Rejection, Row, Writes, invoke
+from server.projection import Projection
+
+P = Projection.load(Path(__file__).with_name("fake_projection.json"), expect_version="fake-1")
+USERS = {"consultant": "00000000-0000-0000-0000-000000000001", "operator": "00000000-0000-0000-0000-000000000002"}
+STATUS = {"permission": 403, "precondition": 409, "missing_info": 409, "constraint": 422}
+
+
+def build(db_url: str) -> FastAPI:
+    app = FastAPI()
+    reg = Registry()
+
+    def run(aid, target, inputs, role, after=None):
+        with psycopg.connect(db_url, autocommit=True) as c:
+            try:
+                r = invoke(P, reg, ActivityRequest(aid, target, inputs, (USERS[role], role), "page"), c)
+            except Rejection as ex:
+                return JSONResponse({"kind": ex.kind, "activity_id": ex.activity_id, "rule_id": ex.rule_id,
+                                     "failed": ex.failed}, status_code=STATUS[ex.kind])
+            if after:
+                after(c, r)
+            return {"transition": r.transition, "events": r.events, "flags": r.flags}
+
+    # —— 实现正确的 ——
+    reg.handles("act.t.seal")(lambda ctx: Writes(rows=[Row("box", ctx.request.target[1], {"note": "封"})]))
+
+    @app.post("/boxes/{id}/seal", operation_id="seal")
+    def seal(id: int, x_role: str = Header()):
+        return run("act.t.seal", ("盒子", id), {}, x_role)
+
+    reg.handles("act.t.label_item")(lambda ctx: Writes(rows=[Row("item", ctx.request.target[1], {"label": "贴"})]))  # 策略的目标活动，由任务执行
+    reg.handles("act.t.resize")(lambda ctx: Writes(rows=[Row("box", ctx.request.target[1], {"capacity": ctx.request.inputs["容量"]})]))
+
+    @app.post("/boxes/{id}/resize", operation_id="resize")
+    def resize(id: int, capacity: int = Body(embed=True, title="容量"), x_role: str = Header()):
+        return run("act.t.resize", ("盒子", id), {"容量": capacity}, x_role)
+
+    reg.handles("act.t.make_box")(lambda ctx: Writes(rows=[Row("box", None, {"capacity": ctx.request.inputs["容量"]})]))
+
+    @app.post("/boxes", operation_id="make_box")
+    def make_box(capacity: int = Body(embed=True, title="容量"), x_role: str = Header()):
+        return run("act.t.make_box", None, {"容量": capacity}, x_role)
+
+    reg.handles("act.t.add_item")(lambda ctx: Writes(rows=[Row("item", None, {"box_id": ctx.request.target[1], "weight": 1})]))
+
+    @app.post("/boxes/{id}/items", operation_id="add_item")
+    def add_item(id: int, x_role: str = Header()):
+        return run("act.t.add_item", ("盒子", id), {}, x_role)
+
+    # —— 故意出错的 ——
+    @app.post("/boxes/{id}/relabel", operation_id="relabel")  # 绕过入口：不查权限和前置条件
+    def relabel(id: int, x_role: str = Header()):
+        with psycopg.connect(db_url, autocommit=True) as c:
+            c.execute("UPDATE box SET note = 'x' WHERE id = %s", (id,))
+        return {}
+
+    def paint(ctx):  # 偷写后置结果以外的列
+        ctx.conn.execute("UPDATE box SET color = 'blue' WHERE id = %s", (ctx.request.target[1],))
+        return Writes(rows=[Row("box", ctx.request.target[1], {"note": "x"})])
+    reg.handles("act.t.paint")(paint)
+
+    @app.post("/boxes/{id}/paint", operation_id="paint")
+    def paint_route(id: int, x_role: str = Header()):
+        return run("act.t.paint", ("盒子", id), {}, x_role)
+
+    def shout(ctx):  # 多发一个活动不产生的事件
+        ctx.conn.execute("INSERT INTO event (event_id, object_table, object_pk, model_version) VALUES ('evt.t.extra', 'box', %s, 'x')",
+                         (str(ctx.request.target[1]),))
+        return Writes(rows=[Row("box", ctx.request.target[1], {"note": "x"})])
+    reg.handles("act.t.shout")(shout)
+
+    @app.post("/boxes/{id}/shout", operation_id="shout")
+    def shout_route(id: int, x_role: str = Header()):
+        return run("act.t.shout", ("盒子", id), {}, x_role)
+
+    reg.handles("act.t.flip")(lambda ctx: Writes(rows=[Row("box", ctx.request.target[1], {"note": "x"})]))
+
+    @app.post("/boxes/{id}/flip", operation_id="flip")  # 入口之后又把状态改回去
+    def flip(id: int, x_role: str = Header()):
+        return run("act.t.flip", ("盒子", id), {}, x_role,
+                   after=lambda c, r: c.execute("UPDATE box SET status = 'open' WHERE id = %s", (id,)))
+
+    return app

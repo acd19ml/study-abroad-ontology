@@ -68,6 +68,12 @@
               "=",
               "否"
             ]
+          },
+          {
+            "from": "open",
+            "to": "sealed",
+            "by": "act.t.flip",
+            "when": null
           }
         ]
       }
@@ -220,7 +226,17 @@
         "盒子.颜色",
         "=",
         "蓝"
-      ]
+      ],
+      "object": "盒子",
+      "roles": [
+        "consultant"
+      ],
+      "writes": {
+        "box": [
+          "note"
+        ]
+      },
+      "emits": []
     },
     "act.t.note": {
       "pre": null,
@@ -345,6 +361,76 @@
       "creates": {
         "item": [
           "box_id"
+        ]
+      },
+      "emits": []
+    },
+    "act.t.paint": {
+      "pre": [
+        "盒子.状态",
+        "=",
+        "打开"
+      ],
+      "object": "盒子",
+      "roles": [
+        "consultant"
+      ],
+      "writes": {
+        "box": [
+          "note"
+        ]
+      },
+      "emits": [
+        "evt.t.touched"
+      ]
+    },
+    "act.t.shout": {
+      "pre": [
+        "盒子.状态",
+        "=",
+        "打开"
+      ],
+      "object": "盒子",
+      "roles": [
+        "consultant"
+      ],
+      "writes": {
+        "box": [
+          "note"
+        ]
+      },
+      "emits": [
+        "evt.t.touched"
+      ]
+    },
+    "act.t.flip": {
+      "pre": [
+        "盒子.状态",
+        "=",
+        "打开"
+      ],
+      "object": "盒子",
+      "roles": [
+        "consultant"
+      ],
+      "writes": {
+        "box": [
+          "note"
+        ]
+      },
+      "emits": [
+        "evt.t.touched"
+      ]
+    },
+    "act.t.ghost": {
+      "pre": null,
+      "object": "盒子",
+      "roles": [
+        "consultant"
+      ],
+      "writes": {
+        "box": [
+          "note"
         ]
       },
       "emits": []

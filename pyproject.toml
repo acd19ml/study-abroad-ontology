@@ -11,7 +11,10 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=8"]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=8",
+]
 
 [tool.pytest.ini_options]
 # 旧切片的测试（tests/test_*.py）随 app/ 冻结，不在新测试范围内
