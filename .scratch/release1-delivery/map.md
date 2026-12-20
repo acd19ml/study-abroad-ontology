@@ -1,0 +1,23 @@
+# 发布 1 交付（白皮书 10.3 第 11～13 步）
+
+出处：Q-230（2026-12-20，用户：“进入编码阶段”“都按建议”）。依据：实现设计（`docs/design/implementation.md`）、架构设计、模块详细设计四批（均已审阅）、回答协议（Q-226）。
+
+做法：
+- 先做地基 01～04，门禁就位后才合入业务代码；F1 打通第一条完整路径，之后按依赖推进。
+- 每张工单按 `/tdd` 先写失败的测试再实现，门禁通过后本地提交；用户按功能审阅（每完成一个 F，在浏览器演示主要用例路径）。
+- 本地 PostgreSQL 16 用 Docker，测试连真实库。新前端在根目录 `web/`；旧 `app/web` 冻结，组件逐个搬，覆盖后删除。
+- 解决的工单在文件末尾写 `## Answer`，Status 改为 resolved。
+
+| # | 工单 | 状态 | 依赖 |
+|---|---|---|---|
+| [01](issues/01-scaffold.md) | 工程骨架 | ready-for-agent | — |
+| [02](issues/02-projection-rules.md) | 投影与规则 | ready-for-agent | 01 |
+| [03](issues/03-activity-tasks.md) | 业务活动入口与任务 | ready-for-agent | 02 |
+| [04](issues/04-merge-gate.md) | 合入门禁 | ready-for-agent | 03 |
+| [05](issues/05-auth-web-frontend.md) | 登录、接口外壳与前端骨架 | ready-for-agent | 03 |
+| [06](issues/06-f1-program-knowledge.md) | F1 项目知识库 | ready-for-agent | 04、05 |
+| [07](issues/07-f2-student-profile.md) | F2 学生与背景事实 | ready-for-agent | 06 |
+| [08](issues/08-f3-f7-ps-application.md) | F3～F7 PS 与申请 | ready-for-agent | 07 |
+| [09](issues/09-f8-ask-ai.md) | F8 问 AI | ready-for-agent | 08 |
+| [10](issues/10-f9-observe.md) | F9 观测与反馈 | ready-for-agent | 09 |
+| [11](issues/11-release-acceptance.md) | 发布验收 | ready-for-agent | 10 |

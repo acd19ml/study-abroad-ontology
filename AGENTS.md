@@ -21,11 +21,11 @@
 
 ## 工作顺序
 
-按 README 中的工作顺序推进：梳理需求 → 金标测试集 → 业务语义模型标准 → 按金标消费效果选择承载与消费形态 → 回头调整。前一步经用户确认后，再进入下一步，不跳步。不预先设定大一统的标准或消费方式；尚未开始建模和编码。
+按 README 中的工作顺序推进：梳理需求 → 金标测试集 → 业务语义模型标准 → 按金标消费效果选择承载与消费形态 → 回头调整。前一步经用户确认后，再进入下一步，不跳步。不预先设定大一统的标准或消费方式。发布 1 已进入编码阶段（白皮书 10.3 第 11 步，Q-230），工单见 `.scratch/release1-delivery/map.md`。
 
 ## 技能使用
 
-本项目是文档项目，只用技能流程中与需求、建模相关的部分，与上面的工作顺序对应：
+需求、建模部分只用与之相关的技能流程；编码阶段另用下表最后两行：
 
 | 工作 | 技能 | 落盘位置 |
 |---|---|---|
@@ -36,10 +36,13 @@
 | 金标不通过、需要回头调整 | `/diagnosing-bugs` 的思路 | 先定位原因，再改模型或金标 |
 | 审阅文档改动 | `/code-review`（Spec 轴对照 PRD） | 审阅结论不另建文档 |
 | 向业务方收集缺口信息 | `/to-questionnaire` | 回答记入事实源 |
+| 编码（按工单） | `/tdd`：先写失败的测试，再实现；门禁 `scripts/gate` 通过后本地提交 | `server/`、`web/`、`tests/`；工单 `.scratch/release1-delivery/issues/` |
+| 模块接口与边界设计 | `/codebase-design` | 偏离实现设计的写进模块设计并说明理由 |
 
-- 暂不使用 `/to-spec`、`/to-tickets`、`/implement`、`/tdd`：PRD 已是需求文档，尚无代码。开始建模或编码、任务变多时再启用，并先告知用户。
+- 编码阶段启用 `/tdd`、`/codebase-design`（Q-230）。不用 `/to-spec`：PRD 和设计文档已是需求与规格；工单按 `docs/agents/issue-tracker.md` 手写。
+- 编码约定：业务内容只来自 BA-L1 或声明过的扩展点；平台代码不含元素 ID 和业务术语（实现设计 5.3）；测试连 Docker 中的 PostgreSQL；不修改 `app/`（冻结，逐步替换）。用户按功能审阅，每完成一个 F 在浏览器演示主要用例路径。
 - 阶段交接：每个工作步骤经用户确认后，才进入下一步。需要换会话时用 `/handoff`。
-- Issue tracker：本地 markdown，位于 `.scratch/<feature>/`，当前阶段不拆工单。见 `docs/agents/issue-tracker.md`。
+- Issue tracker：本地 markdown，位于 `.scratch/<feature>/`；发布 1 交付的工单在 `.scratch/release1-delivery/`。见 `docs/agents/issue-tracker.md`。
 - Triage 标签：使用默认五个标签。见 `docs/agents/triage-labels.md`。
 - 领域文档：single-context，根目录 `GLOSSARY.md` + `docs/adr/`。见 `docs/agents/domain.md`。
 
