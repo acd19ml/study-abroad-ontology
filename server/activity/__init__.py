@@ -50,6 +50,17 @@ class HandlerContext:
     request: ActivityRequest
     conn: object
     projection: Projection
+    registry: "Registry | None" = None
+
+    def extension(self, ext_id: str) -> Callable[[dict], dict]:
+        """取扩展点的实现（Q-236）：只能取服务本活动的扩展点；输入输出用模型的对象和成员名称。"""
+        spec = self.projection.extension(ext_id)
+        if self.request.activity_id not in spec.serves:
+            raise ScopeError(f"{ext_id} 不服务 {self.request.activity_id}")
+        fn = self.registry.extension(ext_id) if self.registry else None
+        if fn is None:
+            raise RegistryError(f"扩展点 {ext_id} 没有登记实现")
+        return fn
 
 
 @dataclass(frozen=True)
@@ -89,8 +100,9 @@ def check_registry(p: Projection, registry: "Registry", declared) -> None:
     missing = sorted(set(declared) - set(registry.ids()))
     unknown = sorted(set(registry.ids()) - known)
     undeclared = sorted(set(declared) - known)
-    if missing or unknown or undeclared:
-        raise RegistryError(f"缺处理函数：{missing}；投影中没有的活动：{unknown + undeclared}")
+    exts = sorted(set(registry.extension_ids()) - set(p.extensions()))
+    if missing or unknown or undeclared or exts:
+        raise RegistryError(f"缺处理函数：{missing}；投影中没有的活动：{unknown + undeclared}；投影中没有的扩展点：{exts}")
 
 
 class ScopeError(Exception):
@@ -101,6 +113,27 @@ class Registry:
     def __init__(self):
         self._handlers: dict[str, Callable] = {}
         self._splitters: dict[str, Callable] = {}
+        self._extensions: dict[str, Callable] = {}
+
+    def provides(self, ext_id):
+        """装饰器：登记扩展点的实现 fn(输入) -> 输出（Q-236）。"""
+        def deco(fn):
+            self._extensions[ext_id] = fn
+            return fn
+        return deco
+
+    def extension(self, ext_id):
+        return self._extensions.get(ext_id)
+
+    def extension_ids(self) -> list[str]:
+        return sorted(self._extensions)
+
+    def with_extensions(self, fakes: dict) -> "Registry":
+        """同一套处理函数、换掉部分扩展点实现的副本（基于模型的测试用假实现）。"""
+        r = Registry()
+        r._handlers, r._splitters = dict(self._handlers), dict(self._splitters)
+        r._extensions = {**self._extensions, **fakes}
+        return r
 
     def splits(self, activity_id):
         """装饰器：不带目标的任务的拆分函数 fn(conn, projection, inputs) -> [(目标或 None, 输入)] 或 None（照常执行）。
@@ -180,7 +213,8 @@ def task_handler(p: Projection, registry: Registry):
         req = ActivityRequest(params["activity_id"], tuple(target) if target else None, params.get("inputs", {}),
                               SYSTEM, "policy" if params.get("event") else "schedule")
         r = invoke(p, registry, req, conn)
-        return {"run_id": r.run_id, "transition": r.transition, "events": r.events}
+        return {"run_id": r.run_id, "transition": r.transition, "events": r.events, "tasks": r.tasks,
+                "withheld": [list(w) for w in r.withheld], "flags": r.flags}
     return run
 
 
@@ -282,7 +316,7 @@ def _invoke(p, registry, req, conn, started) -> Receipt:
             if v.result == "missing":
                 raise Rejection("missing_info", a.id, missing=v.missing)
         handler = registry.get(a.id)
-        writes = handler(HandlerContext(req, conn, p))
+        writes = handler(HandlerContext(req, conn, p, registry))
         _check_scope(a, writes.rows)
         written, transition = {}, None
         obj = p.object(a.object) if a.object else None

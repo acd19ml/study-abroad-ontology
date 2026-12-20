@@ -30,6 +30,19 @@ def build(db_url: str) -> FastAPI:
             return {"transition": r.transition, "events": r.events, "flags": r.flags,
                     "withheld": [list(w) for w in r.withheld]}
 
+    # —— 由系统执行、经扩展点取数的（Q-236）：没有接口，执行器经任务处理函数执行 ——
+    reg.provides("ext.t.measure")(lambda inputs: {"盒子": {"容量": 1}})  # 真实实现；执行器换成按签名生成的假实现
+
+    @reg.handles("act.t.measure_sys")
+    def measure(ctx):
+        out = ctx.extension("ext.t.measure")({"盒子": {}})["盒子"]
+        return Writes(rows=[Row("box", ctx.request.target[1], {"capacity": ctx.projection.columns("盒子", out)["capacity"]})])
+
+    @reg.handles("act.t.measure_bad")
+    def measure_bad(ctx):
+        out = ctx.extension("ext.t.measure")({"盒子": {}})["盒子"]
+        return Writes(rows=[Row("box", ctx.request.target[1], ctx.projection.columns("盒子", out))])  # 连颜色也写了
+
     # —— 实现正确的 ——
     reg.handles("act.t.seal")(lambda ctx: Writes(rows=[Row("box", ctx.request.target[1], {"note": "封"})]))
 

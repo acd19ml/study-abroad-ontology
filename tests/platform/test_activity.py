@@ -345,3 +345,37 @@ def test_untargeted_task_is_split_by_the_registered_splitter_into_idempotent_sub
     while tasks.run_one(conn, handlers, now):
         pass
     assert one(conn, "SELECT count(*) FROM task") == (4,)
+
+
+def test_handlers_call_extensions_through_the_entry_and_only_those_serving_the_activity(conn):
+    """扩展点经入口给的上下文调用（Q-236）：输出用模型名称，平台按投影换成列；没服务本活动的扩展点不能调。"""
+    from server.activity import ScopeError
+    reg = Registry()
+    reg.provides("ext.t.measure")(lambda inputs: {"盒子": {"容量": 42}})
+
+    @reg.handles("act.t.resize")
+    def resize(ctx):
+        out = ctx.extension("ext.t.measure")({"盒子": {"颜色": "红"}})
+        return Writes(rows=[Row("box", ctx.request.target[1], ctx.projection.columns("盒子", out["盒子"]))])
+
+    invoke(P, reg, ActivityRequest("act.t.resize", ("盒子", 1), {}, CONSULTANT, "page"), conn)
+    assert one(conn, "SELECT capacity FROM box WHERE id = 1") == (42,)
+    reg.handles("act.t.ghost")(lambda ctx: ctx.extension("ext.t.measure")({}) and Writes())
+    with pytest.raises(ScopeError, match="ext.t.measure"):
+        invoke(P, reg, ActivityRequest("act.t.ghost", ("盒子", 1), {}, CONSULTANT, "page"), conn)
+
+
+def test_extensions_can_be_replaced_for_testing():
+    reg = Registry()
+    reg.provides("ext.t.measure")(lambda inputs: {"盒子": {"容量": 1}})
+    fake = reg.with_extensions({"ext.t.measure": lambda inputs: {"盒子": {"容量": 2}}})
+    assert fake.extension("ext.t.measure")({})["盒子"]["容量"] == 2
+    assert reg.extension("ext.t.measure")({})["盒子"]["容量"] == 1
+
+
+def test_check_registry_finds_extensions_missing_from_the_projection():
+    from server.activity import RegistryError, check_registry
+    reg = Registry()
+    reg.provides("ext.t.gone")(lambda inputs: {})
+    with pytest.raises(RegistryError, match="ext.t.gone"):
+        check_registry(P, reg, [])

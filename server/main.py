@@ -26,7 +26,7 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
     from server.program_knowledge import api as program_api
     if registry is None:
         registry = Registry()
-        program_knowledge.register(registry, fetch=fetch, clock=clock)
+        program_knowledge.register(registry, projection, fetch=fetch, clock=clock)
     app = web.build(db_url, projection, registry, clock)
     program_api.mount(app)
     check_registry(projection, registry, program_knowledge.ACTIVITIES)

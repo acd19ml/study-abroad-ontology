@@ -1,8 +1,9 @@
-"""项目知识库：官网同步与查询项目要求（模块设计 2.1～2.3，Q-214、Q-215、Q-233、Q-235）。
+"""项目知识库：官网同步与查询项目要求（模块设计 2.1～2.3，Q-214、Q-215、Q-233、Q-235、Q-236）。
 
-一次同步按学校、再按项目拆成任务（拆分函数）：每个已有项目一个带目标的任务，比较并逐项记录；每校另有一个不带目标的
-“发现”任务读列表页，库中没有的项目或缺少的申请季经事件“发现新项目”交给“查询项目要求”，后者按项目拆开逐个新建。
-业务规则不在这里判断：手动修正的保护用 rules.check_item 询问逐项约束，事件与策略由入口处理。
+官网取数经两个扩展点：读取项目列表（ext.apply.site_list）、取得项目要求（ext.apply.site_parser），输入输出用模型的
+对象和成员名称；这里只把结果与库中的值比较、落成要写的行。一次同步按学校、再按项目拆成任务（拆分函数）：每个已有项目
+一个带目标的任务；每校另有一个不带目标的“发现”任务读列表，库中没有的项目或缺少的申请季经事件“发现新项目”交给
+“查询项目要求”，后者按项目拆开逐个新建。手动修正的保护用 rules.check_item 询问逐项约束，事件与策略由入口处理。
 """
 from __future__ import annotations
 
@@ -14,23 +15,19 @@ from typing import Callable
 from server import rules
 from server.activity import Registry, Row, Writes
 from server.program_knowledge import site
+from server.program_knowledge.site import SITE_LIST, SITE_PARSER
 
 SYNC = "act.apply.sync_official_site"
 QUERY = "act.apply.query_requirement"
 PROGRAM, REQ = "申请项目", "项目要求"
 SOURCE = "学校官网"
 CHANGED, CONFLICT, FOUND = "evt.apply.requirement_changed", "evt.apply.conflict_found", "evt.apply.program_found"
-LISTS = ("rounds", "materials", "min_conditions")  # 不是项目要求上的列，按子对象比较
+ROUNDS, MATERIALS, CONDITIONS = "rounds", "materials", "min_conditions"  # 不在项目要求表上的要求项，按子对象比较
 GONE = "官网已无"
-
-
-class SiteError(RuntimeError):
-    """入口页读不出申请季：无法定位要求，任务按失败重试（第 5 节）。"""
 
 
 @dataclass
 class Deps:
-    fetch: Callable[[str], str]
     clock: Callable[[], datetime]
     schools: dict
 
@@ -40,17 +37,21 @@ def _id():
 
 
 def _text(v):
-    return "" if v is None else str(v)
+    if v is None:
+        return ""
+    if isinstance(v, float) and v.is_integer():
+        return str(int(v))
+    return v.isoformat() if hasattr(v, "isoformat") else str(v)
 
 
-def _school_of_program(conn, deps, pid):
-    name, prog, pages = conn.execute(
-        "SELECT s.school_name, p.program_name, p.program_page FROM program p JOIN school s ON s.id = p.school_id WHERE p.id = %s",
-        (pid,)).fetchone()
-    return deps.schools.get(name), prog, pages
+def _items(out, key, field):
+    return {x[field]: x for x in out.get(key) or []}
 
 
 def register(reg: Registry, deps: Deps) -> None:
+    def today(cfg_name):
+        return site.local_date(deps.schools.get(cfg_name), deps.clock())
+
     # ---------- 拆分：全部学校 → 每校的已有项目与一次发现 ----------
     @reg.splits(SYNC)
     def split_sync(conn, p, inputs):
@@ -62,9 +63,7 @@ def register(reg: Registry, deps: Deps) -> None:
         kids = [((PROGRAM, str(pid)), {}) for (pid,) in conn.execute(
             "SELECT p.id FROM program p JOIN school s ON s.id = p.school_id WHERE s.school_name = %s ORDER BY p.program_name",
             (name,))]
-        if site.parser(deps.schools[name]):
-            kids.append((None, {"学校": name, "发现": "是"}))
-        return kids
+        return kids + [(None, {"学校": name, "发现": "是"})]
 
     @reg.splits(QUERY)
     def split_query(conn, p, inputs):
@@ -75,106 +74,112 @@ def register(reg: Registry, deps: Deps) -> None:
     # ---------- 月度同步官网 ----------
     @reg.handles(SYNC)
     def sync(ctx):
-        return _discover(ctx, deps) if ctx.request.target is None else _sync_program(ctx, deps)
+        if ctx.request.target is not None:
+            return _sync_program(ctx, today, deps.clock)
+        if "学校" in ctx.request.inputs:
+            return _discover(ctx)
+        return Writes(events=[])  # 拆分之外直接执行：没有学校可查
 
     # ---------- 查询项目要求：新项目或缺少的申请季 ----------
     @reg.handles(QUERY)
     def query(ctx):
-        conn, inputs = ctx.conn, ctx.request.inputs
-        cfg = deps.schools[inputs["学校"]]
-        name = inputs["项目名称"]
-        entry = site.entry_page(cfg, name, inputs.get("入口页"))
-        parsed = site.parse_program(cfg, name, entry, deps.fetch)
-        if parsed.season is None:
-            raise SiteError(f"{name}：{parsed.pending.get('season', ('没读出申请季',))[0]}")
-        today, now = site.local_date(cfg, deps.clock()), deps.clock()
+        conn, p, inputs = ctx.conn, ctx.projection, ctx.request.inputs
+        out = ctx.extension(SITE_PARSER)({"学校": {"学校名称": inputs.get("学校")},
+                                          "申请项目": {"项目名称": inputs.get("项目名称"),
+                                                   "官网页面集合": [inputs["入口页"]] if inputs.get("入口页") else []}})
+        school, prog = out["学校"], out["申请项目"]
+        day, now = today(school["学校名称"]), deps.clock()
         rows = []
-        school = conn.execute("SELECT id FROM school WHERE school_name = %s", (cfg["school_name"],)).fetchone()
-        school_id = school[0] if school else _id()
-        if not school:
-            rows.append(Row("school", None, {"id": school_id, "school_name": cfg["school_name"], "school_en": cfg.get("school_en"),
-                                             "region": cfg["region"]}))
-        prog = conn.execute("SELECT id FROM program WHERE school_id = %s AND program_name = %s", (school_id, name)).fetchone()
-        pid = prog[0] if prog else _id()
-        if not prog:
-            rows.append(Row("program", None, {"id": pid, "school_id": school_id, "program_name": name, "program_name_en": name,
-                                              "program_page": [u for _, u in site.pages(cfg, name, entry)]}))
+        found = conn.execute("SELECT id FROM school WHERE school_name = %s", (school["学校名称"],)).fetchone()
+        school_id = found[0] if found else _id()
+        if not found:
+            rows.append(Row("school", None, {"id": school_id, **p.columns("学校", school)}))
+        found = conn.execute("SELECT id FROM program WHERE school_id = %s AND program_name = %s",
+                             (school_id, prog["项目名称"])).fetchone()
+        pid = found[0] if found else _id()
+        if not found:
+            rows.append(Row("program", None, {"id": pid, "school_id": school_id, **p.columns(PROGRAM, prog)}))
         have = {r[0] for r in conn.execute("SELECT stream FROM program_stream WHERE program_id = %s", (pid,))}
-        rows += [Row("program_stream", None, {"program_id": pid, "stream": s}) for s in parsed.streams if s not in have]
-        writable = set(ctx.projection.activity(QUERY).writes["program_requirement"])
+        for q in out["项目要求"]:
+            if q["分支"] not in have:
+                rows.append(Row("program_stream", None, {"program_id": pid, "stream": q["分支"]}))
+                have.add(q["分支"])
         created = 0
-        for stream in parsed.streams:
+        for q in out["项目要求"]:
             if conn.execute("SELECT 1 FROM program_requirement WHERE program_id = %s AND season = %s AND stream = %s",
-                            (pid, parsed.season, stream)).fetchone():
+                            (pid, q["申请季"], q["分支"])).fetchone():
                 continue  # 重试或重复发现：已入库的不重复建
             rid = _id()
-            values = {k: v for k, v in parsed.values.items() if k in writable}
-            rows.append(Row("program_requirement", None, {"id": rid, "program_id": pid, "season": parsed.season, "stream": stream,
-                                                          "obtained_by": "rule_parsed", "ps_submission": "unspecified", **values}))
-            rows += _children(rid, parsed, today, now)
+            rows.append(Row("program_requirement", None, {"ps_submission": "unspecified", **p.columns(REQ, q),
+                                                          "id": rid, "program_id": pid, "obtained_by": "rule_parsed"}))
+            rows += [Row("requirement_material", None, {"program_requirement_id": rid, "material": m}) for m in q.get("材料要求") or []]
+            rows += [Row("application_round", None, {"program_requirement_id": rid, **p.columns("申请批次", r)}) for r in out["申请批次"]]
+            rows += [Row("min_condition_item", None, {"program_requirement_id": rid, **p.columns("最低申请条件项", c)})
+                     for c in out["最低申请条件项"]]
+            rows += [Row("requirement_item_source", None, {"program_requirement_id": rid, "verified_at": day,
+                                                           **p.columns("要求项出处", s)}) for s in out["要求项出处"]]
+            rows += [Row("pending_requirement_item", None, {"program_requirement_id": rid, "found_at": now,
+                                                            **p.columns("待核对项", x)}) for x in out["待核对项"]]
             created += 1
         return Writes(rows=rows, events=[CHANGED] if created else [])
 
 
-def _children(rid, parsed, today, now):
-    rows = [Row("application_round", None, {"program_requirement_id": rid, **r}) for r in parsed.rounds]
-    rows += [Row("requirement_material", None, {"program_requirement_id": rid, "material": m}) for m in parsed.materials]
-    rows += [Row("min_condition_item", None, {"program_requirement_id": rid, "score_item": k, "min_value": v})
-             for k, v in parsed.min_conditions.items()]
-    rows += [Row("requirement_item_source", None, {"program_requirement_id": rid, "item": item, "source_page": url,
-                                                   "verified_at": today})
-             for item, url in parsed.sources.items() if item not in ("season", "streams")]
-    rows += [Row("pending_requirement_item", None, {"program_requirement_id": rid, "item": item, "reason": reason,
-                                                    "source_page": url, "found_at": now})
-             for item, (reason, url) in parsed.pending.items() if item not in ("season", "streams")]
-    return rows
-
-
-def _discover(ctx, deps):
-    """读列表页：库中没有的项目、已有项目缺少的申请季，经“发现新项目”交给查询（2.1 第 2、3 步）。"""
+def _discover(ctx):
+    """读列表：库中没有的项目、已有项目缺少的申请季，经“发现新项目”交给查询（2.1 第 2、3 步）。"""
     conn, name = ctx.conn, ctx.request.inputs["学校"]
-    cfg = deps.schools[name]
     found = []
-    for prog, entry in site.list_programs(cfg, deps.fetch).items():
+    for prog in ctx.extension(SITE_LIST)({"学校": {"学校名称": name}})["列表中的项目"]:
+        entry = (prog.get("官网页面集合") or [None])[0]
         row = conn.execute("SELECT p.id FROM program p JOIN school s ON s.id = p.school_id"
-                           " WHERE s.school_name = %s AND p.program_name = %s", (name, prog)).fetchone()
+                           " WHERE s.school_name = %s AND p.program_name = %s", (name, prog["项目名称"])).fetchone()
         if row is None:
-            found.append({"项目名称": prog, "入口页": entry})
+            found.append({"项目名称": prog["项目名称"], "入口页": entry})
             continue
-        season = site.entry_season(cfg, prog, site.entry_page(cfg, prog, entry), deps.fetch)
-        if season and not conn.execute("SELECT 1 FROM program_requirement WHERE program_id = %s AND season = %s",
-                                       (row[0], season)).fetchone():
-            found.append({"项目名称": prog, "入口页": entry, "申请季": season})
+        try:
+            out = ctx.extension(SITE_PARSER)({"学校": {"学校名称": name}, "申请项目": prog})
+        except site.SiteError:
+            continue  # 读不出申请季：留给该项目自己的同步任务登记待核对
+        seasons = {q["申请季"] for q in out["项目要求"]}
+        have = {r[0] for r in conn.execute("SELECT season FROM program_requirement WHERE program_id = %s", (row[0],))}
+        for season in sorted(seasons - have):
+            found.append({"项目名称": prog["项目名称"], "入口页": entry, "申请季": season})
     if not found:
         return Writes(events=[])
     return Writes(events=[FOUND], payload={"学校": name, "项目": found, "来源": SOURCE})
 
 
-def _sync_program(ctx, deps):
+def _sync_program(ctx, today, clock):
     """一个已有项目：逐项比较并记录（2.2 第 4、5 步）。"""
     conn, p = ctx.conn, ctx.projection
     pid = ctx.request.target[1]
-    cfg, name, pages = _school_of_program(conn, deps, pid)
-    if cfg is None:
-        return Writes(events=[])  # 学校已不在配置中：不访问任何页面
-    parsed = site.parse_program(cfg, name, site.entry_page(cfg, name, (pages or [None])[0]), deps.fetch)
-    today, now = site.local_date(cfg, deps.clock()), deps.clock()
-    season = parsed.season or conn.execute("SELECT max(season) FROM program_requirement WHERE program_id = %s", (pid,)).fetchone()[0]
+    school, name, pages = conn.execute(
+        "SELECT s.school_name, p.program_name, p.program_page FROM program p JOIN school s ON s.id = p.school_id WHERE p.id = %s",
+        (pid,)).fetchone()
+    out = ctx.extension(SITE_PARSER)({"学校": {"学校名称": school}, "申请项目": {"项目名称": name, "官网页面集合": pages or []}})
+    day, now = today(school), clock()
     writable = set(p.activity(SYNC).writes["program_requirement"])
-    cols = sorted(writable)
+    req_spec = p.object(REQ)
     rows, removes, events = [], [], set()
-    fetched = [u for _, u in site.pages(cfg, name, site.entry_page(cfg, name, (pages or [None])[0]))]
-    if fetched != (pages or []):
-        rows.append(Row("program", pid, {"program_page": fetched}))
-    for rec in conn.execute(f"SELECT id, {', '.join(cols)} FROM program_requirement WHERE program_id = %s AND season = %s",
-                            (pid, season)).fetchall():
-        rid, current = rec[0], dict(zip(cols, rec[1:]))
+    fetched = out["申请项目"].get("官网页面集合")
+    if fetched is not None and list(fetched) != list(pages or []):
+        rows.append(Row("program", pid, {"program_page": list(fetched)}))
+    sources_out = _items(out, "要求项出处", "要求项")
+    pending_out = _items(out, "待核对项", "要求项")
+    for q in out["项目要求"]:
+        rec = conn.execute(f"SELECT id, {', '.join(sorted(writable))} FROM program_requirement"
+                           " WHERE program_id = %s AND season = %s AND stream = %s", (pid, q["申请季"], q["分支"])).fetchone()
+        if rec is None:
+            continue  # 新的申请季或分支由发现任务交给查询
+        rid, current = rec[0], dict(zip(sorted(writable), rec[1:]))
         owner = (REQ, rid)
-        sources = {r[0]: r[1] for r in conn.execute("SELECT item, id FROM requirement_item_source WHERE program_requirement_id = %s", (rid,))}
-        pending = {r[0]: r[1] for r in conn.execute("SELECT item, id FROM pending_requirement_item WHERE program_requirement_id = %s", (rid,))}
+        sources = dict(conn.execute("SELECT item, id FROM requirement_item_source WHERE program_requirement_id = %s", (rid,)).fetchall())
+        pending = dict(conn.execute("SELECT item, id FROM pending_requirement_item WHERE program_requirement_id = %s", (rid,)).fetchall())
 
-        def verified(item, url):
-            vals = {"source_page": url, "verified_at": today}
+        def verified(item):
+            src = sources_out.get(item)
+            if src is None:
+                return
+            vals = {"source_page": src["来源页面"], "verified_at": day}
             rows.append(Row("requirement_item_source", sources[item], vals) if item in sources
                         else Row("requirement_item_source", None, {"program_requirement_id": rid, "item": item, **vals}))
             if item in pending:
@@ -185,86 +190,88 @@ def _sync_program(ctx, deps):
                                                          "new_value": _text(new), "synced_at": now}))
             events.add(CHANGED)
 
-        for item, new in parsed.values.items():
-            if item not in writable:
+        for item, new in p.columns(REQ, q).items():
+            if item not in writable or item in pending_out:
                 continue
-            old, url = current[item], parsed.sources.get(item)
+            old = current[item]
             if _text(old) == _text(new):
-                if url:
-                    verified(item, url)
+                verified(item)
                 continue
-            if rules.check_item(p, SYNC, owner, item, {}, conn):  # 有手动修正：不覆盖，与修正值不同时写冲突
+            row = Row("program_requirement", rid, {item: new}, item=(owner, item))
+            if rules.check_item(p, SYNC, owner, item, {}, conn):  # 有手动修正：入口不写该项；与修正值不同时写冲突
                 manual = conn.execute("SELECT corrected_value, corrected_at FROM manual_correction WHERE program_requirement_id = %s"
                                       " AND corrected_item = %s ORDER BY corrected_at DESC LIMIT 1", (rid, item)).fetchone()
                 open_same = conn.execute("SELECT 1 FROM requirement_conflict WHERE program_requirement_id = %s AND item = %s"
                                          " AND official_value = %s AND human_confirmation IS NULL", (rid, item, _text(new))).fetchone()
+                rows.append(row)
                 if manual and _text(new) != manual[0] and not open_same:
+                    page = (sources_out.get(item) or {}).get("来源页面", "")
                     rows.append(Row("requirement_conflict", None, {
                         "program_requirement_id": rid, "item": item, "found_at": now, "official_value": _text(new),
-                        "manual_value": manual[0],
-                        "sources_and_times": f"官网 {url} {today}；网申系统 {manual[1]:%Y-%m-%d}"}))
+                        "manual_value": manual[0], "sources_and_times": f"官网 {page} {day}；网申系统 {manual[1]:%Y-%m-%d}"}))
                     events.add(CONFLICT)
                 continue
-            rows.append(Row("program_requirement", rid, {item: new}, item=(owner, item)))
+            rows.append(row)
             changed(item, old, new)
-            if url:
-                verified(item, url)
+            verified(item)
 
-        if "rounds" not in parsed.pending and parsed.rounds:
-            _sync_rounds(conn, rid, parsed, rows, changed)
-            verified("rounds", parsed.sources["rounds"])
-        if "materials" not in parsed.pending and "materials" in parsed.sources:
-            have = {r[0]: r[1] for r in conn.execute("SELECT material, id FROM requirement_material WHERE program_requirement_id = %s", (rid,))}
-            for m in parsed.materials:
+        if ROUNDS in sources_out and ROUNDS not in pending_out:
+            _sync_rounds(conn, p, rid, out["申请批次"], rows, changed)
+            verified(ROUNDS)
+        if MATERIALS in sources_out and MATERIALS not in pending_out:
+            have = dict(conn.execute("SELECT material, id FROM requirement_material WHERE program_requirement_id = %s", (rid,)).fetchall())
+            new_list = q.get("材料要求") or []
+            for m in new_list:
                 if m not in have:
                     rows.append(Row("requirement_material", None, {"program_requirement_id": rid, "material": m}))
-                    changed("materials", "", m)
+                    changed(MATERIALS, "", m)
             for m, mid in have.items():
-                if m not in parsed.materials:
+                if m not in new_list:
                     removes.append(("requirement_material", mid))
-                    changed("materials", m, "")
-            verified("materials", parsed.sources["materials"])
-        if "min_conditions" not in parsed.pending and "min_conditions" in parsed.sources:
+                    changed(MATERIALS, m, "")
+            verified(MATERIALS)
+        if CONDITIONS in sources_out and CONDITIONS not in pending_out:
             have = {r[0]: (r[1], r[2]) for r in conn.execute(
                 "SELECT score_item, id, min_value FROM min_condition_item WHERE program_requirement_id = %s", (rid,))}
-            for k, v in parsed.min_conditions.items():
+            for c in out["最低申请条件项"]:
+                k, v = c["成绩项"], c["最低值"]
                 if k not in have:
                     rows.append(Row("min_condition_item", None, {"program_requirement_id": rid, "score_item": k, "min_value": v}))
-                    changed(f"min_conditions:{k}", "", v)
-                elif float(have[k][1]) != float(v):
+                    changed(f"{CONDITIONS}:{k}", "", v)
+                elif _text(float(have[k][1])) != _text(float(v)):
                     rows.append(Row("min_condition_item", have[k][0], {"min_value": v}))
-                    changed(f"min_conditions:{k}", have[k][1], v)
-            verified("min_conditions", parsed.sources["min_conditions"])
+                    changed(f"{CONDITIONS}:{k}", have[k][1], v)
+            verified(CONDITIONS)
 
-        for item, (reason, url) in parsed.pending.items():
-            if item in ("season", "streams"):
-                continue
+        for item, x in pending_out.items():
+            vals = p.columns("待核对项", x)
             if item in pending:  # 重复失败只更新原因和来源页，保留首次发现时间（2.6）
-                rows.append(Row("pending_requirement_item", pending[item], {"reason": reason, "source_page": url}))
+                rows.append(Row("pending_requirement_item", pending[item], {k: v for k, v in vals.items() if k != "item"}))
             else:
-                rows.append(Row("pending_requirement_item", None, {"program_requirement_id": rid, "item": item, "reason": reason,
-                                                                   "source_page": url, "found_at": now}))
+                rows.append(Row("pending_requirement_item", None, {"program_requirement_id": rid, "found_at": now, **vals}))
     return Writes(rows=rows, removes=removes, events=sorted(events))
 
 
-def _sync_rounds(conn, rid, parsed, rows, changed):
-    """按批次名称比较；官网上消失的批次不删（可能已被申请引用），写在差异记录中（2.3）。"""
-    have = {r[0]: (r[1], r[2].isoformat() if r[2] else None, r[3].isoformat() if r[3] else None) for r in conn.execute(
+def _sync_rounds(conn, p, rid, rounds, rows, changed):
+    """按批次名称比较；官网上消失的批次不删（可能已被申请引用），写在差异记录中，只记一次（2.3）。"""
+    have = {r[0]: (r[1], _text(r[2]) or None, _text(r[3]) or None) for r in conn.execute(
         "SELECT round_name, id, opens_on, closes_on FROM application_round WHERE program_requirement_id = %s", (rid,))}
     names = set()
-    for r in parsed.rounds:
-        names.add(r["round_name"])
-        if r["round_name"] not in have:
-            rows.append(Row("application_round", None, {"program_requirement_id": rid, **r}))
-            changed(f"rounds:{r['round_name']}", "", f"{r.get('opens_on') or ''}～{r.get('closes_on') or ''}")
+    for r in rounds:
+        cols = p.columns("申请批次", r)
+        name = cols["round_name"]
+        names.add(name)
+        span = f"{_text(cols.get('opens_on'))}～{_text(cols.get('closes_on'))}"
+        if name not in have:
+            rows.append(Row("application_round", None, {"program_requirement_id": rid, **cols}))
+            changed(f"{ROUNDS}:{name}", "", span)
             continue
-        rid_, opens, closes = have[r["round_name"]]
-        if (opens, closes) != (r.get("opens_on"), r.get("closes_on")):
-            rows.append(Row("application_round", rid_, {"opens_on": r.get("opens_on"), "closes_on": r.get("closes_on")}))
-            changed(f"rounds:{r['round_name']}", f"{opens or ''}～{closes or ''}", f"{r.get('opens_on') or ''}～{r.get('closes_on') or ''}")
+        round_id, opens, closes = have[name]
+        if (opens, closes) != (_text(cols.get("opens_on")) or None, _text(cols.get("closes_on")) or None):
+            rows.append(Row("application_round", round_id, {k: v for k, v in cols.items() if k != "round_name"}))
+            changed(f"{ROUNDS}:{name}", f"{opens or ''}～{closes or ''}", span)
     for name, (_, opens, closes) in have.items():
         last = conn.execute("SELECT new_value FROM requirement_change WHERE program_requirement_id = %s AND item = %s"
-                            " ORDER BY synced_at DESC LIMIT 1", (rid, f"rounds:{name}")).fetchone()
-        if name not in names and (last is None or last[0] != GONE):  # 只记一次
-            changed(f"rounds:{name}", f"{opens or ''}～{closes or ''}", GONE)
-
+                            " ORDER BY synced_at DESC LIMIT 1", (rid, f"{ROUNDS}:{name}")).fetchone()
+        if name not in names and (last is None or last[0] != GONE):
+            changed(f"{ROUNDS}:{name}", f"{opens or ''}～{closes or ''}", GONE)

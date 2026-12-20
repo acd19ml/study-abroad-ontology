@@ -36,7 +36,8 @@ def report(tmp_path_factory):
             c.execute(SCHEMA)
         client = TestClient(fake_app.build(url))
         yield mbt.run(fake_app.P, client.app.openapi(), url,
-                      lambda role, method, path, body: client.request(method, path, json=body, headers={"x-role": role}))
+                      lambda role, method, path, body: client.request(method, path, json=body, headers={"x-role": role}),
+                      registry=client.app.state.registry)
     finally:
         with psycopg.connect(ADMIN_URL, autocommit=True) as c:
             c.execute(f'DROP DATABASE "{name}" WITH (FORCE)')
@@ -93,3 +94,14 @@ def test_item_scope_constraint_expects_the_item_withheld_not_a_rejection(report)
     assert status(report, "rule.t.keep_named") == "pass", report["rule.t.keep_named"]
     assert status(report, "rule.t.keep_named_raw") == "fail"
     assert any("不写" in d for d in report["rule.t.keep_named_raw"]["details"]), report["rule.t.keep_named_raw"]
+
+
+def test_system_activity_runs_through_the_task_handler_with_a_generated_extension(report):
+    """由系统执行的活动（Q-236）：经任务处理函数执行，扩展点按签名生成假实现；写出后置结果以外的列记失败。"""
+    assert status(report, "act.t.measure_sys") == "pass", report["act.t.measure_sys"]
+    assert status(report, "act.t.measure_bad") == "fail"
+    assert any("color" in d for d in report["act.t.measure_bad"]["details"]), report["act.t.measure_bad"]
+
+
+def test_system_activity_without_a_handler_is_untestable(report):
+    assert status(report, "act.t.not_built") == "untestable"

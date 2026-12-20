@@ -88,7 +88,8 @@ def build(version: str) -> dict:
                 {"from": key_of.get(t["from"]) if t.get("from") else None, "to": key_of[t["to"]], "by": t["by"],
                  "when": t.get("when_check")}
                 for t in o["states"].get("transitions", []) if t.get("status", "active") == "active"]}
-        objects[o["name"]] = {"id": o["id"], "table": k, "members": members, "relations": {}, "states": states}
+        objects[o["name"]] = {"id": o["id"], "table": k, "members": members, "relations": {}, "states": states,
+                              "identity": [n for n in o.get("identity") or [] if n in members]}  # 标识中的成员（不含所属对象）
 
     # 引用类型的成员：到一的关联，名称取成员名称
     for (k, key), (tgt, _) in T.REF_TARGET.items():
@@ -199,6 +200,7 @@ def build(version: str) -> dict:
             "pre_text": None if pre_text in ("—", "", "None") else pre_text,
             # 作用对象：BA-L1 写了 acts_on 的用它（Q-233），否则取第一个建表的输出
             "object": els[a["acts_on"]]["name"] if a.get("acts_on") else (outputs[0] if outputs else None),
+            "targeted": bool(a.get("acts_on")) or (a.get("pre") not in (None, "—")),  # 执行时要给出所作用的已有实例
             "roles": roles_for(a),
             "execution_level": a.get("execution_level"),
             "writes": {t: sorted(c) for t, c in sorted(writes.items())},
@@ -236,7 +238,15 @@ def build(version: str) -> dict:
         if e.get("states"):
             labels["members"][f"{e['id']}/status"] = {"name": "状态", "values": vals(e["states"]["values"])}
 
+    # 扩展点签名（Q-236）：处理函数经入口调用，入口核对服务本活动；基于模型的测试按输出签名生成假实现
+    def sig(side):
+        return {k: {"type": v[0] if isinstance(v, list) else v, "many": isinstance(v, list)} for k, v in (side or {}).items()}
+    extensions = {x["id"]: {"name": x["name"], "serves": x.get("serves") or [], "input": sig(x.get("input")),
+                            "output": sig(x.get("output"))}
+                  for o in els.values() for x in o.get("extension_points") or [] if x.get("status", "active") == "active"}
+
     return {"version": version, "labels": labels, "objects": objects, "facts": facts, "activities": activities,
+            "extensions": extensions,
             "constraints": sorted(constraints, key=lambda c: c["id"]), "policies": sorted(policies, key=lambda p: p["id"])}
 
 

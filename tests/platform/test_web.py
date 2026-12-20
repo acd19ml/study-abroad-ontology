@@ -95,3 +95,14 @@ def test_command_on_a_missing_target_is_not_found(client):
     c = login(client, "consultant")
     r = c.post("/api/boxes/999/seal")
     assert r.status_code == 404 and r.json() == c.get("/api/boxes/999").json()
+
+
+def test_task_status_can_be_polled_and_missing_tasks_are_not_found(client):
+    from server import tasks
+    with psycopg.connect(client.app.state.db_url, autocommit=True) as db:
+        tid = tasks.enqueue(db, "activity", {"activity_id": "act.t.seal", "target": ["盒子", 1]}, "poll-1", obj=("box", 1))
+    c = login(client, "consultant")
+    r = c.get(f"/api/tasks/{tid}")
+    assert r.status_code == 200
+    assert r.json() == {"id": tid, "status": "pending", "attempts": 0, "error": None, "object": ["box", "1"]}
+    assert c.get("/api/tasks/00000000-0000-0000-0000-000000000000").status_code == 404

@@ -12,17 +12,28 @@ objects:
   description: 开设申请项目的院校。国家或地区、英文名称是学校的属性，不在每个项目上重复（Q-176）。
   identity: [学校名称]
   extension_points:
+    - id: ext.apply.site_list
+      name: 读取项目列表
+      status: active
+      kind: 外部适配
+      varies_by: 学校
+      serves: [act.apply.sync_official_site]
+      meaning: 按该校配置读官网项目列表，取得各项目的名称和入口页；只返回该校配置允许跟随的入口页，不用大模型（Q-214、Q-236）
+      input: {学校: 学校}
+      output: {列表中的项目: [申请项目]}
+      on_failure: 列表页取不到或对不上时任务失败并重试，不据此推断项目已消失
+      refs: [Q-214, Q-236]
     - id: ext.apply.site_parser
-      name: 官网解析规则
+      name: 取得项目要求
       status: active
       kind: 外部适配
       varies_by: 学校
       serves: [act.apply.query_requirement, act.apply.sync_official_site]
-      meaning: 按该校规则解析官网列表取得项目及入口页，按预先指定的链接路径发现其他官网页面，解析要求并逐项保留出处。按页面种类返回相应结果，不用大模型
-      input: {官网页面: 文本, 页面地址: 文本, 学校: 学校, 申请季: 项目要求.申请季}
-      output: {列表中的项目: [申请项目], 后续官网页面: [文本], 项目要求: 项目要求, 申请批次: [申请批次], 对不上的项: [文本]}
-      on_failure: 无法确定的页面由后台维护人员补充，受影响的要求项列为待核对并提醒顾问。规则失配不转 AI
-      refs: [Q-179, Q-193, Q-211, Q-214]
+      meaning: 按该校配置找齐一个项目的官网页面（含沿预先指定的链接路径发现的页面），用该校规则解析要求并逐项保留出处；对不上或取不到的项列出原因和页面。按项目返回（各分支一条项目要求），不用大模型（Q-214、Q-236）
+      input: {学校: 学校, 申请项目: 申请项目}
+      output: {学校: 学校, 申请项目: 申请项目, 项目要求: [项目要求], 申请批次: [申请批次], 最低申请条件项: [最低申请条件项], 要求项出处: [要求项出处], 待核对项: [待核对项]}
+      on_failure: 无法确定的页面由后台维护人员补充，受影响的要求项列为待核对并提醒顾问；读不出申请季时任务失败。规则失配不转 AI
+      refs: [Q-179, Q-193, Q-211, Q-214, Q-236]
   attributes:
     - key: school_name
       name: 学校名称

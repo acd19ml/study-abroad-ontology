@@ -66,13 +66,15 @@ def _one(conn, sql, *args):
     return conn.execute(sql, args).fetchone()
 
 
-def register(reg: Registry, fetch=None, clock=None, schools=None) -> None:
+def register(reg: Registry, projection, fetch=None, clock=None, schools=None) -> None:
     """fetch(url) -> html：默认联网抓取，测试换成录下的页面；clock() -> 带时区的当前时间。"""
     from server.program_knowledge import fetch as fetcher
     from server.program_knowledge import site, sync
     clock = clock or _now
     schools = site.load_schools() if schools is None else schools
-    sync.register(reg, sync.Deps(fetch or fetcher.get, clock, schools))
+    sync.register(reg, sync.Deps(clock, schools))
+    for ext_id, fn in site.extensions(projection, schools, fetch or fetcher.get).items():
+        reg.provides(ext_id)(fn)
 
     def today(conn, table, pk):
         sql = SCHOOL_OF.get(table)

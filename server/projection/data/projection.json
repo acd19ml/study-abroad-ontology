@@ -21,6 +21,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": true,
    "writes": {}
   },
   "act.apply.ai_extract_requirement": {
@@ -51,6 +52,7 @@
    "roles": [
     "system"
    ],
+   "targeted": true,
    "writes": {
     "application_round": [
      "closes_on",
@@ -91,6 +93,7 @@
    "roles": [
     "system"
    ],
+   "targeted": false,
    "writes": {}
   },
   "act.apply.change_target_round": {
@@ -114,6 +117,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": true,
    "writes": {
     "application": [
      "target_round_id"
@@ -141,6 +145,7 @@
    "roles": [
     "system"
    ],
+   "targeted": true,
    "writes": {
     "fact_ps_over_limit": [
      "basis",
@@ -168,6 +173,7 @@
    "roles": [
     "system"
    ],
+   "targeted": false,
    "writes": {
     "ps_version": [
      "delivery_notes"
@@ -197,6 +203,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": false,
    "writes": {
     "manual_correction": [
      "corrected_at",
@@ -234,6 +241,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": false,
    "writes": {
     "background_fact": [
      "content",
@@ -269,6 +277,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": true,
    "writes": {
     "application_submit_correction": [
      "corrected_at"
@@ -286,6 +295,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": false,
    "writes": {
     "student": [
      "created_on",
@@ -323,6 +333,7 @@
    "roles": [
     "system"
    ],
+   "targeted": true,
    "writes": {
     "ps_answer": [
      "answer_text",
@@ -351,6 +362,7 @@
    "roles": [
     "system"
    ],
+   "targeted": true,
    "writes": {}
   },
   "act.apply.extract_background_facts": {
@@ -369,6 +381,7 @@
     "system",
     "consultant"
    ],
+   "targeted": false,
    "writes": {
     "background_source_text": [
      "file_id",
@@ -389,6 +402,7 @@
    "roles": [
     "system"
    ],
+   "targeted": false,
    "writes": {}
   },
   "act.apply.handle_check_comments": {
@@ -402,6 +416,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": false,
    "writes": {}
   },
   "act.apply.judge_eligibility": {
@@ -415,6 +430,7 @@
    "roles": [
     "system"
    ],
+   "targeted": false,
    "writes": {}
   },
   "act.apply.mark_other_materials_final": {
@@ -438,6 +454,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": true,
    "writes": {
     "application": [
      "other_materials_final"
@@ -482,6 +499,7 @@
    "roles": [
     "system"
    ],
+   "targeted": false,
    "writes": {
     "application_round": [
      "closes_on",
@@ -570,6 +588,7 @@
    "roles": [
     "system"
    ],
+   "targeted": true,
    "writes": {
     "fact_ps_over_limit": [
      "basis",
@@ -591,6 +610,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": false,
    "writes": {}
   },
   "act.apply.record_background_fact": {
@@ -610,6 +630,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": false,
    "writes": {
     "background_fact": [
      "category",
@@ -653,6 +674,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": true,
    "writes": {
     "checklist_item": [
      "confirmed_on"
@@ -680,6 +702,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": true,
    "writes": {
     "application": [
      "ineligible_reason",
@@ -717,6 +740,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": true,
    "writes": {}
   },
   "act.apply.record_intention": {
@@ -748,6 +772,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": true,
    "writes": {
     "application": [
      "selected_stream",
@@ -779,6 +804,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": false,
    "writes": {
     "manual_correction": [
      "corrected_at",
@@ -813,6 +839,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": true,
    "writes": {
     "application": [
      "result"
@@ -838,6 +865,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": true,
    "writes": {
     "ps_version": [
      "student_reviewed_on"
@@ -867,6 +895,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": true,
    "writes": {}
   },
   "act.apply.refresh_checklist_ps": {
@@ -895,6 +924,7 @@
    "roles": [
     "system"
    ],
+   "targeted": true,
    "writes": {
     "checklist_item": [
      "confirmed_on",
@@ -928,6 +958,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": true,
    "writes": {
     "checklist_item": [
      "confirmed_on",
@@ -948,6 +979,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": false,
    "writes": {}
   },
   "act.apply.resolve_material_conflict": {
@@ -961,6 +993,7 @@
    "roles": [
     "system"
    ],
+   "targeted": false,
    "writes": {}
   },
   "act.apply.restore_application": {
@@ -986,6 +1019,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": true,
    "writes": {}
   },
   "act.apply.revise_ps": {
@@ -1016,6 +1050,7 @@
    "roles": [
     "system"
    ],
+   "targeted": true,
    "writes": {
     "ps_answer": [
      "answer_text",
@@ -1058,6 +1093,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": true,
    "writes": {
     "checklist_item": [
      "final_version_id",
@@ -1084,6 +1120,7 @@
    "roles": [
     "system"
    ],
+   "targeted": true,
    "writes": {
     "ps_version": [
      "delivery_notes",
@@ -1137,6 +1174,7 @@
    "roles": [
     "system"
    ],
+   "targeted": true,
    "writes": {
     "application_round": [
      "closes_on",
@@ -1224,6 +1262,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": true,
    "writes": {
     "checklist_item": [
      "confirmed_on"
@@ -1260,6 +1299,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": true,
    "writes": {}
   },
   "act.apply.undo_student_review": {
@@ -1289,6 +1329,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": true,
    "writes": {
     "ps_version": [
      "student_reviewed_on"
@@ -1325,6 +1366,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": true,
    "writes": {
     "application": [
      "other_materials_final"
@@ -1361,6 +1403,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": true,
    "writes": {
     "ps_answer": [
      "answer_text",
@@ -1406,6 +1449,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": true,
    "writes": {
     "ps_answer": [
      "answer_text",
@@ -1455,6 +1499,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": true,
    "writes": {
     "application_round": [
      "closes_on",
@@ -1529,6 +1574,7 @@
    "roles": [
     "consultant"
    ],
+   "targeted": true,
    "writes": {
     "application_round": [
      "closes_on",
@@ -1966,6 +2012,193 @@
    "scope": "item"
   }
  ],
+ "extensions": {
+  "ext.apply.ai_extract_background_facts": {
+   "input": {
+    "原文": {
+     "many": false,
+     "type": "背景原文.原文"
+    },
+    "已有背景事实": {
+     "many": true,
+     "type": "背景事实"
+    }
+   },
+   "name": "AI 提取背景事实",
+   "output": {
+    "待追问": {
+     "many": true,
+     "type": "文本"
+    },
+    "给你的事项": {
+     "many": true,
+     "type": "文本"
+    },
+    "草稿": {
+     "many": true,
+     "type": "背景事实"
+    }
+   },
+   "serves": [
+    "act.apply.extract_background_facts"
+   ]
+  },
+  "ext.apply.ai_extract_requirement": {
+   "input": {
+    "官网页面": {
+     "many": false,
+     "type": "文本"
+    }
+   },
+   "name": "AI 抽取项目要求",
+   "output": {
+    "出处页面": {
+     "many": true,
+     "type": "文本"
+    },
+    "申请批次": {
+     "many": true,
+     "type": "申请批次"
+    },
+    "项目要求": {
+     "many": false,
+     "type": "项目要求"
+    }
+   },
+   "serves": [
+    "act.apply.ai_extract_requirement"
+   ]
+  },
+  "ext.apply.count": {
+   "input": {
+    "正文": {
+     "many": false,
+     "type": "文本"
+    }
+   },
+   "name": "稿件计数",
+   "output": {
+    "字符数": {
+     "many": false,
+     "type": "数值"
+    },
+    "词数": {
+     "many": false,
+     "type": "数值"
+    }
+   },
+   "serves": [
+    "act.apply.upload_student_edit",
+    "act.apply.upload_manual_draft"
+   ]
+  },
+  "ext.apply.site_list": {
+   "input": {
+    "学校": {
+     "many": false,
+     "type": "学校"
+    }
+   },
+   "name": "读取项目列表",
+   "output": {
+    "列表中的项目": {
+     "many": true,
+     "type": "申请项目"
+    }
+   },
+   "serves": [
+    "act.apply.sync_official_site"
+   ]
+  },
+  "ext.apply.site_parser": {
+   "input": {
+    "学校": {
+     "many": false,
+     "type": "学校"
+    },
+    "申请项目": {
+     "many": false,
+     "type": "申请项目"
+    }
+   },
+   "name": "取得项目要求",
+   "output": {
+    "学校": {
+     "many": false,
+     "type": "学校"
+    },
+    "待核对项": {
+     "many": true,
+     "type": "待核对项"
+    },
+    "最低申请条件项": {
+     "many": true,
+     "type": "最低申请条件项"
+    },
+    "申请批次": {
+     "many": true,
+     "type": "申请批次"
+    },
+    "申请项目": {
+     "many": false,
+     "type": "申请项目"
+    },
+    "要求项出处": {
+     "many": true,
+     "type": "要求项出处"
+    },
+    "项目要求": {
+     "many": true,
+     "type": "项目要求"
+    }
+   },
+   "serves": [
+    "act.apply.query_requirement",
+    "act.apply.sync_official_site"
+   ]
+  },
+  "ext.apply.split_answers": {
+   "input": {
+    "PS 写作要点": {
+     "many": false,
+     "type": "项目要求.PS 写作要点"
+    },
+    "正文": {
+     "many": false,
+     "type": "文本"
+    }
+   },
+   "name": "回答切分",
+   "output": {
+    "回答": {
+     "many": true,
+     "type": "PS 回答.回答正文"
+    }
+   },
+   "serves": [
+    "act.apply.upload_student_edit",
+    "act.apply.upload_manual_draft"
+   ]
+  },
+  "ext.apply.transcript_template": {
+   "input": {
+    "原始文件": {
+     "many": false,
+     "type": "背景原文.原始文件"
+    }
+   },
+   "name": "成绩单模板解析",
+   "output": {
+    "成绩": {
+     "many": true,
+     "type": "背景事实"
+    }
+   },
+   "serves": [
+    "act.apply.extract_background_facts"
+   ]
+  }
+ },
  "facts": {
   "PS 版本.已审核的 PS": {
    "expr": {
@@ -4150,6 +4383,9 @@
  "objects": {
   "PS 回答": {
    "id": "obj.apply.ps_answer",
+   "identity": [
+    "序号"
+   ],
    "members": {
     "回答正文": {
      "column": "answer_text"
@@ -4177,6 +4413,9 @@
   },
   "PS 版本": {
    "id": "obj.apply.ps_version",
+   "identity": [
+    "版本号"
+   ],
    "members": {
     "交付说明": {
      "column": "delivery_notes"
@@ -4354,6 +4593,7 @@
   },
   "PS 稿件": {
    "id": "obj.apply.ps_document",
+   "identity": [],
    "members": {},
    "relations": {
     "PS 版本": {
@@ -4372,6 +4612,10 @@
   },
   "冲突记录": {
    "id": "obj.apply.requirement_conflict",
+   "identity": [
+    "要求项",
+    "发现时间"
+   ],
    "members": {
     "人工确认": {
      "column": "human_confirmation"
@@ -4408,6 +4652,9 @@
   },
   "学校": {
    "id": "obj.apply.school",
+   "identity": [
+    "学校名称"
+   ],
    "members": {
     "国家或地区": {
      "column": "region"
@@ -4437,6 +4684,7 @@
   },
   "学校来源策略": {
    "id": "obj.apply.school_source_policy",
+   "identity": [],
    "members": {
     "学校公共页面": {
      "column": "common_pages"
@@ -4461,6 +4709,10 @@
   },
   "学生": {
    "id": "obj.apply.student",
+   "identity": [
+    "姓名",
+    "建档日期"
+   ],
    "members": {
     "姓名": {
      "column": "name"
@@ -4498,6 +4750,10 @@
   },
   "差异记录": {
    "id": "obj.apply.requirement_change",
+   "identity": [
+    "要求项",
+    "同步时间"
+   ],
    "members": {
     "同步时间": {
      "column": "synced_at"
@@ -4528,6 +4784,9 @@
   },
   "待核对项": {
    "id": "obj.apply.pending_requirement_item",
+   "identity": [
+    "要求项"
+   ],
    "members": {
     "发现时间": {
      "column": "found_at"
@@ -4558,6 +4817,10 @@
   },
   "手动修正记录": {
    "id": "obj.apply.manual_correction",
+   "identity": [
+    "修正的要求项",
+    "修正时间"
+   ],
    "members": {
     "修正值": {
      "column": "corrected_value"
@@ -4591,6 +4854,9 @@
   },
   "最低申请条件项": {
    "id": "obj.apply.min_condition_item",
+   "identity": [
+    "成绩项"
+   ],
    "members": {
     "成绩项": {
      "column": "score_item"
@@ -4615,6 +4881,7 @@
   },
   "清单项": {
    "id": "obj.apply.checklist_item",
+   "identity": [],
    "members": {
     "确认日期": {
      "column": "confirmed_on"
@@ -4646,6 +4913,7 @@
   },
   "申请": {
    "id": "obj.apply.application",
+   "identity": [],
    "members": {
     "其他材料已定稿": {
      "column": "other_materials_final",
@@ -4765,6 +5033,9 @@
   },
   "申请批次": {
    "id": "obj.apply.application_round",
+   "identity": [
+    "批次名称"
+   ],
    "members": {
     "开放日期": {
      "column": "opens_on"
@@ -4807,6 +5078,7 @@
   },
   "申请材料清单": {
    "id": "obj.apply.material_checklist",
+   "identity": [],
    "members": {},
    "owner": {
     "column": "application_id",
@@ -4829,6 +5101,9 @@
   },
   "申请项目": {
    "id": "obj.apply.program",
+   "identity": [
+    "项目名称"
+   ],
    "members": {
     "分支选项": {
      "list": {
@@ -4864,6 +5139,9 @@
   },
   "背景事实": {
    "id": "obj.apply.background_fact",
+   "identity": [
+    "编号"
+   ],
    "members": {
     "内容": {
      "column": "content"
@@ -4944,6 +5222,9 @@
   },
   "背景原文": {
    "id": "obj.apply.background_source_text",
+   "identity": [
+    "粘贴时间"
+   ],
    "members": {
     "原文": {
      "column": "text"
@@ -4975,6 +5256,9 @@
   },
   "要求项出处": {
    "id": "obj.apply.requirement_item_source",
+   "identity": [
+    "要求项"
+   ],
    "members": {
     "来源页面": {
      "column": "source_page"
@@ -5002,6 +5286,10 @@
   },
   "项目要求": {
    "id": "obj.apply.program_requirement",
+   "identity": [
+    "申请季",
+    "分支"
+   ],
    "members": {
     "PS 作答方式": {
      "column": "ps_answer_mode",
@@ -5286,5 +5574,5 @@
    }
   }
  ],
- "version": "model-v0+4731454+dirty"
+ "version": "model-v0+b33e9dc+dirty"
 }

@@ -49,6 +49,7 @@ class ObjectSpec:
     relations: dict[str, Relation]
     transitions: tuple = ()  # ({from, to, by, when}, ...)：状态编号；from 为 None 表示新建
     owner: tuple | None = None  # (所属对象名称, 本表指向它的外键列)：组合关系的上一级，一致性边界据此找根
+    identity: tuple = ()  # 标识中的成员名称（所属对象另由 owner 给出）
 
     def member(self, name) -> Member:
         try:
@@ -91,6 +92,11 @@ class ActivitySpec:
         return self.raw.get("object")
 
     @property
+    def targeted(self) -> bool:
+        """执行时要给出所作用的已有实例（有前置条件或写了作用对象）；否则为新建或不带目标。"""
+        return bool(self.raw.get("targeted"))
+
+    @property
     def roles(self) -> list[str]:
         return self.raw.get("roles", [])
 
@@ -114,6 +120,15 @@ class ActivitySpec:
         return self.raw.get("emits", [])
 
 
+@dataclass(frozen=True)
+class ExtensionSpec:
+    id: str
+    name: str
+    serves: tuple
+    input: dict  # 名称 -> {type, many}：type 为属性类型、对象名称或“对象.成员”
+    output: dict
+
+
 class Projection:
     def __init__(self, data: dict):
         self.version: str = data["version"]
@@ -126,6 +141,7 @@ class Projection:
                            for r, s in o.get("relations", {}).items()},
                 transitions=tuple((o.get("states") or {}).get("transitions", ())),
                 owner=(o["owner"]["object"], o["owner"]["column"]) if o.get("owner") else None,
+                identity=tuple(o.get("identity", ())),
             )
             for name, o in data["objects"].items()
         }
@@ -136,6 +152,10 @@ class Projection:
         self._constraints = tuple(data.get("constraints", ()))
         self._labels = data.get("labels", {"elements": {}, "members": {}})
         self._policies = tuple(data.get("policies", ()))
+        self._extensions = {
+            xid: ExtensionSpec(xid, x["name"], tuple(x.get("serves", ())), x.get("input", {}), x.get("output", {}))
+            for xid, x in data.get("extensions", {}).items()
+        }
         self._activities = {
             aid: ActivitySpec(aid, a.get("pre"), a.get("pre_text"), a) for aid, a in data.get("activities", {}).items()
         }
@@ -202,6 +222,30 @@ class Projection:
 
     def scheduled_policies(self) -> list[dict]:
         return [x for x in self._policies if x.get("schedule")]
+
+    def extension(self, ext_id) -> ExtensionSpec:
+        try:
+            return self._extensions[ext_id]
+        except KeyError:
+            raise ProjectionError(f"投影中没有扩展点 {ext_id}") from None
+
+    def extensions(self) -> dict[str, ExtensionSpec]:
+        return dict(self._extensions)
+
+    def columns(self, obj_name: str, values: dict) -> dict:
+        """按成员名称写成的值 -> 本表的列（扩展点输出用模型名称，Q-236）；取值名称换成取值编号。
+        列表成员和关联不在本表，忽略；未知名称报错。"""
+        spec = self.object(obj_name)
+        out = {}
+        for name, v in values.items():
+            m = spec.members.get(name)
+            if m is None:
+                if name in spec.relations:
+                    continue
+                raise ProjectionError(f"对象 {obj_name} 没有成员 {name}")
+            if m.column and not m.list:
+                out[m.column] = m.key_of(v) if isinstance(v, str) else v
+        return out
 
     def activity(self, activity_id) -> ActivitySpec:
         try:

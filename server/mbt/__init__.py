@@ -7,6 +7,7 @@
 2. 准备数据：按投影把情景写进库（对象 → 表、成员 → 列、关联 → 外键），其余非空列填占位值。
    按最短业务活动序列准备数据留到有真实接口后（工单 06）。
 3. 执行：按实现边（operationId = 活动 ID 的名称部分）调用接口。
+   由系统执行的活动经任务处理函数执行，扩展点换成按签名生成的假实现（server/mbt/system.py，Q-236）。
 4. 报告：按元素 ID 列通过、失败、无法测试，附原因。
 
 不声称检验表达式本身的逻辑（由关键例子保证，ADR 0004）；检验的是取数、接线、状态转换、后置写入和事件。
@@ -490,8 +491,9 @@ def _target_object(p: Projection, a) -> str | None:
     return sorted(heads)[0] if len(heads) == 1 else None
 
 
-def run(p: Projection, openapi: dict, db_url: str, call) -> dict:
-    """call(role, method, path, body) -> 响应（有 status_code、json()）。返回 {元素 ID: {status, details}}。"""
+def run(p: Projection, openapi: dict, db_url: str, call, registry=None) -> dict:
+    """call(role, method, path, body) -> 响应（有 status_code、json()）。registry：给出时由系统执行的活动经任务处理函数
+    执行、扩展点换成按签名生成的假实现（Q-236）。返回 {元素 ID: {status, details}}。"""
     report: dict[str, Result] = {}
     found = edges(openapi)
     with psycopg.connect(db_url, autocommit=True) as conn:
@@ -507,7 +509,15 @@ def run(p: Projection, openapi: dict, db_url: str, call) -> dict:
             a = p.activity(aid)
             res = report[aid] = Result()
             if not set(a.roles) & set(HTTP_ROLES):
-                res.details.append("由后台任务以系统身份执行，经接口无法测试")
+                if registry is None:
+                    res.details.append("由后台任务以系统身份执行，经接口无法测试")
+                    continue
+                try:
+                    _system_activity(p, a, conn, schema, tables, dom, registry, report)
+                except Unsolvable as ex:
+                    res.details.append(f"无法准备数据：{ex}")
+                except psycopg.Error as ex:
+                    res.fail(f"准备数据或执行时数据库报错（执行器或实现问题，需查看）：{type(ex).__name__}: {str(ex).splitlines()[0]}")
                 continue
             edge = found.get(aid.rpartition(".")[2])
             if edge is None:
@@ -578,6 +588,7 @@ def _activity(p, a, edge, conn, schema, tables, dom, call, report):
         else:
             _post_checks(p, a, tobj, pk, before, after, res, report, conn)
             res.ok()
+            _mark_policies(p, before, after, report)
         for other in HTTP_ROLES:
             if other in a.roles:
                 continue
@@ -779,8 +790,145 @@ def _post_checks(p, a, tobj, pk, before, after, res: Result, report, conn):
         if k in before.get("task", {}):
             continue
         pol = t["params"].get("policy")
+        if t["params"].get("split") is not None:
+            continue  # 拆分出的子任务：同一活动的执行单位，不是事件触发
         if not any(pol == x["id"] for e in emitted for x in p.policies_for(e)):
             res.fail(f"登记了不由本次事件触发的任务 {pol}")
+
+
+def _system_activity(p, a, conn, schema, tables, dom, registry, report):
+    """由系统执行的活动（Q-236）：经任务处理函数执行，扩展点用按签名生成的假实现。"""
+    from server.mbt import system as S
+    res: Result = report[a.id]
+    if registry.get(a.id) is None:
+        res.details.append("本发布没有处理函数")
+        return
+    tobj = a.object if a.targeted else None
+    builder = Builder(conn, p, schema)
+    own_rules = [c for c in p.constraints() if c["applies_to"] == a.id]
+    dom.params = {c["param"]: S.item_domain(p, a, c) for c in own_rules if c.get("scope") == "item"}
+    pre_true = [] if a.pre is None else [(a.pre, True)]
+    own = [(c["id"], v) for c in own_rules if (v := _after_transition(c["check"], p, a, a.object)) is not None]
+
+    def keep(except_id=None):
+        return [(v, False) for cid, v in own if cid != except_id]
+
+    def conj(conds):
+        return conds[0][0] if len(conds) == 1 and conds[0][1] else {"all": [c if w else {"not": c} for c, w in conds]}
+
+    def prepare(given, conds):
+        given = complete(given, [c for c, _ in conds], p, dom, schema.notnull)
+        for c, want in conds:
+            if check(c, given, p) is not want:
+                return None, None
+        if tobj is None:
+            return given, None
+        owned, rest = {}, {}
+        for k, v in given.items():
+            head = k.partition(".")[0]
+            spec = p.object(head) if head != PARAM.rstrip(".") and p.has_object(head) else None
+            if spec is not None and head != tobj and spec.owner and spec.owner[0] == tobj:
+                owned.setdefault(head, {})[k] = v
+            else:
+                rest[k] = v
+        pk = builder.build(tobj, rest)
+        for head, part in owned.items():
+            builder.build(head, part, extra={p.object(head).owner[1]: pk})
+        return given, pk
+
+    def invoke(given, pk):
+        target = (tobj, str(pk)) if tobj else None
+        fakes = S.fakes_for(p, schema, builder, conn, a, target)
+        inputs = {k[len(PARAM):]: v for k, v in given.items() if k.startswith(PARAM)}
+        before = _snapshot(conn, tables)
+        r = S.run_task(p, registry, conn, a.id, target, inputs, fakes)
+        return r, before, _snapshot(conn, tables)
+
+    # 正例
+    pos = pre_true + keep()
+    for g in ([{}] if not pos else solve(conj(pos), True, dom, _facts_for_expr(p)))[:1]:
+        given, pk = prepare(g, pos)
+        if given is None:
+            res.fail("求得的正例经求值器核对不满足条件（求解器问题）")
+            continue
+        r, before, after = invoke(given, pk)
+        if r.status_code != 200:
+            res.fail(f"正例应执行，任务结果 {r.status_code}：{r.text[:300]}")
+        else:
+            _post_checks(p, a, tobj, pk, before, after, res, report, conn)
+            res.ok()
+            _mark_policies(p, before, after, report)
+    # 前置条件反例
+    for g in solve(a.pre, False, dom, _facts_for_expr(p)) if a.pre is not None else []:
+        given, pk = prepare(g, [(a.pre, False)])
+        if given is None:
+            continue
+        r, before, after = invoke(given, pk)
+        if r.status_code != 409:
+            res.fail(f"前置条件反例应拦下，任务结果 {r.status_code}；情景 {g}")
+        else:
+            res.ok()
+    # 约束
+    for c in own_rules:
+        rule_res: Result = report[c["id"]]
+        violated = _after_transition(c["check"], p, a, a.object)
+        if violated is None:
+            continue
+        conds = pre_true + [(violated, True)] + keep(c["id"])
+        try:
+            cands = solve(conj(conds), True, dom, _facts_for_expr(p))
+        except Unsolvable as ex:
+            rule_res.details.append(f"{a.id}：无法准备数据（{ex}）")
+            continue
+        for g in cands[:1]:
+            given, pk = prepare(g, conds)
+            if given is None:
+                continue
+            r, before, after = invoke(given, pk)
+            rule_res.exercised = True
+            body = _json(r)
+            if c.get("scope") == "item":
+                item = given.get(f"{PARAM}{c['param']}")
+                ok = r.status_code == 200 and [c["id"], item] in body.get("withheld", [])
+                msg = f"{a.id}：逐项约束违反时应照常执行、结果列出不写的项 {item}，任务结果 {r.status_code} {body}"
+            elif c["result"] == "deny":
+                ok = r.status_code == 422 and body.get("rule_id") == c["id"] and before == after
+                msg = f"{a.id}：违反时应拒绝（{c['id']}）且不写入，任务结果 {r.status_code} {body}"
+            else:
+                ok = r.status_code == 200 and c["id"] in body.get("flags", [])
+                msg = f"{a.id}：{c['result']} 规则不拦截、应列入结果，任务结果 {r.status_code} {body}"
+            if ok:
+                rule_res.ok()
+            else:
+                rule_res.fail(msg)
+                res.fail(msg)
+    # 没有所属实例的事件（如发现新项目）：不带目标执行并跑完拆出的任务，看策略是否登记了目标活动的任务
+    pending = [pol for e in a.emits for pol in p.policies_for(e) if report[pol["id"]].status == "untestable"]
+    if pending:
+        before = _snapshot(conn, tables)
+        fakes = S.fakes_for(p, schema, builder, conn, a, None)
+        r = S.run_task(p, registry, conn, a.id, None, {}, fakes)
+        if r.status_code == 200:
+            S.drain(p, registry, conn, _all_fakes(p, schema, builder, conn, S) | fakes)
+            _mark_policies(p, before, _snapshot(conn, tables), report, only={pol["id"] for pol in pending})
+
+
+def _all_fakes(p, schema, builder, conn, S):
+    """跑完拆出的任务时，所有扩展点都用不带目标生成的假实现。"""
+    out = {}
+    for aid, act in p.activities().items():
+        out.update({k: v for k, v in S.fakes_for(p, schema, builder, conn, act, None).items() if k not in out})
+    return out
+
+
+def _mark_policies(p, before, after, report, only=None):
+    for k, t in after.get("task", {}).items():
+        if k in before.get("task", {}):
+            continue
+        pol = t["params"].get("policy")
+        if pol in report and (only is None or pol in only):
+            report[pol].exercised = True
+            report[pol].ok()
 
 
 def _pk(s):

@@ -94,7 +94,8 @@ def app_checks():
         changes = [f.text for f in findings if f.tier == "auto"]
         print(f"自动    节点变化 {len(changes)} 项" + ("：" + "；".join(changes[:10]) if changes else ""))
         client = TestClient(app)
-        res = mbt.run(p, app.openapi(), url, lambda role, method, path, body: app_main.login(client, role).request(method, path, json=body))
+        res = mbt.run(p, app.openapi(), url, lambda role, method, path, body: app_main.login(client, role).request(method, path, json=body),
+                      registry=app.state.registry)
         fails = [f"{k}：{'；'.join(v['details'])}" for k, v in sorted(res.items()) if v["status"] == "fail"]
         counts = {s: sum(1 for v in res.values() if v["status"] == s) for s in ("pass", "fail", "untestable")}
         report(f"基于模型的测试（通过 {counts['pass']}，失败 {counts['fail']}，无法测试 {counts['untestable']}）", not fails, "\n".join(fails))

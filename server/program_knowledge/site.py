@@ -132,3 +132,52 @@ def parse_program(cfg: dict, name: str, entry: str | None, fetch) -> Parsed:
         out.values.pop(item, None)
         out.sources.pop(item, None)
     return out
+
+
+# ---------- 扩展点实现（Q-236）：输入输出用模型的对象和成员名称 ----------
+
+SITE_LIST = "ext.apply.site_list"
+SITE_PARSER = "ext.apply.site_parser"
+SUB_ITEMS = ("season", "streams")  # 定位要求用，不是要求项
+
+
+class SiteError(RuntimeError):
+    """读不出申请季：无法定位要求，任务按失败重试（第 5 节）。"""
+
+
+def extensions(projection, schools: dict, fetch) -> dict:
+    req = projection.object("项目要求")
+    names = {m.column: m for m in req.members.values() if m.column and not m.list}
+
+    def school_cfg(inputs):
+        return schools.get((inputs.get("学校") or {}).get("学校名称"))
+
+    def site_list(inputs):
+        cfg = school_cfg(inputs)
+        if cfg is None or parser(cfg) is None:
+            return {"列表中的项目": []}
+        return {"列表中的项目": [{"项目名称": n, "官网页面集合": [u]} for n, u in list_programs(cfg, fetch).items()]}
+
+    def site_parser(inputs):
+        cfg = school_cfg(inputs)
+        prog = inputs.get("申请项目") or {}
+        name = prog.get("项目名称")
+        if cfg is None:
+            raise SiteError(f"学校不在配置中：{inputs.get('学校')}")
+        entry = entry_page(cfg, name, (prog.get("官网页面集合") or [None])[0])
+        r = parse_program(cfg, name, entry, fetch)
+        if r.season is None:
+            raise SiteError(f"{name}：{r.pending.get('season', ('没读出申请季',))[0]}")
+        values = {names[c].name: names[c].name_of(v) for c, v in r.values.items() if c in names}
+        return {
+            "学校": {"学校名称": cfg["school_name"], "学校英文名称": cfg.get("school_en"), "国家或地区": cfg["region"]},
+            "申请项目": {"项目名称": name, "项目英文名称": name, "官网页面集合": [u for _, u in pages(cfg, name, entry)]},
+            "项目要求": [{"申请季": r.season, "分支": s, **values, **({"材料要求": r.materials} if "materials" in r.sources else {})}
+                     for s in r.streams],
+            "申请批次": [{"批次名称": x["round_name"], "开放日期": x.get("opens_on"), "截止日期": x.get("closes_on")} for x in r.rounds],
+            "最低申请条件项": [{"成绩项": k, "最低值": v} for k, v in r.min_conditions.items()],
+            "要求项出处": [{"要求项": k, "来源页面": u} for k, u in r.sources.items() if k not in SUB_ITEMS],
+            "待核对项": [{"要求项": k, "待核对原因": why, "来源页面": u} for k, (why, u) in r.pending.items() if k not in SUB_ITEMS],
+        }
+
+    return {SITE_LIST: site_list, SITE_PARSER: site_parser}

@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 from datetime import datetime, timezone
 from typing import Callable
+from uuid import UUID
 
 import psycopg
 from fastapi import APIRouter, Body, Depends, FastAPI, HTTPException, Request, Response
@@ -85,6 +86,19 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
             except Exception:  # 某一来源失败时标明未取到，不显示成零（web.md 第 3 节）
                 missing.append(name)
         return {"items": items, "missing_sources": missing}
+
+    @api.get("/tasks/{task_id}", operation_id="task_status")
+    def task_status(task_id: str, s: auth.Subject = Depends(subject), c=Depends(conn)):
+        """任务状态（tasks.md 第 5 节）：页面据此轮询。错误只给摘要，规则拦截给规则 ID。"""
+        try:
+            row = c.execute("SELECT id, status, attempts, coalesce(error, rule_id), object_table, object_pk FROM task WHERE id = %s",
+                            (str(UUID(task_id)),)).fetchone()
+        except ValueError:
+            row = None
+        if row is None:
+            raise NotVisible()
+        return {"id": str(row[0]), "status": row[1], "attempts": row[2], "error": row[3],
+                "object": [row[4], row[5]] if row[4] else None}
 
     app.state.api = api
     return app
