@@ -1,7 +1,7 @@
 # 实现设计（草稿）
 
 - 状态：草稿。内容来自 [ADR 0003](../adr/0003-engineering-conventions.md) 原第 2 节，用户已于 Q-117 确认；2026-12-16 按三类决策层级移入本文（Q-166），只搬原文，去掉翻译层，未加新的设计决定。
-- 进度：接口与数据表已定稿（2026-12-20，Q-207）；模块划分已写回架构设计 6.1（Q-206）；工程约定已写（第 5 节）；模块详细设计第 1 批待审阅（第 6 节，Q-208）。尚未按六步法评审（Q-162 第 3、4 条）。现有代码（`backend/`、`app/`）按 ADR 0004 重写，不作本文依据；接口初版、数据表、模块划分时在本文上修改，偏离模型推出的形状处记理由。
+- 进度：接口与数据表已定稿（2026-12-20，Q-207）；模块划分已写回架构设计 6.1（Q-206）；工程约定已写（第 5 节）；模块详细设计第 1 批已审阅（第 6 节，Q-208）。尚未按六步法评审（Q-162 第 3、4 条）。现有代码（`backend/`、`app/`）按 ADR 0004 重写，不作本文依据；接口初版、数据表、模块划分时在本文上修改，偏离模型推出的形状处记理由。
 - 成员编号的唯一来源是 [ADR 0002](../adr/0002-stable-member-keys-and-evolution.md)。
 
 ## 1. 数据表（定稿，Q-200～Q-207）
@@ -257,7 +257,7 @@ migrations/              按 model/migrations/ 的迁移声明手写的迁移
 
 | 批次 | 模块 | 状态 |
 |---|---|---|
-| 1 | [`activity` 业务活动入口](modules/activity.md)、[`rules` 规则与事实](modules/rules.md)、[`projection` 投影](modules/projection.md) | 待审阅 |
+| 1 | [`activity` 业务活动入口](modules/activity.md)、[`rules` 规则与事实](modules/rules.md)、[`projection` 投影](modules/projection.md) | 已审阅 |
 | 2 | `ps`、`application` | 待写 |
 | 3 | `program_knowledge`、`student_profile`、`control`、`tasks`、`files`、`llm` | 待写 |
 | 4 | `ask_ai`、`semantic`、`observe`、`auth`、`web` | 待写 |
