@@ -1,0 +1,10 @@
+# server：发布 1 后端
+
+设计见 `docs/design/implementation.md`（目录与约定第 5 节），工单见 `.scratch/release1-delivery/`。
+
+```bash
+docker compose up -d                 # 本地 PostgreSQL 16，127.0.0.1:54329
+uv sync                              # Python 依赖
+uv run pytest                        # 测试（每个测试新建空库，测完删除）
+uv run python -m server.db.migrate postgresql://apply:apply-local@127.0.0.1:54329/apply   # 对开发库执行迁移
+```

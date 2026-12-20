@@ -1,0 +1,14 @@
+# 本地开发与测试用的 PostgreSQL 16（Q-230）。只绑定本机地址。
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: apply
+      POSTGRES_PASSWORD: apply-local
+      POSTGRES_DB: apply
+    ports:
+      - "127.0.0.1:54329:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:

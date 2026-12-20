@@ -11,7 +11,7 @@
 
 | # | 工单 | 状态 | 依赖 |
 |---|---|---|---|
-| [01](issues/01-scaffold.md) | 工程骨架 | ready-for-agent | — |
+| [01](issues/01-scaffold.md) | 工程骨架 | resolved | — |
 | [02](issues/02-projection-rules.md) | 投影与规则 | ready-for-agent | 01 |
 | [03](issues/03-activity-tasks.md) | 业务活动入口与任务 | ready-for-agent | 02 |
 | [04](issues/04-merge-gate.md) | 合入门禁 | ready-for-agent | 03 |

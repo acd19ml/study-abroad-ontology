@@ -77,6 +77,8 @@
 
 - 用 SQLAlchemy Core 写 SQL，不用 ORM：表由模型推出，写入只经业务活动入口，用不到对象映射（Q-200）。
 - 迁移按 `model/migrations/` 的迁移声明手写（第 3 节、ADR 0002），不用比对数据库自动生成迁移的工具。首次生成数据库结构时成员编号生效，此后改编号要写迁移声明。
+- 通用列的类型（工单 01，Q-230）：`created_at`、`updated_at` 为 `timestamptz` 非空；`updated_by` 为 `uuid` 可空，记执行者，系统执行时为空，不建外键（执行者也可能是 agent）；`row_version` 为 `integer` 非空，从 1 起；`model_version` 为 `text` 非空。事实表自带的 `model_version` 即此列。
+- 初始迁移 `migrations/0001_initial.sql` 由本节和 `data-tables.md` 转写；`tests/db/test_migrations.py` 在空库上执行迁移，与 `model/tables.py` 推出的明细逐项比对表、列、类型、可空、外键（含复合外键）和唯一约束。
 
 ### 1.6 偏离 BA-L1 底稿之处
 
@@ -231,7 +233,7 @@ tests/
 migrations/              按 model/migrations/ 的迁移声明手写的迁移
 ```
 
-业务模块：`program_knowledge`、`student_profile`、`application`、`ps`；平台模块见架构设计 6.1。旧的 `backend/`、`app/` 编码时逐步替换，替换完删除（Q-208）；在此之前冻结，不随模型修改（Q-223）。
+业务模块：`program_knowledge`、`student_profile`、`application`、`ps`；平台模块见架构设计 6.1。旧的 Go 后端 `backend/` 已删除（Q-230，工单 01）；`app/` 编码时逐步替换，替换完删除（Q-208），在此之前冻结，不随模型修改（Q-223）。
 
 ### 5.2 BA-L1 元素到技术产物的默认对应（白皮书附录 E.6）
 
