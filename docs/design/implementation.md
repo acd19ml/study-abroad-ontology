@@ -72,8 +72,8 @@ erDiagram
 |---|---|---|---|---|
 | `school` | `obj.apply.school` | — | `school_name` | |
 | `program` | `obj.apply.program` | `school_id` | `school_id, program_name` | `program_page`、`streams` 为 `text[]`；官网页面的维护方式待 OQ-32 |
-| `school_source_policy` | `obj.apply.school_source_policy` | `school_id` | `school_id` | `common_pages` 为 `text[]`；成员 `school`（文本）由外键代替，见第 1.6 节 |
-| `program_requirement` | `obj.apply.program_requirement` | `program_id` | `program_id, season, stream` | `required_materials` 为 `text[]`；`obtained_by` 为 `ai_unverified` 的即复核列表 |
+| `school_source_policy` | `obj.apply.school_source_policy` | `school_id`（`rel.apply.school_has_source_policy`） | `school_id` | `common_pages` 为 `text[]` |
+| `program_requirement` | `obj.apply.program_requirement` | `program_id` | `program_id, season, stream`（没有分支的项目存空字符串，不存 NULL，否则复合外键和唯一约束失效） | `required_materials` 为 `text[]`；`obtained_by` 为 `ai_unverified` 的即复核列表 |
 | `application_round` | `obj.apply.application_round` | `program_requirement_id` | `program_requirement_id, round_name` | |
 | `min_condition_item` | `obj.apply.min_condition_item` | `program_requirement_id` | `program_requirement_id, score_item` | |
 | `manual_correction` | `obj.apply.manual_correction` | `program_requirement_id`、`corrected_by_id` | `program_requirement_id, corrected_item` | |
@@ -83,7 +83,7 @@ erDiagram
 | `background_source_text` | `obj.apply.background_source_text` | `student_id`、`file_id` | `student_id, pasted_at` | |
 | `background_fact` | `obj.apply.background_fact` | `student_id` | `student_id, fact_no` | `corrections` 为 `jsonb` |
 | `background_fact__background_source_text` | `rel.apply.fact_from_source_text` | 两侧 | 两侧 | 关联表 |
-| `application` | `obj.apply.application` | `student_id`、`program_requirement_id`、`target_round_id` | `student_id, program_requirement_id` | `status`；`submit_corrections` 为 `jsonb`；见第 1.6 节 |
+| `application` | `obj.apply.application` | `student_id`、`target_round_id`；复合外键 `(program_id, season, selected_stream)` → `program_requirement (program_id, season, stream)` | `student_id, program_id, season`（模型身份） | `status`；`selected_stream` 即“所选分支”；`submit_corrections` 为 `jsonb` |
 | `material_checklist` | `obj.apply.material_checklist` | `application_id` | `application_id` | |
 | `checklist_item` | `obj.apply.checklist_item` | `material_checklist_id`、`final_version_id` | `material_checklist_id, material` | |
 | `ps_document` | `obj.apply.ps_document` | `application_id` | `application_id` | |
@@ -122,14 +122,13 @@ erDiagram
 
 ### 1.6 偏离 BA-L1 底稿之处
 
-| 位置 | 偏离 | 理由 |
-|---|---|---|
-| `school_source_policy.school` | 文本成员改为外键 `school_id` | 身份就是学校，用外键才能保证与 `school` 一致 |
-| `application` 身份 | 模型身份为“学生 + 项目要求.申请项目 + 项目要求.申请季”，表上用 `student_id, program_requirement_id` | 项目要求的身份含分支；一个项目只选一个分支（`rule.apply.one_stream`）要另加约束：同一学生、同一项目、同一申请季只有一条申请，在入口检查 |
+无。初版曾有两处，已消除（Q-202）：
+
+- 学校来源策略用文本成员“学校”关联学校：是 BA-L1 的缺口，已改为组合关系 `rel.apply.school_has_source_policy`。
+- 申请的唯一约束只用“学生 + 项目要求”，约束不住“同一项目同一申请季一条申请”：是表设计问题，已改为按模型身份 `(student_id, program_id, season)` 建唯一约束，用复合外键指向项目要求；“一个项目只选一个分支”（`rule.apply.one_stream`）由数据库直接保证。
 
 ### 1.7 待确认
 
-- 上传一份稿件时，各回答的正文（`ps_answer.answer_text`，Q-201 已补进 BA-L1）从整份稿件中切分，还是由顾问分别粘贴。
 - 官网页面与解析规则的维护表等 OQ-32。
 
 ## 2. 接口（初版，Q-198、Q-199）

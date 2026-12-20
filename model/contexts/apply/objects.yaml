@@ -171,11 +171,6 @@ objects:
   description: 同一学校不同官方页面对同一项要求说法不一时，以哪个页面为准；每所学校单独确定（Q-153）
   identity: [学校]
   attributes:
-    - key: school
-      name: 学校
-      type: 文本
-      meaning: 院校名称，与“学校”对象的学校名称写法一致
-      recorded_by: role.apply.consultant
     - key: priority
       name: 来源优先规则
       type: 文本
@@ -188,7 +183,8 @@ objects:
       meaning: 该校各项目共用的官方页面链接（如研究生院申请说明页），每所学校定义一次，在后台维护，不在顾问界面呈现和修改（OQ-32）
       recorded_by: role.apply.consultant
       refs: [US-0401-AC2, Q-179, Q-180]
-  refs: [US-0401-AC6, B14, Q-153, GLOSSARY]
+  retired_keys: [school]  # 学校：文本成员改为关系“学校的来源策略”（Q-202）
+  refs: [US-0401-AC6, B14, Q-153, Q-202, GLOSSARY]
 
 - id: obj.apply.application_round
   name: 申请批次
@@ -735,7 +731,7 @@ objects:
     - key: answer_text
       name: 回答正文
       type: 文本
-      meaning: 这个回答的正文；词数按它计算（Q-201）
+      meaning: 这个回答的正文；词数按它计算。上传稿件时由系统按写作要点的标题切分，顾问在解析结果中核对、必要时调整切分处；切不出时由顾问手动分段，不用大模型（Q-201、Q-147）
       refs: [US-0706-AC4, Q-201]
     - key: word_count
       name: 词数
@@ -1029,6 +1025,7 @@ relations:
 - { id: rel.apply.requirement_has_min_conditions, status: active, name: 要求的最低申请条件项, from: obj.apply.program_requirement, to: obj.apply.min_condition_item, kind: composition, cardinality: "1:n", refs: [BR-06, Q-107] }
 - { id: rel.apply.requirement_has_conflicts, status: active, name: 要求的冲突记录, from: obj.apply.program_requirement, to: obj.apply.requirement_conflict, kind: composition, cardinality: "1:n", refs: [BR-31] }
 - { id: rel.apply.requirement_has_changes, status: active, name: 要求的差异记录, from: obj.apply.program_requirement, to: obj.apply.requirement_change, kind: composition, cardinality: "1:n", refs: [BR-05] }
+- { id: rel.apply.school_has_source_policy, status: active, name: 学校的来源策略, from: obj.apply.school, to: obj.apply.school_source_policy, kind: composition, cardinality: "1:0..1", description: 每所学校单独确定一条来源策略；原先用文本成员“学校”关联，改为关系（Q-202）, refs: [US-0401-AC6, Q-153, Q-202] }
 - { id: rel.apply.program_of_school, status: active, name: 项目所属学校, from: obj.apply.school, to: obj.apply.program, kind: association, cardinality: "1:n", refs: [US-0401-AC8, Q-176] }
 - { id: rel.apply.student_has_source_texts, status: active, name: 学生的背景原文, from: obj.apply.student, to: obj.apply.background_source_text, kind: composition, cardinality: "1:n", refs: [US-0603-AC4, Q-176] }
 - { id: rel.apply.fact_from_source_text, status: active, name: 事实依据的原文, from: obj.apply.background_fact, to: obj.apply.background_source_text, kind: reference, cardinality: "n:m", description: 一条事实可能经几段原文提取和更正, refs: [US-0603-AC1, Q-176] }
