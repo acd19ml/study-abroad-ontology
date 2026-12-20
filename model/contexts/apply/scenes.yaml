@@ -63,23 +63,24 @@ scenes:
       tradeoff: 写稿要兼顾两个值（见起草 PS），稿件可能写得更短
       selection: human
       chosen_by: role.apply.consultant
-      guidance: 不一定要裁决哪个值正确
+      guidance: 暂时无法判断哪个值正确时选这一项；不一定要裁决哪个值正确（Q-190）
       refs: [BR-31, US-0403-AC4]
     - id: plan.apply.update_correction
       name: 核实后更新手动修正
-      status: draft
+      status: active
       untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
-      tradeoff: 之后按更新后的记录检查
+      tradeoff: 之后按更新后的手动修正检查；网申的值与官网一致时，下次同步不再报冲突
       selection: human
       chosen_by: role.apply.consultant
-      guidance: 按网申反馈的流程录入，带备注（推断：需求只写了“不强制裁决”，未写裁决后的做法，待确认）
-      refs: [BR-31, US-0404]
+      guidance: 顾问在网申系统核实了当前的值时选这一项：按网申的值更新手动修正（带备注），同时记人工确认；冲突记录保留。网申的值已与官网一致的，手动修正也改成这个值，不另设删除手动修正（Q-190）
+      refs: [BR-31, US-0404, US-0403-AC4, Q-190]
   refs: [BR-31, US-0403-AC4, B11, Q-092]
 
 - id: scn.apply.student_edit_failed
   name: 学生自改稿未通过规则检查
   status: active
   untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
+  description: 不在发布 1：发布 1 没有 AI 起草，只剩学生再改或顾问手动上传一条路，稿件按检查不合格等新版本；发布 2 有了 AI 起草后启用（Q-190）
   plans:
     - id: plan.apply.ai_revises
       name: AI 起草修改版
@@ -165,17 +166,19 @@ rules:
   name: 启用：保留冲突，暂不裁决
   status: active
   use: enable
-  condition: 暂时无法判断哪个值正确
+  condition: 冲突还没人工确认时即列出，由顾问选（Q-190）
+  check: ["冲突记录.人工确认", "未录入"]
   result: plan.apply.keep_both
-  refs: [BR-31, US-0403-AC4]
+  refs: [BR-31, US-0403-AC4, Q-190]
 
 - id: rule.apply.enable_update_correction
   name: 启用：核实后更新手动修正
-  status: draft
+  status: active
   use: enable
-  condition: 顾问在网申系统核实了实际要求
+  condition: 冲突还没人工确认时即列出，由顾问选（Q-190）
+  check: ["冲突记录.人工确认", "未录入"]
   result: plan.apply.update_correction
-  refs: [BR-31, US-0404]
+  refs: [BR-31, US-0404, Q-190]
 
 - id: rule.apply.recognize_student_edit_failed
   name: 识别：学生自改稿未通过规则检查
