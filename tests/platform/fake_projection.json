@@ -1,0 +1,210 @@
+{
+  "version": "fake-1",
+  "objects": {
+    "盒子": {
+      "table": "box",
+      "members": {
+        "颜色": {
+          "column": "color",
+          "values": {
+            "red": "红",
+            "blue": "蓝"
+          }
+        },
+        "容量": {
+          "column": "capacity"
+        },
+        "状态": {
+          "column": "status",
+          "values": {
+            "open": "打开",
+            "sealed": "封好"
+          }
+        },
+        "标签": {
+          "list": {
+            "table": "box_tag",
+            "fk": "box_id",
+            "column": "tag"
+          }
+        }
+      },
+      "relations": {
+        "物品": {
+          "object": "物品",
+          "many": true,
+          "column": "box_id"
+        },
+        "盖子": {
+          "object": "盖子",
+          "many": false,
+          "column": "box_id",
+          "inverse": true
+        }
+      }
+    },
+    "物品": {
+      "table": "item",
+      "members": {
+        "重量": {
+          "column": "weight"
+        },
+        "名称": {
+          "column": "label"
+        }
+      },
+      "relations": {
+        "盒子": {
+          "object": "盒子",
+          "many": false,
+          "column": "box_id"
+        }
+      }
+    },
+    "盖子": {
+      "table": "lid",
+      "members": {
+        "材质": {
+          "column": "material"
+        }
+      },
+      "relations": {
+        "盒子": {
+          "object": "盒子",
+          "many": false,
+          "column": "box_id"
+        }
+      }
+    }
+  },
+  "facts": {
+    "盒子.超重": {
+      "id": "fact.t.overweight",
+      "expr": {
+        "cases": [
+          {
+            "when": {
+              "exists": "盒子.物品",
+              "where": [
+                "物品.重量",
+                ">",
+                {
+                  "ref": "盒子.容量"
+                }
+              ]
+            },
+            "value": "是"
+          }
+        ],
+        "else": "否"
+      },
+      "values": {
+        "yes": "是",
+        "no": "否"
+      }
+    },
+    "盒子.可封箱": {
+      "id": "fact.t.sealable",
+      "expr": {
+        "cases": [
+          {
+            "when": {
+              "all": [
+                [
+                  "盒子.状态",
+                  "=",
+                  "打开"
+                ],
+                [
+                  "盒子.超重",
+                  "=",
+                  "否"
+                ]
+              ]
+            },
+            "value": "是"
+          }
+        ],
+        "else": "否"
+      },
+      "values": {
+        "yes": "是",
+        "no": "否"
+      }
+    },
+    "盒子.已检查": {
+      "id": "fact.t.inspected",
+      "retained": {
+        "table": "fact_box_inspected",
+        "column": "box_id"
+      },
+      "values": {
+        "yes": "是",
+        "no": "否"
+      }
+    }
+  },
+  "activities": {
+    "act.t.seal": {
+      "pre": {
+        "all": [
+          [
+            "盒子.状态",
+            "=",
+            "打开"
+          ],
+          [
+            "盒子.颜色",
+            "=",
+            "红"
+          ],
+          [
+            "盒子.超重",
+            "=",
+            "否"
+          ]
+        ]
+      }
+    },
+    "act.t.weigh": {
+      "pre": [
+        "盒子.已检查",
+        "=",
+        "是"
+      ]
+    },
+    "act.t.relabel": {
+      "pre": [
+        "盒子.颜色",
+        "=",
+        "蓝"
+      ]
+    },
+    "act.t.note": {
+      "pre": null,
+      "pre_text": "只有文字的条件"
+    },
+    "act.t.ship": {
+      "pre": [
+        "盖子.材质",
+        "=",
+        "木"
+      ]
+    },
+    "act.t.untagged": {
+      "pre": [
+        "盒子.标签",
+        "未录入"
+      ]
+    },
+    "act.t.fragile": {
+      "pre": [
+        "盒子.标签",
+        "含任一",
+        [
+          "易碎"
+        ]
+      ]
+    }
+  }
+}
