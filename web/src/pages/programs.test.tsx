@@ -1,0 +1,104 @@
+// 项目知识库页面（工单 06 第 4 段）：给假的接口返回，看页面怎样显示、提交什么。名称用假标签，证明取自模型而不是写在页面里。
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { LabelsProvider, type Labels } from "../model/labels";
+import { ProgramList } from "./ProgramList";
+import { ProgramDetail } from "./ProgramDetail";
+
+const REQ = "obj.apply.program_requirement";
+const labels: Labels = {
+  elements: { "rule.apply.correction_needs_value": { name: "规则甲" }, "act.apply.record_manual_correction": { name: "修正甲" } },
+  members: {
+    [`${REQ}/ps_word_limit`]: { name: "词数甲" },
+    [`${REQ}/ps_char_limit`]: { name: "字符数甲" },
+    [`${REQ}/obtained_by`]: { name: "取得方式甲", values: { rule_parsed: "规则甲解析" } },
+  },
+};
+
+type Handler = (method: string, path: string, body: unknown) => [number, unknown];
+let calls: { method: string; path: string; body: unknown }[] = [];
+
+function serve(handler: Handler) {
+  calls = [];
+  vi.stubGlobal("fetch", async (input: Request) => {
+    const url = new URL(input.url);
+    const text = input.method === "GET" ? "" : await input.text();
+    const body = text ? JSON.parse(text) : undefined;
+    calls.push({ method: input.method, path: url.pathname + url.search, body });
+    const [status, data] = handler(input.method, url.pathname, body);
+    return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
+  });
+}
+
+const page = (path: string) =>
+  render(
+    <LabelsProvider value={labels}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/programs" element={<ProgramList />} />
+          <Route path="/programs/:id" element={<ProgramDetail />} />
+        </Routes>
+      </MemoryRouter>
+    </LabelsProvider>,
+  );
+
+const LIST = {
+  groups: [
+    { region: "地区甲", schools: [{ school_name: "学校甲", programs: [
+      { id: "p1", program_name: "项目甲", season: "2027-09", next_deadline: "2027-01-15", all_closed: false, pending: 2 },
+      { id: "p2", program_name: "项目乙", season: "2027-09", next_deadline: null, all_closed: true, pending: 0 },
+    ] }] },
+    { region: "地区乙", schools: [{ school_name: "学校乙", programs: [
+      { id: "p3", program_name: "项目丙", season: null, next_deadline: null, all_closed: false, pending: 0 },
+    ] }] },
+  ],
+  actions: { "act.apply.request_resync": { ok: true } },
+};
+
+test("list groups programs by region and school and links each to its detail", async () => {
+  serve(() => [200, LIST]);
+  page("/programs");
+  const school = await screen.findByText("学校甲");
+  expect(screen.getByText("地区甲")).toBeTruthy();
+  expect(screen.getByText("地区乙")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "项目甲" }).getAttribute("href")).toBe("/programs/p1");
+  const row = screen.getByRole("link", { name: "项目甲" }).closest("tr")!;
+  expect(within(row).getByText("2")).toBeTruthy(); // 待核对项数
+  expect(within(row).getByText("2027-01-15")).toBeTruthy();
+  expect(school).toBeTruthy();
+});
+
+const DETAIL = {
+  id: "p1", program_name: "项目甲", school_name: "学校甲", region: "地区甲", program_page: [], streams: [""],
+  requirements: [{
+    id: "r1", season: "2027-09", stream: "", obtained_by: "rule_parsed", ps_word_limit: 500, ps_char_limit: null,
+    materials: [], rounds: [], sources: [], changes: [], manual_corrections: [],
+    pending: [{ id: "x1", item: "ps_char_limit", reason: "页面改版", source_page: null, found_at: "2026-12-20T00:00:00Z",
+                actions: { "act.apply.verify_requirement_item": { ok: true } } }],
+    conflicts: [],
+    actions: { "act.apply.record_manual_correction": { ok: true }, "act.apply.verify_ai_requirement": { ok: false, kind: "precondition" } },
+  }],
+};
+
+test("detail labels each requirement item with the model's member name", async () => {
+  serve((_, path) => [200, path === "/api/programs" ? LIST : DETAIL]);
+  page("/programs/p1");
+  expect(await screen.findAllByText("词数甲")).toBeTruthy();
+  expect(screen.getByText("规则甲解析")).toBeTruthy();
+  expect(screen.getAllByText("字符数甲").length).toBeGreaterThan(0); // 待核对项的要求项也取名称
+});
+
+test("manual correction sends the item and value, and a rejection shows the rule's name", async () => {
+  serve((method, path) => (method === "GET" ? [200, path === "/api/programs" ? LIST : DETAIL]
+    : [422, { kind: "constraint", activity_id: "act.apply.record_manual_correction", rule_id: "rule.apply.correction_needs_value" }]));
+  page("/programs/p1");
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: /修正甲/ }));
+  await user.type(screen.getByLabelText("值"), "600");
+  await user.click(screen.getByRole("button", { name: /保\s*存/ }));
+  expect(await screen.findByText("规则甲")).toBeTruthy();
+  const post = calls.find((c) => c.method === "POST")!;
+  expect(post.path).toBe("/api/requirements/r1/manual-corrections");
+  expect(post.body).toEqual({ item: "ps_word_limit", value: 600 });
+});

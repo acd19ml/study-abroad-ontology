@@ -85,3 +85,22 @@ def program_detail(conn, pid) -> dict | None:
                            (q["id"],), cols)
     out["requirements"] = reqs
     return out
+
+
+WORKBENCH = """
+SELECT 'conflict', x.id::text, x.item, x.found_at, p.id::text, s.school_name || ' · ' || p.program_name
+FROM requirement_conflict x JOIN program_requirement q ON q.id = x.program_requirement_id
+JOIN program p ON p.id = q.program_id JOIN school s ON s.id = p.school_id WHERE x.human_confirmation IS NULL
+UNION ALL
+SELECT 'pending', x.id::text, x.item, x.found_at, p.id::text, s.school_name || ' · ' || p.program_name
+FROM pending_requirement_item x JOIN program_requirement q ON q.id = x.program_requirement_id
+JOIN program p ON p.id = q.program_id JOIN school s ON s.id = p.school_id
+ORDER BY 4 DESC
+"""
+
+
+def workbench_items(conn, kinds: dict) -> list[dict]:
+    """工作台事项（web.md 第 3 节）：未确认的冲突、待核对项。kinds：'conflict'/'pending' -> 对象的元素 ID（界面据此取名称）。"""
+    return [{"source": "program_knowledge", "kind": kinds[k], "record": rec, "item": item, "at": _json(at),
+             "title": title, "link": f"/programs/{pid}"}
+            for k, rec, item, at, pid, title in conn.execute(WORKBENCH)]

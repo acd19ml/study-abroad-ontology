@@ -7,6 +7,7 @@ from fastapi import Body, Depends, Path, Request
 from fastapi.responses import JSONResponse
 
 from server import web
+from server.activity import available
 from server.program_knowledge import queries, site
 from server.program_knowledge import (CONFIRM, CONFIRM_ORIGINAL, CORRECT, CORRECTED, KEEP_BOTH, REQ, RESYNC, UPDATE_CORRECTION,
                                       VERIFY_AI, VERIFY_ITEM, InputError, item_keys)
@@ -27,18 +28,31 @@ def mount(app) -> None:
         except InputError as ex:
             return JSONResponse({"kind": "input", "activity_id": aid, "detail": str(ex)}, status_code=422)
 
+    kinds = {"conflict": p.object("冲突记录").id, "pending": p.object("待核对项").id}
+    app.state.workbench_providers.append(("program_knowledge", lambda s, c: queries.workbench_items(c, kinds)))
+
     timezones = {name: cfg["timezone"] for name, cfg in site.load_schools().items()}
 
     @api.get("/programs", operation_id="program_list")
     def program_list(country: str | None = None, school: str | None = None, s=Depends(app.state.dep_subject),
                      c=Depends(app.state.dep_conn)):
-        return queries.program_list(c, app.state.clock(), timezones, country, school)
+        out = queries.program_list(c, app.state.clock(), timezones, country, school)
+        out["actions"] = {RESYNC: available(p, c, RESYNC, None, (s.user_id, s.role))}
+        return out
 
     @api.get("/programs/{id}", operation_id="program_detail")
     def program_detail(id: UUID, s=Depends(app.state.dep_subject), c=Depends(app.state.dep_conn)):
         d = queries.program_detail(c, id)
         if d is None:
             raise web.NotVisible()
+        actor = (s.user_id, s.role)
+        for q in d["requirements"]:  # 每个实例上能做的业务活动（界面约定 Q-138），页面据此决定按钮可不可用
+            target = (REQ, q["id"])
+            q["actions"] = {aid: available(p, c, aid, target, actor) for aid in (VERIFY_AI, CORRECT)}
+            for x in q["pending"]:
+                x["actions"] = {VERIFY_ITEM: available(p, c, VERIFY_ITEM, target, actor, {"要求项": x["item"]})}
+            for x in q["conflicts"]:
+                x["actions"] = {CONFIRM: available(p, c, CONFIRM, ("冲突记录", x["id"]), actor)}
         return d
 
     @api.post("/programs/resync", operation_id="request_resync")

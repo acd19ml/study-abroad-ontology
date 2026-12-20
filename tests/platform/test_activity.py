@@ -379,3 +379,14 @@ def test_check_registry_finds_extensions_missing_from_the_projection():
     reg.provides("ext.t.gone")(lambda inputs: {})
     with pytest.raises(RegistryError, match="ext.t.gone"):
         check_registry(P, reg, [])
+
+
+def test_availability_reports_permission_and_the_failed_precondition_without_writing(conn):
+    """页面按钮可不可用（界面约定 Q-138）：按授权和前置条件判断，不执行、不留运行记录；不可用时给出拦下的规则或条件。"""
+    from server.activity import available
+    assert available(P, conn, "act.t.seal", ("盒子", 1), CONSULTANT) == {"ok": True}
+    assert available(P, conn, "act.t.seal", ("盒子", 1), ("00000000-0000-0000-0000-000000000002", "operator")) == {
+        "ok": False, "kind": "permission"}
+    assert available(P, conn, "act.t.seal", ("盒子", 2), CONSULTANT) == {
+        "ok": False, "kind": "precondition", "failed": ["盒子.颜色", "=", "红"]}
+    assert one(conn, "SELECT count(*) FROM run") == (0,)

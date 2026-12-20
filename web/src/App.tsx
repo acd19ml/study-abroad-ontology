@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Button, Layout, Menu, Spin } from "antd";
+import { BrowserRouter } from "react-router-dom";
+import { Spin } from "antd";
 import { api } from "./api";
 import { LabelsProvider } from "./model/labels";
 import { Login } from "./pages/Login";
-import { Workbench } from "./pages/Workbench";
+import { Shell } from "./pages/Shell";
 
-type Me = { user_id: string; login: string; role: string };
+import type { Me } from "./pages/Shell";
 
 export function App() {
   const [me, setMe] = useState<Me | null | undefined>(undefined);
@@ -16,14 +17,7 @@ export function App() {
   const logout = async () => { await api.DELETE("/api/session"); setMe(null); };
   return (
     <LabelsProvider>
-      <Layout style={{ minHeight: "100vh" }}>
-        <Layout.Header style={{ display: "flex", alignItems: "center", gap: 16 }}>
-          <Menu theme="dark" mode="horizontal" selectedKeys={["workbench"]} items={[{ key: "workbench", label: "工作台" }]} style={{ flex: 1 }} />
-          <span style={{ color: "#fff" }}>{me.login}</span>
-          <Button size="small" onClick={logout}>退出</Button>
-        </Layout.Header>
-        <Layout.Content style={{ padding: 24 }}><Workbench /></Layout.Content>
-      </Layout>
+      <BrowserRouter><Shell me={me} logout={logout} /></BrowserRouter>
     </LabelsProvider>
   );
 }

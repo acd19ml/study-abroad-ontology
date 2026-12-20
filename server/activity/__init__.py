@@ -236,6 +236,21 @@ def invoke(p: Projection, registry: Registry, req: ActivityRequest, conn) -> Rec
         raise
 
 
+def available(p: Projection, conn, activity_id: str, target, actor, inputs: dict | None = None) -> dict:
+    """页面上的按钮能否点击（界面约定 Q-138）：只判断授权和前置条件，不执行、不写库、不留运行记录。
+    约束要看写入的值，提交后才知道；页面按回执显示拦下的规则。"""
+    a = p.activity(activity_id)
+    if actor[1] not in a.roles:
+        return {"ok": False, "kind": "permission"}
+    if a.pre is not None and target is not None:
+        v = rules.check_pre(p, a.id, target, inputs or {}, conn)
+        if v.result == "no":
+            return {"ok": False, "kind": "precondition", "failed": v.failed}
+        if v.result == "missing":
+            return {"ok": False, "kind": "missing_info", "missing": v.missing}
+    return {"ok": True}
+
+
 def _check_scope(a, rows):
     for row in rows:
         allowed = set(a.writes.get(row.table, ()))

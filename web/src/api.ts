@@ -2,4 +2,4 @@
 import createClient from "openapi-fetch";
 import type { paths } from "./gen/api";
 
-export const api = createClient<paths>({ baseUrl: "" });
+export const api = createClient<paths>({ baseUrl: window.location.origin, fetch: (r) => globalThis.fetch(r) });

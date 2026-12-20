@@ -57,7 +57,7 @@ def test_list_groups_by_region_and_school_with_latest_season_deadline_and_pendin
     c, ids = seeded
     r = c.get("/api/programs")
     assert r.status_code == 200
-    assert r.json() == {"groups": [
+    assert r.json()["groups"] == [
         {"region": "中国香港", "schools": [{"school_name": "香港浸会大学", "programs": [
             {"id": ids["新闻"], "program_name": "新闻学硕士", "season": "2027-09", "next_deadline": None, "all_closed": True, "pending": 3},
             {"id": ids["传理"], "program_name": "传理学硕士", "season": "2027-09", "next_deadline": "2027-01-15", "all_closed": False, "pending": 1},
@@ -65,7 +65,7 @@ def test_list_groups_by_region_and_school_with_latest_season_deadline_and_pendin
         {"region": "英国", "schools": [{"school_name": "伦敦大学学院", "programs": [
             {"id": ids["教育"], "program_name": "教育学硕士", "season": "2027-09", "next_deadline": "2026-12-20", "all_closed": False, "pending": 0},
         ]}]},
-    ]}
+    ]
 
 
 def test_list_filters_by_region_and_school(seeded):
@@ -120,3 +120,39 @@ def test_deadlines_are_judged_by_the_date_where_the_school_is(seeded):
     progs = {p["id"]: p for g in other.get("/api/programs").json()["groups"] for s in g["schools"] for p in s["programs"]}
     assert progs[ids["新闻"]]["all_closed"] is True  # 浸大按香港日期：12-19 截止的已过
     assert progs[ids["教育"]]["next_deadline"] == "2026-12-20"  # 没有配置的学校按 UTC
+
+
+def test_list_and_detail_carry_what_the_consultant_can_do_on_each_instance(seeded):
+    """按钮可不可用由后端按授权和前置条件判断（界面约定 Q-138），页面不另写判断。"""
+    c, ids = seeded
+    assert c.get("/api/programs").json()["actions"] == {"act.apply.request_resync": {"ok": True}}
+    with psycopg.connect(c.app.state.db_url, autocommit=True) as db:
+        rid = db.execute("SELECT id FROM program_requirement WHERE program_id = %s AND season = '2027-09'", (ids["传理"],)).fetchone()[0]
+        db.execute("UPDATE pending_requirement_item SET item = 'ps_word_limit' WHERE program_requirement_id = %s", (rid,))
+        _ins(db, "requirement_conflict", program_requirement_id=rid, item="ps_word_limit", found_at=NOW, official_value="500",
+             manual_value="450", sources_and_times="")
+    q = c.get(f"/api/programs/{ids['传理']}").json()["requirements"][0]
+    assert q["actions"]["act.apply.record_manual_correction"] == {"ok": True}
+    assert q["actions"]["act.apply.verify_ai_requirement"]["ok"] is False  # 规则解析取得的，不是 AI 抽取待核对
+    assert q["actions"]["act.apply.verify_ai_requirement"]["kind"] == "precondition"
+    assert q["pending"][0]["actions"] == {"act.apply.verify_requirement_item": {"ok": True}}
+    assert q["conflicts"][0]["actions"] == {"act.apply.confirm_conflict": {"ok": True}}
+
+
+def test_workbench_lists_unconfirmed_conflicts_and_pending_items_with_a_link_to_the_program(seeded):
+    """工作台事项（web.md 第 3 节）：未确认的冲突、待核对项；已确认的冲突不再列出。"""
+    c, ids = seeded
+    with psycopg.connect(c.app.state.db_url, autocommit=True) as db:
+        rid = db.execute("SELECT id FROM program_requirement WHERE program_id = %s AND season = '2027-09'", (ids["传理"],)).fetchone()[0]
+        open_id = _ins(db, "requirement_conflict", program_requirement_id=rid, item="ps_word_limit", found_at=NOW,
+                       official_value="500", manual_value="450", sources_and_times="")
+        _ins(db, "requirement_conflict", program_requirement_id=rid, item="ps_char_limit", found_at=NOW, official_value="1",
+             manual_value="2", sources_and_times="", human_confirmation="保留冲突，暂不裁决")
+    r = c.get("/api/workbench-items").json()
+    assert r["missing_sources"] == []
+    mine = [x for x in r["items"] if x["source"] == "program_knowledge"]
+    conflicts = [x for x in mine if x["kind"] == "obj.apply.requirement_conflict"]
+    assert [(x["record"], x["item"], x["link"]) for x in conflicts] == [(str(open_id), "ps_word_limit", f"/programs/{ids['传理']}")]
+    assert conflicts[0]["title"] == "香港浸会大学 · 传理学硕士"
+    pending = [x for x in mine if x["kind"] == "obj.apply.pending_requirement_item"]
+    assert sorted(x["link"] for x in pending) == sorted([f"/programs/{ids['传理']}"] + [f"/programs/{ids['新闻']}"] * 3)
