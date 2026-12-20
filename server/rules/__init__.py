@@ -262,11 +262,15 @@ def check_constraints(p: Projection, activity_id: str, subjects: list[ObjRef], i
     return out
 
 
-def check_item(p: Projection, activity_id: str, owner: ObjRef, item, inputs: dict, conn) -> list[str]:
+def check_item(p: Projection, activity_id: str, owner: ObjRef, item, inputs: dict, conn, writing: str | None = None) -> list[str]:
     """逐项约束（Q-232）：本活动写 owner 的 item 这一项时违反的规则 ID。入口据此不写该项；
-    处理函数可先问同一函数，决定是否另写后置结果（另一种记录），不自己判断规则。"""
+    处理函数可先问同一函数，决定是否另写后置结果（另一种记录），不自己判断规则。
+    writing：这一行写的表；规则写明保护的对象（Q-237）时，只对写该对象表的行生效。"""
+    def guards(c):
+        prot = c.get("protects")
+        return prot is None or writing is None or p.object(prot).table == writing
     return [c["id"] for c in p.constraints()
-            if c.get("scope") == "item" and c["applies_to"] == activity_id
+            if c.get("scope") == "item" and c["applies_to"] == activity_id and guards(c)
             and holds(p, c["check"], owner, {**inputs, c["param"]: item}, conn) is True]
 
 

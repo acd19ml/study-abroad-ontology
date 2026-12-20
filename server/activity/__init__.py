@@ -340,7 +340,7 @@ def _invoke(p, registry, req, conn, started) -> Receipt:
         withheld = []
         for row in writes.rows:
             if row.item is not None:
-                hit = rules.check_item(p, a.id, row.item[0], row.item[1], req.inputs, conn)
+                hit = rules.check_item(p, a.id, row.item[0], row.item[1], req.inputs, conn, writing=row.table)
                 if hit:
                     withheld += [(rid, row.item[1]) for rid in hit if (rid, row.item[1]) not in withheld]
                     continue
@@ -365,7 +365,7 @@ def _invoke(p, registry, req, conn, started) -> Receipt:
                         break
         removed = _remove(conn, p, a, root, writes.removes)
         own = (obj.table, subject) if obj else None
-        subjects = ([(obj.name, subject)] if obj else []) + [(p.object_of_table(t).name, pk) for t, pks in written.items()
+        subjects = ([(obj.name, subject)] if obj and subject is not None else []) + [(p.object_of_table(t).name, pk) for t, pks in written.items()
                                                             for pk in pks if p.object_of_table(t) and (t, pk) != own]
         violated = rules.check_constraints(p, a.id, subjects, req.inputs, conn)
         deny = [rid for rid, result in violated if result == "deny"]

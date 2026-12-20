@@ -87,6 +87,9 @@ US-0402-AC5:
   - {at: act.apply.verify_requirement_item, p: 只解除选定项}
 US-0403-AC8:
   - {at: act.apply.sync_official_site, p: 成功取得同一项时自动解除，值相同不算变化}
+US-0403-AC9:
+  - {at: rule.apply.sync_keeps_verified_item, p: 拒绝的是再次登记待核对}
+  - {at: act.apply.sync_official_site, p: 顾问核对过的项本次仍取不到时保留核对值、不再登记待核对}
 US-0403-AC7:
   - {at: act.apply.request_resync, p: 与每月同步共用同一流程}
   - {at: act.apply.sync_official_site, p: 从官网项目列表发现新项目}

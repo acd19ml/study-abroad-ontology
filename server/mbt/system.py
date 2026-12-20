@@ -96,12 +96,13 @@ def _new_value(schema, table, m, current):
     return f"生成{n}"
 
 
-def _instance(p, schema, obj_name, row, item_col=None):
-    """一个输出实例（成员名称 -> 值）：有已有行的，标识成员照抄，其余取不同的值。"""
+def _instance(p, schema, obj_name, row, skip=()):
+    """一个输出实例（成员名称 -> 值）：有已有行的，标识成员照抄，其余取不同的值。
+    skip：活动固定写入的列，由入口填写，扩展点不输出（Q-146）。"""
     spec = p.object(obj_name)
     vals = {}
     for name, m in spec.members.items():
-        if m.list or not m.column or m.column not in schema.cols[spec.table]:
+        if m.list or not m.column or m.column not in schema.cols[spec.table] or m.column in skip:
             continue
         cur = row.get(m.column) if row else None
         if row and name in spec.identity:
@@ -111,8 +112,9 @@ def _instance(p, schema, obj_name, row, item_col=None):
     return vals
 
 
-def fakes_for(p, schema, builder, conn, activity, target):
-    """服务本活动的扩展点的假实现。"""
+def fakes_for(p, schema, builder, conn, activity, target, protect=None):
+    """服务本活动的扩展点的假实现。protect=(对象名称, 项)：逐项约束写明保护的对象时（Q-237），
+    输出中加一个该对象的实例，其标识成员取这一项，让活动确实要写被保护的那一项。"""
     out = {}
     for xid, x in p.extensions().items():
         if activity.id not in x.serves:
@@ -124,15 +126,20 @@ def fakes_for(p, schema, builder, conn, activity, target):
                 result[key] = [] if sig["many"] else None
                 continue
             spec = p.object(t)
+            skip = {col for aid in x.serves for col in p.activity(aid).fixed.get(spec.table, {})}
             rows = _rows_under(conn, p, t, target)
             if not rows and target is not None and spec.owner and spec.owner[0] == target[0]:
                 builder.insert(spec.table, {spec.owner[1]: target[1]})  # 目标的组合成员没有实例：先建一个，让输出对得上
                 rows = _rows_under(conn, p, t, target)
-            insts = [_instance(p, schema, t, r) for r in rows[:1]]
+            insts = [_instance(p, schema, t, r, skip) for r in rows[:1]]
             if sig["many"]:
-                insts.append(_instance(p, schema, t, None))
+                insts.append(_instance(p, schema, t, None, skip))
             elif not insts:
-                insts = [_instance(p, schema, t, None)]
+                insts = [_instance(p, schema, t, None, skip)]
+            if protect and protect[0] == t and sig["many"]:
+                ident = [n for n in spec.identity if n in spec.members]
+                if len(ident) == 1:
+                    insts.append({**_instance(p, schema, t, None, skip), ident[0]: protect[1]})
             result[key] = insts if sig["many"] else insts[0]
         out[xid] = (lambda r: (lambda inputs: r))(result)
     return out

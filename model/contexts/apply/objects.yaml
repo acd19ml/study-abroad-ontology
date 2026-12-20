@@ -304,6 +304,13 @@ objects:
       type: 日期
       meaning: 该项最近一次在官网核实的日期
       when_empty: 尚未核实（如首次 AI 抽取有出处、顾问还没核对）
+    - key: verified_by
+      name: 核实方式
+      type: 枚举
+      values: [{key: rule_parsed, name: 规则解析}, {key: consultant, name: 顾问核对}]
+      meaning: 规则解析是同步时按解析规则从页面取得；顾问核对是解析规则取不到、由顾问对照官网核实。页面以后取得了值，改为规则解析（Q-237）
+      when_empty: 尚未核实
+      refs: [Q-237]
   refs: [BR-01, US-0401-AC1, US-0401-AC6, US-0402-AC4, Q-215, Q-223]
 
 - id: obj.apply.pending_requirement_item

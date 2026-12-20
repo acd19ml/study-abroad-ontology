@@ -390,3 +390,17 @@ def test_availability_reports_permission_and_the_failed_precondition_without_wri
     assert available(P, conn, "act.t.seal", ("盒子", 2), CONSULTANT) == {
         "ok": False, "kind": "precondition", "failed": ["盒子.颜色", "=", "红"]}
     assert one(conn, "SELECT count(*) FROM run") == (0,)
+
+
+def test_item_scope_constraint_with_a_protected_object_withholds_only_writes_to_that_object(conn):
+    """逐项约束写明保护的对象时（Q-237），只拦写该对象的那一项；同一项写到别的对象照常写入。"""
+    conn.execute("INSERT INTO item (id, box_id, weight, label) VALUES (1, 1, 1, 'cup')")
+    reg = Registry()
+    box = ("盒子", 1)
+    reg.handles("act.t.pack_box")(lambda ctx: Writes(rows=[Row("item", 1, {"weight": 9}, item=(box, "cup")),
+                                                           Row("box", 1, {"note": "packed"}, item=(box, "cup"))]))
+    r = invoke(P, reg, ActivityRequest("act.t.pack_box", None, {}, CONSULTANT, "page"), conn)
+    assert one(conn, "SELECT weight FROM item WHERE id = 1") == (9,)
+    assert one(conn, "SELECT note FROM box WHERE id = 1") == (None,)
+    assert r.withheld == [("rule.t.keep_named_box", "cup")]
+

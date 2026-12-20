@@ -243,12 +243,14 @@ def _sync_program(ctx, today, clock):
                     changed(f"{CONDITIONS}:{k}", have[k][1], v)
             verified(CONDITIONS)
 
-        for item, x in pending_out.items():
+        for item, x in pending_out.items():  # 标上要求项：顾问核对过的项由入口按规则不再登记（Q-237）
             vals = p.columns("待核对项", x)
             if item in pending:  # 重复失败只更新原因和来源页，保留首次发现时间（2.6）
-                rows.append(Row("pending_requirement_item", pending[item], {k: v for k, v in vals.items() if k != "item"}))
+                rows.append(Row("pending_requirement_item", pending[item], {k: v for k, v in vals.items() if k != "item"},
+                                item=(owner, item)))
             else:
-                rows.append(Row("pending_requirement_item", None, {"program_requirement_id": rid, "found_at": now, **vals}))
+                rows.append(Row("pending_requirement_item", None, {"program_requirement_id": rid, "found_at": now, **vals},
+                                item=(owner, item)))
     return Writes(rows=rows, removes=removes, events=sorted(events))
 
 

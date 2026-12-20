@@ -492,7 +492,11 @@
     "evt.apply.requirement_changed"
    ],
    "execution_level": null,
-   "fixed": {},
+   "fixed": {
+    "requirement_item_source": {
+     "verified_by": "rule_parsed"
+    }
+   },
    "object": "项目要求",
    "pre": null,
    "pre_text": null,
@@ -1167,7 +1171,11 @@
     "evt.apply.program_found"
    ],
    "execution_level": null,
-   "fixed": {},
+   "fixed": {
+    "requirement_item_source": {
+     "verified_by": "rule_parsed"
+    }
+   },
    "object": "申请项目",
    "pre": null,
    "pre_text": null,
@@ -1558,7 +1566,11 @@
     "evt.apply.conflict_found"
    ],
    "execution_level": "仅人工",
-   "fixed": {},
+   "fixed": {
+    "requirement_item_source": {
+     "verified_by": "consultant"
+    }
+   },
    "object": "项目要求",
    "pre": {
     "exists": "项目要求.待核对项",
@@ -1959,6 +1971,34 @@
    },
    "id": "rule.apply.sync_keeps_manual_correction",
    "param": "要求项",
+   "protects": "项目要求",
+   "result": "deny",
+   "scope": "item"
+  },
+  {
+   "applies_to": "act.apply.sync_official_site",
+   "check": {
+    "exists": "项目要求.要求项出处",
+    "where": {
+     "all": [
+      [
+       "要求项出处.要求项",
+       "=",
+       {
+        "ref": "参数.要求项"
+       }
+      ],
+      [
+       "要求项出处.核实方式",
+       "=",
+       "顾问核对"
+      ]
+     ]
+    }
+   },
+   "id": "rule.apply.sync_keeps_verified_item",
+   "param": "要求项",
+   "protects": "待核对项",
    "result": "deny",
    "scope": "item"
   },
@@ -3470,6 +3510,10 @@
     "description": "拒绝的是覆盖",
     "name": "月度同步不覆盖手动修正"
    },
+   "rule.apply.sync_keeps_verified_item": {
+    "description": "拒绝的是再次登记待核对；页面取到了值照常写入，与核对值不同写差异记录",
+    "name": "同步不重列顾问核对过的项"
+   },
    "rule.apply.timeline_order": {
     "description": "给客户的申请时间表",
     "name": "申请时间表顺序"
@@ -4336,6 +4380,15 @@
     "meaning": "该项最近一次在官网核实的日期",
     "name": "核实日期",
     "when_empty": "尚未核实（如首次 AI 抽取有出处、顾问还没核对）"
+   },
+   "obj.apply.requirement_item_source/verified_by": {
+    "meaning": "规则解析是同步时按解析规则从页面取得；顾问核对是解析规则取不到、由顾问对照官网核实。页面以后取得了值，改为规则解析（Q-237）",
+    "name": "核实方式",
+    "values": {
+     "consultant": "顾问核对",
+     "rule_parsed": "规则解析"
+    },
+    "when_empty": "尚未核实"
    },
    "obj.apply.school/region": {
     "meaning": "学校所在的国家或地区，如中国香港、英国；项目知识库列表按它分组，签约前匹配按它筛选",
@@ -5263,6 +5316,13 @@
     "来源页面": {
      "column": "source_page"
     },
+    "核实方式": {
+     "column": "verified_by",
+     "values": {
+      "consultant": "顾问核对",
+      "rule_parsed": "规则解析"
+     }
+    },
     "核实日期": {
      "column": "verified_at"
     },
@@ -5574,5 +5634,5 @@
    }
   }
  ],
- "version": "model-v0+b33e9dc+dirty"
+ "version": "model-v0+e8b57a1+dirty"
 }

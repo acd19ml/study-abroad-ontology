@@ -212,7 +212,8 @@ def build(version: str) -> dict:
     obj_name = {o["id"]: o["name"] for o in els.values() if o["id"].startswith("obj.")}
     constraints = [
         {"id": r["id"], "applies_to": obj_name.get(r["applies_to"], r["applies_to"]), "result": r["result"], "check": r["check"],
-         **({"scope": "item", "param": next(k for k, v in r["params"].items() if v.get("by") == "调用方输入")}
+         **({"scope": "item", "param": next(k for k, v in r["params"].items() if v.get("by") == "调用方输入"),
+             **({"protects": obj_name[r["protects"]]} if r.get("protects") else {})}
             if r.get("scope") == "逐项" else {})}
         for r in els.values()
         if r["id"].startswith("rule.") and r.get("use") == "constraint" and r.get("result") != "allow" and "check" in r

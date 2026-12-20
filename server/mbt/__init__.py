@@ -836,9 +836,9 @@ def _system_activity(p, a, conn, schema, tables, dom, registry, report):
             builder.build(head, part, extra={p.object(head).owner[1]: pk})
         return given, pk
 
-    def invoke(given, pk):
+    def invoke(given, pk, protect=None):
         target = (tobj, str(pk)) if tobj else None
-        fakes = S.fakes_for(p, schema, builder, conn, a, target)
+        fakes = S.fakes_for(p, schema, builder, conn, a, target, protect)
         inputs = {k[len(PARAM):]: v for k, v in given.items() if k.startswith(PARAM)}
         before = _snapshot(conn, tables)
         r = S.run_task(p, registry, conn, a.id, target, inputs, fakes)
@@ -884,7 +884,8 @@ def _system_activity(p, a, conn, schema, tables, dom, registry, report):
             given, pk = prepare(g, conds)
             if given is None:
                 continue
-            r, before, after = invoke(given, pk)
+            protect = (c["protects"], given.get(f"{PARAM}{c['param']}")) if c.get("protects") else None
+            r, before, after = invoke(given, pk, protect)
             rule_res.exercised = True
             body = _json(r)
             if c.get("scope") == "item":

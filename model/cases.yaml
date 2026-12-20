@@ -404,3 +404,6 @@ cases:
 - {id: C-324, target: rule.apply.correction_needs_value, source: Q-234, given: {参数.核对方式: 更正, 参数.核实后的值: null}, expect: deny}
 - {id: C-325, target: rule.apply.correction_needs_value, source: Q-234, given: {参数.核对方式: 更正, 参数.核实后的值: 500}, expect: 不触发}
 - {id: C-326, target: rule.apply.correction_needs_value, source: Q-234, given: {参数.核对方式: 确认原值, 参数.核实后的值: null}, expect: 不触发}
+- {id: C-327, target: rule.apply.sync_keeps_verified_item, source: Q-237, given: {参数.要求项: 语言要求, 项目要求.要求项出处: [{要求项出处.要求项: 语言要求, 要求项出处.核实方式: 顾问核对}]}, expect: deny}
+- {id: C-328, target: rule.apply.sync_keeps_verified_item, source: Q-237, given: {参数.要求项: 语言要求, 项目要求.要求项出处: [{要求项出处.要求项: 语言要求, 要求项出处.核实方式: 规则解析}]}, expect: 不触发}
+- {id: C-329, target: rule.apply.sync_keeps_verified_item, source: Q-237, given: {参数.要求项: 语言要求, 项目要求.要求项出处: [{要求项出处.要求项: 课程, 要求项出处.核实方式: 顾问核对}]}, expect: 不触发}

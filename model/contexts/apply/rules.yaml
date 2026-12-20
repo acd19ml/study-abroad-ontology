@@ -42,8 +42,24 @@ rules:
   params: {"要求项": {"by": "调用方输入"}}
   result: deny
   scope: 逐项
+  protects: obj.apply.program_requirement
   description: 拒绝的是覆盖
-  refs: [BR-31, US-0403-AC4, B11, Q-092, Q-232]
+  refs: [BR-31, US-0403-AC4, B11, Q-092, Q-232, Q-237]
+
+- id: rule.apply.sync_keeps_verified_item
+  name: 同步不重列顾问核对过的项
+  status: active
+  use: constraint
+  strength: normative
+  applies_to: act.apply.sync_official_site
+  condition: 该要求项已由顾问核对
+  check: {"exists": "项目要求.要求项出处", "where": {"all": [["要求项出处.要求项", "=", {"ref": "参数.要求项"}], ["要求项出处.核实方式", "=", "顾问核对"]]}}
+  params: {"要求项": {"by": "调用方输入"}}
+  result: deny
+  scope: 逐项
+  protects: obj.apply.pending_requirement_item
+  description: 拒绝的是再次登记待核对；页面取到了值照常写入，与核对值不同写差异记录
+  refs: [Q-237]
 
 - id: rule.apply.verify_keeps_manual_correction
   name: 核对单项不覆盖手动修正

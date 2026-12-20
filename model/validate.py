@@ -716,6 +716,8 @@ def main():
             err("规则完整", f"{r['id']} 约束强度不合法")
         if use == "constraint" and r.get("strength") == "normative" and r["result"] not in ("allow", "deny", "escalate", "flag"):
             err("规则完整", f"{r['id']} 规范性约束的结果不合法：{r['result']}")
+        if "protects" in r and "scope" not in r:
+            err("规则完整", f"{r['id']} 的 protects 只用于逐项约束")
         if "scope" in r:  # 逐项约束（Q-232）：违反的项不写入，活动照常提交
             if use != "constraint" or r["scope"] != "逐项" or r.get("result") != "deny":
                 err("规则完整", f"{r['id']} 的 scope 只能是“逐项”，且只用于结果为 deny 的约束")
@@ -723,6 +725,9 @@ def main():
                 given = [k for k, v in (r.get("params") or {}).items() if v.get("by") == "调用方输入"]
                 if len(given) != 1 or f"参数.{given[0]}" not in json.dumps(r.get("check"), ensure_ascii=False):
                     err("规则完整", f"{r['id']} 是逐项约束，须有且只有一个调用方输入的参数（项），并在检查条件中引用")
+                prot = r.get("protects")  # 保护的对象（Q-237）：只拦写这个对象的那一项；不写则拦该项的全部写入
+                if prot is not None and els.get(prot, {}).get("_type") != "object":
+                    err("规则完整", f"{r['id']} 的 protects 不是对象：{prot}")
         if use == "recognize" and els.get(r["result"], {}).get("_type") != "scene":
             err("规则完整", f"{r['id']} 是场景识别规则，输出不是决策场景：{r['result']}")
         if use == "enable" and els.get(r["result"], {}).get("_type") != "plan":

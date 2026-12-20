@@ -76,6 +76,7 @@ erDiagram
     text item UK "要求项"
     text source_page "来源页面"
     date verified_at "核实日期 可空"
+    text verified_by "核实方式 可空"
   }
   pending_requirement_item {
     uuid id PK
@@ -445,6 +446,7 @@ erDiagram
 | `item` | text | 否 |  | 要求项 |
 | `source_page` | text | 否 |  | 来源页面 |
 | `verified_at` | date | 是 |  | 核实日期 |
+| `verified_by` | text | 是 | CHECK (verified_by IN ('rule_parsed', 'consultant')) | 核实方式 |
 
 - 唯一：`(program_requirement_id, item)`
 

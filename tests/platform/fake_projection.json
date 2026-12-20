@@ -195,6 +195,26 @@
     ]
    }
   },
+  "act.t.pack_box": {
+   "emits": [
+    "evt.t.touched"
+   ],
+   "fixed": {},
+   "object": "盒子",
+   "pre": null,
+   "roles": [
+    "consultant",
+    "system"
+   ],
+   "writes": {
+    "box": [
+     "note"
+    ],
+    "item": [
+     "weight"
+    ]
+   }
+  },
   "act.t.pack_raw": {
    "emits": [
     "evt.t.touched"
@@ -422,6 +442,24 @@
    },
    "id": "rule.t.keep_named_raw",
    "param": "部件",
+   "result": "deny",
+   "scope": "item"
+  },
+  {
+   "applies_to": "act.t.pack_box",
+   "check": {
+    "exists": "盒子.物品",
+    "where": [
+     "物品.名称",
+     "=",
+     {
+      "ref": "参数.部件"
+     }
+    ]
+   },
+   "id": "rule.t.keep_named_box",
+   "param": "部件",
+   "protects": "盒子",
    "result": "deny",
    "scope": "item"
   }
