@@ -58,11 +58,11 @@ erDiagram
     text min_requirements "最低申请条件 可空"
     text language_requirement "语言要求 可空"
     text ps_points "PS 写作要点 可空"
-    text ps_answer_mode "PS 作答方式"
+    text ps_answer_mode "PS 作答方式 可空"
     integer ps_point_word_limit "每个回答的词数上限 可空"
     text ps_submission "PS 提交方式"
     text ps_extra "PS 附带要求 可空"
-    text curriculum "课程"
+    text curriculum "课程 可空"
     integer ps_word_limit "PS 词数上限 可空"
     integer ps_char_limit "PS 字符数上限 可空"
     text ps_limit_certainty "PS 长度要求确定程度 可空"
@@ -223,11 +223,11 @@ erDiagram
     text min_requirements "最低申请条件 可空"
     text language_requirement "语言要求 可空"
     text ps_points "PS 写作要点 可空"
-    text ps_answer_mode "PS 作答方式"
+    text ps_answer_mode "PS 作答方式 可空"
     integer ps_point_word_limit "每个回答的词数上限 可空"
     text ps_submission "PS 提交方式"
     text ps_extra "PS 附带要求 可空"
-    text curriculum "课程"
+    text curriculum "课程 可空"
     integer ps_word_limit "PS 词数上限 可空"
     integer ps_char_limit "PS 字符数上限 可空"
     text ps_limit_certainty "PS 长度要求确定程度 可空"
@@ -376,11 +376,11 @@ erDiagram
 | `min_requirements` | text | 是 |  | 最低申请条件 |
 | `language_requirement` | text | 是 |  | 语言要求 |
 | `ps_points` | text | 是 |  | PS 写作要点 |
-| `ps_answer_mode` | text | 否 | CHECK (ps_answer_mode IN ('single', 'per_point')) | PS 作答方式 |
+| `ps_answer_mode` | text | 是 | CHECK (ps_answer_mode IN ('single', 'per_point')) | PS 作答方式 |
 | `ps_point_word_limit` | integer | 是 |  | 每个回答的词数上限 |
 | `ps_submission` | text | 否 | CHECK (ps_submission IN ('fill_in', 'upload', 'unspecified')) | PS 提交方式 |
 | `ps_extra` | text | 是 |  | PS 附带要求 |
-| `curriculum` | text | 否 |  | 课程 |
+| `curriculum` | text | 是 |  | 课程 |
 | `ps_word_limit` | integer | 是 |  | PS 词数上限 |
 | `ps_char_limit` | integer | 是 |  | PS 字符数上限 |
 | `ps_limit_certainty` | text | 是 | CHECK (ps_limit_certainty IN ('found', 'not_found', 'officially_unlimited', 'not_queried')) | PS 长度要求确定程度 |

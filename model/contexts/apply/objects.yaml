@@ -99,7 +99,8 @@ objects:
       type: 枚举
       values: [{key: single, name: 一篇完整的 PS}, {key: per_point, name: 按要点分别作答}]
       meaning: 官网对每个问题分别限定词数的（如“每题不超过 200 词”），按要点分别写回答，不是一整篇（Q-154）
-      refs: [US-0401-AC5, US-0702-AC4]
+      when_empty: 官网没写；按一篇完整的 PS 处理（Q-205）
+      refs: [US-0401-AC5, US-0702-AC4, Q-205]
     - key: ps_point_word_limit
       name: 每个回答的词数上限
       type: 数值
@@ -110,7 +111,8 @@ objects:
       name: PS 提交方式
       type: 枚举
       values: [{key: fill_in, name: 填入网申系统}, {key: upload, name: 单独上传文档}, {key: unspecified, name: 官网未说明}]
-      refs: [US-0401-AC5]
+      meaning: 官网查不到时记为“官网未说明”，不留空（Q-205）
+      refs: [US-0401-AC5, Q-205]
     - key: ps_extra
       name: PS 附带要求
       type: 文本
@@ -121,7 +123,8 @@ objects:
       name: 课程
       type: 文本
       meaning: 官网的课程介绍，写 PS 时使用
-      refs: [US-0701-AC1]
+      when_empty: 官网没写（Q-205）
+      refs: [US-0701-AC1, Q-205]
     - key: required_materials
       name: 材料要求
       type: 列表
@@ -655,8 +658,8 @@ objects:
       name: 语言
       type: 枚举
       values: [{key: zh, name: 中文}, {key: en, name: 英文}]
-      meaning: 中文稿是可选的核对稿；递交的是英文稿
-      refs: [US-0703-AC1, US-0704]
+      meaning: 中文稿是可选的核对稿；递交的是英文稿。上传的稿件由系统从正文自动识别中文或英文，顾问可以改（Q-205）
+      refs: [US-0703-AC1, US-0704, Q-205]
     - key: origin
       name: 来源
       type: 枚举
