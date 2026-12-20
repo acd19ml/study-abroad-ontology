@@ -3,3 +3,4 @@
 # 大模型网关与对象存储在 llm、files 模块接入时（工单 07、09）登记，并写明用途。
 localhost      # 本机开发
 127.0.0.1      # 本机开发与测试库
+testserver     # 测试客户端（FastAPI TestClient）的虚拟主机名，只在进程内，不外发

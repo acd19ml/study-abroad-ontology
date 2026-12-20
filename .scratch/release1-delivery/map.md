@@ -15,7 +15,7 @@
 | [02](issues/02-projection-rules.md) | 投影与规则 | resolved | 01 |
 | [03](issues/03-activity-tasks.md) | 业务活动入口与任务 | resolved | 02 |
 | [04](issues/04-merge-gate.md) | 合入门禁 | resolved | 03 |
-| [05](issues/05-auth-web-frontend.md) | 登录、接口外壳与前端骨架 | ready-for-agent | 03 |
+| [05](issues/05-auth-web-frontend.md) | 登录、接口外壳与前端骨架 | resolved | 03 |
 | [06](issues/06-f1-program-knowledge.md) | F1 项目知识库 | ready-for-agent | 04、05 |
 | [07](issues/07-f2-student-profile.md) | F2 学生与背景事实 | ready-for-agent | 06 |
 | [08](issues/08-f3-f7-ps-application.md) | F3～F7 PS 与申请 | ready-for-agent | 07 |

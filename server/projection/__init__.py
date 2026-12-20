@@ -132,6 +132,7 @@ class Projection:
             for ref, f in data.get("facts", {}).items()
         }
         self._constraints = tuple(data.get("constraints", ()))
+        self._labels = data.get("labels", {"elements": {}, "members": {}})
         self._policies = tuple(data.get("policies", ()))
         self._activities = {
             aid: ActivitySpec(aid, a.get("pre"), a.get("pre_text"), a) for aid, a in data.get("activities", {}).items()
@@ -154,6 +155,10 @@ class Projection:
             return self._objects[name]
         except KeyError:
             raise ProjectionError(f"投影中没有对象 {name}") from None
+
+    def labels(self) -> dict:
+        """界面名称与口径：元素 ID / 成员编号 -> 名称、含义、取值名称（/projection/labels）。"""
+        return self._labels
 
     def objects(self) -> dict[str, ObjectSpec]:
         return dict(self._objects)

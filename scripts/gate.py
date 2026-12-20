@@ -38,9 +38,15 @@ def main():
     for gen in ("tables", "states", "projection"):
         sh(f"生成物与模型一致（{gen}）", py, f"model/{gen}.py", "--check")
     sh("测试（平台、迁移与数据表明细、投影与库结构）", py, "-m", "pytest", "-q")
+    if (ROOT / "web/node_modules").exists():
+        sh("前端类型检查", "npx", "--prefix", "web", "tsc", "-b", "web")
+        r = subprocess.run(["npx", "vitest", "run"], cwd=ROOT / "web", capture_output=True, text=True)
+        report("前端测试（微组件）", r.returncode == 0, r.stdout + r.stderr)
+    else:
+        print("未启用  前端检查（web/ 未安装依赖：cd web && npm install）")
 
     from server.gate import text
-    hits = text.business(text.platform_paths(ROOT / "server"))
+    hits = text.business(text.platform_paths(ROOT / "server") + text.web_platform_paths(ROOT / "web/src"))
     report("平台代码无业务内容", not hits, "\n".join(hits))
     hits = text.bypass(text.business_paths(ROOT / "server"))
     report("业务模块无旁路写入", not hits, "\n".join(hits))

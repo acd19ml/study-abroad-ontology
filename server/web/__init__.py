@@ -1,0 +1,181 @@
+"""接口层（模块设计 web.md）。B 类：组装 FastAPI 应用、请求上下文、同源检查、异常映射、幂等。
+
+路径前缀 /api；实现设计第 2 节中的路径相对于它。业务模块的路由由各模块挂载（工单 06 起）。
+"""
+from __future__ import annotations
+
+import os
+from datetime import datetime, timezone
+from typing import Callable
+
+import psycopg
+from fastapi import APIRouter, Body, Depends, FastAPI, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
+
+from server import auth
+from server.activity import Registry
+from server.projection import Projection
+
+COOKIE = "session"
+UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+def _origins():
+    raw = os.environ.get("APP_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://testserver")
+    return {o.strip() for o in raw.split(",") if o.strip()}
+
+
+def build(db_url: str, projection: Projection, registry: Registry, clock: Callable[[], datetime] | None = None) -> FastAPI:
+    app = FastAPI(title="semantic", docs_url=None, redoc_url=None)
+    app.state.db_url, app.state.projection, app.state.registry = db_url, projection, registry
+    app.state.clock = clock or (lambda: datetime.now(timezone.utc))
+    app.state.workbench_providers = []  # 各模块登记事项提供方（工单 06 起）
+    allowed = _origins()
+    secure = os.environ.get("APP_COOKIE_SECURE", "0") == "1"
+
+    @app.middleware("http")
+    async def same_origin(request: Request, call_next):
+        """写请求须来自本站页面（auth.md 第 3 节）：Origin 或 Referer 属于登记的来源。"""
+        if request.method in UNSAFE and request.url.path.startswith("/api/"):
+            origin = request.headers.get("origin") or "/".join(request.headers.get("referer", "").split("/")[:3])
+            if origin not in allowed:
+                return JSONResponse({"kind": "origin", "detail": "跨站写请求"}, status_code=403)
+        return await call_next(request)
+
+    def conn():
+        with psycopg.connect(db_url, autocommit=True) as c:
+            yield c
+
+    def subject(request: Request, c=Depends(conn)) -> auth.Subject:
+        s = auth.resolve(c, request.cookies.get(COOKIE), app.state.clock())
+        if s is None:
+            raise HTTPException(401, "未登录")
+        return s
+
+    app.state.dep_conn, app.state.dep_subject = conn, subject
+    api = APIRouter(prefix="/api")
+
+    @api.post("/session", operation_id="session_login")
+    def session_login(response: Response, login: str = Body(), password: str = Body(), c=Depends(conn)):
+        token = auth.login(c, login, password, app.state.clock())
+        if token is None:
+            return JSONResponse({"detail": "登录失败"}, status_code=401)
+        response.set_cookie(COOKIE, token, httponly=True, samesite="lax", secure=secure, max_age=int(auth.ABSOLUTE.total_seconds()))
+        return {"ok": True}
+
+    @api.delete("/session", status_code=204, operation_id="session_logout")
+    def session_logout(request: Request, response: Response, c=Depends(conn)):
+        auth.logout(c, request.cookies.get(COOKIE), app.state.clock())
+        response.delete_cookie(COOKIE)
+
+    @api.get("/me", operation_id="me")
+    def me(s: auth.Subject = Depends(subject)):
+        return {"user_id": s.user_id, "login": s.login, "role": s.role}
+
+    @api.get("/projection/labels", operation_id="projection_labels")
+    def labels(s: auth.Subject = Depends(subject)):
+        return {"version": projection.version, **projection.labels()}
+
+    @api.get("/workbench-items", operation_id="workbench_items")
+    def workbench(s: auth.Subject = Depends(subject), c=Depends(conn)):
+        items, missing = [], []
+        for name, provider in app.state.workbench_providers:
+            try:
+                items += provider(s, c)
+            except Exception:  # 某一来源失败时标明未取到，不显示成零（web.md 第 3 节）
+                missing.append(name)
+        return {"items": items, "missing_sources": missing}
+
+    app.state.api = api
+    return app
+
+
+def finish(app: FastAPI) -> FastAPI:
+    """各模块挂完路由后调用。"""
+    app.include_router(app.state.api)
+    install_errors(app)
+    return app
+
+
+# ---------- 命令：经业务活动入口执行，映射拦截、幂等、版本冲突 ----------
+
+import hashlib  # noqa: E402
+import json  # noqa: E402
+from datetime import timedelta  # noqa: E402
+
+from server.activity import ActivityRequest, Rejection, invoke  # noqa: E402
+
+STATUS = {"permission": 403, "precondition": 409, "missing_info": 409, "constraint": 422}
+IDEMPOTENCY_TTL = timedelta(hours=24)
+
+
+class NotVisible(Exception):
+    """越权对象与不存在对象对外给出相同结果（auth.md 第 3 节）。"""
+
+
+def install_errors(app: FastAPI):
+    @app.exception_handler(NotVisible)
+    async def not_visible(request, exc):
+        return JSONResponse({"detail": "不存在或无权访问"}, status_code=404)
+
+
+def _message(p: Projection, element_id):
+    e = p.labels().get("elements", {}).get(element_id or "", {})
+    return e.get("description") or e.get("name")
+
+
+def _receipt(r):
+    return {"activity_id": r.activity_id, "transition": list(r.transition) if r.transition else None,
+            "written": {t: [str(x) for x in pks] for t, pks in r.written.items()}, "events": r.events, "tasks": r.tasks,
+            "flags": r.flags, "model_version": r.model_version, "run_id": r.run_id}
+
+
+def command(request: Request, activity_id: str, target, inputs: dict):
+    """业务命令的统一处理（web.md 第 2 节）：主体从会话取；请求头 Idempotency-Key 幂等；If-Match 带目标的 row_version。"""
+    app = request.app
+    p: Projection = app.state.projection
+    now = app.state.clock()
+    with psycopg.connect(app.state.db_url) as c:  # 非自动提交：幂等记录与命令同一事务
+        s = auth.resolve(c, request.cookies.get(COOKIE), now)
+        c.commit()
+        if s is None:
+            return JSONResponse({"detail": "未登录"}, status_code=401)
+        key = request.headers.get("idempotency-key")
+        digest = hashlib.sha256(json.dumps([activity_id, str(target), inputs], sort_keys=True, default=str).encode()).hexdigest()
+        if key:
+            got = c.execute(
+                "INSERT INTO idempotency_key (subject, method, path, key, params_hash, expires_at) VALUES (%s, %s, %s, %s, %s, %s)"
+                " ON CONFLICT (subject, method, path, key) DO NOTHING RETURNING id",
+                (s.user_id, request.method, request.url.path, key, digest, now + IDEMPOTENCY_TTL)).fetchone()
+            if got is None:  # 已有：同参数取原回执，异参数冲突
+                c.rollback()
+                old = c.execute("SELECT params_hash, status_code, receipt FROM idempotency_key"
+                                " WHERE subject = %s AND method = %s AND path = %s AND key = %s",
+                                (s.user_id, request.method, request.url.path, key)).fetchone()
+                if old[0] != digest:
+                    return JSONResponse({"kind": "idempotency", "detail": "同一幂等键用于不同参数"}, status_code=409)
+                return JSONResponse(old[2], status_code=old[1])
+        expected = request.headers.get("if-match")
+        if expected is not None and target is not None:
+            table = p.object(target[0]).table
+            row = c.execute(f'SELECT row_version FROM "{table}" WHERE id = %s FOR UPDATE', (target[1],)).fetchone()
+            if row is None or str(row[0]) != expected.strip('"'):
+                c.rollback()
+                return JSONResponse({"kind": "stale", "detail": "数据已被修改，请刷新后再操作"}, status_code=409)
+        try:
+            r = invoke(p, app.state.registry, ActivityRequest(activity_id, target, inputs, (s.user_id, s.role), "page"), c)
+        except Rejection as ex:
+            if key:  # 失败不留回执，同键可重试；拦截的运行记录照常保留
+                c.execute("DELETE FROM idempotency_key WHERE subject = %s AND method = %s AND path = %s AND key = %s",
+                          (s.user_id, request.method, request.url.path, key))
+            c.commit()
+            body = {"kind": ex.kind, "activity_id": ex.activity_id, "rule_id": ex.rule_id, "failed": ex.failed,
+                    "missing": ex.missing, "message": _message(p, ex.rule_id or ex.activity_id)}
+            return JSONResponse(body, status_code=STATUS[ex.kind])
+        receipt = _receipt(r)
+        if key:
+            c.execute("UPDATE idempotency_key SET status_code = 200, receipt = %s WHERE subject = %s AND method = %s"
+                      " AND path = %s AND key = %s",
+                      (json.dumps(receipt, ensure_ascii=False), s.user_id, request.method, request.url.path, key))
+        c.commit()
+        return receipt
