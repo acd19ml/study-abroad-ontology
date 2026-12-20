@@ -1,5 +1,7 @@
 # Agent 运行时框架选型调研：LangChain 生态与 DeepSeek Harness
 
+> 2026-12-20 实测补记（Q-195）：用 `create_agent` + `ChatDeepSeek`（地址指向项目网关，模型 DeepSeek-V4.1-Flash）跑 4 道金标题：推理内容在流式输出中以 reasoning 块出现，思考模式下多轮工具调用（9～18 次）不回传历史推理内容也没有报错，回答逐字流式。未查证要点第 1～4 条在此网关和模型上按实测处理。
+
 - 日期：2026-12-20
 - 目的：为"问 AI"agent（发布 1，只读）及以后的"代操作"选择 agent 运行时。比较 LangChain 生态（LangChain `create_agent`、LangGraph、Deep Agents，Python 版）、DeepSeek Harness（dsh）和自写最小循环三条路线，按本项目约束判断适配度。
 - 性质：外部资料调研，不是本项目的事实源。文中标"推断"的是本文作者的判断，未经用户确认；标"未查证"的是没有在一手来源中找到依据的点。

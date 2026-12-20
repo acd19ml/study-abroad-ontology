@@ -2527,6 +2527,17 @@ Q-064：建议通用初稿是可复用中间产出，目标项目明确时允许
 - 同步：[ADR 0005](../../adr/0005-processes-task-table-and-postgresql.md)；架构设计草稿新增“系统结构”一节。
 - 用户另提：agent 运行时希望复用 `studyspace/deepseek-harness`（一切皆插件），只取适用的部分；agent 架构参考 `external-docs/blog/从模型调用到Personal-Agent.md`。讨论见 Q-195。
 
+## Q-195：架构设计——agent 运行时
+
+- 状态：已解决（2026-12-20，用户：“都按建议”）
+- 背景：用户希望 agent 运行时复用 `studyspace/deepseek-harness`（一切皆插件，只取适用部分），参考 `external-docs/blog/从模型调用到Personal-Agent.md`；定之前要求调研 LangChain 生态（[调研报告](../../research/agent-runtime-frameworks.md)）。
+- 结论：
+  1. “问 AI”改用 LangChain `create_agent` 作为库嵌入 Python 服务，包在项目自己的运行时接口之后；dsh 只作设计参考（Node 子进程、Python SDK 拿不到逐字流式、工具只能写成 MCP 或 TS 插件、开发者预览）；Deep Agents 不用（文件读取工具去不掉、硬依赖境外厂商包）。
+  2. 定之前用探针验证：`create_agent` + `ChatDeepSeek`（项目网关，DeepSeek-V4.1-Flash）接现有语义服务工具跑 GS-031、046、064、062：推理内容可取到且流式（每题 2000～5800 字），思考模式下多轮工具调用 9～18 次无报错，回答逐字流式，首字 6～13 秒。探针放在 `eval/read-model` 分支 `evals/lc_probe/`。
+  3. 两个后台 AI 活动直接调用大模型结构化输出，不走 agent 循环。
+  4. 运行记录以项目数据库为准。
+- 同步：[ADR 0006](../../adr/0006-agent-runtime-langchain.md)；架构设计草稿新增“agent 运行时”一节；调研报告补记实测。ADR 0004 不变。
+
 - 状态使用：待讨论、待负责人确认、已解决、已撤销。
 - 只有确认结论与依据已记录，并同步到对应产出物后，才标为已解决。
 - 问题编号用于文档跟踪，不作为正式业务模型元素 ID。
