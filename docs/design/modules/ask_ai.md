@@ -1,6 +1,6 @@
 # 模块详细设计：`ask_ai` 问 AI
 
-- 状态：第 4 批草稿，待审（Q-222）。B 类，写 `conversation`、`conversation_message`。
+- 状态：第 4 批草稿，暂停（Q-223）：待第 3 批审完、按回答协议第 0 节收缩范围并经探针验证后修订送审。B 类，写 `conversation`、`conversation_message`。
 - 依据：[PRD](../../requirements/product-requirements-v0.1.md) E18、F8，[ADR 0006](../../adr/0006-agent-runtime-langchain.md)，[架构设计](../architecture.md) 7.2、9.5，Q-192、Q-213、Q-217～221。
 - [回答协议](../ask-ai-answer.md)是组件、引用、事件与状态的统一约定。五项交互行为已确认，下面的运行和存储细节是实现建议。
 

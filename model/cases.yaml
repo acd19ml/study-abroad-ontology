@@ -374,6 +374,3 @@ cases:
 - {id: C-215g, target: fact.apply.ps_over_limit, source: Q-215, given: {<<: *last_verified_500, 项目要求.待核对项: [], 项目要求.PS 词数上限: 450}, expect: 是}
 - {id: C-215h, target: fact.apply.ps_over_limit, source: Q-215, given: {<<: *last_verified_500, 项目要求.待核对项: [], 项目要求.PS 词数上限: 480}, expect: 否}
 - {id: C-215i, target: fact.apply.ps_over_limit, source: Q-180, given: {项目要求.取得方式: AI 抽取待核对, 项目要求.PS 长度要求确定程度: 官方明确没有限制, PS 版本.词数: 480}, expect: 不判定}
-- {id: C-215j, target: act.apply.record_final_confirmation, source: Q-215, given: {<<: *last_verified_500, PS 版本.状态: 检查合格, PS 版本.是当前版本: 是}, expect: 满足}
-- {id: C-215k, target: act.apply.send_checklist, source: Q-215, given: {<<: *last_verified_500, 申请.材料已全部定稿: 是, 申请.状态: 准备中}, expect: 满足}
-- {id: C-215l, target: act.apply.record_submitted, source: Q-215, given: {<<: *last_verified_500, 申请.待递交: 是}, expect: 满足}

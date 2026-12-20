@@ -1,6 +1,6 @@
 # 模块详细设计：`auth` 登录与权限
 
-- 状态：第 4 批草稿，待审（Q-222）。B 类，写 `app_user`、`user_session`。
+- 状态：第 4 批草稿，暂停（Q-223）：待第 3 批审完、按回答协议第 0 节收缩范围并经探针验证后修订送审。B 类，写 `app_user`、`user_session`。
 - 依据：[PRD](../../requirements/product-requirements-v0.1.md) US-1805、US-1906、NFR-07、11～14，[架构设计](../architecture.md) 9.2、9.3，Q-136、Q-140、Q-196、Q-197。
 
 ## 1. 登录接口

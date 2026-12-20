@@ -27,7 +27,7 @@ INT_HINTS = ("count", "limit", "seq", "version_no")
 # 发布 1 建表的对象（Q-200），按 ER 图分组的顺序排列
 TABLES = [
     "school", "school_source_policy", "program", "program_requirement", "application_round",
-    "min_condition_item", "pending_requirement_item", "manual_correction", "requirement_conflict", "requirement_change",
+    "min_condition_item", "requirement_item_source", "pending_requirement_item", "manual_correction", "requirement_conflict", "requirement_change",
     "student", "background_source_text", "background_fact",
     "application", "material_checklist", "checklist_item", "ps_document", "ps_version", "ps_answer",
 ]
@@ -36,9 +36,6 @@ TABLES = [
 SPLIT = {
     ("program", "streams"): "program_stream",
     ("program_requirement", "required_materials"): "requirement_material",
-    # 每个要求项最后一次核实的出处和日期，独立于本次待核对记录（Q-215）。
-    ("program_requirement", "source_page"): "requirement_item_source",
-    ("program_requirement", "verified_at"): "requirement_item_source",
     ("background_fact", "corrections"): "background_fact_correction",
     ("application", "submit_corrections"): "application_submit_correction",
 }
@@ -57,6 +54,7 @@ FKS = {
     "program_requirement": [("program_id", "program", "id", False, "rel.apply.program_has_requirements", "CASCADE")],
     "application_round": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_rounds", "CASCADE")],
     "min_condition_item": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_min_conditions", "CASCADE")],
+    "requirement_item_source": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_item_sources", "CASCADE")],
     "pending_requirement_item": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_pending_items", "CASCADE")],
     "manual_correction": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_corrections", "CASCADE")],
     "requirement_conflict": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_conflicts", "CASCADE")],
@@ -96,6 +94,7 @@ UNIQUE = {
     "program_requirement": [("program_id", "season", "stream"), ("id", "program_id", "season", "stream")],
     "application_round": [("program_requirement_id", "round_name"), ("id", "program_requirement_id")],
     "min_condition_item": [("program_requirement_id", "score_item")],
+    "requirement_item_source": [("program_requirement_id", "item")],
     "pending_requirement_item": [("program_requirement_id", "item")],  # 每项最多一条当前待核对（Q-215）
     "manual_correction": [("program_requirement_id", "corrected_item", "corrected_at")],
     "requirement_conflict": [("program_requirement_id", "item", "found_at")],
@@ -143,13 +142,6 @@ CHILD = {
         cols=[("program_id", "uuid", False, "FK → program.id ON DELETE CASCADE", "申请项目"),
               ("stream", "text", False, "", "分支；没有分支的项目记一行空字符串，作为唯一的默认分支")],
         unique=[("program_id", "stream")]),
-    "requirement_item_source": dict(
-        source="obj.apply.program_requirement 来源与核实日期（按要求项，Q-215）",
-        cols=[("program_requirement_id", "uuid", False, "FK → program_requirement.id ON DELETE CASCADE", "项目要求"),
-              ("item", "text", False, "", "要求项，含适用的子项标识"),
-              ("source_page", "text", False, "", "该项的官网出处"),
-              ("verified_at", "date", True, "", "最近核实日期")],
-        unique=[("program_requirement_id", "item")]),
     "requirement_material": dict(
         source="obj.apply.program_requirement 材料要求",
         cols=[("program_requirement_id", "uuid", False, "FK → program_requirement.id ON DELETE CASCADE", "项目要求"),

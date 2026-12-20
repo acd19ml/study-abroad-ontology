@@ -89,7 +89,7 @@
 
 - 来源配置随代码部署，发布 1 无需维护表和配置接口。配置文件与解析规则的分工见[项目知识库模块](modules/program_knowledge.md)第 2 节。
 - `school_source_policy.common_pages`、`program.program_page` 记录同步取得的学校公共页面和项目页面。下次允许访问哪些页面仍由配置和解析规则决定，数据库中的链接不能扩大访问范围。页面清单不能替代逐项出处。
-- 每项的来源和核实日期放在 `requirement_item_source`，按项目要求和要求项唯一。两项分别核实，不得用整条记录的日期覆盖未核实项的旧日期。来源还未知时不建该项出处行，首次 AI 抽取有出处但尚未核实的日期为空（Q-215）。
+- 每项的来源和核实日期放在 `requirement_item_source`（BA-L1 组合对象“要求项出处”，Q-223），按项目要求和要求项唯一。两项分别核实，不得用整条记录的日期覆盖未核实项的旧日期。来源还未知时不建该项出处行，首次 AI 抽取有出处但尚未核实的日期为空（Q-215）。
 - `pending_requirement_item` 是项目要求的组合成员，每项最多一行。保存本次无法核实的原因、页面（可空）、发现时间。旧值仍在原成员上，旧出处留在出处表。解除只移除该项的待核对行，结果可从运行记录复盘。两表使用相同的要求项标识，见[项目知识库模块](modules/program_knowledge.md)第 2.6 节。
 
 ## 2. 接口（定稿，Q-198、Q-199、Q-207）
@@ -236,7 +236,7 @@ tests/
 migrations/              按 model/migrations/ 的迁移声明手写的迁移
 ```
 
-业务模块：`program_knowledge`、`student_profile`、`application`、`ps`；平台模块见架构设计 6.1。旧的 `backend/`、`app/` 编码时逐步替换，替换完删除（Q-208）。
+业务模块：`program_knowledge`、`student_profile`、`application`、`ps`；平台模块见架构设计 6.1。旧的 `backend/`、`app/` 编码时逐步替换，替换完删除（Q-208）；在此之前冻结，不随模型修改（Q-223）。
 
 ### 5.2 BA-L1 元素到技术产物的默认对应（白皮书附录 E.6）
 
@@ -278,4 +278,4 @@ migrations/              按 model/migrations/ 的迁移声明手写的迁移
 | 1 | [`activity` 业务活动入口](modules/activity.md)、[`rules` 规则与事实](modules/rules.md)、[`projection` 投影](modules/projection.md) | 已审阅 |
 | 2 | [`ps` PS 稿件](modules/ps.md)、[`application` 申请与递交](modules/application.md) | 已审阅 |
 | 3 | [`program_knowledge`](modules/program_knowledge.md)、[`student_profile`](modules/student_profile.md)、[`control`](modules/control.md)、[`tasks`](modules/tasks.md)、[`files`](modules/files.md)、[`llm`](modules/llm.md) | 待审阅 |
-| 4 | [`ask_ai`](modules/ask_ai.md)、[`semantic`](modules/semantic.md)、[`observe`](modules/observe.md)、[`auth`](modules/auth.md)、[`web`](modules/web.md) | 草稿待审（Q-222），共用[回答协议](ask-ai-answer.md) |
+| 4（暂停，Q-223） | [`ask_ai`](modules/ask_ai.md)、[`semantic`](modules/semantic.md)、[`observe`](modules/observe.md)、[`auth`](modules/auth.md)、[`web`](modules/web.md) | 草稿暂停，共用[回答协议](ask-ai-answer.md) |

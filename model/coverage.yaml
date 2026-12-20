@@ -35,7 +35,7 @@ US-0504-AC6:
   - {at: fact.apply.round_window, p: 所有批次都已截止时为本申请季已截止}
   - {at: act.apply.change_target_round, p: 改选同一项目同一申请季的另一批次}
 US-0401-AC1:
-  - {at: obj.apply.program_requirement/来源, p: 要求只能来自学校官网}
+  - {at: obj.apply.requirement_item_source/来源页面, p: 要求只能来自学校官网}
   - {at: "GLOSSARY:项目知识库（项目要求库）", p: 结构化保存学校官网项目要求}
 US-0401-AC2:
   - {at: act.apply.query_requirement, p: 沿该校预先指定的链接路径发现的官网页面}
@@ -59,7 +59,7 @@ US-0401-AC5:
 US-0401-AC6:
   - {at: act.apply.query_requirement, p: 说法不一时按学校来源策略取值}
   - {at: obj.apply.school_source_policy, p: 每所学校单独确定}
-  - {at: obj.apply.program_requirement/核实日期, p: 最近一次在官网核实的日期}
+  - {at: obj.apply.requirement_item_source/核实日期, p: 最近一次在官网核实的日期}
 US-0401-AC8:
   - {at: obj.apply.school/国家或地区, p: 项目知识库列表按它分组}
   - nonmodel: 列表页的分组和显示哪些列属于界面（OQ-29）
@@ -524,7 +524,7 @@ US-1802-AC3:
   - {at: act.apply.record_final_confirmation, p: 'execution_level": "仅人工'}
   - {at: act.apply.record_background_fact, p: 'execution_level": "执行前确认'}
 BR-01:
-  - {at: obj.apply.program_requirement/来源, p: 要求只能来自学校官网}
+  - {at: obj.apply.requirement_item_source/来源页面, p: 要求只能来自学校官网}
   - {at: obj.apply.program_requirement, p: 某项目某申请季}
 BR-02:
   - {at: act.apply.query_requirement, p: 缺少才去这些官网页面查找}

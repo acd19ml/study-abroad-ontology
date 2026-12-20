@@ -1,6 +1,6 @@
 # 问 AI 走查脚本 · 从两份申请追问到一稿
 
-供 [Claude 交互稿](https://claude.ai/artifact/LHHHccCxzUpmMa3LPdFAKF#page-dcb81aee8d83)补稿与走查使用（Q-216，草稿）。沿用[界面约定](conventions.md)和[回答协议](../design/ask-ai-answer.md)。以下数据均为虚构，描述期望表现，未在原稿上实测。
+供 Claude 交互稿（私有，链接不入公开仓库，Q-223）补稿与走查使用（Q-216，草稿）。沿用[界面约定](conventions.md)和[回答协议](../design/ask-ai-answer.md)。以下数据均为虚构，描述期望表现，未在原稿上实测。
 
 ## 1. 同一组数据，三种问法
 

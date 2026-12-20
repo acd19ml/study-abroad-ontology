@@ -171,24 +171,13 @@ objects:
       meaning: 已查明：词数上限、字符数上限或每个回答的词数上限至少记录了一项；没找到限制：查了知识库和官网都没找到，不等于没有限制；官方明确没有限制：官网写明不限；暂无记录：还没查过
       when_empty: 暂无记录
       refs: [BR-03, BR-04, US-0402-AC1, B6, Q-054]
-    - key: source_page
-      name: 来源
-      type: 文本
-      meaning: 学校官网的页面，按要求项分别记录（项目页、院系网站各页、研究生院申请说明页）；要求只能来自学校官网；说法不一时按学校来源策略取值
-      refs: [BR-01, US-0401-AC1, US-0401-AC6]
-    - key: verified_at
-      name: 核实日期
-      type: 日期
-      meaning: 每项要求最近一次在官网核实的日期，与该项来源对应。其他项核实成功不刷新本项日期
-      when_empty: 该项尚未核实
-      refs: [US-0401-AC6, US-0402-AC4, Q-215]
     - key: obtained_by
       name: 取得方式
       type: 枚举
       values: [{key: rule_parsed, name: 规则解析}, {key: ai_unverified, name: AI 抽取待核对}, {key: ai_verified, name: AI 抽取已核对}]
       meaning: 规则解析是按该校的解析规则从页面确定性取得；该校还没有解析规则时由 AI 抽取，标待核对，顾问核对后为已核对；规则对不上页面时不用 AI 猜，这一项列为待核对（Q-179）
       refs: [US-0401-AC2, Q-179]
-  retired_keys: [ps_prompt, deadline]  # 文书要求：改为 PS 写作要点等（Q-153）；申请截止日期：改为按申请批次记录（Q-181）
+  retired_keys: [ps_prompt, deadline, source_page, verified_at]  # 文书要求：改为 PS 写作要点等（Q-153）；申请截止日期：改为按申请批次记录（Q-181）；来源、核实日期：改为按要求项记在“要求项出处”（Q-223）
   refs: [US-0401, US-0402, US-0403, GLOSSARY]
 
 - id: obj.apply.school_source_policy
@@ -284,6 +273,28 @@ objects:
       type: 时间
       meaning: 修正的时间；同一要求项以最新的一条为准（Q-204）
   refs: [BR-31, US-0404-AC2, US-0404-AC3, B11, Q-092, Q-204]
+
+- id: obj.apply.requirement_item_source
+  name: 要求项出处
+  status: active
+  untested: 待用户审题（Q-223）
+  description: 项目要求中某一项的官网出处和最近一次核实日期，每项一条。各项分别核实，其他项核实成功不刷新本项（Q-215、Q-223）
+  identity: [项目要求, 要求项]
+  attributes:
+    - key: item
+      name: 要求项
+      type: 文本
+      meaning: 具体的要求，涉及批次等子项时同时指明是哪一项；与待核对项使用同一套要求项标识
+    - key: source_page
+      name: 来源页面
+      type: 文本
+      meaning: 学校官网的页面（项目页、院系网站各页、研究生院申请说明页）；要求只能来自学校官网；说法不一时按学校来源策略取值
+    - key: verified_at
+      name: 核实日期
+      type: 日期
+      meaning: 该项最近一次在官网核实的日期
+      when_empty: 尚未核实（如首次 AI 抽取有出处、顾问还没核对）
+  refs: [BR-01, US-0401-AC1, US-0401-AC6, US-0402-AC4, Q-215, Q-223]
 
 - id: obj.apply.pending_requirement_item
   name: 待核对项
@@ -1134,6 +1145,7 @@ relations:
 - { id: rel.apply.requirement_has_rounds, status: active, name: 要求的申请批次, from: obj.apply.program_requirement, to: obj.apply.application_round, kind: composition, cardinality: "1:n", refs: [BR-41, Q-181] }
 - { id: rel.apply.application_targets_round, status: active, name: 申请的目标批次, from: obj.apply.application, to: obj.apply.application_round, kind: reference, cardinality: "n:1", refs: [BR-41, Q-181] }
 - { id: rel.apply.requirement_has_min_conditions, status: active, name: 要求的最低申请条件项, from: obj.apply.program_requirement, to: obj.apply.min_condition_item, kind: composition, cardinality: "1:n", refs: [BR-06, Q-107] }
+- { id: rel.apply.requirement_has_item_sources, status: active, name: 要求的要求项出处, from: obj.apply.program_requirement, to: obj.apply.requirement_item_source, kind: composition, cardinality: "1:n", refs: [US-0401-AC6, Q-223] }
 - { id: rel.apply.requirement_has_pending_items, status: active, name: 要求的待核对项, from: obj.apply.program_requirement, to: obj.apply.pending_requirement_item, kind: composition, cardinality: "1:n", refs: [US-0402-AC4, Q-215] }
 - { id: rel.apply.requirement_has_conflicts, status: active, name: 要求的冲突记录, from: obj.apply.program_requirement, to: obj.apply.requirement_conflict, kind: composition, cardinality: "1:n", refs: [BR-31] }
 - { id: rel.apply.requirement_has_changes, status: active, name: 要求的差异记录, from: obj.apply.program_requirement, to: obj.apply.requirement_change, kind: composition, cardinality: "1:n", refs: [BR-05] }

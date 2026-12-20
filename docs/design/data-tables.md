@@ -19,7 +19,7 @@ erDiagram
   school ||--o{ program : "项目所属学校"
   program ||--o{ program_stream : "申请项目"
   program ||--o{ program_requirement : "项目有各申请季的要求"
-  program_requirement ||--o{ requirement_item_source : "项目要求"
+  program_requirement ||--o{ requirement_item_source : "要求的要求项出处"
   program_requirement ||--o{ pending_requirement_item : "要求的待核对项"
   program_requirement ||--o{ requirement_material : "项目要求"
   program_requirement ||--o{ application_round : "要求的申请批次"
@@ -72,10 +72,10 @@ erDiagram
   }
   requirement_item_source {
     uuid id PK
-    uuid program_requirement_id FK,UK "项目要求"
-    text item UK "要求项，含适用的子项标识"
-    text source_page "该项的官网出处"
-    date verified_at "最近核实日期 可空"
+    uuid program_requirement_id FK,UK "要求的要求项出处"
+    text item UK "要求项"
+    text source_page "来源页面"
+    date verified_at "核实日期 可空"
   }
   pending_requirement_item {
     uuid id PK
@@ -434,6 +434,20 @@ erDiagram
 
 - 唯一：`(program_requirement_id, score_item)`
 
+### `requirement_item_source`
+
+对应：obj.apply.requirement_item_source
+
+| 列 | 类型 | 可空 | 约束 | 说明 |
+|---|---|---|---|---|
+| `id` | uuid | 否 | PK |  |
+| `program_requirement_id` | uuid | 否 | FK → program_requirement.id ON DELETE CASCADE | rel.apply.requirement_has_item_sources |
+| `item` | text | 否 |  | 要求项 |
+| `source_page` | text | 否 |  | 来源页面 |
+| `verified_at` | date | 是 |  | 核实日期 |
+
+- 唯一：`(program_requirement_id, item)`
+
 ### `pending_requirement_item`
 
 对应：obj.apply.pending_requirement_item
@@ -665,20 +679,6 @@ erDiagram
 | `stream` | text | 否 |  | 分支；没有分支的项目记一行空字符串，作为唯一的默认分支 |
 
 - 唯一：`(program_id, stream)`
-
-### `requirement_item_source`
-
-对应：obj.apply.program_requirement 来源与核实日期（按要求项，Q-215）
-
-| 列 | 类型 | 可空 | 约束 | 说明 |
-|---|---|---|---|---|
-| `id` | uuid | 否 | PK |  |
-| `program_requirement_id` | uuid | 否 | FK → program_requirement.id ON DELETE CASCADE | 项目要求 |
-| `item` | text | 否 |  | 要求项，含适用的子项标识 |
-| `source_page` | text | 否 |  | 该项的官网出处 |
-| `verified_at` | date | 是 |  | 最近核实日期 |
-
-- 唯一：`(program_requirement_id, item)`
 
 ### `requirement_material`
 

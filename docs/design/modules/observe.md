@@ -1,6 +1,6 @@
 # 模块详细设计：`observe` 运行观测与反馈
 
-- 状态：第 4 批草稿，待审（Q-222）。B 类，写 `run`、`run_feedback`。
+- 状态：第 4 批草稿，暂停（Q-223）：待第 3 批审完、按回答协议第 0 节收缩范围并经探针验证后修订送审。B 类，写 `run`、`run_feedback`。
 - 依据：[PRD](../../requirements/product-requirements-v0.1.md) F9、US-1901、US-1906、NFR-13，[架构设计](../architecture.md) 9.5、QS-3，Q-126、Q-136、Q-170、Q-176、Q-219、Q-221。
 
 ## 1. 写入边界
