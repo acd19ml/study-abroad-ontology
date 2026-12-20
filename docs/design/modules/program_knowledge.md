@@ -14,7 +14,7 @@
 | `act.apply.request_resync` 重新同步官网 | 顾问 | `POST /programs/resync` |
 | `act.apply.sync_official_site` 月度同步官网 | 策略：每月定时；顾问要求同步官网 | 无 |
 | `act.apply.query_requirement` 查询项目要求 | 策略：发现新项目 | 无 |
-| `act.apply.ai_extract_requirement` AI 抽取项目要求 | 同步时该校没有解析规则 | 无 |
+| `act.apply.ai_extract_requirement` AI 抽取项目要求 | 首次取得、该校没有解析规则 | 无 |
 | `act.apply.verify_ai_requirement` 核对 AI 抽取的要求 | 顾问 | `POST /requirements/{id}/verify` |
 | `act.apply.verify_requirement_item` 核对单项要求 | 顾问 | `POST /requirements/{id}/pending-items/{item_id}/verify` |
 | `act.apply.record_manual_correction` 录入手动修正 | 顾问 | `POST /requirements/{id}/manual-corrections` |
@@ -60,6 +60,8 @@
 1. 只取后台已指定的页面。页面文字经 `llm` 出口（去标识、按配置选模型）调用 `ext.apply.ai_extract_requirement`，结构化输出：要求各项、每项的出处页面、申请批次；找不到的记“没找到限制”，不编造。
 2. 结果经 `control` 执行后复核：直接调入口执行 `act.apply.ai_extract_requirement` 写入，取得方式为“AI 抽取待核对”。复核队列就是取得方式为“AI 抽取待核对”的项目要求，不另存草稿。
 3. 核对前，“PS 长度要求可用”为不可用（`fact.apply.ps_limit_usable`），PS 停在待检查；顾问核对后（`verify_ai_requirement`）事件“要求已核对”经策略重新检查 PS。
+
+4. 只用于首次取得。没有解析规则的学校在每月同步时，已有的项目要求也由大模型从指定页面重新抽取，但走 `sync_official_site`：与库中值相同的项保留原值、取得方式和核实日期；不同或新出现的项登记为待核对，原值继续有效；不把整条要求改回“AI 抽取待核对”（Q-223）。
 
 ### 2.5 顾问的业务活动
 
