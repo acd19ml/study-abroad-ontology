@@ -154,7 +154,7 @@
 
 | 接口 | BA-L1 |
 |---|---|
-| `GET /applications/{id}/ps`（稿件、版本时间线、状态和下一步）；`GET /ps-versions/{id}`（正文、计数、检查结果）；`GET /ps-versions/{id}/diff?against=` | `obj.apply.ps_document`、`obj.apply.ps_version` |
+| `GET /applications/{id}/ps`（稿件、版本时间线、状态和下一步）；`GET /ps-versions/{id}`（正文、计数、检查结果）；`GET /ps-versions/{id}/diff?against=`；`POST /applications/{id}/ps/previews`（上传前预览：识别的语言、切分的回答、计数、是否超长预判，不写库，Q-210） | `obj.apply.ps_document`、`obj.apply.ps_version` |
 | `POST /applications/{id}/ps/student-edits`；`POST /applications/{id}/ps/manual-drafts`：请求是文件 ID 和顾问核对后的正文、语言、各回答（按要点作答时）；文件先经 `POST /files` 解析（第 2.7 节），解析结果由顾问核对后再提交本命令（Q-147、Q-207） | `act.apply.upload_student_edit`、`act.apply.upload_manual_draft` |
 | `POST /ps-versions/{id}/record-student-review`、`/undo-student-review`、`/record-final-confirmation`、`/undo-final-confirmation` | `act.apply.record_student_review`、`act.apply.undo_student_review`、`act.apply.record_final_confirmation`、`act.apply.undo_final_confirmation` |
 | 不提供接口：系统执行 | `act.apply.check_ps`、`act.apply.recheck_ps` |
@@ -162,7 +162,7 @@
 ### 2.7 文件与任务
 
 - `POST /files` 上传，返回文件 ID 和解析任务 ID；原始文件照常保存。
-- `GET /files/{id}`：解析结果——正文、识别出的语言、按写作要点切分的回答、解析成功的步骤、是否经大模型读取（供顾问核对，Q-207）。
+- `GET /files/{id}`：解析结果——正文、解析成功的步骤、是否经大模型读取（Q-207）。语言识别和按写作要点切分回答属于业务内容，由 `ps` 的预览接口做（Q-210）。
 - `GET /tasks/{id}` 任务状态。
 - `POST /tasks/{id}/pasted-text` 兜底链最后一步，顾问粘贴正文。
 - `POST /tasks/{id}/retry` 重试“失败待处理”的任务。
@@ -258,6 +258,6 @@ migrations/              按 model/migrations/ 的迁移声明手写的迁移
 | 批次 | 模块 | 状态 |
 |---|---|---|
 | 1 | [`activity` 业务活动入口](modules/activity.md)、[`rules` 规则与事实](modules/rules.md)、[`projection` 投影](modules/projection.md) | 已审阅 |
-| 2 | `ps`、`application` | 待写 |
+| 2 | [`ps` PS 稿件](modules/ps.md)、[`application` 申请与递交](modules/application.md) | 待审阅 |
 | 3 | `program_knowledge`、`student_profile`、`control`、`tasks`、`files`、`llm` | 待写 |
 | 4 | `ask_ai`、`semantic`、`observe`、`auth`、`web` | 待写 |

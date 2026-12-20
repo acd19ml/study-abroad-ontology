@@ -168,7 +168,7 @@ FACT_TABLES = {
     "fact_ps_over_limit": dict(
         source="fact.apply.ps_over_limit（留存）",
         cols=[("ps_version_id", "uuid", False, "FK → ps_version.id ON DELETE CASCADE", "PS 版本"),
-              ("value", "text", False, "CHECK (value IN ('yes', 'no'))", "取值编号"),
+              ("value", "text", False, "CHECK (value IN ({fact_values}))", "取值编号"),
               ("basis", "jsonb", False, "", "依据：检查时的上限与计数"),
               ("computed_at", "timestamptz", False, "", "计算时间"),
               ("model_version", "text", False, "", "模型版本")],
@@ -189,11 +189,14 @@ GROUPS = [
 
 
 REL_NAMES: dict[str, str] = {}
+FACTS: dict[str, dict] = {}
+FACT_OF = {"fact_ps_over_limit": "fact.apply.ps_over_limit"}
 
 
 def load():
     data = yaml.safe_load(OBJECTS.read_text())
     REL_NAMES.update({r["id"]: r["name"] for r in data["relations"]})
+    FACTS.update({f["id"]: f for f in data["facts"]})
     return {o["id"].split(".")[-1]: o for o in data["objects"]}
 
 
@@ -258,7 +261,11 @@ def build(objs):
             cols.append(("status", "text", False, f"CHECK (status IN ({vals}))", "状态"))
         out[name] = dict(cols=cols, unique=UNIQUE.get(name, []), source=o["id"])
     for name, spec in {**CHILD, **FACT_TABLES}.items():
-        out[name] = dict(cols=[("id", "uuid", False, "PK", "")] + spec["cols"], unique=spec["unique"],
+        cols = spec["cols"]
+        if name in FACT_TABLES:  # 取值约束从模型的事实取值编号生成
+            vals = ", ".join(f"'{v['key']}'" for v in FACTS[FACT_OF[name]]["values"])
+            cols = [(c, t, n, cons.replace("{fact_values}", vals), w) for c, t, n, cons, w in cols]
+        out[name] = dict(cols=[("id", "uuid", False, "PK", "")] + cols, unique=spec["unique"],
                          source=spec["source"])
     for name, spec in ASSOC.items():
         out[name] = dict(cols=spec["cols"], unique=[], source=spec["source"], pk=spec["pk"])

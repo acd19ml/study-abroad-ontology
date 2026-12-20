@@ -1,0 +1,80 @@
+# 模块详细设计：`application` 申请与递交
+
+- 状态：待用户审阅（Q-210）。
+- 类别：A 类（按设计编写）。
+- 依据：架构设计 6.1；实现设计第 2.5 节；[数据表明细](../data-tables.md)；[状态机](../states.md)“申请”；BA-L1 能力 `cap.apply.submission`、`cap.apply.school_planning`。
+
+## 1. 职责
+
+申请的建立、目标批次、申请材料清单与客户确认、递交、放弃与恢复。写入 `application`、`application_submit_correction`、`material_checklist`、`checklist_item`。
+
+| 业务活动 | 发起 | 接口 |
+|---|---|---|
+| `act.apply.record_intention` 记录选择意向 | 顾问 | `POST /applications` |
+| `act.apply.change_target_round` 改选目标批次 | 顾问 | `POST /applications/{id}/change-target-round` |
+| `act.apply.mark_other_materials_final` / `unmark_other_materials_final` | 顾问 | `POST /applications/{id}/mark-other-materials-final`、`/unmark-other-materials-final` |
+| `act.apply.send_checklist` 发出申请材料清单 | 顾问 | `POST /applications/{id}/send-checklist` |
+| `act.apply.record_checklist_confirmation` 记录清单项确认 | 顾问 | `POST /applications/{id}/checklist-confirmations` |
+| `act.apply.undo_checklist_confirmation` 撤销清单项确认 | 顾问 | `POST /checklist-items/{id}/undo-confirmation` |
+| `act.apply.replace_checklist_material` 更换清单项材料 | 顾问 | `POST /checklist-items/{id}/replace-material` |
+| `act.apply.refresh_checklist_ps` 更新清单中的 PS 项 | 策略：PS 版本已生成、已最终确认、最终确认失效 | 无 |
+| `act.apply.record_submitted` 记录已递交 | 顾问 | `POST /applications/{id}/record-submitted` |
+| `act.apply.correct_submitted` 改正递交记录 | 顾问 | `POST /applications/{id}/correct-submitted` |
+| `act.apply.abandon_application` / `restore_application` | 顾问 | `POST /applications/{id}/abandon`、`/restore` |
+
+## 2. 处理函数
+
+### 2.1 记录选择意向（建立申请）
+
+输入：学生、项目、申请季、所选分支（项目有分支时必选一个，前置条件）、目标批次（可选）。
+
+1. 找适用的项目要求：`(program_id, season, stream)`；没有分支的项目分支为空字符串（数据表明细）。找不到时前置条件不满足（项目要求还没取得）。
+2. 目标批次：输入了就用；没输入就取该要求下还没截止的最早一批（按截止日期升序，“今天”按学校所在地，Q-209）；都截止了或没有批次信息则留空。
+3. 返回写入：`application`（`student_id`、`program_id`、`season`、`selected_stream`、`program_requirement_id`、`target_round_id`）。状态由 `activity` 按“（新建）→ 准备中”设置。
+4. 同一学生、同一项目、同一申请季已有申请时，唯一约束拒绝，返回 409（`rule.apply.one_stream` 由数据库保证）。
+
+### 2.2 申请材料清单
+
+- **发出清单**：按适用要求的材料要求（`requirement_material`）为每项材料建一行清单项；PS 一项的“最终版本”指向 PS 当前版本（此时它必然已学生最终确认，前置条件“材料已全部定稿”保证）。
+- **记录确认**：输入清单项 ID 列表和日期（默认当天），为每项写确认日期；全部确认后“待递交”由规则现算为是，不写库。
+- **撤销确认**：清空确认日期。
+- **更换材料**（PS 以外的项）：其他材料没有版本对象（不在本次范围，`rel.apply.item_refers_version`），只清空这一项的确认日期，其他项保留。
+- **更新清单中的 PS 项**（策略触发）：
+  - PS 出新版本、最终确认被撤销或作废：清空 PS 项的确认日期，最终版本仍指向原版本；
+  - 新版本学生最终确认：PS 项改指向这一版本，确认日期保持为空，等客户再确认。
+  - 前置条件“已发出清单、还没递交”不满足时，任务以拦截结束，不重试（清单还没发出时本来就不需要更新）。
+- 跨表一致性（入口检查，数据表明细“入口检查的跨表一致性”）：清单项的最终版本属于本申请的 PS 稿件；材料属于本申请适用的要求。在处理函数中检查，不满足抛程序错误。
+
+### 2.3 递交、改正、放弃、恢复
+
+- **记录已递交**：只有状态转换（准备中 → 已递交，条件“待递交 = 是”）；事件“申请已递交”。
+- **改正递交记录**：输入原因（必填）；写 `application_submit_correction` 一行；状态 已递交 → 准备中。
+- **记录放弃**、**恢复申请**：只有状态转换；恢复的事件“申请已恢复”经策略重新检查 PS 当前版本。
+- **标记 / 撤销其他材料已定稿**：写 `other_materials_final`。
+
+### 2.4 锁
+
+申请的业务活动锁申请行；清单类活动先锁申请行再锁清单行，与 `ps` 模块的锁顺序一致（申请 → 下层对象）。
+
+## 3. 查询
+
+| 接口 | 返回 |
+|---|---|
+| `GET /applications?student=&status=` | 申请列表：学生、项目、申请季、分支、状态、“待递交”（现算）、目标批次与窗口（现算，`fact.apply.round_window`） |
+| `GET /applications/{id}` | 申请详情：上述字段，加清单各项与确认情况、递交记录改正、PS 摘要（经 `ps` 的查询接口取） |
+
+显示状态：存的是准备中、已递交、已放弃三种；“待递交 = 是”的准备中在界面显示为待递交（Q-180）。窗口状态用目标批次窗口的取值，界面注明当地时间（Q-209）。
+
+## 4. 状态与异常
+
+| 情形 | 处理 |
+|---|---|
+| 清单没全部确认或材料没全部定稿时记已递交 | 前置条件“待递交 = 是”不满足，409；约束 `rule.apply.checklist_before_submit` |
+| 已递交后记放弃 | 前置条件不满足，409；约束 `rule.apply.no_abandon_after_submit` |
+| 重复建立同一项目同一申请季的申请 | 唯一约束，409 |
+| 目标批次不属于该申请的项目要求 | 复合外键拒绝；正常流程中不会出现（改选只列同一要求下的批次） |
+
+## 5. 测试约束
+
+- 手写：建立申请时目标批次默认值（还没截止的最早一批，固定“今天”）、清单生成、更新清单中的 PS 项的两种情形、跨表一致性检查。
+- 基于模型的测试覆盖：各活动的前置条件、申请状态机 5 条转换、约束规则、“待递交”“材料已全部定稿”“目标批次窗口”的口径（正反例题）。

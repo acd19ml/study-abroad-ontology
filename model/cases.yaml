@@ -349,7 +349,7 @@ cases:
 - {id: C-199c, target: act.apply.unmark_other_materials_final, source: Q-199, given: {申请.其他材料已定稿: 是, 申请.状态: 准备中}, expect: 满足}
 - {id: C-199d, target: act.apply.unmark_other_materials_final, source: Q-199, given: {申请.其他材料已定稿: 否, 申请.状态: 准备中}, expect: 不满足}
 - {id: C-199e, target: act.apply.unmark_other_materials_final, source: Q-199, given: {申请.其他材料已定稿: 是, 申请.状态: 已递交}, expect: 不满足}
-# ---------- Q-209：目标批次窗口（用户 2026-12-20 确认做法，题目待确认） ----------
+# ---------- Q-209：目标批次窗口（用户 2026-12-20 确认） ----------
 - {id: C-209a, target: fact.apply.round_window, source: Q-209, note: 没有批次信息, given: {"申请.申请批次": [], "项目要求.申请批次": [], "参数.今天": "2027-01-05"}, expect: 未知}
 - {id: C-209b, target: fact.apply.round_window, source: Q-209, note: 滚动录取, given: {"申请.申请批次": [{"申请批次.滚动录取": "是", "申请批次.开放日期": "2026-10-01"}], "项目要求.申请批次": [{"申请批次.滚动录取": "是", "申请批次.开放日期": "2026-10-01"}], "参数.今天": "2027-01-05"}, expect: 滚动录取}
 - {id: C-209c, target: fact.apply.round_window, source: Q-209, note: 还没开放, given: {"申请.申请批次": [{"申请批次.滚动录取": "否", "申请批次.开放日期": "2027-01-10", "申请批次.截止日期": "2027-03-01"}], "项目要求.申请批次": [{"申请批次.滚动录取": "否", "申请批次.开放日期": "2027-01-10", "申请批次.截止日期": "2027-03-01"}], "参数.今天": "2027-01-05"}, expect: 未开放}

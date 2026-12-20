@@ -687,7 +687,7 @@ erDiagram
 |---|---|---|---|---|
 | `id` | uuid | 否 | PK |  |
 | `ps_version_id` | uuid | 否 | FK → ps_version.id ON DELETE CASCADE | PS 版本 |
-| `value` | text | 否 | CHECK (value IN ('yes', 'no')) | 取值编号 |
+| `value` | text | 否 | CHECK (value IN ('yes', 'no', 'undetermined')) | 取值编号 |
 | `basis` | jsonb | 否 |  | 依据：检查时的上限与计数 |
 | `computed_at` | timestamptz | 否 |  | 计算时间 |
 | `model_version` | text | 否 |  | 模型版本 |
