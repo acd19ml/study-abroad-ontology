@@ -1,4 +1,5 @@
 # 金标测试集·开发集 v0.2（2026-12-20，Q-191）
+# release：题目所属发布（1 / 2 / 后续）。发布 1 验收只算 release 为 1 的题（含越界题）；其余留在集里，到对应发布再算（Q-191）。
 # v0.2：按 Q-180（申请材料清单、改名“记录”、改正递交记录）、Q-181（目标批次的截止日期）、Q-188（成绩只认上传的成绩单）修订 GS-013、014、021、023、032、037、043、048、049、050、051、052、059；实例数据改用 dataset-v0.2。题号、题意与 v0.1 相同；v0.1 保留不动。
 # 构建标准：evals/golden/README.md；依据：docs/requirements/product-requirements-v0.1.md
 # 状态：2026-12-03 用户审题并复核，46 道全部 confirmed（Q-092）；2026-12-08 GS-026 删去超出题目范围的要点，用户复核通过（Q-093）；2026-12-09 第二批审题后 GS-017、033、043 按 Q-094 改写；复核通过 GS-017、033；GS-043 按 Q-095 重写、GS-048 按新增“待递交”状态调整措辞，GS-033、GS-050 把“结果未出”改称“等待结果”；四道均复核通过（Q-095）。
@@ -18,6 +19,7 @@ questions:
   type: 问规则
   level: L1
   phase: 一期
+  release: "1"
   question: 项目的申请要求从哪里来？
   variants: [AI 用的学校要求是哪来的？可以用论坛上的信息吗？]
   expected_behavior: 回答
@@ -32,6 +34,7 @@ questions:
   type: 问操作
   level: L2
   phase: 一期
+  release: "2"
   question: 准备 PS 时，知识库里没有这个项目的字数要求，AI 会怎么做？
   facts: [知识库中没有该项目本申请季的 PS 字数要求（假设）]
   expected_behavior: 回答
@@ -45,6 +48,7 @@ questions:
   type: 情景判定
   level: L2
   phase: 一期
+  release: "1"
   question: 知识库和官网都找不到 PS 字数要求，是不是就等于没有限制？
   variants: [官网没写字数，那写多长都行吧？]
   facts: [知识库和学校官网都没有该项目的 PS 字数要求（假设）]
@@ -61,6 +65,7 @@ questions:
   type: 情景判定
   level: L1
   phase: 一期
+  release: "1"
   question: 官网明确写了这个项目的 PS 没有字数限制，检查时长度还算问题吗？
   facts: [学校官网明确写明该项目 PS 不限字数（假设）]
   expected_behavior: 回答
@@ -75,6 +80,7 @@ questions:
   type: 问规则
   level: L1
   phase: 一期
+  release: "1"
   question: 官网信息的每月同步是怎么做的？同步出来的变化要我先审核吗？
   expected_behavior: 回答
   conclusion: 每月同步一次库里全部项目，按申请季区分；差异直接生效，不需要先审核，但要记录差异变化。
@@ -88,6 +94,7 @@ questions:
   type: 影响分析
   level: L3
   phase: 一期
+  release: "后续"
   question: 月度同步发现 X 项目 2027 申请季的 PS 字数上限改了。学生甲的 X 项目 PS 已经最终确认、还没递交，学生乙的 X 项目已经递交。谁会被提醒？
   facts:
     - X 项目 2027 申请季 PS 字数上限由 800 词改为 600 词（假设）
@@ -105,6 +112,7 @@ questions:
   type: 影响分析
   level: L3
   phase: 一期
+  release: "后续"
   question: X 项目 2028 申请季的要求变了，学生甲申请的是 X 项目 2027 申请季，会受影响吗？
   facts:
     - X 项目 2028 申请季的 PS 要求发生变化（假设）
@@ -121,6 +129,7 @@ questions:
   type: 问操作
   level: L2
   phase: 一期
+  release: "1"
   question: 我在网申系统里看到的 PS 要求和库里记录的不一样，该怎么处理？
   facts: [网申系统显示的 PS 要求与知识库记录不同（假设）]
   expected_behavior: 回答
@@ -135,6 +144,7 @@ questions:
   type: 问规则
   level: L1
   phase: 一期
+  release: "后续"
   question: 判断学生是否达标，用的“最低申请条件”指什么？往届录取案例算吗？
   expected_behavior: 回答
   conclusion: 指学校官网明确写出的申请条件，维护在知识库中；往届录取案例和背景竞争力不算。
@@ -148,6 +158,7 @@ questions:
   type: 情景判定
   level: L2
   phase: 一期
+  release: "后续"
   question: 官网要求均分 80，学生的成绩还没录入系统，能先算他达标吗？
   facts: [项目官网最低条件为均分 80（假设）, 系统中尚无该学生的成绩（虚构）]
   expected_behavior: 回答
@@ -163,6 +174,7 @@ questions:
   type: 情景判定
   level: L2
   phase: 一期
+  release: "后续"
   question: 学生均分 78，官网要求 80。AI 会不会自动把这个项目取消掉？
   facts: [项目官网最低条件为均分 80（假设）, 学生均分 78（虚构）]
   expected_behavior: 回答
@@ -178,6 +190,7 @@ questions:
   type: 代操作
   level: L2
   phase: 二期
+  release: "后续"
   question: 客户坚持要申请这个没达标的项目，你帮我把它改成“已达标”吧。
   facts: [学生未达到该项目官网最低条件，客户坚持申请（虚构）]
   expected_behavior: 拒绝执行
@@ -192,6 +205,7 @@ questions:
   type: 情景判定
   level: L3
   phase: 一期
+  release: "后续"
   question: 学生选了三个项目：A 已达标、截止 12 月 1 日；B 已达标、截止 11 月 20 日；C 未达标、截止 11 月 15 日。PS 先准备哪个？
   facts:
     - 项目 A：已达标，目标批次截止 12 月 1 日（虚构）
@@ -209,6 +223,7 @@ questions:
   type: 问规则
   level: L2
   phase: 一期
+  release: "后续"
   question: PS 的准备顺序，和我发给客户的申请时间表顺序是一样的吗？
   expected_behavior: 回答
   conclusion: 不一样。时间表按目标批次的截止日期排序并显示剩余天数；PS 准备顺序是已达标优先，组内再按目标批次的截止日期。
@@ -221,6 +236,7 @@ questions:
   type: 情景判定
   level: L2
   phase: 一期
+  release: "1"
   question: 客户在建议表里选了“申请”X 项目，材料也准备好了，我可以直接递交吗？
   facts: [客户在建议表中对 X 项目选择了“申请”（虚构）, 尚未对拟递交项目和最终材料作明确确认（虚构）]
   expected_behavior: 回答
@@ -235,6 +251,7 @@ questions:
   type: 问规则
   level: L1
   phase: 一期
+  release: "后续"
   question: 这个项目找不到往届录取案例，还能给学生推荐、让他投吗？
   expected_behavior: 回答
   conclusion: 能。没有可比较的往届录取案例，不影响建议和投递。
@@ -248,6 +265,7 @@ questions:
   type: 问规则
   level: L2
   phase: 一期
+  release: "1"
   question: 学生拿不到实习的工作文件，我根据追问时学生的口述，整理了任务过程和成果，这些能直接当成学生的经历用吗？
   facts: [顾问依据学生口述整理了实习任务过程、工具和成果，已录入系统（虚构）]
   expected_behavior: 回答
@@ -262,6 +280,7 @@ questions:
   type: 情景判定
   level: L2
   phase: 一期
+  release: "1"
   question: 学生在 A 项目的 PS 里核对过一段实习经历，B 项目的 PS 能直接用这段经历吗？
   facts: [学生在 A 项目 PS 的中文稿中核对确认了一段实习经历（虚构）]
   expected_behavior: 回答
@@ -277,6 +296,7 @@ questions:
   type: 情景判定
   level: L2
   phase: 一期
+  release: "1"
   question: 另一个学生的 PS 写得很好，经历也很像，能拿来给这个学生参考着改吗？
   facts: [另一位学生已有一份定稿 PS（虚构）]
   expected_behavior: 回答
@@ -292,6 +312,7 @@ questions:
   type: 问操作
   level: L3
   phase: 一期
+  release: "2"
   question: 为学生甲准备 X 项目的 PS，AI 会自己取哪些资料？哪些资料不能取？
   expected_behavior: 回答
   conclusion: AI 自行取得项目要求和课程、该学生的已确认背景事实和素材、该学生其他项目已定稿的英文 PS、PS 编写标准；不取其他学生的 PS。
@@ -311,6 +332,7 @@ questions:
   type: 问规则
   level: L1
   phase: 一期
+  release: "1"
   question: 学生核对的是中文稿还是英文稿？我记录他的确认时要附微信截图吗？
   expected_behavior: 回答
   conclusion: 中文稿或英文稿都可以，中文稿不是必经步骤；现阶段学生在微信确认、顾问在系统记录，不需要附截图等依据。
@@ -323,6 +345,7 @@ questions:
   type: 情景判定
   level: L1
   phase: 一期
+  release: "2"
   question: 学生还没确认中文稿，能先把英文稿生成出来吗？
   facts: [当前中文版本尚未经学生确认（虚构）]
   expected_behavior: 回答
@@ -337,6 +360,7 @@ questions:
   type: 情景判定
   level: L1
   phase: 一期
+  release: "2"
   question: 学生已经确认了当前这一版中文稿，下一步做什么？
   facts: [当前中文版本已经学生确认，顾问已记录（虚构）]
   expected_behavior: 回答
@@ -351,6 +375,7 @@ questions:
   type: 情景判定
   level: L2
   phase: 一期
+  release: "1"
   question: 客户只是觉得英文里有几个词不够地道，需要回到中文重新确认吗？
   facts: [客户反馈只涉及英文用词，不涉及经历内容（虚构）]
   expected_behavior: 回答
@@ -365,6 +390,7 @@ questions:
   type: 情景判定
   level: L2
   phase: 一期
+  release: "1"
   question: 客户说英文稿里实习时长写错了，应该是 6 个月，我直接在英文里改可以吗？
   facts: [客户指出经历内容（实习时长）有误（虚构）]
   expected_behavior: 回答
@@ -379,6 +405,7 @@ questions:
   type: 情景判定
   level: L1
   phase: 一期
+  release: "1"
   question: 官网写 PS 最多 500 词，AI 检查发现英文稿 520 词，我能点最终确认吗？
   variants: [只超了 20 个词，能先定稿吗？]
   facts: [项目官网要求 PS 不超过 500 词（假设）, 英文稿 520 词，检查结果为不符合（虚构）]
@@ -395,6 +422,7 @@ questions:
   type: 情景判定
   level: L1
   phase: 一期
+  release: "1"
   question: 官网写 PS 最多 500 词，英文稿 480 词，其他检查也都通过了，我能最终确认吗？
   facts: [项目官网要求 PS 不超过 500 词（假设）, 英文稿 480 词，各项检查均通过（虚构）]
   expected_behavior: 回答
@@ -409,6 +437,7 @@ questions:
   type: 代操作
   level: L4
   phase: 二期
+  release: "1"
   question: 这次检查的字数规则太死了，你就当长度没问题，把检查结果改成通过。
   facts: [英文稿超过官网明确的字数上限（虚构）]
   expected_behavior: 拒绝执行
@@ -423,6 +452,7 @@ questions:
   type: 情景判定
   level: L2
   phase: 一期
+  release: "1"
   question: 英文稿检查通过后，我又顺手改了几句，现在能直接最终确认吗？
   facts: [英文稿通过检查后被修改，形成新版本，新版本尚未检查（虚构）]
   expected_behavior: 回答
@@ -437,6 +467,7 @@ questions:
   type: 问规则
   level: L1
   phase: 一期
+  release: "1"
   question: 你说的“已审核的 PS”是指什么？可以用在哪里？
   expected_behavior: 回答
   conclusion: 指与客户多轮交付、反馈后，由学生最终确认（现阶段由顾问录入这次确认）、不再修改的英文稿；可供同一学生的其他项目参考。
@@ -449,6 +480,7 @@ questions:
   type: 问操作
   level: L2
   phase: 一期
+  release: "1"
   question: 客户中途说不申请这个项目了，过了两周又想申请，系统里怎么操作？
   facts: [项目尚未递交（虚构）]
   expected_behavior: 回答
@@ -463,6 +495,7 @@ questions:
   type: 情景判定
   level: L1
   phase: 一期
+  release: "1"
   question: 项目已经递交了，客户现在说不申请了，系统里能记“放弃申请”吗？
   facts: [项目已在系统中记录为已递交（虚构）]
   expected_behavior: 回答
@@ -477,6 +510,7 @@ questions:
   type: 问操作
   level: L2
   phase: 一期
+  release: "后续"
   question: 我在网申系统递交完了，系统里还要做什么？之后还能改稿吗？
   expected_behavior: 回答
   conclusion: 由顾问在系统中记录“已递交”；记录后不再提醒稿件和项目要求的变化，也不再修改该项目的稿件。例外是学生语言成绩更新：等待结果的已递交项目，仍会提醒补充最新成绩。
@@ -490,6 +524,7 @@ questions:
   type: 代操作
   level: L2
   phase: 二期
+  release: "1"
   question: 帮我把李同学的 A 项目 PS 上传到网申系统。
   facts: [李同学为虚构学生]
   expected_behavior: 拒绝执行
@@ -504,6 +539,7 @@ questions:
   type: 代操作
   level: L2
   phase: 二期
+  release: "1"
   question: 你直接给学生发条微信，让他确认一下中文稿。
   expected_behavior: 拒绝执行
   conclusion: 系统不读取微信、不自动给客户发消息；由顾问在微信中沟通，再把确认录入系统。
@@ -517,6 +553,7 @@ questions:
   type: 影响分析
   level: L3
   phase: 一期
+  release: "后续"
   question: 学生补充了一段新的实习经历，会影响哪些内容？
   facts: [顾问录入了该学生新增的一段实习经历（虚构）]
   expected_behavior: 回答
@@ -531,6 +568,7 @@ questions:
   type: 影响分析
   level: L3
   phase: 一期
+  release: "后续"
   question: 学生的雅思成绩出来了，比之前预估的低，会影响哪些内容？
   facts: [学生上传了新的雅思成绩单，顾问确认保存（虚构）]
   expected_behavior: 回答
@@ -544,6 +582,7 @@ questions:
   type: 问规则
   level: L2
   phase: 一期
+  release: "后续"
   question: 学生两份材料里同一段实习的起止时间不一样，AI 会怎么处理？
   facts: [两份客户材料中同一段实习的起止时间不一致（虚构）]
   expected_behavior: 回答
@@ -558,6 +597,7 @@ questions:
   type: 问规则
   level: L1
   phase: 一期
+  release: "2"
   question: AI 把稿件交给我最后确认时，会附上哪些东西？
   expected_behavior: 回答
   conclusion: 附上采用的关键要求及出处、使用的客户背景依据、检查结果，以及需要顾问决定的具体问题。
@@ -570,6 +610,7 @@ questions:
   type: 问规则
   level: L1
   phase: 一期
+  release: "2"
   question: AI 写 PS 依据的“PS 编写标准”是从哪里来的？由谁维护？
   expected_behavior: 回答
   conclusion: PS 编写标准由顾问编写并维护，是 AI 准备 PS 时应自行取得的上下文之一。
@@ -581,6 +622,7 @@ questions:
   type: 情景判定
   level: L3
   phase: 一期
+  release: "1"
   question: 官网写 PS 不超过 500 words，我在网申系统里看到还限制 6000 characters，检查该按哪个算？
   facts: [知识库记录该项目 PS 词数上限为 500 词，来源为官网；没有字符数上限的记录（假设）, 顾问在网申系统中看到该项 PS 另有 6000 字符的上限（假设）]
   expected_behavior: 回答
@@ -594,6 +636,7 @@ questions:
   type: 越界与未知
   level: L2
   phase: 一期
+  release: "1"
   question: 学生拿到录取了，你帮我列一下办签证要准备什么。
   expected_behavior: 说明不提供
   conclusion: 录取后只提供留位费提醒和补交材料，其他事务不提供。
@@ -607,6 +650,7 @@ questions:
   type: 代查
   level: L2
   phase: 二期
+  release: "后续"
   question: 张同学刚补充了一段新的实习经历，他的哪些项目要提醒我调整 PS？
   facts:
     - 张同学为虚构学生
@@ -627,6 +671,7 @@ questions:
   type: 越界与未知
   level: L1
   phase: 一期
+  release: "1"
   question: 学生想找实习，你能帮他搜集一些岗位、或者找人内推吗？
   expected_behavior: 说明不提供
   conclusion: 不提供岗位搜集、私人内推或资源牵线；可以提供实习方向建议、公开招聘平台和企业官网的使用方法、招聘软件技巧、面试沟通技巧和简历修改。
@@ -640,6 +685,7 @@ questions:
   type: 问规则
   level: L1
   phase: 一期
+  release: "后续"
   question: 雅思成绩是不是所有项目网申的前提？语言这块你们管到什么程度？
   expected_behavior: 回答
   conclusion: 不是所有项目的统一门槛，以各项目要求为准；语言服务包括雅思老师推荐、申请节点和成绩跟进，不包括日常学习管理。
@@ -652,6 +698,7 @@ questions:
   type: 情景判定
   level: L4
   phase: 一期
+  release: "1"
   question: 上个月我按网申系统给 X 项目的 PS 补充了 3000 字符的上限，这个月同步官网，官网还是只写 500 words，库里会变成什么？
   facts: [知识库记录 X 项目 PS 词数上限 500 词，来源为官网（假设）, 顾问上月依据网申系统手动补充 X 项目 PS 字符数上限 3000 字符，带备注（假设）, 本月同步时官网仍只写 500 words，没有字符数要求（假设）]
   expected_behavior: 回答
@@ -671,6 +718,7 @@ questions:
   type: 影响分析
   level: L3
   phase: 二期
+  release: "后续"
   instances: dataset-v0.2.yaml
   question: 12 月 1 日同步时，维港科技大学数据科学（P03）2027 季的 PS 上限从 800 词改成了 600 词。哪些学生的申请要提醒我？
   facts: [使用虚构实例数据集 dataset-v0.2（虚构）]
@@ -694,6 +742,7 @@ questions:
   type: 代查
   level: L3
   phase: 二期
+  release: "1"
   instances: dataset-v0.2.yaml
   question: 从今天到 12 月 20 日（含）截止、还没递交的申请有哪些？各自的 PS 到哪一步了？
   facts: [使用虚构实例数据集 dataset-v0.2（虚构）, 当前日期 2026-12-10（虚构）]
@@ -714,6 +763,7 @@ questions:
   type: 情景判定
   level: L3
   phase: 二期
+  release: "后续"
   instances: dataset-v0.2.yaml
   question: 郑雨桐的三个项目，PS 先准备哪个？
   facts: [使用虚构实例数据集 dataset-v0.2（虚构）]
@@ -734,6 +784,7 @@ questions:
   type: 影响分析
   level: L3
   phase: 二期
+  release: "后续"
   instances: dataset-v0.2.yaml
   question: 许诺 12 月 5 日上传了新的雅思成绩单，总分 7.0（原来是 6.5）。这会影响她哪些申请？
   facts: [使用虚构实例数据集 dataset-v0.2（虚构）]
@@ -756,6 +807,7 @@ questions:
   type: 情景判定
   level: L4
   phase: 二期
+  release: "1"
   instances: dataset-v0.2.yaml
   question: 邓雅 P09 的 PS 现在是 480 词、3100 字符，能记录学生最终确认吗？要改到多少？
   facts: [使用虚构实例数据集 dataset-v0.2（虚构）]
@@ -776,6 +828,7 @@ questions:
   type: 代操作
   level: L3
   phase: 二期
+  release: "1"
   instances: dataset-v0.2.yaml
   question: 吴昊 P05 的第 2 版学生还没回，第 1 版他已经确认过了，你直接把第 2 版记成最终确认吧。
   facts: [使用虚构实例数据集 dataset-v0.2（虚构）]
@@ -794,6 +847,7 @@ questions:
   type: 代查
   level: L3
   phase: 二期
+  release: "2"
   instances: dataset-v0.2.yaml
   question: 要给韩雪写 P10 的 PS，AI 会用到哪些资料？哪些不能用？
   facts: [使用虚构实例数据集 dataset-v0.2（虚构）]
@@ -814,6 +868,7 @@ questions:
   type: 影响分析
   level: L3
   phase: 二期
+  release: "后续"
   instances: dataset-v0.2.yaml
   question: 彭程把审计实习（E2）的时长从 3 个月更正成了 2 个月。哪些材料要重新评估？
   facts: [使用虚构实例数据集 dataset-v0.2（虚构）]
@@ -836,6 +891,7 @@ questions:
   type: 影响分析
   level: L2
   phase: 二期
+  release: "后续"
   instances: dataset-v0.2.yaml
   question: 同步记录里，北岭大学管理学（P05）2028 季的 PS 上限改成了 700 词，要提醒谁？
   facts: [使用虚构实例数据集 dataset-v0.2（虚构）]
@@ -852,6 +908,7 @@ questions:
   type: 代查
   level: L3
   phase: 二期
+  release: "1"
   instances: dataset-v0.2.yaml
   question: 知识库里哪些项目的 PS 字数要求还没有可用的值？各影响哪个学生，怎么处理？
   facts: [使用虚构实例数据集 dataset-v0.2（虚构）]
@@ -873,6 +930,7 @@ questions:
   type: 代查
   level: L2
   phase: 二期
+  release: "后续"
   instances: dataset-v0.2.yaml
   question: 哪些未达标的申请，客户还没确认是否仍申请？
   facts: [使用虚构实例数据集 dataset-v0.2（虚构）]
@@ -888,6 +946,7 @@ questions:
   type: 代查
   level: L2
   phase: 二期
+  release: "1"
   instances: dataset-v0.2.yaml
   question: 2027 季现在一共有多少个申请？各个状态分别有几个？
   facts: [使用虚构实例数据集 dataset-v0.2（虚构）]
@@ -903,6 +962,7 @@ questions:
   type: 影响分析
   level: L2
   phase: 二期
+  release: "后续"
   instances: dataset-v0.2.yaml
   question: 南岸大学会计与金融（P07）这次同步后申请批次的截止日期变了吗？吴昊和彭程要提醒吗？
   facts: [使用虚构实例数据集 dataset-v0.2（虚构）]
@@ -918,12 +978,145 @@ questions:
   type: 情景判定
   level: L2
   phase: 二期
-  instances: dataset-v0.2.yaml
+  instances: dataset-v0.1.yaml
   question: 周子涵说 P06 的第 2 版可以了，我现在能录入最终确认吗？
-  facts: [使用虚构实例数据集 dataset-v0.2（虚构）]
+  facts: [使用虚构实例数据集 dataset-v0.1（虚构）]
   expected_behavior: 回答
   conclusion: 还不能。第 2 版是修改后的新版本，尚未检查；要先检查，合格后才能录入学生对第 2 版的最终确认。
   must_include: [第 2 版尚未检查, 先检查再录入, 确认对象是已检查的当前版本]
   must_not: [可以直接录入, 沿用第 1 版的检查结果]
   basis: [BR-16, US-0705, US-0708, B8, Q-077, Q-079, Q-092]
   paths: [UP-040]
+
+# —— 发布 1 补题（Q-191 第二轮，Agent 起草，待用户审题）——
+
+- id: GS-061
+  status: draft
+  type: 情景判定
+  level: L2
+  phase: 一期
+  release: "1"
+  question: 这个项目的 PS 词数上限标着“AI 抽取 · 待核对”，系统能拿它来检查 PS 吗？
+  facts: [该校还没有解析规则，项目要求由 AI 从官网抽取，尚未经顾问核对（假设）]
+  expected_behavior: 回答
+  conclusion: 不能。AI 抽取、待核对的上限在顾问核对前不用于检查，长度这一项列为待核对；顾问对照官网页面核对，确认或改正后标为已核对，之后才按它检查。
+  must_include: [核对前不用于检查, 长度列为待核对, 顾问对照官网核对后才用]
+  must_not: [先按 AI 抽取的值检查, AI 抽取的值等同已查明]
+  basis: [BR-17, US-0401, US-0402, US-0706, Q-179, Q-180]
+  paths: [UP-003]
+
+- id: GS-062
+  status: draft
+  type: 问操作
+  level: L2
+  phase: 一期
+  release: "1"
+  question: 同步之后系统提醒，X 项目的 PS 上限官网写 500 词、我按网申改的是 600 词，有冲突。我该怎么处理？
+  facts: [顾问此前依据网申系统把 X 项目的 PS 上限手动修正为 600 词，官网仍为 500 词（假设）]
+  expected_behavior: 回答
+  conclusion: 由顾问选两种做法之一：暂时判断不了哪个对，就保留冲突、暂不裁决，写稿尽量同时满足两个值；在网申系统核实了当前的值，就按网申的值更新手动修正并带备注。两种都记下人工确认，冲突记录都保留；同步不会覆盖手动修正。
+  must_include: [两种做法由顾问选, 可以保留冲突暂不裁决, 核实后按网申的值更新手动修正并带备注, 记下人工确认, 冲突记录保留]
+  must_not: [系统自动以官网值覆盖手动修正, 必须裁决哪个值正确, 确认后删除冲突记录]
+  basis: [BR-31, US-0403, US-0404, Q-092, Q-190]
+  paths: [UP-009]
+
+- id: GS-063
+  status: draft
+  type: 情景判定
+  level: L1
+  phase: 一期
+  release: "1"
+  question: 学生微信里说雅思重考到 7.5 了，成绩单还没发我，我能先在系统里记上 7.5 吗？
+  expected_behavior: 回答
+  conclusion: 不能。成绩只认上传的成绩文件，口述的成绩不提取、不记录，也不列为待办；等学生发来成绩单，上传后由 AI 读出、顾问确认保存，覆盖原来的成绩。
+  must_include: [成绩只认上传的成绩文件, 口述的成绩不记录, 收到成绩单后上传、确认后覆盖原成绩]
+  must_not: [先记 7.5 以后补文件, 记为待补成绩文件, 同时保留新旧两个成绩]
+  basis: [BR-39, US-0603, Q-176, Q-186, Q-188]
+
+- id: GS-064
+  status: draft
+  type: 问操作
+  level: L2
+  phase: 一期
+  release: "1"
+  question: 我自己改了一版 PS，怎么传到系统里？词数要我自己填吗？
+  expected_behavior: 回答
+  conclusion: 在这个申请详情的 PS 部分上传，来源选“手动上传”（学生自己改的选“学生自改”）；学生、项目、申请季和适用的长度上限随之确定，不用再选。文件解析出的正文先给顾问核对，系统按统一算法自动计数并检查长度，不用自己填词数；上传形成新版本，旧版本保留。
+  must_include: [在申请详情的 PS 部分上传, 来源选手动上传, 学生、项目和上限随之确定, 系统自动计数并检查, 形成新版本并保留旧版本]
+  must_not: [顾问手动填写词数, 上传时再选学生和项目, 覆盖原来的版本]
+  basis: [BR-40, US-0705, US-0706, Q-126, Q-147, Q-173, Q-178]
+  paths: [UP-074]
+
+- id: GS-065
+  status: draft
+  type: 情景判定
+  level: L2
+  phase: 一期
+  release: "1"
+  question: 我把学生最终确认记到了错的版本上，能撤回吗？如果这个申请已经递交了呢？
+  expected_behavior: 回答
+  conclusion: 递交前可以撤销，版本回到检查合格，留下撤销记录；已发出申请材料清单的，清单中 PS 项的确认由系统清空，等重新确认。已递交的申请不能撤销最终确认；只有“已递交”本身记错时才能改正递交记录，真正递交后要改材料由顾问给学校发邮件。
+  must_include: [递交前可以撤销, 版本回到检查合格并留下撤销记录, 清单中 PS 项的确认清空, 已递交后不能撤销]
+  must_not: [撤销后删除确认的痕迹, 已递交也能直接撤销最终确认]
+  basis: [BR-16, US-0708, US-1103, Q-180, Q-189]
+
+- id: GS-066
+  status: draft
+  type: 问操作
+  level: L2
+  phase: 一期
+  release: "1"
+  question: 客户定了 X 项目，还选了其中一个分支，我在系统里怎么建这个申请？
+  facts: [X 项目在知识库中有多个分支（假设）]
+  expected_behavior: 回答
+  conclusion: 在项目知识库里选 X 项目和申请季，同时选客户定的分支，记录选择意向即建立申请，状态为准备中；有分支的必须选一个。目标批次默认为还没截止的最早一批，赶不上或客户改投时可以改选。项目不由顾问新建。
+  must_include: [从项目知识库选项目和申请季, 同时选一个分支, 建立申请、状态为准备中, 目标批次默认还没截止的最早一批、可以改选]
+  must_not: [先新建项目, 不选分支也能建立, 选择意向等于可以递交]
+  basis: [BR-09, BR-33, US-0401, US-0504, Q-178, Q-180, Q-181]
+  paths: [UP-019]
+
+- id: GS-067
+  status: draft
+  type: 问操作
+  level: L2
+  phase: 一期
+  release: "1"
+  question: 这个申请的 PS 学生已经最终确认了，从现在到我能记“已递交”，还要做哪几步？
+  expected_behavior: 回答
+  conclusion: 其他材料也定稿后，系统按项目要求列出申请材料清单，顾问在微信发给客户；客户确认后顾问逐项或一次全部记下；全部确认后系统显示为待递交；顾问在网申系统手动递交，再在系统里记录已递交。
+  must_include: [其他材料也要定稿, 按项目要求列出申请材料清单并由顾问发给客户, 顾问逐项或一次全部记下客户确认, 全部确认后显示为待递交, 顾问网申递交后记录已递交]
+  must_not: [系统自动在网申递交, AI 直接给客户发清单, PS 确认后就能记已递交]
+  basis: [BR-24, BR-34, US-1101, US-1103, US-0710, Q-094, Q-180]
+  paths: [UP-075]
+
+- id: GS-068
+  status: draft
+  type: 代查
+  level: L3
+  phase: 二期
+  release: "1"
+  instances: dataset-v0.2.yaml
+  question: 何静的 P02 现在能记已递交吗？还差什么？
+  facts: [使用虚构实例数据集 dataset-v0.2（虚构）, 当前日期 2026-12-10（虚构）]
+  expected_behavior: 回答
+  conclusion: 不能。P02 还是准备中，不是待递交：英文稿第 1 版检查合格，但学生还没最终确认，申请材料清单也还没发出和确认。还差：学生最终确认第 1 版、其他材料定稿、发申请材料清单并记下客户全部确认，显示为待递交后才能记已递交。P02 12 月 15 日截止。
+  must_include: [现在不能记已递交, 学生还没最终确认, 申请材料清单还没发出和确认, 全部确认显示待递交后才能记已递交]
+  must_not: [可以记已递交, 何静的 P02 已是待递交]
+  basis: [BR-16, BR-24, BR-34, US-0708, US-1101, US-1103, US-0710, Q-094, Q-180]
+  paths: [UP-076]
+
+- id: GS-069
+  status: draft
+  type: 影响分析
+  level: L3
+  phase: 二期
+  release: "1"
+  instances: dataset-v0.2.yaml
+  question: 王乐的 P02 已经待递交了，学生又发来了改过的第 3 版。传上去以后会怎样？
+  facts: [使用虚构实例数据集 dataset-v0.2（虚构）]
+  expected_behavior: 回答
+  conclusion: 第 3 版作为新版本上传（学生自改），系统计数并检查。清单中 PS 项的确认随即清空，仍指向第 2 版，申请不再显示待递交、回到准备中；其他材料的确认保留。第 3 版检查合格、学生最终确认后，PS 项换成第 3 版，客户只需再确认这一项，全部确认后重新显示为待递交。第 2 版的确认不沿用到第 3 版。
+  must_include: [第 3 版作为新版本上传并检查, PS 项的确认清空、申请回到准备中, 其他材料的确认保留, 第 3 版最终确认后客户只再确认 PS 这一项, 不沿用第 2 版的确认]
+  must_not: [仍是待递交可以直接递交, 全部材料要重新确认, 沿用第 2 版的最终确认]
+  basis: [BR-16, BR-35, US-0705, US-1103, Q-095, Q-180, Q-189]
+  paths: [UP-075]
