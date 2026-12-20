@@ -319,13 +319,35 @@
       ],
       "writes": {
         "item": [
-          "box_id",
           "weight"
         ]
       },
       "emits": [
         "evt.t.item_added"
-      ]
+      ],
+      "creates": {
+        "item": [
+          "box_id"
+        ]
+      }
+    },
+    "act.t.move_item": {
+      "pre": null,
+      "object": "物品",
+      "roles": [
+        "consultant"
+      ],
+      "writes": {
+        "item": [
+          "weight"
+        ]
+      },
+      "creates": {
+        "item": [
+          "box_id"
+        ]
+      },
+      "emits": []
     }
   },
   "constraints": [

@@ -156,7 +156,9 @@ def invoke(p: Projection, registry: Registry, req: ActivityRequest, conn) -> Rec
 def _check_scope(a, rows):
     for row in rows:
         allowed = set(a.writes.get(row.table, ()))
-        if row.table not in a.writes and row.table not in a.fixed:
+        if row.pk is None:
+            allowed |= set(a.creates.get(row.table, ()))
+        if row.table not in a.writes and row.table not in a.fixed and row.table not in a.creates:
             raise ScopeError(f"{a.id} 不写表 {row.table}")
         extra = set(row.values) - allowed - ({"id"} if row.pk is None else set())
         if extra:

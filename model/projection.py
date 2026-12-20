@@ -80,9 +80,15 @@ def build(version: str) -> dict:
             members[a["name"]] = m
         for c, _, _, why in T.EXTRA_COLS.get(k, []):
             members[why.split("（")[0]] = {"column": c}
+        states = {}
         if o.get("states"):
+            key_of = {v["name"]: v["key"] for v in o["states"]["values"]}
             members["状态"] = {"column": "status", "values": {v["key"]: v["name"] for v in o["states"]["values"]}}
-        objects[o["name"]] = {"id": o["id"], "table": k, "members": members, "relations": {}}
+            states = {"transitions": [
+                {"from": key_of.get(t["from"]) if t.get("from") else None, "to": key_of[t["to"]], "by": t["by"],
+                 "when": t.get("when_check")}
+                for t in o["states"].get("transitions", []) if t.get("status", "active") == "active"]}
+        objects[o["name"]] = {"id": o["id"], "table": k, "members": members, "relations": {}, "states": states}
 
     # 引用类型的成员：到一的关联，名称取成员名称
     for (k, key), (tgt, _) in T.REF_TARGET.items():
@@ -128,18 +134,109 @@ def build(version: str) -> dict:
             spec["text"] = f.get("rule")
         facts[f"{owner['name']}.{f['name']}"] = spec
 
+    by_name = {o["name"]: (k, o) for k, o in in_db.items()}
+    retained_by_ref = {ref: f["retained"] for ref, f in facts.items() if "retained" in f}
+
+    def column_of(ref):
+        """后置结果中的“对象.成员” -> (表, 列)；不建表或不存储的返回 None。"""
+        obj, _, member = ref.partition(".")
+        if obj not in by_name:
+            return None
+        k, o = by_name[obj]
+        a = next((x for x in o.get("attributes", []) if x["name"] == member), None)
+        if a is None:
+            return None
+        if (k, a["key"]) in T.SPLIT:
+            spec = objects[obj]["members"][member]["list"]
+            return spec["table"], spec["column"]
+        if (k, a["key"]) in T.REPLACED:
+            return k, T.REPLACED[(k, a["key"])]
+        if (k, a["key"]) in T.SKIP:
+            return None
+        if a.get("type") in T.REF_TYPES:
+            return k, a["key"] + "_id"
+        return k, a["key"]
+
+    def value_key(ref, name):
+        obj, _, member = ref.partition(".")
+        values = objects.get(obj, {}).get("members", {}).get(member, {}).get("values", {})
+        return next((k for k, n in values.items() if n == name), name)
+
     activities = {}
     for a in (e for e in els.values() if e["id"].startswith("act.")):
         pre_text = str(a.get("pre", "")).strip()
+        post = a.get("post") or {}
+        outputs = [els[x]["name"] for x in a.get("outputs", []) if x in els and els[x].get("name") in objects]
+        writes, fixed = {}, {}
+        for ref in post.get("attributes", []):
+            tc = column_of(ref)
+            if tc is None:
+                continue
+            if ref in (post.get("fixed") or {}):
+                fixed.setdefault(tc[0], {})[tc[1]] = value_key(ref, post["fixed"][ref])
+            else:
+                writes.setdefault(tc[0], set()).add(tc[1])
+        # 所属实例的外键：只在插入时可写（输出对象和本活动写到的表；列表子表的外键）
+        creates = {}
+        for t in {objects[n]["table"] for n in outputs} | set(writes):
+            cols = [col for col, *_ in T.FKS.get(t, [])]
+            cols += [fk_column(child, owner) for (owner, _), child in T.SPLIT.items() if child == t]
+            if cols:
+                creates[t] = sorted(set(cols))
+        # 状态转换条件引用的留存事实：本活动写事实表（如检查时写“是否超长”）
+        for name in outputs:
+            for tr in objects[name]["states"].get("transitions", []) if objects[name]["states"] else []:
+                if tr["by"] != a["id"] or not tr["when"]:
+                    continue
+                for ref, _ in expr_refs(tr["when"]):
+                    if ref in retained_by_ref:
+                        r = retained_by_ref[ref]
+                        writes.setdefault(r["table"], set()).update({r["column"], "value", "basis", "computed_at", "model_version"})
         activities[a["id"]] = {
             "pre": a.get("pre_check"),
             "pre_text": None if pre_text in ("—", "", "None") else pre_text,
-            "role": a.get("role"),
+            "object": outputs[0] if outputs else None,
+            "roles": roles_for(a),
             "execution_level": a.get("execution_level"),
-            "post": a.get("post"),
+            "writes": {t: sorted(c) for t, c in sorted(writes.items())},
+            "creates": creates,
+            "fixed": fixed,
+            "emits": post.get("emits", []),
         }
 
-    return {"version": version, "objects": objects, "facts": facts, "activities": activities}
+    obj_name = {o["id"]: o["name"] for o in els.values() if o["id"].startswith("obj.")}
+    constraints = [
+        {"id": r["id"], "applies_to": obj_name.get(r["applies_to"], r["applies_to"]), "result": r["result"], "check": r["check"]}
+        for r in els.values()
+        if r["id"].startswith("rule.") and r.get("use") == "constraint" and r.get("result") != "allow" and "check" in r
+    ]
+    policies = [
+        {"id": x["id"], "trigger": x["trigger"] if isinstance(x["trigger"], list) else [x["trigger"]],
+         "when": x.get("when_check"), "then": x["then"], **({"schedule": x["schedule"]} if x.get("schedule") else {})}
+        for x in els.values() if x["id"].startswith("pol.")
+    ]
+
+    return {"version": version, "objects": objects, "facts": facts, "activities": activities,
+            "constraints": sorted(constraints, key=lambda c: c["id"]), "policies": sorted(policies, key=lambda p: p["id"])}
+
+
+# 模型角色 -> 可执行的登录角色（工单 04，用户确认）：顾问的活动由顾问执行（执行前确认的也在顾问确认后以顾问身份执行）；
+# AI 助手的活动由后台任务以系统身份执行，执行前确认的另允许顾问；系统的活动只由系统执行；运营不执行业务活动。
+def roles_for(a):
+    role = a.get("role", "").rpartition(".")[2]
+    if role == "consultant":
+        return ["consultant"]
+    if role == "ai_assistant":
+        return ["system", "consultant"] if a.get("execution_level") == "执行前确认" else ["system"]
+    if role == "system":
+        return ["system"]
+    return []
+
+
+def expr_refs(e):
+    sys.path.insert(0, str(ROOT))
+    from model import expr as X
+    return X.refs(e)
 
 
 def unresolved(p: dict) -> list[str]:
@@ -148,6 +245,8 @@ def unresolved(p: dict) -> list[str]:
     from model import expr as X
     out = set()
     exprs = [a["pre"] for a in p["activities"].values() if a["pre"]] + [f["expr"] for f in p["facts"].values() if "expr" in f]
+    exprs += [t["when"] for o in p["objects"].values() for t in (o["states"] or {}).get("transitions", []) if t["when"]]
+    exprs += [x["when"] for x in p["policies"] if x["when"]] + [c["check"] for c in p["constraints"]]
     for e in exprs:
         for ref, _ in X.refs(e):
             head, _, tail = ref.partition(".")

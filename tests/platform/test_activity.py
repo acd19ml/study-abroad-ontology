@@ -198,3 +198,13 @@ def test_precondition_is_never_skipped_for_lack_of_a_target(conn):
         invoke(P, _adder(), ActivityRequest("act.t.add_item", None, {}, CONSULTANT, "page"), conn)
     assert not isinstance(ex.value, Rejection)  # 调用方的程序错误
     assert one(conn, "SELECT count(*) FROM item") == (0,)
+
+
+def test_owner_foreign_key_is_writable_only_when_inserting(conn):
+    from server.activity import ScopeError
+    conn.execute("INSERT INTO item (id, box_id, weight) VALUES (10, 1, 3)")
+    reg = Registry()
+    reg.handles("act.t.move_item")(lambda ctx: Writes(rows=[Row("item", 10, {"box_id": 2})]))
+    with pytest.raises(ScopeError):
+        invoke(P, reg, ActivityRequest("act.t.move_item", ("物品", 10), {}, CONSULTANT, "page"), conn)
+    assert one(conn, "SELECT box_id FROM item WHERE id = 10") == (1,)

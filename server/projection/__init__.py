@@ -99,6 +99,11 @@ class ActivitySpec:
         return self.raw.get("writes", {})
 
     @property
+    def creates(self) -> dict[str, list[str]]:
+        """只在插入时允许写的列：所属实例的外键。"""
+        return self.raw.get("creates", {})
+
+    @property
     def fixed(self) -> dict[str, dict]:
         """固定写入：表 -> {列: 取值编号}。"""
         return self.raw.get("fixed", {})
