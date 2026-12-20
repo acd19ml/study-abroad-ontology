@@ -62,7 +62,7 @@ US-0401-AC6:
   - {at: obj.apply.requirement_item_source/核实日期, p: 最近一次在官网核实的日期}
 US-0401-AC8:
   - {at: obj.apply.school/国家或地区, p: 项目知识库列表按它分组}
-  - nonmodel: 列表页的分组和显示哪些列属于界面（OQ-29）
+  - nonmodel: 列表页的分组、显示哪些列和排序属于界面（Q-229）
 US-0401-AC9:
   - {at: obj.apply.application_round, p: 一个项目的申请往往分为多个批次}
   - {at: obj.apply.application_round/滚动录取, p: 官网写“额满即止”等、没有固定截止的为是}
