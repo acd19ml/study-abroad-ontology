@@ -310,7 +310,7 @@ flowchart TB
 
 ## 10. 与 BA-L1 的对应
 
-发布 1 涉及 28 个业务活动（按 PRD 第 8 节发布 1 的故事和范围外条目逐个核对 `model/contexts/apply/activities.yaml`）。“承载”指由哪个部件执行；顾问的业务活动都经页面 → 接口层 → 入口。
+发布 1 涉及 31 个业务活动（按 PRD 第 8 节发布 1 的故事和范围外条目逐个核对 `model/contexts/apply/activities.yaml`；其中 3 个是实现设计时补的，Q-199）。“承载”指由哪个部件执行；顾问的业务活动都经页面 → 接口层 → 入口。
 
 | 业务活动 | 执行等级 | 承载 | 扩展点 |
 |---|---|---|---|
@@ -321,7 +321,10 @@ flowchart TB
 | `act.apply.verify_ai_requirement` 核对 AI 抽取的要求 | 仅人工 | 页面 → 入口（复核列表） | — |
 | `act.apply.record_manual_correction` 录入手动修正 | 执行前确认 | 页面 → 入口 | — |
 | `act.apply.confirm_conflict` 人工确认冲突 | 仅人工 | 页面 → 入口 | — |
+| `act.apply.create_student` 建立学生 | 仅人工 | 页面 → 入口 | — |
 | `act.apply.record_intention` 记录选择意向 | 仅人工 | 页面 → 入口 | — |
+| `act.apply.mark_other_materials_final` 标记其他材料已定稿 | 仅人工 | 页面 → 入口 | — |
+| `act.apply.unmark_other_materials_final` 撤销其他材料已定稿 | 仅人工 | 页面 → 入口 | — |
 | `act.apply.change_target_round` 改选目标批次 | 仅人工 | 页面 → 入口 | — |
 | `act.apply.send_checklist` 发出申请材料清单 | 执行前确认 | 页面 → 入口 | — |
 | `act.apply.record_checklist_confirmation` 记录清单项确认 | 仅人工 | 页面 → 入口 | — |
