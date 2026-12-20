@@ -124,15 +124,16 @@ activities:
   status: active
   untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   capability: cap.apply.program_knowledge
-  inputs: [obj.apply.requirement_conflict]
-  outputs: [obj.apply.requirement_conflict]
+  inputs: [obj.apply.requirement_conflict, 选定方案, 网申系统中核实的值]
+  outputs: [obj.apply.requirement_conflict, obj.apply.manual_correction, obj.apply.program_requirement]
   pre: —
   post:
-    effect: 记录顾问的确认
-    attributes: [冲突记录.人工确认]
+    effect: 记录顾问的确认。选“保留冲突，暂不裁决”的只记人工确认。选“核实后更新手动修正”的，按网申系统中核实的值新增一条手动修正记录（带备注），并把这个值写回项目要求上对应的上限，检查以它为准；网申的值已与官网一致的同样按此写回（Q-190、Q-225）。冲突记录保留
+    attributes: [冲突记录.人工确认, 手动修正记录.修正的要求项, 手动修正记录.修正值, 手动修正记录.来源, 手动修正记录.修正人, 手动修正记录.修正时间, 项目要求.PS 词数上限, 项目要求.PS 字符数上限]
+    emits: [evt.apply.requirement_changed]
   role: role.apply.consultant
   execution_level: 仅人工  # 顾问的裁决（Q-142）
-  refs: [BR-31, US-0403-AC4]
+  refs: [BR-31, US-0403-AC4, Q-190, Q-225]
 
 # ---------- 选校与申请 ----------
 

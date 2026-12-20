@@ -1,6 +1,6 @@
 # 模块详细设计：`student_profile` 学生与背景事实
 
-- 状态：待用户审阅（Q-212）。
+- 状态：用户已审阅（2026-12-20，Q-212）。
 - 类别：A 类；扩展点在 `server/student_profile/extensions/`（C 类）。
 - 依据：架构设计 6.1、7.3；实现设计第 2.4 节；[数据表明细](../data-tables.md)；BA-L1 能力 `cap.apply.background_facts`；扩展点 `ext.apply.transcript_template`、`ext.apply.ai_extract_background_facts`（Q-211）。
 
