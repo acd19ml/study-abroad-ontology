@@ -95,6 +95,11 @@ def _atom(c, want, dom: Domain, facts):
     v = c[2] if len(c) == 3 else None
     if isinstance(v, dict) and "ref" in v:
         r2 = v["ref"]
+        if op in ("=", "!=") and not ({ref, r2} & dom.numeric):
+            # 相等比较：按两边的取值范围取样例（枚举取名称，否则文本），不默认为数字
+            base = dom.sample(ref) if dom.values(ref) else dom.sample(r2)
+            same, diff = {r2: base, ref: base}, {r2: base, ref: dom.other(ref, base)}
+            return [same if (op == "=") == want else diff]
         base = 5
         sub = {r2: base}
         shifted = {"=": base, "!=": base + 1, ">": base + 1, ">=": base, "<": base - 1, "<=": base}
@@ -565,6 +570,15 @@ def _activity(p, a, edge, conn, schema, tables, dom, call, report):
                 continue
             r, before, after = invoke_case("consultant", given, pk)
             rule_res.exercised = True
+            if c.get("scope") == "item":
+                item = given.get(f"参数.{c['param']}")
+                if not 200 <= r.status_code < 300 or [c["id"], item] not in _json(r).get("withheld", []):
+                    msg = f"{a.id}：逐项约束违反时应照常执行、回执列出不写的项 {item}，接口返回 {r.status_code} {_json(r)}"
+                    rule_res.fail(msg)
+                    res.fail(msg)
+                else:
+                    rule_res.ok()
+                continue
             if c["result"] == "deny":
                 body = _json(r)
                 if r.status_code != 422 or body.get("rule_id") != c["id"]:

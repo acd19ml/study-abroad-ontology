@@ -86,3 +86,10 @@ def test_policy_registration_is_exercised(report):
 
 def test_policy_whose_target_is_not_implemented_is_untestable(report):
     assert status(report, "pol.t.not_built") == "untestable"
+
+
+def test_item_scope_constraint_expects_the_item_withheld_not_a_rejection(report):
+    """逐项约束（Q-232）：违反时活动照常成功，回执列出不写的项；漏标逐项的实现记失败。"""
+    assert status(report, "rule.t.keep_named") == "pass", report["rule.t.keep_named"]
+    assert status(report, "rule.t.keep_named_raw") == "fail"
+    assert any("不写" in d for d in report["rule.t.keep_named_raw"]["details"]), report["rule.t.keep_named_raw"]

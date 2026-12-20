@@ -105,3 +105,25 @@ def test_list_member_stored_in_child_table(conn):
     assert rules.check_pre(P, "act.t.fragile", ("盒子", 1), {}, conn).result == "yes"
     assert rules.check_pre(P, "act.t.untagged", ("盒子", 1), {}, conn).result == "no"
     assert rules.check_pre(P, "act.t.untagged", ("盒子", 2), {}, conn).result == "yes"
+
+
+def test_system_parameter_comes_from_the_registered_provider_unless_given(conn):
+    """系统参数（如“今天”）由业务模块登记提供方，按目标实例给值；调用方给出的（测试固定日期）优先；没有提供方即信息不足。"""
+    seen = []
+
+    def provider(p, target, c):
+        seen.append(target)
+        return 10 if target[1] == 1 else None
+
+    box(conn, 1)
+    box(conn, 2)
+    rules.register_system_param("门槛", provider)
+    try:
+        cond = ["盒子.容量", ">=", {"ref": "参数.门槛"}]
+        assert rules.holds(P, cond, ("盒子", 1), {}, conn) is True  # 容量 10 >= 10
+        assert seen == [("盒子", 1)]
+        assert rules.holds(P, cond, ("盒子", 1), {"门槛": 11}, conn) is False
+        assert rules.holds(P, cond, ("盒子", 2), {}, conn) is None  # 提供方给不出值
+    finally:
+        rules.register_system_param("门槛", None)
+    assert rules.holds(P, cond, ("盒子", 1), {}, conn) is None

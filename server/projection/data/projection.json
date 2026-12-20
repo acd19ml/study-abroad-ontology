@@ -1831,7 +1831,9 @@
     ]
    },
    "id": "rule.apply.sync_keeps_manual_correction",
-   "result": "deny"
+   "param": "要求项",
+   "result": "deny",
+   "scope": "item"
   },
   {
    "applies_to": "act.apply.check_ps_content",
@@ -4027,6 +4029,10 @@
      "column": "word_count"
     }
    },
+   "owner": {
+    "column": "ps_version_id",
+    "object": "PS 版本"
+   },
    "relations": {
     "PS 版本": {
      "column": "ps_version_id",
@@ -4086,6 +4092,10 @@
       "zh": "中文"
      }
     }
+   },
+   "owner": {
+    "column": "ps_document_id",
+    "object": "PS 稿件"
    },
    "relations": {
     "PS 回答": {
@@ -4250,6 +4260,10 @@
      "column": "item"
     }
    },
+   "owner": {
+    "column": "program_requirement_id",
+    "object": "项目要求"
+   },
    "relations": {
     "项目要求": {
      "column": "program_requirement_id",
@@ -4298,6 +4312,10 @@
     "来源优先规则": {
      "column": "priority"
     }
+   },
+   "owner": {
+    "column": "school_id",
+    "object": "学校"
    },
    "relations": {
     "学校": {
@@ -4362,6 +4380,10 @@
      "column": "item"
     }
    },
+   "owner": {
+    "column": "program_requirement_id",
+    "object": "项目要求"
+   },
    "relations": {
     "项目要求": {
      "column": "program_requirement_id",
@@ -4387,6 +4409,10 @@
     "要求项": {
      "column": "item"
     }
+   },
+   "owner": {
+    "column": "program_requirement_id",
+    "object": "项目要求"
    },
    "relations": {
     "项目要求": {
@@ -4417,6 +4443,10 @@
      }
     }
    },
+   "owner": {
+    "column": "program_requirement_id",
+    "object": "项目要求"
+   },
    "relations": {
     "项目要求": {
      "column": "program_requirement_id",
@@ -4437,6 +4467,10 @@
      "column": "min_value"
     }
    },
+   "owner": {
+    "column": "program_requirement_id",
+    "object": "项目要求"
+   },
    "relations": {
     "项目要求": {
      "column": "program_requirement_id",
@@ -4453,6 +4487,10 @@
     "确认日期": {
      "column": "confirmed_on"
     }
+   },
+   "owner": {
+    "column": "material_checklist_id",
+    "object": "申请材料清单"
    },
    "relations": {
     "PS 版本": {
@@ -4616,6 +4654,10 @@
      "column": "results_on"
     }
    },
+   "owner": {
+    "column": "program_requirement_id",
+    "object": "项目要求"
+   },
    "relations": {
     "申请": {
      "column": "target_round_id",
@@ -4634,6 +4676,10 @@
   "申请材料清单": {
    "id": "obj.apply.material_checklist",
    "members": {},
+   "owner": {
+    "column": "application_id",
+    "object": "申请"
+   },
    "relations": {
     "清单项": {
      "column": "material_checklist_id",
@@ -4750,6 +4796,10 @@
      }
     }
    },
+   "owner": {
+    "column": "student_id",
+    "object": "学生"
+   },
    "relations": {
     "学生": {
      "column": "student_id",
@@ -4777,6 +4827,10 @@
      "column": "pasted_at"
     }
    },
+   "owner": {
+    "column": "student_id",
+    "object": "学生"
+   },
    "relations": {
     "学生": {
      "column": "student_id",
@@ -4799,6 +4853,10 @@
     "要求项": {
      "column": "item"
     }
+   },
+   "owner": {
+    "column": "program_requirement_id",
+    "object": "项目要求"
    },
    "relations": {
     "项目要求": {
@@ -4882,6 +4940,10 @@
     "课程": {
      "column": "curriculum"
     }
+   },
+   "owner": {
+    "column": "program_id",
+    "object": "申请项目"
    },
    "relations": {
     "冲突记录": {
@@ -5091,5 +5153,5 @@
    }
   }
  ],
- "version": "model-v0+7090970"
+ "version": "model-v0+7090970+dirty"
 }

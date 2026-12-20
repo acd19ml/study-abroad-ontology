@@ -149,7 +149,17 @@ class _Given(dict):
             return self.ctx.to_one_path(self.target, head)
         return False, None
 
+    def _system(self, ref):
+        """系统参数：调用方没给时向登记的提供方要，按目标实例给值；给不出为信息不足。"""
+        if isinstance(ref, str) and ref.startswith(PARAM) and ref not in self.inputs:
+            fn = _SYSTEM_PARAMS.get(ref[len(PARAM):])
+            if fn is not None:
+                v = fn(self.ctx.p, (self.target.obj, self.target.pk), self.ctx.conn)
+                if v is not None:
+                    self.inputs[ref] = v
+
     def __contains__(self, ref):
+        self._system(ref)
         if ref in self.inputs:
             return True
         if not isinstance(ref, str):
@@ -165,6 +175,7 @@ class _Given(dict):
         return tail in spec.members or tail in spec.relations
 
     def __getitem__(self, ref):
+        self._system(ref)
         if ref in self.inputs:
             return self.inputs[ref]
         reachable, row = self._row_for(ref)
@@ -178,6 +189,16 @@ class _Given(dict):
 
 
 PARAM = "参数."  # 表达式语言的保留前缀：活动的输入参数（受限表达式约定，非业务术语）
+_SYSTEM_PARAMS: dict = {}
+
+
+def register_system_param(name: str, provider) -> None:
+    """登记系统参数的提供方 provider(projection, 目标实例, conn) -> 取值或 None；业务模块在导入时登记（如“今天”按
+    目标所在地当地日期，rules.md 第 3 节）。provider 为 None 即撤销。"""
+    if provider is None:
+        _SYSTEM_PARAMS.pop(name, None)
+    else:
+        _SYSTEM_PARAMS[name] = provider
 
 
 def _situation(p: Projection, target: ObjRef, inputs: dict, conn) -> X.Situation3:
@@ -230,7 +251,7 @@ def check_constraints(p: Projection, activity_id: str, subjects: list[ObjRef], i
     subjects 第一个是活动作用的实例；信息不足的不算违反（由前置条件负责缺信息）。"""
     out = []
     for c in p.constraints():
-        if c.get("check") is None:
+        if c.get("check") is None or c.get("scope") == "item":
             continue
         if c["applies_to"] == activity_id:
             targets = subjects[:1]
@@ -239,6 +260,14 @@ def check_constraints(p: Projection, activity_id: str, subjects: list[ObjRef], i
         if any(holds(p, c["check"], t, inputs, conn) is True for t in targets):
             out.append((c["id"], c["result"]))
     return out
+
+
+def check_item(p: Projection, activity_id: str, owner: ObjRef, item, inputs: dict, conn) -> list[str]:
+    """逐项约束（Q-232）：本活动写 owner 的 item 这一项时违反的规则 ID。入口据此不写该项；
+    处理函数可先问同一函数，决定是否另写后置结果（另一种记录），不自己判断规则。"""
+    return [c["id"] for c in p.constraints()
+            if c.get("scope") == "item" and c["applies_to"] == activity_id
+            and holds(p, c["check"], owner, {**inputs, c["param"]: item}, conn) is True]
 
 
 def check_pre(p: Projection, activity_id: str, target: ObjRef, inputs: dict, conn) -> Verdict:

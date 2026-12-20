@@ -48,6 +48,7 @@ class ObjectSpec:
     members: dict[str, Member]
     relations: dict[str, Relation]
     transitions: tuple = ()  # ({from, to, by, when}, ...)：状态编号；from 为 None 表示新建
+    owner: tuple | None = None  # (所属对象名称, 本表指向它的外键列)：组合关系的上一级，一致性边界据此找根
 
     def member(self, name) -> Member:
         try:
@@ -124,6 +125,7 @@ class Projection:
                 relations={r: Relation(r, s["object"], s["many"], s["column"], s.get("inverse", False))
                            for r, s in o.get("relations", {}).items()},
                 transitions=tuple((o.get("states") or {}).get("transitions", ())),
+                owner=(o["owner"]["object"], o["owner"]["column"]) if o.get("owner") else None,
             )
             for name, o in data["objects"].items()
         }

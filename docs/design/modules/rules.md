@@ -21,6 +21,8 @@ def fact(fact_id: str, target: ObjRef, conn) -> FactValue
 def predict(activity_id: str, target: ObjRef | None, inputs: dict, conn) -> Verdict  # 问 AI 预判，同 check_pre，只读事务
 def holds(expr, target: ObjRef, inputs: dict, conn) -> bool | None  # 状态转换、策略条件共用（工单 03）
 def reach(start: ObjRef, target_object: str, conn) -> list  # 沿关联找策略目标活动作用的实例（工单 03）
+def check_item(activity_id: str, owner: ObjRef, item, inputs: dict, conn) -> list[str]  # 逐项约束：写该项时违反的规则（Q-232）
+def register_system_param(name: str, provider) -> None  # 业务模块登记系统参数的提供方（如“今天”，工单 06）
 ```
 
 实现时各函数第一个参数为投影（工单 02、03）。`check_constraints` 实为 `(activity_id, subjects, inputs, conn) -> list[(rule_id, result)]`：第一个主体是活动作用的实例，结果含 deny / flag / escalate，由入口决定是否拦截。
@@ -47,7 +49,7 @@ flowchart LR
 - 引用业务事实（如“申请.待递交”）时，递归求该事实的口径；留存的事实（是否超长）读事实表，不重算。
 - 只读，不加锁；入口调用时用入口的事务连接，看到本事务内已写入的数据（约束在写入后求值）。
 - 取值为空即“未录入”；三值求值中缺少必要引用返回 `missing`。投影中有“到一”的路径、但关联实例不存在（如可选的一对一没有记录），同样按“未录入”处理，不算信息不足；列表成员的子表没有行也是“未录入”（工单 02）。只有留存的事实没有记录、或引用在投影中无从解析时，才是 `missing`。
-- 参数：表达式中的 `参数.<名称>` 由调用方或系统提供。系统参数“今天”按学校所在地（国家或地区）的当天日期给出，国家或地区到时区的对应写在配置中（Q-209）；测试中固定为具体日期。
+- 参数：表达式中的 `参数.<名称>` 由调用方或系统提供。系统参数“今天”按学校所在地（国家或地区）的当天日期给出，国家或地区到时区的对应写在配置中（Q-209）；测试中固定为具体日期。实现（工单 06）：平台只提供登记，提供方 `provider(投影, 目标实例, conn)` 由业务模块登记（“今天”由项目知识库按每校配置的时区给出）；调用方给出同名输入时优先；给不出值为信息不足。
 
 ## 4. 关键流程：前置条件求值
 

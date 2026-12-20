@@ -108,6 +108,8 @@ def build(version: str) -> dict:
         rel_a = objects[name_of[a]]["relations"]
         rel_b = objects[name_of[b]]["relations"]
         if (col := fk_column(b, a)):  # 外键在终点表
+            if r.get("kind") == "composition":  # 一致性边界：成员记下所属对象，入口锁根对象
+                objects[name_of[b]]["owner"] = {"object": name_of[a], "column": col}
             rel_a.setdefault(name_of[b], {"object": name_of[b], "many": many(right), "column": col,
                                           **({} if many(right) else {"inverse": True})})
             rel_b.setdefault(name_of[a], {"object": name_of[a], "many": False, "column": col})
@@ -206,7 +208,9 @@ def build(version: str) -> dict:
 
     obj_name = {o["id"]: o["name"] for o in els.values() if o["id"].startswith("obj.")}
     constraints = [
-        {"id": r["id"], "applies_to": obj_name.get(r["applies_to"], r["applies_to"]), "result": r["result"], "check": r["check"]}
+        {"id": r["id"], "applies_to": obj_name.get(r["applies_to"], r["applies_to"]), "result": r["result"], "check": r["check"],
+         **({"scope": "item", "param": next(k for k, v in r["params"].items() if v.get("by") == "调用方输入")}
+            if r.get("scope") == "逐项" else {})}
         for r in els.values()
         if r["id"].startswith("rule.") and r.get("use") == "constraint" and r.get("result") != "allow" and "check" in r
     ]

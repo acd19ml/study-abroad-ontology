@@ -10,6 +10,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable
 
+import psycopg
 from psycopg import sql
 
 from server import rules, tasks
@@ -33,11 +34,13 @@ class Row:
     table: str
     pk: object | None  # None 表示插入
     values: dict  # 列 -> 值
+    item: tuple | None = None  # ((对象名称, 主键), 项)：这一行写的是该实例的哪一项，逐项约束据此判断（Q-232）
 
 
 @dataclass
 class Writes:
     rows: list[Row] = field(default_factory=list)
+    removes: list[tuple] = field(default_factory=list)  # (表, 主键)：逐个移除的组合成员；不提供按集合清空（Q-215）
     events: list[str] | None = None  # 实际发生的事件，缺省为活动产生的全部事件
 
 
@@ -58,6 +61,8 @@ class Receipt:
     model_version: str
     run_id: str
     flags: list[str] = field(default_factory=list)  # 违反但不拦截的规则（提示、交人工）
+    withheld: list[tuple] = field(default_factory=list)  # 逐项约束不让写的项：(规则 ID, 项)
+    removed: dict = field(default_factory=dict)  # 表 -> [主键]：移除的组合成员
 
 
 class Rejection(tasks.Blocked):
@@ -71,6 +76,20 @@ class Rejection(tasks.Blocked):
     @property
     def blocked_by(self):
         return self.rule_id or self.activity_id
+
+
+class RegistryError(Exception):
+    """启动核对不通过：程序错误。"""
+
+
+def check_registry(p: Projection, registry: "Registry", declared) -> None:
+    """启动核对：已上线模块声明的业务活动都有处理函数；处理函数都挂在投影中存在的活动上（改名即发现）。"""
+    known = set(p.activities())
+    missing = sorted(set(declared) - set(registry.ids()))
+    unknown = sorted(set(registry.ids()) - known)
+    undeclared = sorted(set(declared) - known)
+    if missing or unknown or undeclared:
+        raise RegistryError(f"缺处理函数：{missing}；投影中没有的活动：{unknown + undeclared}")
 
 
 class ScopeError(Exception):
@@ -144,7 +163,10 @@ def task_handler(p: Projection, registry: Registry):
 def invoke(p: Projection, registry: Registry, req: ActivityRequest, conn) -> Receipt:
     started = time.monotonic()
     try:
-        return _invoke(p, registry, req, conn, started)
+        try:
+            return _invoke(p, registry, req, conn, started)
+        except (psycopg.errors.DeadlockDetected, psycopg.errors.SerializationFailure):
+            return _invoke(p, registry, req, conn, started)  # 事务已回滚，重试 1 次，仍失败上抛
     except Rejection as rej:
         with conn.transaction():
             _record(conn, p, req, "rejected", {"kind": rej.kind, "rule_id": rej.rule_id, "failed": rej.failed,
@@ -173,17 +195,47 @@ def _with_fixed(a, row):
     return Row(row.table, row.pk, {**row.values, **fixed}) if fixed else row
 
 
+def _root(conn, p, ref):
+    """沿组合关系找一致性边界的根对象实例；实例不存在时返回 None。"""
+    while True:
+        spec = p.object(ref[0])
+        if spec.owner is None:
+            return ref
+        row = conn.execute(sql.SQL("SELECT {} FROM {} WHERE id = %s").format(_q(spec.owner[1]), _q(spec.table)),
+                           (ref[1],)).fetchone()
+        if row is None:
+            return None
+        ref = (spec.owner[0], row[0])
+
+
 def _lock(conn, p, target):
+    """锁一致性边界的根对象行：同一边界内的活动串行执行。返回根。"""
     if target is None:
-        return
-    spec = p.object(target[0])
-    conn.execute(sql.SQL("SELECT 1 FROM {} WHERE id = %s FOR UPDATE").format(_q(spec.table)), (target[1],))
+        return None
+    root = _root(conn, p, target)
+    if root is not None:
+        conn.execute(sql.SQL("SELECT 1 FROM {} WHERE id = %s FOR UPDATE").format(_q(p.object(root[0]).table)), (root[1],))
+    return root
+
+
+def _remove(conn, p, a, root, removes) -> dict:
+    """逐个移除组合成员：表须是本活动写的、成员须在当前根对象下（Q-215）。"""
+    out = {}
+    for table, pk in removes:
+        spec = p.object_of_table(table)
+        if table not in a.writes or spec is None or spec.owner is None:
+            raise ScopeError(f"{a.id} 不能移除 {table} 的成员")
+        if root is None or _root(conn, p, (spec.name, pk)) != root:
+            raise ScopeError(f"{a.id} 要移除的 {table} {pk} 不在当前根对象下")
+        conn.execute(sql.SQL("DELETE FROM {} WHERE id = %s").format(_q(table)), (pk,))
+        out.setdefault(table, []).append(pk)
+    return out
 
 
 def _invoke(p, registry, req, conn, started) -> Receipt:
     a = p.activity(req.activity_id)
     with conn.transaction():
-        _lock(conn, p, req.target)
+        root = _lock(conn, p, req.target)
         if req.actor[1] not in a.roles:
             raise Rejection("permission", a.id)
         if a.pre is not None and req.target is None:
@@ -201,7 +253,13 @@ def _invoke(p, registry, req, conn, started) -> Receipt:
         obj = p.object(a.object)
         # 事件与约束的主体：活动作用对象的实例；新建类活动的请求目标是所属实例，主体是新插入的行
         subject = req.target[1] if req.target and req.target[0] == obj.name else None
+        withheld = []
         for row in writes.rows:
+            if row.item is not None:
+                hit = rules.check_item(p, a.id, row.item[0], row.item[1], req.inputs, conn)
+                if hit:
+                    withheld += [(rid, row.item[1]) for rid in hit if (rid, row.item[1]) not in withheld]
+                    continue
             row = _with_fixed(a, row)
             spec = p.object_of_table(row.table)
             candidates = [t for t in (spec.transitions if spec else ()) if t["by"] == a.id]
@@ -221,6 +279,7 @@ def _invoke(p, registry, req, conn, started) -> Receipt:
                         conn.execute(sql.SQL("UPDATE {} SET status = %s WHERE id = %s").format(_q(row.table)), (t["to"], pk))
                         transition = (cur, t["to"])
                         break
+        removed = _remove(conn, p, a, root, writes.removes)
         subjects = [(obj.name, subject)] + [(p.object_of_table(t).name, pk) for t, pks in written.items()
                                             for pk in pks if p.object_of_table(t) and (t, pk) != (obj.table, subject)]
         violated = rules.check_constraints(p, a.id, subjects, req.inputs, conn)
@@ -246,5 +305,6 @@ def _invoke(p, registry, req, conn, started) -> Receipt:
                                            "event": str(eid)},
                         f"{pol['id']}:{eid}:{pk}", obj=(then_obj.table, pk)))
         run_id = _record(conn, p, req, "ok", {"transition": transition, "events": events, "tasks": task_ids,
-                                              "policies_disabled": disabled}, started)
-    return Receipt(a.id, transition, written, list(events), task_ids, p.version, run_id, flags)
+                                              "policies_disabled": disabled, "withheld": withheld,
+                                              "removed": removed}, started)
+    return Receipt(a.id, transition, written, list(events), task_ids, p.version, run_id, flags, withheld, removed)

@@ -27,7 +27,8 @@ def build(db_url: str) -> FastAPI:
                                      "failed": ex.failed}, status_code=STATUS[ex.kind])
             if after:
                 after(c, r)
-            return {"transition": r.transition, "events": r.events, "flags": r.flags}
+            return {"transition": r.transition, "events": r.events, "flags": r.flags,
+                    "withheld": [list(w) for w in r.withheld]}
 
     # —— 实现正确的 ——
     reg.handles("act.t.seal")(lambda ctx: Writes(rows=[Row("box", ctx.request.target[1], {"note": "封"})]))
@@ -38,6 +39,19 @@ def build(db_url: str) -> FastAPI:
 
     reg.handles("act.t.label_item")(lambda ctx: Writes(rows=[Row("item", ctx.request.target[1], {"label": "贴"})]))  # 策略的目标活动，由任务执行
     reg.handles("act.t.resize")(lambda ctx: Writes(rows=[Row("box", ctx.request.target[1], {"capacity": ctx.request.inputs["容量"]})]))
+
+    # 逐项约束（Q-232）：正确的实现标明写的是哪一项；pack_raw 漏标，约束不起作用
+    reg.handles("act.t.pack")(lambda ctx: Writes(rows=[Row(
+        "box", ctx.request.target[1], {"note": ctx.request.inputs["部件"]}, item=(ctx.request.target, ctx.request.inputs["部件"]))]))
+    reg.handles("act.t.pack_raw")(lambda ctx: Writes(rows=[Row("box", ctx.request.target[1], {"note": ctx.request.inputs["部件"]})]))
+
+    @app.post("/boxes/{id}/pack", operation_id="pack")
+    def pack(id: int, part: str = Body("lamp", embed=True, title="部件"), x_role: str = Header()):
+        return run("act.t.pack", ("盒子", id), {"部件": part}, x_role)
+
+    @app.post("/boxes/{id}/pack_raw", operation_id="pack_raw")
+    def pack_raw(id: int, part: str = Body("lamp", embed=True, title="部件"), x_role: str = Header()):
+        return run("act.t.pack_raw", ("盒子", id), {"部件": part}, x_role)
 
     @app.post("/boxes/{id}/resize", operation_id="resize")
     def resize(id: int, capacity: int = Body(embed=True, title="容量"), x_role: str = Header()):

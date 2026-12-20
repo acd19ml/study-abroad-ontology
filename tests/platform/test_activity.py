@@ -208,3 +208,97 @@ def test_owner_foreign_key_is_writable_only_when_inserting(conn):
     with pytest.raises(ScopeError):
         invoke(P, reg, ActivityRequest("act.t.move_item", ("物品", 10), {}, CONSULTANT, "page"), conn)
     assert one(conn, "SELECT box_id FROM item WHERE id = 10") == (1,)
+
+
+def test_item_scope_constraint_withholds_only_the_violating_item(conn):
+    """逐项约束（Q-232）：违反的项不写入，其余照写，活动不被拒绝；处理函数可先问同一规则。"""
+    from server import rules
+    conn.execute("INSERT INTO item (id, box_id, weight, label) VALUES (1, 1, 1, 'cup'), (2, 1, 1, 'pot')")
+    reg = Registry()
+    seen = {}
+
+    @reg.handles("act.t.pack")
+    def pack(ctx):
+        box = ("盒子", 1)
+        seen["cup"] = rules.check_item(ctx.projection, "act.t.pack", box, "cup", ctx.request.inputs, ctx.conn)
+        seen["lamp"] = rules.check_item(ctx.projection, "act.t.pack", box, "lamp", ctx.request.inputs, ctx.conn)
+        return Writes(rows=[Row("item", 1, {"weight": 9}, item=(box, "cup")),
+                            Row("box", 1, {"note": "packed"}, item=(box, "lamp"))])
+
+    r = invoke(P, reg, ActivityRequest("act.t.pack", None, {}, CONSULTANT, "page"), conn)
+    assert seen == {"cup": ["rule.t.keep_named"], "lamp": []}
+    assert one(conn, "SELECT weight FROM item WHERE id = 1") == (1,)
+    assert one(conn, "SELECT note FROM box WHERE id = 1") == ("packed",)
+    assert r.withheld == [("rule.t.keep_named", "cup")]
+    assert one(conn, "SELECT outcome, detail->'withheld' FROM run") == ("ok", [["rule.t.keep_named", "cup"]])
+
+
+def test_activity_on_a_member_locks_the_root_of_its_consistency_boundary(conn, empty_db):
+    """组合成员上的活动锁一致性边界的根对象行：根被别的事务锁住时等待（这里用锁超时观察）。"""
+    conn.execute("INSERT INTO item (id, box_id, weight) VALUES (1, 1, 1)")
+    reg = Registry()
+    reg.handles("act.t.label_item")(lambda ctx: Writes(rows=[Row("item", 1, {"label": "x"})]))
+    SYSTEM = ("00000000-0000-0000-0000-000000000000", "system")
+    with psycopg.connect(empty_db) as other:
+        other.execute("SELECT 1 FROM box WHERE id = 1 FOR UPDATE")
+        conn.execute("SET lock_timeout = '200ms'")
+        with pytest.raises(psycopg.errors.LockNotAvailable):
+            invoke(P, reg, ActivityRequest("act.t.label_item", ("物品", 1), {}, SYSTEM, "policy"), conn)
+        other.rollback()
+    conn.execute("RESET lock_timeout")
+    invoke(P, reg, ActivityRequest("act.t.label_item", ("物品", 1), {}, SYSTEM, "policy"), conn)
+    assert one(conn, "SELECT label FROM item WHERE id = 1") == ("x",)
+
+
+def test_members_are_removed_one_by_one_and_only_under_the_current_root(conn):
+    """移除组合成员（Q-215）：只按标识移除当前根对象下、本活动写的表中的成员；别的根下的拒绝。"""
+    from server.activity import ScopeError
+    conn.execute("INSERT INTO item (id, box_id, weight) VALUES (1, 1, 1), (2, 1, 1), (3, 2, 1)")
+
+    def unpack(*pks):
+        reg = Registry()
+        reg.handles("act.t.unpack")(lambda ctx: Writes(removes=[("item", pk) for pk in pks]))
+        return invoke(P, reg, ActivityRequest("act.t.unpack", ("盒子", 1), {}, CONSULTANT, "page"), conn)
+
+    r = unpack(1)
+    assert conn.execute("SELECT id FROM item ORDER BY id").fetchall() == [(2,), (3,)]
+    assert r.removed == {"item": [1]}
+    with pytest.raises(ScopeError):
+        unpack(3)  # 另一个盒子的物品
+    with pytest.raises(ScopeError):
+        unpack(99)  # 不存在
+    assert conn.execute("SELECT id FROM item ORDER BY id").fetchall() == [(2,), (3,)]
+
+
+@pytest.mark.parametrize("failures,ok", [(1, True), (2, False)])
+def test_deadlock_or_serialization_failure_is_retried_once(conn, failures, ok):
+    reg = Registry()
+    calls = []
+
+    @reg.handles("act.t.seal")
+    def seal(ctx):
+        calls.append(1)
+        if len(calls) <= failures:
+            raise psycopg.errors.DeadlockDetected("模拟死锁")
+        return Writes(rows=[Row("box", 1, {"note": "x"})])
+
+    req = ActivityRequest("act.t.seal", ("盒子", 1), {}, CONSULTANT, "page")
+    if ok:
+        invoke(P, reg, req, conn)
+        assert one(conn, "SELECT note FROM box WHERE id = 1") == ("x",)
+    else:
+        with pytest.raises(psycopg.errors.DeadlockDetected):
+            invoke(P, reg, req, conn)
+    assert len(calls) == 2
+
+
+def test_check_registry_finds_missing_handlers_and_unknown_activities():
+    from server.activity import RegistryError, check_registry
+    reg = Registry()
+    reg.handles("act.t.seal")(lambda ctx: Writes())
+    check_registry(P, reg, ["act.t.seal"])
+    with pytest.raises(RegistryError, match="act.t.resize"):
+        check_registry(P, reg, ["act.t.seal", "act.t.resize"])  # 声明了却没有处理函数
+    reg.handles("act.t.renamed")(lambda ctx: Writes())
+    with pytest.raises(RegistryError, match="act.t.renamed"):
+        check_registry(P, reg, ["act.t.seal"])  # 处理函数挂在投影里没有的活动上

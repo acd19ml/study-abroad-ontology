@@ -1,509 +1,599 @@
 {
-  "version": "fake-1",
-  "objects": {
-    "盒子": {
-      "table": "box",
-      "members": {
-        "颜色": {
-          "column": "color",
-          "values": {
-            "red": "红",
-            "blue": "蓝"
-          }
-        },
-        "容量": {
-          "column": "capacity"
-        },
-        "状态": {
-          "column": "status",
-          "values": {
-            "open": "打开",
-            "sealed": "封好"
-          }
-        },
-        "标签": {
-          "list": {
-            "table": "box_tag",
-            "fk": "box_id",
-            "column": "tag"
-          }
-        },
-        "备注": {
-          "column": "note"
-        }
-      },
-      "relations": {
-        "物品": {
-          "object": "物品",
-          "many": true,
-          "column": "box_id"
-        },
-        "盖子": {
-          "object": "盖子",
-          "many": false,
-          "column": "box_id",
-          "inverse": true
-        }
-      },
-      "states": {
-        "transitions": [
-          {
-            "from": null,
-            "to": "open",
-            "by": "act.t.make_box",
-            "when": null
-          },
-          {
-            "from": "open",
-            "to": "sealed",
-            "by": "act.t.seal",
-            "when": null
-          },
-          {
-            "from": "open",
-            "to": "sealed",
-            "by": "act.t.resize",
-            "when": [
-              "盒子.超重",
-              "=",
-              "否"
-            ]
-          },
-          {
-            "from": "open",
-            "to": "sealed",
-            "by": "act.t.flip",
-            "when": null
-          }
-        ]
-      }
+ "version": "fake-1",
+ "objects": {
+  "盒子": {
+   "table": "box",
+   "members": {
+    "颜色": {
+     "column": "color",
+     "values": {
+      "red": "红",
+      "blue": "蓝"
+     }
     },
+    "容量": {
+     "column": "capacity"
+    },
+    "状态": {
+     "column": "status",
+     "values": {
+      "open": "打开",
+      "sealed": "封好"
+     }
+    },
+    "标签": {
+     "list": {
+      "table": "box_tag",
+      "fk": "box_id",
+      "column": "tag"
+     }
+    },
+    "备注": {
+     "column": "note"
+    }
+   },
+   "relations": {
     "物品": {
-      "table": "item",
-      "members": {
-        "重量": {
-          "column": "weight"
-        },
-        "名称": {
-          "column": "label"
-        }
-      },
-      "relations": {
-        "盒子": {
-          "object": "盒子",
-          "many": false,
-          "column": "box_id"
-        }
-      }
+     "object": "物品",
+     "many": true,
+     "column": "box_id"
     },
     "盖子": {
-      "table": "lid",
-      "members": {
-        "材质": {
-          "column": "material"
-        }
-      },
-      "relations": {
-        "盒子": {
-          "object": "盒子",
-          "many": false,
-          "column": "box_id"
-        }
-      }
+     "object": "盖子",
+     "many": false,
+     "column": "box_id",
+     "inverse": true
     }
-  },
-  "facts": {
-    "盒子.超重": {
-      "id": "fact.t.overweight",
-      "expr": {
-        "cases": [
-          {
-            "when": {
-              "exists": "盒子.物品",
-              "where": [
-                "物品.重量",
-                ">",
-                {
-                  "ref": "盒子.容量"
-                }
-              ]
-            },
-            "value": "是"
-          }
-        ],
-        "else": "否"
-      },
-      "values": {
-        "yes": "是",
-        "no": "否"
-      }
-    },
-    "盒子.可封箱": {
-      "id": "fact.t.sealable",
-      "expr": {
-        "cases": [
-          {
-            "when": {
-              "all": [
-                [
-                  "盒子.状态",
-                  "=",
-                  "打开"
-                ],
-                [
-                  "盒子.超重",
-                  "=",
-                  "否"
-                ]
-              ]
-            },
-            "value": "是"
-          }
-        ],
-        "else": "否"
-      },
-      "values": {
-        "yes": "是",
-        "no": "否"
-      }
-    },
-    "盒子.已检查": {
-      "id": "fact.t.inspected",
-      "retained": {
-        "table": "fact_box_inspected",
-        "column": "box_id"
-      },
-      "values": {
-        "yes": "是",
-        "no": "否"
-      }
-    }
-  },
-  "activities": {
-    "act.t.seal": {
-      "pre": {
-        "all": [
-          [
-            "盒子.状态",
-            "=",
-            "打开"
-          ],
-          [
-            "盒子.颜色",
-            "=",
-            "红"
-          ],
-          [
-            "盒子.超重",
-            "=",
-            "否"
-          ]
-        ]
-      },
-      "object": "盒子",
-      "roles": [
-        "consultant"
-      ],
-      "writes": {
-        "box": [
-          "note"
-        ]
-      },
-      "fixed": {},
-      "emits": [
-        "evt.t.sealed"
-      ]
-    },
-    "act.t.weigh": {
-      "pre": [
-        "盒子.已检查",
-        "=",
-        "是"
-      ]
-    },
-    "act.t.relabel": {
-      "pre": [
-        "盒子.颜色",
-        "=",
-        "蓝"
-      ],
-      "object": "盒子",
-      "roles": [
-        "consultant"
-      ],
-      "writes": {
-        "box": [
-          "note"
-        ]
-      },
-      "emits": []
-    },
-    "act.t.note": {
-      "pre": null,
-      "pre_text": "只有文字的条件"
-    },
-    "act.t.ship": {
-      "pre": [
-        "盖子.材质",
-        "=",
-        "木"
-      ]
-    },
-    "act.t.untagged": {
-      "pre": [
-        "盒子.标签",
-        "未录入"
-      ]
-    },
-    "act.t.fragile": {
-      "pre": [
-        "盒子.标签",
-        "含任一",
-        [
-          "易碎"
-        ]
-      ]
-    },
-    "act.t.make_box": {
-      "pre": null,
-      "object": "盒子",
-      "roles": [
-        "consultant"
-      ],
-      "writes": {
-        "box": [
-          "capacity"
-        ]
-      },
-      "fixed": {
-        "box": {
-          "color": "red"
-        }
-      },
-      "emits": [
-        "evt.t.box_made"
-      ]
-    },
-    "act.t.resize": {
-      "pre": null,
-      "object": "盒子",
-      "roles": [
-        "consultant"
-      ],
-      "writes": {
-        "box": [
-          "capacity"
-        ]
-      },
-      "emits": []
-    },
-    "act.t.label_item": {
-      "pre": [
-        "物品.重量",
-        "<",
-        5
-      ],
-      "object": "物品",
-      "roles": [
-        "system"
-      ],
-      "writes": {
-        "item": [
-          "label"
-        ]
-      },
-      "emits": []
-    },
-    "act.t.not_built": {
-      "pre": null,
-      "object": "盒子",
-      "roles": [
-        "system"
-      ],
-      "writes": {},
-      "emits": []
-    },
-    "act.t.add_item": {
-      "pre": [
-        "盒子.状态",
-        "=",
-        "打开"
-      ],
-      "object": "物品",
-      "roles": [
-        "consultant"
-      ],
-      "writes": {
-        "item": [
-          "weight"
-        ]
-      },
-      "emits": [
-        "evt.t.item_added"
-      ],
-      "creates": {
-        "item": [
-          "box_id"
-        ]
-      }
-    },
-    "act.t.move_item": {
-      "pre": null,
-      "object": "物品",
-      "roles": [
-        "consultant"
-      ],
-      "writes": {
-        "item": [
-          "weight"
-        ]
-      },
-      "creates": {
-        "item": [
-          "box_id"
-        ]
-      },
-      "emits": []
-    },
-    "act.t.paint": {
-      "pre": [
-        "盒子.状态",
-        "=",
-        "打开"
-      ],
-      "object": "盒子",
-      "roles": [
-        "consultant"
-      ],
-      "writes": {
-        "box": [
-          "note"
-        ]
-      },
-      "emits": [
-        "evt.t.touched"
-      ]
-    },
-    "act.t.shout": {
-      "pre": [
-        "盒子.状态",
-        "=",
-        "打开"
-      ],
-      "object": "盒子",
-      "roles": [
-        "consultant"
-      ],
-      "writes": {
-        "box": [
-          "note"
-        ]
-      },
-      "emits": [
-        "evt.t.touched"
-      ]
-    },
-    "act.t.flip": {
-      "pre": [
-        "盒子.状态",
-        "=",
-        "打开"
-      ],
-      "object": "盒子",
-      "roles": [
-        "consultant"
-      ],
-      "writes": {
-        "box": [
-          "note"
-        ]
-      },
-      "emits": [
-        "evt.t.touched"
-      ]
-    },
-    "act.t.ghost": {
-      "pre": null,
-      "object": "盒子",
-      "roles": [
-        "consultant"
-      ],
-      "writes": {
-        "box": [
-          "note"
-        ]
-      },
-      "emits": []
-    }
-  },
-  "constraints": [
-    {
-      "id": "rule.t.max_capacity",
-      "applies_to": "act.t.resize",
-      "result": "deny",
-      "check": [
-        "参数.容量",
-        ">",
-        100
-      ]
-    },
-    {
-      "id": "rule.t.small_sealed",
-      "applies_to": "盒子",
-      "result": "deny",
-      "check": {
-        "all": [
-          [
-            "盒子.状态",
-            "=",
-            "封好"
-          ],
-          [
-            "盒子.容量",
-            "<",
-            3
-          ]
-        ]
-      }
-    },
-    {
-      "id": "rule.t.odd_note",
-      "applies_to": "act.t.resize",
-      "result": "flag",
-      "check": [
-        "参数.容量",
-        "=",
-        7
-      ]
-    }
-  ],
-  "policies": [
-    {
-      "id": "pol.t.label_on_seal",
-      "trigger": [
-        "evt.t.sealed"
-      ],
+   },
+   "states": {
+    "transitions": [
+     {
+      "from": null,
+      "to": "open",
+      "by": "act.t.make_box",
+      "when": null
+     },
+     {
+      "from": "open",
+      "to": "sealed",
+      "by": "act.t.seal",
+      "when": null
+     },
+     {
+      "from": "open",
+      "to": "sealed",
+      "by": "act.t.resize",
       "when": [
+       "盒子.超重",
+       "=",
+       "否"
+      ]
+     },
+     {
+      "from": "open",
+      "to": "sealed",
+      "by": "act.t.flip",
+      "when": null
+     }
+    ]
+   }
+  },
+  "物品": {
+   "table": "item",
+   "members": {
+    "重量": {
+     "column": "weight"
+    },
+    "名称": {
+     "column": "label"
+    }
+   },
+   "relations": {
+    "盒子": {
+     "object": "盒子",
+     "many": false,
+     "column": "box_id"
+    }
+   },
+   "owner": {
+    "object": "盒子",
+    "column": "box_id"
+   }
+  },
+  "盖子": {
+   "table": "lid",
+   "members": {
+    "材质": {
+     "column": "material"
+    }
+   },
+   "relations": {
+    "盒子": {
+     "object": "盒子",
+     "many": false,
+     "column": "box_id"
+    }
+   }
+  }
+ },
+ "facts": {
+  "盒子.超重": {
+   "id": "fact.t.overweight",
+   "expr": {
+    "cases": [
+     {
+      "when": {
+       "exists": "盒子.物品",
+       "where": [
         "物品.重量",
         ">",
-        1
-      ],
-      "then": "act.t.label_item"
-    },
-    {
-      "id": "pol.t.not_built",
-      "trigger": [
-        "evt.t.sealed"
-      ],
-      "when": null,
-      "then": "act.t.not_built"
-    },
-    {
-      "id": "pol.t.monthly",
-      "trigger": [],
-      "schedule": "monthly",
-      "when": null,
-      "then": "act.t.make_box"
+        {
+         "ref": "盒子.容量"
+        }
+       ]
+      },
+      "value": "是"
+     }
+    ],
+    "else": "否"
+   },
+   "values": {
+    "yes": "是",
+    "no": "否"
+   }
+  },
+  "盒子.可封箱": {
+   "id": "fact.t.sealable",
+   "expr": {
+    "cases": [
+     {
+      "when": {
+       "all": [
+        [
+         "盒子.状态",
+         "=",
+         "打开"
+        ],
+        [
+         "盒子.超重",
+         "=",
+         "否"
+        ]
+       ]
+      },
+      "value": "是"
+     }
+    ],
+    "else": "否"
+   },
+   "values": {
+    "yes": "是",
+    "no": "否"
+   }
+  },
+  "盒子.已检查": {
+   "id": "fact.t.inspected",
+   "retained": {
+    "table": "fact_box_inspected",
+    "column": "box_id"
+   },
+   "values": {
+    "yes": "是",
+    "no": "否"
+   }
+  }
+ },
+ "activities": {
+  "act.t.seal": {
+   "pre": {
+    "all": [
+     [
+      "盒子.状态",
+      "=",
+      "打开"
+     ],
+     [
+      "盒子.颜色",
+      "=",
+      "红"
+     ],
+     [
+      "盒子.超重",
+      "=",
+      "否"
+     ]
+    ]
+   },
+   "object": "盒子",
+   "roles": [
+    "consultant"
+   ],
+   "writes": {
+    "box": [
+     "note"
+    ]
+   },
+   "fixed": {},
+   "emits": [
+    "evt.t.sealed"
+   ]
+  },
+  "act.t.weigh": {
+   "pre": [
+    "盒子.已检查",
+    "=",
+    "是"
+   ]
+  },
+  "act.t.relabel": {
+   "pre": [
+    "盒子.颜色",
+    "=",
+    "蓝"
+   ],
+   "object": "盒子",
+   "roles": [
+    "consultant"
+   ],
+   "writes": {
+    "box": [
+     "note"
+    ]
+   },
+   "emits": []
+  },
+  "act.t.note": {
+   "pre": null,
+   "pre_text": "只有文字的条件"
+  },
+  "act.t.ship": {
+   "pre": [
+    "盖子.材质",
+    "=",
+    "木"
+   ]
+  },
+  "act.t.untagged": {
+   "pre": [
+    "盒子.标签",
+    "未录入"
+   ]
+  },
+  "act.t.fragile": {
+   "pre": [
+    "盒子.标签",
+    "含任一",
+    [
+     "易碎"
+    ]
+   ]
+  },
+  "act.t.make_box": {
+   "pre": null,
+   "object": "盒子",
+   "roles": [
+    "consultant"
+   ],
+   "writes": {
+    "box": [
+     "capacity"
+    ]
+   },
+   "fixed": {
+    "box": {
+     "color": "red"
     }
-  ]
+   },
+   "emits": [
+    "evt.t.box_made"
+   ]
+  },
+  "act.t.resize": {
+   "pre": null,
+   "object": "盒子",
+   "roles": [
+    "consultant"
+   ],
+   "writes": {
+    "box": [
+     "capacity"
+    ]
+   },
+   "emits": []
+  },
+  "act.t.label_item": {
+   "pre": [
+    "物品.重量",
+    "<",
+    5
+   ],
+   "object": "物品",
+   "roles": [
+    "system"
+   ],
+   "writes": {
+    "item": [
+     "label"
+    ]
+   },
+   "emits": []
+  },
+  "act.t.not_built": {
+   "pre": null,
+   "object": "盒子",
+   "roles": [
+    "system"
+   ],
+   "writes": {},
+   "emits": []
+  },
+  "act.t.add_item": {
+   "pre": [
+    "盒子.状态",
+    "=",
+    "打开"
+   ],
+   "object": "物品",
+   "roles": [
+    "consultant"
+   ],
+   "writes": {
+    "item": [
+     "weight"
+    ]
+   },
+   "emits": [
+    "evt.t.item_added"
+   ],
+   "creates": {
+    "item": [
+     "box_id"
+    ]
+   }
+  },
+  "act.t.move_item": {
+   "pre": null,
+   "object": "物品",
+   "roles": [
+    "consultant"
+   ],
+   "writes": {
+    "item": [
+     "weight"
+    ]
+   },
+   "creates": {
+    "item": [
+     "box_id"
+    ]
+   },
+   "emits": []
+  },
+  "act.t.paint": {
+   "pre": [
+    "盒子.状态",
+    "=",
+    "打开"
+   ],
+   "object": "盒子",
+   "roles": [
+    "consultant"
+   ],
+   "writes": {
+    "box": [
+     "note"
+    ]
+   },
+   "emits": [
+    "evt.t.touched"
+   ]
+  },
+  "act.t.shout": {
+   "pre": [
+    "盒子.状态",
+    "=",
+    "打开"
+   ],
+   "object": "盒子",
+   "roles": [
+    "consultant"
+   ],
+   "writes": {
+    "box": [
+     "note"
+    ]
+   },
+   "emits": [
+    "evt.t.touched"
+   ]
+  },
+  "act.t.flip": {
+   "pre": [
+    "盒子.状态",
+    "=",
+    "打开"
+   ],
+   "object": "盒子",
+   "roles": [
+    "consultant"
+   ],
+   "writes": {
+    "box": [
+     "note"
+    ]
+   },
+   "emits": [
+    "evt.t.touched"
+   ]
+  },
+  "act.t.ghost": {
+   "pre": null,
+   "object": "盒子",
+   "roles": [
+    "consultant"
+   ],
+   "writes": {
+    "box": [
+     "note"
+    ]
+   },
+   "emits": []
+  },
+  "act.t.pack": {
+   "pre": null,
+   "object": "盒子",
+   "roles": [
+    "consultant"
+   ],
+   "writes": {
+    "box": [
+     "note"
+    ],
+    "item": [
+     "weight"
+    ]
+   },
+   "fixed": {},
+   "emits": [
+    "evt.t.touched"
+   ]
+  },
+  "act.t.pack_raw": {
+   "pre": null,
+   "object": "盒子",
+   "roles": [
+    "consultant"
+   ],
+   "writes": {
+    "box": [
+     "note"
+    ],
+    "item": [
+     "weight"
+    ]
+   },
+   "fixed": {},
+   "emits": [
+    "evt.t.touched"
+   ]
+  },
+  "act.t.unpack": {
+   "pre": null,
+   "object": "盒子",
+   "roles": [
+    "consultant"
+   ],
+   "writes": {
+    "item": [
+     "weight"
+    ]
+   },
+   "fixed": {},
+   "emits": []
+  }
+ },
+ "constraints": [
+  {
+   "id": "rule.t.max_capacity",
+   "applies_to": "act.t.resize",
+   "result": "deny",
+   "check": [
+    "参数.容量",
+    ">",
+    100
+   ]
+  },
+  {
+   "id": "rule.t.small_sealed",
+   "applies_to": "盒子",
+   "result": "deny",
+   "check": {
+    "all": [
+     [
+      "盒子.状态",
+      "=",
+      "封好"
+     ],
+     [
+      "盒子.容量",
+      "<",
+      3
+     ]
+    ]
+   }
+  },
+  {
+   "id": "rule.t.odd_note",
+   "applies_to": "act.t.resize",
+   "result": "flag",
+   "check": [
+    "参数.容量",
+    "=",
+    7
+   ]
+  },
+  {
+   "id": "rule.t.keep_named",
+   "applies_to": "act.t.pack",
+   "result": "deny",
+   "scope": "item",
+   "param": "部件",
+   "check": {
+    "exists": "盒子.物品",
+    "where": [
+     "物品.名称",
+     "=",
+     {
+      "ref": "参数.部件"
+     }
+    ]
+   }
+  },
+  {
+   "id": "rule.t.keep_named_raw",
+   "applies_to": "act.t.pack_raw",
+   "result": "deny",
+   "scope": "item",
+   "param": "部件",
+   "check": {
+    "exists": "盒子.物品",
+    "where": [
+     "物品.名称",
+     "=",
+     {
+      "ref": "参数.部件"
+     }
+    ]
+   }
+  }
+ ],
+ "policies": [
+  {
+   "id": "pol.t.label_on_seal",
+   "trigger": [
+    "evt.t.sealed"
+   ],
+   "when": [
+    "物品.重量",
+    ">",
+    1
+   ],
+   "then": "act.t.label_item"
+  },
+  {
+   "id": "pol.t.not_built",
+   "trigger": [
+    "evt.t.sealed"
+   ],
+   "when": null,
+   "then": "act.t.not_built"
+  },
+  {
+   "id": "pol.t.monthly",
+   "trigger": [],
+   "schedule": "monthly",
+   "when": null,
+   "then": "act.t.make_box"
+  }
+ ]
 }
