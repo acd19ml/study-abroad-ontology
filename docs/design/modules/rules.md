@@ -1,0 +1,75 @@
+# 模块详细设计：`rules` 规则与事实
+
+- 状态：待用户审阅（Q-208）。
+- 类别：B 类（读模型运行），代码中不出现元素 ID 和业务名称。
+- 依据：架构设计 5.1（实现边界）、9.7；实现设计第 1.4 节（业务事实）；`model/expr.py`。
+
+## 1. 职责
+
+- 按投影中的受限表达式求前置条件、约束规则、业务事实口径；规则只有一套实现，直接复用 `model/expr.py`（ADR 0004）。
+- 为求值按投影把“对象.成员”“对象.关联对象.成员”的引用翻译成数据库读取，只读。
+- 给出解释：哪条子条件不满足、缺哪个引用，供入口拦截和问 AI 预判使用。
+
+两道防线（入口执行时拦截、agent 预判）调用同一组函数。
+
+## 2. 对外接口
+
+```python
+def check_pre(activity_id: str, target: ObjRef | None, inputs: dict, conn) -> Verdict
+def check_constraints(activity_id: str, touched: list[ObjRef], conn) -> list[Violation]
+def fact(fact_id: str, target: ObjRef, conn) -> FactValue
+def predict(activity_id: str, target: ObjRef | None, inputs: dict, conn) -> Verdict  # 问 AI 预判，同 check_pre，只读事务
+```
+
+| 结构 | 字段 |
+|---|---|
+| `Verdict` | `result`（`yes` / `no` / `missing`）、`failed`（不满足的子条件，原样取自表达式）、`missing`（缺的引用）、`model_version` |
+| `Violation` | `rule_id`、命中的对象、子条件 |
+| `FactValue` | `fact_id`、取值编号、依据（用到的引用与取值）、`model_version` |
+
+## 3. 取数：从引用到数据库
+
+```mermaid
+flowchart LR
+  E[受限表达式] --> REF[取出引用<br/>expr.refs]
+  REF --> PLAN[按投影解析：<br/>对象 → 表<br/>成员 → 列<br/>关联对象 → 外键路径<br/>业务事实 → 递归求值]
+  PLAN --> LOAD[按需读取<br/>同一请求内缓存]
+  LOAD --> SIT[组成 Situation3]
+  SIT --> EV[expr.holds3 / value_of3]
+```
+
+- 投影提供对象名称到表、成员名称到列、关系到外键的映射（`projection` 模块，来源是数据表明细的同一套映射规则）。
+- 引用“申请.PS 稿件”这类集合引用，沿外键读出全部成员行，供 `exists` / `every` 使用。
+- 引用业务事实（如“申请.待递交”）时，递归求该事实的口径；留存的事实（是否超长）读事实表，不重算。
+- 只读，不加锁；入口调用时用入口的事务连接，看到本事务内已写入的数据（约束在写入后求值）。
+- 取值为空即“未录入”；三值求值中缺少必要引用返回 `missing`。
+
+## 4. 关键流程：前置条件求值
+
+```mermaid
+sequenceDiagram
+  participant A as activity / ask_ai
+  participant R as rules
+  participant P as projection
+  participant DB as PostgreSQL
+  A->>R: check_pre(活动, 目标, 输入)
+  R->>P: 取活动的前置条件表达式
+  R->>R: 取出引用
+  R->>P: 引用 → 表、列、外键路径
+  R->>DB: 按需读取（缓存）
+  R->>R: holds3 求值；不满足时定位第一条不满足的子条件
+  R-->>A: Verdict
+```
+
+## 5. 状态与异常
+
+| 情形 | 处理 |
+|---|---|
+| 表达式引用了投影中没有的对象或成员 | 投影生成时已由 `model/validate.py` 拦截；运行时出现视为投影损坏，抛错误并写运行记录 |
+| 只有文字、没有受限表达式的条件 | 不求值，返回 `yes` 并在 `Verdict` 中标“未形式化”。校验器提示的 9 项中，发布 1 用到 3 项：AI 抽取项目要求的前置条件“该校还没有解析规则”（是否有解析规则不是业务数据，由官网同步按解析规则注册表判断后才登记该任务）；稿件计数算法（扩展点）；目标批次窗口（发布 1 显示申请窗口，由 `application` 的查询按口径文字实现，是偏离，记在该模块详细设计中）。其余 6 项属发布 2 或后续 |
+| 集合过大 | 发布 1 单顾问规模不处理；读取按外键索引 |
+
+## 6. 测试约束
+
+- `model/cases.yaml` 的正反例（177 条）由 `model/validate.py` 继续运行；本模块另加手写测试，验证“取数后求值”与“直接给情景求值”结果一致：用假投影和测试库，把正反例的情景写进表，再经 `check_pre` 求值。
+- 业务规则本身不另写手写测试（实现设计 5.4）。
