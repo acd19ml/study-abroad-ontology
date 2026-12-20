@@ -732,6 +732,11 @@ objects:
       name: 序号
       type: 数值
       meaning: 对应第几个写作要点
+    - key: answer_text
+      name: 回答正文
+      type: 文本
+      meaning: 这个回答的正文；词数按它计算（Q-201）
+      refs: [US-0706-AC4, Q-201]
     - key: word_count
       name: 词数
       type: 数值

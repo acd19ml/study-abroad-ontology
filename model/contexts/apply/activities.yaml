@@ -487,7 +487,7 @@ activities:
   pre_check: ["申请.还没递交", "=", "是"]
   post:
     effect: AI 自己取得上述资料，缺少的明确列出、不编造。先生成写作任务单（官方要求决定写什么，编写标准决定怎样写好，真实性底线不退让），按它起草：写作要点要求的内容背景事实中没有的，只写能支持的部分，支持不了的在正文中标“待补”并列进缺少的资料，不把已有经历改写成题目要的情形；PS 写作要点逐条覆盖、按顺序作答，遵守附带要求。可以直接起草英文稿，也可以依据已确认的中文稿生成英文。有分支的按所选分支定制；要求存在冲突时尽量同时满足两个值
-    attributes: [PS 版本.版本号, PS 版本.语言, PS 版本.来源, PS 版本.正文, PS 版本.交付说明, PS 回答.序号]
+    attributes: [PS 版本.版本号, PS 版本.语言, PS 版本.来源, PS 版本.正文, PS 版本.交付说明, PS 回答.序号, PS 回答.回答正文]
     fixed: {PS 版本.来源: AI 起草}  # 活动固定写入，不由执行者填写（Q-146）
     emits: [evt.apply.ps_version_created]
   role: role.apply.ai_assistant
@@ -504,7 +504,7 @@ activities:
   pre_check: ["申请.还没递交", "=", "是"]
   post:
     effect: 涉及经历内容或只涉及英文措辞的修改，都可以直接改英文，不必回到中文；形成新版本。反馈中补充的新经历细节，先由顾问录入背景事实，再据此修改，不把只出现在反馈里的细节写进稿件
-    attributes: [PS 版本.版本号, PS 版本.来源, PS 版本.正文, PS 回答.序号]
+    attributes: [PS 版本.版本号, PS 版本.来源, PS 版本.正文, PS 回答.序号, PS 回答.回答正文]
     fixed: {PS 版本.来源: 依据反馈修改}  # 活动固定写入，不由执行者填写（Q-146）
     emits: [evt.apply.ps_version_created]
   role: role.apply.ai_assistant
@@ -522,7 +522,7 @@ activities:
   pre_check: ["申请.还没递交", "=", "是"]
   post:
     effect: 作为新版本上传并注明学生自改，在申请详情中上传，所属申请和适用的要求随之确定，文件解析为正文，解析出的正文先给顾问核对（Q-147、Q-177）；系统按“稿件计数算法”从正文计数后进入检查（Q-178）。同样要检查。学生确认这一稿不需要再改，它就作为最终稿
-    attributes: [PS 版本.版本号, PS 版本.来源, PS 版本.原始文件, PS 版本.正文, PS 版本.词数, PS 版本.字符数, PS 回答.序号, PS 回答.词数]
+    attributes: [PS 版本.版本号, PS 版本.来源, PS 版本.原始文件, PS 版本.正文, PS 版本.词数, PS 版本.字符数, PS 回答.序号, PS 回答.回答正文, PS 回答.词数]
     fixed: {PS 版本.来源: 学生自改}  # 活动固定写入，不由执行者填写（Q-146）
     emits: [evt.apply.ps_version_created, evt.apply.ps_counts_recorded]
   role: role.apply.consultant
@@ -540,7 +540,7 @@ activities:
   pre_check: ["申请.还没递交", "=", "是"]
   post:
     effect: 发布 1 没有 AI 起草，顾问自己写或改的稿件作为新版本上传；其余同“上传学生自改稿”。只用于发布 1，发布 2 有了 AI 起草后撤掉
-    attributes: [PS 版本.版本号, PS 版本.来源, PS 版本.原始文件, PS 版本.正文, PS 版本.词数, PS 版本.字符数, PS 回答.序号, PS 回答.词数]
+    attributes: [PS 版本.版本号, PS 版本.来源, PS 版本.原始文件, PS 版本.正文, PS 版本.词数, PS 版本.字符数, PS 回答.序号, PS 回答.回答正文, PS 回答.词数]
     fixed: {PS 版本.来源: 手动上传}  # 活动固定写入（Q-146）
     emits: [evt.apply.ps_version_created, evt.apply.ps_counts_recorded]
   role: role.apply.consultant
