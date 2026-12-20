@@ -343,3 +343,9 @@ cases:
 - {id: C-190b, target: rule.apply.enable_keep_both, source: Q-190, given: {冲突记录.人工确认: 保留冲突}, expect: 不触发}
 - {id: C-190c, target: rule.apply.enable_update_correction, source: Q-190, given: {冲突记录.人工确认: null}, expect: plan.apply.update_correction}
 - {id: C-190d, target: rule.apply.enable_update_correction, source: Q-190, given: {冲突记录.人工确认: 按网申更新为 600 词}, expect: 不触发}
+# ---------- Q-199：实现设计发现的 BA-L1 缺口（用户 2026-12-20 确认） ----------
+- {id: C-199a, target: act.apply.mark_other_materials_final, source: Q-199, given: {申请.状态: 准备中}, expect: 满足}
+- {id: C-199b, target: act.apply.mark_other_materials_final, source: Q-199, given: {申请.状态: 已递交}, expect: 不满足}
+- {id: C-199c, target: act.apply.unmark_other_materials_final, source: Q-199, given: {申请.其他材料已定稿: 是, 申请.状态: 准备中}, expect: 满足}
+- {id: C-199d, target: act.apply.unmark_other_materials_final, source: Q-199, given: {申请.其他材料已定稿: 否, 申请.状态: 准备中}, expect: 不满足}
+- {id: C-199e, target: act.apply.unmark_other_materials_final, source: Q-199, given: {申请.其他材料已定稿: 是, 申请.状态: 已递交}, expect: 不满足}

@@ -358,25 +358,21 @@ objects:
       name: 姓名
       type: 文本
       meaning: 以姓名识别学生；同名时以建档日期区分，列表和选择框中显示建档日期，不另加编号（Q-177）
-      recorded_by: role.apply.consultant
     - key: created_on
       name: 建档日期
       type: 日期
       meaning: 学生在系统中建档的日期，由系统记录
-      recorded_by: role.apply.consultant
       refs: [Q-177]
     - key: study_status
       name: 学业状态
       type: 枚举
       values: [{key: undergraduate, name: 本科在读}, {key: graduated, name: 已毕业}]
       meaning: 决定客户材料收集清单
-      recorded_by: role.apply.consultant
       refs: [US-0601-AC2]
     - key: responsible_consultant
       name: 负责顾问
       type: 角色
       meaning: 负责这个学生的顾问（具体的人）。学生的记录归机构，顾问凭负责关系查看和处理这个学生及其申请、稿件；离职或交接时改为他人。单人使用时始终是用户本人
-      recorded_by: role.apply.consultant
       refs: [NFR-12, Q-140]
   refs: [GLOSSARY]
 
@@ -567,7 +563,6 @@ objects:
       values: [{key: "yes", name: 是}, {key: "no", name: 否}]
       meaning: PS 以外的材料是否都已定稿，由顾问在发出申请材料清单前确认；其他材料的定稿方式不在本次范围
       when_empty: 否
-      recorded_by: role.apply.consultant
       refs: [US-1101-AC7, Q-095, Q-107]
     - key: target_round
       name: 目标批次

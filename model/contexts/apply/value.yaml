@@ -44,7 +44,7 @@ flows:
   status: active
   value_stream: vs.apply.full_service
   main_object: obj.apply.student
-  activities: [act.apply.extract_background_facts, act.apply.generate_followup_list, act.apply.record_background_fact, act.apply.correct_background_fact, act.apply.resolve_material_conflict]
+  activities: [act.apply.create_student, act.apply.extract_background_facts, act.apply.generate_followup_list, act.apply.record_background_fact, act.apply.correct_background_fact, act.apply.resolve_material_conflict]
   start: null
   end: null
   refs: [US-0602, US-0603, US-0605, US-0606]
@@ -65,7 +65,7 @@ flows:
   status: active
   value_stream: vs.apply.full_service
   main_object: obj.apply.application
-  activities: [act.apply.record_intention, act.apply.change_target_round, act.apply.judge_eligibility, act.apply.record_continue_decision, act.apply.send_checklist, act.apply.record_checklist_confirmation, act.apply.undo_checklist_confirmation, act.apply.replace_checklist_material, act.apply.refresh_checklist_ps, act.apply.record_submitted, act.apply.correct_submitted, act.apply.record_result, act.apply.abandon_application, act.apply.restore_application]
+  activities: [act.apply.record_intention, act.apply.change_target_round, act.apply.judge_eligibility, act.apply.record_continue_decision, act.apply.mark_other_materials_final, act.apply.unmark_other_materials_final, act.apply.send_checklist, act.apply.record_checklist_confirmation, act.apply.undo_checklist_confirmation, act.apply.replace_checklist_material, act.apply.refresh_checklist_ps, act.apply.record_submitted, act.apply.correct_submitted, act.apply.record_result, act.apply.abandon_application, act.apply.restore_application]
   start: obj.apply.application/准备中
   end: obj.apply.application/已递交
   refs: [US-1103, US-1101, US-1104]

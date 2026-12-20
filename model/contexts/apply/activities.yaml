@@ -194,6 +194,38 @@ activities:
   execution_level: 仅人工  # 同上（Q-142）
   refs: [BR-07, US-0506, B6, Q-061, Q-062, Q-116]
 
+- id: act.apply.mark_other_materials_final
+  name: 标记其他材料已定稿
+  status: active
+  untested: 开发集没有题目检验
+  capability: cap.apply.submission
+  inputs: [obj.apply.application]
+  outputs: [obj.apply.application]
+  pre: 申请.还没递交 = 是
+  pre_check: ["申请.还没递交", "=", "是"]
+  post:
+    effect: 顾问确认 PS 以外的材料都已定稿，整体标一次；与 PS 当前版本已学生最终确认一起，构成“材料已全部定稿”，之后才能发出申请材料清单（Q-199）
+    attributes: [申请.其他材料已定稿]
+  role: role.apply.consultant
+  execution_level: 仅人工
+  refs: [US-1101-AC7, Q-095, Q-199]
+
+- id: act.apply.unmark_other_materials_final
+  name: 撤销其他材料已定稿
+  status: active
+  untested: 开发集没有题目检验
+  capability: cap.apply.submission
+  inputs: [obj.apply.application]
+  outputs: [obj.apply.application]
+  pre: 申请.其他材料已定稿 = 是；申请.还没递交 = 是
+  pre_check: {"all": [["申请.其他材料已定稿", "=", "是"], ["申请.还没递交", "=", "是"]]}
+  post:
+    effect: 标错或其他材料又要改时撤销；材料已全部定稿随之为否，待递交的申请自然回到准备中（Q-180、Q-199）
+    attributes: [申请.其他材料已定稿]
+  role: role.apply.consultant
+  execution_level: 仅人工
+  refs: [US-1101-AC7, Q-180, Q-199]
+
 - id: act.apply.send_checklist
   name: 发出申请材料清单
   status: active
@@ -351,6 +383,21 @@ activities:
   refs: [BR-37, US-1104, B12, Q-094, Q-095]
 
 # ---------- 背景事实 ----------
+
+- id: act.apply.create_student
+  name: 建立学生
+  status: active
+  untested: 开发集没有题目检验
+  capability: cap.apply.background_facts
+  inputs: [姓名, 学业状态]
+  outputs: [obj.apply.student]
+  pre: —
+  post:
+    effect: 顾问在系统中为学生建档，只录入识别学生所需的最少信息；建档日期由系统记录，负责顾问为建档的顾问。之后录入背景事实、建立申请。签约流程上线后，学生改由签约产生（Q-199）
+    attributes: [学生.姓名, 学生.学业状态, 学生.建档日期, 学生.负责顾问]
+  role: role.apply.consultant
+  execution_level: 仅人工
+  refs: [Q-199, Q-177]
 
 - id: act.apply.record_background_fact
   name: 录入背景事实
