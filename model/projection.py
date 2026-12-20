@@ -216,7 +216,22 @@ def build(version: str) -> dict:
         for x in els.values() if x["id"].startswith("pol.")
     ]
 
-    return {"version": version, "objects": objects, "facts": facts, "activities": activities,
+    # 界面名称与口径（/projection/labels，模块设计 projection.md 第 2 节）：元素 ID、成员编号（对象 ID/成员编号）为键
+    def vals(vs):
+        return {(v["key"] if isinstance(v, dict) else v): (v["name"] if isinstance(v, dict) else v) for v in vs or []}
+    labels = {"elements": {}, "members": {}}
+    for e in els.values():
+        labels["elements"][e["id"]] = {k: v for k, v in {
+            "name": e.get("name"), "description": e.get("description") or e.get("definition") or e.get("condition") or e.get("rule"),
+            "values": vals(e.get("values")) if e["id"].startswith("fact.") else None}.items() if v}
+        for a in e.get("attributes") or []:
+            labels["members"][f"{e['id']}/{a['key']}"] = {k: v for k, v in {
+                "name": a["name"], "meaning": a.get("meaning"), "when_empty": a.get("when_empty"),
+                "values": vals(a.get("values"))}.items() if v}
+        if e.get("states"):
+            labels["members"][f"{e['id']}/status"] = {"name": "状态", "values": vals(e["states"]["values"])}
+
+    return {"version": version, "labels": labels, "objects": objects, "facts": facts, "activities": activities,
             "constraints": sorted(constraints, key=lambda c: c["id"]), "policies": sorted(policies, key=lambda p: p["id"])}
 
 
