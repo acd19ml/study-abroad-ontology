@@ -31,7 +31,7 @@
 - 状态转换只写在对象的 `states` 上，活动不重复写；活动的 `post.attributes` 列出写入的全部记录属性。属性上的 `recorded_by` 只用于没有已建模活动写入、由角色直接录入的属性。
 - 状态、记录属性以“对象 ID/名称”引用，如 `obj.apply.application/待递交`。
 - 条件、口径、前置条件中的“对象名称.成员名称”（如 `申请.状态`、`PS 版本.是否超长`）必须是该对象的状态、记录属性或业务事实，由校验脚本检查。
-- 依据链在 `evals/golden/evidence-dev-v0.2.yaml`（开发集 v0.2；v0.1 的保留不动），与题目分开存放。
+- 依据链在 `evals/golden/evidence-dev-v0.3.yaml`（开发集 v0.3；之前版本保留不动），与题目分开存放。
 - 扩展点声明在业务对象的 `extension_points` 下（白皮书 7.2；Q-211）：`id`（`ext.` 前缀）、`kind`（计算钩子、外部适配、大模型调用）、`serves`（调用它的业务活动）、`implements`（它实现的规则或口径，可空；空时写 `meaning`）、`input` / `output`（签名：属性类型、对象名称或“对象.成员”，列表写成单元素列表）、`varies_by`（按什么有多套实现，可空）、`on_failure`（出错时业务上怎么处理）。
 - 条件和口径同时写文字和受限表达式（`check`、`expr`、`pre_check`），写法见 [ADR 0001](../docs/adr/0001-restricted-expressions.md)；求值器是 `expr.py`，正反例题在 `cases.yaml`（Q-107）。
 

@@ -543,7 +543,7 @@ activities:
   post:
     effect: 作为新版本上传并注明学生自改，在申请详情中上传，所属申请和适用的要求随之确定，文件解析为正文，解析出的正文先给顾问核对（Q-147、Q-177）；系统按“稿件计数算法”从正文计数后进入检查（Q-178）。同样要检查。学生确认这一稿不需要再改，它就作为最终稿
     attributes: [PS 版本.版本号, PS 版本.来源, PS 版本.原始文件, PS 版本.语言, PS 版本.正文, PS 版本.词数, PS 版本.字符数, PS 回答.序号, PS 回答.回答正文, PS 回答.词数]
-    fixed: {PS 版本.来源: 学生自改}  # 活动固定写入，不由执行者填写（Q-146）
+    fixed: {PS 版本.来源: 学生自改, PS 版本.语言: 英文}  # 活动固定写入，不由执行者填写（Q-146）；发布 1 只上传英文稿，发布 2 引入中文核对稿时再定（Q-228）
     emits: [evt.apply.ps_version_created, evt.apply.ps_counts_recorded]
   role: role.apply.consultant
   execution_level: 执行前确认  # 同上（Q-142）
@@ -561,7 +561,7 @@ activities:
   post:
     effect: 发布 1 没有 AI 起草，顾问自己写或改的稿件作为新版本上传；其余同“上传学生自改稿”。只用于发布 1，发布 2 有了 AI 起草后撤掉
     attributes: [PS 版本.版本号, PS 版本.来源, PS 版本.原始文件, PS 版本.语言, PS 版本.正文, PS 版本.词数, PS 版本.字符数, PS 回答.序号, PS 回答.回答正文, PS 回答.词数]
-    fixed: {PS 版本.来源: 手动上传}  # 活动固定写入（Q-146）
+    fixed: {PS 版本.来源: 手动上传, PS 版本.语言: 英文}  # 活动固定写入（Q-146）；发布 1 只上传英文稿（Q-228）
     emits: [evt.apply.ps_version_created, evt.apply.ps_counts_recorded]
   role: role.apply.consultant
   execution_level: 执行前确认

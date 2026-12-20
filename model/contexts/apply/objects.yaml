@@ -750,16 +750,6 @@ objects:
       output: {回答: [PS 回答.回答正文]}
       on_failure: 切不出时返回整段，由顾问手动分段
       refs: [Q-201, Q-211]
-    - id: ext.apply.detect_language
-      name: 语言识别
-      status: active
-      kind: 计算钩子
-      serves: [act.apply.upload_student_edit, act.apply.upload_manual_draft]
-      meaning: 中文字符占非空白字符过半的为中文，否则为英文（待确认）；结果预填，顾问上传时可以改（Q-205）
-      input: {正文: 文本}
-      output: {语言: PS 版本.语言}
-      on_failure: 不预填，由顾问选
-      refs: [Q-205, Q-211]
   attributes:
     - key: version_no
       name: 版本号
@@ -769,8 +759,8 @@ objects:
       name: 语言
       type: 枚举
       values: [{key: zh, name: 中文}, {key: en, name: 英文}]
-      meaning: 中文稿是可选的核对稿；递交的是英文稿。上传的稿件由系统从正文自动识别中文或英文，顾问可以改（Q-205）
-      refs: [US-0703-AC1, US-0704, Q-205]
+      meaning: 中文稿是可选的核对稿；递交的是英文稿。中文版和英文版是各自独立的版本，可以依据另一种语言已确认的版本生成（Q-228）。发布 1 只上传英文稿，上传活动固定写“英文”，不做自动识别（Q-228）
+      refs: [US-0703-AC1, US-0704, Q-205, Q-228]
     - key: origin
       name: 来源
       type: 枚举

@@ -129,7 +129,7 @@
 
 - 故事：PRD 第 8 节发布 1 的 F1–F9。
 - BA-L1 元素：`act.apply.query_requirement`、`act.apply.ai_extract_requirement`、`act.apply.sync_official_site`、`act.apply.extract_background_facts`、`rule.apply.count_algorithm`；与部件的完整对应在架构设计中。
-- 验收问题：发布 1 的发布验收条件（PRD 第 8 节）；金标开发集 v0.2（`evals/golden/dev-v0.2.yaml`）中标为发布 1 的题。
+- 验收问题：发布 1 的发布验收条件（PRD 第 8 节）；金标开发集 v0.3（`evals/golden/dev-v0.3.yaml`）中标为发布 1 的题。
 
 ## 共识
 

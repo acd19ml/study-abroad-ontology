@@ -1,7 +1,8 @@
+# 已并入开发集 v0.3（2026-12-20，Q-228）。题目以 dev-v0.3.yaml 为准，本文件只留作出处。
 # Q-191、Q-214、Q-215。GS-071～073 用户已确认（2026-12-20，Q-227）；GS-070 待定（答案要连到界面操作，见 Q-227）。四题定稿后一并并入开发集 v0.3。
 questions:
 - id: GS-070
-  status: draft
+  status: confirmed
   type: 问操作
   level: L2
   phase: 一期
