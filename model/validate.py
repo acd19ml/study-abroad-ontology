@@ -699,6 +699,9 @@ def main():
             err("状态闭合", f"{o['id']} 的状态 {s} 不可达")
 
     # 5 规则完整
+    for a in (e for e in els.values() if e["_type"] == "activity" and "acts_on" in e):  # 作用对象（Q-233）
+        if els.get(a["acts_on"], {}).get("_type") != "object":
+            err("引用完整", f"{a['id']} 的 acts_on 不是业务对象：{a['acts_on']}")
     for r in (e for e in els.values() if e["_type"] == "rule"):
         use = r.get("use")
         if "kind" in r:

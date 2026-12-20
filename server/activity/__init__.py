@@ -42,6 +42,7 @@ class Writes:
     rows: list[Row] = field(default_factory=list)
     removes: list[tuple] = field(default_factory=list)  # (表, 主键)：逐个移除的组合成员；不提供按集合清空（Q-215）
     events: list[str] | None = None  # 实际发生的事件，缺省为活动产生的全部事件
+    payload: dict = field(default_factory=dict)  # 事件内容；事件没有所属实例时作为策略任务的输入（Q-233）
 
 
 @dataclass(frozen=True)
@@ -99,6 +100,18 @@ class ScopeError(Exception):
 class Registry:
     def __init__(self):
         self._handlers: dict[str, Callable] = {}
+        self._splitters: dict[str, Callable] = {}
+
+    def splits(self, activity_id):
+        """装饰器：不带目标的任务的拆分函数 fn(conn, projection, inputs) -> [(目标或 None, 输入)] 或 None（照常执行）。
+        拆分只登记子任务，不写业务表（Q-233）。"""
+        def deco(fn):
+            self._splitters[activity_id] = fn
+            return fn
+        return deco
+
+    def splitter(self, activity_id):
+        return self._splitters.get(activity_id)
 
     def handles(self, activity_id):
         def deco(fn):
@@ -153,6 +166,17 @@ def task_handler(p: Projection, registry: Registry):
     """任务类型 activity 的处理函数：以系统身份执行策略或定时登记的业务活动。"""
     def run(conn, params):
         target = params.get("target")
+        split = None if target else registry.splitter(params["activity_id"])
+        children = split(conn, p, params.get("inputs", {})) if split else None
+        if children is not None:
+            parent = params.get("event") or params.get("batch") or params.get("split") or ""
+            ids = []
+            for t, inputs in children:
+                key = f"split:{params['activity_id']}:{parent}:{json.dumps([t, inputs], ensure_ascii=False, sort_keys=True, default=str)}"
+                obj = (p.object(t[0]).table, t[1]) if t else None
+                ids.append(tasks.enqueue(conn, "activity", {"activity_id": params["activity_id"], "target": list(t) if t else None,
+                                                            "inputs": inputs, "split": parent}, key, obj=obj))
+            return {"split": ids}
         req = ActivityRequest(params["activity_id"], tuple(target) if target else None, params.get("inputs", {}),
                               SYSTEM, "policy" if params.get("event") else "schedule")
         r = invoke(p, registry, req, conn)
@@ -250,9 +274,9 @@ def _invoke(p, registry, req, conn, started) -> Receipt:
         writes = handler(HandlerContext(req, conn, p))
         _check_scope(a, writes.rows)
         written, transition = {}, None
-        obj = p.object(a.object)
+        obj = p.object(a.object) if a.object else None
         # 事件与约束的主体：活动作用对象的实例；新建类活动的请求目标是所属实例，主体是新插入的行
-        subject = req.target[1] if req.target and req.target[0] == obj.name else None
+        subject = req.target[1] if obj and req.target and req.target[0] == obj.name else None
         withheld = []
         for row in writes.rows:
             if row.item is not None:
@@ -267,7 +291,7 @@ def _invoke(p, registry, req, conn, started) -> Receipt:
                 # 新建：先以第一个候选的目标状态插入（状态列非空），下面再按条件取第一个成立的
                 row = Row(row.table, None, {**row.values, "status": next(t["to"] for t in candidates if t["from"] is None)})
             pk = _write(conn, row, req.actor, p.version)
-            if subject is None and row.table == obj.table:
+            if obj and subject is None and row.table == obj.table:
                 subject = pk
             written.setdefault(row.table, []).append(pk)
             if candidates:
@@ -280,8 +304,9 @@ def _invoke(p, registry, req, conn, started) -> Receipt:
                         transition = (cur, t["to"])
                         break
         removed = _remove(conn, p, a, root, writes.removes)
-        subjects = [(obj.name, subject)] + [(p.object_of_table(t).name, pk) for t, pks in written.items()
-                                            for pk in pks if p.object_of_table(t) and (t, pk) != (obj.table, subject)]
+        own = (obj.table, subject) if obj else None
+        subjects = ([(obj.name, subject)] if obj else []) + [(p.object_of_table(t).name, pk) for t, pks in written.items()
+                                                            for pk in pks if p.object_of_table(t) and (t, pk) != own]
         violated = rules.check_constraints(p, a.id, subjects, req.inputs, conn)
         deny = [rid for rid, result in violated if result == "deny"]
         if deny:
@@ -290,11 +315,19 @@ def _invoke(p, registry, req, conn, started) -> Receipt:
         events = a.emits if writes.events is None else writes.events
         task_ids, disabled = [], []
         for e in events:
-            eid = conn.execute("INSERT INTO event (event_id, object_table, object_pk, model_version) VALUES (%s, %s, %s, %s)"
-                               " RETURNING id", (e, obj.table, str(subject), p.version)).fetchone()[0]
+            eid = conn.execute(
+                "INSERT INTO event (event_id, object_table, object_pk, payload, model_version) VALUES (%s, %s, %s, %s, %s) RETURNING id",
+                (e, obj.table if subject is not None else None, str(subject) if subject is not None else None,
+                 json.dumps(writes.payload, ensure_ascii=False, default=str), p.version)).fetchone()[0]
             for pol in p.policies_for(e):
                 if pol["then"] not in registry:
                     disabled.append(pol["id"])  # 目标活动不在本发布：只记“策略未启用”
+                    continue
+                if subject is None:
+                    # 事件没有所属实例：登记不带目标的任务，事件内容作为输入；由目标活动的拆分函数或入口处理（Q-233）
+                    task_ids.append(tasks.enqueue(
+                        conn, "activity", {"activity_id": pol["then"], "target": None, "inputs": writes.payload,
+                                           "policy": pol["id"], "event": str(eid)}, f"{pol['id']}:{eid}"))
                     continue
                 then_obj = p.object(p.activity(pol["then"]).object)
                 for pk in rules.reach(p, (obj.name, subject), then_obj.name, conn):

@@ -90,6 +90,7 @@ def schedule_due(conn, projection, now: datetime, at: dict = SCHEDULE_AT) -> lis
         due = now.replace(day=when["day"], hour=when["hour"], minute=when["minute"], second=0, microsecond=0)
         if now < due:
             continue
-        out.append(enqueue(conn, "activity", {"activity_id": pol["then"], "target": None, "policy": pol["id"]},
+        out.append(enqueue(conn, "activity", {"activity_id": pol["then"], "target": None, "policy": pol["id"],
+                                             "batch": f"{now:%Y-%m}"},
                            f"{pol['id']}:{now:%Y-%m}"))
     return out

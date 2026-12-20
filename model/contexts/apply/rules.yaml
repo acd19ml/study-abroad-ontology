@@ -45,6 +45,20 @@ rules:
   description: 拒绝的是覆盖
   refs: [BR-31, US-0403-AC4, B11, Q-092, Q-232]
 
+- id: rule.apply.verify_keeps_manual_correction
+  name: 核对单项不覆盖手动修正
+  status: active
+  use: constraint
+  strength: normative
+  applies_to: act.apply.verify_requirement_item
+  condition: 该要求项有手动修正记录
+  check: {"exists": "项目要求.手动修正记录", "where": ["手动修正记录.修正的要求项", "=", {"ref": "参数.要求项"}]}
+  params: {"要求项": {"by": "调用方输入"}}
+  result: deny
+  scope: 逐项
+  description: 拒绝的是覆盖；与官网核实值不一致时冲突交人工确认
+  refs: [US-0403-AC4, Q-215, Q-232, Q-233]
+
 - id: rule.apply.min_condition_official_only
   name: 最低申请条件只来自官网
   status: active

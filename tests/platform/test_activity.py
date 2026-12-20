@@ -302,3 +302,37 @@ def test_check_registry_finds_missing_handlers_and_unknown_activities():
     reg.handles("act.t.renamed")(lambda ctx: Writes())
     with pytest.raises(RegistryError, match="act.t.renamed"):
         check_registry(P, reg, ["act.t.seal"])  # 处理函数挂在投影里没有的活动上
+
+
+def test_event_without_an_instance_registers_an_untargeted_task_with_the_event_payload(conn):
+    """事件没有所属实例时（Q-233），策略登记不带目标的任务，事件内容作为任务输入。"""
+    reg = Registry()
+    reg.handles("act.t.ask")(lambda ctx: Writes(payload={"部件": "lamp"}))
+    reg.handles("act.t.pack")(lambda ctx: Writes())
+    r = invoke(P, reg, ActivityRequest("act.t.ask", None, {}, CONSULTANT, "page"), conn)
+    assert one(conn, "SELECT object_table, object_pk, payload FROM event") == (None, None, {"部件": "lamp"})
+    params = one(conn, "SELECT params FROM task WHERE id = %s", r.tasks[0])[0]
+    assert (params["activity_id"], params["target"], params["inputs"]) == ("act.t.pack", None, {"部件": "lamp"})
+
+
+def test_untargeted_task_is_split_by_the_registered_splitter_into_idempotent_subtasks(conn):
+    """拆分函数（Q-233）：不带目标的任务按业务模块的拆分函数拆成子任务；重复执行不重复登记；子任务照常执行活动。"""
+    from datetime import datetime, timezone
+    from server import tasks
+    from server.activity import task_handler
+    reg = Registry()
+    reg.handles("act.t.pack")(lambda ctx: Writes(rows=[Row("box", ctx.request.target[1], {"note": ctx.request.inputs["部件"]})]))
+    reg.splits("act.t.pack")(lambda conn, p, inputs: [(("盒子", 1), {"部件": "a"}), (("盒子", 2), {"部件": "b"})])
+    handlers = {"activity": task_handler(P, reg)}
+    now = datetime(2027, 1, 1, tzinfo=timezone.utc)
+    tasks.enqueue(conn, "activity", {"activity_id": "act.t.pack", "target": None, "inputs": {}, "batch": "2027-01"}, "k1")
+    while tasks.run_one(conn, handlers, now):
+        pass
+    assert conn.execute("SELECT id, note FROM box ORDER BY id").fetchall() == [(1, "a"), (2, "b")]
+    assert one(conn, "SELECT count(*) FROM task WHERE status = 'done'") == (3,)
+    assert one(conn, "SELECT count(*) FROM run WHERE activity_id = 'act.t.pack'") == (2,)
+    # 同一批次再登记一次拆分：子任务幂等，不重复
+    tasks.enqueue(conn, "activity", {"activity_id": "act.t.pack", "target": None, "inputs": {}, "batch": "2027-01"}, "k2")
+    while tasks.run_one(conn, handlers, now):
+        pass
+    assert one(conn, "SELECT count(*) FROM task") == (4,)

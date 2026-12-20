@@ -197,7 +197,8 @@ def build(version: str) -> dict:
         activities[a["id"]] = {
             "pre": a.get("pre_check"),
             "pre_text": None if pre_text in ("—", "", "None") else pre_text,
-            "object": outputs[0] if outputs else None,
+            # 作用对象：BA-L1 写了 acts_on 的用它（Q-233），否则取第一个建表的输出
+            "object": els[a["acts_on"]]["name"] if a.get("acts_on") else (outputs[0] if outputs else None),
             "roles": roles_for(a),
             "execution_level": a.get("execution_level"),
             "writes": {t: sorted(c) for t, c in sorted(writes.items())},

@@ -92,6 +92,7 @@ activities:
   name: 月度同步官网
   status: active
   capability: cap.apply.program_knowledge
+  acts_on: obj.apply.program
   inputs: [学校项目列表页, 学校公共页面, 已指定的项目页面, 库中全部项目要求]
   outputs: [obj.apply.requirement_change, obj.apply.requirement_conflict, obj.apply.pending_requirement_item, 发现的新项目]
   pre: —

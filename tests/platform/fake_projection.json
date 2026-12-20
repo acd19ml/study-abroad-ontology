@@ -443,7 +443,8 @@
    "pre": null,
    "object": "盒子",
    "roles": [
-    "consultant"
+    "consultant",
+    "system"
    ],
    "writes": {
     "box": [
@@ -490,6 +491,18 @@
    },
    "fixed": {},
    "emits": []
+  },
+  "act.t.ask": {
+   "pre": null,
+   "object": null,
+   "roles": [
+    "consultant"
+   ],
+   "writes": {},
+   "fixed": {},
+   "emits": [
+    "evt.t.asked"
+   ]
   }
  },
  "constraints": [
@@ -594,6 +607,14 @@
    "schedule": "monthly",
    "when": null,
    "then": "act.t.make_box"
+  },
+  {
+   "id": "pol.t.pack_on_ask",
+   "trigger": [
+    "evt.t.asked"
+   ],
+   "when": null,
+   "then": "act.t.pack"
   }
  ]
 }

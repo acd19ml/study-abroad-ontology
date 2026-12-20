@@ -1131,7 +1131,7 @@
    ],
    "execution_level": null,
    "fixed": {},
-   "object": "差异记录",
+   "object": "申请项目",
    "pre": null,
    "pre_text": null,
    "roles": [
@@ -1848,6 +1848,23 @@
    },
    "id": "rule.apply.unverified_detail",
    "result": "flag"
+  },
+  {
+   "applies_to": "act.apply.verify_requirement_item",
+   "check": {
+    "exists": "项目要求.手动修正记录",
+    "where": [
+     "手动修正记录.修正的要求项",
+     "=",
+     {
+      "ref": "参数.要求项"
+     }
+    ]
+   },
+   "id": "rule.apply.verify_keeps_manual_correction",
+   "param": "要求项",
+   "result": "deny",
+   "scope": "item"
   }
  ],
  "facts": {
@@ -3120,6 +3137,10 @@
    "rule.apply.unverified_detail": {
     "description": "稿件用了背景事实中没有的经历细节",
     "name": "背景事实中没有的经历细节要标出"
+   },
+   "rule.apply.verify_keeps_manual_correction": {
+    "description": "拒绝的是覆盖；与官网核实值不一致时冲突交人工确认",
+    "name": "核对单项不覆盖手动修正"
    },
    "scn.apply.language_score_supplement": {
     "name": "已递交项目补充语言成绩"
@@ -5153,5 +5174,5 @@
    }
   }
  ],
- "version": "model-v0+7090970+dirty"
+ "version": "model-v0+0a5db42+dirty"
 }
