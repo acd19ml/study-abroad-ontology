@@ -177,9 +177,12 @@ class _Given(dict):
         return row[ref]
 
 
+PARAM = "参数."  # 表达式语言的保留前缀：活动的输入参数（受限表达式约定，非业务术语）
+
+
 def _situation(p: Projection, target: ObjRef, inputs: dict, conn) -> X.Situation3:
     ctx = _Ctx(p, conn)
-    given = _Given(ctx, ctx.row(*target), inputs or {})
+    given = _Given(ctx, ctx.row(*target), {PARAM + k: v for k, v in (inputs or {}).items()})
     facts = {ref: {"expr": f.expr} for ref, f in ctx.facts.items() if f.expr is not None and not f.retained}
     return X.Situation3(given, facts)
 
@@ -191,6 +194,51 @@ def _first_failed(c, sit):
             if X.holds3(x, sit) is False:
                 return _first_failed(x, sit)
     return c
+
+
+def reach(p: Projection, start: ObjRef, target_obj: str, conn) -> list:
+    """沿关联（双向，含一对多）从起点找目标对象的实例，取最短路径上的全部实例的主键。"""
+    ctx = _Ctx(p, conn)
+    if start[0] == target_obj:
+        return [start[1]]
+    seen, frontier = {start[0]}, [ctx.row(*start)]
+    while frontier:
+        found, nxt, objs = [], [], set()
+        for row in frontier:
+            for r in p.object(row.obj).relations.values():
+                if r.object in seen:
+                    continue
+                ref = f"{row.obj}.{r.name}"
+                val = row[ref] if ref in row else None
+                others = val if isinstance(val, list) else ([val] if val is not None else [])
+                objs.add(r.object)
+                (found if r.object == target_obj else nxt).extend(others)
+        if found:
+            return list(dict.fromkeys(x.pk for x in found))
+        seen |= objs
+        frontier = nxt
+    return []
+
+
+def holds(p: Projection, expr, target: ObjRef, inputs: dict, conn) -> bool | None:
+    """对目标实例求一个条件（状态转换、策略、约束共用）。None 表示信息不足。"""
+    return X.holds3(expr, _situation(p, target, inputs, conn))
+
+
+def check_constraints(p: Projection, activity_id: str, subjects: list[ObjRef], inputs: dict, conn) -> list[tuple[str, str]]:
+    """按当前（写入后）的数据求作用于本活动和写入对象的约束规则，返回违反的 (规则 ID, 结果)。
+    subjects 第一个是活动作用的实例；信息不足的不算违反（由前置条件负责缺信息）。"""
+    out = []
+    for c in p.constraints():
+        if c.get("check") is None:
+            continue
+        if c["applies_to"] == activity_id:
+            targets = subjects[:1]
+        else:
+            targets = [s for s in subjects if s[0] == c["applies_to"]]
+        if any(holds(p, c["check"], t, inputs, conn) is True for t in targets):
+            out.append((c["id"], c["result"]))
+    return out
 
 
 def check_pre(p: Projection, activity_id: str, target: ObjRef, inputs: dict, conn) -> Verdict:

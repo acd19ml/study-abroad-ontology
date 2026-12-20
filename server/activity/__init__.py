@@ -1,0 +1,245 @@
+"""业务活动入口（模块设计 activity.md）。B 类：不含业务内容，活动、状态机、规则、策略都从投影取。
+
+固定顺序：锁 → 权限 → 前置条件 → 处理函数 → 写入范围 → 固定写入 → 写入 → 状态转换 → 约束 → 事件与策略 → 运行记录 → 提交。
+一个业务活动在一个数据库事务内完成；被拦截时整个回滚，另写一条拦截的运行记录。
+"""
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import dataclass, field
+from typing import Callable
+
+from psycopg import sql
+
+from server import rules, tasks
+from server.projection import Projection
+
+Actor = tuple[str | None, str]  # (用户 ID, 角色)；系统执行时为 (None, "system")
+
+
+@dataclass(frozen=True)
+class ActivityRequest:
+    activity_id: str
+    target: tuple[str, object] | None  # (对象名称, 主键)：前置条件所指的实例；新建类为所属实例，没有前置条件的可为 None
+    inputs: dict
+    actor: Actor
+    via: str  # page / control / policy / schedule
+    run_id: str | None = None
+
+
+@dataclass(frozen=True)
+class Row:
+    table: str
+    pk: object | None  # None 表示插入
+    values: dict  # 列 -> 值
+
+
+@dataclass
+class Writes:
+    rows: list[Row] = field(default_factory=list)
+    events: list[str] | None = None  # 实际发生的事件，缺省为活动产生的全部事件
+
+
+@dataclass(frozen=True)
+class HandlerContext:
+    request: ActivityRequest
+    conn: object
+    projection: Projection
+
+
+@dataclass(frozen=True)
+class Receipt:
+    activity_id: str
+    transition: tuple | None
+    written: dict
+    events: list[str]
+    tasks: list[str]
+    model_version: str
+    run_id: str
+    flags: list[str] = field(default_factory=list)  # 违反但不拦截的规则（提示、交人工）
+
+
+class Rejection(tasks.Blocked):
+    """业务拦截。作为任务执行时不重试，任务记规则 ID（前置条件、权限、缺信息时记活动 ID）。"""
+
+    def __init__(self, kind, activity_id, rule_id=None, failed=None, missing=None):
+        super().__init__(f"{kind}: {activity_id} {rule_id or failed or missing or ''}")
+        self.kind, self.activity_id, self.failed, self.missing = kind, activity_id, failed, missing
+        self.rule_id = rule_id
+
+    @property
+    def blocked_by(self):
+        return self.rule_id or self.activity_id
+
+
+class ScopeError(Exception):
+    """处理函数写了活动后置结果以外的列：程序错误，不是业务拦截。"""
+
+
+class Registry:
+    def __init__(self):
+        self._handlers: dict[str, Callable] = {}
+
+    def handles(self, activity_id):
+        def deco(fn):
+            self._handlers[activity_id] = fn
+            return fn
+        return deco
+
+    def get(self, activity_id):
+        return self._handlers.get(activity_id)
+
+    def __contains__(self, activity_id):
+        return activity_id in self._handlers
+
+
+def _q(name):
+    return sql.Identifier(name)
+
+
+def _write(conn, row: Row, actor: Actor, version: str):
+    cols = dict(row.values)
+    if row.pk is None:
+        cols["model_version"] = version
+        names = list(cols)
+        stmt = sql.SQL("INSERT INTO {} ({}) VALUES ({}) RETURNING id").format(
+            _q(row.table), sql.SQL(", ").join(map(_q, names)), sql.SQL(", ").join(sql.Placeholder() * len(names)))
+        return conn.execute(stmt, [cols[n] for n in names]).fetchone()[0]
+    sets = [sql.SQL("{} = %s").format(_q(c)) for c in cols]
+    sets += [sql.SQL("updated_at = now(), row_version = row_version + 1, model_version = %s, updated_by = %s")]
+    stmt = sql.SQL("UPDATE {} SET {} WHERE id = %s").format(_q(row.table), sql.SQL(", ").join(sets))
+    conn.execute(stmt, [*cols.values(), version, actor[0], row.pk])
+    return row.pk
+
+
+def _record(conn, p, req, outcome, detail, started):
+    rid = conn.execute(
+        "INSERT INTO run (kind, activity_id, actor, via, request, outcome, detail, model_version, parent_run_id, duration_ms)"
+        " VALUES ('activity', %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
+        (req.activity_id, req.actor[1], req.via, json.dumps({"target": req.target and [req.target[0], str(req.target[1])],
+                                                              "inputs": req.inputs}, ensure_ascii=False, default=str),
+         outcome, json.dumps(detail, ensure_ascii=False, default=str), p.version, req.run_id,
+         int((time.monotonic() - started) * 1000))).fetchone()[0]
+    return str(rid)
+
+
+SYSTEM: Actor = (None, "system")
+
+
+def task_handler(p: Projection, registry: Registry):
+    """任务类型 activity 的处理函数：以系统身份执行策略或定时登记的业务活动。"""
+    def run(conn, params):
+        target = params.get("target")
+        req = ActivityRequest(params["activity_id"], tuple(target) if target else None, params.get("inputs", {}),
+                              SYSTEM, "policy" if params.get("event") else "schedule")
+        r = invoke(p, registry, req, conn)
+        return {"run_id": r.run_id, "transition": r.transition, "events": r.events}
+    return run
+
+
+def invoke(p: Projection, registry: Registry, req: ActivityRequest, conn) -> Receipt:
+    started = time.monotonic()
+    try:
+        return _invoke(p, registry, req, conn, started)
+    except Rejection as rej:
+        with conn.transaction():
+            _record(conn, p, req, "rejected", {"kind": rej.kind, "rule_id": rej.rule_id, "failed": rej.failed,
+                                               "missing": rej.missing}, started)
+        raise
+    except Exception as ex:
+        with conn.transaction():
+            _record(conn, p, req, "error", {"error": type(ex).__name__, "message": str(ex)[:500]}, started)
+        raise
+
+
+def _check_scope(a, rows):
+    for row in rows:
+        allowed = set(a.writes.get(row.table, ()))
+        if row.table not in a.writes and row.table not in a.fixed:
+            raise ScopeError(f"{a.id} 不写表 {row.table}")
+        extra = set(row.values) - allowed - ({"id"} if row.pk is None else set())
+        if extra:
+            raise ScopeError(f"{a.id} 不写 {row.table} 的 {sorted(extra)}")
+
+
+def _with_fixed(a, row):
+    fixed = a.fixed.get(row.table)
+    return Row(row.table, row.pk, {**row.values, **fixed}) if fixed else row
+
+
+def _lock(conn, p, target):
+    if target is None:
+        return
+    spec = p.object(target[0])
+    conn.execute(sql.SQL("SELECT 1 FROM {} WHERE id = %s FOR UPDATE").format(_q(spec.table)), (target[1],))
+
+
+def _invoke(p, registry, req, conn, started) -> Receipt:
+    a = p.activity(req.activity_id)
+    with conn.transaction():
+        _lock(conn, p, req.target)
+        if req.actor[1] not in a.roles:
+            raise Rejection("permission", a.id)
+        if a.pre is not None and req.target is None:
+            raise ValueError(f"{a.id} 有前置条件，请求必须给出前置条件所指的实例")
+        if req.target is not None:
+            v = rules.check_pre(p, a.id, req.target, req.inputs, conn)
+            if v.result == "no":
+                raise Rejection("precondition", a.id, failed=v.failed)
+            if v.result == "missing":
+                raise Rejection("missing_info", a.id, missing=v.missing)
+        handler = registry.get(a.id)
+        writes = handler(HandlerContext(req, conn, p))
+        _check_scope(a, writes.rows)
+        written, transition = {}, None
+        obj = p.object(a.object)
+        # 事件与约束的主体：活动作用对象的实例；新建类活动的请求目标是所属实例，主体是新插入的行
+        subject = req.target[1] if req.target and req.target[0] == obj.name else None
+        for row in writes.rows:
+            row = _with_fixed(a, row)
+            spec = p.object_of_table(row.table)
+            candidates = [t for t in (spec.transitions if spec else ()) if t["by"] == a.id]
+            if row.pk is None and candidates:
+                # 新建：先以第一个候选的目标状态插入（状态列非空），下面再按条件取第一个成立的
+                row = Row(row.table, None, {**row.values, "status": next(t["to"] for t in candidates if t["from"] is None)})
+            pk = _write(conn, row, req.actor, p.version)
+            if subject is None and row.table == obj.table:
+                subject = pk
+            written.setdefault(row.table, []).append(pk)
+            if candidates:
+                cur = None if row.pk is None else conn.execute(
+                    sql.SQL("SELECT status FROM {} WHERE id = %s").format(_q(row.table)), (pk,)).fetchone()[0]
+                for t in candidates:
+                    if t["from"] == cur and (t.get("when") is None
+                                             or rules.holds(p, t["when"], (spec.name, pk), req.inputs, conn) is True):
+                        conn.execute(sql.SQL("UPDATE {} SET status = %s WHERE id = %s").format(_q(row.table)), (t["to"], pk))
+                        transition = (cur, t["to"])
+                        break
+        subjects = [(obj.name, subject)] + [(p.object_of_table(t).name, pk) for t, pks in written.items()
+                                            for pk in pks if p.object_of_table(t) and (t, pk) != (obj.table, subject)]
+        violated = rules.check_constraints(p, a.id, subjects, req.inputs, conn)
+        deny = [rid for rid, result in violated if result == "deny"]
+        if deny:
+            raise Rejection("constraint", a.id, rule_id=deny[0])
+        flags = [rid for rid, result in violated if result != "deny"]
+        events = a.emits if writes.events is None else writes.events
+        task_ids, disabled = [], []
+        for e in events:
+            eid = conn.execute("INSERT INTO event (event_id, object_table, object_pk, model_version) VALUES (%s, %s, %s, %s)"
+                               " RETURNING id", (e, obj.table, str(subject), p.version)).fetchone()[0]
+            for pol in p.policies_for(e):
+                if pol["then"] not in registry:
+                    disabled.append(pol["id"])  # 目标活动不在本发布：只记“策略未启用”
+                    continue
+                then_obj = p.object(p.activity(pol["then"]).object)
+                for pk in rules.reach(p, (obj.name, subject), then_obj.name, conn):
+                    if pol.get("when") is not None and rules.holds(p, pol["when"], (then_obj.name, pk), {}, conn) is False:
+                        continue  # 条件不成立；信息不足的照样登记，由目标活动入口拦截
+                    task_ids.append(tasks.enqueue(
+                        conn, "activity", {"activity_id": pol["then"], "target": [then_obj.name, pk], "policy": pol["id"],
+                                           "event": str(eid)},
+                        f"{pol['id']}:{eid}:{pk}", obj=(then_obj.table, pk)))
+        run_id = _record(conn, p, req, "ok", {"transition": transition, "events": events, "tasks": task_ids,
+                                              "policies_disabled": disabled}, started)
+    return Receipt(a.id, transition, written, list(events), task_ids, p.version, run_id, flags)

@@ -19,7 +19,11 @@ def check_pre(activity_id: str, target: ObjRef | None, inputs: dict, conn) -> Ve
 def check_constraints(activity_id: str, touched: list[ObjRef], conn) -> list[Violation]
 def fact(fact_id: str, target: ObjRef, conn) -> FactValue
 def predict(activity_id: str, target: ObjRef | None, inputs: dict, conn) -> Verdict  # 问 AI 预判，同 check_pre，只读事务
+def holds(expr, target: ObjRef, inputs: dict, conn) -> bool | None  # 状态转换、策略条件共用（工单 03）
+def reach(start: ObjRef, target_object: str, conn) -> list  # 沿关联找策略目标活动作用的实例（工单 03）
 ```
+
+实现时各函数第一个参数为投影（工单 02、03）。`check_constraints` 实为 `(activity_id, subjects, inputs, conn) -> list[(rule_id, result)]`：第一个主体是活动作用的实例，结果含 deny / flag / escalate，由入口决定是否拦截。
 
 | 结构 | 字段 |
 |---|---|

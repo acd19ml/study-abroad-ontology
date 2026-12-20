@@ -1,0 +1,111 @@
+"""任务（工单 03 测试边界 3）：领取、租约、重试、拦截不重试、依赖、定时不重复登记。
+真实策略配得对不对归工单 04。"""
+import threading
+from datetime import datetime, timedelta, timezone
+
+import psycopg
+import pytest
+
+from server import tasks
+from server.db.migrate import migrate
+
+T0 = datetime(2027, 1, 10, 12, 0, tzinfo=timezone.utc)
+
+
+@pytest.fixture
+def db(empty_db):
+    migrate(empty_db)
+    return empty_db
+
+
+@pytest.fixture
+def conn(db):
+    with psycopg.connect(db, autocommit=True) as c:
+        yield c
+
+
+def status(conn, tid):
+    return conn.execute("SELECT status, attempts FROM task WHERE id = %s", (tid,)).fetchone()
+
+
+def test_concurrent_workers_never_claim_the_same_task(db, conn):
+    ids = {tasks.enqueue(conn, "k", {}, f"key{i}") for i in range(2)}
+    claimed, lock = [], threading.Lock()
+
+    def worker():
+        with psycopg.connect(db, autocommit=True) as c:
+            t = tasks.claim(c, T0)
+            if t:
+                with lock:
+                    claimed.append(t.id)
+
+    threads = [threading.Thread(target=worker) for _ in range(8)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert sorted(claimed) == sorted(ids)
+
+
+def test_runs_handler_and_waits_for_dependencies(conn):
+    seen = []
+    handlers = {"k": lambda c, params: seen.append(params["n"]) or {"ok": True}}
+    first = tasks.enqueue(conn, "k", {"n": 1}, "a")
+    second = tasks.enqueue(conn, "k", {"n": 2}, "b", after=[first])
+    assert tasks.enqueue(conn, "k", {"n": 9}, "a") == first  # 同一幂等键返回已有任务
+    assert tasks.run_one(conn, handlers, T0) == first
+    assert tasks.run_one(conn, handlers, T0) == second
+    assert tasks.run_one(conn, handlers, T0) is None
+    assert seen == [1, 2] and status(conn, second) == ("done", 1)
+
+
+def boom(c, params):
+    raise RuntimeError("外部服务不可用")
+
+
+def test_failure_retries_with_backoff_then_waits_for_a_person(conn):
+    tid = tasks.enqueue(conn, "k", {}, "a")
+    h = {"k": boom}
+    assert tasks.run_one(conn, h, T0) == tid
+    assert status(conn, tid) == ("pending", 1)
+    assert tasks.run_one(conn, h, T0 + timedelta(seconds=59)) is None
+    assert tasks.run_one(conn, h, T0 + timedelta(minutes=1)) == tid
+    assert tasks.run_one(conn, h, T0 + timedelta(minutes=5)) is None
+    assert tasks.run_one(conn, h, T0 + timedelta(minutes=6)) == tid
+    assert status(conn, tid) == ("failed", 3)
+    assert "外部服务不可用" in conn.execute("SELECT error FROM task").fetchone()[0]
+
+
+def test_blocked_by_a_rule_is_not_retried(conn):
+    class Rejected(tasks.Blocked):
+        rule_id = "rule.t.x"
+
+    def blocked(c, params):
+        c.execute("INSERT INTO event (event_id, object_table, object_pk, model_version) VALUES ('e', 't', '1', 'v')")
+        raise Rejected()
+
+    tid = tasks.enqueue(conn, "k", {}, "a")
+    tasks.run_one(conn, {"k": blocked}, T0)
+    assert conn.execute("SELECT status, rule_id FROM task").fetchone() == ("blocked", "rule.t.x")
+    assert conn.execute("SELECT count(*) FROM event").fetchone() == (0,)  # 处理函数的写入已回滚
+    assert tasks.run_one(conn, {"k": blocked}, T0 + timedelta(hours=1)) is None
+
+
+def test_expired_lease_is_claimed_again(conn):
+    tid = tasks.enqueue(conn, "k", {}, "a")
+    assert tasks.claim(conn, T0).id == tid  # 执行者领取后卡住
+    assert tasks.claim(conn, T0 + timedelta(minutes=4)) is None
+    assert tasks.claim(conn, T0 + timedelta(minutes=6)).id == tid
+
+
+def test_monthly_schedule_registers_once_per_period(conn):
+    from pathlib import Path
+    from server.projection import Projection
+    p = Projection.load(Path(__file__).with_name("fake_projection.json"), expect_version="fake-1")
+    feb_1 = datetime(2027, 2, 1, 3, 0, tzinfo=timezone.utc)  # 默认每月 1 日 03:00
+    jan = tasks.schedule_due(conn, p, feb_1 - timedelta(days=1))
+    assert len(jan) == 1
+    assert tasks.schedule_due(conn, p, feb_1 - timedelta(minutes=1)) == []  # 1 月已登记过，2 月未到点
+    feb = tasks.schedule_due(conn, p, feb_1)
+    assert len(feb) == 1 and feb != jan
+    assert tasks.schedule_due(conn, p, feb_1 + timedelta(hours=5)) == feb  # 进程重启后再查：不重复登记
+    keys = [k for (k,) in conn.execute("SELECT idempotency_key FROM task ORDER BY created_at")]
+    assert keys == ["pol.t.monthly:2027-01", "pol.t.monthly:2027-02"]

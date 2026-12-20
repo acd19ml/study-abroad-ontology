@@ -1,0 +1,95 @@
+"""任务（模块设计 tasks.md、ADR 0005）。B 类。
+
+登记在调用方的事务内；同一幂等键已存在时返回已有任务。
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+
+
+def enqueue(conn, kind: str, params: dict, idempotency_key: str, after=(), obj: tuple[str, object] | None = None) -> str:
+    row = conn.execute(
+        "INSERT INTO task (kind, params, idempotency_key, after_tasks, object_table, object_pk)"
+        " VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT (idempotency_key) DO NOTHING RETURNING id",
+        (kind, json.dumps(params, ensure_ascii=False, default=str), idempotency_key, list(after),
+         obj and obj[0], obj and str(obj[1]))).fetchone()
+    if row is None:
+        row = conn.execute("SELECT id FROM task WHERE idempotency_key = %s", (idempotency_key,)).fetchone()
+    return str(row[0])
+
+
+LEASE = timedelta(minutes=5)
+BACKOFF = (timedelta(minutes=1), timedelta(minutes=5))  # 第 1、2 次重试前的等待；之后为“失败待处理”
+
+
+@dataclass(frozen=True)
+class Task:
+    id: str
+    kind: str
+    params: dict
+    attempts: int
+
+
+class Blocked(Exception):
+    """被业务规则拦截（入口的前置条件或约束不满足）：任务不重试，记 blocked_by。"""
+    rule_id = None
+
+    @property
+    def blocked_by(self):
+        return self.rule_id
+
+
+def claim(conn, now: datetime, lease: timedelta = LEASE) -> Task | None:
+    """领取一个可执行的任务：待执行且已到点、依赖都已完成；或执行中而租约已过期（执行者卡住或重启）。"""
+    with conn.transaction():
+        row = conn.execute(
+            """UPDATE task SET status = 'running', lease_until = %(lease)s, attempts = attempts + 1, updated_at = now()
+               WHERE id = (
+                 SELECT t.id FROM task t
+                 WHERE ((t.status = 'pending' AND t.run_after <= %(now)s) OR (t.status = 'running' AND t.lease_until < %(now)s))
+                   AND NOT EXISTS (SELECT 1 FROM task d WHERE d.id = ANY (t.after_tasks) AND d.status <> 'done')
+                 ORDER BY t.run_after, t.created_at
+                 LIMIT 1 FOR UPDATE SKIP LOCKED)
+               RETURNING id, kind, params, attempts""",
+            {"now": now, "lease": now + lease}).fetchone()
+    return None if row is None else Task(str(row[0]), row[1], row[2], row[3])
+
+
+def run_one(conn, handlers: dict, now: datetime) -> str | None:
+    """领取并执行一个任务，返回任务 ID；没有可执行的返回 None。"""
+    t = claim(conn, now)
+    if t is None:
+        return None
+    try:
+        with conn.transaction():
+            result = handlers[t.kind](conn, t.params)
+            conn.execute("UPDATE task SET status = 'done', result = %s, lease_until = NULL, updated_at = now() WHERE id = %s",
+                         (json.dumps(result, ensure_ascii=False, default=str), t.id))
+    except Blocked as ex:
+        conn.execute("UPDATE task SET status = 'blocked', rule_id = %s, lease_until = NULL, updated_at = now() WHERE id = %s",
+                     (ex.blocked_by, t.id))
+    except Exception as ex:
+        retry = t.attempts <= len(BACKOFF)
+        conn.execute(
+            "UPDATE task SET status = %s, run_after = %s, error = %s, lease_until = NULL, updated_at = now() WHERE id = %s",
+            ("pending" if retry else "failed", now + BACKOFF[t.attempts - 1] if retry else now,
+             f"{type(ex).__name__}: {ex}"[:500], t.id))
+    return t.id
+
+
+SCHEDULE_AT = {"monthly": {"day": 1, "hour": 3, "minute": 0}}  # 具体时刻来自配置，此为默认（模块设计 tasks.md 第 4 节）
+
+
+def schedule_due(conn, projection, now: datetime, at: dict = SCHEDULE_AT) -> list[str]:
+    """登记已到点的定时策略的本周期任务；幂等键为“策略 + 周期”，重复调用返回同一任务。"""
+    out = []
+    for pol in projection.scheduled_policies():
+        when = at[pol["schedule"]]
+        due = now.replace(day=when["day"], hour=when["hour"], minute=when["minute"], second=0, microsecond=0)
+        if now < due:
+            continue
+        out.append(enqueue(conn, "activity", {"activity_id": pol["then"], "target": None, "policy": pol["id"]},
+                           f"{pol['id']}:{now:%Y-%m}"))
+    return out

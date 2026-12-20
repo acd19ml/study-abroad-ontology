@@ -47,6 +47,7 @@ class ObjectSpec:
     table: str
     members: dict[str, Member]
     relations: dict[str, Relation]
+    transitions: tuple = ()  # ({from, to, by, when}, ...)：状态编号；from 为 None 表示新建
 
     def member(self, name) -> Member:
         try:
@@ -83,6 +84,29 @@ class ActivitySpec:
     pre_text: str | None
     raw: dict
 
+    @property
+    def object(self) -> str | None:
+        """活动作用的对象（新建类活动为输出对象）。"""
+        return self.raw.get("object")
+
+    @property
+    def roles(self) -> list[str]:
+        return self.raw.get("roles", [])
+
+    @property
+    def writes(self) -> dict[str, list[str]]:
+        """允许写入的表和列（后置结果的成员、输出对象的外键、留存事实表、列表子表）。"""
+        return self.raw.get("writes", {})
+
+    @property
+    def fixed(self) -> dict[str, dict]:
+        """固定写入：表 -> {列: 取值编号}。"""
+        return self.raw.get("fixed", {})
+
+    @property
+    def emits(self) -> list[str]:
+        return self.raw.get("emits", [])
+
 
 class Projection:
     def __init__(self, data: dict):
@@ -94,6 +118,7 @@ class Projection:
                 members={m: Member(m, s.get("column"), s.get("values") or {}, s.get("list")) for m, s in o.get("members", {}).items()},
                 relations={r: Relation(r, s["object"], s["many"], s["column"], s.get("inverse", False))
                            for r, s in o.get("relations", {}).items()},
+                transitions=tuple((o.get("states") or {}).get("transitions", ())),
             )
             for name, o in data["objects"].items()
         }
@@ -101,6 +126,8 @@ class Projection:
             ref: FactSpec(ref, f["id"], f.get("expr"), f.get("values") or {}, f.get("retained"))
             for ref, f in data.get("facts", {}).items()
         }
+        self._constraints = tuple(data.get("constraints", ()))
+        self._policies = tuple(data.get("policies", ()))
         self._activities = {
             aid: ActivitySpec(aid, a.get("pre"), a.get("pre_text"), a) for aid, a in data.get("activities", {}).items()
         }
@@ -126,6 +153,9 @@ class Projection:
     def has_object(self, name) -> bool:
         return name in self._objects
 
+    def object_of_table(self, table) -> ObjectSpec | None:
+        return next((o for o in self._objects.values() if o.table == table), None)
+
     def fact(self, ref) -> FactSpec:
         try:
             return self._facts[ref]
@@ -140,6 +170,17 @@ class Projection:
 
     def facts(self) -> dict[str, FactSpec]:
         return dict(self._facts)
+
+    def constraints(self) -> tuple:
+        """约束规则：{id, applies_to（活动 ID 或对象名称）, result（deny/flag/escalate）, check（违反条件）}。"""
+        return self._constraints
+
+    def policies_for(self, event_id) -> list[dict]:
+        """事件触发的策略：{id, trigger, when（受限表达式或 None）, then（目标活动 ID）}。"""
+        return [x for x in self._policies if event_id in (x.get("trigger") or ())]
+
+    def scheduled_policies(self) -> list[dict]:
+        return [x for x in self._policies if x.get("schedule")]
 
     def activity(self, activity_id) -> ActivitySpec:
         try:
