@@ -111,11 +111,13 @@
   | 违反约束规则 | 422 | 规则 ID（如 `rule.apply.checklist_before_submit`），说明文字从模型取 |
   | 没有权限点 | 403 | 权限点 |
   | 未登录 | 401 | — |
+  | 目标实例不存在 | 404 | 与越权访问同样的返回（入口统一判断，工单 06） |
+  | 请求字段格式不对 | 422 | `kind: input` 或框架的校验错误 |
 
 - 查询不按页面层层嵌套，用关联查询（`/applications?student=`）；可按关系展开；事实随对象返回。
 - 权限点 `<角色>:<活动名称部分>`：顾问拥有发布 1 全部活动；运营只有观测台的查询（Q-196）。
 - 耗时操作（上传解析、提取、重新同步）返回任务 ID，页面轮询任务状态（Q-194）。
-- 基于模型的测试依赖的约定（工单 04，`server/mbt`）：命令的 `operationId` 为活动 ID 的名称部分；拦截的返回体带 `kind`、`activity_id`、`failed`（前置条件时）、`rule_id`（约束时）；成功回执带 `flags`（提示、交人工的规则）；请求体中对应活动参数的字段，以 OpenAPI 的 `title` 写参数名称（如 `Body(title=…)`），执行器据此填入参数。应用由 `server/main.py` 提供 `create_app(db_url)`（`app.state.projection`、`app.state.registry`）和测试登录 `login(client, role)`（工单 05）。
+- 基于模型的测试依赖的约定（工单 04，`server/mbt`）：命令的 `operationId` 为活动 ID 的名称部分；拦截的返回体带 `kind`、`activity_id`、`failed`（前置条件时）、`rule_id`（约束时）；成功回执带 `flags`（提示、交人工的规则）；请求体中对应活动参数的字段，以 OpenAPI 的 `title` 写参数名称（如 `Body(title=…)`），执行器据此填入参数；参数的取值范围写成内联的 enum（带 `title`），执行器从中取值；路径参数的 `title` 写所指实例的对象名称（如指向“项目要求”），执行器据此准备目标（工单 06）。应用由 `server/main.py` 提供 `create_app(db_url)`（`app.state.projection`、`app.state.registry`）和测试登录 `login(client, role)`（工单 05）。
 - 接口不按页面定制；接口版本随模型版本整体发布（白皮书 6.8），不另设 v2。
 
 ### 2.2 登录
@@ -129,7 +131,7 @@
 | `GET /programs?country=&school=`；`GET /programs/{id}`（各申请季、分支的要求，手动修正、冲突、差异、逐项出处与待核对项） | `obj.apply.program`、`obj.apply.program_requirement` 等 |
 | `POST /programs/resync`（按每月同步范围发起，返回任务 ID，不传新项目或任意网址，Q-214） | `act.apply.request_resync` |
 | `POST /requirements/{id}/verify` | `act.apply.verify_ai_requirement` |
-| `POST /requirements/{id}/pending-items/{item_id}/verify`（确认原值或更正，附官网依据，Q-215） | `act.apply.verify_requirement_item` |
+| `POST /requirements/{id}/pending-items/verify`（请求体给要求项，确认原值或更正，附官网依据，Q-215；为何不按待核对行 ID 放路径见[项目知识库模块设计](modules/program_knowledge.md)第 1 节） | `act.apply.verify_requirement_item` |
 | `POST /requirements/{id}/manual-corrections` | `act.apply.record_manual_correction` |
 | `POST /conflicts/{id}/confirm`（选定方案） | `act.apply.confirm_conflict` |
 | 不提供接口：后台任务执行 | `act.apply.query_requirement`、`act.apply.sync_official_site`、`act.apply.ai_extract_requirement` |

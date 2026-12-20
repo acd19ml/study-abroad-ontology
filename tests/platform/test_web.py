@@ -89,3 +89,9 @@ def test_not_visible_and_missing_objects_look_the_same(client):
     c = login(client, "consultant")
     a, b = c.get("/api/boxes/2"), c.get("/api/boxes/999")
     assert a.status_code == b.status_code == 404 and a.json() == b.json()
+
+
+def test_command_on_a_missing_target_is_not_found(client):
+    c = login(client, "consultant")
+    r = c.post("/api/boxes/999/seal")
+    assert r.status_code == 404 and r.json() == c.get("/api/boxes/999").json()

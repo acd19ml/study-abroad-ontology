@@ -16,9 +16,11 @@
 | `act.apply.query_requirement` 查询项目要求 | 策略：发现新项目 | 无 |
 | `act.apply.ai_extract_requirement` AI 抽取项目要求 | 首次取得、该校没有解析规则 | 无 |
 | `act.apply.verify_ai_requirement` 核对 AI 抽取的要求 | 顾问 | `POST /requirements/{id}/verify` |
-| `act.apply.verify_requirement_item` 核对单项要求 | 顾问 | `POST /requirements/{id}/pending-items/{item_id}/verify` |
+| `act.apply.verify_requirement_item` 核对单项要求 | 顾问 | `POST /requirements/{id}/pending-items/verify`（要求项在请求体） |
 | `act.apply.record_manual_correction` 录入手动修正 | 顾问 | `POST /requirements/{id}/manual-corrections` |
 | `act.apply.confirm_conflict` 人工确认冲突 | 顾问 | `POST /conflicts/{id}/confirm` |
+
+偏离实现设计 2.3（工单 06）：核对单项要求不按待核对行 ID 放路径，改为路径给项目要求、请求体给要求项。理由：前置条件与逐项约束都按“要求项”判断，待核对行只是核对的结果之一（确认原值时也可能没有待核对行）；路径只指项目要求，跨项目提交自然不成立；基于模型的测试也只需准备一个目标实例。
 
 ## 2. 同步与取得
 
@@ -92,7 +94,7 @@
 | 接口 | 返回 |
 |---|---|
 | `GET /programs?country=&school=` | 项目列表（US-0401-AC8，Q-229）：按国家或地区、学校分组；每项返回项目名称、最新申请季、该季最早一个还没截止的批次的截止日期（都已截止时标“已截止”）、待核对项数；同一学校内按待核对项数从多到少排序 |
-| `GET /programs/{id}` | 各申请季、分支的要求，材料要求、申请批次（窗口状态现算），手动修正、未确认的冲突、最近的差异记录，每项的来源与核实日期、待核对原因、页面和发现时间 |
+| `GET /programs/{id}` | 各申请季（新的在前）、分支的要求，材料要求、申请批次（按截止日期排序，给开放、截止、结果日期和是否滚动录取），手动修正，冲突（人工确认后仍保留，带确认结果，界面区分未确认的），最近 20 条差异记录，每项的来源与核实日期、待核对原因、页面和发现时间 |
 
 ## 4. 扩展点
 

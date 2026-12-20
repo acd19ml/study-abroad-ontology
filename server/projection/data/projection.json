@@ -1625,6 +1625,24 @@
    "result": "deny"
   },
   {
+   "applies_to": "act.apply.verify_requirement_item",
+   "check": {
+    "all": [
+     [
+      "参数.核对方式",
+      "=",
+      "更正"
+     ],
+     [
+      "参数.核实后的值",
+      "未录入"
+     ]
+    ]
+   },
+   "id": "rule.apply.correction_needs_value",
+   "result": "deny"
+  },
+  {
    "applies_to": "act.apply.record_final_confirmation",
    "check": {
     "any": [
@@ -3086,6 +3104,10 @@
    "rule.apply.confirm_needs_verified_value": {
     "description": "没有已核实原值时必须提供核实结果（更正值和官网依据）",
     "name": "没有核实过的原值不能确认原值"
+   },
+   "rule.apply.correction_needs_value": {
+    "description": "更正就是写入核实后的值，没有值无从写入",
+    "name": "更正须给核实后的值"
    },
    "rule.apply.count_algorithm": {
     "description": "采用通用文本框计数的做法；部分网申系统直接上传 PDF，计数方式无从得知，同样按本算法（Q-178）",
@@ -5263,5 +5285,5 @@
    }
   }
  ],
- "version": "model-v0+603045c+dirty"
+ "version": "model-v0+0e9f0c1+dirty"
 }

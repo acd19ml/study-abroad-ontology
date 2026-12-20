@@ -401,3 +401,6 @@ cases:
 - {id: C-321, target: rule.apply.update_correction_needs_value, source: Q-234, given: {参数.选定方案: 核实后更新手动修正, 参数.网申系统中核实的值: null}, expect: deny}
 - {id: C-322, target: rule.apply.update_correction_needs_value, source: Q-234, given: {参数.选定方案: 核实后更新手动修正, 参数.网申系统中核实的值: 450}, expect: 不触发}
 - {id: C-323, target: rule.apply.update_correction_needs_value, source: Q-234, given: {参数.选定方案: 保留冲突，暂不裁决, 参数.网申系统中核实的值: null}, expect: 不触发}
+- {id: C-324, target: rule.apply.correction_needs_value, source: Q-234, given: {参数.核对方式: 更正, 参数.核实后的值: null}, expect: deny}
+- {id: C-325, target: rule.apply.correction_needs_value, source: Q-234, given: {参数.核对方式: 更正, 参数.核实后的值: 500}, expect: 不触发}
+- {id: C-326, target: rule.apply.correction_needs_value, source: Q-234, given: {参数.核对方式: 确认原值, 参数.核实后的值: null}, expect: 不触发}

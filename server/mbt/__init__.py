@@ -40,8 +40,11 @@ class Domain:
     """引用的取值范围：枚举取名称；数值按列类型。"""
     p: Projection
     numeric: set = field(default_factory=set)  # 数值型的引用
+    params: dict = field(default_factory=dict)  # 当前活动接口字段的取值范围：参数名称（title）-> enum
 
     def values(self, ref):
+        if ref.startswith(PARAM):
+            return list(self.params.get(ref[len(PARAM):], []))
         head, _, tail = ref.partition(".")
         if self.p.has_object(head):
             m = self.p.object(head).members.get(tail)
@@ -169,6 +172,15 @@ def solve(c, want: bool, dom: Domain, facts) -> list[dict]:
         if conj:
             parts = [solve(k, want, dom, facts) for k in kids]
             got = [m for m in (_merge(*combo) for combo in itertools.islice(itertools.product(*parts), 50)) if m is not None]
+            if not got:
+                # 取值冲突时先给的优先，再用求值器核对每个子条件仍成立（如“等于 7”与“不大于 100”）
+                for combo in itertools.islice(itertools.product(*parts), 50):
+                    m = {}
+                    for part in combo:
+                        for k, v in part.items():
+                            m.setdefault(k, v)
+                    if all(X.holds3(k, X.Situation3(m, facts)) is want for k in kids):
+                        return [m]
             return got[:1]
         out = []
         for i, k in enumerate(kids):
@@ -257,9 +269,19 @@ class Schema:
                    JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = k.conkey[1]
                    WHERE k.contype = 'f' AND array_length(k.conkey, 1) = 1"""):
             self.fks[(t, c)] = rt
+        self.composite = {}  # 表 -> [(本表列, 对方表, 对方列)]：多列外键，插入前确保被引用的行存在
+        for t, cols, rt, rcols in conn.execute(
+                """SELECT cl.relname, array(SELECT attname FROM unnest(k.conkey) WITH ORDINALITY u(n, i)
+                                             JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = u.n ORDER BY i),
+                          rc.relname, array(SELECT attname FROM unnest(k.confkey) WITH ORDINALITY u(n, i)
+                                             JOIN pg_attribute a ON a.attrelid = k.confrelid AND a.attnum = u.n ORDER BY i)
+                   FROM pg_constraint k JOIN pg_class cl ON cl.oid = k.conrelid JOIN pg_class rc ON rc.oid = k.confrelid
+                   WHERE k.contype = 'f' AND array_length(k.conkey, 1) > 1"""):
+            self.composite.setdefault(t, []).append((list(cols), rt, list(rcols)))
         for t, d in conn.execute("SELECT cl.relname, pg_get_constraintdef(k.oid) FROM pg_constraint k"
                                  " JOIN pg_class cl ON cl.oid = k.conrelid WHERE k.contype = 'c'"):
-            m = re.search(r"\(\(?(\w+)\)? = ANY \(\(?ARRAY\[(.*?)\]", d) or re.search(r"\((\w+) IN \((.*?)\)\)", d)
+            m = (re.search(r"\(\(?(\w+)\)? = ANY \(\(?ARRAY\[(.*?)\]", d) or re.search(r"\((\w+) IN \((.*?)\)\)", d)
+                 or re.search(r"\(\((\w+) = ('[^']*')::text\)\)", d))  # 只有一个取值时显示为等式
             if m:
                 self.checks[(t, m.group(1))] = re.findall(r"'([^']*)'", m.group(2))
 
@@ -268,10 +290,13 @@ class Schema:
         return bool(info) and not info[1] and info[2] is None
 
 
+_DUMMY = itertools.count(1000)
+
+
 class Builder:
     def __init__(self, conn, p: Projection, schema: Schema):
         self.conn, self.p, self.s = conn, p, schema
-        self.n = itertools.count(1000)
+        self.n = _DUMMY  # 同一次运行内共用，占位值不重复（唯一约束）
 
     def _dummy(self, table, col):
         if (table, col) in self.s.checks:
@@ -289,6 +314,13 @@ class Builder:
             if col not in row and not nullable and default is None:
                 row[col] = self._dummy(table, col)
         row = {k: (json.dumps(v) if self.s.cols[table][k][0] == "jsonb" and not isinstance(v, str) else v) for k, v in row.items()}
+        for cols, rt, rcols in self.s.composite.get(table, ()):
+            vals = [row.get(c) for c in cols]
+            if any(v is None for v in vals):
+                continue  # MATCH SIMPLE：有空值不检查
+            where = " AND ".join(f'"{rc}" = %s' for rc in rcols)
+            if self.conn.execute(f'SELECT 1 FROM "{rt}" WHERE {where}', vals).fetchone() is None:
+                self.insert(rt, dict(zip(rcols, vals)))
         names = list(row)
         sql = (f'INSERT INTO "{table}" ({", ".join(chr(34) + n + chr(34) for n in names)}) '
                f'VALUES ({", ".join(["%s"] * len(names))}) RETURNING id' if names else f'INSERT INTO "{table}" DEFAULT VALUES RETURNING id')
@@ -419,7 +451,8 @@ def edges(openapi: dict) -> dict:
             body = (op.get("requestBody") or {}).get("content", {}).get("application/json", {}).get("schema")
             if body and "$ref" in body:
                 body = schemas[body["$ref"].rsplit("/", 1)[1]]
-            out[op["operationId"]] = (method.upper(), path, body)
+            titles = {x["name"]: (x.get("schema") or {}).get("title") for x in op.get("parameters", []) if x.get("in") == "path"}
+            out[op["operationId"]] = (method.upper(), path, body, titles)
     return out
 
 
@@ -463,7 +496,8 @@ def run(p: Projection, openapi: dict, db_url: str, call) -> dict:
     found = edges(openapi)
     with psycopg.connect(db_url, autocommit=True) as conn:
         schema = Schema(conn)
-        tables = sorted({t for t in schema.cols if t not in ("schema_migrations", "run", "app_user", "stored_file")})
+        tables = sorted({t for t in schema.cols if t not in ("schema_migrations", "run", "app_user", "stored_file",
+                                                                    "user_session", "idempotency_key")})
         dom = Domain(p)
         for c in p.constraints():
             report[c["id"]] = Result()
@@ -483,17 +517,22 @@ def run(p: Projection, openapi: dict, db_url: str, call) -> dict:
                 _activity(p, a, edge, conn, schema, tables, dom, call, report)
             except Unsolvable as ex:
                 res.details.append(f"无法准备数据：{ex}")
+            except psycopg.Error as ex:
+                res.fail(f"准备数据或执行时数据库报错（执行器或实现问题，需查看）：{type(ex).__name__}: {str(ex).splitlines()[0]}")
         return {k: {"status": v.status if v.status != "pass" or v.exercised or k.startswith("act.") else "untestable",
                     "details": v.details} for k, v in report.items()}
 
 
 def _activity(p, a, edge, conn, schema, tables, dom, call, report):
     res: Result = report[a.id]
-    method, path, body_schema = edge
+    method, path, body_schema, titles = edge if len(edge) == 4 else (*edge, {})
     params = re.findall(r"{(\w+)}", path)
     if len(params) > 1:
         raise Unsolvable("路径有多个参数")
-    tobj = _target_object(p, a)
+    named = titles.get(params[0]) if params else None
+    tobj = named if named and p.has_object(named) else _target_object(p, a)
+    dom.params = {prop.get("title"): prop["enum"] for prop in ((body_schema or {}).get("properties") or {}).values()
+                  if prop.get("title") and prop.get("enum")}
     if params and tobj is None:
         raise Unsolvable("推不出请求目标的对象")
     pre = a.pre
@@ -514,10 +553,21 @@ def _activity(p, a, edge, conn, schema, tables, dom, call, report):
         r = call(role, method, url, _body(body_schema, given))
         return r, before, _snapshot(conn, tables)
 
+    # 本活动的约束：正例和其他约束的用例都让它们不违反（否则正例会被约束拦下）
+    own = [(c["id"], v) for c in p.constraints() if c["applies_to"] == a.id
+           and (v := _after_transition(c["check"], p, a, tobj)) is not None]
+
+    def keep(except_id=None):
+        return [(v, False) for cid, v in own if cid != except_id]
+
+    def conj(conds):
+        return conds[0][0] if len(conds) == 1 and conds[0][1] else {"all": [c if w else {"not": c} for c, w in conds]}
+
     # 正例
-    positives = [{}] if pre is None else solve(pre, True, dom, _facts_for_expr(p))
+    pos_conds = pre_true + keep()
+    positives = [{}] if not pos_conds else solve(conj(pos_conds), True, dom, _facts_for_expr(p))
     for g in positives[:1]:
-        given, pk = prepare(g, pre_true)
+        given, pk = prepare(g, pos_conds)
         if given is None:
             res.fail("求得的正例经求值器核对不满足前置条件（求解器问题）")
             continue
@@ -555,17 +605,15 @@ def _activity(p, a, edge, conn, schema, tables, dom, call, report):
         violated = _after_transition(c["check"], p, a, tobj)
         if violated is None:
             continue
-        written = _written_refs(violated, p, a)
-        if written:
-            rule_res.details.append(f"{a.id}：约束读到本活动写入的 {written}，写入后的值无法预先构造，未测")
-            continue
+        written = _written_refs(violated, p, a)  # 读到本活动写入的成员：写入后的值无法预先构造，只在拦下时算通过
+        conds = pre_true + [(violated, True)] + keep(c["id"])
         try:
-            cands = solve(violated if pre is None else {"all": [pre, violated]}, True, dom, _facts_for_expr(p))
+            cands = solve(conj(conds), True, dom, _facts_for_expr(p))
         except Unsolvable as ex:
             rule_res.details.append(f"{a.id}：无法准备数据（{ex}）")
             continue
         for g in cands[:1]:
-            given, pk = prepare(g, pre_true + [(violated, True)])
+            given, pk = prepare(g, conds)
             if given is None:
                 continue
             r, before, after = invoke_case("consultant", given, pk)
@@ -581,7 +629,11 @@ def _activity(p, a, edge, conn, schema, tables, dom, call, report):
                 continue
             if c["result"] == "deny":
                 body = _json(r)
-                if r.status_code != 422 or body.get("rule_id") != c["id"]:
+                if written and 200 <= r.status_code < 300:
+                    rule_res.exercised = False
+                    rule_res.details.append(f"{a.id}：约束读到本活动写入的 {written}，按写入前构造的违反情景没有拦下，"
+                                            "无法区分是写入改变了结果还是没有执行约束，未测")
+                elif r.status_code != 422 or body.get("rule_id") != c["id"]:
                     msg = f"{a.id}：违反时应拒绝（422，{c['id']}），接口返回 {r.status_code} {body}"
                     rule_res.fail(msg)
                     res.fail(msg)

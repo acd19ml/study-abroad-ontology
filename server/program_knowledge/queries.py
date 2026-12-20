@@ -1,0 +1,82 @@
+"""项目知识库的查询（模块设计第 3 节）。只读，不经业务活动入口。"""
+from uuid import UUID
+
+LIST = """
+WITH latest AS (SELECT program_id, max(season) AS season FROM program_requirement GROUP BY program_id),
+rounds AS (
+  SELECT q.program_id, r.closes_on FROM application_round r
+  JOIN program_requirement q ON q.id = r.program_requirement_id
+  JOIN latest l ON l.program_id = q.program_id AND l.season = q.season)
+SELECT s.region, s.school_name, p.id::text, p.program_name, l.season,
+  (SELECT min(closes_on) FROM rounds WHERE program_id = p.id AND closes_on >= %(today)s),
+  EXISTS (SELECT 1 FROM rounds WHERE program_id = p.id)
+    AND NOT EXISTS (SELECT 1 FROM rounds WHERE program_id = p.id AND (closes_on IS NULL OR closes_on >= %(today)s)),
+  (SELECT count(*) FROM pending_requirement_item i JOIN program_requirement q ON q.id = i.program_requirement_id
+   WHERE q.program_id = p.id) AS pending
+FROM program p JOIN school s ON s.id = p.school_id LEFT JOIN latest l ON l.program_id = p.id
+WHERE (%(country)s::text IS NULL OR s.region = %(country)s) AND (%(school)s::text IS NULL OR s.school_name = %(school)s)
+ORDER BY s.region, s.school_name, pending DESC, p.program_name
+"""
+
+
+def program_list(conn, today, country=None, school=None) -> dict:
+    """按国家或地区、学校分组；每项给最新申请季、该季最早一个还没截止的截止日期（都已截止时 all_closed）、待核对项数（Q-229）。"""
+    groups: list[dict] = []
+    for region, school_name, pid, name, season, deadline, closed, pending in conn.execute(
+            LIST, {"today": today, "country": country, "school": school}):
+        if not groups or groups[-1]["region"] != region:
+            groups.append({"region": region, "schools": []})
+        schools = groups[-1]["schools"]
+        if not schools or schools[-1]["school_name"] != school_name:
+            schools.append({"school_name": school_name, "programs": []})
+        schools[-1]["programs"].append({"id": pid, "program_name": name, "season": season,
+                                        "next_deadline": deadline.isoformat() if deadline else None,
+                                        "all_closed": closed, "pending": pending})
+    return {"groups": groups}
+
+
+REQ_COLS = ("id", "season", "stream", "min_requirements", "language_requirement", "ps_points", "ps_answer_mode",
+            "ps_point_word_limit", "ps_submission", "ps_extra", "curriculum", "ps_word_limit", "ps_char_limit",
+            "ps_limit_certainty", "obtained_by", "row_version")
+RECENT_CHANGES = 20
+CHILDREN = {  # 键：(表, 列, 排序)
+    "rounds": ("application_round", ("id", "round_name", "opens_on", "closes_on", "results_on", "rolling"),
+               "closes_on NULLS LAST, round_name"),
+    "sources": ("requirement_item_source", ("item", "source_page", "verified_at"), "item"),
+    "pending": ("pending_requirement_item", ("id", "item", "reason", "source_page", "found_at"), "found_at, item"),
+    "manual_corrections": ("manual_correction", ("id", "corrected_item", "corrected_value", "source", "corrected_at"),
+                           "corrected_at DESC"),
+    "conflicts": ("requirement_conflict", ("id", "item", "found_at", "official_value", "manual_value", "sources_and_times",
+                                           "human_confirmation", "row_version"), "found_at DESC"),
+    "changes": ("requirement_change", ("item", "old_value", "new_value", "synced_at"), f"synced_at DESC LIMIT {RECENT_CHANGES}"),
+}
+
+
+def _json(v):
+    return v.isoformat() if hasattr(v, "isoformat") else str(v) if isinstance(v, UUID) else v
+
+
+def _rows(conn, sql, args, cols):
+    return [{k: _json(v) for k, v in zip(cols, r)} for r in conn.execute(sql, args)]
+
+
+def program_detail(conn, pid) -> dict | None:
+    """各申请季（新的在前）、分支的要求，及材料要求、申请批次、出处、待核对项、手动修正、冲突（含已确认的）、最近的差异记录。
+    窗口状态不在此现算：BA-L1 只定义了申请目标批次的窗口（fact.apply.round_window），界面按日期显示。"""
+    head = _rows(conn, "SELECT p.id, p.program_name, p.program_name_en, p.program_page, s.school_name, s.school_en, s.region"
+                       " FROM program p JOIN school s ON s.id = p.school_id WHERE p.id = %s", (pid,),
+                 ("id", "program_name", "program_name_en", "program_page", "school_name", "school_en", "region"))
+    if not head:
+        return None
+    out = head[0]
+    out["streams"] = [r[0] for r in conn.execute("SELECT stream FROM program_stream WHERE program_id = %s ORDER BY stream", (pid,))]
+    reqs = _rows(conn, f"SELECT {', '.join(REQ_COLS)} FROM program_requirement WHERE program_id = %s ORDER BY season DESC, stream",
+                 (pid,), REQ_COLS)
+    for q in reqs:
+        q["materials"] = [r[0] for r in conn.execute(
+            "SELECT material FROM requirement_material WHERE program_requirement_id = %s ORDER BY material", (q["id"],))]
+        for key, (table, cols, order) in CHILDREN.items():
+            q[key] = _rows(conn, f"SELECT {', '.join(cols)} FROM {table} WHERE program_requirement_id = %s ORDER BY {order}",
+                           (q["id"],), cols)
+    out["requirements"] = reqs
+    return out

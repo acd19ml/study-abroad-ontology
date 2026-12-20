@@ -1,0 +1,138 @@
+"""项目知识库（A 类业务模块，模块设计 program_knowledge.md）：顾问侧业务活动与查询（工单 06 第 2 段）。
+
+业务规则不在这里判断：前置条件、约束（含逐项约束 Q-232）、状态转换、事件与策略由业务活动入口按投影处理；
+这里只把顾问的输入落成要写的行。要求项用项目要求的稳定成员编号（模块设计 2.6）。
+"""
+from __future__ import annotations
+
+from datetime import date, datetime, timezone
+
+from server import rules
+from server.activity import Registry, Row, Writes
+
+REQ = "项目要求"
+RESYNC = "act.apply.request_resync"
+VERIFY_AI = "act.apply.verify_ai_requirement"
+VERIFY_ITEM = "act.apply.verify_requirement_item"
+CORRECT = "act.apply.record_manual_correction"
+CONFIRM = "act.apply.confirm_conflict"
+ACTIVITIES = [RESYNC, VERIFY_AI, VERIFY_ITEM, CORRECT, CONFIRM]
+
+CONFIRM_ORIGINAL, CORRECTED = "确认原值", "更正"
+KEEP_BOTH, UPDATE_CORRECTION = "保留冲突，暂不裁决", "核实后更新手动修正"
+INT_ITEMS = {"ps_word_limit", "ps_char_limit", "ps_point_word_limit"}
+
+
+class InputError(ValueError):
+    """输入不完整或格式不对（表单校验，不是业务规则）。"""
+
+
+def item_keys(p) -> list[str]:
+    """可逐项核对的要求项：核对单项要求写的项目要求列（文本列在前）。"""
+    cols = p.activity(VERIFY_ITEM).writes.get("program_requirement", [])
+    return sorted(cols, key=lambda c: (c in INT_ITEMS, c))
+
+
+def _value(item, raw):
+    if raw is None:
+        return None
+    if item in INT_ITEMS:
+        try:
+            return int(raw)
+        except (TypeError, ValueError):
+            raise InputError(f"{item} 须为整数") from None
+    return str(raw)
+
+
+def _today():
+    return date.today()
+
+
+def _now():
+    return datetime.now(timezone.utc)
+
+
+def _one(conn, sql, *args):
+    return conn.execute(sql, args).fetchone()
+
+
+def register(reg: Registry) -> None:
+    reg.handles(RESYNC)(lambda ctx: Writes(payload={}))  # 只发出请求；同步由策略登记的任务执行（2.5）
+
+    @reg.handles(VERIFY_AI)
+    def verify_ai(ctx):
+        rid = ctx.request.target[1]
+        allowed = set(ctx.projection.activity(VERIFY_AI).writes.get("program_requirement", []))
+        fixes = ctx.request.inputs.get("更正") or {}
+        bad = sorted(set(fixes) - allowed)
+        if bad:
+            raise InputError(f"不能更正的项：{bad}")
+        rows = [Row("program_requirement", rid, {k: _value(k, v) for k, v in fixes.items()})]
+        for (sid,) in ctx.conn.execute("SELECT id FROM requirement_item_source WHERE program_requirement_id = %s", (rid,)):
+            rows.append(Row("requirement_item_source", sid, {"verified_at": _today()}))
+        return Writes(rows=rows)  # 待核对项不动（2.5：不得顺带清空规则解析产生的待核对项）
+
+    @reg.handles(VERIFY_ITEM)
+    def verify_item(ctx):
+        rid, inputs, conn = ctx.request.target[1], ctx.request.inputs, ctx.conn
+        item, mode, page = inputs["要求项"], inputs["核对方式"], inputs["官网依据"]
+        if item not in item_keys(ctx.projection):
+            raise InputError(f"未知要求项 {item}")
+        old = _one(conn, f'SELECT "{item}" FROM program_requirement WHERE id = %s', rid)[0]
+        if mode == CORRECTED:  # 不给值由 rule.apply.correction_needs_value 在入口拦截
+            new = _value(item, inputs["核实后的值"])
+        else:
+            new = old
+        owner = (REQ, rid)
+        rows = [Row("program_requirement", rid, {item: new}, item=(owner, item))]
+        events = []
+        protected = rules.check_item(ctx.projection, VERIFY_ITEM, owner, item, inputs, conn)
+        if protected:
+            manual = _one(conn, "SELECT corrected_value, corrected_at FROM manual_correction WHERE program_requirement_id = %s"
+                          " AND corrected_item = %s ORDER BY corrected_at DESC LIMIT 1", rid, item)
+            if manual and str(new) != manual[0]:
+                now = _now()
+                rows.append(Row("requirement_conflict", None, {
+                    "program_requirement_id": rid, "item": item, "found_at": now, "official_value": str(new),
+                    "manual_value": manual[0],
+                    "sources_and_times": f"官网 {page}（{now:%Y-%m-%d}）；网申系统手动修正（{manual[1]:%Y-%m-%d}）"}))
+                events.append("evt.apply.conflict_found")
+        elif new != old:
+            events.append("evt.apply.requirement_changed")
+        src = _one(conn, "SELECT id, verified_at FROM requirement_item_source WHERE program_requirement_id = %s AND item = %s",
+                   rid, item)
+        if mode == CORRECTED or (src and src[1] is not None):  # 确认原值只重新核实已核实过的出处
+            vals = {"source_page": page, "verified_at": _today()}
+            rows.append(Row("requirement_item_source", src[0], vals) if src else
+                        Row("requirement_item_source", None, {"program_requirement_id": rid, "item": item, **vals}))
+        pending = _one(conn, "SELECT id FROM pending_requirement_item WHERE program_requirement_id = %s AND item = %s", rid, item)
+        return Writes(rows=rows, removes=[("pending_requirement_item", pending[0])] if pending else [], events=events)
+
+    @reg.handles(CORRECT)
+    def correct(ctx):
+        rid, inputs = ctx.request.target[1], ctx.request.inputs
+        item, value = inputs["修正的要求项"], _value(inputs["修正的要求项"], inputs["修正值"])
+        old = _one(ctx.conn, f'SELECT "{item}" FROM program_requirement WHERE id = %s', rid)[0]
+        return Writes(rows=[
+            Row("manual_correction", None, {"program_requirement_id": rid, "corrected_item": item, "corrected_value": str(value),
+                                            "corrected_by_id": ctx.request.actor[0], "corrected_at": _now()}),
+            Row("program_requirement", rid, {item: value})],
+            events=["evt.apply.requirement_changed"] if value != old else [])
+
+    @reg.handles(CONFIRM)
+    def confirm(ctx):
+        cid, inputs, conn = ctx.request.target[1], ctx.request.inputs, ctx.conn
+        plan = inputs["选定方案"]
+        rows = [Row("requirement_conflict", cid, {"human_confirmation": plan})]
+        events = []
+        if plan == UPDATE_CORRECTION and inputs.get("网申系统中核实的值") is not None:
+            rid, item = _one(conn, "SELECT program_requirement_id, item FROM requirement_conflict WHERE id = %s", cid)
+            value = _value(item, inputs["网申系统中核实的值"])
+            old = _one(conn, f'SELECT "{item}" FROM program_requirement WHERE id = %s', rid)[0]
+            rows += [Row("manual_correction", None, {"program_requirement_id": rid, "corrected_item": item,
+                                                     "corrected_value": str(value), "source": "online_application",
+                                                     "corrected_by_id": ctx.request.actor[0], "corrected_at": _now()}),
+                     Row("program_requirement", rid, {item: value})]
+            if value != old:
+                events.append("evt.apply.requirement_changed")
+        return Writes(rows=rows, events=events)

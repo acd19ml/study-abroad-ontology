@@ -109,6 +109,9 @@ STATUS = {"permission": 403, "precondition": 409, "missing_info": 409, "constrai
 IDEMPOTENCY_TTL = timedelta(hours=24)
 
 
+NOT_VISIBLE = {"detail": "不存在或无权访问"}
+
+
 class NotVisible(Exception):
     """越权对象与不存在对象对外给出相同结果（auth.md 第 3 节）。"""
 
@@ -116,7 +119,7 @@ class NotVisible(Exception):
 def install_errors(app: FastAPI):
     @app.exception_handler(NotVisible)
     async def not_visible(request, exc):
-        return JSONResponse({"detail": "不存在或无权访问"}, status_code=404)
+        return JSONResponse(NOT_VISIBLE, status_code=404)
 
 
 def _message(p: Projection, element_id):
@@ -169,6 +172,8 @@ def command(request: Request, activity_id: str, target, inputs: dict):
                 c.execute("DELETE FROM idempotency_key WHERE subject = %s AND method = %s AND path = %s AND key = %s",
                           (s.user_id, request.method, request.url.path, key))
             c.commit()
+            if ex.kind == "not_found":  # 与越权同结果（auth.md 第 3 节）
+                return JSONResponse(NOT_VISIBLE, status_code=404)
             body = {"kind": ex.kind, "activity_id": ex.activity_id, "rule_id": ex.rule_id, "failed": ex.failed,
                     "missing": ex.missing, "message": _message(p, ex.rule_id or ex.activity_id)}
             return JSONResponse(body, status_code=STATUS[ex.kind])

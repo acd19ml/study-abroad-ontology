@@ -232,6 +232,10 @@ def _root(conn, p, ref):
         ref = (spec.owner[0], row[0])
 
 
+def _exists(conn, p, ref) -> bool:
+    return conn.execute(sql.SQL("SELECT 1 FROM {} WHERE id = %s").format(_q(p.object(ref[0]).table)), (ref[1],)).fetchone() is not None
+
+
 def _lock(conn, p, target):
     """锁一致性边界的根对象行：同一边界内的活动串行执行。返回根。"""
     if target is None:
@@ -260,6 +264,8 @@ def _invoke(p, registry, req, conn, started) -> Receipt:
     a = p.activity(req.activity_id)
     with conn.transaction():
         root = _lock(conn, p, req.target)
+        if req.target is not None and not _exists(conn, p, req.target):
+            raise Rejection("not_found", a.id)
         if req.actor[1] not in a.roles:
             raise Rejection("permission", a.id)
         if a.pre is not None and req.target is None:

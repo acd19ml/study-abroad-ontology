@@ -20,8 +20,15 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
     db_url = db_url or os.environ.get("DATABASE_URL", "postgresql://apply:apply-local@127.0.0.1:54329/apply")
     if projection is None:
         projection = Projection.load(PROJECTION, expect_version=json.loads(PROJECTION.read_text(encoding="utf-8"))["version"])
-    app = web.build(db_url, projection, registry or Registry(), clock)
-    # 业务模块在此挂载路由、注册处理函数（工单 06 起）
+    from server import program_knowledge
+    from server.activity import check_registry
+    from server.program_knowledge import api as program_api
+    if registry is None:
+        registry = Registry()
+        program_knowledge.register(registry)
+    app = web.build(db_url, projection, registry, clock)
+    program_api.mount(app)
+    check_registry(projection, registry, program_knowledge.ACTIVITIES)
     return web.finish(app)
 
 

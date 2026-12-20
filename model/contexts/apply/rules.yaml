@@ -72,6 +72,19 @@ rules:
   description: 没有已核实原值时必须提供核实结果（更正值和官网依据）
   refs: [US-0402-AC5, Q-215, Q-234]
 
+- id: rule.apply.correction_needs_value
+  name: 更正须给核实后的值
+  status: active
+  use: constraint
+  strength: normative
+  applies_to: act.apply.verify_requirement_item
+  condition: 顾问选更正，却没有给出核实后的值
+  check: {"all": [["参数.核对方式", "=", "更正"], ["参数.核实后的值", "未录入"]]}
+  params: {"核对方式": {"values": ["确认原值", "更正"], "by": "调用方输入"}, "核实后的值": {"by": "调用方输入"}}
+  result: deny
+  description: 更正就是写入核实后的值，没有值无从写入
+  refs: [US-0402-AC5, Q-215, Q-234]
+
 - id: rule.apply.update_correction_needs_value
   name: 更新手动修正须给网申系统中核实的值
   status: active
