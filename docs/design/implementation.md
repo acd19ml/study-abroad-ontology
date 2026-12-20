@@ -2,7 +2,7 @@
 
 - 状态：草稿。内容来自 [ADR 0003](../adr/0003-engineering-conventions.md) 原第 2 节，用户已于 Q-117 确认；2026-12-16 按三类决策层级移入本文（Q-166），只搬原文，去掉翻译层，未加新的设计决定。
 - 进度：接口与数据表已定稿（2026-12-20，Q-207）；模块划分已写回架构设计 6.1（Q-206）；工程约定已写（第 5 节）；模块详细设计第 1、2 批已审阅（第 6 节，Q-208、Q-210）；扩展点已在 BA-L1 声明（Q-211）。尚未按六步法评审（Q-162 第 3、4 条）。现有代码（`backend/`、`app/`）按 ADR 0004 重写，不作本文依据；接口初版、数据表、模块划分时在本文上修改，偏离模型推出的形状处记理由。
-- 定稿后补充（Q-213）：第 2.9 节列出问 AI 对接口与存储的影响，第 5.4 节补充测试范围。回答协议中的五项交互结论（Q-217～221）已纳入第 4 批设计草稿（Q-222），接口与存储细节待审。
+- 定稿后补充（Q-213）：第 2.9 节列出问 AI 对接口与存储的影响，第 5.4 节补充测试范围。回答协议按探针结果收缩（Q-224、Q-226），第 4 批据此修订待审（Q-222）。
 - Q-215 补充逐项核对的数据表与接口（1.7、2.3、2.8），更新后的数据表由脚本生成。
 - 成员编号的唯一来源是 [ADR 0002](../adr/0002-stable-member-keys-and-evolution.md)。
 
@@ -179,18 +179,13 @@
 ### 2.9 F8 问 AI
 
 - `POST /conversations` 新建会话；`GET /conversations` 只返回自己的会话（Q-136）。
-- `POST /conversations/{id}/messages`（问题、对话焦点）：SSE 返回推理、回答两类内容，结束事件带运行 ID（Q-198）。推理步骤和回答按就绪顺序分段到达，系统判定和结构化组件校验就绪即返回。AI 归纳按短句校验引用和业务值，通过后逐字显示（Q-132、Q-213、Q-217）。
+- `POST /conversations/{id}/messages`（问题、对话焦点）：SSE 返回推理、回答两类内容，结束事件带运行 ID（Q-198）。事件为推理步骤、系统结果卡片、比较表、选择组件、按段解析过引用的 AI 文字、进度和结束（[回答协议](ask-ai-answer.md)第 4 节，Q-226）。
 
-**第 4 批补充建议（Q-222，待审）**
+**第 4 批（Q-222，按 Q-226 修订，待审）**
 
-[问 AI 回答协议](ask-ai-answer.md)和[走查脚本](../ux/ask-ai-walkthrough.md)中，短句校验的时机（Q-217）、五种组件的范围（Q-218）、逐项引用（Q-219）、流式更新（Q-220）和状态恢复（Q-221）已确认。下列接口与存储细节待审（Q-216、Q-222）。详见 [ask_ai](modules/ask_ai.md)。
-
-- 拟补 `GET /conversations/{id}/messages` 取历史，`DELETE /conversations/{id}` 隐藏会话。单问在 `/conversations/{id}/messages/{message_id}` 下提供 `GET /events?after=`、`POST /stop`、`POST /retry`。
-
-- 推理事件要能关联步骤、节点与工具结果。回答事件要能表达文字、布局组合、组件更新和所引用的结果。归纳结论、业务单元格、判定、分组口径和成员归属须分别定位到本问对应的定义、对象、成员或系统结果。核对引用时要检查对象是否匹配，不能仅检查编号存在。传输内容不包含可执行的界面代码。
-- 分次到达和断线重连时要能识别同一项，保留已完成的系统判定、筛选、展开与滚动位置和选中对象。独立卡片与后到的表格复用同一判定，查询进度不能按展示次数累计。停止、失败重试、重新连接和回看会话的交互路径按 US-1804 核对。标识、事件字段与恢复接口草稿见协议第 4、5 节。
-- 会话焦点在选择、切换和清除时保存，无须发出新问题。建议用 `PUT /conversations/{id}/focus` 单独更新。历史消息的焦点与会话当前焦点分别返回，恢复行为见协议第 6 节。
-- 核对第 1 节的 `conversation_message` 与 `run` 能否把每问的焦点、回答结构和当时的工具返回关联起来。复盘不以当前业务值替换当时结果。协议第 5 节建议复用会话、消息与运行记录。会话附焦点修订号。消息附尝试编号、步骤进度、最后序号、增量和渲染快照。每次尝试的运行记录关联消息 ID 与尝试编号。不涉及修改业务表。
+- 另有 `GET /conversations/{id}/messages` 取历史、`PUT /conversations/{id}/focus` 保存焦点、`POST /conversations/{id}/messages/{message_id}/stop` 停止、`DELETE /conversations/{id}` 隐藏会话。重试即重新发问；断点续传、从失败步骤续答排在上线后（Q-223）。
+- `conversation` 存所属用户与当前焦点；`conversation_message` 存问题、发送时焦点、模型版本、回答各部分的最终内容、状态、运行 ID；工具返回与引用解析结果记在 `run`。不涉及业务表。
+- 按 NFR-13 建议补 `POST /runs/{id}/reveal-advisor`，仅供运营在联系核实时查看顾问身份，由 [observe](modules/observe.md) 追加访问记录后才返回身份。
 
 ### 2.10 F9 观测与反馈
 
@@ -266,7 +261,7 @@ migrations/              按 model/migrations/ 的迁移声明手写的迁移
 - 平台的文件解析兜底链（`files`）。
 - 对接：大模型出口、OCR、学校官网抓取（用录下的样本，不连外网）。
 - 平台机制：业务活动入口的步骤、规则求值取数、任务租约与重试、控制层草稿（用不含业务内容的假投影）。
-- 页面：主要用例路径的端到端测试。问 AI 另测同一批对象在单项预判和多项对比中的依据对应、错行和无权引用、卡片先到和表格先到两种顺序、结果未齐时的进度和统计限制、生成中选择对象、短句校验前停止、错引句不泄露、同页重连、清除后刷新、会话间切换、上传新版后回看与追问（Q-213、Q-221）。
+- 页面：主要用例路径的端到端测试。问 AI 另测引用解析（含编造的路径标“无依据”）、判定卡片先于文字、多对象时生成比较表并复用卡片、结果未齐时的进度和统计限制、生成中选择对象、停止时未收齐的段不显示、刷新取回保存的回答、会话间切换、上传新版后回看与追问（Q-226、Q-213、Q-221）。
 - 业务规则、状态转换不另写手写测试：由基于模型的测试从 BA-L1 和实现边展开（白皮书 9.7）。
 
 ## 6. 模块详细设计
@@ -278,4 +273,4 @@ migrations/              按 model/migrations/ 的迁移声明手写的迁移
 | 1 | [`activity` 业务活动入口](modules/activity.md)、[`rules` 规则与事实](modules/rules.md)、[`projection` 投影](modules/projection.md) | 已审阅 |
 | 2 | [`ps` PS 稿件](modules/ps.md)、[`application` 申请与递交](modules/application.md) | 已审阅 |
 | 3 | [`program_knowledge`](modules/program_knowledge.md)、[`student_profile`](modules/student_profile.md)、[`control`](modules/control.md)、[`tasks`](modules/tasks.md)、[`files`](modules/files.md)、[`llm`](modules/llm.md) | 已审阅 |
-| 4（暂停，Q-223） | [`ask_ai`](modules/ask_ai.md)、[`semantic`](modules/semantic.md)、[`observe`](modules/observe.md)、[`auth`](modules/auth.md)、[`web`](modules/web.md) | 草稿暂停，共用[回答协议](ask-ai-answer.md) |
+| 4 | [`ask_ai`](modules/ask_ai.md)、[`semantic`](modules/semantic.md)、[`observe`](modules/observe.md)、[`auth`](modules/auth.md)、[`web`](modules/web.md) | 待审阅（按 Q-226 修订），共用[回答协议](ask-ai-answer.md) |
