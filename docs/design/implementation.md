@@ -3,6 +3,7 @@
 - 状态：草稿。内容来自 [ADR 0003](../adr/0003-engineering-conventions.md) 原第 2 节，用户已于 Q-117 确认；2026-12-16 按三类决策层级移入本文（Q-166），只搬原文，去掉翻译层，未加新的设计决定。
 - 进度：接口与数据表已定稿（2026-12-20，Q-207）；模块划分已写回架构设计 6.1（Q-206）；工程约定已写（第 5 节）；模块详细设计第 1、2 批已审阅（第 6 节，Q-208、Q-210）；扩展点已在 BA-L1 声明（Q-211）。尚未按六步法评审（Q-162 第 3、4 条）。现有代码（`backend/`、`app/`）按 ADR 0004 重写，不作本文依据；接口初版、数据表、模块划分时在本文上修改，偏离模型推出的形状处记理由。
 - 定稿后补充（Q-213）：第 2.9 节列出问 AI 对接口与存储的影响，第 5.4 节补充测试范围。事件、恢复和存储细节待第 4 批设计。
+- Q-215 补充逐项核对的数据表与接口（1.7、2.3、2.8），更新后的数据表由脚本生成。
 - 成员编号的唯一来源是 [ADR 0002](../adr/0002-stable-member-keys-and-evolution.md)。
 
 ## 1. 数据表（定稿，Q-200～Q-207）
@@ -87,7 +88,9 @@
 ### 1.7 官网页面配置与入库结果（Q-214）
 
 - 来源配置随代码部署，发布 1 无需维护表和配置接口。配置文件与解析规则的分工见[项目知识库模块](modules/program_knowledge.md)第 2 节。
-- `school_source_policy.common_pages`、`program.program_page` 记录同步取得的学校公共页面和项目页面。下次允许访问哪些页面仍由配置和解析规则决定，数据库中的链接不能扩大访问范围。项目要求的“来源”按要求项记实际出处，页面清单不能替代逐项出处。
+- `school_source_policy.common_pages`、`program.program_page` 记录同步取得的学校公共页面和项目页面。下次允许访问哪些页面仍由配置和解析规则决定，数据库中的链接不能扩大访问范围。页面清单不能替代逐项出处。
+- 每项的来源和核实日期放在 `requirement_item_source`，按项目要求和要求项唯一。两项分别核实，不得用整条记录的日期覆盖未核实项的旧日期。来源还未知时不建该项出处行，首次 AI 抽取有出处但尚未核实的日期为空（Q-215）。
+- `pending_requirement_item` 是项目要求的组合成员，每项最多一行。保存本次无法核实的原因、页面（可空）、发现时间。旧值仍在原成员上，旧出处留在出处表。解除只移除该项的待核对行，结果可从运行记录复盘。两表使用相同的要求项标识，见[项目知识库模块](modules/program_knowledge.md)第 2.6 节。
 
 ## 2. 接口（定稿，Q-198、Q-199、Q-207）
 
@@ -119,9 +122,10 @@
 
 | 接口 | BA-L1 |
 |---|---|
-| `GET /programs?country=&school=`；`GET /programs/{id}`（各申请季、分支的要求，手动修正、冲突、差异） | `obj.apply.program`、`obj.apply.program_requirement` 等 |
+| `GET /programs?country=&school=`；`GET /programs/{id}`（各申请季、分支的要求，手动修正、冲突、差异、逐项出处与待核对项） | `obj.apply.program`、`obj.apply.program_requirement` 等 |
 | `POST /programs/resync`（按每月同步范围发起，返回任务 ID，不传新项目或任意网址，Q-214） | `act.apply.request_resync` |
 | `POST /requirements/{id}/verify` | `act.apply.verify_ai_requirement` |
+| `POST /requirements/{id}/pending-items/{item_id}/verify`（确认原值或更正，附官网依据，Q-215） | `act.apply.verify_requirement_item` |
 | `POST /requirements/{id}/manual-corrections` | `act.apply.record_manual_correction` |
 | `POST /conflicts/{id}/confirm`（选定方案） | `act.apply.confirm_conflict` |
 | 不提供接口：后台任务执行 | `act.apply.query_requirement`、`act.apply.sync_official_site`、`act.apply.ai_extract_requirement` |
@@ -170,7 +174,7 @@
 
 ### 2.8 工作台
 
-`GET /workbench-items`：汇总项目要求有变化、冲突待确认、AI 抽取待核对、解析失败待处理、待递交等事项。偏离“查询不按页面定制”，理由：这些事项分散在 5 种对象上，工作台需要一次取齐（Q-199）。
+`GET /workbench-items`：汇总项目要求有变化、冲突待确认、AI 抽取待核对、逐项待核对（Q-215）、解析失败待处理、待递交等事项。偏离“查询不按页面定制”，理由：这些事项分散在多个对象上，工作台需要一次取齐（Q-199）。
 
 ### 2.9 F8 问 AI
 

@@ -327,9 +327,9 @@ policies:
   status: active
   untested: 开发集没有题目检验
   trigger: [evt.apply.requirement_changed, evt.apply.requirement_verified, evt.apply.application_restored]
-  when: 变化涉及 PS 长度上限或长度要求可用，或申请恢复；申请.还没递交 = 是
+  when: 生效的 PS 长度上限改变、长度要求从不可用变为可用，或申请恢复；申请.还没递交 = 是
   then: act.apply.recheck_ps
-  refs: [BR-17, Q-180]
+  refs: [BR-17, US-0706-AC9, Q-180, Q-215]
 
 - id: pol.apply.refresh_checklist_on_ps_change
   name: PS 版本变化即更新清单

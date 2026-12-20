@@ -228,7 +228,7 @@ cases:
   source: GS-027
   given: {项目要求.每个回答的词数上限: null, PS 版本.PS 回答: [], 项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: null, PS 版本.词数: 480, PS 版本.字符数: 2900}
   expect: 否
-- {id: C-142, target: fact.apply.ps_over_limit, source: GS-004, given: {项目要求.每个回答的词数上限: null, PS 版本.PS 回答: [], 项目要求.PS 长度要求确定程度: 官方明确没有限制, PS 版本.词数: 1200}, expect: 否}
+- {id: C-142, target: fact.apply.ps_over_limit, source: GS-004, given: {项目要求.取得方式: 规则解析, 项目要求.每个回答的词数上限: null, PS 版本.PS 回答: [], 项目要求.PS 长度要求确定程度: 官方明确没有限制, PS 版本.词数: 1200}, expect: 否}
 - {id: C-143, target: fact.apply.ps_over_limit, source: GS-003, given: {项目要求.每个回答的词数上限: null, PS 版本.PS 回答: [], 项目要求.PS 长度要求确定程度: 没找到限制, PS 版本.词数: 1200}, expect: 不判定}
 - id: C-144
   target: fact.apply.ps_over_limit
@@ -359,3 +359,21 @@ cases:
 - {id: C-209g, target: fact.apply.round_window, source: Q-209, note: 目标批次没有截止日期, given: {"申请.申请批次": [{"申请批次.滚动录取": "否", "申请批次.开放日期": "2026-10-01"}], "项目要求.申请批次": [{"申请批次.滚动录取": "否", "申请批次.开放日期": "2026-10-01"}], "参数.今天": "2027-01-05"}, expect: 未知}
 - {id: C-209h, target: fact.apply.round_window, source: Q-209, note: 目标批次已截止，还有下一批, given: {"申请.申请批次": [{"申请批次.滚动录取": "否", "申请批次.开放日期": "2026-10-01", "申请批次.截止日期": "2026-12-01"}], "项目要求.申请批次": [{"申请批次.滚动录取": "否", "申请批次.开放日期": "2026-10-01", "申请批次.截止日期": "2026-12-01"}, {"申请批次.滚动录取": "否", "申请批次.开放日期": "2026-12-02", "申请批次.截止日期": "2027-03-01"}], "参数.今天": "2027-01-05"}, expect: 已截止}
 - {id: C-209i, target: fact.apply.round_window, source: Q-209, note: 全部批次都已截止, given: {"申请.申请批次": [{"申请批次.滚动录取": "否", "申请批次.开放日期": "2026-10-01", "申请批次.截止日期": "2026-12-01"}], "项目要求.申请批次": [{"申请批次.滚动录取": "否", "申请批次.开放日期": "2026-10-01", "申请批次.截止日期": "2026-12-01"}, {"申请批次.滚动录取": "否", "申请批次.开放日期": "2026-12-02", "申请批次.截止日期": "2027-01-04"}], "参数.今天": "2027-01-05"}, expect: 本申请季已截止}
+
+# Q-215：单项待核对与已核实要求分开。沿用有效值，只有要求变化才按新值重查。
+- {id: C-215a, target: act.apply.verify_requirement_item, source: Q-215, given: {项目要求.待核对项: [{待核对项.要求项: PS 词数上限}, {待核对项.要求项: 课程}], 参数.要求项: 课程}, expect: 满足}
+- {id: C-215b, target: act.apply.verify_requirement_item, source: Q-215, given: {项目要求.待核对项: [{待核对项.要求项: 课程}], 参数.要求项: PS 词数上限}, expect: 不满足}
+- {id: C-215c, target: fact.apply.ps_limit_usable, source: Q-215, given: {项目要求.取得方式: 规则解析, 项目要求.PS 长度要求确定程度: 没找到限制, 项目要求.待核对项: [{待核对项.要求项: PS 词数上限}]}, expect: 不可用}
+- {id: C-215d, target: fact.apply.ps_over_limit, source: Q-215, given: {项目要求.取得方式: 规则解析, 项目要求.PS 长度要求确定程度: 没找到限制, PS 版本.词数: 480}, expect: 不判定}
+- id: C-215e
+  target: fact.apply.ps_over_limit
+  source: Q-215
+  given: &last_verified_500 {项目要求.取得方式: 规则解析, 项目要求.PS 长度要求确定程度: 已查明, 项目要求.PS 词数上限: 500, 项目要求.PS 字符数上限: null, 项目要求.每个回答的词数上限: null, 项目要求.待核对项: [{待核对项.要求项: PS 词数上限}], PS 版本.PS 回答: [], PS 版本.词数: 480, PS 版本.字符数: 2800}
+  expect: 否
+- {id: C-215f, target: fact.apply.ps_over_limit, source: Q-215, given: {<<: *last_verified_500, PS 版本.词数: 501}, expect: 是}
+- {id: C-215g, target: fact.apply.ps_over_limit, source: Q-215, given: {<<: *last_verified_500, 项目要求.待核对项: [], 项目要求.PS 词数上限: 450}, expect: 是}
+- {id: C-215h, target: fact.apply.ps_over_limit, source: Q-215, given: {<<: *last_verified_500, 项目要求.待核对项: [], 项目要求.PS 词数上限: 480}, expect: 否}
+- {id: C-215i, target: fact.apply.ps_over_limit, source: Q-180, given: {项目要求.取得方式: AI 抽取待核对, 项目要求.PS 长度要求确定程度: 官方明确没有限制, PS 版本.词数: 480}, expect: 不判定}
+- {id: C-215j, target: act.apply.record_final_confirmation, source: Q-215, given: {<<: *last_verified_500, PS 版本.状态: 检查合格, PS 版本.是当前版本: 是}, expect: 满足}
+- {id: C-215k, target: act.apply.send_checklist, source: Q-215, given: {<<: *last_verified_500, 申请.材料已全部定稿: 是, 申请.状态: 准备中}, expect: 满足}
+- {id: C-215l, target: act.apply.record_submitted, source: Q-215, given: {<<: *last_verified_500, 申请.待递交: 是}, expect: 满足}

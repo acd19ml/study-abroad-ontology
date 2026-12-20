@@ -78,6 +78,15 @@ US-0402-AC2:
 US-0402-AC3:
   - {at: act.apply.query_requirement, p: 无法确定的页面交后台维护人员补充}
   - {at: act.apply.query_requirement, p: “没找到限制”不得视为“官方明确没有限制”}
+US-0402-AC4:
+  - {at: obj.apply.pending_requirement_item, p: 已有核实值继续有效}
+  - {at: act.apply.sync_official_site, p: 保留原值、出处和核实日期}
+  - {at: obj.apply.pending_requirement_item/来源页面, p: 本次需要核对的官网页面}
+US-0402-AC5:
+  - {at: act.apply.verify_requirement_item, p: 确认原值或更正}
+  - {at: act.apply.verify_requirement_item, p: 只解除选定项}
+US-0403-AC8:
+  - {at: act.apply.sync_official_site, p: 成功取得同一项时自动解除，值相同不算变化}
 US-0403-AC7:
   - {at: act.apply.request_resync, p: 与每月同步共用同一流程}
   - {at: act.apply.sync_official_site, p: 从官网项目列表发现新项目}
@@ -327,6 +336,11 @@ US-0706-AC5:
   - {at: pol.apply.check_on_counts, p: 'then": "act.apply.check_ps'}
   - {at: pol.apply.check_content_on_new_version, p: 'then": "act.apply.check_ps_content'}
   - {at: act.apply.upload_student_edit, p: 系统按“稿件计数算法”从正文计数后进入检查}
+US-0706-AC9:
+  - {at: fact.apply.ps_limit_usable, p: 未查明且未明确不限时不可用}
+  - {at: fact.apply.ps_limit_usable, p: 本次解析失败仍按上次核实的要求}
+  - {at: act.apply.recheck_ps, p: 仅本次解析失败或再次核实相同值不触发重查}
+  - {at: pol.apply.recheck_on_limit_change, p: 生效的 PS 长度上限改变}
 US-0706-AC8:
   - {at: act.apply.check_ps_content, p: 质量意见只针对写作任务单中要写的内容，任务单写明不适用的维度不提}
   - {at: act.apply.check_ps_content, p: 这一版没有写作任务单（学生自改稿）的，先按当期项目要求、背景事实和编写标准生成一份}

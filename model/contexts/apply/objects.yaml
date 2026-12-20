@@ -179,8 +179,9 @@ objects:
     - key: verified_at
       name: 核实日期
       type: 日期
-      meaning: 最近一次在官网核实的日期
-      refs: [US-0401-AC6]
+      meaning: 每项要求最近一次在官网核实的日期，与该项来源对应。其他项核实成功不刷新本项日期
+      when_empty: 该项尚未核实
+      refs: [US-0401-AC6, US-0402-AC4, Q-215]
     - key: obtained_by
       name: 取得方式
       type: 枚举
@@ -283,6 +284,32 @@ objects:
       type: 时间
       meaning: 修正的时间；同一要求项以最新的一条为准（Q-204）
   refs: [BR-31, US-0404-AC2, US-0404-AC3, B11, Q-092, Q-204]
+
+- id: obj.apply.pending_requirement_item
+  name: 待核对项
+  status: active
+  untested: 待用户审题（Q-215）
+  description: 项目要求中本次未能核实的项。已有核实值继续有效，首次未知的项仍未知。同一项重复未核实只保留一条，核实后解除
+  identity: [项目要求, 要求项]
+  attributes:
+    - key: item
+      name: 要求项
+      type: 文本
+      meaning: 需要核对的具体要求，涉及批次等子项时同时指明是哪一项
+    - key: reason
+      name: 待核对原因
+      type: 文本
+      meaning: 本次无法核实的原因，如缺少页面、解析规则失配
+    - key: source_page
+      name: 来源页面
+      type: 文本
+      meaning: 本次需要核对的官网页面，与已生效值的出处分开
+      when_empty: 尚无法确定页面
+    - key: found_at
+      name: 发现时间
+      type: 时间
+      meaning: 此次待核对最早发现的时间
+  refs: [US-0402-AC4, US-0402-AC5, US-0403-AC8, Q-215]
 
 - id: obj.apply.requirement_conflict
   name: 冲突记录
@@ -953,11 +980,11 @@ facts:
   status: active
   of: obj.apply.program_requirement
   values: [可用, 不可用]
-  rule: 项目要求.PS 长度要求确定程度 为 已查明 或 官方明确没有限制 时可用；有手动修正记录的，按修正值。取得方式为 AI 抽取待核对的，顾问核对前不可用（Q-180）
+  rule: 项目要求.PS 长度要求确定程度 为 已查明 或 官方明确没有限制 时可用；有手动修正记录的，按修正值。首次 AI 抽取待核对的上限不可用。未查明且未明确不限时不可用。已有核实依据时，本次解析失败仍按上次核实的要求，待核对项不改变其可用性（Q-180、Q-215）
   expr: {"cases": [{"when": ["项目要求.取得方式", "=", "AI 抽取待核对"], "value": "不可用"}, {"when": ["项目要求.PS 长度要求确定程度", "in", ["已查明", "官方明确没有限制"]], "value": "可用"}], "else": "不可用"}
   when_missing: 不可用
   retained: false
-  refs: [BR-03, BR-04, US-0402, US-0404-AC3, Q-180]
+  refs: [BR-03, BR-04, US-0402, US-0404-AC3, US-0706-AC9, Q-180, Q-215]
 
 - id: fact.apply.requirement_in_conflict
   name: 要求存在冲突
@@ -1045,11 +1072,11 @@ facts:
   status: active
   of: obj.apply.ps_version
   values: [{key: "yes", name: 是}, {key: "no", name: 否}, {key: undetermined, name: 不判定}]
-  rule: PS 版本.词数 超过 项目要求.PS 词数上限，或 PS 版本.字符数 超过 项目要求.PS 字符数上限，或按要点分别作答时任一 PS 回答.词数 超过 项目要求.每个回答的词数上限，任一超出即为是；两项都有记录时都要满足，只有一项的按这一项（有手动修正的按修正值）；官方明确没有限制时为否
-  expr: {"cases": [{"when": ["项目要求.PS 长度要求确定程度", "=", "官方明确没有限制"], "value": "否"}, {"when": ["项目要求.PS 长度要求可用", "=", "不可用"], "value": "不判定"}, {"when": {"any": [["PS 版本.词数", ">", {"ref": "项目要求.PS 词数上限"}], ["PS 版本.字符数", ">", {"ref": "项目要求.PS 字符数上限"}], {"exists": "PS 版本.PS 回答", "where": ["PS 回答.词数", ">", {"ref": "项目要求.每个回答的词数上限"}]}]}, "value": "是"}, {"when": {"any": [{"all": [["项目要求.PS 词数上限", "已录入"], ["PS 版本.词数", "未录入"]]}, {"all": [["项目要求.PS 字符数上限", "已录入"], ["PS 版本.字符数", "未录入"]]}, {"all": [["项目要求.每个回答的词数上限", "已录入"], {"any": [{"not": {"exists": "PS 版本.PS 回答"}}, {"exists": "PS 版本.PS 回答", "where": ["PS 回答.词数", "未录入"]}]}]}]}, "value": "不判定"}], "else": "否"}
+  rule: 长度要求不可用时不判定。可用时，PS 版本.词数 超过 项目要求.PS 词数上限，或 PS 版本.字符数 超过 项目要求.PS 字符数上限，或按要点分别作答时任一 PS 回答.词数 超过 项目要求.每个回答的词数上限，任一超出即为是；两项都有记录时都要满足，只有一项的按这一项（有手动修正的按修正值）；官方明确没有限制时为否
+  expr: {"cases": [{"when": ["项目要求.PS 长度要求可用", "=", "不可用"], "value": "不判定"}, {"when": ["项目要求.PS 长度要求确定程度", "=", "官方明确没有限制"], "value": "否"}, {"when": {"any": [["PS 版本.词数", ">", {"ref": "项目要求.PS 词数上限"}], ["PS 版本.字符数", ">", {"ref": "项目要求.PS 字符数上限"}], {"exists": "PS 版本.PS 回答", "where": ["PS 回答.词数", ">", {"ref": "项目要求.每个回答的词数上限"}]}]}, "value": "是"}, {"when": {"any": [{"all": [["项目要求.PS 词数上限", "已录入"], ["PS 版本.词数", "未录入"]]}, {"all": [["项目要求.PS 字符数上限", "已录入"], ["PS 版本.字符数", "未录入"]]}, {"all": [["项目要求.每个回答的词数上限", "已录入"], {"any": [{"not": {"exists": "PS 版本.PS 回答"}}, {"exists": "PS 版本.PS 回答", "where": ["PS 回答.词数", "未录入"]}]}]}]}, "value": "不判定"}], "else": "否"}
   when_missing: 不判定：要求不可用的，列为待核对；有上限的那一项稿件计数未录入、其余各项也没有超出的，等录入后再判（Q-145）
   retained: true
-  refs: [BR-17, US-0706-AC2, US-0706-AC4, B11, Q-092, Q-111, Q-145, Q-154]
+  refs: [BR-17, US-0706-AC2, US-0706-AC4, US-0706-AC9, B11, Q-092, Q-111, Q-145, Q-154, Q-215]
 
 - id: fact.apply.is_current_version
   name: 是当前版本
@@ -1107,6 +1134,7 @@ relations:
 - { id: rel.apply.requirement_has_rounds, status: active, name: 要求的申请批次, from: obj.apply.program_requirement, to: obj.apply.application_round, kind: composition, cardinality: "1:n", refs: [BR-41, Q-181] }
 - { id: rel.apply.application_targets_round, status: active, name: 申请的目标批次, from: obj.apply.application, to: obj.apply.application_round, kind: reference, cardinality: "n:1", refs: [BR-41, Q-181] }
 - { id: rel.apply.requirement_has_min_conditions, status: active, name: 要求的最低申请条件项, from: obj.apply.program_requirement, to: obj.apply.min_condition_item, kind: composition, cardinality: "1:n", refs: [BR-06, Q-107] }
+- { id: rel.apply.requirement_has_pending_items, status: active, name: 要求的待核对项, from: obj.apply.program_requirement, to: obj.apply.pending_requirement_item, kind: composition, cardinality: "1:n", refs: [US-0402-AC4, Q-215] }
 - { id: rel.apply.requirement_has_conflicts, status: active, name: 要求的冲突记录, from: obj.apply.program_requirement, to: obj.apply.requirement_conflict, kind: composition, cardinality: "1:n", refs: [BR-31] }
 - { id: rel.apply.requirement_has_changes, status: active, name: 要求的差异记录, from: obj.apply.program_requirement, to: obj.apply.requirement_change, kind: composition, cardinality: "1:n", refs: [BR-05] }
 - { id: rel.apply.school_has_source_policy, status: active, name: 学校的来源策略, from: obj.apply.school, to: obj.apply.school_source_policy, kind: composition, cardinality: "1:0..1", description: 每所学校单独确定一条来源策略；原先用文本成员“学校”关联，改为关系（Q-202）, refs: [US-0401-AC6, Q-153, Q-202] }

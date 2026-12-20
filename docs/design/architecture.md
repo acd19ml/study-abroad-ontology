@@ -3,6 +3,7 @@
 - 状态：用户已审阅通过（2026-12-20，用户：“审完了，没问题”，Q-197）；模块划分在数据表初版之后写回。2026-12-20 按 [技术提案与架构设计写法调研](../research/technical-proposal-and-architecture-docs.md) 第 4.2 节的模板重写（Q-197）；结论来自 Q-193～Q-197，第 9 节的登录、进程托管与 HTTPS、任务失败与重启、备份恢复四处做法经用户确认（Q-197）。
 - 审阅后变更（Q-213）：第 6、7.2、9.5、10、11 节同步问 AI 的组合回答与复盘范围，具体交互待走查。
 - 第 3 批审阅补充（Q-214）：第 6、7.4、9.6、10 节明确官网页面配置、发现新项目及手动同步的范围，OQ-32 已关闭。
+- Q-215：逐项核对、上次核实值的效力及重新检查的触发条件见 6.1、7.4、10、11。
 - 层级：本文是架构设计层的决定。方向和约束在[技术提案（发布 1）](technical-proposal-release1.md)和 ADR；接口、数据表、字段在[实现设计](implementation.md)。模块划分在数据表初版之后定，写回第 6 节（Q-175）。
 - 底稿：BA-L1、BA-L2（`model/`）。偏离模型推出的形状处在本文记理由。术语以根目录 [GLOSSARY.md](../../GLOSSARY.md) 为准。
 
@@ -143,7 +144,7 @@ flowchart TB
 
 | 模块 | BA-L1 能力 | 写入的表 | 业务活动 | 扩展点 |
 |---|---|---|---|---|
-| `program_knowledge` 项目知识库 | `cap.apply.program_knowledge` | `school`、`school_source_policy`、`program`、`program_stream`、`program_requirement`、`requirement_material`、`application_round`、`min_condition_item`、`manual_correction`、`requirement_conflict`、`requirement_change` | 查询项目要求、重新同步官网、AI 抽取项目要求、核对 AI 抽取的要求、月度同步官网、录入手动修正、人工确认冲突 | 官网解析规则、AI 抽取项目要求 |
+| `program_knowledge` 项目知识库 | `cap.apply.program_knowledge` | `school`、`school_source_policy`、`program`、`program_stream`、`program_requirement`、`requirement_item_source`、`pending_requirement_item`、`requirement_material`、`application_round`、`min_condition_item`、`manual_correction`、`requirement_conflict`、`requirement_change` | 查询项目要求、重新同步官网、AI 抽取项目要求、核对 AI 抽取的要求、核对单项要求、月度同步官网、录入手动修正、人工确认冲突 | 官网解析规则、AI 抽取项目要求 |
 | `student_profile` 学生与背景事实 | `cap.apply.background_facts` | `student`、`background_source_text`、`background_fact`、`background_fact_correction`、`background_fact__background_source_text` | 建立学生、录入背景事实、提取背景事实、更正背景事实 | 成绩单模板解析、AI 提取背景事实 |
 | `application` 申请与递交 | `cap.apply.submission`、`cap.apply.school_planning`（记录选择意向、改选目标批次） | `application`、`application_submit_correction`、`material_checklist`、`checklist_item` | 记录选择意向、改选目标批次、标记 / 撤销其他材料已定稿、发出申请材料清单、记录 / 撤销清单项确认、更换清单项材料、更新清单中的 PS 项、记录已递交、改正递交记录、记录放弃、恢复申请 | — |
 | `ps` PS 稿件 | `cap.apply.writing` | `ps_document`、`ps_version`、`ps_answer`、`fact_ps_over_limit` | 上传学生自改稿、上传手动稿件、检查 PS、重新检查 PS、记录 / 撤销学生核对确认、记录 / 撤销学生最终确认 | 稿件计数、回答切分、语言识别 |
@@ -188,7 +189,7 @@ flowchart TB
   llm --> observe
 ```
 
-- 业务模块之间没有代码依赖。跨模块的后续处理都经 BA-L1 的策略：事件由 `activity` 发布，按投影中的策略登记为任务，由对方模块的处理函数执行。发布 1 跨模块的策略有：申请已恢复 → 重新检查 PS；项目要求已变化、要求已核对 → 重新检查 PS；PS 出新版本、最终确认、确认失效 → 更新清单中的 PS 项。
+- 业务模块之间没有代码依赖。跨模块的后续处理都经 BA-L1 的策略：事件由 `activity` 发布，按投影中的策略登记为任务，由对方模块的处理函数执行。发布 1 跨模块的策略有：申请已恢复 → 重新检查 PS；项目要求已变化、AI 抽取的要求已核对 → 生效的长度上限改变或长度要求首次可用时重新检查 PS；PS 出新版本、最终确认、确认失效 → 更新清单中的 PS 项。
 - 前置条件和约束要读别的模块的数据（如上传稿件要看“申请.还没递交”，发出清单要看 PS 当前版本是否已最终确认），由 `rules` 按投影只读取数，不调用对方模块。只读不违反“一张表只由一个模块写入”。
 - `control` 依赖 `activity`（确认后调入口）；业务模块的后台 AI 活动把结果交给 `control`，不直接写库。
 
@@ -313,7 +314,7 @@ sequenceDiagram
         Y->>E: 新项目及已取得的要求入库
       end
       Y->>E: 核对已有项目，记录差异或冲突，保留手动修正
-      Note over Y,E: 缺页交后台补充，受影响的项待核对，规则失配不转 AI
+      Note over Y,E: 缺页交后台补充，逐项待核对，保留上次核实值
     else 新学校尚无解析规则
       W->>W: 对已指定页面执行首次 AI 抽取
       W->>E: 经控制层写入，交顾问复核
@@ -321,7 +322,7 @@ sequenceDiagram
   end
 ```
 
-事件与后续任务按第 6.1 节异步衔接。学校列表只用于发现项目，已有项目仍按申请季分别核对。工作台列出涉及进行中申请的要求变化、冲突和待核对项。
+事件与后续任务按第 6.1 节异步衔接。学校列表只用于发现项目，已有项目仍按申请季分别核对。工作台列出涉及进行中申请的要求变化、冲突和待核对项。顾问可单独确认原值或更正，同步查明也解除对应项。首次未知、沿用上次核实值、查明新值三种情况按[项目知识库模块](modules/program_knowledge.md)第 2.6 节处理（Q-215）。
 
 ### 7.5 失败：大模型超时、后台进程重启
 
@@ -408,7 +409,7 @@ flowchart TB
 
 ## 10. 与 BA-L1 的对应
 
-发布 1 涉及 31 个业务活动（按 PRD 第 8 节发布 1 的故事和范围外条目逐个核对 `model/contexts/apply/activities.yaml`；其中 3 个是实现设计时补的，Q-199）。“承载”指由哪个部件执行；顾问的业务活动都经页面 → 接口层 → 入口。
+发布 1 涉及 33 个业务活动（按 PRD 第 8 节发布 1 的故事和范围外条目逐个核对 `model/contexts/apply/activities.yaml`；含 Q-199 补充的活动和 Q-215 的核对单项要求）。“承载”指由哪个部件执行；顾问的业务活动都经页面 → 接口层 → 入口。
 
 | 业务活动 | 执行等级 | 承载 | 扩展点 |
 |---|---|---|---|
@@ -417,6 +418,7 @@ flowchart TB
 | `act.apply.request_resync` 重新同步官网 | 仅人工 | 页面 → 入口，登记同步任务 | — |
 | `act.apply.ai_extract_requirement` AI 抽取项目要求 | 执行后复核 | 后台 AI 活动 → 控制层 → 入口 | AI 抽取项目要求 |
 | `act.apply.verify_ai_requirement` 核对 AI 抽取的要求 | 仅人工 | 页面 → 入口（复核列表） | — |
+| `act.apply.verify_requirement_item` 核对单项要求 | 仅人工 | 工作台或项目要求详情 → 入口 | — |
 | `act.apply.record_manual_correction` 录入手动修正 | 执行前确认 | 页面 → 入口 | — |
 | `act.apply.confirm_conflict` 人工确认冲突 | 仅人工 | 页面 → 入口 | — |
 | `act.apply.create_student` 建立学生 | 仅人工 | 页面 → 入口 | — |
@@ -455,7 +457,7 @@ flowchart TB
 
 | 编号 | 触发 | 系统响应 | 度量 | 验证 |
 |---|---|---|---|---|
-| QS-1 | 学校官网改版，解析规则对不上 | 该项标待核对并提醒顾问，不写入猜测值 | 静默出错为 0 | 解析规则单元测试（用改版页面样本） |
+| QS-1 | 学校官网改版，解析规则对不上 | 该项标待核对并提醒顾问，沿用上次核实值，首次未知不判合格（Q-215） | 静默出错为 0 | 解析规则单元测试（用改版页面样本） |
 | QS-2 | AI 抽取或提取的结果要写入 | 经控制层和入口；执行前确认的先存草稿 | 绕过入口的写入为 0 | “无旁路写入”检查 |
 | QS-3 | 顾问对任意一轮问 AI 标“答错了” | 从运行记录复盘模型版本、工具调用与返回、回答各项与对象及依据的对应关系（Q-213） | 能复盘的比例 100% | 运行记录集成测试 |
 | QS-4 | 换某类任务的大模型 | 只改配置，用金标比较后生效 | 改动的代码行为 0 | 配置加载测试 |

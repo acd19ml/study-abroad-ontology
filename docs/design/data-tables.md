@@ -19,6 +19,8 @@ erDiagram
   school ||--o{ program : "项目所属学校"
   program ||--o{ program_stream : "申请项目"
   program ||--o{ program_requirement : "项目有各申请季的要求"
+  program_requirement ||--o{ requirement_item_source : "项目要求"
+  program_requirement ||--o{ pending_requirement_item : "要求的待核对项"
   program_requirement ||--o{ requirement_material : "项目要求"
   program_requirement ||--o{ application_round : "要求的申请批次"
   program_requirement ||--o{ min_condition_item : "要求的最低申请条件项"
@@ -66,9 +68,22 @@ erDiagram
     integer ps_word_limit "PS 词数上限 可空"
     integer ps_char_limit "PS 字符数上限 可空"
     text ps_limit_certainty "PS 长度要求确定程度 可空"
-    text source_page "来源"
-    date verified_at "核实日期"
     text obtained_by "取得方式"
+  }
+  requirement_item_source {
+    uuid id PK
+    uuid program_requirement_id FK,UK "项目要求"
+    text item UK "要求项，含适用的子项标识"
+    text source_page "该项的官网出处"
+    date verified_at "最近核实日期 可空"
+  }
+  pending_requirement_item {
+    uuid id PK
+    uuid program_requirement_id FK,UK "要求的待核对项"
+    text item UK "要求项"
+    text reason "待核对原因"
+    text source_page "来源页面 可空"
+    timestamptz found_at "发现时间"
   }
   requirement_material {
     uuid id PK
@@ -231,8 +246,6 @@ erDiagram
     integer ps_word_limit "PS 词数上限 可空"
     integer ps_char_limit "PS 字符数上限 可空"
     text ps_limit_certainty "PS 长度要求确定程度 可空"
-    text source_page "来源"
-    date verified_at "核实日期"
     text obtained_by "取得方式"
   }
   requirement_material {
@@ -384,8 +397,6 @@ erDiagram
 | `ps_word_limit` | integer | 是 |  | PS 词数上限 |
 | `ps_char_limit` | integer | 是 |  | PS 字符数上限 |
 | `ps_limit_certainty` | text | 是 | CHECK (ps_limit_certainty IN ('found', 'not_found', 'officially_unlimited', 'not_queried')) | PS 长度要求确定程度 |
-| `source_page` | text | 否 |  | 来源 |
-| `verified_at` | date | 否 |  | 核实日期 |
 | `obtained_by` | text | 否 | CHECK (obtained_by IN ('rule_parsed', 'ai_unverified', 'ai_verified')) | 取得方式 |
 
 - 唯一：`(program_id, season, stream)`
@@ -422,6 +433,21 @@ erDiagram
 | `min_value` | numeric | 否 |  | 最低值 |
 
 - 唯一：`(program_requirement_id, score_item)`
+
+### `pending_requirement_item`
+
+对应：obj.apply.pending_requirement_item
+
+| 列 | 类型 | 可空 | 约束 | 说明 |
+|---|---|---|---|---|
+| `id` | uuid | 否 | PK |  |
+| `program_requirement_id` | uuid | 否 | FK → program_requirement.id ON DELETE CASCADE | rel.apply.requirement_has_pending_items |
+| `item` | text | 否 |  | 要求项 |
+| `reason` | text | 否 |  | 待核对原因 |
+| `source_page` | text | 是 |  | 来源页面 |
+| `found_at` | timestamptz | 否 |  | 发现时间 |
+
+- 唯一：`(program_requirement_id, item)`
 
 ### `manual_correction`
 
@@ -639,6 +665,20 @@ erDiagram
 | `stream` | text | 否 |  | 分支；没有分支的项目记一行空字符串，作为唯一的默认分支 |
 
 - 唯一：`(program_id, stream)`
+
+### `requirement_item_source`
+
+对应：obj.apply.program_requirement 来源与核实日期（按要求项，Q-215）
+
+| 列 | 类型 | 可空 | 约束 | 说明 |
+|---|---|---|---|---|
+| `id` | uuid | 否 | PK |  |
+| `program_requirement_id` | uuid | 否 | FK → program_requirement.id ON DELETE CASCADE | 项目要求 |
+| `item` | text | 否 |  | 要求项，含适用的子项标识 |
+| `source_page` | text | 否 |  | 该项的官网出处 |
+| `verified_at` | date | 是 |  | 最近核实日期 |
+
+- 唯一：`(program_requirement_id, item)`
 
 ### `requirement_material`
 

@@ -34,7 +34,7 @@ flows:
   status: active
   value_stream: vs.apply.full_service
   main_object: obj.apply.program
-  activities: [act.apply.request_resync, act.apply.query_requirement, act.apply.ai_extract_requirement, act.apply.verify_ai_requirement, act.apply.sync_official_site, act.apply.record_manual_correction, act.apply.confirm_conflict]
+  activities: [act.apply.request_resync, act.apply.query_requirement, act.apply.ai_extract_requirement, act.apply.verify_ai_requirement, act.apply.verify_requirement_item, act.apply.sync_official_site, act.apply.record_manual_correction, act.apply.confirm_conflict]
   start: null
   end: null
   refs: [US-0401, US-0403, US-0404]

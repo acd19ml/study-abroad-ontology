@@ -22,14 +22,18 @@ type Answer struct {
 
 // Requirement 是项目要求中与长度有关的取值。
 type Requirement struct {
+	ObtainedBy     string  // obtained_by
 	Certainty      *string // ps_limit_certainty
 	WordLimit      *int    // ps_word_limit
 	CharLimit      *int    // ps_char_limit
 	PointWordLimit *int    // ps_point_word_limit
 }
 
-// PSLimitUsable 实现 fact.apply.ps_limit_usable：已查明或官方明确没有限制时“可用”。
+// PSLimitUsable 实现 fact.apply.ps_limit_usable：首次 AI 抽取待核对时不可用，单项解析失败沿用已核实的要求。
 func PSLimitUsable(r Requirement) string {
+	if r.ObtainedBy == "ai_unverified" {
+		return "不可用"
+	}
 	if r.Certainty != nil && (*r.Certainty == "found" || *r.Certainty == "officially_unlimited") {
 		return "可用"
 	}
@@ -40,11 +44,11 @@ func gt(a, b *int) bool { return a != nil && b != nil && *a > *b }
 
 // PSOverLimit 实现 fact.apply.ps_over_limit，返回取值编号 yes / no / undetermined。
 func PSOverLimit(v Version, r Requirement) string {
-	if r.Certainty != nil && *r.Certainty == "officially_unlimited" {
-		return "no"
-	}
 	if PSLimitUsable(r) == "不可用" {
 		return "undetermined"
+	}
+	if r.Certainty != nil && *r.Certainty == "officially_unlimited" {
+		return "no"
 	}
 	answerOver := false
 	for _, a := range v.Answers {

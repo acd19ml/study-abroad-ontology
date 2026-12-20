@@ -16,6 +16,8 @@ var nameToKey = map[string]string{
 	"待检查": "pending_check", "检查合格": "check_passed", "检查不合格": "check_failed", "学生已最终确认": "student_final_confirmed",
 	// 申请.状态
 	"准备中": "preparing", "待递交": "ready_to_submit", "已递交": "submitted", "已放弃": "abandoned",
+	// 项目要求.取得方式
+	"规则解析": "rule_parsed", "AI 抽取待核对": "ai_unverified", "AI 抽取已核对": "ai_verified",
 	// PS 长度要求确定程度
 	"已查明": "found", "没找到限制": "not_found", "官方明确没有限制": "officially_unlimited", "暂无记录": "not_queried",
 	// PS 版本.语言
@@ -74,7 +76,8 @@ func versionOf(g map[string]any) Version {
 }
 
 func requirementOf(g map[string]any) Requirement {
-	return Requirement{Certainty: strp(g["项目要求.PS 长度要求确定程度"]), WordLimit: intp(g["项目要求.PS 词数上限"]),
+	return Requirement{ObtainedBy: key(g["项目要求.取得方式"]),
+		Certainty: strp(g["项目要求.PS 长度要求确定程度"]), WordLimit: intp(g["项目要求.PS 词数上限"]),
 		CharLimit: intp(g["项目要求.PS 字符数上限"]), PointWordLimit: intp(g["项目要求.每个回答的词数上限"])}
 }
 
