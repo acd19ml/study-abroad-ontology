@@ -650,7 +650,7 @@ objects:
 - id: obj.apply.ps_version
   name: PS 版本
   status: active
-  description: PS 稿件的一个版本。修改即形成新版本；新版本要重新检查、重新经学生确认，不沿用旧版本的确认。
+  description: PS 稿件的一个版本。修改即形成新版本；旧版本保留、可回查，不被新版本覆盖（NFR-08）；新版本要重新检查、重新经学生确认，不沿用旧版本的确认。
   identity: [PS 稿件, 版本号]
   attributes:
     - key: version_no
@@ -725,7 +725,7 @@ objects:
       - { from: 学生已最终确认, to: 检查不合格, by: act.apply.recheck_ps, when: PS 版本.是否超长 = 是, refs: [BR-17, Q-180] }
     note: 修改不改变旧版本的状态，而是形成新版本（从“待检查”开始）。长度要求不可用时停在待检查；长度上限变化、待核对的上限经顾问核对、申请恢复时，由系统按当前要求重新检查当前版本，超长的改为检查不合格，任何时候都不出现超长而合格的版本（BR-17，Q-180）。
   retired_keys: [check_notes]  # 检查记录：改为逐条的检查意见（Q-143）
-  refs: [US-0705, US-0706, US-0708, GLOSSARY]
+  refs: [US-0705, US-0706, US-0708, NFR-08, GLOSSARY]
 
 - id: obj.apply.ps_answer
   name: PS 回答
