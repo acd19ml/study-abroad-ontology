@@ -4,16 +4,20 @@ import { Button, Layout, Menu } from "antd";
 import { Workbench } from "./Workbench";
 import { ProgramList } from "./ProgramList";
 import { ProgramDetail } from "./ProgramDetail";
+import { StudentList } from "./StudentList";
+import { StudentDetail } from "./StudentDetail";
 
 export type Me = { user_id: string; login: string; role: string };
 
 export function Shell({ me, logout }: { me: Me; logout: () => void }) {
-  const at = useLocation().pathname.startsWith("/programs") ? "programs" : "workbench";
+  const path = useLocation().pathname;
+  const at = path.startsWith("/programs") ? "programs" : path.startsWith("/students") ? "students" : "workbench";
   return (
     <Layout style={{ minHeight: "100vh" }}>
       <Layout.Header style={{ display: "flex", alignItems: "center", gap: 16 }}>
         <Menu theme="dark" mode="horizontal" selectedKeys={[at]} style={{ flex: 1 }} items={[
           { key: "workbench", label: <Link to="/">工作台</Link> },
+          { key: "students", label: <Link to="/students">学生</Link> },
           { key: "programs", label: <Link to="/programs">项目知识库</Link> },
         ]} />
         <span style={{ color: "#fff" }}>{me.login}</span>
@@ -22,6 +26,8 @@ export function Shell({ me, logout }: { me: Me; logout: () => void }) {
       <Layout.Content style={{ padding: 24 }}>
         <Routes>
           <Route path="/" element={<Workbench />} />
+          <Route path="/students" element={<StudentList />} />
+          <Route path="/students/:id" element={<StudentDetail />} />
           <Route path="/programs" element={<ProgramList />} />
           <Route path="/programs/:id" element={<ProgramDetail />} />
           <Route path="*" element={<Navigate to="/" />} />
