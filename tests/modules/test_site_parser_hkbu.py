@@ -231,3 +231,12 @@ def test_music_curriculum_reads_the_2027_pathway_from_the_public_page_data():
     )
     assert "Performance Pathway (Available for cohorts admitted from September 2027 onwards)" in result.values["curriculum"]
     assert result.sources["curriculum"] == "https://mus.hkbu.edu.hk/programmes/master"
+
+
+def test_executive_mba_uses_the_facultys_curriculum_table():
+    url = "https://ar.hkbu.edu.hk/tpg-admissions/programmes/executive-master-of-business-administration-business-communication-in-the-ai-age"
+    name = "Executive Master of Business Administration (Business + Communication in the AI Age)"
+    result = site.parse_program(HKBU, name, url, fetcher("hkbu"))
+    assert "战略创新实验室" in result.values["curriculum"]
+    assert "工作坊系列 (4 选2)" in result.values["curriculum"]
+    assert result.sources["curriculum"] == "https://emba.hkbu.edu.hk/Programme/Curriculum.html"

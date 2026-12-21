@@ -15,7 +15,7 @@ from typing import Callable
 from server import rules
 from server.activity import Registry, Row, Writes
 from server.program_knowledge import site
-from server.program_knowledge.site import SITE_LIST, SITE_PARSER
+from server.program_knowledge.site import REQUIREMENT_PENDING, REQUIREMENT_ROUNDS, REQUIREMENT_SOURCES, SITE_LIST, SITE_PARSER
 
 SYNC = "act.apply.sync_official_site"
 QUERY = "act.apply.query_requirement"
@@ -42,10 +42,6 @@ def _text(v):
     if isinstance(v, float) and v.is_integer():
         return str(int(v))
     return v.isoformat() if hasattr(v, "isoformat") else str(v)
-
-
-def _items(out, key, field):
-    return {x[field]: x for x in out.get(key) or []}
 
 
 def _program_id(conn, school_id, name, english_name):
@@ -142,12 +138,13 @@ def register(reg: Registry, deps: Deps) -> None:
             if prog["官网页面集合"] != list(current_pages or ()):
                 rows.append(Row("program", pid, {"program_page": prog["官网页面集合"]}))
         have = {r[0] for r in conn.execute("SELECT stream FROM program_stream WHERE program_id = %s", (pid,))}
-        for q in out["项目要求"]:
+        requirements = [q for q in out["项目要求"] if not inputs.get("申请季") or inputs["申请季"] == q["申请季"]]
+        for q in requirements:
             if q["分支"] not in have:
                 rows.append(Row("program_stream", None, {"program_id": pid, "stream": q["分支"]}))
                 have.add(q["分支"])
         created = 0
-        for q in out["项目要求"]:
+        for q in requirements:
             if conn.execute("SELECT 1 FROM program_requirement WHERE program_id = %s AND season = %s AND stream = %s",
                             (pid, q["申请季"], q["分支"])).fetchone():
                 continue  # 重试或重复发现：已入库的不重复建
@@ -156,13 +153,16 @@ def register(reg: Registry, deps: Deps) -> None:
                                                           "id": rid, "program_id": pid, "obtained_by": "rule_parsed"}))
             rows += [Row("requirement_material", None, {"program_requirement_id": rid, "material": m, "category": k})
                      for m, k in _materials(q).items()]
-            rows += [Row("application_round", None, {"program_requirement_id": rid, **p.columns("申请批次", r)}) for r in out["申请批次"]]
+            rows += [Row("application_round", None, {"program_requirement_id": rid, **p.columns("申请批次", r)})
+                     for r in q.get(REQUIREMENT_ROUNDS, out["申请批次"])]
             rows += [Row("min_condition_item", None, {"program_requirement_id": rid, **p.columns("最低申请条件项", c)})
                      for c in out["最低申请条件项"]]
             rows += [Row("requirement_item_source", None, {"program_requirement_id": rid, "verified_at": day,
-                                                           **p.columns("要求项出处", s)}) for s in out["要求项出处"]]
+                                                           **p.columns("要求项出处", s)})
+                     for s in q.get(REQUIREMENT_SOURCES, out["要求项出处"])]
             rows += [Row("pending_requirement_item", None, {"program_requirement_id": rid, "found_at": now,
-                                                            **p.columns("待核对项", x)}) for x in out["待核对项"]]
+                                                            **p.columns("待核对项", x)})
+                     for x in q.get(REQUIREMENT_PENDING, out["待核对项"])]
             created += 1
         return Writes(rows=rows, events=[CHANGED] if created else [])
 
@@ -209,13 +209,13 @@ def _sync_program(ctx, today, clock, schools):
     fetched = out["申请项目"].get("官网页面集合")
     if fetched is not None and list(fetched) != list(pages or []):
         rows.append(Row("program", pid, {"program_page": list(fetched)}))
-    sources_out = _items(out, "要求项出处", "要求项")
-    pending_out = _items(out, "待核对项", "要求项")
     for q in out["项目要求"]:
         rec = conn.execute(f"SELECT id, {', '.join(sorted(writable))} FROM program_requirement"
                            " WHERE program_id = %s AND season = %s AND stream = %s", (pid, q["申请季"], q["分支"])).fetchone()
         if rec is None:
             continue  # 新的申请季或分支由发现任务交给查询
+        sources_out = {x["要求项"]: x for x in q.get(REQUIREMENT_SOURCES, out["要求项出处"])}
+        pending_out = {x["要求项"]: x for x in q.get(REQUIREMENT_PENDING, out["待核对项"])}
         rid, current = rec[0], dict(zip(sorted(writable), rec[1:]))
         owner = (REQ, rid)
         sources = dict(conn.execute("SELECT item, id FROM requirement_item_source WHERE program_requirement_id = %s", (rid,)).fetchall())
@@ -262,7 +262,7 @@ def _sync_program(ctx, today, clock, schools):
             verified(item)
 
         if ROUNDS in sources_out and ROUNDS not in pending_out:
-            _sync_rounds(conn, p, rid, out["申请批次"], rows, changed)
+            _sync_rounds(conn, p, rid, q.get(REQUIREMENT_ROUNDS, out["申请批次"]), rows, changed)
             verified(ROUNDS)
         if MATERIALS in sources_out and MATERIALS not in pending_out:
             have = {m: (mid, k) for m, mid, k in conn.execute(

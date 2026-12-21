@@ -34,6 +34,48 @@ DATE = r"\d{1,2} [A-Z][a-z]{2,8} \d{4}"
 AUDIENCE = r"non-local|local|full-time|part-time"
 ROUND_PREFIX = re.compile(r"^(\d+(?:st|nd|rd|th) round):\s*", re.I)
 ROUND_SUFFIX = rf"{AUDIENCE}|local & non-local|Round \d+|Clearing Round"
+INTAKE_SEASON = r"\d{4} [A-Z][a-z]+"
+INTAKE_WINDOW = re.compile(rf"(.+?) \((?:(Full-time|Part-time) )?({INTAKE_SEASON}) Intake\)")
+
+
+def intake_season(text):
+    match = re.fullmatch(rf"({INTAKE_SEASON})(?: \((?:Full-time|Part-time|\d{{4}}/\d{{2}} intake)\))?", text)
+    if not match:
+        return None
+    try:
+        return dt.datetime.strptime(match[1], "%Y %B").strftime("%Y-%m")
+    except ValueError:
+        return None
+
+
+def intake_rounds(rows, seasons):
+    """官网同页列多季时，日期须带该季的标签。Closed 且无日期的批次不作为可选窗口。"""
+    opens = {}
+    rounds = {season: [] for season in seasons}
+    for line in rows.get("Application Start Date", []):
+        match = INTAKE_WINDOW.fullmatch(line)
+        if not match or (season := intake_season(match[3])) not in rounds:
+            return dict.fromkeys(seasons)
+        opens_on = date_iso(match[1]) if re.fullmatch(DATE, match[1]) else None
+        if opens_on is None:
+            rounds[season] = None
+        else:
+            opens[season, match[2]] = opens_on
+    for line in rows.get("Application Deadline", []):
+        match = INTAKE_WINDOW.fullmatch(line)
+        if not match or (season := intake_season(match[3])) not in rounds:
+            return dict.fromkeys(seasons)
+        if match[1] == "Closed" or rounds[season] is None:
+            continue
+        closes = date_iso(match[1]) if re.fullmatch(DATE, match[1]) else None
+        if closes is None:
+            rounds[season] = None
+            continue
+        mode = match[2]
+        rounds[season].append({"round_name": mode or "Application Deadline",
+                               "opens_on": opens.get((season, mode), opens.get((season, None))), "closes_on": closes})
+    return {season: windows if windows and len({w["round_name"] for w in windows}) == len(windows) else None
+            for season, windows in rounds.items()}
 
 
 def application_rounds(rows):
@@ -105,7 +147,7 @@ def list_programs(html, url):
     return found
 
 
-def ar_programme(html, url, out):
+def ar_programme(html, url, out, *, structured_scores=True):
     main = BeautifulSoup(html, "html.parser").find("main")
     if main is None:
         for item in AR_ITEMS:
@@ -119,18 +161,21 @@ def ar_programme(html, url, out):
             t.extract()
             rows[label] = [clean(x) for x in p.get_text("\n").split("\n") if clean(x)]
 
-    year = rows.get("Year of Entry")
-    m = re.fullmatch(r"(\d{4}) (\w+)(?: \(\d{4}/\d{2} intake\))?", year[0]) if year else None
-    if m and len(year) == 1:
-        out.set("season", f"{m.group(1)}-{dt.datetime.strptime(m.group(2), '%B').month:02d}", url)
+    seasons = [intake_season(line) for line in rows.get("Year of Entry", []) if line != "OR"]
+    if seasons and all(seasons) and len(set(seasons)) == len(seasons):
+        out.set("season", max(seasons), url)
     else:
-        out.miss("season", "没读出单一的入学年份和月份（Year of Entry）", url)
+        out.miss("season", "没读全入学年份和月份（Year of Entry）", url)
 
-    rounds = application_rounds(rows)
-    if rounds:
-        out.set("rounds", rounds, url)
+    labelled_deadline = any(INTAKE_WINDOW.fullmatch(line) for line in rows.get("Application Deadline", []))
+    if out.season and (len(seasons) > 1 or labelled_deadline):
+        out.rounds_by_season = intake_rounds(rows, seasons)
     else:
-        out.miss("rounds", "截止日期的写法对不上（Application Deadline）", url)
+        rounds = application_rounds(rows)
+        if rounds:
+            out.set("rounds", rounds, url)
+        else:
+            out.miss("rounds", "截止日期的写法对不上（Application Deadline）", url)
 
     sel = main.find("td", string=re.compile(r"^\s*Selection Process\s*$"))
     if sel:
@@ -190,11 +235,12 @@ def ar_programme(html, url, out):
         out.set("language_requirement", lang, url)
     else:
         out.miss("language_requirement", "入学要求中未找到语言要求原文", url)
-    scores = language_scores(lang)
+    scores = language_scores(lang) if structured_scores else {}
     if scores:
         out.set("min_conditions", scores, url)
     else:
-        out.miss("min_conditions", "语言要求没读出托福或雅思分数", url)
+        reason = "语言要求没读出托福或雅思分数" if structured_scores else "官网语言资格有替代路径，参照语言要求原文"
+        out.miss("min_conditions", reason, url)
     others = " ".join(sections.get("Others", []))
     ps = re.search(r"(\d+)-word (?:paper|essay)(?: in English)? (outlining .+?)(?=, and (?:a|A) sample|;|\.|$)", others)
     if not ps:

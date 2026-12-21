@@ -109,3 +109,85 @@ def test_unreachable_page_keeps_the_value_lists_it_pending_and_next_success_clea
     assert env.detail(R07)["requirements"][0]["pending"] == []
 
 
+
+
+PSYCHOLOGY_URL = "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-social-sciences-msocsc-in-psychology"
+PSYCHOLOGY = "心理學社會科學碩士"
+
+
+def _list_psychology(url, html):
+    if url.endswith("/tpg-admissions/programmes"):
+        link = f'<li><a href="{PSYCHOLOGY_URL}">Master of Social Sciences (MSocSc) in Psychology</a></li>'
+        return html.replace("</ul>", f"{link}</ul>")
+    return html
+
+
+def test_one_page_discovers_and_updates_two_seasons_independently(env):
+    def windows():
+        return {
+            q["season"]: [(r["round_name"], r["opens_on"], r["closes_on"]) for r in q["rounds"]]
+            for q in env.detail(PSYCHOLOGY)["requirements"]
+        }
+
+    env.page["edit"] = _list_psychology
+    env.resync()
+    for req in env.detail(PSYCHOLOGY)["requirements"]:
+        assert "IELTS (Academic)" in req["language_requirement"]
+        assert any(item["item"] == "min_conditions" for item in req["pending"])
+    assert windows() == {
+        "2027-01": [("Full-time", "2026-09-01", "2026-09-30")],
+        "2027-09": [("Full-time", "2026-10-01", "2027-01-31")],
+    }
+
+    def change_september(url, html):
+        if url == PSYCHOLOGY_URL:
+            return html.replace("31 Jan 2027", "15 Feb 2027")
+        return _list_psychology(url, html)
+
+    env.page["edit"] = change_september
+    env.resync()
+    assert windows() == {
+        "2027-01": [("Full-time", "2026-09-01", "2026-09-30")],
+        "2027-09": [("Full-time", "2026-10-01", "2027-02-15")],
+    }
+
+
+def test_a_missing_cutoff_only_flags_its_own_intake(env):
+    env.page["edit"] = _list_psychology
+    env.resync()
+
+    def missing_september_cutoff(url, html):
+        if url == PSYCHOLOGY_URL:
+            return html.replace("31 Jan 2027", "To be announced")
+        return _list_psychology(url, html)
+
+    env.page["edit"] = missing_september_cutoff
+    env.resync()
+    reqs = {q["season"]: q for q in env.detail(PSYCHOLOGY)["requirements"]}
+    assert not any(x["item"] == "rounds" for x in reqs["2027-01"]["pending"])
+    assert any(x["item"] == "rounds" for x in reqs["2027-09"]["pending"])
+    assert [r["closes_on"] for r in reqs["2027-09"]["rounds"]] == ["2027-01-31"]
+
+
+def test_sync_adds_a_new_season_to_an_existing_program(env):
+    def september_only(url, html):
+        if url != PSYCHOLOGY_URL:
+            return _list_psychology(url, html)
+        return """<main><div class="rte-field-row">
+<p><span class="rte-field-row__title">Year of Entry</span>2027 September</p>
+<p><span class="rte-field-row__title">Application Start Date</span>1 Oct 2026 (2027 September Intake)</p>
+<p><span class="rte-field-row__title">Application Deadline</span>31 Jan 2027 (Full-time 2027 September Intake)</p>
+</div></main>"""
+
+    env.page["edit"] = september_only
+    env.resync()
+    [first] = env.detail(PSYCHOLOGY)["requirements"]
+    assert first["season"] == "2027-09"
+    assert [r["closes_on"] for r in first["rounds"]] == ["2027-01-31"]
+
+    env.page["edit"] = _list_psychology
+    env.resync()
+    reqs = {q["season"]: q for q in env.detail(PSYCHOLOGY)["requirements"]}
+    assert set(reqs) == {"2027-01", "2027-09"}
+    assert reqs["2027-09"]["id"] == first["id"]
+    assert [r["closes_on"] for r in reqs["2027-01"]["rounds"]] == ["2026-09-30"]

@@ -416,3 +416,41 @@ programs:
         options:
           selector: .right-contents .comments-area
           marker: Analytical Process and Applied Statistics
+  - name: Executive Master of Business Administration (Business + Communication in the AI Age)
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/executive-master-of-business-administration-business-communication-in-the-ai-age
+      - parser: curriculum_section
+        url: https://emba.hkbu.edu.hk/Programme/Curriculum.html
+        options:
+          selector: table:has(td:-soup-contains("创业会计"))
+          marker: 战略创新实验室
+  - name: Doctor of Business Administration (DBA)
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/doctor-of-business-administration-dba
+      - parser: curriculum_section
+        url: https://dba.hkbu.edu.hk/curriculum1/curriculum.html
+        options:
+          selector: table:has(th:-soup-contains("课程类型")), table:has(td:-soup-contains("课程类型"))
+          marker: 课程类型
+  - name: Master of Arts (MA) in Global Society
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-arts-ma-in-global-society
+      - parser: curriculum_section
+        url: https://hkbulewi.wixsite.com/mags/programme-structure
+        options:
+          selector: main
+          marker: SOSC 7310
+  - name: Master of Social Sciences (MSocSc) in Psychology
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-social-sciences-msocsc-in-psychology
+        options:
+          structured_scores: false
+      - parser: curriculum_section
+        url: https://educ.hkbu.edu.hk/?page_id=21551
+        options:
+          selector: table:has(td:-soup-contains("Research Methods and Data Analysis"))
+          marker: Research Methods and Data Analysis

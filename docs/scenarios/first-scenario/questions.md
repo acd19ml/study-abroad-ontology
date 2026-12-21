@@ -3080,8 +3080,8 @@ Q-064：建议通用初稿是可复用中间产出，目标项目明确时允许
 
 ## Q-248：工单 12 的多申请季与分制缺口
 
-- 状态：待讨论。工单 12 的独立配置可以先合入，以下口径需确认。
-- 浸大心理学同页列出 2027 年 1 月及 9 月入学，开放日期和截止条件分开。BA-L1 已按申请季区分项目要求，现有“取得项目要求”扩展点的批次列表没有申请季，解析器也只返回一个季。建议在各申请季的项目要求中携带对应的批次，再按季分别测试；当前不把两个季的截止日期写入同一季。[浸大心理学招生页](https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-social-sciences-msocsc-in-psychology)
+- 状态：部分已确认。用户在继续工单 12 时确认浸大心理学同时支持 1 月和 9 月申请季。托福双分制留待后续。
+- 浸大心理学同页列出 2027 年 1 月及 9 月入学，开放日期和截止条件分开。BA-L1 已按申请季区分项目要求，现有“取得项目要求”扩展点的批次列表没有申请季，解析器也只返回一个季。用户确认在各申请季的项目要求中携带对应的批次，再按季分别测试。[浸大心理学招生页](https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-social-sciences-msocsc-in-psychology)
 - 理大和城大官网按考试日列出旧、新托福分制。最低申请条件项现在按“项目要求、成绩项”唯一，无法结构化记录同一成绩项的两套分制和适用日期。建议发布 1 保留完整语言要求原文，结构化条件待核对。后续确定如何对照不同分制时，再调整模型。[理大公共招生说明](https://www.polyu.edu.hk/study/pg/taught-postgraduate/admission-requirements-tpg)、[城大传播与新媒体项目页](https://www.cb.cityu.edu.hk/en/pg/programme/program-list/2027/college-of-liberal-arts-and-social-sciences/department-of-media-and-communication/p25)
 
 ## Q-249：工单 12 的浸大文书要求与单份 PS 的差异
@@ -3089,3 +3089,9 @@ Q-064：建议通用初稿是可复用中间产出，目标项目明确时允许
 - 状态：待讨论。发布 1 继续把下列项目的对应文书项保留为待核对。
 - 国际新闻允许提交英文自述，也允许用作品样本代替。翻译与双语传意要求分别提交英文、中文自述，技术分支免交中文稿。现有要求表达绑定一份 PS，建议分别确认材料之间的替代关系、各分支的必交稿件，再决定是否扩展模型。[国际新闻招生页](https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-arts-ma-in-international-journalism-studies) · [翻译与双语传意招生页](https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-arts-ma-in-translation-and-bilingual-communication)
 - 工商管理博士给出中文研究意向书的篇幅，但页面未写这是上限、下限或目标值。建议核实网申口径后，再决定是否适用现有的 PS 长度检查。[工商管理博士招生页](https://ar.hkbu.edu.hk/tpg-admissions/programmes/doctor-of-business-administration-dba)
+
+## Q-250：官网的语言资格可选路径与达标判断
+
+- 状态：用户确认本次仅补官网原文和课程。结构化成绩、达标判断和既有数据迁移留待后续。
+- 官网常以雅思、托福、六级或英语授课学位为替代路径。个别项目还允许达到另一组分数后修读英语强化课程。BA-L1 当前的“达标”表达式逐一要求所有已记录的成绩项达到门槛，不能表达替代路径。若单独补录某一分数，同样会在另一条路径成立时误判。发布 1 的 F1 展示官网语言要求原文，后续达标判断属于 E05。
+- 建议本次先保留官网原文，含替代、豁免、分制变化或附加条件的项留待核对。后续做 E05 时由用户确认如何表示各条达标路径。需一并决定此前官网同步生成的平铺成绩项怎样迁移。[浸大数码人文及社会科学招生页](https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-social-sciences-msocsc-in-digital-humanities-and-social-sciences) · [浸大环境及公共卫生管理招生页](https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-environmental-and-public-health-management)

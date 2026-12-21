@@ -78,6 +78,7 @@ class Parsed:
     values: dict = field(default_factory=dict)  # 项目要求的成员 -> 值
     sources: dict = field(default_factory=dict)  # 要求项 -> 来源页面
     rounds: list = field(default_factory=list)
+    rounds_by_season: dict[str, list[dict] | None] = field(default_factory=dict)
     streams: list = field(default_factory=lambda: [""])  # 没有分支的项目为一个空字符串分支（数据表约定）
     materials: list = field(default_factory=list)
     min_conditions: dict = field(default_factory=dict)
@@ -156,10 +157,17 @@ def parse_program(cfg: dict, name: str, entry: str | None, fetch) -> Parsed:
 SITE_LIST = "ext.apply.site_list"
 SITE_PARSER = "ext.apply.site_parser"
 SUB_ITEMS = ("season", "streams")  # 定位要求用，不是要求项
+REQUIREMENT_ROUNDS = "申请批次"
+REQUIREMENT_SOURCES = "要求项出处"
+REQUIREMENT_PENDING = "待核对项"
 
 
 class SiteError(RuntimeError):
     """无法定位要求所属的申请季或分支，任务按失败重试（第 5 节）。"""
+
+
+def _round_records(rounds):
+    return [{"批次名称": x["round_name"], "开放日期": x.get("opens_on"), "截止日期": x.get("closes_on")} for x in rounds]
 
 
 def extensions(projection, schools: dict, fetch) -> dict:
@@ -183,24 +191,42 @@ def extensions(projection, schools: dict, fetch) -> dict:
             raise SiteError(f"学校不在配置中：{inputs.get('学校')}")
         entry = entry_page(cfg, name, (prog.get("官网页面集合") or [None])[0])
         r = parse_program(cfg, name, entry, fetch)
-        if r.season is None:
+        if r.season is None or "season" in r.pending:
             raise SiteError(f"{name}：{r.pending.get('season', ('没读出申请季',))[0]}")
         if "streams" in r.pending:
             raise SiteError(f"{name}：{r.pending['streams'][0]}")
         values = {names[c].name: names[c].name_of(v) for c, v in r.values.items() if c in names}
         official_name = cfg.get("program_names", {}).get(urlsplit(entry or "").path.rsplit("/", 1)[-1], name)
+        if "materials" in r.sources:
+            values["材料要求"] = r.materials
+        sources = [{"要求项": k, "来源页面": u} for k, u in r.sources.items() if k not in SUB_ITEMS]
+        pending = [{"要求项": k, "待核对原因": why, "来源页面": u}
+                   for k, (why, u) in r.pending.items() if k not in SUB_ITEMS]
+        requirements = []
+        for season in r.rounds_by_season or (r.season,):
+            season_values = values
+            if r.rounds_by_season:
+                batches = r.rounds_by_season[season]
+                shared = {REQUIREMENT_ROUNDS: _round_records(batches or []),
+                          REQUIREMENT_SOURCES: sources, REQUIREMENT_PENDING: pending}
+                if batches:
+                    shared[REQUIREMENT_SOURCES] = sources + [{"要求项": "rounds", "来源页面": r.sources["season"]}]
+                else:
+                    shared[REQUIREMENT_PENDING] = pending + [{
+                        "要求项": "rounds", "待核对原因": "本申请季未读出可核实的批次日期", "来源页面": r.sources["season"],
+                    }]
+                season_values = {**values, **shared}
+            requirements.extend({"申请季": season, "分支": stream, **season_values} for stream in r.streams)
         return {
             "学校": {"学校名称": cfg["school_name"], "学校英文名称": cfg.get("school_en"), "国家或地区": cfg["region"]},
             "申请项目": {"项目名称": official_name, "项目英文名称": name,
                         "官网页面集合": [u for _, u in pages(cfg, name, entry)]},
-            "项目要求": [{"申请季": r.season, "分支": s, **values, **({"材料要求": r.materials} if "materials" in r.sources else {})}
-                     for s in r.streams],
-            "申请批次": [{"批次名称": x["round_name"], "开放日期": x.get("opens_on"), "截止日期": x.get("closes_on")}
-                     for x in (r.rounds if "rounds" in r.sources else [])],
+            "项目要求": requirements,
+            "申请批次": _round_records(r.rounds if "rounds" in r.sources else []),
             "最低申请条件项": [{"成绩项": k, "最低值": v}
                         for k, v in (r.min_conditions.items() if "min_conditions" in r.sources else ())],
-            "要求项出处": [{"要求项": k, "来源页面": u} for k, u in r.sources.items() if k not in SUB_ITEMS],
-            "待核对项": [{"要求项": k, "待核对原因": why, "来源页面": u} for k, (why, u) in r.pending.items() if k not in SUB_ITEMS],
+            "要求项出处": sources,
+            "待核对项": pending,
         }
 
     return {SITE_LIST: site_list, SITE_PARSER: site_parser}

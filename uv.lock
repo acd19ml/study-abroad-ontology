@@ -1769,6 +1769,7 @@ dependencies = [
     { name = "pyyaml" },
     { name = "rapidocr" },
     { name = "sqlalchemy" },
+    { name = "truststore" },
     { name = "uvicorn" },
 ]
 
@@ -1792,6 +1793,7 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "rapidocr", specifier = ">=3.10.1" },
     { name = "sqlalchemy", specifier = ">=2.0" },
+    { name = "truststore", specifier = ">=0.10.5" },
     { name = "uvicorn", specifier = ">=0.58.0" },
 ]
 
