@@ -11,6 +11,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 import yaml
@@ -44,7 +45,9 @@ def configured(cfg: dict, name: str) -> dict | None:
 
 def allowed(cfg: dict, url: str) -> bool:
     """只访问配置列出的页面和按配置允许跟随的链接；库中记录的链接不能扩大范围（实现设计 1.7）。"""
-    if url == cfg.get("list_page") or any(url == pg["url"] for p in cfg.get("programs", []) for pg in p["pages"]):
+    if url == cfg.get("list_page") or url in cfg.get("common_pages", ()):
+        return True
+    if any(url == p.get("entry") or any(url == pg["url"] for pg in p["pages"]) for p in cfg.get("programs", [])):
         return True
     return any(re.match(pat, url) for pat in cfg.get("follow", []))
 
@@ -55,19 +58,22 @@ def list_programs(cfg: dict, fetch) -> dict[str, str]:
 
 
 def entry_page(cfg: dict, name: str, known: str | None) -> str | None:
+    if known and allowed(cfg, known):
+        return known
     p = configured(cfg, name)
-    return p["pages"][0]["url"] if p else known
+    return (p.get("entry") or p["pages"][0]["url"]) if p else known
 
 
 def pages(cfg: dict, name: str, entry: str | None) -> list[tuple[str, str]]:
     p = configured(cfg, name)
-    if p:
-        return [(pg["parser"], pg["url"]) for pg in p["pages"]]
-    return [(cfg["entry_parser"], entry)] if entry else []
+    entries = [(cfg["entry_parser"], entry)] if entry else []
+    supplementary = [(pg["parser"], pg["url"]) for pg in p["pages"] if pg["parser"] != cfg["entry_parser"]] if p else []
+    return entries + supplementary
 
 
 @dataclass
 class Parsed:
+    entry: str | None = None
     season: str | None = None
     values: dict = field(default_factory=dict)  # 项目要求的成员 -> 值
     sources: dict = field(default_factory=dict)  # 要求项 -> 来源页面
@@ -76,8 +82,11 @@ class Parsed:
     materials: list = field(default_factory=list)
     min_conditions: dict = field(default_factory=dict)
     pending: dict = field(default_factory=dict)  # 要求项 -> (原因, 页面)
+    page_items: set[str] | None = field(default=None, repr=False)
 
     def set(self, item: str, value, url: str):
+        if self.page_items is not None and item not in self.page_items:
+            return
         if item == "season":
             self.season = value
         elif item in ("rounds", "materials", "min_conditions", "streams"):
@@ -87,7 +96,8 @@ class Parsed:
         self.sources[item] = url
 
     def miss(self, item: str, reason: str, url: str | None):
-        self.pending.setdefault(item, (reason, url))
+        if self.page_items is None or item in self.page_items:
+            self.pending.setdefault(item, (reason, url))
 
 
 def entry_season(cfg: dict, name: str, entry: str | None, fetch) -> str | None:
@@ -106,25 +116,30 @@ def entry_season(cfg: dict, name: str, entry: str | None, fetch) -> str | None:
 def parse_program(cfg: dict, name: str, entry: str | None, fetch) -> Parsed:
     """取页面并解析；对不上或取不到的项列为待核对，其余照常（2.2）。"""
     mod = parser(cfg)
-    out = Parsed(values=dict(cfg.get("defaults", {})))
+    out = Parsed(entry=entry, values=dict(cfg.get("defaults", {})))
     covered = set()
-    for kind, url in pages(cfg, name, entry):
-        covered |= set(mod.ITEMS[kind])
+    preferred = cfg.get("item_sources", {})
+    common = [(pg["parser"], pg["url"]) for pg in cfg.get("common_parsers", ())]
+    for kind, url in pages(cfg, name, entry) + common:
+        items = {item for item in mod.ITEMS[kind] if preferred.get(item, kind) == kind}
+        covered |= items
+        out.page_items = items
         if not allowed(cfg, url):
-            for item in mod.ITEMS[kind]:
+            for item in items:
                 out.miss(item, "页面不在该校配置允许的范围内", url)
             continue
         try:
             html = fetch(url)
         except Exception as ex:  # 超时、404 等：保留上次核实值，相关项待核对
-            for item in mod.ITEMS[kind]:
+            for item in items:
                 out.miss(item, f"页面抓取失败（{type(ex).__name__}）", url)
             continue
         try:
             mod.PARSERS[kind](html, url, out)
         except Exception as ex:  # 规则出错是代码问题，不转 AI（第 5 节）
-            for item in mod.ITEMS[kind]:
+            for item in items:
                 out.miss(item, f"解析规则出错（{type(ex).__name__}）", url)
+    out.page_items = None
     for item in mod.REQUIRED:
         if item not in covered:
             out.miss(item, NO_PAGE, None)
@@ -142,7 +157,7 @@ SUB_ITEMS = ("season", "streams")  # 定位要求用，不是要求项
 
 
 class SiteError(RuntimeError):
-    """读不出申请季：无法定位要求，任务按失败重试（第 5 节）。"""
+    """无法定位要求所属的申请季或分支，任务按失败重试（第 5 节）。"""
 
 
 def extensions(projection, schools: dict, fetch) -> dict:
@@ -168,14 +183,20 @@ def extensions(projection, schools: dict, fetch) -> dict:
         r = parse_program(cfg, name, entry, fetch)
         if r.season is None:
             raise SiteError(f"{name}：{r.pending.get('season', ('没读出申请季',))[0]}")
+        if "streams" in r.pending:
+            raise SiteError(f"{name}：{r.pending['streams'][0]}")
         values = {names[c].name: names[c].name_of(v) for c, v in r.values.items() if c in names}
+        official_name = cfg.get("program_names", {}).get(urlsplit(entry or "").path.rsplit("/", 1)[-1], name)
         return {
             "学校": {"学校名称": cfg["school_name"], "学校英文名称": cfg.get("school_en"), "国家或地区": cfg["region"]},
-            "申请项目": {"项目名称": name, "项目英文名称": name, "官网页面集合": [u for _, u in pages(cfg, name, entry)]},
+            "申请项目": {"项目名称": official_name, "项目英文名称": name,
+                        "官网页面集合": [u for _, u in pages(cfg, name, entry)]},
             "项目要求": [{"申请季": r.season, "分支": s, **values, **({"材料要求": r.materials} if "materials" in r.sources else {})}
                      for s in r.streams],
-            "申请批次": [{"批次名称": x["round_name"], "开放日期": x.get("opens_on"), "截止日期": x.get("closes_on")} for x in r.rounds],
-            "最低申请条件项": [{"成绩项": k, "最低值": v} for k, v in r.min_conditions.items()],
+            "申请批次": [{"批次名称": x["round_name"], "开放日期": x.get("opens_on"), "截止日期": x.get("closes_on")}
+                     for x in (r.rounds if "rounds" in r.sources else [])],
+            "最低申请条件项": [{"成绩项": k, "最低值": v}
+                        for k, v in (r.min_conditions.items() if "min_conditions" in r.sources else ())],
             "要求项出处": [{"要求项": k, "来源页面": u} for k, u in r.sources.items() if k not in SUB_ITEMS],
             "待核对项": [{"要求项": k, "待核对原因": why, "来源页面": u} for k, (why, u) in r.pending.items() if k not in SUB_ITEMS],
         }

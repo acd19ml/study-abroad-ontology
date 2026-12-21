@@ -3077,3 +3077,9 @@ Q-064：建议通用初稿是可复用中间产出，目标项目明确时允许
 - 状态使用：待讨论、待负责人确认、已解决、已撤销。
 - 只有确认结论与依据已记录，并同步到对应产出物后，才标为已解决。
 - 问题编号用于文档跟踪，不作为正式业务模型元素 ID。
+
+## Q-248：工单 12 的多申请季与分制缺口
+
+- 状态：待讨论。工单 12 的独立配置可以先合入，以下口径需确认。
+- 浸大心理学同页列出 2027 年 1 月及 9 月入学，开放日期和截止条件分开。BA-L1 已按申请季区分项目要求，现有“取得项目要求”扩展点的批次列表没有申请季，解析器也只返回一个季。建议在各申请季的项目要求中携带对应的批次，再按季分别测试；当前不把两个季的截止日期写入同一季。[浸大心理学招生页](https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-social-sciences-msocsc-in-psychology)
+- 理大和城大官网按考试日列出旧、新托福分制。最低申请条件项现在按“项目要求、成绩项”唯一，无法结构化记录同一成绩项的两套分制和适用日期。建议发布 1 保留完整语言要求原文，结构化条件待核对。后续确定如何对照不同分制时，再调整模型。[理大公共招生说明](https://www.polyu.edu.hk/study/pg/taught-postgraduate/admission-requirements-tpg)、[城大传播与新媒体项目页](https://www.cb.cityu.edu.hk/en/pg/programme/program-list/2027/college-of-liberal-arts-and-social-sciences/department-of-media-and-communication/p25)

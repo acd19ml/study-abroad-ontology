@@ -1,0 +1,26 @@
+# 研究生院项目目录与 Applicant Statement（Q-153、Q-183）。
+code: cityu
+school_name: 香港城市大学
+school_en: City University of Hong Kong
+region: 中国香港
+timezone: Asia/Hong_Kong
+parser: cityu
+list_page: https://www.cb.cityu.edu.hk/en/pg/taught-postgraduate-programmes/list
+entry_parser: programme
+follow:
+  - '^https://www\.cb\.cityu\.edu\.hk/en/pg/programme/program-list/\d{4}/[\w-]+/[\w-]+/p(?:25|39|81)$'
+source_priority: PS 写作要点、词数上限、提交方式和附带要求以研究生院 Applicant Statement 页为准。申请批次、入学要求与课程以研究生院项目页为准。
+item_sources:
+  ps_points: applicant_statement
+  ps_word_limit: applicant_statement
+  ps_limit_certainty: applicant_statement
+  ps_submission: applicant_statement
+  ps_extra: applicant_statement
+common_pages:
+  - https://www.cityu.edu.hk/sgs/files/master_admission/Applicant_Statement.html
+common_parsers:
+  - {parser: applicant_statement, url: 'https://www.cityu.edu.hk/sgs/files/master_admission/Applicant_Statement.html'}
+program_names:
+  p25: 文學碩士(傳播與新媒體)
+  p39: 文學碩士(整合營銷傳播)
+  p81: 文學碩士(創意媒體)

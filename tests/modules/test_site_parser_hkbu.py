@@ -1,11 +1,13 @@
 """扩展点 ext.apply.site_parser 浸大解析规则（模块设计第 4 节）：用录下的页面，不连外网。
 期望值来自浏览器调查（docs/sources/official-site-survey-hkbu-2026-12-19.md），Q-235 定批次与分支的写法。"""
+import re
+
 from server.program_knowledge import site
 
 from .recorded import fetcher
 
 HKBU = site.load_schools()["香港浸会大学"]
-R05, R06, R07 = (p["name"] for p in HKBU["programs"])
+R05, R06, R07 = (p["name"] for p in HKBU["programs"][:3])
 CHINESE = "Master of Arts (MA) in Chinese Literature, Language and Culture"
 
 
@@ -43,10 +45,10 @@ def test_concentration_is_a_stream_next_to_no_concentration():
     assert r.values["ps_points"] == "outlining the applicant’s academic interests and objectives"
 
 
-def test_discovered_program_without_structure_page_lists_affected_items_as_pending():
+def test_discovered_program_with_unpublished_admissions_items_lists_them_as_pending():
     r = parse(CHINESE)
     assert r.season == "2027-09" and [x["closes_on"] for x in r.rounds] == ["2027-06-07", "2027-07-30"]
-    assert {"curriculum", "language_requirement", "ps_word_limit"} <= set(r.pending)
+    assert {"language_requirement", "ps_word_limit"} <= set(r.pending)
     assert "ps_word_limit" not in r.values and "ps_limit_certainty" not in r.values  # 没找到不推断为没有限制
 
 
@@ -66,3 +68,77 @@ def test_links_outside_the_school_config_are_not_fetched():
     site.list_programs(HKBU, f)
     assert not site.allowed(HKBU, "https://evil.example/tpg-admissions/programmes/x")
     assert all(site.allowed(HKBU, u) for u in f.calls)
+
+
+def test_dates_with_an_intake_prefix_and_two_applicant_deadlines_on_one_line():
+    def edit(url, html):
+        if "ar.hkbu" not in url:
+            return html
+        html = html.replace("2027 September", "2027 September (2027/28 intake)")
+        html = html.replace("6 Oct 2026", "2027 September Intake: 6 Oct 2026")
+        return re.sub(r"7 Jun 2027\s+\(non-local\)<br/>\s+23\s+Jul 2027\s+\(local\)",
+                      "2027 September Intake: 7 Jun 2027 (non-local) / 23 Jul 2027 (local)", html)
+
+    r = parse(R05, edit)
+    assert r.season == "2027-09"
+    assert [(x["round_name"], x["closes_on"]) for x in r.rounds] == [
+        ("non-local", "2027-06-07"), ("local", "2027-07-23")
+    ]
+
+
+def test_chinese_literature_curriculum_uses_the_department_page():
+    result = parse(CHINESE)
+    assert "CHI 7011" in result.values["curriculum"]
+    assert "CHI 7390" in result.values["curriculum"]
+    assert result.sources["curriculum"].startswith("https://chi.hkbu.edu.hk/")
+
+
+def test_environmental_programme_schedule_reads_courses_from_its_own_site():
+    fetch = fetcher("hkbu")
+    name = "Master of Science (MSc) in Environmental and Public Health Management"
+    entry = site.entry_page(HKBU, name, None)
+    result = site.parse_program(HKBU, name, entry, fetch)
+    assert result.season == "2027-09"
+    assert "EPHM7110 Principles of Environmental Management" in result.values["curriculum"]
+    assert result.sources["curriculum"] == "https://ephm.hkbu.edu.hk/en/programme-schedule.html"
+
+
+def test_full_month_names_and_applicant_labels_are_parsed():
+    def edit(url, html):
+        if "ar.hkbu" in url:
+            return re.sub(r"7 Jun 2027\s+\(non-local\)<br/>\s+23\s+Jul 2027\s+\(local\)",
+                          "Non-local applicants: 28 February 2027<br/>Local applicants: 28 February 2027", html)
+        return html
+
+    result = parse(R05, edit)
+    assert [(x["round_name"], x["closes_on"]) for x in result.rounds] == [
+        ("non-local", "2027-02-28"), ("local", "2027-02-28"),
+    ]
+
+
+def test_data_analytics_reads_the_minimum_language_scores_from_the_admissions_page():
+    entry = "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-data-analytics-and-artificial-intelligence"
+    name = "Master of Science (MSc) in Data Analytics and Artificial Intelligence"
+    result = site.parse_program(HKBU, name, entry, fetcher("hkbu"))
+    assert result.season == "2027-09"
+    assert result.min_conditions == {"托福总分": 74, "雅思总分": 6.0}
+    assert result.sources["min_conditions"] == entry
+
+
+def test_journalism_two_column_table_preserves_the_course_name():
+    url = "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-arts-ma-in-international-journalism-studies"
+    name = "Master of Arts (MA) in International Journalism Studies"
+    fetch = fetcher("hkbu")
+    result = site.parse_program(HKBU, name, url, fetch)
+    assert "JOUR7010 International Relations Theory and Practice（3 学分）" in result.values["curriculum"]
+
+
+def test_film_and_data_analytics_read_their_department_curricula():
+    fetch = fetcher("hkbu")
+    cases = [
+        ("Master of Fine Arts (MFA) in Cinematic Arts and Creative Practice", "CTV 7101 Introduction to Film Production"),
+        ("Master of Science (MSc) in Data Analytics and Artificial Intelligence", "Python for Data Analytics and Artificial Intelligence"),
+    ]
+    for name, course in cases:
+        result = site.parse_program(HKBU, name, site.entry_page(HKBU, name, None), fetch)
+        assert course in result.values["curriculum"]

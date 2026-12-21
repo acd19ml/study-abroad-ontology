@@ -22,4 +22,4 @@
 | [09](issues/09-f8-ask-ai.md) | F8 问 AI | resolved（推理图侧栏在 10 第 2 段完成，Q-246） | 08 |
 | [10](issues/10-f9-observe.md) | F9 观测与反馈 | resolved | 09 |
 | [11](issues/11-release-acceptance.md) | 发布验收 | ready-for-agent | 10、12 |
-| [12](issues/12-school-page-config.md) | 扩充学校与页面配置 | ready-for-agent | 06 |
+| [12](issues/12-school-page-config.md) | 扩充学校与页面配置 | claimed | 06 |

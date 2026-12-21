@@ -1,0 +1,25 @@
+# 理大招生目录与项目详情；课程表来自语言科学及技术学系（Q-183）。
+code: polyu
+school_name: 香港理工大学
+school_en: The Hong Kong Polytechnic University
+region: 中国香港
+timezone: Asia/Hong_Kong
+parser: polyu
+list_page: https://www.polyu.edu.hk/study/pg/taught-postgraduate
+entry_parser: study_programme
+follow:
+  - '^https://www\.polyu\.edu\.hk/study/pg/tpg/\d{4}/72017-bcf-bcp$'
+source_priority: 申请季、批次和材料以 Study@PolyU 项目页为准。语言要求取项目页所指的全校招生说明，课程取学系课程页。
+common_pages:
+  - https://www.polyu.edu.hk/study/pg/taught-postgraduate/admission-requirements-tpg
+common_parsers:
+  - parser: admission
+    url: https://www.polyu.edu.hk/study/pg/taught-postgraduate/admission-requirements-tpg
+program_names:
+  72017-bcf-bcp: 中英企業傳訊文學碩士學位
+programs:
+  - name: Master of Arts in Bilingual Corporate Communication
+    entry: https://www.polyu.edu.hk/study/pg/tpg/2027/72017-bcf-bcp
+    pages:
+      - parser: bcc_curriculum
+        url: https://www.polyu.edu.hk/lst/study/taught-postgraduate-programmes/ma-scheme-in-chinese-linguistics-and-translation/bilingual-corporate-communication/curriculum/

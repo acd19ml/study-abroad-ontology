@@ -48,6 +48,33 @@ def _items(out, key, field):
     return {x[field]: x for x in out.get(key) or []}
 
 
+def _program_id(conn, school_id, name, english_name):
+    return conn.execute(
+        "SELECT id FROM program WHERE school_id = %s AND (program_name = %s OR program_name_en = %s)"
+        " ORDER BY (program_name = %s) DESC LIMIT 1", (school_id, name, english_name, name)
+    ).fetchone()
+
+
+def _source_policy_rows(conn, projection, cfg, school_id, *, school_exists=True):
+    if not cfg or "source_priority" not in cfg:
+        return []
+    if school_exists:
+        # 同步分别锁项目，来源策略按学校共享；锁学校后再查，避免并行任务重复插入。
+        conn.execute("SELECT id FROM school WHERE id = %s FOR NO KEY UPDATE", (school_id,))
+    current = conn.execute(
+        "SELECT id, priority, common_pages FROM school_source_policy WHERE school_id = %s", (school_id,)
+    ).fetchone()
+    attrs = projection.columns("学校来源策略", {
+        "来源优先规则": cfg["source_priority"],
+        "学校公共页面": cfg.get("common_pages", []),
+    })
+    if current is None:
+        return [Row("school_source_policy", None, {"school_id": school_id, **attrs})]
+    if (current[1], current[2]) == (attrs["priority"], attrs["common_pages"]):
+        return []
+    return [Row("school_source_policy", current[0], attrs)]
+
+
 def _materials(q) -> dict:
     """材料要求 -> {官网原文: 类别}。解析规则给出类别（Q-241）；只给文字的（如 AI 抽取）记为“其他”。"""
     out = {}
@@ -86,9 +113,9 @@ def register(reg: Registry, deps: Deps) -> None:
     @reg.handles(SYNC)
     def sync(ctx):
         if ctx.request.target is not None:
-            return _sync_program(ctx, today, deps.clock)
+            return _sync_program(ctx, today, deps.clock, deps.schools)
         if "学校" in ctx.request.inputs:
-            return _discover(ctx)
+            return _discover(ctx, deps.schools)
         return Writes(events=[])  # 拆分之外直接执行：没有学校可查
 
     # ---------- 查询项目要求：新项目或缺少的申请季 ----------
@@ -105,11 +132,15 @@ def register(reg: Registry, deps: Deps) -> None:
         school_id = found[0] if found else _id()
         if not found:
             rows.append(Row("school", None, {"id": school_id, **p.columns("学校", school)}))
-        found = conn.execute("SELECT id FROM program WHERE school_id = %s AND program_name = %s",
-                             (school_id, prog["项目名称"])).fetchone()
+        rows += _source_policy_rows(conn, p, deps.schools.get(school["学校名称"]), school_id, school_exists=bool(found))
+        found = _program_id(conn, school_id, prog["项目名称"], prog["项目英文名称"])
         pid = found[0] if found else _id()
         if not found:
             rows.append(Row("program", None, {"id": pid, "school_id": school_id, **p.columns(PROGRAM, prog)}))
+        else:
+            current_pages = conn.execute("SELECT program_page FROM program WHERE id = %s", (pid,)).fetchone()[0]
+            if prog["官网页面集合"] != list(current_pages or ()):
+                rows.append(Row("program", pid, {"program_page": prog["官网页面集合"]}))
         have = {r[0] for r in conn.execute("SELECT stream FROM program_stream WHERE program_id = %s", (pid,))}
         for q in out["项目要求"]:
             if q["分支"] not in have:
@@ -136,14 +167,14 @@ def register(reg: Registry, deps: Deps) -> None:
         return Writes(rows=rows, events=[CHANGED] if created else [])
 
 
-def _discover(ctx):
+def _discover(ctx, schools):
     """读列表：库中没有的项目、已有项目缺少的申请季，经“发现新项目”交给查询（2.1 第 2、3 步）。"""
     conn, name = ctx.conn, ctx.request.inputs["学校"]
+    school = conn.execute("SELECT id FROM school WHERE school_name = %s", (name,)).fetchone()
     found = []
     for prog in ctx.extension(SITE_LIST)({"学校": {"学校名称": name}})["列表中的项目"]:
         entry = (prog.get("官网页面集合") or [None])[0]
-        row = conn.execute("SELECT p.id FROM program p JOIN school s ON s.id = p.school_id"
-                           " WHERE s.school_name = %s AND p.program_name = %s", (name, prog["项目名称"])).fetchone()
+        row = _program_id(conn, school[0], prog["项目名称"], prog["项目名称"]) if school else None
         if row is None:
             found.append({"项目名称": prog["项目名称"], "入口页": entry})
             continue
@@ -155,23 +186,26 @@ def _discover(ctx):
         have = {r[0] for r in conn.execute("SELECT season FROM program_requirement WHERE program_id = %s", (row[0],))}
         for season in sorted(seasons - have):
             found.append({"项目名称": prog["项目名称"], "入口页": entry, "申请季": season})
+    rows = _source_policy_rows(conn, ctx.projection, schools.get(name), school[0]) if school else []
     if not found:
-        return Writes(events=[])
-    return Writes(events=[FOUND], payload={"学校": name, "项目": found, "来源": SOURCE})
+        return Writes(rows=rows, events=[])
+    return Writes(rows=rows, events=[FOUND], payload={"学校": name, "项目": found, "来源": SOURCE})
 
 
-def _sync_program(ctx, today, clock):
+def _sync_program(ctx, today, clock, schools):
     """一个已有项目：逐项比较并记录（2.2 第 4、5 步）。"""
     conn, p = ctx.conn, ctx.projection
     pid = ctx.request.target[1]
-    school, name, pages = conn.execute(
-        "SELECT s.school_name, p.program_name, p.program_page FROM program p JOIN school s ON s.id = p.school_id WHERE p.id = %s",
+    school_id, school, name, pages = conn.execute(
+        "SELECT s.id, s.school_name, coalesce(p.program_name_en, p.program_name), p.program_page"
+        " FROM program p JOIN school s ON s.id = p.school_id WHERE p.id = %s",
         (pid,)).fetchone()
     out = ctx.extension(SITE_PARSER)({"学校": {"学校名称": school}, "申请项目": {"项目名称": name, "官网页面集合": pages or []}})
     day, now = today(school), clock()
     writable = set(p.activity(SYNC).writes["program_requirement"])
     req_spec = p.object(REQ)
-    rows, removes, events = [], [], set()
+    rows = _source_policy_rows(conn, p, schools.get(school), school_id)
+    removes, events = [], set()
     fetched = out["申请项目"].get("官网页面集合")
     if fetched is not None and list(fetched) != list(pages or []):
         rows.append(Row("program", pid, {"program_page": list(fetched)}))

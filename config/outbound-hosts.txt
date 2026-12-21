@@ -7,3 +7,9 @@ testserver     # 测试客户端（FastAPI TestClient）的虚拟主机名，只
 ar.hkbu.edu.hk     # 浸大教务处研究生招生页（config/schools/hkbu.yaml，Q-214、Q-235）
 af.hkbu.edu.hk     # 浸大电影学院项目网站
 comm.hkbu.edu.hk   # 浸大传理学院项目网站
+www.polyu.edu.hk     # 理大招生与学系官网（工单 12）
+www.cb.cityu.edu.hk  # 城大研究生院招生目录与项目页（工单 12）
+www.cityu.edu.hk     # 城大研究生院 Applicant Statement（Q-153、工单 12）
+chi.hkbu.edu.hk     # 浸大中文系课程结构（工单 12）
+ephm.hkbu.edu.hk    # 浸大环境及公共卫生管理项目课程表（工单 12）
+www.comp.hkbu.edu.hk # 浸大计算机科学系课程页（工单 12）

@@ -14,10 +14,10 @@ from server.main import create_app, login
 from .recorded import fetcher
 
 NOW = datetime(2026, 12, 20, 18, 0, tzinfo=timezone.utc)  # 香港已是 12 月 21 日
-R05 = "Master of Arts (MA) in Producing for Film, Television and New Media"
-R06 = "Master of Arts (MA) in Communication"
-R07 = "Master of Social Sciences (MSocSc) in Media Management"
-CHINESE = "Master of Arts (MA) in Chinese Literature, Language and Culture"
+R05 = "影視與新媒體製片管理文學碩士"
+R06 = "傳播學文學碩士"
+R07 = "傳媒管理社會科學碩士"
+CHINESE = "中國文學、語言及文化文學碩士"
 
 
 @pytest.fixture
@@ -78,6 +78,14 @@ def test_resync_corrects_the_category_of_a_material_recorded_before_categories(e
     q = env.detail(R05)["requirements"][0]
     assert [m["category"] for m in q["materials"] if m["material"].startswith("Personal statement")] == ["ps"]
     assert q["changes"] == []
+
+
+def test_discovered_program_uses_the_official_chinese_name_in_the_catalogue(env):
+    env.resync()
+    english = "Master of Arts (MA) in Chinese Literature, Language and Culture"
+    assert env.detail(CHINESE)["program_name_en"] == english
+    env.resync()
+    assert english not in env.programs()
 
 
 def test_syncing_again_creates_nothing_new_and_records_no_differences(env):

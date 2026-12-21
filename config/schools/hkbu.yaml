@@ -8,10 +8,66 @@ timezone: Asia/Hong_Kong          # “今天”按学校所在地
 parser: hkbu                      # server/program_knowledge/extensions/site_parsers/hkbu.py
 list_page: https://ar.hkbu.edu.hk/tpg-admissions/programmes
 follow:                           # 从列表页允许跟随的项目入口页
-  - '^https://ar\.hkbu\.edu\.hk/tpg-admissions/programmes/[\w-]+$'
+  - '^https://ar\.hkbu\.edu\.hk/tpg-admissions/programmes/(?!zhuhai-)[\w-]+$'
 entry_parser: ar_programme        # 发现的项目入口页用哪个解析规则
 defaults:
   ps_submission: fill_in          # 用户答复：PS 在网申系统填文本框（Q-184 进展）
+common_pages:
+- https://ar.hkbu.edu.hk/tpg-admissions/programmes-on-offer-2027-28-intake
+source_priority: 申请要求以教务处项目页为准。课程以项目网站的课程结构页为准。
+program_names:
+  master-of-social-sciences-msocsc-in-digital-humanities-and-social-sciences: 數碼人文及社會科學社會科學碩士New
+  master-of-arts-ma-in-chinese-literature-language-and-culture: 中國文學、語言及文化文學碩士
+  master-of-arts-ma-in-creative-writing-for-cultural-professionals: 文化專業創意寫作文學碩士
+  master-of-arts-ma-in-ethics-and-public-affairs: 公共事務倫理學文學碩士
+  master-of-arts-ma-in-global-society: 全球社會研究文學碩士
+  master-of-arts-ma-in-language-studies: 語言研究文學碩士
+  master-of-arts-ma-in-literary-and-comparative-studies: 文學與比較研究文學碩士
+  master-of-arts-ma-in-translation-and-bilingual-communication: 翻譯與雙語傳意文學碩士
+  master-of-education-med: 教育碩士
+  master-of-public-administration-mpa: 公共行政管理碩士
+  master-of-social-sciences-msocsc-contemporary-china-studies: 社會科學碩士（當代中國研究）
+  master-of-social-sciences-msocsc-in-counselling: 輔導學社會科學碩士
+  master-of-social-sciences-msocsc-in-psychology: 心理學社會科學碩士
+  master-of-social-sciences-msocsc-in-smart-resilient-and-sustainable-cities: 智慧、韌性及可持續城市社會科學碩士
+  master-of-social-sciences-msocsc-in-social-work: 社會工作社會科學碩士
+  master-of-social-sciences-msocsc-in-sport-and-leisure-management: 運動與休閒管理社會科學碩士
+  master-of-social-work-msw: 社會工作碩士
+  doctor-of-business-administration-dba: 工商管理博士
+  executive-master-of-business-administration-business-communication-in-the-ai-age: 高級管理人員工商管理碩士（人工智能時代的商業與傳播）
+  master-of-accountancy-macc: 會計學碩士
+  master-of-business-administration-mba: 工商管理碩士
+  master-of-human-resources-management-mhrm: 人力資源管理碩士
+  master-of-science-msc-in-ai-for-business: 人工智能及商業理學碩士
+  master-of-science-msc-in-applied-accounting-and-finance: 應用會計與金融理學碩士
+  master-of-science-msc-in-applied-economics: 應用經濟學理學碩士
+  master-of-science-msc-in-business-management: 商業管理理學碩士
+  master-of-science-msc-in-corporate-governance-and-compliance: 公司管治與合規理學碩士
+  master-of-science-msc-in-data-analytics-and-business-economics: 數據分析及商業經濟學理學碩士
+  master-of-science-msc-in-entrepreneurship-and-global-marketing: 創業及環球市場學理學碩士
+  master-of-science-in-family-office-management: 家族辦公室管理理學碩士
+  master-of-science-msc-in-finance-fintech-and-financial-analytics: 金融（金融科技及金融分析）理學碩士
+  master-of-science-msc-in-marketing-for-the-creative-economy: 創意產業市場學理學碩士
+  doctor-of-health-science-and-management-dhsm: 健康科學與管理博士New
+  master-of-chinese-medicine-mcm: 中醫學碩士
+  master-of-pharmaceutical-sciences-in-chinese-medicine-mps: 中藥學碩士
+  master-of-science-msc-in-drug-discovery-modernization-of-chinese-medicine-mdd: 藥物發現（中藥現代化）理學碩士
+  master-of-science-msc-in-personal-health-management-chinese-medicine-mhm: 中醫健康管理理學碩士
+  master-of-arts-ma-in-communication: 傳播學文學碩士
+  master-of-arts-ma-in-international-journalism-studies: 國際新聞文學碩士
+  master-of-science-msc-in-ai-and-digital-media: 人工智能與數碼媒體理學碩士
+  master-of-social-sciences-msocsc-in-media-management: 傳媒管理社會科學碩士
+  master-of-arts-ma-in-music: 音樂文學碩士
+  master-of-arts-ma-in-producing-for-film-television-and-new-media: 影視與新媒體製片管理文學碩士
+  master-of-arts-ma-in-visual-arts: 視覺藝術文學碩士
+  master-of-fine-arts-mfa-in-cinematic-arts-and-creative-practice: 影視藝術與創意實踐藝術（製作）碩士
+  master-of-science-msc-in-analytical-chemistry: 分析化學理學碩士
+  master-of-science-msc-in-data-analytics-and-artificial-intelligence: 數據分析和人工智能理學碩士
+  master-of-science-msc-in-environmental-and-public-health-management: 環境及公共衛生管理理學碩士
+  master-of-science-msc-in-green-technology-energy: 綠色科技（能源）理學碩士
+  master-of-science-msc-in-information-technology-management: 資訊科技管理理學碩士
+  master-of-science-msc-in-mathematical-finance: 金融數學理學碩士
+  master-of-science-msc-in-operational-research-and-business-statistics: 運籌學及商業統計理學碩士
 programs:
   - name: Master of Arts (MA) in Producing for Film, Television and New Media
     pages:
@@ -26,3 +82,27 @@ programs:
     pages:
       - {parser: ar_programme, url: "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-social-sciences-msocsc-in-media-management"}
       - {parser: comm_structure, url: "https://comm.hkbu.edu.hk/en/programmes/taught-postgraduate-programmes/mmgt.html"}
+  - name: Master of Arts (MA) in Chinese Literature, Language and Culture
+    pages:
+      - {parser: ar_programme, url: "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-arts-ma-in-chinese-literature-language-and-culture"}
+      - {parser: chi_structure, url: "https://chi.hkbu.edu.hk/course-information/master-of-arts-program.html"}
+  - name: Master of Science (MSc) in Environmental and Public Health Management
+    pages:
+      - {parser: ar_programme, url: "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-environmental-and-public-health-management"}
+      - {parser: comm_structure, url: "https://ephm.hkbu.edu.hk/en/programme-schedule.html"}
+  - name: Master of Arts (MA) in International Journalism Studies
+    pages:
+      - {parser: ar_programme, url: "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-arts-ma-in-international-journalism-studies"}
+      - {parser: comm_structure, url: "https://comm.hkbu.edu.hk/en/programmes/taught-postgraduate-programmes/maijs.html"}
+  - name: Master of Science (MSc) in AI and Digital Media
+    pages:
+      - {parser: ar_programme, url: "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-ai-and-digital-media"}
+      - {parser: comm_structure, url: "https://comm.hkbu.edu.hk/en/programmes/taught-postgraduate-programmes/aidm.html"}
+  - name: Master of Fine Arts (MFA) in Cinematic Arts and Creative Practice
+    pages:
+      - {parser: ar_programme, url: "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-fine-arts-mfa-in-cinematic-arts-and-creative-practice"}
+      - {parser: mfa_structure, url: "https://af.hkbu.edu.hk/en/programmes/mfa-cacp/mfacacp-programme-structure.html"}
+  - name: Master of Science (MSc) in Data Analytics and Artificial Intelligence
+    pages:
+      - {parser: ar_programme, url: "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-data-analytics-and-artificial-intelligence"}
+      - {parser: daai_structure, url: "https://www.comp.hkbu.edu.hk/msc/daai/en/curriculum.php"}
