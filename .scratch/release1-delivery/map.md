@@ -18,7 +18,7 @@
 | [05](issues/05-auth-web-frontend.md) | 登录、接口外壳与前端骨架 | resolved | 03 |
 | [06](issues/06-f1-program-knowledge.md) | F1 项目知识库 | resolved | 04、05 |
 | [07](issues/07-f2-student-profile.md) | F2 学生与背景事实 | ready-for-agent | 06 |
-| [08](issues/08-f3-f7-ps-application.md) | F3～F7 PS 与申请 | ready-for-agent | 07 |
+| [08](issues/08-f3-f7-ps-application.md) | F3～F7 PS 与申请 | resolved | 07 |
 | [09](issues/09-f8-ask-ai.md) | F8 问 AI | ready-for-agent | 08 |
 | [10](issues/10-f9-observe.md) | F9 观测与反馈 | ready-for-agent | 09 |
 | [11](issues/11-release-acceptance.md) | 发布验收 | ready-for-agent | 10、12 |
