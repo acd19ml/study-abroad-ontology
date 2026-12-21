@@ -57,9 +57,9 @@ def test_site_verification_is_reported_with_the_official_source():
     fetch = fetcher("cityu", lambda url, html: '<script src="/_Incapsula_Resource"></script>' if url == source else html)
     name = "MA Communication and New Media"
     result = site.parse_program(cfg, name, site.list_programs(cfg, fetch)[name], fetch)
-    assert result.pending["ps_word_limit"] == ("研究生院 Applicant Statement 返回站点验证页", source)
-    # 这一页负责的各项都待核对，不留空（模块设计 2.0 完备性）
-    assert {k for k, (why, _) in result.pending.items() if why.endswith("站点验证页")} == {
+    # 站点验证页按学校配置的特征在采集时识别（模块设计 2.0 第 ③ 步），这一页负责的各项都待核对
+    assert result.pending["ps_word_limit"] == ("官网返回站点验证页，沿用上次核实值", source)
+    assert {k for k, (why, _) in result.pending.items() if "站点验证页" in why} == {
         "ps_points", "ps_word_limit", "ps_limit_certainty", "ps_submission", "ps_extra"}
 
 

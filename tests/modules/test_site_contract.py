@@ -106,3 +106,37 @@ def test_an_unrecognised_stream_fails_the_task_but_a_missing_value_only_flags_th
     r = run_extension(monkeypatch, missing_value, ["season", "streams", "ps_points"])()
     assert [q["分支"] for q in r["项目要求"]] == [""]
     assert r["待核对项"] == [{"要求项": "ps_points", "待核对原因": "没写", "来源页面": "https://a.test/p/one"}]
+
+
+def failing(kind):
+    from server.program_knowledge.fetch import FetchFailed
+
+    def fetch(url):
+        raise FetchFailed(url, kind)
+    return fetch
+
+
+@pytest.mark.parametrize(("kind", "reason"), [
+    ("network", "官网页面暂时取不到（网络），沿用上次核实值"),
+    ("certificate", "官网页面证书校验失败，沿用上次核实值"),
+    ("gone", "官网页面不存在或已跳转，待后台维护人员补充"),
+])
+def test_acquisition_failures_flag_the_page_items_by_category(monkeypatch, kind, reason):
+    fake_parser(monkeypatch, lambda html, url, out: out.set("ps_points", "x", url), ["season", "ps_points"])
+    r = site.parse_program(CFG, "一号", "https://a.test/p/one", failing(kind))
+    assert r.pending == {"season": (reason, "https://a.test/p/one"), "ps_points": (reason, "https://a.test/p/one")}
+
+
+def test_a_site_verification_page_is_recognised_by_the_configured_markers(monkeypatch):
+    fake_parser(monkeypatch, lambda html, url, out: out.set("ps_points", "x", url), ["ps_points"])
+    cfg = {**CFG, "verification_markers": ["/_guard_resource"]}
+    r = site.parse_program(cfg, "一号", "https://a.test/p/one", lambda url: '<script src="/_guard_resource"></script>')
+    assert r.pending == {"ps_points": ("官网返回站点验证页，沿用上次核实值", "https://a.test/p/one")}
+
+
+def test_pages_declared_as_needing_a_browser_are_not_fetched(monkeypatch):
+    fake_parser(monkeypatch, lambda html, url, out: out.set("ps_points", "x", url), ["ps_points"])
+    cfg = {**CFG, "programs": [{"name": "一号", "pages": [{"parser": "entry", "url": "https://a.test/p/one", "fetch": "render"}]}]}
+    calls = []
+    r = site.parse_program(cfg, "一号", site.entry_page(cfg, "一号", None), lambda url: calls.append(url) or "")
+    assert calls == [] and r.pending == {"ps_points": ("页面需浏览器渲染，人工核对", "https://a.test/p/one")}

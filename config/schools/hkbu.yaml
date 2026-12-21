@@ -92,6 +92,7 @@ programs:
         url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-mathematical-finance
       - parser: curriculum_section
         url: https://www.math.hkbu.edu.hk/mfin/course-offerings
+        fetch: render  # 课程表由脚本加载，生产只用 HTTP（Q-251）
         options: {selector: 'main table', marker: Elective Courses}
   - name: Master of Science (MSc) in Operational Research & Business Statistics
     pages:
@@ -99,6 +100,7 @@ programs:
         url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-operational-research-and-business-statistics
       - parser: curriculum_section
         url: https://www.math.hkbu.edu.hk/orbs/course-offerings
+        fetch: render  # 课程表由脚本加载，生产只用 HTTP（Q-251）
         options: {selector: 'main table', marker: Elective Courses}
   - name: Master of Science (MSc) in Environmental and Public Health Management
     pages:

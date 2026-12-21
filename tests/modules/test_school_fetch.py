@@ -15,7 +15,9 @@ def test_school_fetch_verifies_with_system_trust_or_the_configured_bundle(monkey
     if explicit_bundle:
         monkeypatch.setenv("SSL_CERT_FILE", "/deployment/authorized-ca.pem")
 
-    def get(url, *, verify=True, **kwargs):
+    real = httpx.Client
+
+    def client(*, verify=True, **kwargs):
         if explicit_bundle:
             assert verify is True  # HTTPX 按环境路径读取部署指定的信任库
         else:
@@ -23,7 +25,8 @@ def test_school_fetch_verifies_with_system_trust_or_the_configured_bundle(monkey
             assert verify.verify_mode == ssl.CERT_REQUIRED
             assert verify.check_hostname
         assert kwargs["follow_redirects"] is False
-        return httpx.Response(200, text="<main>Course Structure</main>", request=httpx.Request("GET", url))
+        page = httpx.MockTransport(lambda req: httpx.Response(200, text="<main>Course Structure</main>"))
+        return real(transport=page, **kwargs)
 
-    monkeypatch.setattr(httpx, "get", get)
+    monkeypatch.setattr(httpx, "Client", client)
     assert fetch.get("https://example.org/programme") == "<main>Course Structure</main>"

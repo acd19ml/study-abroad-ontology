@@ -97,10 +97,6 @@ def applicant_statement(html, url, out):
     code = urlsplit(out.entry or "").path.rsplit("/", 1)[-1].upper()
     soup = BeautifulSoup(html, "html.parser")
     anchor = soup.find("a", attrs={"name": code})
-    if not anchor and soup.select_one('script[src^="/_Incapsula_Resource"]'):
-        for item in STATEMENT_ITEMS:
-            out.miss(item, "研究生院 Applicant Statement 返回站点验证页", url)
-        return
     header = anchor.find_parent("p") if anchor else None
     if header is None:
         for item in STATEMENT_ITEMS:

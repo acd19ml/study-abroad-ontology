@@ -16,9 +16,19 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
+from .fetch import FetchFailed
+
 SCHOOLS = Path(__file__).resolve().parents[2] / "config" / "schools"
 NO_PAGE = "无法确定页面，待后台维护人员补充"
-SILENT = "解析规则没有给出结论"  # 完备性兜底（模块设计 2.0）：页面负责的项必须有值、明确没有或没读到之一
+SILENT = "解析规则没有给出结论"
+# 采集失败的待核对原因（fetch.FetchFailed.kind）；取不到不影响上次核实值（2.2 第 2 步）
+FETCH_REASONS = {
+    "network": "官网页面暂时取不到（网络），沿用上次核实值",
+    "certificate": "官网页面证书校验失败，沿用上次核实值",
+    "gone": "官网页面不存在或已跳转，待后台维护人员补充",
+    "verification": "官网返回站点验证页，沿用上次核实值",
+    "render": "页面需浏览器渲染，人工核对",
+}  # 完备性兜底（模块设计 2.0）：页面负责的项必须有值、明确没有或没读到之一
 
 
 def load_schools(path: Path = SCHOOLS) -> dict[str, dict]:
@@ -120,6 +130,22 @@ class Parsed:
             self.pending.setdefault(item, (reason, url))
 
 
+def render_pages(cfg: dict) -> set[str]:
+    """学校配置声明要浏览器渲染的页面（fetch: render）：生产只用 HTTP，不取这些页面（Q-251）。"""
+    pages = [pg for p in cfg.get("programs", []) for pg in p.get("pages", [])] + list(cfg.get("common_parsers", ()))
+    return {pg["url"] for pg in pages if pg.get("fetch") == "render"}
+
+
+def acquire(cfg: dict, url: str, fetch) -> str:
+    """取一页（第 ③ 步）：按配置跳过要渲染的页面，按配置的特征识别站点验证页。失败抛 FetchFailed。"""
+    if url in render_pages(cfg):
+        raise FetchFailed(url, "render")
+    html = fetch(url)
+    if any(marker in html for marker in cfg.get("verification_markers", ())):
+        raise FetchFailed(url, "verification")
+    return html
+
+
 def entry_season(cfg: dict, name: str, entry: str | None, fetch) -> str | None:
     """只读入口页的申请季（发现时判断已有项目是否缺少新的一季）。取不到时为 None。"""
     first = pages(cfg, name, entry)[:1]
@@ -151,8 +177,12 @@ def parse_program(cfg: dict, name: str, entry: str | None, fetch) -> Parsed:
                 out.miss(item, "页面不在该校配置允许的范围内", url)
             continue
         try:
-            html = fetch(url)
-        except Exception as ex:  # 超时、404 等：保留上次核实值，相关项待核对
+            html = acquire(cfg, url, fetch)
+        except FetchFailed as ex:  # 保留上次核实值，相关项按失败类别待核对
+            for item in items:
+                out.miss(item, FETCH_REASONS[ex.kind], url)
+            continue
+        except Exception as ex:  # 未分类的取页失败（如录下的页面里没有该网址）
             for item in items:
                 out.miss(item, f"页面抓取失败（{type(ex).__name__}）", url)
             continue

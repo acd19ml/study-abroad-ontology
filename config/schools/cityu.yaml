@@ -16,6 +16,9 @@ item_sources:
   ps_limit_certainty: applicant_statement
   ps_submission: applicant_statement
   ps_extra: applicant_statement
+# 站点验证页的特征（采集时识别，相关项待核对）：后台请求可能拿到脚本或内嵌框架两种验证页，都引用这一资源。
+verification_markers:
+  - /_Incapsula_Resource
 common_pages:
   - https://www.cityu.edu.hk/sgs/files/master_admission/Applicant_Statement.html
 common_parsers:
