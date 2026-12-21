@@ -612,7 +612,7 @@ def check_prd_coverage(els, prd):
 
 def closure_hints(els):
     """写入闭合（C80 ③，Q-239）：建表对象要有活动创建，记录属性、多对多引用关系要有活动写入；
-    写了 maintained_by（如由配置维护）的对象不查。只作提示：组合成员随所属对象的活动或扩展点输出产生。"""
+    写了 maintained_by（如由配置维护）的对象不查；写了 deferred_to 的关系单列为推迟（Q-240）。只作提示：组合成员随所属对象的活动或扩展点输出产生。"""
     import tables as T
     objs = {e["id"]: e for e in els.values() if e["_type"] == "object" and e.get("status", "active") == "active"}
     acts = [e for e in els.values() if e["_type"] == "activity" and e.get("status", "active") == "active"]
@@ -631,12 +631,18 @@ def closure_hints(els):
             ref = f"{o['name']}.{a['name']}"
             if a.get("status", "active") == "active" and ref not in written and ref not in produced and a["name"] not in produced:
                 out.append(f"{ref} 没有活动写入")
+    deferred = []
     for r in (e for e in els.values() if e["_type"] == "relation" and e.get("status", "active") == "active"):
         if r.get("cardinality") == "n:m" and r["from"] in tabled and r["to"] in tabled:
             if f"{objs[r['from']]['name']}.{r['name']}" not in written:
-                out.append(f"多对多关系“{r['name']}”没有活动写入")
+                if r.get("deferred_to"):
+                    deferred.append(f"“{r['name']}”推迟到{r['deferred_to']}")
+                else:
+                    out.append(f"多对多关系“{r['name']}”没有活动写入")
     if out:
-        warnings.append(f"写入闭合（{len(out)}，补活动、写进后置结果，或写明 maintained_by）：" + "；".join(out))
+        warnings.append(f"写入闭合（{len(out)}，补活动、写进后置结果，或写明 maintained_by、deferred_to）：" + "；".join(out))
+    if deferred:
+        warnings.append(f"写入闭合推迟（{len(deferred)}，写入它们的活动在以后的发布）：" + "；".join(deferred))
 
 
 def main():

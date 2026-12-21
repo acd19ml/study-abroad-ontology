@@ -510,6 +510,9 @@
     ],
     "requirement_material": [
      "program_requirement_id"
+    ],
+    "school_source_policy": [
+     "school_id"
     ]
    },
    "emits": [
@@ -583,6 +586,10 @@
      "region",
      "school_en",
      "school_name"
+    ],
+    "school_source_policy": [
+     "common_pages",
+     "priority"
     ]
    }
   },
@@ -1290,7 +1297,8 @@
      "material"
     ],
     "school_source_policy": [
-     "common_pages"
+     "common_pages",
+     "priority"
     ]
    }
   },
@@ -1441,6 +1449,9 @@
     "ps_answer": [
      "ps_version_id"
     ],
+    "ps_document": [
+     "application_id"
+    ],
     "ps_version": [
      "ps_document_id"
     ]
@@ -1456,7 +1467,7 @@
      "origin": "manual_upload"
     }
    },
-   "object": "PS 版本",
+   "object": "PS 稿件",
    "pre": [
     "申请.还没递交",
     "=",
@@ -1488,6 +1499,9 @@
     "ps_answer": [
      "ps_version_id"
     ],
+    "ps_document": [
+     "application_id"
+    ],
     "ps_version": [
      "ps_document_id"
     ]
@@ -1503,7 +1517,7 @@
      "origin": "student_edit"
     }
    },
-   "object": "PS 版本",
+   "object": "PS 稿件",
    "pre": [
     "申请.还没递交",
     "=",
@@ -3287,7 +3301,7 @@
     "name": "学校"
    },
    "obj.apply.school_source_policy": {
-    "description": "同一学校不同官方页面对同一项要求说法不一时，以哪个页面为准；每所学校单独确定（Q-153）",
+    "description": "同一学校不同官方页面对同一项要求说法不一时，以哪个页面为准；每所学校单独确定，由后台维护人员写在该校的学校配置中、由解析规则执行，同步和查询时照录配置，顾问只读（Q-153、Q-240）",
     "name": "学校来源策略"
    },
    "obj.apply.student": {
@@ -4516,7 +4530,7 @@
     "name": "学校公共页面"
    },
    "obj.apply.school_source_policy/priority": {
-    "meaning": "例如城大：PS 写作要求以研究生院 Applicant Statement 页为准",
+    "meaning": "例如城大：PS 写作要求以研究生院 Applicant Statement 页为准。写在学校配置中，同步和查询时照录（Q-240）",
     "name": "来源优先规则"
    },
    "obj.apply.student/created_on": {
@@ -5742,5 +5756,5 @@
    }
   }
  ],
- "version": "model-v0+d0e48f4+dirty"
+ "version": "model-v0+1de44cc+dirty"
 }

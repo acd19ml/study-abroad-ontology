@@ -194,22 +194,22 @@ objects:
 - id: obj.apply.school_source_policy
   name: 学校来源策略
   status: active
-  description: 同一学校不同官方页面对同一项要求说法不一时，以哪个页面为准；每所学校单独确定（Q-153）
+  description: 同一学校不同官方页面对同一项要求说法不一时，以哪个页面为准；每所学校单独确定，由后台维护人员写在该校的学校配置中、由解析规则执行，同步和查询时照录配置，顾问只读（Q-153、Q-240）
+  maintained_by: 学校配置
   identity: [学校]
   attributes:
     - key: priority
       name: 来源优先规则
       type: 文本
-      meaning: 例如城大：PS 写作要求以研究生院 Applicant Statement 页为准
-      recorded_by: role.apply.consultant
-      refs: [US-0401-AC6]
+      meaning: 例如城大：PS 写作要求以研究生院 Applicant Statement 页为准。写在学校配置中，同步和查询时照录（Q-240）
+      refs: [US-0401-AC6, Q-240]
     - key: common_pages
       name: 学校公共页面
       type: 列表
       meaning: 该校各项目共用的官方页面链接（如研究生院申请说明页），每所学校在后台指定一次，不在顾问界面维护
       refs: [US-0401-AC2, Q-179, Q-180, Q-214]
   retired_keys: [school]  # 学校：文本成员改为关系“学校的来源策略”（Q-202）
-  refs: [US-0401-AC6, B14, Q-153, Q-202, GLOSSARY]
+  refs: [US-0401-AC6, B14, Q-153, Q-202, Q-240, GLOSSARY]
 
 - id: obj.apply.application_round
   name: 申请批次
@@ -1183,8 +1183,8 @@ relations:
 - { id: rel.apply.version_has_answers, status: active, name: 版本的回答, from: obj.apply.ps_version, to: obj.apply.ps_answer, kind: composition, cardinality: "1:n", refs: [US-0702-AC4, Q-154] }
 - { id: rel.apply.version_has_comments, status: active, name: 版本的检查意见, from: obj.apply.ps_version, to: obj.apply.check_comment, kind: composition, cardinality: "1:n", refs: [US-0707-AC2, Q-143] }
 - { id: rel.apply.item_refers_version, status: active, name: 清单项对应的最终版本, from: obj.apply.checklist_item, to: obj.apply.ps_version, kind: reference, cardinality: "n:1", description: PS 一项对应学生已最终确认的版本；其他材料的版本对象不在本次范围, refs: [US-1101-AC1, US-1101-AC7] }
-- { id: rel.apply.version_cites_facts, status: active, name: 稿件引用的背景事实, from: obj.apply.ps_version, to: obj.apply.background_fact, kind: reference, cardinality: "n:m", description: 更正某条事实时，只影响引用了它的稿件, refs: [US-1701-AC1, US-0604] }
-- { id: rel.apply.version_refers_reviewed_ps, status: active, name: 参考的已审核 PS, from: obj.apply.ps_version, to: obj.apply.ps_version, kind: reference, cardinality: "n:m", description: 只能是同一学生其他项目的已审核的 PS, refs: [BR-13, BR-19, US-0701-AC1] }
+- { id: rel.apply.version_cites_facts, status: active, name: 稿件引用的背景事实, from: obj.apply.ps_version, to: obj.apply.background_fact, kind: reference, cardinality: "n:m", description: 更正某条事实时，只影响引用了它的稿件, deferred_to: 发布 2, refs: [US-1701-AC1, US-0604, Q-240] }
+- { id: rel.apply.version_refers_reviewed_ps, status: active, name: 参考的已审核 PS, from: obj.apply.ps_version, to: obj.apply.ps_version, kind: reference, cardinality: "n:m", description: 只能是同一学生其他项目的已审核的 PS, deferred_to: 发布 2, refs: [BR-13, BR-19, US-0701-AC1, Q-240] }
 - { id: rel.apply.version_refers_generic_draft, status: deprecated, name: 参考的方向通用初稿, from: obj.apply.ps_version, to: obj.apply.ps_document, kind: reference, cardinality: "n:0..1", refs: [US-0701-AC1, US-0702-AC3] }
 - { id: rel.apply.followup_list_of_student, status: active, name: 学生的追问清单, from: obj.apply.student, to: obj.apply.followup_list, kind: composition, cardinality: "1:n", refs: [US-0602-AC3, Q-150] }
 - { id: rel.apply.version_uses_standard, status: active, name: 依据的 PS 编写标准, from: obj.apply.ps_version, to: obj.apply.ps_writing_standard, kind: reference, cardinality: "n:1", refs: [US-0701-AC1] }
