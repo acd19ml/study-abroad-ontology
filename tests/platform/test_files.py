@@ -61,8 +61,8 @@ class FakeVision:
 def make(empty_db, tmp_path):
     migrate(empty_db)
 
-    def _make(vision=None):
-        app = create_app(empty_db, clock=lambda: NOW, llm_client=vision, data_dir=tmp_path)
+    def _make(vision=None, ocr=None):
+        app = create_app(empty_db, clock=lambda: NOW, llm_client=vision, data_dir=tmp_path, ocr=ocr)
         return login(TestClient(app), "consultant")
     return _make
 
@@ -109,6 +109,25 @@ def test_garbled_text_layer_falls_through_to_the_next_step(make):
     f = parsed(c, upload(c, pdf(b"BT /F1 10 Tf 20 700 Td (" + junk.encode("latin-1") + b") Tj ET", b"\xff\xd8fakejpeg\xff\xd9"),
                          "scan.pdf", "application/pdf", vision=True).json()["id"])
     assert (f["status"], f["step"], f["via_llm"]) == ("parsed", "vision", True) and v.calls == ["image/jpeg"]
+
+
+def test_ocr_text_is_used_when_the_engine_finds_it_usable(make):
+    v = FakeVision()
+    c = make(v, ocr=lambda data, ctype: PROSE * 3)
+    f = parsed(c, upload(c, b"\x89PNG\r\n\x1a\nocr-ok", "photo.png", "image/png", vision=True).json()["id"])
+    assert (f["status"], f["step"], v.calls) == ("parsed", "ocr", [])
+
+
+def test_ocr_judged_unreliable_moves_on_to_the_vision_model(make):
+    """OCR 引擎判定读不准（分辨率不够或有行置信度低，Q-239）返回 None：这一步不算成功。"""
+    v = FakeVision()
+    c = make(v, ocr=lambda data, ctype: None)
+    scan = pdf(b"q Q", b"\xff\xd8page\xff\xd9")
+    f = parsed(c, upload(c, scan, "scan.pdf", "application/pdf", vision=True).json()["id"])
+    assert (f["step"], v.calls) == ("vision", ["image/jpeg"])
+    f = parsed(c, upload(c, b"\x89PNG\r\n\x1a\nlow", "photo.png", "image/png", vision=False).json()["id"])
+    assert f["task"]["status"] == "waiting_input"
+    assert [(s["step"], s.get("reason")) for s in f["task"]["result"]["tried"]][1] == ("ocr", "unreliable")
 
 
 def test_scanned_pdf_and_image_go_to_the_vision_model_when_allowed(make):

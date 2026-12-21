@@ -610,6 +610,35 @@ def check_prd_coverage(els, prd):
         warnings.append(f"PRD 陈述中模型尚未表达的部分（{len(gaps)}，见 coverage.yaml 的 gap）：" + "，".join(gaps))
 
 
+def closure_hints(els):
+    """写入闭合（C80 ③，Q-239）：建表对象要有活动创建，记录属性、多对多引用关系要有活动写入；
+    写了 maintained_by（如由配置维护）的对象不查。只作提示：组合成员随所属对象的活动或扩展点输出产生。"""
+    import tables as T
+    objs = {e["id"]: e for e in els.values() if e["_type"] == "object" and e.get("status", "active") == "active"}
+    acts = [e for e in els.values() if e["_type"] == "activity" and e.get("status", "active") == "active"]
+    tabled = {i: o for i, o in objs.items() if i.rpartition(".")[2] in T.TABLES and not o.get("maintained_by")}
+    written = {x for a in acts for x in (a.get("post") or {}).get("attributes") or []}
+    created = {o for a in acts for o in a.get("outputs") or []}
+    produced = set()  # 扩展点输出中出现的对象和“对象.成员”
+    for o in objs.values():
+        for x in o.get("extension_points") or []:
+            produced |= set(re.findall(r"[^\s{}\[\]:,'\"]+", json.dumps(x.get("output"), ensure_ascii=False)))
+    out = []
+    for i, o in tabled.items():
+        if i not in created and o["name"] not in produced:
+            out.append(f"{o['name']} 没有活动创建")
+        for a in o.get("attributes") or []:
+            ref = f"{o['name']}.{a['name']}"
+            if a.get("status", "active") == "active" and ref not in written and ref not in produced and a["name"] not in produced:
+                out.append(f"{ref} 没有活动写入")
+    for r in (e for e in els.values() if e["_type"] == "relation" and e.get("status", "active") == "active"):
+        if r.get("cardinality") == "n:m" and r["from"] in tabled and r["to"] in tabled:
+            if f"{objs[r['from']]['name']}.{r['name']}" not in written:
+                out.append(f"多对多关系“{r['name']}”没有活动写入")
+    if out:
+        warnings.append(f"写入闭合（{len(out)}，补活动、写进后置结果，或写明 maintained_by）：" + "；".join(out))
+
+
 def main():
     els = load()
     objs = {e["id"]: e for e in els.values() if e["_type"] == "object"}
@@ -1027,6 +1056,7 @@ def main():
     else:
         print("依据链文件不存在，未统计覆盖率")
 
+    closure_hints(els)
     for w in warnings:
         print("提示：" + w)
     for c, m in errors:

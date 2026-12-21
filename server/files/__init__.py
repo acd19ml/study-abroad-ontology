@@ -50,7 +50,7 @@ class Deps:
     data_dir: Path
     version: str  # 运行记录的模型版本
     vision: object = None  # 有 vision_text(task, image, content_type, run_id) 的大模型出口；None 为没配置
-    ocr: object = None  # ocr(bytes, content_type) -> str | None；引擎按样本比较后选定（Q-238），选定前为 None
+    ocr: object = None  # ocr(bytes, content_type) -> 文字，读不准时 None；没配置为 None（server.files.ocr，Q-239）
 
 
 def store(conn, data_dir: Path, data: bytes, name: str, content_type: str, user_id, vision: bool) -> tuple[str, str]:
@@ -141,10 +141,14 @@ def handler(deps: Deps):
         if deps.ocr is None or not images:
             tried.append({"step": "ocr", "ok": False, "reason": "not_configured" if deps.ocr is None else "no_image"})
         else:
-            text = "\n".join(deps.ocr(b, ct) or "" for b, ct in images)
-            tried.append({"step": "ocr", "ok": usable(text)})
-            if tried[-1]["ok"]:
-                return done("ocr", text)
+            pages = [deps.ocr(b, ct) for b, ct in images]
+            if any(t is None for t in pages):  # 引擎判定有一页读不准（Q-239）
+                tried.append({"step": "ocr", "ok": False, "reason": "unreliable"})
+            else:
+                text = "\n".join(pages)
+                tried.append({"step": "ocr", "ok": usable(text)})
+                if tried[-1]["ok"]:
+                    return done("ocr", text)
         if not params.get("vision") or deps.vision is None or not images:
             reason = "not_allowed" if not params.get("vision") else "not_configured" if deps.vision is None else "no_image"
             tried.append({"step": "vision", "ok": False, "reason": reason})

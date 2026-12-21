@@ -1,0 +1,168 @@
+{
+ "load_s": 0.29,
+ "pages": {
+  "cert_cn": {
+   "text": "荣誉证书\n虚构样本，非真实证书\n授予 某某同学 2025 年全国大学生数学建模竞赛\n省级二等奖\n证书编号：MCM-2025-0417\n二〇二五年十一月二十日/2025.11.20",
+   "seconds": 55.82,
+   "scores": [
+    1.0,
+    0.999,
+    0.976,
+    1.0,
+    1.0,
+    0.995
+   ]
+  },
+  "hires_cn": {
+   "text": "虚构学生背景记录(样本，非真实人物)\n大三上学期在一家虚构的地方报社实习两个月，负责整理读者来信，\n参与过一次关于社区菜市场改造的采访，写了约1500字的稿件，\n署名发表在报社公众号上，阅读量约3000。\n课程方面修过《传播学概论》《新闻采访与写作》《数据新闻基础》，\n其中数据新闻课用Python做过一份城市共享单车使用情况的可视化。\n参加过校园电视台，担任过一学期的剪辑，常用Premiere。",
+   "seconds": 1.22,
+   "scores": [
+    0.956,
+    1.0,
+    1.0,
+    1.0,
+    0.997,
+    1.0,
+    1.0
+   ]
+  },
+  "hires_en": {
+   "text": "FICTIONAL SAMPLE - NOT A REAL TEST REPORT FORM\nTest Report Form\nAcademic\nCandidate Number 000000\nCentre Number XX000\nTest Date\n14/MAR/2026\nListening 7.5 Reading 8.0 Writing 6.5 Speaking 7.0\nOverall Band Score 7.5\nDate 28/MAR/2026\nTest Report Form Number 26XX000000TESX000A",
+   "seconds": 1.32,
+   "scores": [
+    0.998,
+    1.0,
+    1.0,
+    0.997,
+    0.989,
+    1.0,
+    1.0,
+    0.99,
+    1.0,
+    1.0,
+    0.995
+   ]
+  },
+  "hires_photo_en": {
+   "text": "FICTIONAL SAMPLE - NOT A REAL TEST REPORT FORM\nTest Report Form\nAcademic\nCandidate Number 000000 Centre Number XX000\nTest Date\n14/MAR/2026\nListening 7.5 Reading 8.0 Writing 6.5 Speaking 7.0\nOverall Band Score 7.5\nDate 28/MAR/2026\nTest Report Form Number 26XX000000TESX000A",
+   "seconds": 1.17,
+   "scores": [
+    0.996,
+    1.0,
+    1.0,
+    0.99,
+    1.0,
+    1.0,
+    0.989,
+    1.0,
+    0.982,
+    0.993
+   ]
+  },
+  "intern_mixed": {
+   "text": "实习证明 Internship Certificate(虚构样本)\n兹证明该同学于2025年7月1日至2025年8月31日在本公司市场部实习，\n期间参与 3 个品牌项目，使用 Excel、Tableau 完成 12 份周报。\nThis is to certify the intern worked 40 hours per week, rating: A-.\n联系电话：010-0000-0000",
+   "seconds": 1.63,
+   "scores": [
+    0.967,
+    0.999,
+    0.964,
+    0.997,
+    0.993
+   ]
+  },
+  "photo_cn": {
+   "text": "虚构学生背景记录（样本，非真实人物）\n著名发表在报社公众号上，阅读量约3000。\n课程方面修过《传播学概论》《新阅采访与写作》《数据新闻基础》\n其中数据新阅课用 Python 做过一份城市共享单车使用情况的可视化。\n参加过校园电视台，担任过一学期的剪辑，常用 Premiere。",
+   "seconds": 0.65,
+   "scores": [
+    0.991,
+    0.943,
+    0.978,
+    0.983,
+    0.97
+   ]
+  },
+  "photo_en": {
+   "text": "FICTIONAL SAMPLE - NOT A REAL TEST REPORT FORM\nCandidate Number\nTest Date\nTest Report Form\n14/MAR/2026\n000000\nAcodemic\nCentre Number xx000\nOverall Band Score\nDate\n28/MAR/2026\nReading 8.0 Writing 6.5 Speaking 7.0\n7.5\nTest Report Form Number Z6Xxeeeee0TESx000A",
+   "seconds": 0.97,
+   "scores": [
+    0.999,
+    0.927,
+    0.967,
+    0.997,
+    0.996,
+    0.998,
+    0.99,
+    0.904,
+    0.931,
+    0.996,
+    0.979,
+    0.957,
+    0.995,
+    0.875
+   ]
+  },
+  "scan_cn": {
+   "text": "虚构学生背景记录（样本，非真实人物）\n大三上学期在一家虚构的地方报社实习两个月，负责整理读者来信，\n参与过一次关于社区菜市场改造的采访，写了约1500字的稿件，\n署名发表在报社公众号上，阅读量约3000。\n课程方面修过《传播学概论》《新闻采访与写作》《数据新闻基础》\n其中数据新闻课用 Python 做过一份城市共享单车使用情况的可视化。\n参加过校园电视台，担任过一学期的剪辑，常用 Premiere。",
+   "seconds": 0.83,
+   "scores": [
+    0.969,
+    0.999,
+    0.998,
+    1.0,
+    1.0,
+    0.992,
+    0.996
+   ]
+  },
+  "scan_en": {
+   "text": "FICTIONAL SAMPLE - NOT A REAL TEST REPORT FORM\nTest Report Form\nAcademic\nCandidate Number\n000000\nCentre Number Xx000\nTest Date\n14/MAR/2026\nOverall Band Score\nListening 7.5\nReading\n7.5\n8.0\nWriting 6.5\nSpeaking 7.0\nDate\n28/MAR/2026\nTest Report Form Number 26XX000000TESX000A",
+   "seconds": 1.02,
+   "scores": [
+    1.0,
+    1.0,
+    0.999,
+    1.0,
+    0.994,
+    0.964,
+    1.0,
+    1.0,
+    0.982,
+    0.963,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "table_score": {
+   "text": "虚构样本：非真实成绩单\n科目\n成绩\n日期\nListening\n7.5\n2026-03-14\nReading\n8.0\n2026-03-14\nWriting\n6.5\n2026-03-14\nSpeaking\n7.0\n2026-03-15\nOverall\n7.5\n2026-03-28",
+   "seconds": 1.05,
+   "scores": [
+    1.0,
+    1.0,
+    0.997,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  }
+ },
+ "peak_mb": 2307
+}

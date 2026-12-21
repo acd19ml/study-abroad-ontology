@@ -24,7 +24,8 @@ def _mon(s):
 def _scores(text):
     labeled = {}
     for en, _ in BANDS:
-        m = re.search(en + r"(?:\s+Band)?(?:\s+Score)?\s+(" + BAND + r")(?![0-9])", text)
+        # 分值后紧跟数字、点、逗号、连字符的不是成绩单写法（如 OCR 把 7.5 读成 “7-5”），不当成整数分（Q-239）
+        m = re.search(en + r"(?:\s+Band)?(?:\s+Score)?\s+(" + BAND + r")(?![0-9.,\-])", text)
         if m:
             labeled[en] = float(m.group(1))
     if len(labeled) == len(BANDS):

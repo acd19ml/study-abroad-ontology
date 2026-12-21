@@ -1,0 +1,157 @@
+{
+ "load_s": 0.28,
+ "pages": {
+  "cert_cn": {
+   "text": "荣誉证书\n虚构样本，非真实证书\n授予 某某同学 2025 年全国大学生数学建模竞赛\n省级二等奖\n证书编号：MCM-2025-0417\n二〇二五年十一月二十日／2025.11.20",
+   "seconds": 0.34,
+   "scores": [
+    1.0,
+    0.999,
+    0.961,
+    1.0,
+    1.0,
+    0.984
+   ]
+  },
+  "hires_cn": {
+   "text": "虚构学生背景记录（样本，非真实人物)\n大三上学期在一家虚构的地方报社实习两个月，负责整理读者来信，\n参与过一次关于社区菜市场改造的采访，写了约1500字的稿件，\n署名发表在报社公众号上，阅读量约3000。\n课程方面修过《传播学概论》《新闻采访与写作》《数据新闻基础》，\n其中数据新闻课用Python做过一份城市共享单车使用情况的可视化。\n参加过校园电视台，担任过一学期的剪辑，常用Premiere。",
+   "seconds": 0.31,
+   "scores": [
+    0.974,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  },
+  "hires_en": {
+   "text": "FICTIONAL SAMPLE - NOT A REAL TEST REPORT FORM\nTest Report Form\nAcademic\nCandidate Number 000000 Centre Number XX000\nTest Date\n14/MAR/2026\nListening 7.5 Reading 8.0 Writing 6.5 Speaking 7.0\nOverall Band Score 7.5\nDate 28/MAR/2026\nTest Report Form Number 26XX000000TESX000A",
+   "seconds": 0.31,
+   "scores": [
+    0.982,
+    1.0,
+    1.0,
+    0.992,
+    1.0,
+    1.0,
+    0.993,
+    0.997,
+    0.997,
+    0.995
+   ]
+  },
+  "hires_photo_en": {
+   "text": "FICTIONAL SAMPLE - NOT A REAL TEST REPORT FORM\nTest Report Form\nAcademic\nCandidate Number 000000 Centre Number XX000\nTest Date\n14/MAR/2026\nListening 7.5 Reading 8.0 Writing 6.5 Speaking7.0\nOverall Band Score 7.5\nDate 28/MAR/2026\nTest Report Form Number 26XX000000TESX000A",
+   "seconds": 0.28,
+   "scores": [
+    0.979,
+    0.99,
+    1.0,
+    0.979,
+    0.983,
+    1.0,
+    0.98,
+    0.99,
+    0.979,
+    0.989
+   ]
+  },
+  "intern_mixed": {
+   "text": "实习证明Internship Certificate（虚构样本）\n兹证明该同学于2025年7月1日至2025年8月31日在本公司市场部实习，\n期间参与3 个品牌项目，使用Excel、Tableau完成12 份周报。\nThis is to certify the intern worked 40 hours per week, rating: A-.\n联系电话：010-0000-0000",
+   "seconds": 0.38,
+   "scores": [
+    0.988,
+    1.0,
+    0.978,
+    0.995,
+    1.0
+   ]
+  },
+  "photo_cn": {
+   "text": "虚构学生背景记录（样本，非真实人物）\n课程方面修过《传播学概论》《新闻莱达与写作》《数据新闻基础》\n其中数据新闻课用 Python做过一份城市共享单车使用情况的可视化。\n参加过校园电视台，担任过一学期的剪辑，常用 Premiere。",
+   "seconds": 0.15,
+   "scores": [
+    0.974,
+    0.918,
+    0.932,
+    0.969
+   ]
+  },
+  "photo_en": {
+   "text": "FICTIONAL SAMPLE - NOT A REAL TEST REPORT FORM\nCandidate Number\nTest Report Form\nAcademic\nTest Date\n14/MAR/2026\n000000\nCentre Numberxx000\nReading 8.0\nwriting6.5Speaking 7.0\nTest Report Form Number Z6XX000000TESX000A",
+   "seconds": 0.18,
+   "scores": [
+    0.996,
+    0.96,
+    0.992,
+    0.942,
+    0.942,
+    0.98,
+    0.978,
+    0.92,
+    0.808,
+    0.972,
+    0.917
+   ]
+  },
+  "scan_cn": {
+   "text": "虚构学生背景记录（样本，非真实人物）\n大三上学期在一家虚构的地方报社实习两个月：负责整理读者来信，\n署名发表在报社公众号上，阅读量约3000。\n课程方面修过《传播学概论》《新闻采访与写作》《数据新闻基础》\n其中数据新闻课用 Python 做过一份城市共享单车使用情况的可视化。\n参加过校园电视台，担任过一学期的剪辑，常用Premiere。",
+   "seconds": 0.2,
+   "scores": [
+    0.955,
+    0.986,
+    0.999,
+    0.993,
+    0.978,
+    0.998
+   ]
+  },
+  "scan_en": {
+   "text": "FICTIONAL SAMPLE - NOT A REAL TEST REPORT FORM\nTest Report Form\nAcademic\nCandidate Number 000000\nCentre Number XX000\nTest Date\n14/MAR/2026\nListening 7.5\nWriting 6.5Speaking 7.0\nOverall Band Score\n7.5\nDate 28/MAR/2026\nTest Report Form Number 26XX000000TESX000A",
+   "seconds": 0.26,
+   "scores": [
+    0.995,
+    0.995,
+    0.997,
+    0.988,
+    0.987,
+    1.0,
+    0.999,
+    0.999,
+    0.996,
+    0.989,
+    1.0,
+    0.973,
+    0.999
+   ]
+  },
+  "table_score": {
+   "text": "虚构样本：非真实成绩单\n科目\n成绩\n日期\nListening\n7.5\n2026-03-14\nReading\n8.0\n2026-03-14\nWriting\n6.5\n2026-03-14\nSpeaking\n7.0\n2026-03-15\nOverall\n7.5\n2026-03-28",
+   "seconds": 0.27,
+   "scores": [
+    0.999,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ]
+  }
+ },
+ "peak_mb": 1304
+}

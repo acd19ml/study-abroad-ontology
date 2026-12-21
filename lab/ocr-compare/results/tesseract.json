@@ -1,0 +1,56 @@
+{
+ "load_s": 0.0,
+ "pages": {
+  "cert_cn": {
+   "text": "at\n34\n\n誉证书\n\n虚构样本，非真实证书\n\n授予 某某同学 2025 年全国大学生数学建模竞赛\n省级 二等奖\n\n证书编号 : MCM-2025-0417\n\n二O〇二五年十一月二十日 2025.11.20\n\n",
+   "seconds": 0.18,
+   "scores": null
+  },
+  "hires_cn": {
+   "text": "虚构学生背景记录 (样本，非真实人物)\n\n大三上学期在一家虚构的地方报社实习两个月，负责整理读者来信 ，\n参与过一次关于社区菜市场改造的采访，写了约 1500 字的稿件 ，\n署名发表在报社会众号上，阅读量约 3000。\n\n课程方面修过《传播学概论》“《新闻采访与写作》 《数据新闻基础》 ，\n其中数据新闻课用 Python 做过一份城市共享单车使用情况的可视化。\n\n参加过校园电视台，担任过一学期的剪辑， HA Premiere 。\n",
+   "seconds": 0.28,
+   "scores": null
+  },
+  "hires_en": {
+   "text": "FICTIONAL SAMPLE - NOT A REAL TEST REPORT FORM\n\nTest Report Form         Academic\n\nCandidate Number 000000 Centre Number XX000\n\nTest Date        14/MAR/2026\n\nListening 7.5 Reading 8.0 Writing 6.5 Speaking 7.0\n\nOverall Band Score 7.5\n\nDate 28/MAR/2026    Test Report Form Number 26XX000000TESX000A\n",
+   "seconds": 0.2,
+   "scores": null
+  },
+  "hires_photo_en": {
+   "text": "SA,\n\nFICTIONAL SAMPLE - NOT A REAL TEST REPORT FORM\n\nListening 7.5  Reading 8.0  Writing 6.5  Speaking 7.0\nOverall Band Score 7.5\nDate 28/MAR/2026   Test Report Form Number 26XX000000TESX000A\n\n",
+   "seconds": 0.16,
+   "scores": null
+  },
+  "intern_mixed": {
+   "text": "实习证明 Internship Certificate (虚构样本)\n\n兹证明该同学于 2025年7月1日 至 2025年8月31日 在本公司市场部实习 ，\n期间参与 3 个品牌项目，使用 Excel、Tableau 完成 12 份周报。\n\nThis is to certify the intern worked 40 hours per week, rating: A-.\n\n联系电话 : 010-0000-0000\n\n",
+   "seconds": 0.21,
+   "scores": null
+  },
+  "photo_cn": {
+   "text": "",
+   "seconds": 0.13,
+   "scores": null
+  },
+  "photo_en": {
+   "text": "—— nS\nFICTION, StE - NOT A REAL TEST REPORT Frome\n\nMRI ua\n\nWriting 6.5 Speaking 7.9\n‘Test Report Form Number 2exxeoneeTEsxe0e\n",
+   "seconds": 0.19,
+   "scores": null
+  },
+  "scan_cn": {
+   "text": "ORLA RIOR (样本，非真实人物)\n\n大三上学期在一家记构的地方报社实习两个月,负责整理读者来信，\n人参这一次关于社区革市场改造的采访，写了的 1500 字的稿件，\n署名发表在报社公众号上，阅读重约 3000,\n\n课程方面修过《传播学概论) 《新闻采访与写作》 《数据新闻基础》\n其中数据新闻课用 Python 做过一份城市共享单车使用情况的可视化-\n\n参加过校园电视台，担任过一学期的剪辑，常用 Premiere,\n",
+   "seconds": 0.22,
+   "scores": null
+  },
+  "scan_en": {
+   "text": "FICTIONAL SAMPLE - NOT A REAL TEST REPORT FORM\n\nTest Report Form         Academic\nCandidate Number 900000 Centre Number XX000\nTest Date       14/MAR/2026,\n\nListening 7-5 Reading 8.0 Writing 6.5 Speaking 7.0\nOverall Band'Score 7.5\nDate — 28/MAR/2026      Test Report Form Number 26XX000000TESX000A\n",
+   "seconds": 0.19,
+   "scores": null
+  },
+  "table_score": {
+   "text": "虚构样本 : 非真实成绩单\n\n科目                                              成绩                                    日期\n\nListening                                     7.5                                      2026-03-14\nReading                                     8.0                                      2026-03-14\nWriting                                         6.5                                      2026-03-14\nSpeaking                                    7.0                                      2026-03-15\n\nOverall                                        7.5                                      2026-03-28\n",
+   "seconds": 0.15,
+   "scores": null
+  }
+ },
+ "peak_mb": 120
+}

@@ -63,3 +63,9 @@ def test_form_layout_splits_glued_scores_and_never_reads_personal_details():
 
 def test_text_that_is_not_an_ielts_report_does_not_match():
     assert transcript.read("虚构的成绩单：高等数学 90 分，线性代数 85 分") is None
+
+
+def test_a_misread_band_score_is_not_taken_for_a_whole_band():
+    """OCR 把 7.5 读成 “7-5” 等（Q-239）：分值后面紧跟连字符、逗号等不是成绩单写法，整份交大模型读，不当成 7 分。"""
+    for bad in ("7-5", "7,5", "7.", "75"):
+        assert transcript.read(LABELED.replace("Listening  7.5", f"Listening  {bad}")) is None, bad
