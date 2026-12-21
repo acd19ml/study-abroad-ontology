@@ -18,6 +18,7 @@ import yaml
 
 SCHOOLS = Path(__file__).resolve().parents[2] / "config" / "schools"
 NO_PAGE = "无法确定页面，待后台维护人员补充"
+SILENT = "解析规则没有给出结论"  # 完备性兜底（模块设计 2.0）：页面负责的项必须有值、明确没有或没读到之一
 
 
 def load_schools(path: Path = SCHOOLS) -> dict[str, dict]:
@@ -58,10 +59,11 @@ def list_programs(cfg: dict, fetch) -> dict[str, str]:
 
 
 def entry_page(cfg: dict, name: str, known: str | None) -> str | None:
-    if known and allowed(cfg, known):
-        return known
-    p = configured(cfg, name)
-    return (p.get("entry") or p["pages"][0]["url"]) if p else known
+    """页面定位的优先级（模块设计 2.0）：配置给出的入口（`entry`，或用入口解析规则的页面）优先；
+    配置没给入口时，用库中记录或列表发现的入口。官网搬家后改配置即生效。"""
+    p = configured(cfg, name) or {}
+    declared = p.get("entry") or next((pg["url"] for pg in p.get("pages", []) if pg["parser"] == cfg["entry_parser"]), None)
+    return declared or known
 
 
 def pages(cfg: dict, name: str, entry: str | None) -> list[tuple[str, str]]:
@@ -84,10 +86,12 @@ class Parsed:
     min_conditions: dict = field(default_factory=dict)
     pending: dict = field(default_factory=dict)  # 要求项 -> (原因, 页面)
     page_items: set[str] | None = field(default=None, repr=False)
+    said: set[str] = field(default_factory=set, repr=False)  # 本页已给出结论的项
 
     def set(self, item: str, value, url: str):
         if self.page_items is not None and item not in self.page_items:
             return
+        self.said.add(item)
         if item == "season":
             self.season = value
         elif item in ("rounds", "materials", "min_conditions", "streams"):
@@ -96,8 +100,23 @@ class Parsed:
             self.values[item] = value
         self.sources[item] = url
 
+    def told(self, item: str) -> bool:
+        """本页是否已对该项给出结论。"""
+        return item in self.said
+
+    def set_rounds_by_season(self, rounds: dict, url: str):
+        """同页公布多个申请季：批次按季给出（Q-248），算作对“申请批次”给出了结论。"""
+        if self.page_items is None or "rounds" in self.page_items:
+            self.rounds_by_season = rounds
+            self.said.add("rounds")
+
+    def none(self, item: str, url: str):
+        """官网明确没有（已查全该页）：记空值和出处；空值的含义见模型的 when_empty。"""
+        self.set(item, None, url)
+
     def miss(self, item: str, reason: str, url: str | None):
         if self.page_items is None or item in self.page_items:
+            self.said.add(item)
             self.pending.setdefault(item, (reason, url))
 
 
@@ -137,11 +156,15 @@ def parse_program(cfg: dict, name: str, entry: str | None, fetch) -> Parsed:
             for item in items:
                 out.miss(item, f"页面抓取失败（{type(ex).__name__}）", url)
             continue
+        out.said = set()
         try:
             mod.PARSERS[kind](html, url, out, **options.get(url, {}))
         except Exception as ex:  # 规则出错是代码问题，不转 AI（第 5 节）
             for item in items:
                 out.miss(item, f"解析规则出错（{type(ex).__name__}）", url)
+            continue
+        for item in sorted(items - out.said - set(cfg.get("defaults", {}))):
+            out.miss(item, SILENT, url)
     out.page_items = None
     for item in mod.REQUIRED:
         if item not in covered:

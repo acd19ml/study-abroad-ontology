@@ -169,7 +169,7 @@ def ar_programme(html, url, out, *, structured_scores=True):
 
     labelled_deadline = any(INTAKE_WINDOW.fullmatch(line) for line in rows.get("Application Deadline", []))
     if out.season and (len(seasons) > 1 or labelled_deadline):
-        out.rounds_by_season = intake_rounds(rows, seasons)
+        out.set_rounds_by_season(intake_rounds(rows, seasons), url)
     else:
         rounds = application_rounds(rows)
         if rounds:
@@ -190,6 +190,8 @@ def ar_programme(html, url, out, *, structured_scores=True):
             out.set("streams", names, url)
         else:
             out.miss("streams", "招生页提到两个分支，未读出完整的分支选项", url)
+    if not out.told("streams"):
+        out.set("streams", [""], url)  # 招生页没有分支：单一分支（数据表约定为空字符串）
 
     tabs = main.select("[role=tab][aria-controls]")
     admission = next((tab for tab in tabs if clean(tab.get_text()).upper() == "ADMISSION REQUIREMENTS"), None)
@@ -198,7 +200,8 @@ def ar_programme(html, url, out, *, structured_scores=True):
         headings = re.compile(r"^\s*(?:Academic Qualification|Language Proficiency(?: Requirements?)?)\s*:?\s*$")
         pane = next((tab for tab in main.select(".tab-pane") if tab.find(string=headings)), None)
     if pane is None:
-        for item in ("min_requirements", "language_requirement", "min_conditions", "ps_word_limit", "ps_points"):
+        for item in ("min_requirements", "language_requirement", "min_conditions", "ps_word_limit", "ps_points",
+                     "ps_limit_certainty"):
             out.miss(item, "没找到入学要求标签页", url)
         return
     sections, cur = {}, None
@@ -258,7 +261,7 @@ def ar_programme(html, url, out, *, structured_scores=True):
             reason = "官网给出研究意向书篇幅，未说明是否为上限"
         else:
             reason = "教务处入学要求中未找到可核实的 PS 词数与要点"
-        for item in ("ps_word_limit", "ps_points"):
+        for item in ("ps_word_limit", "ps_points", "ps_limit_certainty"):
             out.miss(item, reason, url)
 
 

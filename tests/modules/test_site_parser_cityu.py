@@ -58,3 +58,15 @@ def test_site_verification_is_reported_with_the_official_source():
     name = "MA Communication and New Media"
     result = site.parse_program(cfg, name, site.list_programs(cfg, fetch)[name], fetch)
     assert result.pending["ps_word_limit"] == ("研究生院 Applicant Statement 返回站点验证页", source)
+    # 这一页负责的各项都待核对，不留空（模块设计 2.0 完备性）
+    assert {k for k, (why, _) in result.pending.items() if why.endswith("站点验证页")} == {
+        "ps_points", "ps_word_limit", "ps_limit_certainty", "ps_submission", "ps_extra"}
+
+
+def test_a_statement_without_upload_or_extra_instructions_records_them_as_not_stated():
+    cfg = site.load_schools()["香港城市大学"]
+    fetch = fetcher("cityu")
+    name = "MA Communication and New Media"
+    result = site.parse_program(cfg, name, site.list_programs(cfg, fetch)[name], fetch)
+    assert result.values["ps_submission"] == "unspecified"  # 官网未说明（Q-205）
+    assert result.values["ps_extra"] is None and result.sources["ps_extra"].endswith("/Applicant_Statement.html")

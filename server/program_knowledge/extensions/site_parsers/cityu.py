@@ -85,8 +85,11 @@ def programme(html, url, out):
             out.set("streams", streams, url)
         elif expected:
             out.miss("streams", "研究生院项目页没读出完整的项目分支", url)
+        else:
+            out.set("streams", [""], url)  # 没有分支：单一分支
     else:
         out.miss("curriculum", "没找到 Course Description", url)
+        out.miss("streams", "没找到 Course Description，无法确定项目分支", url)
     out.miss("materials", "未取得项目的完整申请材料清单", url)
 
 
@@ -95,10 +98,14 @@ def applicant_statement(html, url, out):
     soup = BeautifulSoup(html, "html.parser")
     anchor = soup.find("a", attrs={"name": code})
     if not anchor and soup.select_one('script[src^="/_Incapsula_Resource"]'):
-        out.miss("ps_points", "研究生院 Applicant Statement 返回站点验证页", url)
-        out.miss("ps_word_limit", "研究生院 Applicant Statement 返回站点验证页", url)
+        for item in STATEMENT_ITEMS:
+            out.miss(item, "研究生院 Applicant Statement 返回站点验证页", url)
         return
     header = anchor.find_parent("p") if anchor else None
+    if header is None:
+        for item in STATEMENT_ITEMS:
+            out.miss(item, "研究生院 Applicant Statement 页没有该项目", url)
+        return
     answer = []
     if header:
         for node in header.find_next_siblings(["p", "ol"]):
@@ -122,13 +129,18 @@ def applicant_statement(html, url, out):
         out.miss("ps_points", "研究生院 Applicant Statement 页未读出该项目的作答要点", url)
     if extra:
         out.set("ps_extra", "\n".join(extra), url)
+    else:
+        out.none("ps_extra", url)  # 已读到该项目的作答说明，没有附带要求
+    if not out.told("ps_submission"):
+        out.set("ps_submission", "unspecified", url)  # 官网未说明（Q-205）
     heading = header.get_text(" ", strip=True) if header else ""
     limit = re.search(r"no more than\s+(\d+)\s+words", heading, re.I)
     if limit:
         out.set("ps_word_limit", int(limit[1]), url)
         out.set("ps_limit_certainty", "found", url)
     else:
-        out.miss("ps_word_limit", "研究生院 Applicant Statement 页未读出该项目的词数上限", url)
+        for item in ("ps_word_limit", "ps_limit_certainty"):
+            out.miss(item, "研究生院 Applicant Statement 页未读出该项目的词数上限", url)
 
 
 PARSERS = {"programme": programme, "applicant_statement": applicant_statement}
