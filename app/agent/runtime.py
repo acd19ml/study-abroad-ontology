@@ -2,6 +2,7 @@
 
 读模型运行的代码（ADR 0003 第 1 节）：系统提示词的骨架是通用的，“是谁、给谁用、举什么例子”在加载时从模型取。
 大模型接口为 OpenAI 兼容的 /chat/completions，配置读环境变量 AGENT_*，没有时用 evals/baseline/.env 的 BASELINE_*。
+调用大模型用流式，过程事件（思考、正文片段、工具调用与结果）经 emit 推给页面。
 AGENT_FAKE=1 时不调用大模型，按固定步骤调用工具并拼出回答，用于测试和页面开发，不花钱。
 """
 from __future__ import annotations
@@ -107,26 +108,80 @@ def data_part(objs: list[str], focus: dict | None) -> str:
 
 # ---------- 大模型调用 ----------
 
-def _chat(ep: Endpoint, messages, tools, timeout=1800, retries=3):
-    body = {"model": ep.model, "messages": messages}  # 不设输出上限：推理模型会把上限用在思考上（Q-156）
+def _chat_stream(ep: Endpoint, messages, tools, emit, timeout=1800, retries=3):
+    """流式调用：边收边经 emit 推送思考（reasoning_content 或 <think> 标签内的文字）和正文片段，
+    最后返回拼好的消息和用量。已经推送过内容后出错不再重试，免得页面上内容重复。"""
+    # 不设输出上限：推理模型会把上限用在思考上（Q-156）
+    body = {"model": ep.model, "messages": messages, "stream": True, "stream_options": {"include_usage": True}}
     if tools:
         body["tools"] = tools
     req = urllib.request.Request(f"{ep.base_url}/chat/completions", data=json.dumps(body).encode(), method="POST",
                                  headers={"Content-Type": "application/json", "Authorization": f"Bearer {ep.api_key}"})
     last = None
     for attempt in range(retries + 1):
+        sent = False
         try:
+            content, calls, usage, in_think = "", {}, {}, False
             with urllib.request.urlopen(req, timeout=timeout) as r:
-                resp = json.loads(r.read().decode())
-            return resp["choices"][0]["message"], resp.get("usage") or {}
+                for raw in r:
+                    line = raw.decode("utf-8", errors="replace").strip()
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        break
+                    chunk = json.loads(data)
+                    usage = chunk.get("usage") or usage
+                    for ch in chunk.get("choices") or []:
+                        d = ch.get("delta") or {}
+                        if d.get("reasoning_content"):
+                            sent = True
+                            emit({"type": "thinking", "text": d["reasoning_content"]})
+                        piece = d.get("content") or ""
+                        while piece:  # 有的模型把思考放在正文的 <think>…</think> 里
+                            tag = "</think>" if in_think else "<think>"
+                            head, found, piece = piece.partition(tag)
+                            if head:
+                                sent = True
+                                if in_think:
+                                    emit({"type": "thinking", "text": head})
+                                else:
+                                    content += head
+                                    emit({"type": "text", "text": head})
+                            if found:
+                                in_think = not in_think
+                        for tc in d.get("tool_calls") or []:
+                            c = calls.setdefault(tc.get("index", 0), {"id": "", "function": {"name": "", "arguments": ""}})
+                            c["id"] = tc.get("id") or c["id"]
+                            f = tc.get("function") or {}
+                            c["function"]["name"] += f.get("name") or ""
+                            c["function"]["arguments"] += f.get("arguments") or ""
+            msg = {"content": content}
+            if calls:
+                msg["tool_calls"] = [{"id": c["id"] or f"call{i}", "type": "function", "function": c["function"]}
+                                     for i, c in sorted(calls.items())]
+            return msg, usage
         except urllib.error.HTTPError as e:
             last = f"HTTP {e.code}: {e.read().decode(errors='replace')[:300]}"
             if e.code < 500 and e.code != 429:
                 break
-        except Exception as e:  # 网络错误等，重试
+        except Exception as e:  # 网络错误等，没推送过内容时重试
             last = f"{type(e).__name__}: {e}"
+        if sent:
+            break
         time.sleep(min(30, 2 ** attempt * 3))
     raise RuntimeError(last)
+
+
+def _fake_stream(question, messages, emit):
+    """测试模式的流式：按固定步骤给出思考、工具调用和逐段输出的回答。"""
+    msg, usage = _fake_chat(question, messages)
+    emit({"type": "thinking", "text": "（测试模式）先在模型中查找相关元素，再读取第一个结果。"})
+    text = msg.get("content") or ""
+    for i in range(0, len(text), 8):
+        time.sleep(0.03)
+        emit({"type": "text", "text": text[i:i + 8]})
+    return msg, usage
 
 
 def _fake_chat(question, messages):
@@ -146,7 +201,9 @@ def _fake_chat(question, messages):
 
 # ---------- 一次提问 ----------
 
-def ask(question: str, focus: dict | None = None) -> dict:
+def ask(question: str, focus: dict | None = None, emit=None) -> dict:
+    """一次提问。emit(event) 收到过程中的事件（思考、正文片段、工具调用、工具结果），供页面流式显示；不给时不推送。"""
+    emit = emit or (lambda e: None)
     ep = Endpoint()
     if not ep.fake and not (ep.base_url and ep.api_key and ep.model):
         raise RuntimeError("没有配置大模型接口（AGENT_* 或 evals/baseline/.env 的 BASELINE_*）")
@@ -158,7 +215,9 @@ def ask(question: str, focus: dict | None = None) -> dict:
         forced = calls >= MAX_CALLS
         if forced:
             msgs.append({"role": "user", "content": "工具调用已达上限，请根据已查到的内容给出最终回答。"})
-        msg, usage = _fake_chat(question, msgs) if ep.fake else _chat(ep, msgs, None if forced else tools)
+        emit({"type": "step", "n": len(trace)})
+        msg, usage = (_fake_stream(question, msgs, emit) if ep.fake
+                      else _chat_stream(ep, msgs, None if forced else tools, emit))
         for k in usage_tot:
             usage_tot[k] += usage.get(k, 0)
         tcs = msg.get("tool_calls") or []
@@ -176,8 +235,11 @@ def ask(question: str, focus: dict | None = None) -> dict:
                 args, res = {}, json.dumps({"错误": f"参数不是合法 JSON：{e}"}, ensure_ascii=False)
             if len(res) > MAX_RESULT:
                 res = res[:MAX_RESULT] + "\n…（结果过长已截断，请缩小查询范围）"
+            emit({"type": "tool_call", "id": tc["id"], "name": name, "args": args})
             msgs.append({"role": "tool", "tool_call_id": tc["id"], "content": res})
             trace.append({"tool": name, "args": args, "ids": ids_in(res)})
+            emit({"type": "tool_result", "id": tc["id"], "name": name, "result": res[:4000], "chars": len(res),
+                  "ids": ids_in(res)[:20]})
             if name == "offer_choices" and isinstance(args, dict):
                 choices = I.briefs(args.get("object", ""), args.get("ids") or [])
                 note = args.get("note") or ""

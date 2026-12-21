@@ -1,6 +1,8 @@
 """本地 HTTP 服务：提问页的后端（切片 1）。只用标准库，只监听本机。
 
   POST /api/ask       {"question", "focus"}   → 回答与运行记录摘要；focus 为对话焦点 {"object", "id"}（US-1805）
+  POST /api/ask/stream                        → 同上，以 SSE 逐条推送过程事件（thinking、text、tool_call、tool_result），
+                                                最后一条 {"type": "done", 摘要} 或 {"type": "error"}
   GET  /api/focus?object=&id=                  → 焦点实例的标识（焦点栏显示用）
   POST /api/feedback  {"run_id", "note"}      → 记录“答错了”
   GET  /api/element?id=<元素编号>              → 元素全文（依据链接用）
@@ -58,6 +60,12 @@ class Handler(BaseHTTPRequestHandler):
                 if not q:
                     return self._json(400, {"error": "问题不能为空"})
                 return self._json(200, summary(R.ask(q, b.get("focus") or None)))
+            if path == "/api/ask/stream":
+                b = self._body()
+                q = (b.get("question") or "").strip()
+                if not q:
+                    return self._json(400, {"error": "问题不能为空"})
+                return self._stream(q, b.get("focus") or None)
             if path == "/api/feedback":
                 b = self._body()
                 if not b.get("run_id"):
@@ -66,6 +74,23 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(404, {"error": "没有这个接口"})
         except Exception as e:  # 大模型接口失败等，原样告诉页面
             return self._json(500, {"error": f"{type(e).__name__}: {e}"})
+
+    def _stream(self, question, focus):
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+
+        def emit(event):
+            self.wfile.write(f"data: {json.dumps(event, ensure_ascii=False)}\n\n".encode())
+            self.wfile.flush()
+
+        try:
+            emit({"type": "done", **summary(R.ask(question, focus, emit))})
+        except (BrokenPipeError, ConnectionResetError):  # 页面关了
+            pass
+        except Exception as e:
+            emit({"type": "error", "error": f"{type(e).__name__}: {e}"})
 
     def do_GET(self):
         u = urlparse(self.path)

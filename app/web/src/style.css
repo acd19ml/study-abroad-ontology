@@ -31,3 +31,41 @@ button.wrong { color: #cf222e; border-color: #cf222e55; }
 
 .focus { margin: 12px 0 4px; padding: 6px 10px; background: #f0f5ff; border-radius: 6px; font-size: 14px; }
 .focus .link { margin-left: 8px; }
+
+/* 过程时间线：思考、工具调用 */
+.process { margin: 4px 0 10px; border-left: 2px solid #d8dee4; padding-left: 10px; font-size: 13px; }
+.process-head, .tool-head { display: flex; align-items: center; gap: 6px; width: 100%; text-align: left; border: none;
+  background: none; padding: 3px 0; color: #57606a; }
+.process-head:hover, .tool-head:hover { color: #1f2328; }
+.caret { width: 10px; color: #8c959f; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: #1f6feb; margin-left: 6px; animation: pulse 1s infinite; }
+@keyframes pulse { 50% { opacity: .2; } }
+.step { margin: 2px 0 6px; }
+.tool-name { font-family: ui-monospace, Menlo, monospace; color: #8250df; white-space: nowrap; }
+.tool-args { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #6e7781; }
+.tool-state { color: #6e7781; white-space: nowrap; }
+.tool.pending .tool-state { color: #1f6feb; }
+.tool-body { margin: 2px 0 8px 16px; }
+.tool-body h4 { font-size: 12px; color: #57606a; margin: 6px 0 2px; font-weight: 600; }
+.tool-body pre { margin: 0; background: #f6f8fa; border-radius: 6px; padding: 8px; max-height: 320px; overflow: auto;
+  font-size: 12px; white-space: pre-wrap; word-break: break-all; }
+.ids { margin: 4px 0; display: flex; flex-wrap: wrap; gap: 4px 10px; }
+.thinking-body { margin: 2px 0 8px 16px; color: #6e7781; white-space: pre-wrap; line-height: 1.6; font-style: italic;
+  max-height: 360px; overflow: auto; }
+.interim { margin: 4px 0; color: #57606a; white-space: pre-wrap; }
+
+/* Markdown 回答 */
+.md { line-height: 1.7; font-size: 15px; }
+.md p { margin: 6px 0; white-space: pre-line; } /* 回答常按行写：单个换行照样换行 */
+.md ul, .md ol { margin: 4px 0; padding-left: 22px; }
+.md li { margin: 2px 0; }
+.md h1, .md h2, .md h3, .md h4 { font-size: 15px; color: #1f2328; margin: 12px 0 4px; }
+.md code, button.code { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; background: #eff1f3;
+  border-radius: 4px; padding: 1px 4px; }
+button.link.code { color: #0969da; padding: 1px 4px; }
+.md pre { background: #f6f8fa; border-radius: 6px; padding: 10px; overflow: auto; }
+.md pre code { background: none; padding: 0; }
+.md table { border-collapse: collapse; margin: 8px 0; font-size: 14px; }
+.md th, .md td { border: 1px solid #d0d7de; padding: 4px 10px; text-align: left; }
+.md th { background: #f6f8fa; }
+.md blockquote { margin: 6px 0; padding: 0 10px; color: #57606a; border-left: 3px solid #d0d7de; }

@@ -34,12 +34,13 @@ export function Shell() {
   else if (a === "students" && id) page = <StudentPage id={id} />;
   else if (a === "applications" && id) page = <ApplicationPage id={id} />;
   else if (a === "ps" && id) page = <PsDocumentPage id={id} />;
-  else page = <Students />;
+  else if (a === "students") page = <Students />;
+  else page = <App pageLink={pageLink} />;  // 默认进提问页：学生等页面要 PS 链后端（8766）
   return (
     <Layout style={{ minHeight: "100vh" }}>
       <Layout.Sider width={180} theme="light">
-        <Menu mode="inline" selectedKeys={[a === "ask" ? "ask" : "students"]}
-          items={[{ key: "students", label: <a href="#/"><Label k="obj.apply.student" /></a> }, { key: "ask", label: <a href="#/ask">问 AI</a> }]} />
+        <Menu mode="inline" selectedKeys={[a === "students" ? "students" : "ask"]}
+          items={[{ key: "students", label: <a href="#/students"><Label k="obj.apply.student" /></a> }, { key: "ask", label: <a href="#/ask">问 AI</a> }]} />
       </Layout.Sider>
       <Layout.Content style={{ padding: 24 }}>{page}</Layout.Content>
     </Layout>
