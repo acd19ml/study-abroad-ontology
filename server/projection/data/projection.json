@@ -18,6 +18,7 @@
     "是"
    ],
    "pre_text": "申请.还没递交 = 是",
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -49,6 +50,7 @@
    "object": "项目要求",
    "pre": null,
    "pre_text": "该校还没有解析规则",
+   "removes": [],
    "roles": [
     "system"
    ],
@@ -90,6 +92,7 @@
    "object": null,
    "pre": null,
    "pre_text": null,
+   "removes": [],
    "roles": [
     "system"
    ],
@@ -114,6 +117,7 @@
     "是"
    ],
    "pre_text": "申请.还没递交 = 是",
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -142,6 +146,7 @@
     "待检查"
    ],
    "pre_text": "PS 版本.状态 = 待检查",
+   "removes": [],
    "roles": [
     "system"
    ],
@@ -170,6 +175,7 @@
    "object": null,
    "pre": null,
    "pre_text": null,
+   "removes": [],
    "roles": [
     "system"
    ],
@@ -200,6 +206,7 @@
    "object": "冲突记录",
    "pre": null,
    "pre_text": null,
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -238,6 +245,7 @@
    "object": "背景事实",
    "pre": null,
    "pre_text": null,
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -247,6 +255,10 @@
      "content",
      "provenance",
      "score"
+    ],
+    "background_fact__background_source_text": [
+     "background_fact_id",
+     "background_source_text_id"
     ],
     "background_fact_correction": [
      "corrected_at",
@@ -276,6 +288,7 @@
     "已递交"
    ],
    "pre_text": "申请.状态 = 已递交",
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -295,6 +308,7 @@
    "object": "学生",
    "pre": null,
    "pre_text": null,
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -333,6 +347,7 @@
     "是"
    ],
    "pre_text": "申请.还没递交 = 是",
+   "removes": [],
    "roles": [
     "system"
    ],
@@ -362,6 +377,7 @@
     "已递交"
    ],
    "pre_text": "申请.状态 = 已递交",
+   "removes": [],
    "roles": [
     "system"
    ],
@@ -380,6 +396,7 @@
    "object": "背景原文",
    "pre": null,
    "pre_text": null,
+   "removes": [],
    "roles": [
     "system",
     "consultant"
@@ -402,6 +419,7 @@
    "object": null,
    "pre": null,
    "pre_text": null,
+   "removes": [],
    "roles": [
     "system"
    ],
@@ -416,6 +434,7 @@
    "object": null,
    "pre": null,
    "pre_text": null,
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -430,6 +449,7 @@
    "object": null,
    "pre": null,
    "pre_text": null,
+   "removes": [],
    "roles": [
     "system"
    ],
@@ -454,6 +474,7 @@
     "是"
    ],
    "pre_text": "申请.还没递交 = 是",
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -503,6 +524,7 @@
    "object": "项目要求",
    "pre": null,
    "pre_text": null,
+   "removes": [],
    "roles": [
     "system"
    ],
@@ -592,6 +614,7 @@
     ]
    },
    "pre_text": "PS 版本.是当前版本 = 是；申请.还没递交 = 是（已递交的不重查）",
+   "removes": [],
    "roles": [
     "system"
    ],
@@ -614,6 +637,7 @@
    "object": null,
    "pre": null,
    "pre_text": null,
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -634,6 +658,9 @@
    "object": "背景事实",
    "pre": null,
    "pre_text": null,
+   "removes": [
+    "background_source_text"
+   ],
    "roles": [
     "consultant"
    ],
@@ -652,6 +679,10 @@
      "source",
      "test_date",
      "test_module"
+    ],
+    "background_fact__background_source_text": [
+     "background_fact_id",
+     "background_source_text_id"
     ]
    }
   },
@@ -678,6 +709,7 @@
     ]
    },
    "pre_text": "已发出申请材料清单，申请.状态 = 准备中",
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -706,6 +738,7 @@
     "未达标"
    ],
    "pre_text": "申请.达标判断 = 未达标",
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -744,6 +777,7 @@
     ]
    },
    "pre_text": "PS 版本.状态 = 检查合格；PS 版本.是当前版本 = 是",
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -776,6 +810,7 @@
     ]
    },
    "pre_text": "项目有分支时，同时确认一个所选分支",
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -808,6 +843,7 @@
    "object": "手动修正记录",
    "pre": null,
    "pre_text": null,
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -843,6 +879,7 @@
     "已递交"
    ],
    "pre_text": "申请.状态 = 已递交",
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -869,6 +906,7 @@
     "是"
    ],
    "pre_text": "申请.还没递交 = 是（只记下学生说这一版内容属实，不要求检查合格或已交顾问确认；定稿由记录学生最终确认拦截）",
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -899,6 +937,7 @@
     "是"
    ],
    "pre_text": "申请.待递交 = 是",
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -928,6 +967,7 @@
     ]
    },
    "pre_text": "已发出申请材料清单，申请.还没递交 = 是",
+   "removes": [],
    "roles": [
     "system"
    ],
@@ -962,6 +1002,7 @@
     ]
    },
    "pre_text": "已发出申请材料清单，申请.还没递交 = 是",
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -983,6 +1024,7 @@
    "object": null,
    "pre": null,
    "pre_text": null,
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -997,6 +1039,7 @@
    "object": null,
    "pre": null,
    "pre_text": null,
+   "removes": [],
    "roles": [
     "system"
    ],
@@ -1023,6 +1066,7 @@
     "已放弃"
    ],
    "pre_text": "申请.状态 = 已放弃",
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -1054,6 +1098,7 @@
     "是"
    ],
    "pre_text": "申请.还没递交 = 是",
+   "removes": [],
    "roles": [
     "system"
    ],
@@ -1097,6 +1142,7 @@
     ]
    },
    "pre_text": "申请.材料已全部定稿 = 是；申请.状态 = 准备中",
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -1124,6 +1170,7 @@
     "是"
    ],
    "pre_text": "PS 版本.是当前版本 = 是（过时版本的检查单不再交给顾问；检查不合格的照样交，顾问要据此出修改意见）",
+   "removes": [],
    "roles": [
     "system"
    ],
@@ -1182,6 +1229,7 @@
    "object": "申请项目",
    "pre": null,
    "pre_text": null,
+   "removes": [],
    "roles": [
     "system"
    ],
@@ -1270,6 +1318,7 @@
     ]
    },
    "pre_text": "这一项已确认；申请.状态 = 准备中（Q-189）",
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -1307,6 +1356,7 @@
     ]
    },
    "pre_text": "PS 版本.状态 = 学生已最终确认；申请.还没递交 = 是",
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -1337,6 +1387,7 @@
     ]
    },
    "pre_text": "已记学生核对确认；申请.还没递交 = 是（Q-189）",
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -1374,6 +1425,7 @@
     ]
    },
    "pre_text": "申请.其他材料已定稿 = 是；申请.还没递交 = 是",
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -1411,6 +1463,7 @@
     "是"
    ],
    "pre_text": "申请.还没递交 = 是",
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -1457,6 +1510,7 @@
     "是"
    ],
    "pre_text": "申请.还没递交 = 是",
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -1507,6 +1561,7 @@
     "AI 抽取待核对"
    ],
    "pre_text": "项目要求.取得方式 = AI 抽取待核对",
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -1586,6 +1641,7 @@
     ]
    },
    "pre_text": "该项目要求中存在指定的待核对项",
+   "removes": [],
    "roles": [
     "consultant"
    ],
@@ -1634,6 +1690,16 @@
      "material"
     ]
    }
+  }
+ },
+ "associations": {
+  "background_fact__background_source_text": {
+   "ends": {
+    "background_fact_id": "背景事实",
+    "background_source_text_id": "背景原文"
+   },
+   "from": "背景事实",
+   "name": "事实依据的原文"
   }
  },
  "constraints": [
@@ -5676,5 +5742,5 @@
    }
   }
  ],
- "version": "model-v0+f61ed74+dirty"
+ "version": "model-v0+d0e48f4+dirty"
 }

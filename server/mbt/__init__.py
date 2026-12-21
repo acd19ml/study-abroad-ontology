@@ -485,7 +485,8 @@ def _snapshot(conn, tables):
     snap = {}
     for t in tables:
         rows = conn.execute(f'SELECT to_jsonb(x) FROM "{t}" x').fetchall()
-        snap[t] = {str(r[0]["id"]): r[0] for r in rows}
+        # 关联表没有 id：以整行为键（Q-239）
+        snap[t] = {str(r[0]["id"]) if "id" in r[0] else json.dumps(r[0], sort_keys=True): r[0] for r in rows}
     return snap
 
 
@@ -793,6 +794,12 @@ def _post_checks(p, a, tobj, pk, before, after, res: Result, report, conn):
             for col, key in a.fixed.get(t, {}).items():
                 if (old is None or col in changed) and row.get(col) != key:
                     res.fail(f"固定写入 {t}.{col} 应为 {key}，实为 {row.get(col)}")
+    # 删除：只允许本活动写的表（移除组合成员、解除关联，Q-215）和后置结果声明删除的对象（Q-239）
+    for t, rows in before.items():
+        if t in ("event", "task") or t in a.writes or t in a.removes:
+            continue
+        if any(rid not in after.get(t, {}) for rid in rows):
+            res.fail(f"删除了后置结果以外的 {t} 行")
     if obj and tobj == a.object and pk is not None:
         subject = str(pk)
     if obj and subject is not None and "status" in after.get(obj.table, {}).get(subject, {}):

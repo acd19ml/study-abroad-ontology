@@ -13,6 +13,8 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
+import psycopg
+
 from server import tasks
 
 KIND = "file_parse"
@@ -65,6 +67,24 @@ def store(conn, data_dir: Path, data: bytes, name: str, content_type: str, user_
                            (str(rel), name, content_type, len(data), sha, user_id)).fetchone()[0])
     tid = tasks.enqueue(conn, KIND, {"file": fid, "vision": vision}, f"{KIND}:{fid}", obj=("stored_file", fid))
     return fid, tid
+
+
+def discard(conn, data_dir: Path, file_ids) -> list[str]:
+    """删除不再使用的文件：库中仍被引用的保留（外键拒绝即保留）；同一内容（同一路径）没有别的记录时删磁盘文件。
+    返回删掉的文件 ID。调用方在业务数据删除后调用（Q-239）。"""
+    out = []
+    for fid in file_ids:
+        try:
+            with conn.transaction():
+                row = conn.execute("DELETE FROM stored_file WHERE id = %s RETURNING path", (fid,)).fetchone()
+        except psycopg.errors.ForeignKeyViolation:
+            continue
+        if row is None:
+            continue
+        out.append(str(fid))
+        if conn.execute("SELECT 1 FROM stored_file WHERE path = %s", (row[0],)).fetchone() is None:
+            (Path(data_dir) / row[0]).unlink(missing_ok=True)
+    return out
 
 
 def _text_layer(kind, data):

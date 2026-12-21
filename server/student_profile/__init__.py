@@ -17,6 +17,7 @@ RECORD = "act.apply.record_background_fact"
 CORRECT = "act.apply.correct_background_fact"
 ACTIVITIES = [CREATE, RECORD, CORRECT, EXTRACT]
 FACT = "背景事实"
+SOURCE = "事实依据的原文"  # 背景事实出发的多对多引用关系（Q-239）
 # 建档日期按机构所在地（顾问在境内）；部署时可配置
 TZ = ZoneInfo(os.environ.get("APP_TIMEZONE", "Asia/Shanghai"))
 
@@ -39,28 +40,68 @@ def register(reg: Registry, projection, clock=None, llm_client=None, db_url=None
             "name": i["姓名"].strip(), "study_status": i["学业状态"],
             "created_on": clock().astimezone(TZ).date(), "responsible_consultant_id": ctx.request.actor[0]})])
 
+    def link(p, fact_pk, text_pk):
+        """事实依据的原文（Q-239）：返回关联表和一行关联的两端。"""
+        t = p.association_of(FACT, SOURCE)
+        ends = {v: k for k, v in p.association(t)["ends"].items()}
+        return t, {ends[FACT]: str(fact_pk), ends["背景原文"]: str(text_pk)}
+
+    def link_row(p, fact_pk, text_pk):
+        t, ends = link(p, fact_pk, text_pk)
+        return Row(t, None, ends)  # 插入一条关联
+
     @reg.handles(RECORD)
     def record(ctx):
-        """新增一条背景事实：编号为该学生下一个序号（模块设计 2.3）。
-        成绩类同一成绩项只留一条：已有的直接覆盖分值、日期等，不新建、不记更正记录（Q-186、Q-188）。"""
+        """新增一条背景事实：编号为该学生下一个序号（模块设计 2.3），记下依据的原文。
+        成绩类同一成绩项只留一条：已有的直接覆盖分值、日期等，不新建、不记更正记录（Q-186、Q-188）；
+        旧事实与旧原文的关联解除，旧原文不再被任何事实依据时删除（Q-239）。"""
         sid = ctx.request.target[1]
-        values = ctx.projection.columns(FACT, {k: v for k, v in ctx.request.inputs.items() if v is not None})
+        inputs = dict(ctx.request.inputs)
+        text_pk = inputs.pop(SOURCE, None)
+        values = ctx.projection.columns(FACT, {k: v for k, v in inputs.items() if v is not None})
         if values.get("category") == "grade" and values.get("score_item"):
             same = ctx.conn.execute("SELECT id FROM background_fact WHERE student_id = %s AND category = 'grade' AND score_item = %s",
                                     (sid, values["score_item"])).fetchone()
             if same:
                 cols = [c for c in ctx.projection.activity(RECORD).writes["background_fact"] if c != "fact_no"]
-                return Writes(rows=[Row("background_fact", same[0], {c: values.get(c) for c in cols})])
+                w = Writes(rows=[Row("background_fact", same[0], {c: values.get(c) for c in cols})])
+                if text_pk is not None:
+                    w.rows.append(link_row(ctx.projection, same[0], text_pk))
+                    w.removes += _release_old_texts(ctx, same[0], text_pk)
+                return w
         n = ctx.conn.execute("SELECT coalesce(max(fact_no::int), 0) + 1 FROM background_fact WHERE student_id = %s"
                              " AND fact_no ~ '^[0-9]+$'", (sid,)).fetchone()[0]
-        return Writes(rows=[Row("background_fact", None, {"student_id": sid, "fact_no": str(n), **values})])
+        if text_pk is None:
+            return Writes(rows=[Row("background_fact", None, {"student_id": sid, "fact_no": str(n), **values})])
+        # 关联要新事实的主键：先定主键再插入，两行一起交给入口
+        fid = ctx.conn.execute("SELECT gen_random_uuid()").fetchone()[0]
+        return Writes(rows=[Row("background_fact", None, {"id": fid, "student_id": sid, "fact_no": str(n), **values}),
+                            link_row(ctx.projection, fid, text_pk)])
+
+    def _release_old_texts(ctx, fact_pk, keep_pk):
+        """覆盖成绩：解除旧原文的关联；旧原文没有别的事实依据时删除（Q-239）。"""
+        t, _ = link(ctx.projection, fact_pk, keep_pk)
+        out = []
+        for (old,) in ctx.conn.execute(f'SELECT background_source_text_id FROM "{t}" WHERE background_fact_id = %s'
+                                       " AND background_source_text_id <> %s", (fact_pk, keep_pk)).fetchall():
+            out.append((t, link(ctx.projection, fact_pk, old)[1]))
+            others = ctx.conn.execute(f'SELECT 1 FROM "{t}" WHERE background_source_text_id = %s AND background_fact_id <> %s',
+                                      (old, fact_pk)).fetchone()
+            if others is None:
+                out.append(("background_source_text", old))
+        return out
 
     @reg.handles(CORRECT)
     def correct(ctx):
-        """补充、更正或限定已有事实：改内容（及出处、分值），追加一条更正记录（时间、旧内容、新内容）。"""
+        """补充、更正或限定已有事实：改内容（及出处、分值），追加一条更正记录（时间、旧内容、新内容），记下依据的原文。"""
         fid = ctx.request.target[1]
+        inputs = dict(ctx.request.inputs)
+        text_pk = inputs.pop(SOURCE, None)
         old = ctx.conn.execute("SELECT content FROM background_fact WHERE id = %s", (fid,)).fetchone()[0]
-        values = ctx.projection.columns(FACT, {k: v for k, v in ctx.request.inputs.items() if v is not None})
-        return Writes(rows=[Row("background_fact", fid, values),
-                            Row("background_fact_correction", None, {"background_fact_id": fid, "corrected_at": clock(),
-                                                                     "old_content": old, "new_content": values.get("content", old)})])
+        values = ctx.projection.columns(FACT, {k: v for k, v in inputs.items() if v is not None})
+        rows = [Row("background_fact", fid, values),
+                Row("background_fact_correction", None, {"background_fact_id": fid, "corrected_at": clock(),
+                                                         "old_content": old, "new_content": values.get("content", old)})]
+        if text_pk is not None:
+            rows.append(link_row(ctx.projection, fid, text_pk))
+        return Writes(rows=rows)

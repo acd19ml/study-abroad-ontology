@@ -29,7 +29,8 @@ def env(empty_db):
     client = login(TestClient(app), "consultant")
 
     def drain():
-        return worker.drain(empty_db, app.state.projection, app.state.registry, lambda: NOW)
+        # 任务登记时间取数据库的当前时间：取任务按真实时间，业务日期仍按 NOW（固定时钟早于今天时任务不到期）
+        return worker.drain(empty_db, app.state.projection, app.state.registry, lambda: max(NOW, datetime.now(timezone.utc)))
 
     def resync():
         assert client.post("/api/programs/resync").status_code == 200

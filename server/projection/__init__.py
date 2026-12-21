@@ -120,6 +120,11 @@ class ActivitySpec:
     def emits(self) -> list[str]:
         return self.raw.get("emits", [])
 
+    @property
+    def removes(self) -> list[str]:
+        """后置结果声明可删除的对象所在的表。"""
+        return self.raw.get("removes", [])
+
 
 @dataclass(frozen=True)
 class ExtensionSpec:
@@ -158,6 +163,7 @@ class Projection:
             xid: ExtensionSpec(xid, x["name"], tuple(x.get("serves", ())), x.get("input", {}), x.get("output", {}))
             for xid, x in data.get("extensions", {}).items()
         }
+        self._associations = data.get("associations", {})
         self._activities = {
             aid: ActivitySpec(aid, a.get("pre"), a.get("pre_text"), a) for aid, a in data.get("activities", {}).items()
         }
@@ -195,6 +201,17 @@ class Projection:
 
     def has_object(self, name) -> bool:
         return name in self._objects
+
+    def association(self, table) -> dict | None:
+        """关联表：{from, name, ends: {列: 对象名称}}；不是关联表时返回 None。"""
+        return self._associations.get(table)
+
+    def association_of(self, obj_name, relation_name) -> str:
+        """对象出发的多对多引用关系 -> 关联表。"""
+        for t, spec in self._associations.items():
+            if spec["from"] == obj_name and spec["name"] == relation_name:
+                return t
+        raise ProjectionError(f"投影中没有 {obj_name} 的关系 {relation_name}")
 
     def object_of_table(self, table) -> ObjectSpec | None:
         return next((o for o in self._objects.values() if o.table == table), None)

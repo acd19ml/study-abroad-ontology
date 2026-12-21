@@ -431,12 +431,15 @@ activities:
   outputs: [obj.apply.background_fact]
   pre: —
   post:
-    effect: 顾问把学生提供的内容（含追问得到的口述细节）整理录入；补充新经历、成绩变化也用这个活动
-    attributes: [背景事实.编号, 背景事实.类别, 背景事实.内容, 背景事实.成绩类型, 背景事实.成绩项, 背景事实.分值, 背景事实.考试日期, 背景事实.签发日期, 背景事实.成绩单编号, 背景事实.考试类别, 背景事实.来源, 背景事实.出处]
+    effect: >-
+      顾问把学生提供的内容（含追问得到的口述细节）整理录入，记下事实依据的原文；补充新经历、成绩变化也用这个活动。
+      同一成绩项已有的直接覆盖，旧事实与旧背景原文的关联随之解除；旧背景原文不再被任何事实依据时，连同原始文件删除，旧值和旧成绩文件不保留（Q-186、Q-188、Q-239）
+    attributes: [背景事实.编号, 背景事实.类别, 背景事实.内容, 背景事实.成绩类型, 背景事实.成绩项, 背景事实.分值, 背景事实.考试日期, 背景事实.签发日期, 背景事实.成绩单编号, 背景事实.考试类别, 背景事实.来源, 背景事实.出处, 背景事实.事实依据的原文]
+    removes: [obj.apply.background_source_text]  # 覆盖成绩时不再被依据的旧背景原文（Q-239）
     emits: [evt.apply.background_fact_changed]
   role: role.apply.consultant
   execution_level: 执行前确认  # AI 从材料读出，顾问确认后录入（Q-142）
-  refs: [BR-11, US-0602, US-0603, US-0606, B4, Q-022, B12, Q-094]
+  refs: [BR-11, US-0602, US-0603, US-0606, B4, Q-022, B12, Q-094, Q-239]
 
 - id: act.apply.extract_background_facts
   name: 提取背景事实
@@ -480,12 +483,12 @@ activities:
   outputs: [obj.apply.background_fact]
   pre: —
   post:
-    effect: 更正已有事实并保留更正记录
-    attributes: [背景事实.内容, 背景事实.分值, 背景事实.出处, 背景事实.更正记录]
+    effect: 更正已有事实并保留更正记录，记下更正所依据的原文（Q-239）
+    attributes: [背景事实.内容, 背景事实.分值, 背景事实.出处, 背景事实.更正记录, 背景事实.事实依据的原文]
     emits: [evt.apply.background_fact_changed]
   role: role.apply.consultant
   execution_level: 执行前确认  # 同上（Q-142）
-  refs: [US-0606, B6, Q-052, Q-238]
+  refs: [US-0606, B6, Q-052, Q-238, Q-239]
 
 - id: act.apply.resolve_material_conflict
   name: 核对资料矛盾

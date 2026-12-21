@@ -40,6 +40,7 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
     data_dir = Path(data_dir or os.environ.get("DATA_DIR", Path(__file__).parent.parent / "var" / "data"))
     app = web.build(db_url, projection, registry, clock)
     app.state.llm = llm_client
+    app.state.data_dir = data_dir
     files_api.mount(app, files.Deps(data_dir, projection.version, vision=llm_client))
     program_api.mount(app)
     student_api.mount(app)

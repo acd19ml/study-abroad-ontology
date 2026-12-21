@@ -621,6 +621,10 @@ def main():
     for o in objs.values():
         by_name[o["name"]] = member_names(o) | o.get("_facts", set())
     objs_by_name = {o["name"]: o for o in objs.values()}
+    nm_rels = {}  # 对象出发的多对多引用关系，可写在后置属性中（Q-239）
+    for r in (e for e in els.values() if e["_type"] == "relation"):
+        if r.get("cardinality") == "n:m" and r.get("kind") == "reference" and r.get("from") in objs:
+            nm_rels.setdefault(objs[r["from"]]["name"], set()).add(r["name"])
 
     # 1 结构
     for e in els.values():
@@ -809,8 +813,14 @@ def main():
             check_text(e["id"], t.get("when"))
         for x in (e.get("post") or {}).get("attributes", []) if e["_type"] == "activity" else []:
             o, _, m = x.partition(".")
+            if o in by_name and m in nm_rels.get(o, set()):
+                continue  # 写该对象出发的多对多引用关系（Q-239）
             if o not in by_name or m not in by_name[o]:
                 err("概念引用", f"{e['id']} 写入的 {x} 不存在")
+        # 删除：后置结果列出活动可能删除的对象（Q-239）
+        for x in (e.get("post") or {}).get("removes", []) if e["_type"] == "activity" else []:
+            if x not in objs:
+                err("引用完整", f"{e['id']} 删除的 {x} 不是业务对象")
         # 固定写入（Q-146）：活动总是写入同一个值，或按引用取值；不由执行者填写，界面不显示为输入项
         post = (e.get("post") or {}) if e["_type"] == "activity" else {}
         for x, v in (post.get("fixed") or {}).items():

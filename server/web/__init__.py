@@ -153,10 +153,16 @@ def _message(p: Projection, element_id):
     return e.get("description") or e.get("name")
 
 
+def _key(x):
+    """主键转文本；关联表的一行以两端给出。"""
+    return {k: str(v) for k, v in x.items()} if isinstance(x, dict) else str(x)
+
+
 def _receipt(r):
     return {"activity_id": r.activity_id, "transition": list(r.transition) if r.transition else None,
-            "written": {t: [str(x) for x in pks] for t, pks in r.written.items()}, "events": r.events, "tasks": r.tasks,
-            "flags": r.flags, "withheld": [list(w) for w in r.withheld], "removed": r.removed, "model_version": r.model_version, "run_id": r.run_id}
+            "written": {t: [_key(x) for x in pks] for t, pks in r.written.items()}, "events": r.events, "tasks": r.tasks,
+            "flags": r.flags, "withheld": [list(w) for w in r.withheld],
+            "removed": {t: [_key(x) for x in pks] for t, pks in r.removed.items()}, "model_version": r.model_version, "run_id": r.run_id}
 
 
 def command(request: Request, activity_id: str, target, inputs: dict):

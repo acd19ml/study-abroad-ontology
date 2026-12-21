@@ -15,6 +15,9 @@ SCHEMA = f"""
 CREATE TABLE box (id int PRIMARY KEY, color text, capacity int, status text NOT NULL, note text, {COMMON});
 CREATE TABLE item (id int PRIMARY KEY, box_id int NOT NULL REFERENCES box(id), weight int, label text, {COMMON});
 CREATE TABLE lid (id int PRIMARY KEY, box_id int NOT NULL UNIQUE REFERENCES box(id), material text, {COMMON});
+CREATE TABLE tag (id int PRIMARY KEY, box_id int NOT NULL REFERENCES box(id), word text, {COMMON});
+CREATE TABLE item__tag (item_id int NOT NULL REFERENCES item(id) ON DELETE CASCADE,
+                        tag_id int NOT NULL REFERENCES tag(id) ON DELETE CASCADE, PRIMARY KEY (item_id, tag_id));
 """
 CONSULTANT = ("00000000-0000-0000-0000-000000000001", "consultant")
 
@@ -277,6 +280,52 @@ def test_removal_accepts_a_target_key_given_as_text(conn):
     reg.handles("act.t.unpack")(lambda ctx: Writes(removes=[("item", 1)]))
     r = invoke(P, reg, ActivityRequest("act.t.unpack", ("盒子", "1"), {}, CONSULTANT, "page"), conn)
     assert r.removed == {"item": [1]}
+
+
+def _retag(conn, rows=(), removes=(), target=1):
+    reg = Registry()
+    reg.handles("act.t.retag")(lambda ctx: Writes(rows=list(rows), removes=list(removes)))
+    return invoke(P, reg, ActivityRequest("act.t.retag", ("物品", target), {}, CONSULTANT, "page"), conn)
+
+
+def test_links_in_an_association_table_are_added_and_removed_by_their_ends(conn):
+    """多对多引用关系（Q-239）：关联表没有自己的主键，按两端插入（重复插入无副作用）、按两端解除。"""
+    conn.execute("INSERT INTO item (id, box_id, weight) VALUES (1, 1, 1)")
+    conn.execute("INSERT INTO tag (id, box_id) VALUES (1, 1), (2, 1)")
+    link = lambda t: Row("item__tag", None, {"item_id": 1, "tag_id": t})
+    r = _retag(conn, rows=[link(1), link(2), link(2)])
+    assert conn.execute("SELECT item_id, tag_id FROM item__tag ORDER BY tag_id").fetchall() == [(1, 1), (1, 2)]
+    assert r.written == {"item__tag": [{"item_id": 1, "tag_id": 1}, {"item_id": 1, "tag_id": 2}, {"item_id": 1, "tag_id": 2}]}
+    r = _retag(conn, removes=[("item__tag", {"item_id": 1, "tag_id": 1})])
+    assert conn.execute("SELECT item_id, tag_id FROM item__tag").fetchall() == [(1, 2)]
+    assert r.removed == {"item__tag": [{"item_id": 1, "tag_id": 1}]}
+
+
+def test_links_must_stay_under_the_current_root(conn):
+    from server.activity import ScopeError
+    conn.execute("INSERT INTO item (id, box_id, weight) VALUES (1, 1, 1), (2, 2, 1)")
+    conn.execute("INSERT INTO tag (id, box_id) VALUES (1, 1), (3, 2)")
+    with pytest.raises(ScopeError):
+        _retag(conn, rows=[Row("item__tag", None, {"item_id": 1, "tag_id": 3})])  # 另一个盒子的标签
+    with pytest.raises(ScopeError):
+        _retag(conn, rows=[Row("item__tag", None, {"item_id": 2, "tag_id": 3})])  # 两端都在别的盒子下
+    assert one(conn, "SELECT count(*) FROM item__tag") == (0,)
+
+
+def test_an_activity_removes_members_it_declares_even_without_writing_them(conn):
+    """后置结果的 removes（Q-239）：活动可删除声明过的对象，即使不写该表；仍只限当前根下。"""
+    from server.activity import ScopeError
+    conn.execute("INSERT INTO item (id, box_id, weight) VALUES (1, 1, 1)")
+    conn.execute("INSERT INTO tag (id, box_id) VALUES (1, 1), (3, 2)")
+    conn.execute("INSERT INTO item__tag VALUES (1, 1)")
+    r = _retag(conn, removes=[("tag", 1)])
+    assert r.removed == {"tag": [1]}
+    assert conn.execute("SELECT id FROM tag").fetchall() == [(3,)]
+    assert one(conn, "SELECT count(*) FROM item__tag") == (0,)
+    with pytest.raises(ScopeError):
+        _retag(conn, removes=[("tag", 3)])
+    with pytest.raises(ScopeError):
+        _retag(conn, removes=[("box", 2)])  # 没有声明
 
 
 @pytest.mark.parametrize("failures,ok", [(1, True), (2, False)])

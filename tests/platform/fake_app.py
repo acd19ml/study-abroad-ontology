@@ -125,6 +125,15 @@ def build(db_url: str) -> FastAPI:
     def shout_route(id: int, x_role: str = Header()):
         return run("act.t.shout", ("盒子", id), {}, x_role)
 
+    def dump(ctx):  # 删了后置结果没有声明的行
+        ctx.conn.execute("DELETE FROM item WHERE id = (SELECT min(id) FROM item)")
+        return Writes(rows=[Row("box", ctx.request.target[1], {"note": "x"})])
+    reg.handles("act.t.dump")(dump)
+
+    @app.post("/boxes/{id}/dump", operation_id="dump")
+    def dump_route(id: int, x_role: str = Header()):
+        return run("act.t.dump", ("盒子", id), {}, x_role)
+
     reg.handles("act.t.flip")(lambda ctx: Writes(rows=[Row("box", ctx.request.target[1], {"note": "x"})]))
 
     @app.post("/boxes/{id}/flip", operation_id="flip")  # 入口之后又把状态改回去

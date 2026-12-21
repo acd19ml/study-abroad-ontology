@@ -9,8 +9,8 @@ import psycopg
 from fastapi import Body, Depends, Path, Request
 from fastapi.responses import JSONResponse
 
-from server import control, tasks, web
-from server.student_profile import CORRECT, CREATE, FACT, RECORD, queries
+from server import control, files, tasks, web
+from server.student_profile import CORRECT, CREATE, FACT, RECORD, SOURCE, queries
 from server.student_profile.extract import EXTRACT, FACT_FIELDS
 
 RUNS_AS_TASK = {"x-runs-as": "task"}  # 只登记任务，活动由任务入口以系统身份执行（Q-238）
@@ -42,9 +42,28 @@ def mount(app) -> None:
             return JSONResponse({"kind": "draft_handled", "detail": "这一条已经处理过"}, status_code=409)
         return None
 
-    def confirm(c, s, draft, item, final, receipt):
+    def source_of(c, draft, sid_sql, sid_arg):
+        """草稿所依据的背景原文（标识：学生、粘贴时间），确认时记为事实依据的原文（Q-239）。"""
+        if draft is None:
+            return None
+        pasted = control.get(p, c, draft)["content"].get("背景原文", {}).get("粘贴时间")
+        row = c.execute(f"SELECT t.id FROM background_source_text t WHERE t.student_id = ({sid_sql}) AND t.pasted_at = %s",
+                        (sid_arg, pasted)).fetchone() if pasted else None
+        return str(row[0]) if row else None
+
+    def files_of(c, sid_sql, sid_arg):
+        return {str(i): f for i, f in c.execute(f"SELECT id, file_id FROM background_source_text WHERE student_id = ({sid_sql})"
+                                                 " AND file_id IS NOT NULL", (sid_arg,))}
+
+    def confirm(c, s, draft, item, final, receipt, before=None):
         if draft is not None and isinstance(receipt, dict):
             control.settle(c, draft, item, "confirmed", s.user_id, final, receipt)
+        if isinstance(receipt, dict) and before:
+            # 删掉的背景原文的原始文件：没有别处再用就删除（旧成绩文件不保留，Q-188、Q-239）
+            gone = [before[t] for t in receipt.get("removed", {}).get("background_source_text", []) if t in before]
+            if gone:
+                files.discard(c, app.state.data_dir, gone)
+                c.commit()
         return receipt
 
     @api.get("/students", operation_id="student_list")
@@ -89,7 +108,10 @@ def mount(app) -> None:
         inputs = {"类别": category, "内容": content, "来源": source, "出处": provenance, "成绩类型": score_type, "成绩项": score_item,
                   "分值": score, "考试日期": test_date, "签发日期": report_issue_date, "成绩单编号": report_number,
                   "考试类别": test_module}
-        return confirm(c, s, draft, item, inputs, web.command(request, RECORD, ("学生", str(id)), inputs))
+        if (src := source_of(c, draft, "%s", id)) is not None:
+            inputs[SOURCE] = src
+        before = files_of(c, "%s", id)
+        return confirm(c, s, draft, item, inputs, web.command(request, RECORD, ("学生", str(id)), inputs), before)
 
     @api.post("/background-facts/{id}/corrections", operation_id="correct_background_fact")
     def correct_background_fact(request: Request, id: UUID = Path(title=FACT),
@@ -101,6 +123,8 @@ def mount(app) -> None:
         if (bad := draft_conflict(c, draft, item)) is not None:
             return bad
         inputs = {"内容": content, "出处": provenance, "分值": score}
+        if (src := source_of(c, draft, "SELECT student_id FROM background_fact WHERE id = %s", id)) is not None:
+            inputs[SOURCE] = src
         return confirm(c, s, draft, item, inputs, web.command(request, CORRECT, (FACT, str(id)), inputs))
 
     @api.post("/students/{id}/fact-extractions", operation_id="extract_background_facts", openapi_extra=RUNS_AS_TASK)

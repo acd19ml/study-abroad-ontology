@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -165,6 +166,13 @@ def build(version: str) -> dict:
         values = objects.get(obj, {}).get("members", {}).get(member, {}).get("values", {})
         return next((k for k, n in values.items() if n == name), name)
 
+    # 后置属性中的“对象.关系名称” -> 关联表（Q-239）
+    assoc_of = {}
+    for t, spec in T.ASSOC.items():
+        r = els.get(spec["source"])
+        if r and r["from"] in els:
+            assoc_of[f"{els[r['from']]['name']}.{r['name']}"] = t
+
     activities = {}
     for a in (e for e in els.values() if e["id"].startswith("act.")):
         pre_text = str(a.get("pre", "")).strip()
@@ -172,6 +180,10 @@ def build(version: str) -> dict:
         outputs = [els[x]["name"] for x in a.get("outputs", []) if x in els and els[x].get("name") in objects]
         writes, fixed = {}, {}
         for ref in post.get("attributes", []):
+            if ref in assoc_of:  # 多对多引用关系：写关联表的两端（Q-239）
+                t = assoc_of[ref]
+                writes.setdefault(t, set()).update(c for c, *_ in T.ASSOC[t]["cols"])
+                continue
             tc = column_of(ref)
             if tc is None:
                 continue
@@ -211,6 +223,7 @@ def build(version: str) -> dict:
             "execution_level": a.get("execution_level"),
             "writes": {t: sorted(c) for t, c in sorted(writes.items())},
             "creates": creates,
+            "removes": sorted(key_of_id[x] for x in post.get("removes", []) if x in key_of_id),  # 可能删除的对象所在表（Q-239）
             "fixed": fixed,
             "emits": post.get("emits", []),
         }
@@ -262,8 +275,21 @@ def build(version: str) -> dict:
                             "output": sig(x.get("output"))}
                   for o in els.values() for x in o.get("extension_points") or [] if x.get("status", "active") == "active"}
 
+    # 多对多引用关系的关联表：表 -> 起点对象、关系名称、各端的列和对象（Q-239）
+    associations = {}
+    for t, spec in T.ASSOC.items():
+        r = els.get(spec["source"])
+        if not r:
+            continue
+        ends = {}
+        for col, *_rest in spec["cols"]:
+            ref = re.search(r"FK → (\w+)\.id", _rest[2])
+            if ref and ref.group(1) in name_of:
+                ends[col] = name_of[ref.group(1)]
+        associations[t] = {"from": els[r["from"]]["name"], "name": r["name"], "ends": ends}
+
     return {"version": version, "labels": labels, "objects": objects, "facts": facts, "activities": activities,
-            "extensions": extensions,
+            "extensions": extensions, "associations": associations,
             "constraints": sorted(constraints, key=lambda c: c["id"]), "policies": sorted(policies, key=lambda p: p["id"])}
 
 

@@ -42,9 +42,13 @@ def student_detail(conn, sid, categories: list[str]) -> dict | None:
         f["corrections"] = _rows(conn, "SELECT corrected_at, old_content, new_content FROM background_fact_correction"
                                        " WHERE background_fact_id = %s ORDER BY corrected_at", (f["id"],),
                                  ("corrected_at", "old_content", "new_content"))
+        f["source_texts"] = [str(r[0]) for r in conn.execute(  # 事实依据的原文（Q-239）
+            "SELECT l.background_source_text_id FROM background_fact__background_source_text l"
+            " JOIN background_source_text t ON t.id = l.background_source_text_id"
+            " WHERE l.background_fact_id = %s ORDER BY t.pasted_at", (f["id"],))]
     out["facts"] = [{"category": c, "facts": [f for f in facts if f["category"] == c]} for c in categories
                     if any(f["category"] == c for f in facts)]
     out["source_texts"] = _rows(conn, "SELECT id, pasted_at, text, source, file_id FROM background_source_text"
                                       " WHERE student_id = %s ORDER BY pasted_at DESC", (sid,),
-                                ("id", "pasted_at", "text", "source", "file_id"))
+                                ("id", "pasted_at", "text", "source", "file"))
     return out

@@ -300,12 +300,40 @@ def _differs(a, b) -> bool:
     return a is None or (a[0], str(a[1])) != (b[0], str(b[1]))
 
 
+def _check_link(conn, p, a, root, table, ends: dict):
+    """关联的两端都须在当前根对象下（Q-239）。"""
+    spec = p.association(table)
+    if set(ends) != set(spec["ends"]):
+        raise ScopeError(f"{a.id} 写 {table} 须给出两端 {sorted(spec['ends'])}")
+    for col, obj in spec["ends"].items():
+        if root is None or _differs(_root(conn, p, (obj, ends[col])), root):
+            raise ScopeError(f"{a.id} 关联的 {obj} {ends[col]} 不在当前根对象下")
+
+
+def _link(conn, p, a, root, row: Row):
+    _check_link(conn, p, a, root, row.table, row.values)
+    names = list(row.values)
+    conn.execute(sql.SQL("INSERT INTO {} ({}) VALUES ({}) ON CONFLICT DO NOTHING").format(
+        _q(row.table), sql.SQL(", ").join(map(_q, names)), sql.SQL(", ").join(sql.Placeholder() * len(names))),
+        [row.values[n] for n in names])
+    return dict(row.values)
+
+
 def _remove(conn, p, a, root, removes) -> dict:
-    """逐个移除组合成员：表须是本活动写的、成员须在当前根对象下（Q-215）。"""
+    """逐个移除组合成员：表须是本活动写的或后置结果声明删除的、成员须在当前根对象下（Q-215、Q-239）。
+    关联表的一条关联按两端解除。"""
     out = {}
     for table, pk in removes:
+        if p.association(table) is not None:
+            if table not in a.writes or not isinstance(pk, dict):
+                raise ScopeError(f"{a.id} 不能解除 {table} 的关联")
+            _check_link(conn, p, a, root, table, pk)
+            conn.execute(sql.SQL("DELETE FROM {} WHERE {}").format(
+                _q(table), sql.SQL(" AND ").join(sql.SQL("{} = %s").format(_q(c)) for c in pk)), list(pk.values()))
+            out.setdefault(table, []).append(dict(pk))
+            continue
         spec = p.object_of_table(table)
-        if table not in a.writes or spec is None or spec.owner is None:
+        if (table not in a.writes and table not in a.removes) or spec is None or spec.owner is None:
             raise ScopeError(f"{a.id} 不能移除 {table} 的成员")
         if root is None or _differs(_root(conn, p, (spec.name, pk)), root):
             raise ScopeError(f"{a.id} 要移除的 {table} {pk} 不在当前根对象下")
@@ -344,6 +372,9 @@ def _invoke(p, registry, req, conn, started) -> Receipt:
                 if hit:
                     withheld += [(rid, row.item[1]) for rid in hit if (rid, row.item[1]) not in withheld]
                     continue
+            if p.association(row.table) is not None:  # 多对多引用关系的一条关联（Q-239）
+                written.setdefault(row.table, []).append(_link(conn, p, a, root, row))
+                continue
             row = _with_fixed(a, row)
             spec = p.object_of_table(row.table)
             candidates = [t for t in (spec.transitions if spec else ()) if t["by"] == a.id]

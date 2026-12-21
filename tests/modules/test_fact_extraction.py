@@ -97,8 +97,10 @@ def test_confirming_items_one_by_one_records_new_facts_and_corrects_linked_ones(
     c.post(f"/api/fact-extractions/{d['id']}/discard", json={"item": 1})
     d = c.get(f"/api/fact-extractions/{d['id']}").json()
     assert d["status"] == "confirmed" and [i["status"] for i in d["content"]["items"]] == ["confirmed", "discarded"]
-    fact = c.get(f"/api/students/{sid}").json()["facts"][0]["facts"][0]
+    detail = c.get(f"/api/students/{sid}").json()
+    fact = detail["facts"][0]["facts"][0]
     assert fact["content"] == items[0]["fact"]["content"] and len(fact["corrections"]) == 1
+    assert fact["source_texts"] == [detail["source_texts"][0]["id"]]  # 更正所依据的原文（Q-239）
     assert c.get(f"/api/students/{sid}").json()["drafts"] == []
 
 
@@ -146,7 +148,21 @@ def test_transcript_file_is_read_by_the_template_and_a_later_one_overwrites_the_
     overall = d2["content"]["items"][4]
     assert (overall["关系"], overall["旧值"]["分值"], overall["可能传错了文件"]) == ("更正或限定已有", 7.5, True)
     assert c.post(f"/api/students/{sid}/background-facts", json={**overall["fact"], "draft": d2["id"], "item": 4}).status_code == 200
-    grades = c.get(f"/api/students/{sid}").json()["facts"][0]["facts"]
+    detail = c.get(f"/api/students/{sid}").json()
+    grades = detail["facts"][0]["facts"]
     assert len(grades) == 5
     total = next(g for g in grades if g["score_item"] == "雅思总分")
     assert (total["score"], total["test_date"], total["corrections"]) == (6.5, "2026-05-20", [])
+    # 事实依据的原文（Q-239）：总分改依据新成绩单；旧成绩单还被其余四项依据，保留
+    new_text, old_text = (next(t["id"] for t in detail["source_texts"] if t["file"] == f) for f in (fid2, fid))
+    assert total["source_texts"] == [new_text]
+    assert all(g["source_texts"] == [old_text] for g in grades if g is not total)
+    # 其余四项也确认后，旧成绩单不再被依据：连同原始文件删除，旧值和旧成绩文件不保留（Q-186、Q-188）
+    for n in range(4):
+        i = d2["content"]["items"][n]
+        assert c.post(f"/api/students/{sid}/background-facts", json={**i["fact"], "draft": d2["id"], "item": n}).status_code == 200
+    detail = c.get(f"/api/students/{sid}").json()
+    assert [t["id"] for t in detail["source_texts"]] == [new_text]
+    assert all(g["source_texts"] == [new_text] for g in detail["facts"][0]["facts"])
+    assert c.get(f"/api/files/{fid}").status_code == 404 and c.get(f"/api/files/{fid2}").status_code == 200
+    assert len(list((c.app.state.data_dir / "files").rglob("*"))) - len(list((c.app.state.data_dir / "files").glob("*"))) == 1

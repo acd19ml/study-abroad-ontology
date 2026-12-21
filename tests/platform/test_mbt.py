@@ -58,6 +58,7 @@ def test_correct_implementations_pass(report, element):
     ("act.t.paint", "color"),  # 写了后置结果以外的列
     ("act.t.shout", "evt.t.extra"),  # 多发事件
     ("act.t.flip", "状态"),  # 状态转换不对
+    ("act.t.dump", "删除了后置结果以外的 item 行"),  # 删了没有声明的行（Q-239）
 ])
 def test_faulty_implementations_fail_with_the_reason(report, element, why):
     assert status(report, element) == "fail"

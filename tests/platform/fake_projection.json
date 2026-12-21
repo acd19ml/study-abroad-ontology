@@ -36,6 +36,20 @@
    ],
    "writes": {}
   },
+  "act.t.dump": {
+   "emits": [],
+   "object": "盒子",
+   "pre": null,
+   "roles": [
+    "consultant"
+   ],
+   "targeted": true,
+   "writes": {
+    "box": [
+     "note"
+    ]
+   }
+  },
   "act.t.flip": {
    "emits": [
     "evt.t.touched"
@@ -323,6 +337,24 @@
     ]
    }
   },
+  "act.t.retag": {
+   "emits": [],
+   "object": "物品",
+   "pre": null,
+   "removes": [
+    "tag"
+   ],
+   "roles": [
+    "consultant"
+   ],
+   "targeted": true,
+   "writes": {
+    "item__tag": [
+     "item_id",
+     "tag_id"
+    ]
+   }
+  },
   "act.t.seal": {
    "emits": [
     "evt.t.sealed"
@@ -409,6 +441,16 @@
     "=",
     "是"
    ]
+  }
+ },
+ "associations": {
+  "item__tag": {
+   "ends": {
+    "item_id": "物品",
+    "tag_id": "标签"
+   },
+   "from": "物品",
+   "name": "物品的标签"
   }
  },
  "constraints": [
@@ -604,6 +646,25 @@
   }
  },
  "objects": {
+  "标签": {
+   "members": {
+    "文字": {
+     "column": "word"
+    }
+   },
+   "owner": {
+    "column": "box_id",
+    "object": "盒子"
+   },
+   "relations": {
+    "盒子": {
+     "column": "box_id",
+     "many": false,
+     "object": "盒子"
+    }
+   },
+   "table": "tag"
+  },
   "物品": {
    "members": {
     "名称": {
