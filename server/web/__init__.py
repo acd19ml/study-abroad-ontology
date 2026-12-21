@@ -93,14 +93,15 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
     def task_status(task_id: str, s: auth.Subject = Depends(subject), c=Depends(conn)):
         """任务状态（tasks.md 第 5 节）：页面据此轮询。错误只给摘要，规则拦截给规则 ID。"""
         try:
-            row = c.execute("SELECT id, status, attempts, coalesce(error, rule_id), object_table, object_pk FROM task WHERE id = %s",
+            row = c.execute("SELECT id, status, attempts, coalesce(error, rule_id), object_table, object_pk, result->>'run_id'"
+                            " FROM task WHERE id = %s",
                             (str(UUID(task_id)),)).fetchone()
         except ValueError:
             row = None
         if row is None:
             raise NotVisible()
         return {"id": str(row[0]), "status": row[1], "attempts": row[2], "error": row[3],
-                "object": [row[4], row[5]] if row[4] else None}
+                "object": [row[4], row[5]] if row[4] else None, "run_id": row[6]}  # 执行它的运行（跳到观测台）
 
     @api.post("/tasks/{task_id}/pasted-text", operation_id="task_pasted_text")
     def task_pasted_text(task_id: UUID, text: str = Body(embed=True, min_length=1), s: auth.Subject = Depends(subject),

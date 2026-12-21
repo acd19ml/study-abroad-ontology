@@ -116,7 +116,12 @@ def test_a_run_replays_from_what_was_recorded_then_even_after_the_data_changed(e
         ("AI", "决定下一步", pytest.approx(0.01)), ("系统", "judge", None), ("AI", "写回答", pytest.approx(0.02))]
     assert d["cost"] == pytest.approx(0.03) and d["graph"]["nodes"][0]["used"] is True
     assert [(x["question"], x["run_id"]) for x in d["conversation"]] == [("第一问", first), ("能关吗", rid)]
-    assert d["hidden_at"] is not None
+    assert d["hidden_at"] is not None and d["hidden"] is True
+    with psycopg.connect(app.state.db_url) as c:  # 早期运行没存问题、隐藏时没记时间：列表从会话补问题，仍标出已隐藏
+        c.execute("UPDATE run SET detail = detail - 'question' WHERE id = %s", (first,))
+        c.execute("UPDATE conversation SET hidden_at = NULL")
+    row = next(x for x in op.get("/api/runs").json()["runs"] if x["id"] == first)
+    assert row["question"] == "第一问" and row["hidden"] is True and row["hidden_at"] is None
     assert user_id(app, "consultant") not in json.dumps(d)
     assert op.get(f"/api/runs/{uuid.uuid4()}").status_code == 404
 

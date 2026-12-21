@@ -6,7 +6,7 @@ import type { Part, Ref, Step } from "./Answer";
 
 export type GraphData = { nodes: GNode[]; edges: GEdge[] };
 export type SavedStep = { step: number; actor: string; tool: string | null; label?: string; args?: unknown; ret?: string | null;
-  elements: string[]; ms?: number };
+  elements: string[]; ms?: number; cost?: number | null };
 
 /** 生成中的步骤事件或保存的步骤记录 -> 图下的步骤列表。 */
 export function stepsOf(steps: (Step | SavedStep)[] | undefined): GStep[] {
@@ -14,7 +14,7 @@ export function stepsOf(steps: (Step | SavedStep)[] | undefined): GStep[] {
   for (const s of steps ?? []) {
     if ("tool" in s) {
       out.set(s.step, { step: s.step, actor: s.actor, label: s.tool ?? s.label ?? "", args: s.args ?? undefined, ret: s.ret ?? undefined,
-                        nodeIds: s.elements, ms: s.ms });
+                        nodeIds: s.elements, ms: s.ms, cost: s.cost ?? undefined });
       continue;
     }
     const g = out.get(s.step) ?? { step: s.step, actor: s.actor, label: s.node, args: s.args, nodeIds: [] };

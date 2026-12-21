@@ -21,3 +21,7 @@ body { margin: 0; }
 .gnode-label { cursor: pointer; display: block; }
 .basis-active { border-color: #1677ff; box-shadow: 0 0 0 2px #e6f4ff; }
 .ask-cite { cursor: pointer; }
+
+/* 观测台（pages/Observe.tsx、pages/RunDetail.tsx） */
+.run-json { max-height: 320px; overflow: auto; font-size: 12px; margin: 0; }
+.ask-footer { margin-top: 4px; }

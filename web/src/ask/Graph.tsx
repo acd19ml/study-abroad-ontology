@@ -2,7 +2,7 @@
 // 读过但没用到的默认隐藏（showUnused 控制），点步骤高亮其节点，点节点高亮读到它的步骤。upTo 只显示到第几步（观测台回放用）。
 import { ReactFlow, type Edge, type Node } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Button, Space, Tag } from "antd";
+import { Button, Empty, Space, Tag } from "antd";
 import { ACTOR_STYLE, kindColor } from "../model/kinds";
 
 export type GNode = { id: string; kind?: string | null; name: string; step: number; used?: boolean };
@@ -43,10 +43,11 @@ export function Graph({ nodes, edges, steps, selection, onSelect, showUnused, on
 
   return (
     <Space direction="vertical" style={{ width: "100%" }}>
+      {shown.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="这些步骤没有读到模型元素" /> : (
       <div style={{ height, border: "1px solid #f0f0f0", borderRadius: 6 }}>
         <ReactFlow nodes={flowNodes} edges={flowEdges} fitView forceColorMode="light" nodesDraggable={false} nodesConnectable={false}
           proOptions={{ hideAttribution: true }} onNodeClick={(_, n) => onSelect({ node: n.id })} />
-      </div>
+      </div>)}
       {unused.length > 0 && onShowUnused && (
         <Button size="small" type="link" onClick={() => onShowUnused(!showUnused)}>
           {showUnused ? "隐藏未用到的元素" : `另读了 ${unused.length} 个未用到的元素`}

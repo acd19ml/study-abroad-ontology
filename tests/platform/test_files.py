@@ -181,3 +181,4 @@ def test_model_calls_while_parsing_belong_to_the_parse_run_even_when_finished_by
     with psycopg.connect(c.app.state.db_url) as conn:
         runs = [str(r[0]) for r in conn.execute("SELECT id FROM run WHERE kind = 'file_parse'")]
     assert v.runs[0] is not None and runs == [v.runs[0]]
+    assert c.get(f"/api/tasks/{f['task']['id']}").json()["run_id"] == runs[0]  # 后台结果可跳到对应的运行

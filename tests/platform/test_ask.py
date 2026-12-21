@@ -35,7 +35,12 @@ INDEX = {"nodes": {
     "obj.t.other": {"kind": "业务对象", "name": "乙物", "aliases": [], "owner": None, "refs": [], "fields": {}}},
     "edges": [["act.t.close", "条件引用", "pre_check", "被引用于前置条件", "obj.t.order/status"]]}
 
+def refuse(args, ctx):
+    return {"错误": "给的对象类型不对"}
+
+
 TOOLS = [
+    ToolSpec("refuse", "输入不对时返回错误的判定", {}, refuse, card="判定"),
     ToolSpec("lookup", "查一个定义", {}, lookup),
     ToolSpec("judge", "判定一张甲单能否关闭", {"对象": {"type": "string"}}, judge, card="判定"),
     ToolSpec("orders", "列出甲单", {}, orders, instances=True),
@@ -262,3 +267,18 @@ def test_each_model_turn_is_an_ai_step_and_the_run_keeps_the_history_the_model_s
     assert [(x["actor"], x["tool"] or x["label"]) for x in detail["steps"]] == [
         ("AI", "决定下一步"), ("系统", "judge"), ("AI", "写回答")]
     assert detail["history"] == [{"question": "先问一句", "answer": "第一问的回答。"}]
+
+
+def test_saved_answers_say_whether_the_asker_already_marked_them_wrong(make):
+    _, client, cid = make([{"text": ["好。"]}])
+    ask(client, cid)
+    rid = client.get(f"/api/conversations/{cid}/messages").json()["messages"][0]["run_id"]
+    assert client.get(f"/api/conversations/{cid}/messages").json()["messages"][0]["marked_wrong"] is False
+    client.post(f"/api/runs/{rid}/feedback", json={"note": "不对"}, headers={"idempotency-key": "k"}).raise_for_status()
+    assert client.get(f"/api/conversations/{cid}/messages").json()["messages"][0]["marked_wrong"] is True
+
+
+def test_a_tool_error_goes_back_to_the_model_without_making_a_card(make):
+    _, client, cid = make([{"tools": [("refuse", {})]}, {"text": ["换个对象再试。"]}])
+    evs = ask(client, cid)
+    assert "card" not in kinds(evs)

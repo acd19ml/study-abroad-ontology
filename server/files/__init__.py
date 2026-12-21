@@ -138,7 +138,7 @@ def handler(deps: Deps):
 
         def done(step, text):
             _finish(conn, deps.version, params["file"], step, text, tried, started, rid)
-            return {"file": params["file"], "step": step}
+            return {"file": params["file"], "step": step, "run_id": rid}
 
         text = _text_layer(kind, data)
         tried.append({"step": "text_layer", "ok": usable(text), "chars": len((text or "").strip())})
@@ -175,9 +175,9 @@ def handler(deps: Deps):
 def resumer(deps: Deps):
     def resume(conn, params, text, waiting):
         """用户粘贴文字后完成解析。"""
-        _finish(conn, deps.version, params["file"], "pasted", text, waiting.get("tried", []), None,
-                waiting.get("run") or str(uuid.uuid4()))
-        return {"file": params["file"], "step": "pasted"}
+        rid = waiting.get("run") or str(uuid.uuid4())
+        _finish(conn, deps.version, params["file"], "pasted", text, waiting.get("tried", []), None, rid)
+        return {"file": params["file"], "step": "pasted", "run_id": rid}
     return resume
 
 

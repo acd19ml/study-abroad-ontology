@@ -64,7 +64,8 @@ def mount(app) -> None:
         rows = c.execute(f"""
             SELECT r.id::text, r.kind, r.activity_id, r.actor, r.via, r.outcome, r.detail->>'status',
                    coalesce((r.detail->>'unsupported')::int, 0), r.model_version, r.started_at, r.duration_ms,
-                   coalesce(l.cost, 0)::float, f.n, r.detail->>'question'
+                   coalesce(l.cost, 0)::float, f.n,
+                   coalesce(r.detail->>'question', (SELECT question FROM conversation_message WHERE run_id = r.id))
             FROM run r
             LEFT JOIN LATERAL (SELECT sum(cost) AS cost FROM llm_call WHERE run_id = r.id) l ON true
             LEFT JOIN LATERAL (SELECT count(*) AS n FROM run_feedback WHERE run_id = r.id) f ON true
@@ -74,7 +75,7 @@ def mount(app) -> None:
         out = [dict(zip(keys, r)) for r in rows]
         hidden = _hidden(c, [x["id"] for x in out if x["kind"] == "ask"])
         for x in out:
-            x["hidden_at"] = hidden.get(x["id"])
+            x["hidden"], x["hidden_at"] = x["id"] in hidden, hidden.get(x["id"])
         return {"runs": out}
 
     @api.get("/runs/{id}", operation_id="get_run")
@@ -99,12 +100,13 @@ def mount(app) -> None:
                "steps": steps, "llm_calls": calls, "cost": sum(x["cost"] for x in calls),
                "feedback": [dict(zip(("verdict", "note", "created_at"), r)) for r in c.execute(
                    "SELECT verdict, note, created_at FROM run_feedback WHERE run_id = %s ORDER BY created_at", (id,))],
-               "conversation": [], "hidden_at": None}
+               "conversation": [], "hidden": False, "hidden_at": None}
         if kind == "ask":
             out["conversation"] = [dict(zip(("question", "status", "run_id", "created_at"), r)) for r in c.execute(
                 "SELECT question, status, run_id::text, created_at FROM conversation_message WHERE conversation_id ="
                 " (SELECT conversation_id FROM conversation_message WHERE run_id = %s) ORDER BY seq", (id,))]
-            out["hidden_at"] = _hidden(c, [id]).get(id)
+            hidden = _hidden(c, [id])
+            out["hidden"], out["hidden_at"] = id in hidden, hidden.get(id)
         return out
 
     @api.post("/runs/{id}/feedback", operation_id="mark_run_wrong")

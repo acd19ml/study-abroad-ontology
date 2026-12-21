@@ -130,9 +130,10 @@ class Run:
             ret = spec.fn(args, self)
             tid = f"t{len(self.returns) + 1}"
             self.returns[tid] = ret
-            if spec.instances:
+            failed = isinstance(ret, dict) and "错误" in ret  # 输入不对：只把错误交回模型，不生成卡片、不提供点选
+            if spec.instances and not failed:
                 self._collect(ret)
-            if spec.card:
+            if spec.card and not failed:
                 self._card(spec.card, ret)
             elements = list(dict.fromkeys(self._touching))
             nodes, edges = self._grow(elements)

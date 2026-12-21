@@ -9,13 +9,17 @@ import { StudentDetail } from "./StudentDetail";
 import { ApplicationDetail } from "./ApplicationDetail";
 import { PsDocument } from "./PsDocument";
 import { Ask } from "./Ask";
+import { Observe } from "./Observe";
+import { RunDetail } from "./RunDetail";
+import { isOwner, MeContext, type Me } from "../me";
 
-export type Me = { user_id: string; login: string; role: string };
+export type { Me };
 
 export function Shell({ me, logout }: { me: Me; logout: () => void }) {
   const path = useLocation().pathname;
-  const at = path.startsWith("/ask") ? "ask" : path.startsWith("/programs") ? "programs" : path.startsWith("/students") || path.startsWith("/applications") ? "students" : "workbench";
+  const at = path.startsWith("/observe") ? "observe" : path.startsWith("/ask") ? "ask" : path.startsWith("/programs") ? "programs" : path.startsWith("/students") || path.startsWith("/applications") ? "students" : "workbench";
   return (
+    <MeContext.Provider value={me}>
     <Layout style={{ minHeight: "100vh" }}>
       <Layout.Header style={{ display: "flex", alignItems: "center", gap: 16 }}>
         <Menu theme="dark" mode="horizontal" selectedKeys={[at]} style={{ flex: 1 }} items={[
@@ -23,6 +27,8 @@ export function Shell({ me, logout }: { me: Me; logout: () => void }) {
           { key: "students", label: <Link to="/students">学生</Link> },
           { key: "programs", label: <Link to="/programs">项目知识库</Link> },
           { key: "ask", label: <Link to="/ask">问 AI</Link> },
+          // 运营组只对模型负责人显示（US-1906-AC1）
+          ...(isOwner(me) ? [{ key: "ops", label: "运营", children: [{ key: "observe", label: <Link to="/observe">观测台</Link> }] }] : []),
         ]} />
         <span style={{ color: "#fff" }}>{me.login}</span>
         <Button size="small" onClick={logout}>退出</Button>
@@ -38,10 +44,13 @@ export function Shell({ me, logout }: { me: Me; logout: () => void }) {
           <Route path="/programs/:id" element={<ProgramDetail />} />
           <Route path="/ask" element={<Ask />} />
           <Route path="/ask/:cid" element={<Ask />} />
+          {isOwner(me) && <Route path="/observe" element={<Observe />} />}
+          {isOwner(me) && <Route path="/observe/runs/:id" element={<RunDetail />} />}
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </Layout.Content>
     </Layout>
+    </MeContext.Provider>
   );
 }
 

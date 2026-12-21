@@ -104,5 +104,5 @@ def test_task_status_can_be_polled_and_missing_tasks_are_not_found(client):
     c = login(client, "consultant")
     r = c.get(f"/api/tasks/{tid}")
     assert r.status_code == 200
-    assert r.json() == {"id": tid, "status": "pending", "attempts": 0, "error": None, "object": ["box", "1"]}
+    assert r.json() == {"id": tid, "status": "pending", "attempts": 0, "error": None, "object": ["box", "1"], "run_id": None}
     assert c.get("/api/tasks/00000000-0000-0000-0000-000000000000").status_code == 404

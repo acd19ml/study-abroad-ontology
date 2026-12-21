@@ -7,10 +7,11 @@ import { get, post } from "../api";
 import { Answer, ObjectRef, type Instance, type Part, type Step } from "../ask/Answer";
 import { Inspector, stepsOf, type Focus, type GraphData, type SavedStep } from "../ask/Inspector";
 import { readEvents } from "../ask/stream";
+import { AnswerFooter } from "../ask/Feedback";
 
 type Conv = { id: string; title: string | null; updated_at: string };
 type Message = { id: string; question: string; status: string; parts: Part[]; focus: Instance[] | null; failed_step?: string | null;
-  steps?: (Step | SavedStep)[]; graph?: GraphData | null; progress?: { done: number; total: number } | null };
+  run_id?: string | null; marked_wrong?: boolean; steps?: (Step | SavedStep)[]; graph?: GraphData | null; progress?: { done: number; total: number } | null };
 // 侧栏看哪一问：key 为消息 ID，生成中为 "live"；follow 表示跟随最新一问（手动切换后不再跳转，Q-134）
 type Side = { key: string; tab: string; focus: Focus; follow: boolean };
 
@@ -154,6 +155,8 @@ export function Ask() {
                   names={names} onChoose={(i) => saveFocus([i])}
                   onReason={() => openSide(keyOf(m), "reason", null)}
                   onCite={(para, n) => openSide(keyOf(m), "basis", { para, n })} />
+                {m !== live && <AnswerFooter runId={m.run_id} status={m.status} marked={m.marked_wrong}
+                  onMarked={() => setMessages((ms) => ms.map((x) => (x.id === m.id ? { ...x, marked_wrong: true } : x)))} />}
               </Space>
             </Card>
           ))}
