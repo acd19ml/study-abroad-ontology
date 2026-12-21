@@ -80,7 +80,7 @@ class Run:
         self.citations: list[dict] = []
         self.step = 0
         self.current = "理解问题"
-        self.started = time.monotonic()
+        self.started = self._turn_started = time.monotonic()
         self.tool_lock = threading.Lock()  # 工具调用串行：步骤、tN 编号和本步涉及的元素一一对应
         self._touching: list[str] = []
         self.steps: list[dict] = []
@@ -145,6 +145,27 @@ class Run:
         schema = {"type": "object", "properties": spec.params,
                   "required": spec.required if spec.required is not None else list(spec.params)}
         return StructuredTool.from_function(func=call, name=spec.name, description=spec.description, args_schema=schema)
+
+    def _turns(self):
+        """每轮模型调用记为一个 AI 步骤（Q-247 第 2 项）：调用开始“思考”，结束时按有无工具调用定为“决定下一步”或“写回答”。
+        费用只在 llm_call；观测台按先后把同一运行的模型调用与 AI 步骤配对。"""
+        from langchain_core.callbacks import BaseCallbackHandler
+        run = self
+
+        class Turns(BaseCallbackHandler):
+            def on_chat_model_start(self, serialized, messages, **kw):
+                run._turn_started = time.monotonic()
+                run._step("AI", "思考", "running")
+
+            def on_llm_end(self, response, **kw):
+                msg = getattr(response.generations[0][0], "message", None) if response.generations and response.generations[0] else None
+                label = "决定下一步" if getattr(msg, "tool_calls", None) else "写回答"
+                usage = getattr(msg, "usage_metadata", None) or {}
+                ms = int((time.monotonic() - run._turn_started) * 1000)
+                run.steps.append({"step": run.step, "actor": "AI", "tool": None, "label": label, "args": None, "ret": None,
+                                  "ms": ms, "elements": [], "tokens": {k: usage.get(k) for k in ("input_tokens", "output_tokens")}})
+                run._step("AI", label, "done", ms=ms)
+        return Turns()
 
     def touch(self, element_ids) -> None:
         """工具报告本步读到或产生的模型元素（推理图的节点）。"""
@@ -265,8 +286,8 @@ class Run:
             for q, a in self.history:
                 msgs += [HumanMessage(q), AIMessage(a)]
             msgs.append(HumanMessage(self._question()))
-            self._step("AI", "理解问题", "running")
-            for chunk, _meta in agent.stream({"messages": msgs}, stream_mode="messages"):
+            for chunk, _meta in agent.stream({"messages": msgs}, stream_mode="messages",
+                                             config={"callbacks": [self._turns()]}):
                 if self.stop_flag.is_set():
                     raise Stopped()
                 if isinstance(chunk, AIMessageChunk) and isinstance(chunk.content, str) and chunk.content:
@@ -292,7 +313,8 @@ class Run:
         outcome = "error" if status == "failed" else "ok"
         detail = {"status": status, "returns": self.returns, "citations": self.citations, "unsupported": self.unsupported,
                   "steps": self.steps, "graph": self._graph(), "failed_step": failed, "message": self.message_id,
-                  "parts": self.parts, "question": self.question, "focus": self.focus}
+                  "parts": self.parts, "question": self.question, "focus": self.focus,
+                  "history": [{"question": q, "answer": a} for q, a in self.history]}
         with psycopg.connect(self.db_url) as c:
             with c.transaction():
                 c.execute("UPDATE conversation_message SET status = %s, parts = %s, failed_step = %s, run_id = %s,"

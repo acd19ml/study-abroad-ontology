@@ -65,6 +65,8 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
             tools=ask_tools.build(projection, app.state.semantic, app.state.db_url),
             system_prompt=ask_tools.system_prompt(projection, app.state.semantic), semantic=app.state.semantic)
     ask_ai.mount(app, ask)
+    from server import observe
+    observe.mount(app)
     check_registry(projection, registry, program_knowledge.ACTIVITIES + student_profile.ACTIVITIES + application.ACTIVITIES + ps.ACTIVITIES)
     return web.finish(app)
 

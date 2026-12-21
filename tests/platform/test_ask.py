@@ -147,7 +147,7 @@ def test_a_second_question_is_refused_while_one_is_generating(make):
     _, client, cid = make([{"text": ["想一想"], "wait": gate}])
     with client.stream("POST", f"/api/conversations/{cid}/messages", json={"question": "一"}) as r:
         for line in r.iter_lines():
-            if line.startswith("event: step"):
+            if line.startswith("event: step") and not gate.is_set():
                 assert client.post(f"/api/conversations/{cid}/messages", json={"question": "二"}).status_code == 409
                 gate.set()
 
@@ -247,5 +247,18 @@ def test_saved_answers_come_back_with_their_reasoning_graph_and_steps(make):
     _, client, cid = make([{"tools": [("lookup", {}), ("judge", {"对象": "o1"})]}, {"text": ["是[[t2.判定]]。"]}])
     ask(client, cid)
     m = client.get(f"/api/conversations/{cid}/messages").json()["messages"][0]
-    assert [(s["actor"], s["tool"]) for s in m["steps"]] == [("读取", "lookup"), ("系统", "judge")]
+    assert [(s["actor"], s["tool"]) for s in m["steps"] if s["tool"]] == [("读取", "lookup"), ("系统", "judge")]
     assert {n["id"]: n["used"] for n in m["graph"]["nodes"]}["obj.t.other"] is False
+
+
+def test_each_model_turn_is_an_ai_step_and_the_run_keeps_the_history_the_model_saw(make):
+    app, client, cid = make([{"text": ["第一问的回答。"]}, {"tools": [("judge", {"对象": "o1"})]}, {"text": ["是[[t1.判定]]。"]}])
+    ask(client, cid, question="先问一句")
+    evs = ask(client, cid, question="那能关吗")
+    ai = [(d["node"], d["status"]) for k, d in evs if k == "step" and d["actor"] == "AI"]
+    assert ai == [("思考", "running"), ("决定下一步", "done"), ("思考", "running"), ("写回答", "done")]
+    with psycopg.connect(app.state.db_url) as c:
+        detail = c.execute("SELECT detail FROM run WHERE id = %s", (evs[-1][1]["run_id"],)).fetchone()[0]
+    assert [(x["actor"], x["tool"] or x["label"]) for x in detail["steps"]] == [
+        ("AI", "决定下一步"), ("系统", "judge"), ("AI", "写回答")]
+    assert detail["history"] == [{"question": "先问一句", "answer": "第一问的回答。"}]

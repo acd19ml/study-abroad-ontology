@@ -5,18 +5,21 @@ import { Graph, type GEdge, type GNode, type GStep, type Selection } from "./Gra
 import type { Part, Ref, Step } from "./Answer";
 
 export type GraphData = { nodes: GNode[]; edges: GEdge[] };
-export type SavedStep = { step: number; actor: string; tool: string; args?: unknown; ret?: string; elements: string[]; ms?: number };
+export type SavedStep = { step: number; actor: string; tool: string | null; label?: string; args?: unknown; ret?: string | null;
+  elements: string[]; ms?: number };
 
 /** 生成中的步骤事件或保存的步骤记录 -> 图下的步骤列表。 */
 export function stepsOf(steps: (Step | SavedStep)[] | undefined): GStep[] {
   const out = new Map<number, GStep>();
   for (const s of steps ?? []) {
     if ("tool" in s) {
-      out.set(s.step, { step: s.step, actor: s.actor, label: s.tool, args: s.args, ret: s.ret, nodeIds: s.elements, ms: s.ms });
+      out.set(s.step, { step: s.step, actor: s.actor, label: s.tool ?? s.label ?? "", args: s.args ?? undefined, ret: s.ret ?? undefined,
+                        nodeIds: s.elements, ms: s.ms });
       continue;
     }
     const g = out.get(s.step) ?? { step: s.step, actor: s.actor, label: s.node, args: s.args, nodeIds: [] };
-    if (s.status === "done") Object.assign(g, { ret: s.ret, nodeIds: ((s as any).nodes ?? []).map((n: GNode) => n.id) });
+    if (s.status === "done") Object.assign(g, { label: s.node, ret: s.ret, ms: (s as any).ms ?? g.ms,
+      nodeIds: ((s as any).nodes ?? []).map((n: GNode) => n.id) });
     out.set(s.step, g);
   }
   return [...out.values()].sort((a, b) => a.step - b.step);
