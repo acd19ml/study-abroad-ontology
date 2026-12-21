@@ -19,9 +19,10 @@ _UNSET = object()
 
 
 def create_app(db_url: str | None = None, clock=None, projection: Projection | None = None, registry: Registry | None = None,
-               fetch=None, llm_client=_UNSET, data_dir=None, ocr=_UNSET, ask=_UNSET):
+               fetch=None, llm_client=_UNSET, data_dir=None, ocr=_UNSET, ask=_UNSET, *, schools=None):
     """llm_client：大模型出口，缺省按环境变量配置（没配为 None）；测试传假实现。data_dir：上传文件的数据盘目录。
-    ask：问 AI 的模型与工具（server.ask_ai.Ask）；测试传假模型、假工具。"""
+    ask：问 AI 的模型与工具（server.ask_ai.Ask）；测试传假模型、假工具。
+    schools：按校名索引的学校配置，默认读仓库中的配置。"""
     import json
     db_url = db_url or os.environ.get("DATABASE_URL", "postgresql://apply:apply-local@127.0.0.1:54329/apply")
     if projection is None:
@@ -38,7 +39,7 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
         llm_client = llm.Llm(cfg, db_url) if cfg else None
     if registry is None:
         registry = Registry()
-        program_knowledge.register(registry, projection, fetch=fetch, clock=clock)
+        program_knowledge.register(registry, projection, fetch=fetch, clock=clock, schools=schools)
         student_profile.register(registry, projection, clock=clock, llm_client=llm_client, db_url=db_url)
         application.register(registry, projection, clock=clock)
         ps.register(registry, projection, clock=clock)

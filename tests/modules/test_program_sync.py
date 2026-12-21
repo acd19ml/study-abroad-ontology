@@ -109,6 +109,49 @@ def test_unreachable_page_keeps_the_value_lists_it_pending_and_next_success_clea
     assert env.detail(R07)["requirements"][0]["pending"] == []
 
 
+def test_resync_stores_math_course_tables_with_their_official_source(empty_db):
+    programmes = {
+        "Master of Science (MSc) in Mathematical Finance": (
+            "master-of-science-msc-in-mathematical-finance", "mfin", "Financial Mathematics"),
+        "Master of Science (MSc) in Operational Research & Business Statistics": (
+            "master-of-science-msc-in-operational-research-and-business-statistics", "orbs", "Actuarial Statistics"),
+    }
+    catalog = "https://ar.hkbu.edu.hk/tpg-admissions/programmes"
+    pages = {catalog: ""}
+    for name, (slug, path, course) in programmes.items():
+        entry = f"{catalog}/{slug}"
+        pages[catalog] += f'<a href="{entry}">{name.replace("&", "&amp;")}</a>'
+        pages[entry] = """<main><div class="rte-field-row">
+          <p><span class="rte-field-row__title">Year of Entry</span>2027 September</p>
+        </div></main>"""
+        pages[f"https://www.math.hkbu.edu.hk/{path}/course-offerings"] = f"""<main><table>
+          <tr><th>Core Courses (Required Units: 15 Units)</th></tr>
+          <tr><td>{course}</td><td>3</td></tr>
+          <tr><th>Elective Courses (Required Units: 15 Units)</th></tr>
+        </table></main>"""
+
+    migrate(empty_db)
+    app = create_app(empty_db, fetch=pages.__getitem__)
+    client = login(TestClient(app), "consultant")
+
+    def sync():
+        client.post("/api/programs/resync").raise_for_status()
+        worker.drain(empty_db, app.state.projection, app.state.registry, lambda: datetime.now(timezone.utc))
+        return {p["id"]: client.get(f"/api/programs/{p['id']}").json()
+                for g in client.get("/api/programs").json()["groups"] for s in g["schools"] for p in s["programs"]}
+
+    first = sync()
+    assert len(first) == 2
+    for detail in first.values():
+        _, path, course = programmes[detail["program_name_en"]]
+        [requirement] = detail["requirements"]
+        assert course in requirement["curriculum"]
+        [source] = [src for src in requirement["sources"] if src["item"] == "curriculum"]
+        assert source["source_page"] == f"https://www.math.hkbu.edu.hk/{path}/course-offerings"
+        assert all(p["item"] != "curriculum" for p in requirement["pending"])
+    assert sync() == first
+
+
 
 
 PSYCHOLOGY_URL = "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-social-sciences-msocsc-in-psychology"

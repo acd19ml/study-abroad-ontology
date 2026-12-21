@@ -86,6 +86,20 @@ programs:
     pages:
       - {parser: ar_programme, url: "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-arts-ma-in-chinese-literature-language-and-culture"}
       - {parser: chi_structure, url: "https://chi.hkbu.edu.hk/course-information/master-of-arts-program.html"}
+  - name: Master of Science (MSc) in Mathematical Finance
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-mathematical-finance
+      - parser: curriculum_section
+        url: https://www.math.hkbu.edu.hk/mfin/course-offerings
+        options: {selector: 'main table', marker: Elective Courses}
+  - name: Master of Science (MSc) in Operational Research & Business Statistics
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-operational-research-and-business-statistics
+      - parser: curriculum_section
+        url: https://www.math.hkbu.edu.hk/orbs/course-offerings
+        options: {selector: 'main table', marker: Elective Courses}
   - name: Master of Science (MSc) in Environmental and Public Health Management
     pages:
       - {parser: ar_programme, url: "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-environmental-and-public-health-management"}
