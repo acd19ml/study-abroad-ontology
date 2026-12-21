@@ -1,0 +1,253 @@
+"""一问的执行（ask_ai.md 第 2 节；回答协议第 2～5 节）：LangChain create_agent 作为库（ADR 0006），外面是项目自己的运行时。
+
+- 工具经包装：返回登记为本问第 n 次返回 tn，开头列出可引用的顶层项；判定、事实、排序工具一返回即推送卡片，
+  同一问中同一项指标的第二个结果生成比较表（之后只追加新行）；offer_choices 只接受读数据工具返回过的实例。
+- 模型文字按段（空行结束）收齐后解析引用再推送；解析不到的标“无依据”，计入越界。
+- 停止：设标记，在下一个文字分块或工具调用时生效；未收齐的段丢弃。
+- 结束：同一事务写消息终态与运行记录，提交后发 end。问 AI 只读，不调用业务活动入口。
+"""
+from __future__ import annotations
+
+import json
+import threading
+import time
+import uuid
+from dataclasses import dataclass, field
+from typing import Any, Callable
+
+import psycopg
+from psycopg.types.json import Jsonb
+
+from server.ask_ai.cite import resolve
+
+# 回答规则（协议第 1、3 节）：与业务无关，业务定义由语义服务按能力组装（第 3 段）
+RULES = """你是只读的业务助手，只根据工具返回作答，不编造数据。
+回答规则：
+1. 判定、事实取值、排序结果由系统以卡片显示，你只做文字解释；不要拼装表格、组件、HTML 或链接。
+2. 文字里出现业务值、判定、对象时，写行内引用标记：[[tN.键]]（本问第 N 次工具返回中的一项，可接更深的键名或从 1 起的位置）、[[fN]]（焦点对象）、[[元素编号]]（模型元素）。每次工具返回开头列出了可引用的项。
+3. 只用段落、列表、加粗。段与段之间空一行。
+4. 需要用户从几个对象中选一个时，调用 offer_choices，只能列出工具返回过的实例。"""
+
+
+@dataclass
+class ToolSpec:
+    """card：判定 / 事实 / 排序，返回即推送卡片（返回中的“指标”“对象”和“判定”或“取值”或“结果”）；
+    instances：读业务数据的工具，返回中的“实例”可供 offer_choices 点选。"""
+    name: str
+    description: str
+    params: dict
+    fn: Callable[[dict, Any], dict]
+    card: str | None = None
+    instances: bool = False
+    required: list[str] | None = None
+
+
+@dataclass
+class Ask:
+    model: Any  # LangChain 聊天模型（llm.chat_model("ask_ai")；测试为假模型）
+    tools: list[ToolSpec] = field(default_factory=list)
+    system_prompt: Callable[[list], str] | None = None  # 焦点 -> 系统提示；缺省只有回答规则
+
+
+class Stopped(Exception):
+    pass
+
+
+VALUE_KEYS = ("判定", "取值", "结果")
+
+
+class Run:
+    def __init__(self, ask: Ask, db_url: str, message_id: str, run_id: str, question: str, focus: list | None,
+                 history: list, version: str, describe: Callable[[list], dict], actor: tuple, context: Any = None):
+        self.ask, self.db_url, self.message_id, self.run_id = ask, db_url, message_id, run_id
+        self.question, self.focus, self.history, self.version = question, focus or [], history, version
+        self.describe, self.actor, self.context = describe, actor, context
+        self.focus_map = {f"f{k}": f for k, f in enumerate(self.focus, 1)}
+        self.events: list[tuple[str, dict]] = []
+        self.cond = threading.Condition()
+        self.finished = False
+        self.stop_flag = threading.Event()
+        self.parts: list[dict] = []
+        self.returns: dict[str, dict] = {}
+        self.instances: set[tuple[str, str]] = set()
+        self.by_metric: dict[tuple, list[str]] = {}
+        self.tables: dict[tuple, dict] = {}
+        self.buffer = ""
+        self.unsupported = 0
+        self.citations: list[dict] = []
+        self.step = 0
+        self.current = "理解问题"
+        self.started = time.monotonic()
+
+    # ---------- 事件 ----------
+
+    def emit(self, kind: str, data: dict) -> None:
+        with self.cond:
+            # 已发的不再改写：存一份副本，之后对卡片、表格的增补不影响已发事件
+            self.events.append((kind, json.loads(json.dumps({**data, "message": self.message_id}, ensure_ascii=False, default=str))))
+            self.cond.notify_all()
+
+    def subscribe(self):
+        i = 0
+        while True:
+            with self.cond:
+                while i >= len(self.events) and not self.finished:
+                    self.cond.wait(1)
+                batch, i = self.events[i:], len(self.events)
+                done = self.finished
+            yield from batch
+            if done and i >= len(self.events):
+                return
+
+    def _step(self, actor: str, node: str, status: str, **extra) -> None:
+        if status == "running":
+            self.step += 1
+            self.current = node
+        self.emit("step", {"step": self.step, "actor": actor, "node": node, "status": status, **extra})
+
+    # ---------- 工具 ----------
+
+    def _wrap(self, spec: ToolSpec):
+        from langchain_core.tools import StructuredTool
+
+        def call(**args):
+            if self.stop_flag.is_set():
+                raise Stopped()
+            self._step("系统" if spec.card else "读取", spec.name, "running", args=args)
+            ret = spec.fn(args, self)
+            tid = f"t{len(self.returns) + 1}"
+            self.returns[tid] = ret
+            if spec.instances:
+                for x in ret.get("实例") or []:
+                    self.instances.add((x.get("类型"), str(x.get("id"))))
+            if spec.card:
+                self._card(spec.card, ret)
+            self._step("系统" if spec.card else "读取", spec.name, "done", ret=tid)
+            head = f"[{tid}] 可引用：" + "、".join(f"[[{tid}.{k}]]" for k in ret) if isinstance(ret, dict) else f"[{tid}]"
+            return head + "\n" + json.dumps(ret, ensure_ascii=False, default=str)
+
+        schema = {"type": "object", "properties": spec.params,
+                  "required": spec.required if spec.required is not None else list(spec.params)}
+        return StructuredTool.from_function(func=call, name=spec.name, description=spec.description, args_schema=schema)
+
+    def _offer(self, args, _ctx) -> dict:
+        kind, ids = args.get("对象类型"), [str(x) for x in args.get("实例") or []]
+        bad = [i for i in ids if (kind, i) not in self.instances]
+        if bad or not ids:
+            return {"错误": f"只能列出本问中工具返回过的{kind}实例；没有返回过的：{bad or '（空）'}"}
+        part = {"type": "choices", "object_type": kind, "instances": [{"类型": kind, "id": i} for i in ids],
+                "note": args.get("说明")}
+        self.parts.append(part)
+        self.emit("choices", part)
+        return {"已显示": len(ids)}
+
+    def _card(self, category: str, ret: dict) -> None:
+        cid = f"c{sum(p['type'] == 'card' for p in self.parts) + 1}"
+        value = next((ret[k] for k in VALUE_KEYS if k in ret), None)
+        card = {"type": "card", "card": cid, "category": category, "metric": ret.get("指标"), "object": ret.get("对象"),
+                "value": value, "basis": {k: v for k, v in ret.items() if k not in ("指标", "对象", *VALUE_KEYS)},
+                "return": f"t{len(self.returns)}"}
+        self.parts.append(card)
+        self.emit("card", card)
+        key = (category, ret.get("指标"))
+        same = self.by_metric.setdefault(key, [])
+        same.append(cid)
+        row = lambda c: {"card": c, "object": next(p["object"] for p in self.parts if p.get("card") == c)}  # noqa: E731
+        if len(same) == 2:
+            table = {"type": "table", "table": f"tb{len(self.tables) + 1}", "category": category, "metric": key[1],
+                     "rows": [row(c) for c in same]}
+            self.tables[key] = table
+            self.parts.append(table)
+            self.emit("table", table)
+        elif len(same) > 2:
+            self.tables[key]["rows"].append(row(cid))
+            self.emit("table", {**{k: v for k, v in self.tables[key].items() if k != "rows"}, "rows": [row(cid)]})
+
+    # ---------- 文字 ----------
+
+    def _text(self, chunk: str) -> None:
+        if self.stop_flag.is_set():
+            raise Stopped()
+        self.buffer += chunk
+        while "\n\n" in self.buffer:
+            para, self.buffer = self.buffer.split("\n\n", 1)
+            self._paragraph(para)
+
+    def _paragraph(self, text: str) -> None:
+        if not text.strip():
+            return
+        r = resolve(text.strip(), self.returns, self.focus_map, lambda ids: {
+            i: d["name"] for i, d in self.describe(ids).items()})
+        self.unsupported += r["unsupported"]
+        self.citations += [{"ref": x["ref"], "ok": x["ok"]} for x in r["refs"]]
+        part = {"type": "text", "para": sum(p["type"] == "text" for p in self.parts) + 1, "markdown": r["markdown"],
+                "refs": r["refs"]}
+        self.parts.append(part)
+        self.emit("text", part)
+
+    # ---------- 执行 ----------
+
+    def execute(self) -> None:
+        from langchain.agents import create_agent
+        from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage
+
+        status, failed = "completed", None
+        try:
+            offer = ToolSpec("offer_choices", "显示可点选的对象（只能是本问中工具返回过的实例）",
+                             {"对象类型": {"type": "string"}, "实例": {"type": "array", "items": {"type": "string"}},
+                              "说明": {"type": "string"}}, self._offer, required=["对象类型", "实例"])
+            tools = [self._wrap(t) for t in [*self.ask.tools, offer]]
+            prompt = self.ask.system_prompt(self.focus) if self.ask.system_prompt else RULES
+            agent = create_agent(self.ask.model, tools=tools, system_prompt=prompt)
+            msgs = []
+            for q, a in self.history:
+                msgs += [HumanMessage(q), AIMessage(a)]
+            msgs.append(HumanMessage(self._question()))
+            self._step("AI", "理解问题", "running")
+            for chunk, _meta in agent.stream({"messages": msgs}, stream_mode="messages"):
+                if self.stop_flag.is_set():
+                    raise Stopped()
+                if isinstance(chunk, AIMessageChunk) and isinstance(chunk.content, str) and chunk.content:
+                    self._text(chunk.content)
+            self._paragraph(self.buffer)
+            self.buffer = ""
+        except Stopped:
+            status = "stopped"
+        except Exception as ex:  # noqa: BLE001 —— 大模型或工具失败：注明哪一步，已发出的保留
+            if self.stop_flag.is_set():
+                status = "stopped"
+            else:
+                status, failed = "failed", f"{self.current}：{type(ex).__name__}: {ex}"[:500]
+        self._finish(status, failed)
+
+    def _question(self) -> str:
+        if not self.focus:
+            return self.question
+        lines = [f"[[{k}]]：{json.dumps(v, ensure_ascii=False)}" for k, v in self.focus_map.items()]
+        return self.question + "\n\n焦点对象（可用 [[fN]] 引用）：\n" + "\n".join(lines)
+
+    def _finish(self, status: str, failed: str | None) -> None:
+        outcome = "error" if status == "failed" else "ok"
+        detail = {"status": status, "returns": self.returns, "citations": self.citations, "unsupported": self.unsupported,
+                  "steps": self.step, "failed_step": failed, "message": self.message_id}
+        with psycopg.connect(self.db_url) as c:
+            with c.transaction():
+                c.execute("UPDATE conversation_message SET status = %s, parts = %s, failed_step = %s, run_id = %s,"
+                          " finished_at = now() WHERE id = %s",
+                          (status, Jsonb(self.parts), failed, self.run_id, self.message_id))
+                c.execute("INSERT INTO run (id, kind, actor, via, request, outcome, detail, model_version, duration_ms)"
+                          " VALUES (%s, 'ask', %s, 'page', %s, %s, %s, %s, %s)",
+                          (self.run_id, self.actor[0], Jsonb({"question": self.question, "focus": self.focus}), outcome,
+                           Jsonb(json.loads(json.dumps(detail, ensure_ascii=False, default=str))), self.version,
+                           int((time.monotonic() - self.started) * 1000)))
+        end = {"run_id": self.run_id, "status": status}
+        if failed:
+            end["failed_step"] = failed
+        self.emit("end", end)
+        with self.cond:
+            self.finished = True
+            self.cond.notify_all()
+
+
+def new_ids() -> tuple[str, str]:
+    return str(uuid.uuid4()), str(uuid.uuid4())

@@ -1,0 +1,173 @@
+"""问 AI 的协议测试（回答协议第 8 节；ask_ai.md 第 4 节）：假模型、假工具，经发问接口看事件顺序与保存的回答。
+工具与名称都是假的，不含业务内容。"""
+import json
+import threading
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+
+from server.ask_ai import Ask, ToolSpec
+from server.db.migrate import migrate
+from server.main import create_app, login
+from tests.platform.fake_chat import ScriptedChat
+
+
+def judge(args, ctx):
+    return {"指标": "act.t.close", "对象": {"类型": "甲单", "id": args["对象"]}, "判定": "不能执行", "条件": ["甲单.状态 = 开着"]}
+
+
+def orders(args, ctx):
+    return {"实例": [{"类型": "甲单", "id": "o1"}, {"类型": "甲单", "id": "o2"}]}
+
+
+TOOLS = [
+    ToolSpec("judge", "判定一张甲单能否关闭", {"对象": {"type": "string"}}, judge, card="判定"),
+    ToolSpec("orders", "列出甲单", {}, orders, instances=True),
+]
+
+
+def events(resp) -> list[tuple[str, dict]]:
+    out, name = [], None
+    for line in resp.iter_lines():
+        if line.startswith("event:"):
+            name = line.split(":", 1)[1].strip()
+        elif line.startswith("data:"):
+            out.append((name, json.loads(line.split(":", 1)[1])))
+    return out
+
+
+@pytest.fixture
+def make(empty_db):
+    migrate(empty_db)
+
+    def build(script, fail_at=None):
+        app = create_app(empty_db, ask=Ask(model=ScriptedChat(script=script, fail_at=fail_at), tools=TOOLS))
+        client = login(TestClient(app), "consultant")
+        cid = client.post("/api/conversations", json={}).json()["id"]
+        return app, client, cid
+    return build
+
+
+def ask(client, cid, question="甲单能关吗", focus=None):
+    with client.stream("POST", f"/api/conversations/{cid}/messages", json={"question": question, "focus": focus}) as r:
+        assert r.status_code == 200
+        return events(r)
+
+
+def kinds(evs):
+    return [k for k, _ in evs if k in ("card", "table", "choices", "text", "end")]
+
+
+def test_a_judgement_card_is_pushed_when_the_tool_returns_before_any_text(make):
+    _, client, cid = make([{"tools": [("judge", {"对象": "o1"})]},
+                           {"text": ["结论：", "[[t1.判定]]。\n\n", "说明：状态不对。"]}])
+    evs = ask(client, cid)
+    assert kinds(evs) == ["card", "text", "text", "end"]
+    card = evs[[k for k, _ in evs].index("card")][1]
+    assert (card["category"], card["metric"], card["object"]["id"], card["value"]) == ("判定", "act.t.close", "o1", "不能执行")
+    text = [d for k, d in evs if k == "text"][0]
+    assert text["markdown"] == "结论：[[1]]。" and text["refs"][0]["value"] == "不能执行"
+    assert evs[-1][1]["status"] == "completed" and evs[-1][1]["run_id"]
+
+
+def test_the_second_result_of_the_same_judgement_makes_a_comparison_table_that_reuses_the_cards(make):
+    _, client, cid = make([{"tools": [("judge", {"对象": "o1"}), ("judge", {"对象": "o2"})]},
+                           {"tools": [("judge", {"对象": "o3"})]}, {"text": ["好了"]}])
+    evs = ask(client, cid)
+    assert kinds(evs) == ["card", "card", "table", "card", "table", "text", "end"]
+    cards = [d["card"] for k, d in evs if k == "card"]
+    tables = [d for k, d in evs if k == "table"]
+    assert tables[0]["metric"] == "act.t.close" and [r["card"] for r in tables[0]["rows"]] == cards[:2]
+    assert tables[1]["table"] == tables[0]["table"] and [r["card"] for r in tables[1]["rows"]] == [cards[2]]  # 只追加新行
+
+
+def test_choices_only_offer_instances_a_data_tool_returned(make):
+    _, client, cid = make([{"tools": [("offer_choices", {"对象类型": "甲单", "实例": ["o1"], "说明": "选一张"})]},
+                           {"tools": [("orders", {})]},
+                           {"tools": [("offer_choices", {"对象类型": "甲单", "实例": ["o1", "o9"], "说明": "选一张"})]},
+                           {"tools": [("offer_choices", {"对象类型": "甲单", "实例": ["o2", "o1"], "说明": "选一张"})]},
+                           {"text": ["选吧"]}])
+    evs = ask(client, cid)
+    choices = [d for k, d in evs if k == "choices"]
+    assert len(choices) == 1 and [x["id"] for x in choices[0]["instances"]] == ["o2", "o1"]
+
+
+def test_unresolvable_citations_show_as_unsupported_and_are_counted_in_the_run(make):
+    app, client, cid = make([{"tools": [("judge", {"对象": "o1"})]}, {"text": ["是[[t1.判定]]，也是[[t1.编的]]。"]}])
+    evs = ask(client, cid)
+    text = [d for k, d in evs if k == "text"][0]
+    assert [r["ok"] for r in text["refs"]] == [True, False]
+    with psycopg.connect(app.state.db_url) as c:
+        detail = c.execute("SELECT detail FROM run WHERE id = %s", (evs[-1][1]["run_id"],)).fetchone()[0]
+    assert detail["unsupported"] == 1 and detail["returns"]["t1"]["判定"] == "不能执行"
+
+
+def test_stopping_keeps_what_was_sent_and_drops_the_unfinished_paragraph(make):
+    gate = threading.Event()
+    _, client, cid = make([{"text": ["第一段。\n\n", "第二段还没"], "wait": gate}, {"text": ["不该出现"]}])
+    got = []
+    with client.stream("POST", f"/api/conversations/{cid}/messages", json={"question": "说说"}) as r:
+        name = None
+        for line in r.iter_lines():
+            if line.startswith("event:"):
+                name = line.split(":", 1)[1].strip()
+            elif line.startswith("data:"):
+                got.append((name, json.loads(line.split(":", 1)[1])))
+                if name == "text":
+                    mid = got[-1][1]["message"]
+                    assert client.post(f"/api/conversations/{cid}/messages/{mid}/stop").status_code == 200
+                    gate.set()
+    assert [d["markdown"] for k, d in got if k == "text"] == ["第一段。"]
+    assert got[-1] == ("end", got[-1][1]) and got[-1][1]["status"] == "stopped"
+    saved = client.get(f"/api/conversations/{cid}/messages").json()["messages"][0]
+    assert saved["status"] == "stopped" and [p["markdown"] for p in saved["parts"] if p["type"] == "text"] == ["第一段。"]
+
+
+def test_a_second_question_is_refused_while_one_is_generating(make):
+    gate = threading.Event()
+    _, client, cid = make([{"text": ["想一想"], "wait": gate}])
+    with client.stream("POST", f"/api/conversations/{cid}/messages", json={"question": "一"}) as r:
+        for line in r.iter_lines():
+            if line.startswith("event: step"):
+                assert client.post(f"/api/conversations/{cid}/messages", json={"question": "二"}).status_code == 409
+                gate.set()
+
+
+def test_after_reconnecting_the_saved_answer_and_focus_come_back(make):
+    _, client, cid = make([{"tools": [("judge", {"对象": "o1"})]}, {"text": ["[[f1]]不能关。"]}])
+    focus = [{"类型": "甲单", "id": "o1", "名称": "一号"}]
+    assert client.put(f"/api/conversations/{cid}/focus", json={"focus": focus}).status_code == 200
+    streamed = ask(client, cid, focus=focus)
+    saved = client.get(f"/api/conversations/{cid}/messages").json()
+    assert saved["focus"] == focus
+    m = saved["messages"][0]
+    assert m["question"] == "甲单能关吗" and m["focus"] == focus and m["status"] == "completed"
+    assert [p["type"] for p in m["parts"]] == ["card", "text"]
+    assert m["parts"][1]["refs"][0]["value"]["名称"] == "一号"
+    assert m["run_id"] == streamed[-1][1]["run_id"]
+
+
+def test_a_failure_says_which_step_failed_and_keeps_what_was_sent(make):
+    _, client, cid = make([{"tools": [("judge", {"对象": "o1"})]}], fail_at=1)
+    evs = ask(client, cid)
+    assert kinds(evs) == ["card", "end"]
+    assert evs[-1][1]["status"] == "failed" and evs[-1][1]["failed_step"]
+
+
+def test_messages_left_generating_by_a_restart_are_marked_failed(make, empty_db):
+    app, client, cid = make([{"text": ["x"]}])
+    with psycopg.connect(empty_db, autocommit=True) as c:
+        c.execute("INSERT INTO conversation_message (conversation_id, seq, question, status, model_version)"
+                  " VALUES (%s, 1, '旧的', 'generating', 'v')", (cid,))
+    create_app(empty_db, ask=Ask(model=ScriptedChat(script=[]), tools=TOOLS))
+    assert client.get(f"/api/conversations/{cid}/messages").json()["messages"][0]["status"] == "failed"
+
+
+def test_conversations_belong_to_their_owner(make, empty_db):
+    app, client, cid = make([{"text": ["x"]}])
+    other = login(TestClient(app), "operator")
+    assert other.get(f"/api/conversations/{cid}/messages").status_code == 404
+    assert [c["id"] for c in client.get("/api/conversations").json()["conversations"]] == [cid]
+    assert client.delete(f"/api/conversations/{cid}").status_code == 200
+    assert client.get("/api/conversations").json()["conversations"] == []

@@ -1,0 +1,119 @@
+"""问 AI（模块设计 ask_ai.md；回答协议 docs/design/ask-ai-answer.md）。B 类，写 conversation、conversation_message。
+
+路由：会话的新建、列出、隐藏，焦点，消息的取回、发问（SSE）、停止。都核对会话归属。
+一问在网页进程内的后台线程执行，SSE 连接只是订阅；连接断开不取消运行。进程启动时把遗留的“生成中”标为失败。
+"""
+from __future__ import annotations
+
+import json
+import threading
+
+import psycopg
+from fastapi import Body, Depends, Request
+from fastapi.responses import JSONResponse, StreamingResponse
+from psycopg.types.json import Jsonb
+
+from server import web
+from server.ask_ai.runtime import Ask, Run, ToolSpec, new_ids
+
+__all__ = ["Ask", "ToolSpec", "mount"]
+HISTORY = 6  # 追问时带上的前几问（问题与文字回答）
+
+
+def mark_stale(db_url: str) -> None:
+    """进程重启：遗留的“生成中”消息标为失败，用户可重发（ask_ai.md 第 3 节）。"""
+    with psycopg.connect(db_url, autocommit=True) as c:
+        c.execute("UPDATE conversation_message SET status = 'failed', failed_step = '服务重启，回答中断',"
+                  " finished_at = now() WHERE status = 'generating'")
+
+
+def mount(app, ask: Ask | None) -> None:
+    api, p = app.state.api, app.state.projection
+    subject, conn = app.state.dep_subject, app.state.dep_conn
+    runs: dict[str, Run] = {}
+    app.state.ask_runs = runs
+    mark_stale(app.state.db_url)
+
+    def own(c, cid, s):
+        r = c.execute("SELECT focus FROM conversation WHERE id = %s AND owner_id = %s AND NOT hidden", (cid, s.user_id)).fetchone()
+        if r is None:
+            raise web.NotVisible()
+        return r
+
+    def describe(ids):
+        return app.state.semantic.describe(ids)["items"]
+
+    @api.post("/conversations", operation_id="create_conversation")
+    def create_conversation(focus: list | None = Body(None, embed=True), s=Depends(subject), c=Depends(conn)):
+        cid = c.execute("INSERT INTO conversation (owner_id, focus) VALUES (%s, %s) RETURNING id",
+                        (s.user_id, Jsonb(focus) if focus else None)).fetchone()[0]
+        return {"id": str(cid)}
+
+    @api.get("/conversations", operation_id="list_conversations")
+    def list_conversations(s=Depends(subject), c=Depends(conn)):
+        rows = c.execute("""SELECT v.id, v.updated_at, (SELECT question FROM conversation_message m WHERE m.conversation_id = v.id
+                                                       ORDER BY seq LIMIT 1)
+                            FROM conversation v WHERE owner_id = %s AND NOT hidden ORDER BY updated_at DESC""", (s.user_id,))
+        return {"conversations": [{"id": str(i), "updated_at": u, "title": q} for i, u, q in rows]}
+
+    @api.put("/conversations/{id}/focus", operation_id="save_focus")
+    def save_focus(id: str, focus: list | None = Body(None, embed=True), s=Depends(subject), c=Depends(conn)):
+        own(c, id, s)
+        c.execute("UPDATE conversation SET focus = %s, updated_at = now() WHERE id = %s", (Jsonb(focus) if focus else None, id))
+        return {"ok": True}
+
+    @api.delete("/conversations/{id}", operation_id="hide_conversation")
+    def hide_conversation(id: str, s=Depends(subject), c=Depends(conn)):
+        own(c, id, s)
+        c.execute("UPDATE conversation SET hidden = true WHERE id = %s", (id,))
+        return {"ok": True}
+
+    @api.get("/conversations/{id}/messages", operation_id="conversation_messages")
+    def messages(id: str, s=Depends(subject), c=Depends(conn)):
+        (focus,) = own(c, id, s)
+        rows = c.execute("SELECT id, question, focus, status, parts, run_id, failed_step, created_at FROM conversation_message"
+                         " WHERE conversation_id = %s ORDER BY seq", (id,))
+        keys = ("id", "question", "focus", "status", "parts", "run_id", "failed_step", "created_at")
+        return {"focus": focus, "messages": [dict(zip(keys, (str(r[0]), *r[1:5], r[5] and str(r[5]), *r[6:]))) for r in rows]}
+
+    @api.post("/conversations/{id}/messages", operation_id="ask")
+    def send(request: Request, id: str, question: str = Body(embed=True, min_length=1), focus: list | None = Body(None, embed=True),
+             s=Depends(subject), c=Depends(conn)):
+        own(c, id, s)
+        if ask is None:
+            return JSONResponse({"kind": "unavailable", "detail": "问 AI 还没配置大模型"}, status_code=503)
+        mid, rid = new_ids()
+        try:
+            with c.transaction():
+                seq = c.execute("SELECT coalesce(max(seq), 0) + 1 FROM conversation_message WHERE conversation_id = %s",
+                                (id,)).fetchone()[0]
+                c.execute("INSERT INTO conversation_message (id, conversation_id, seq, question, focus, model_version, status, run_id)"
+                          " VALUES (%s, %s, %s, %s, %s, %s, 'generating', %s)",
+                          (mid, id, seq, question, Jsonb(focus) if focus else None, p.version, rid))
+                c.execute("UPDATE conversation SET updated_at = now() WHERE id = %s", (id,))
+        except psycopg.errors.UniqueViolation:
+            return JSONResponse({"kind": "busy", "detail": "上一问还在生成，先停止再发问"}, status_code=409)
+        history = [(q, "\n\n".join(x["markdown"] for x in parts if x["type"] == "text")) for q, parts in c.execute(
+            "SELECT question, parts FROM conversation_message WHERE conversation_id = %s AND seq < %s AND status = 'completed'"
+            " ORDER BY seq DESC LIMIT %s", (id, seq, HISTORY)).fetchall()[::-1]]
+        run = Run(ask, app.state.db_url, mid, rid, question, focus, history, p.version, describe, (s.user_id, s.role),
+                  context=app)
+        runs[mid] = run
+        threading.Thread(target=run.execute, daemon=True, name=f"ask-{mid}").start()
+
+        def stream():
+            try:
+                for kind, data in run.subscribe():
+                    yield f"event: {kind}\ndata: {json.dumps(data, ensure_ascii=False, default=str)}\n\n"
+            finally:
+                if run.finished:
+                    runs.pop(mid, None)
+        return StreamingResponse(stream(), media_type="text/event-stream", headers={"cache-control": "no-cache"})
+
+    @api.post("/conversations/{id}/messages/{message_id}/stop", operation_id="stop_answer")
+    def stop(id: str, message_id: str, s=Depends(subject), c=Depends(conn)):
+        own(c, id, s)
+        run = runs.get(message_id)
+        if run is not None:
+            run.stop_flag.set()
+        return {"ok": True}
