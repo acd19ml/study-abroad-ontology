@@ -21,6 +21,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "model"))
 import tables as T  # noqa: E402
+import semantic_index  # noqa: E402
 
 CTX = ROOT / "model/contexts/apply"
 OUT = ROOT / "server/projection/data/projection.json"
@@ -294,7 +295,16 @@ def build(version: str) -> dict:
             "constraints": sorted(constraints, key=lambda c: c["id"]), "policies": sorted(policies, key=lambda p: p["id"]),
             # 入口检查的跨表一致性中按条件必填的列（数据表明细）：{表, 列, 必填的条件}
             "entry_checks": [{"table": c.partition(".")[0], "column": c.partition(".")[2], "required_when": when}
-                             for c, _, when in T.ENTRY_CHECKS]}
+                             for c, _, when in T.ENTRY_CHECKS],
+            # 语义服务索引（Q-245）：节点与边，术语定义取自 GLOSSARY.md
+            "semantic": semantic_index.build(els, (ROOT / "GLOSSARY.md").read_text(encoding="utf-8"), load_maps())}
+
+
+def load_maps() -> list[dict]:
+    out = []
+    for f in sorted(CTX.glob("*.yaml")):
+        out += (yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("maps") or []
+    return out
 
 
 # 模型角色 -> 可执行的登录角色（工单 04，用户确认）：顾问的活动由顾问执行（执行前确认的也在顾问确认后以顾问身份执行）；

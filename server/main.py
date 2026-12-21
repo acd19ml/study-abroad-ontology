@@ -53,6 +53,9 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
     student_api.mount(app)
     application_api.mount(app)
     ps_api.mount(app)
+    from server.semantic import Semantic
+    # 本次发布能否使用：注册了处理函数的业务活动（Q-245 第 5 项）
+    app.state.semantic = Semantic(projection.semantic_index(), projection.version, released=set(registry.ids()))
     check_registry(projection, registry, program_knowledge.ACTIVITIES + student_profile.ACTIVITIES + application.ACTIVITIES + ps.ACTIVITIES)
     return web.finish(app)
 

@@ -22,8 +22,10 @@ def golden_fragments():
             for t in texts:
                 t = re.sub(r"\s+", "", t)
                 frags.update(t[i:i + N] for i in range(0, max(0, len(t) - N + 1)))
-    # BA-L1 本身是答题方可读的知识：同样出现在模型源中的片段不算泄题（工单 04：投影进入 server/ 后，模型名称与金标措辞重合）
-    model = re.sub(r"\s+", "", "".join(f.read_text(encoding="utf-8") for f in sorted((ROOT / "model/contexts").rglob("*.yaml"))))
+    # BA-L1 本身是答题方可读的知识：同样出现在模型源中的片段不算泄题（工单 04：投影进入 server/ 后，模型名称与金标措辞重合）。
+    # GLOSSARY.md 是 BA-L1 术语的定义处，投影的语义服务索引收入其定义（Q-245 第 3 项），同样不算。
+    sources = sorted((ROOT / "model/contexts").rglob("*.yaml")) + [ROOT / "GLOSSARY.md"]
+    model = re.sub(r"\s+", "", "".join(f.read_text(encoding="utf-8") for f in sources))
     return {f for f in frags if f not in model}
 
 

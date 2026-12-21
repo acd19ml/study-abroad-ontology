@@ -165,6 +165,7 @@ class Projection:
             for xid, x in data.get("extensions", {}).items()
         }
         self._associations = data.get("associations", {})
+        self._semantic = data.get("semantic", {"nodes": {}, "edges": [], "dangling": []})
         self._activities = {
             aid: ActivitySpec(aid, a.get("pre"), a.get("pre_text"), a) for aid, a in data.get("activities", {}).items()
         }
@@ -186,6 +187,10 @@ class Projection:
             return self._objects[name]
         except KeyError:
             raise ProjectionError(f"投影中没有对象 {name}") from None
+
+    def semantic_index(self) -> dict:
+        """语义服务索引（Q-245）：节点、边、指向索引外元素的引用。"""
+        return self._semantic
 
     def labels(self) -> dict:
         """界面名称与口径：元素 ID / 成员编号 -> 名称、含义、取值名称（/projection/labels）。"""
