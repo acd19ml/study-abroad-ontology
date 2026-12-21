@@ -142,3 +142,92 @@ def test_film_and_data_analytics_read_their_department_curricula():
     for name, course in cases:
         result = site.parse_program(HKBU, name, site.entry_page(HKBU, name, None), fetch)
         assert course in result.values["curriculum"]
+
+
+def test_applied_accounting_rounds_keep_the_two_deadlines_in_the_third_round():
+    r = site.parse_program(
+        HKBU, "Master of Science (MSc) in Applied Accounting and Finance",
+        "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-applied-accounting-and-finance",
+        fetcher("hkbu"),
+    )
+    assert [(x["round_name"], x["closes_on"]) for x in r.rounds] == [
+        ("1st round (local & non-local)", "2027-02-28"),
+        ("2nd round (local & non-local)", "2027-04-30"),
+        ("3rd round (non-local)", "2027-06-07"),
+        ("3rd round (local)", "2027-07-30"),
+    ]
+
+
+def test_visual_arts_rounds_keep_local_clearing_round_and_exclude_interviews():
+    r = site.parse_program(
+        HKBU, "Master of Arts (MA) in Visual Arts",
+        "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-arts-ma-in-visual-arts",
+        fetcher("hkbu"),
+    )
+    assert [(x["round_name"], x["closes_on"]) for x in r.rounds] == [
+        ("Round 1", "2026-12-31"),
+        ("Round 2", "2027-04-23"),
+        ("Clearing Round (for local only)", "2027-07-15"),
+    ]
+    assert r.streams == ["Studio & Media Arts (SMA)", "Craft & Design (CD)"]
+
+
+def test_human_resources_admissions_accepts_inline_headings_without_losing_content():
+    r = site.parse_program(
+        HKBU, "Master of Human Resources Management (MHRM)",
+        "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-human-resources-management-mhrm",
+        fetcher("hkbu"),
+    )
+    assert "recognised bachelor’s degree" in r.values["min_requirements"]
+    assert r.values["language_requirement"].startswith("If English was not the medium")
+    assert r.min_conditions == {"托福总分": 79, "雅思总分": 6.5}
+
+
+def test_social_work_reads_curriculum_from_the_official_programme_tab():
+    result = site.parse_program(
+        HKBU, "Master of Social Work (MSW)",
+        "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-social-work-msw",
+        fetcher("hkbu"),
+    )
+    assert "Mental Health Practice Concentration" in result.values["curriculum"]
+    assert result.sources["curriculum"] == "https://sowk.hkbu.edu.hk/en/programmes/master-of-social-work.html"
+
+
+def test_business_curriculum_reads_course_names_in_collapsed_sections():
+    result = site.parse_program(
+        HKBU, "Master of Human Resources Management (MHRM)",
+        "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-human-resources-management-mhrm",
+        fetcher("hkbu"),
+    )
+    assert "Reward Management" in result.values["curriculum"]
+    assert "HR Digital Transformation" in result.values["curriculum"]
+    assert result.sources["curriculum"] == "https://mhrm.hkbu.edu.hk/programme/curriculum.html"
+
+
+def test_curriculum_layout_change_stays_pending():
+    fetch = fetcher("hkbu", lambda url, html: "<main>Programme</main>" if url.startswith("https://mhrm.") else html)
+    entry = "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-human-resources-management-mhrm"
+    result = site.parse_program(HKBU, "Master of Human Resources Management (MHRM)", entry, fetch)
+    assert "curriculum" not in result.values
+    assert result.pending["curriculum"] == (
+        "院系课程页未匹配到已配置的课程区块",
+        "https://mhrm.hkbu.edu.hk/programme/curriculum.html",
+    )
+
+
+def test_explicit_personal_statement_limit_and_topic_in_an_admissions_list():
+    url = "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-business-management"
+    result = site.parse_program(HKBU, "Master of Science (MSc) in Business Management", url, fetcher("hkbu"))
+    assert result.values["ps_word_limit"] == 500
+    assert result.values["ps_points"] == "their motivation to study the programme"
+    assert result.sources["ps_points"] == url
+
+
+def test_music_curriculum_reads_the_2027_pathway_from_the_public_page_data():
+    result = site.parse_program(
+        HKBU, "Master of Arts (MA) in Music",
+        "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-arts-ma-in-music",
+        fetcher("hkbu"),
+    )
+    assert "Performance Pathway (Available for cohorts admitted from September 2027 onwards)" in result.values["curriculum"]
+    assert result.sources["curriculum"] == "https://mus.hkbu.edu.hk/programmes/master"

@@ -9,7 +9,8 @@ AR_ITEMS = ["season", "rounds", "streams", "min_requirements", "language_require
             "ps_word_limit", "ps_points", "ps_limit_certainty"]
 ITEMS = {"ar_programme": AR_ITEMS, "af_programme": ["materials"], "af_structure": ["curriculum"],
          "comm_structure": ["curriculum"], "chi_structure": ["curriculum"],
-         "mfa_structure": ["curriculum"], "daai_structure": ["curriculum"]}
+         "mfa_structure": ["curriculum"], "daai_structure": ["curriculum"], "curriculum_section": ["curriculum"],
+         "music_structure": ["curriculum"]}
 REQUIRED = ["curriculum"]
 NO_CONCENTRATION = "不选方向"
 
@@ -31,6 +32,8 @@ def date_iso(text):
 INTAKE_PREFIX = re.compile(r"^\d{4} [A-Z][a-z]+ Intake:\s*")
 DATE = r"\d{1,2} [A-Z][a-z]{2,8} \d{4}"
 AUDIENCE = r"non-local|local|full-time|part-time"
+ROUND_PREFIX = re.compile(r"^(\d+(?:st|nd|rd|th) round):\s*", re.I)
+ROUND_SUFFIX = rf"{AUDIENCE}|local & non-local|Round \d+|Clearing Round"
 
 
 def application_rounds(rows):
@@ -38,25 +41,37 @@ def application_rounds(rows):
     opens = date_iso(start) if re.fullmatch(DATE, start) else None
     deadlines = []
     for line in rows.get("Application Deadline", []):
-        if line == "(Early closure of application upon quota full)":
+        if line == "Admission interview arrangement":
+            break
+        if line in ("(Early closure of application upon quota full)", "Admission is on rolling basis"):
             continue
         text = INTAKE_PREFIX.sub("", line)
-        deadlines.extend(re.split(rf" / |(?<=\)) (?={DATE})", text))
+        numbered = ROUND_PREFIX.match(text)
+        if numbered:
+            text = text[numbered.end():]
+        deadlines.extend((numbered[1] if numbered else None, part)
+                         for part in re.split(rf" / |; (?={DATE})|(?<=\)) (?={DATE})", text))
     rounds = []
-    for line in deadlines:
-        suffix = re.fullmatch(rf"({DATE})(?: \(({AUDIENCE})\))?", line, re.I)
+    for numbered, line in deadlines:
+        suffix = re.fullmatch(rf"({DATE})(?: \(({ROUND_SUFFIX})\))?(?: \((for local only)\))?", line, re.I)
         prefix = re.fullmatch(rf"({AUDIENCE}) applicants: ({DATE})", line, re.I)
         if suffix:
-            cutoff, name = suffix.groups()
+            cutoff, label, qualifier = suffix.groups()
+            if numbered and label:
+                name = f"{numbered} ({label})"
+            elif qualifier and label:
+                name = f"{label} ({qualifier})"
+            else:
+                name = numbered or label or "Application Deadline"
         elif prefix:
             name, cutoff = prefix.groups()
+            name = name.lower()
         else:
             return []
         closes = date_iso(cutoff)
         if closes is None:
             return []
-        rounds.append({"round_name": name.lower() if name else "Application Deadline", "opens_on": opens,
-                       "closes_on": closes})
+        rounds.append({"round_name": name, "opens_on": opens, "closes_on": closes})
     if len({r["round_name"] for r in rounds}) != len(rounds):
         return []
     return sorted(rounds, key=lambda r: r["closes_on"])
@@ -68,10 +83,10 @@ def language_scores(text):
         return {}
     toefl = set(re.findall(
         r"\bTOEFL(?: \(iBT\)| iBT)? (?:minimum )?score\s*(?:of(?: at least)?|:)\s*(\d{2,3})\b"
-        r"|\bTOEFL:\s*(\d{2,3})\b"
+        r"|\bTOEFL:\s*(?:not lower than )?(\d{2,3})\b"
         r"|\bscore of (\d{2,3}) \(internet-based(?: test)?\) (?:in|or above in) TOEFL\b", text, re.I))
     ielts = set(re.findall(
-        r"\bIELTS(?: \(Academic\))?:?\s*(?:overall )?band(?: score)? (?:of(?: at least)?|at) (\d(?:\.\d)?)\b"
+        r"\bIELTS(?: \(Academic\))?:?\s*(?:overall )?band(?: score)? (?:of(?: at least)?|at|not lower than) (\d(?:\.\d)?)\b"
         r"|\b(?:band score|score|minimum) of (\d(?:\.\d)?)(?: or above)?(?: \(Academic\))? in "
         r"(?:International English Language Testing System \(IELTS\)|IELTS\b)", text, re.I))
     scores_toefl = {int(v) for groups in toefl for v in groups if v}
@@ -99,8 +114,8 @@ def ar_programme(html, url, out):
     rows = {}
     for p in main.select(".rte-field-row p"):
         t = p.find(class_="rte-field-row__title")
-        if t:
-            label = clean(t.get_text())
+        label = clean(t.get_text()) if t else ""
+        if label in ("Year of Entry", "Application Start Date", "Application Deadline"):
             t.extract()
             rows[label] = [clean(x) for x in p.get_text("\n").split("\n") if clean(x)]
 
@@ -122,23 +137,46 @@ def ar_programme(html, url, out):
         conc = re.search(r"Application for ([\w ]+?Concentration)", clean(sel.find_next_sibling("td").get_text(" ")))
         if conc:
             out.set("streams", [NO_CONCENTRATION, conc.group(1)], url)
+    concentrations = main.find("p", string=re.compile(r"offered with two concentrations\s*:", re.I))
+    if concentrations:
+        options = concentrations.find_next_sibling()
+        names = [clean(li.get_text(" ")) for li in options.find_all("li", recursive=False)] if options and options.name == "ol" else []
+        if len(names) == 2 and len(set(names)) == 2 and all(names):
+            out.set("streams", names, url)
+        else:
+            out.miss("streams", "招生页提到两个分支，未读出完整的分支选项", url)
 
-    headings = re.compile(r"^\s*(?:Academic Qualification|Language Proficiency(?: Requirements?)?)\s*:?\s*$")
-    pane = next((tab for tab in main.select(".tab-pane") if tab.find(string=headings)), None)
+    tabs = main.select("[role=tab][aria-controls]")
+    admission = next((tab for tab in tabs if clean(tab.get_text()).upper() == "ADMISSION REQUIREMENTS"), None)
+    pane = main.find(id=admission["aria-controls"]) if admission else None
+    if pane is None:
+        headings = re.compile(r"^\s*(?:Academic Qualification|Language Proficiency(?: Requirements?)?)\s*:?\s*$")
+        pane = next((tab for tab in main.select(".tab-pane") if tab.find(string=headings)), None)
     if pane is None:
         for item in ("min_requirements", "language_requirement", "min_conditions", "ps_word_limit", "ps_points"):
             out.miss(item, "没找到入学要求标签页", url)
         return
     sections, cur = {}, None
+    inline = {"Academic Qualification", "Language Proficiency Requirement", "Language Proficiency Requirements",
+              "Language Proficiency", "Others"}
     for el in pane.find_all(["p", "li"]):
         if el.name == "p" and el.find_parent("li"):
             continue
-        b = el.find(["b", "strong"])
-        if el.name == "p" and b and clean(b.get_text()) == clean(el.get_text()) and clean(el.get_text()):
-            cur = clean(el.get_text()).rstrip(":")
+        text = clean(el.get_text(" "))
+        if not text:
+            continue
+        tag = el.select_one(".rte-field-row__title, b, strong") if el.name == "p" else None
+        heading = clean(tag.get_text(" ")) if tag else ""
+        key = heading.rstrip(":")
+        if cur is None and text.rstrip(":") == "Applicants should possess":
+            cur = "Academic Qualification"
             sections[cur] = []
-        elif cur and clean(el.get_text()):
-            sections[cur].append(clean(el.get_text(" ")))
+        elif heading and text.startswith(heading) and (key in inline or heading == text):
+            cur = key
+            sections.setdefault(cur, [])
+            text = text[len(heading):].strip()
+        if cur and text:
+            sections[cur].append(text)
 
     aq = " ".join(sections.get("Academic Qualification", []))
     if aq:
@@ -157,15 +195,25 @@ def ar_programme(html, url, out):
         out.set("min_conditions", scores, url)
     else:
         out.miss("min_conditions", "语言要求没读出托福或雅思分数", url)
-    ps = re.search(r"(\d+)-word (?:paper|essay)( in English)? (outlining .+?)(?=, and (?:a|A) sample|;|\.|$)",
-                   " ".join(sections.get("Others", [])))
+    others = " ".join(sections.get("Others", []))
+    ps = re.search(r"(\d+)-word (?:paper|essay)(?: in English)? (outlining .+?)(?=, and (?:a|A) sample|;|\.|$)", others)
+    if not ps:
+        ps = re.search(r"personal statement of not more than (\d+) words on (.+?)(?=, as part of|;|\.|$)", others, re.I)
     if ps:
         out.set("ps_word_limit", int(ps.group(1)), url)
         out.set("ps_limit_certainty", "found", url)
-        out.set("ps_points", clean(ps.group(3)), url)
+        out.set("ps_points", clean(ps.group(2)), url)
     else:
+        if re.search(r"two \d+-word self-statements", others, re.I):
+            reason = "官网按分支要求英文稿及中文稿，需分别核对"
+        elif re.search(r"self-statement.+, or a sample", others, re.I):
+            reason = "官网允许提交自述或作品样本，需核对所选材料"
+        elif re.search(r"statement of purpose of \d+ words", others, re.I):
+            reason = "官网给出研究意向书篇幅，未说明是否为上限"
+        else:
+            reason = "教务处入学要求中未找到可核实的 PS 词数与要点"
         for item in ("ps_word_limit", "ps_points"):
-            out.miss(item, "入学要求的 Others 中没读出文书词数", url)
+            out.miss(item, reason, url)
 
 
 PS_MATERIAL = re.compile(r"Personal statement\b", re.I)
@@ -267,6 +315,42 @@ def daai_structure(html, url, out):
     out.miss("curriculum", "计算机科学系课程页未找到核心及选修课程表", url)
 
 
+def curriculum_section(html, url, out, *, selector, marker):
+    """按院系页面的课程区块取原文，保留折叠区中的课程、学分和选修条件。"""
+    soup = BeautifulSoup(html, "html.parser")
+    for decoration in soup.select("script, style, noscript"):
+        decoration.decompose()
+    sections = soup.select(selector)
+    lines = [clean(line) for section in sections for line in section.stripped_strings]
+    text = "\n".join(filter(None, lines))
+    if text and marker.casefold() in clean(text).casefold():
+        out.set("curriculum", text, url)
+    else:
+        out.miss("curriculum", "院系课程页未匹配到已配置的课程区块", url)
+
+
+def music_structure(html, url, out):
+    """音乐系公开页面把可见正文放在模板字符串中，按文本读取。"""
+    doc = BeautifulSoup(html, "html.parser")
+    for script in doc.find_all("script"):
+        match = re.search(r"data:\s*\{\s*description:\s*`([\s\S]*?)`,", script.string or "")
+        if not match:
+            continue
+        body = BeautifulSoup(match[1], "html.parser")
+        start = next((h for h in body.select("h3") if clean(h.get_text()) == "Programme Structure"), None)
+        if start:
+            lines = []
+            for block in start.find_next_siblings():
+                if block.name == "h3":
+                    break
+                lines.append(clean(block.get_text(" ")))
+            if "Curricular Structure Summary" in lines:
+                out.set("curriculum", "\n".join(filter(None, lines)), url)
+                return
+    out.miss("curriculum", "音乐系项目页没读出课程结构正文", url)
+
+
 PARSERS = {"ar_programme": ar_programme, "af_programme": af_programme, "af_structure": af_structure,
            "comm_structure": comm_structure, "chi_structure": chi_structure,
-           "mfa_structure": mfa_structure, "daai_structure": daai_structure}
+           "mfa_structure": mfa_structure, "daai_structure": daai_structure, "curriculum_section": curriculum_section,
+           "music_structure": music_structure}

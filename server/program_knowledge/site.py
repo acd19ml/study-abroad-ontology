@@ -119,6 +119,8 @@ def parse_program(cfg: dict, name: str, entry: str | None, fetch) -> Parsed:
     out = Parsed(entry=entry, values=dict(cfg.get("defaults", {})))
     covered = set()
     preferred = cfg.get("item_sources", {})
+    program = configured(cfg, name)
+    options = {page["url"]: page["options"] for page in (program["pages"] if program else []) if "options" in page}
     common = [(pg["parser"], pg["url"]) for pg in cfg.get("common_parsers", ())]
     for kind, url in pages(cfg, name, entry) + common:
         items = {item for item in mod.ITEMS[kind] if preferred.get(item, kind) == kind}
@@ -135,7 +137,7 @@ def parse_program(cfg: dict, name: str, entry: str | None, fetch) -> Parsed:
                 out.miss(item, f"页面抓取失败（{type(ex).__name__}）", url)
             continue
         try:
-            mod.PARSERS[kind](html, url, out)
+            mod.PARSERS[kind](html, url, out, **options.get(url, {}))
         except Exception as ex:  # 规则出错是代码问题，不转 AI（第 5 节）
             for item in items:
                 out.miss(item, f"解析规则出错（{type(ex).__name__}）", url)

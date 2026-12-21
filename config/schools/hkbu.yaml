@@ -16,7 +16,7 @@ common_pages:
 - https://ar.hkbu.edu.hk/tpg-admissions/programmes-on-offer-2027-28-intake
 source_priority: 申请要求以教务处项目页为准。课程以项目网站的课程结构页为准。
 program_names:
-  master-of-social-sciences-msocsc-in-digital-humanities-and-social-sciences: 數碼人文及社會科學社會科學碩士New
+  master-of-social-sciences-msocsc-in-digital-humanities-and-social-sciences: 數碼人文及社會科學社會科學碩士
   master-of-arts-ma-in-chinese-literature-language-and-culture: 中國文學、語言及文化文學碩士
   master-of-arts-ma-in-creative-writing-for-cultural-professionals: 文化專業創意寫作文學碩士
   master-of-arts-ma-in-ethics-and-public-affairs: 公共事務倫理學文學碩士
@@ -48,7 +48,7 @@ program_names:
   master-of-science-in-family-office-management: 家族辦公室管理理學碩士
   master-of-science-msc-in-finance-fintech-and-financial-analytics: 金融（金融科技及金融分析）理學碩士
   master-of-science-msc-in-marketing-for-the-creative-economy: 創意產業市場學理學碩士
-  doctor-of-health-science-and-management-dhsm: 健康科學與管理博士New
+  doctor-of-health-science-and-management-dhsm: 健康科學與管理博士
   master-of-chinese-medicine-mcm: 中醫學碩士
   master-of-pharmaceutical-sciences-in-chinese-medicine-mps: 中藥學碩士
   master-of-science-msc-in-drug-discovery-modernization-of-chinese-medicine-mdd: 藥物發現（中藥現代化）理學碩士
@@ -106,3 +106,313 @@ programs:
     pages:
       - {parser: ar_programme, url: "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-data-analytics-and-artificial-intelligence"}
       - {parser: daai_structure, url: "https://www.comp.hkbu.edu.hk/msc/daai/en/curriculum.php"}
+  - name: Master of Arts (MA) in Creative Writing for Cultural Professionals
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-arts-ma-in-creative-writing-for-cultural-professionals
+      - parser: curriculum_section
+        url: https://hmw.hkbu.edu.hk/programmes/postgraduates/macwcp/curriculum/en-course/
+        options:
+          selector: table.course
+          marker: Stylistics and Aesthetics
+  - name: Master of Arts (MA) in Language Studies
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-arts-ma-in-language-studies
+      - parser: curriculum_section
+        url: https://mals.hkbu.edu.hk/info/3/
+        options:
+          selector: .list-wrapper
+          marker: Language
+  - name: Master of Education (MEd)
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-education-med
+      - parser: curriculum_section
+        url: https://educ.hkbu.edu.hk/?page_id=13992
+        options:
+          selector: .fontstyle1 table
+          marker: Common Core Course
+  - name: Master of Public Administration (MPA)
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-public-administration-mpa
+      - parser: curriculum_section
+        url: https://bumpa.hkbu.edu.hk/en/programme/programme_structure/
+        options:
+          selector: .right-wrapper
+          marker: Core Courses
+  - name: Master of Social Sciences (MSocSc) in Counselling
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-social-sciences-msocsc-in-counselling
+      - parser: curriculum_section
+        url: https://sowk.hkbu.edu.hk/en/programmes/master-of-social-sciences-in-counselling.html
+        options:
+          selector: '#structure'
+          marker: Required Counselling Courses
+  - name: Master of Social Sciences (MSocSc) in Social Work
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-social-sciences-msocsc-in-social-work
+      - parser: curriculum_section
+        url: https://sowk.hkbu.edu.hk/en/programmes/master-of-social-sciences-in-social-work.html
+        options:
+          selector: '#structure'
+          marker: Programme Contents
+  - name: Master of Social Work (MSW)
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-social-work-msw
+      - parser: curriculum_section
+        url: https://sowk.hkbu.edu.hk/en/programmes/master-of-social-work.html
+        options:
+          selector: '#structure'
+          marker: Integrative Courses
+  - name: Master of Social Sciences (MSocSc) in Smart, Resilient and Sustainable Cities
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-social-sciences-msocsc-in-smart-resilient-and-sustainable-cities
+      - parser: curriculum_section
+        url: https://geog.hkbu.edu.hk/postgraduate/MSocSc-SRSC.html
+        options:
+          selector: table:has(td:-soup-contains("GEOG76"))
+          marker: GEOG7610
+  - name: Master of Science in Family Office Management
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-in-family-office-management
+      - parser: curriculum_section
+        url: https://mscfom.hkbu.edu.hk/Programme/Curriculum.html
+        options:
+          selector: table:has(td:-soup-contains("Core courses"))
+          marker: Elective Courses
+  - name: Master of Accountancy (MAcc)
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-accountancy-macc
+      - parser: curriculum_section
+        url: https://macc.hkbu.edu.hk/programme/curriculum.html
+        options:
+          selector: .body-width.first-child:has(#core-courses-tab)
+          marker: Advanced Financial Accounting
+  - name: Master of Human Resources Management (MHRM)
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-human-resources-management-mhrm
+      - parser: curriculum_section
+        url: https://mhrm.hkbu.edu.hk/programme/curriculum.html
+        options:
+          selector: .body-width.first-child:has(h6:-soup-contains("Core Courses"))
+          marker: Human Resources Research
+  - name: Master of Science (MSc) in AI for Business
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-ai-for-business
+      - parser: curriculum_section
+        url: https://mscaib.hkbu.edu.hk/curriculum/Curriculum.html
+        options:
+          selector: .body-width.first-child:has(h6:-soup-contains("Core courses"))
+          marker: Technical-oriented Track
+  - name: Master of Science (MSc) in Applied Accounting and Finance
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-applied-accounting-and-finance
+      - parser: curriculum_section
+        url: https://mscaaf.hkbu.edu.hk/programme/curriculum.html
+        options:
+          selector: .body-width.first-child:has(h6:-soup-contains("Core Courses"))
+          marker: Advanced Corporate Financial Reporting
+  - name: Master of Science (MSc) in Applied Economics
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-applied-economics
+      - parser: curriculum_section
+        url: https://mscaecon.hkbu.edu.hk/programme/curriculum.html
+        options:
+          selector: .body-width.first-child:has(h6:-soup-contains("Core Courses"))
+          marker: Microeconomics
+  - name: Master of Science (MSc) in Business Management
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-business-management
+      - parser: curriculum_section
+        url: https://mscbm.hkbu.edu.hk/programme/curriculum.html
+        options:
+          selector: .body-width.first-child:has(.cmp-accordion__title:-soup-contains("Core Courses"))
+          marker: ACCT7060
+  - name: Master of Science (MSc) in Corporate Governance and Compliance
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-corporate-governance-and-compliance
+      - parser: curriculum_section
+        url: https://msccgc.hkbu.edu.hk/programme/curriculum.html
+        options:
+          selector: .body-width.first-child:has(h6:-soup-contains("Core Courses"))
+          marker: Board Dynamics
+  - name: Master of Science (MSc) in Data Analytics and Business Economics
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-data-analytics-and-business-economics
+      - parser: curriculum_section
+        url: https://mscdabe.hkbu.edu.hk/programme/courses.html
+        options:
+          selector: .body-width.first-child:has(h6:-soup-contains("Core Courses"))
+          marker: ECON7870
+  - name: Master of Science (MSc) in Entrepreneurship and Global Marketing
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-entrepreneurship-and-global-marketing
+      - parser: curriculum_section
+        url: https://mscegm.hkbu.edu.hk/programme/curriculum.html
+        options:
+          selector: .body-width.first-child:has(.cmp-accordion__title:-soup-contains("Core Courses"))
+          marker: Startup Creation Process
+  - name: Master of Science (MSc) in Finance (FinTech and Financial Analytics)
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-finance-fintech-and-financial-analytics
+      - parser: curriculum_section
+        url: https://mscfinance-fintech.hkbu.edu.hk/programme/curriculum.html
+        options:
+          selector: .body-width.first-child:has(h5:-soup-contains("Core Courses"))
+          marker: Corporate Finance
+  - name: Master of Science (MSc) in Marketing for the Creative Economy
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-marketing-for-the-creative-economy
+      - parser: curriculum_section
+        url: https://mscmce.hkbu.edu.hk/programme/curriculum.html
+        options:
+          selector: .body-width.first-child:has(#core-courses-tab)
+          marker: Courses offered by MMIS
+  - name: Master of Science (MSc) in Information Technology Management
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-information-technology-management
+      - parser: curriculum_section
+        url: https://www.comp.hkbu.edu.hk/msc/itm/en/curriculum.php
+        options:
+          selector: table.course_list:has(th:-soup-contains("Core Courses"))
+          marker: Core Courses
+  - name: Master of Science (MSc) in Green Technology (Energy)
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-green-technology-energy
+      - parser: curriculum_section
+        url: https://physics.hkbu.edu.hk/programme/postgraduate/msc-in-green-technology-energy
+        options:
+          selector: .panel__collapse-body:has(h3:-soup-contains("Core Courses:"))
+          marker: PHYS7320
+  - name: Doctor of Health Science and Management (DHSM) (This programme is subject to the approval of the Senate.)
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/doctor-of-health-science-and-management-dhsm
+      - parser: curriculum_section
+        url: https://scm.hkbu.edu.hk/zh_cn/education/professional-doctorate-programme.html
+        options:
+          selector: table:has(th:-soup-contains("科目类别"))
+          marker: 主修必修科目
+  - name: Master of Chinese Medicine (MCM)
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-chinese-medicine-mcm
+      - parser: curriculum_section
+        url: https://scm.hkbu.edu.hk/en/education/taught-postgraduate/MCM.html
+        options:
+          selector: table.custom-table.table-col-3
+          marker: MCM7040
+  - name: Master of Pharmaceutical Sciences in Chinese Medicine (MPS)
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-pharmaceutical-sciences-in-chinese-medicine-mps
+      - parser: curriculum_section
+        url: https://scm.hkbu.edu.hk/en/education/taught-postgraduate/MPharm.html
+        options:
+          selector: table.custom-table.table-col-3
+          marker: 科目編號
+  - name: Master of Science (MSc) in Personal Health Management (Chinese Medicine) (MHM)
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-personal-health-management-chinese-medicine-mhm
+      - parser: curriculum_section
+        url: https://scm.hkbu.edu.hk/en/education/taught-postgraduate/MHM.html
+        options:
+          selector: table.custom-table.table-col-3
+          marker: 科目編號
+  - name: Master of Science (MSc) in Drug Discovery (Modernization of Chinese Medicine) (MDD)
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-drug-discovery-modernization-of-chinese-medicine-mdd
+      - parser: curriculum_section
+        url: https://scm.hkbu.edu.hk/en/education/taught-postgraduate/Modernization-of-Chinese-Medicine.html
+        options:
+          selector: table.custom-table.table-col-3
+          marker: 科目編號
+  - name: Master of Arts (MA) in Literary and Comparative Studies
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-arts-ma-in-literary-and-comparative-studies
+      - parser: curriculum_section
+        url: https://eng.hkbu.edu.hk/en/postgraduates/malcs/program-structure.html
+        options:
+          selector: .body-width.first-child:has(h6:-soup-contains("Structure of the Programme"))
+          marker: Structure of the Programme
+  - name: Master of Arts (MA) in Translation and Bilingual Communication
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-arts-ma-in-translation-and-bilingual-communication
+      - parser: curriculum_section
+        url: https://tiis.hkbu.edu.hk/en/study/taught-postgraduate/programme-structure.html
+        options:
+          selector: .body-width.first-child:has(td:-soup-contains("TRA 7040"))
+          marker: TRA 7040
+  - name: Master of Business Administration (MBA)
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-business-administration-mba
+      - parser: curriculum_section
+        url: https://mba.hkbu.edu.hk/programme/curriculum.html
+        options:
+          selector: .body-width.first-child:has(h4:-soup-contains("必修科"))
+          marker: 必修科
+  - name: Master of Social Sciences (MSocSc) in Sport and Leisure Management
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-social-sciences-msocsc-in-sport-and-leisure-management
+      - parser: curriculum_section
+        url: https://shs.hkbu.edu.hk/en/programs_and_courses/detail/58/
+        options:
+          selector: table.table-staff:has(td:-soup-contains("Foundations in Sport and Leisure Management"))
+          marker: Foundations in Sport and Leisure Management
+  - name: Master of Social Sciences (MSocSc) (Contemporary China Studies)
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-social-sciences-msocsc-contemporary-china-studies
+      - parser: curriculum_section
+        url: https://mccs.hkbu.edu.hk/en/programme/course_list/
+        options:
+          selector: '#content .right-wrapper'
+          marker: Advanced China Studies
+  - name: Master of Arts (MA) in Music
+    pages:
+      - {parser: ar_programme, url: 'https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-arts-ma-in-music'}
+      - {parser: music_structure, url: 'https://mus.hkbu.edu.hk/programmes/master'}
+  - name: Master of Arts (MA) in Ethics and Public Affairs
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-arts-ma-in-ethics-and-public-affairs
+      - parser: curriculum_section
+        url: https://maepa.hkbu.edu.hk/en/curriculum-structure.html
+        options:
+          selector: .responsiveGrid:not(:has(.responsiveGrid)):has(table.custom-table)
+          marker: LSE 7010
+  - name: Master of Science (MSc) in Analytical Chemistry
+    pages:
+      - parser: ar_programme
+        url: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-analytical-chemistry
+      - parser: curriculum_section
+        url: https://chem.hkbu.edu.hk/msc/
+        options:
+          selector: .right-contents .comments-area
+          marker: Analytical Process and Applied Statistics
