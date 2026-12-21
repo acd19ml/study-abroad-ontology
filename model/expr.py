@@ -105,6 +105,26 @@ def _val(v, sit: Situation, local):
     return v
 
 
+def _items(v) -> list:
+    """量词的集合：多值关系给出列表；单值引用给出一个实例（或 None），当作零或一个元素的集合。"""
+    if v is None:
+        return []
+    return v if isinstance(v, list) else [v]
+
+
+def _same_kind(a, b):
+    """日期与 ISO 日期文本比较时（如系统参数“今天”），把文本转成日期。"""
+    import datetime as _dt
+    for x, y, swap in ((a, b, False), (b, a, True)):
+        if isinstance(x, _dt.date) and not isinstance(x, _dt.datetime) and isinstance(y, str):
+            try:
+                y = _dt.date.fromisoformat(y)
+            except ValueError:
+                return a, b
+            return (y, x) if swap else (x, y)
+    return a, b
+
+
 def compare(a, op, b, ref=""):
     """原子比较。a 为 None（未录入）时，除“未录入”外都不成立。"""
     if op == "已录入":
@@ -123,6 +143,7 @@ def compare(a, op, b, ref=""):
         return a not in b
     if op == "含任一":
         return bool(set(a if isinstance(a, list) else [a]) & set(b))
+    a, b = _same_kind(a, b)
     try:
         return {">": a > b, ">=": a >= b, "<": a < b, "<=": a <= b}[op]
     except TypeError as e:
@@ -142,9 +163,9 @@ def holds(c, sit: Situation, local: list[dict] | None = None) -> bool:
     if "not" in c:
         return not holds(c["not"], sit, local)
     if "exists" in c:
-        return any(holds(c.get("where") or {"all": []}, sit, local + [it]) for it in sit.get(c["exists"], local) or [])
+        return any(holds(c.get("where") or {"all": []}, sit, local + [it]) for it in _items(sit.get(c["exists"], local)))
     if "every" in c:
-        return all(holds(c["then"], sit, local + [it]) for it in sit.get(c["every"], local) or [])
+        return all(holds(c["then"], sit, local + [it]) for it in _items(sit.get(c["every"], local)))
     raise ExprError(f"无法识别的条件：{c!r}")
 
 
@@ -259,10 +280,10 @@ def holds3(c, sit: Situation3, local: list[dict] | None = None):
             v = holds3(c["not"], sit, local)
             return None if v is None else not v
         if "exists" in c:
-            items = sit.get3(c["exists"], local) or []
+            items = _items(sit.get3(c["exists"], local))
             return _k_any(sit, [lambda it=it: holds3(c.get("where") or {"all": []}, sit, local + [it]) for it in items])
         if "every" in c:
-            items = sit.get3(c["every"], local) or []
+            items = _items(sit.get3(c["every"], local))
             return _k_all(sit, [lambda it=it: holds3(c["then"], sit, local + [it]) for it in items])
     except Missing:
         return None

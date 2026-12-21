@@ -194,10 +194,10 @@ rules:
   strength: normative
   applies_to: act.apply.record_submitted
   condition: 申请.待递交 不为 是（清单没有全部确认，或 PS 当前版本没有学生最终确认）
-  check: {"any": [["申请.待递交", "!=", "是"]]}
+  enforced_by: act.apply.record_submitted  # 条件即该活动的前置条件；约束按写入后的数据求值，记已递交后“待递交”已为否，不另设 check（Q-243）
   result: deny
   description: 客户的选择意向、对修改稿的超期未回复，都不能替代申请材料清单的逐项确认
-  refs: [BR-09, BR-24, BR-34, US-1101-AC2, US-0710-AC3, B13, Q-095, Q-180]
+  refs: [BR-09, BR-24, BR-34, US-1101-AC2, US-0710-AC3, B13, Q-095, Q-180, Q-243]
 
 - id: rule.apply.no_abandon_after_submit
   name: 只能在递交前放弃

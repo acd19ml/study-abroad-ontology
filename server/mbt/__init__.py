@@ -81,7 +81,9 @@ def _merge(*parts):
         for k, v in part.items():
             if k in out and out[k] != v:
                 if isinstance(out[k], list) and isinstance(v, list) and out[k] and v:
-                    out[k] = out[k] + v
+                    one = (_merge(out[k][0], v[0]) if len(out[k]) == len(v) == 1
+                           and isinstance(out[k][0], dict) and isinstance(v[0], dict) else None)
+                    out[k] = [one] if one is not None else out[k] + v  # 同一个元素能同时满足两边时合成一个
                     continue
                 return None
             out[k] = v
@@ -111,6 +113,12 @@ def _atom(c, want, dom: Domain, facts):
         if op not in shifted:
             raise Unsolvable(f"不支持的比较 {op}")
         return [_merge(sub, {ref: (shifted if want else flipped)[op]})]
+    if isinstance(v, dict) and "max" in v:
+        # 与本集合同一成员的最大值比较（如“是最大的那个”）：集合只有这一个元素时，取任一数值都等于最大值
+        if v["max"][1] == ref and op in ("=", ">=") and want:
+            dom.numeric.add(ref)
+            return [{ref: 1}]
+        raise Unsolvable(f"不支持与集合最大值的这种比较（{ref} {op}）")
     f = facts.get(ref)
     if f is not None and f.get("expr") is not None:
         # 业务事实：求能得出所需取值的情景
@@ -182,7 +190,7 @@ def solve(c, want: bool, dom: Domain, facts) -> list[dict]:
                             m.setdefault(k, v)
                     if all(X.holds3(k, X.Situation3(m, facts)) is want for k in kids):
                         return [m]
-            return got[:1]
+            return got[:8] if want else got[:1]  # 正例多给几个，供挑选能经接口表达的
         out = []
         for i, k in enumerate(kids):
             others = [solve(o, not want, dom, facts)[:1] for j, o in enumerate(kids) if j != i]
@@ -198,6 +206,11 @@ def solve(c, want: bool, dom: Domain, facts) -> list[dict]:
         body = c.get("where") if "exists" in c else c.get("then")
         need_item = want if "exists" in c else not want
         if not need_item:
+            if "every" in c and body is not None:  # 全称成立：空集合，或一个满足条件的元素（与同一集合上的“存在”合得上）
+                prefix = coll.partition(".")[2] + "."
+                its = solve(body, True, dom, facts)[:1]
+                return [{coll: [{k: v for k, v in it.items() if k.startswith(prefix)}],
+                         **{k: v for k, v in it.items() if not k.startswith(prefix)}} for it in its] + [{coll: []}]
             return [{coll: []}]
         items = solve(body, want if "exists" in c else False, dom, facts) if body is not None else [{}]
         prefix = coll.partition(".")[2] + "."
@@ -294,6 +307,15 @@ class Schema:
 _DUMMY = itertools.count(1000)
 
 
+def _iso(v: str) -> bool:
+    import datetime as dt
+    try:
+        dt.datetime.fromisoformat(v)
+        return True
+    except ValueError:
+        return False
+
+
 class Builder:
     def __init__(self, conn, p: Projection, schema: Schema):
         self.conn, self.p, self.s = conn, p, schema
@@ -305,6 +327,8 @@ class Builder:
         if (table, col) in self.s.fks:
             return self.insert(self.s.fks[(table, col)], {})
         typ = self.s.cols[table][col][0]
+        if typ == "text" and any(col in cols for cols, *_ in self.s.composite.get(table, ())):
+            return ""  # 复合外键中的文本列取空字符串：数据表约定的“没有”（如没有分支的默认分支），不凭空造出取值
         n = next(self.n)
         return {"integer": n, "bigint": n, "numeric": n, "boolean": False, "date": "2027-01-01", "uuid": None,
                 "jsonb": "{}", "ARRAY": [], "timestamp with time zone": "2027-01-01T00:00:00Z"}.get(typ, f"x{n}")
@@ -315,6 +339,9 @@ class Builder:
             if col not in row and not nullable and default is None:
                 row[col] = self._dummy(table, col)
         row = {k: (json.dumps(v) if self.s.cols[table][k][0] == "jsonb" and not isinstance(v, str) else v) for k, v in row.items()}
+        for k, v in row.items():  # 求解器给的文本样例不是日期：换成占位日期
+            if self.s.cols[table][k][0] in ("date", "timestamp with time zone") and isinstance(v, str) and not _iso(v):
+                row[k] = self._dummy(table, k)
         for cols, rt, rcols in self.s.composite.get(table, ()):
             vals = [row.get(c) for c in cols]
             if any(v is None for v in vals):
@@ -343,7 +370,9 @@ class Builder:
         """按情景建目标实例及其关联实例，返回目标主键。extra：目标表上另给的列（如所属外键）。"""
         by_obj, colls, retained = {}, {}, {}
         facts = self.p.facts()
-        for ref, v in given.items():
+        queue, linked = list(given.items()), set()
+        while queue:
+            ref, v = queue.pop(0)
             if ref.startswith(PARAM):
                 continue
             head, _, tail = ref.partition(".")
@@ -354,13 +383,19 @@ class Builder:
             if tail in o.relations and o.relations[tail].many:
                 colls[ref] = v
             elif tail in o.relations:
-                if v is not None:
-                    raise Unsolvable(f"到一关联直接取值：{ref}")
+                # 到一关联给出一个实例（单值引用上的量词）：它的成员并入情景，沿到一路径建出并关联
+                items = v if isinstance(v, list) else [] if v is None else [v]
+                if len(items) > 1 or any(not isinstance(it, dict) for it in items):
+                    raise Unsolvable(f"到一关联给出多个或非实例的值：{ref}")
+                if items:
+                    linked.add(o.relations[tail].object)
+                    queue += list(items[0].items())
             elif tail in o.members:
                 by_obj.setdefault(head, {})[tail] = v
             else:
                 raise Unsolvable(f"投影中没有 {ref}")
-        tree = self._tree(target_obj, set(by_obj) | {r.partition(".")[0] for r in colls} | {r.partition(".")[0] for r in retained})
+        tree = self._tree(target_obj, set(by_obj) | linked | {r.partition(".")[0] for r in colls}
+                          | {r.partition(".")[0] for r in retained})
         pks = {}
         self._make(target_obj, by_obj, tree, pks, extra or {}, None)
         for ref, items in colls.items():
@@ -481,6 +516,74 @@ def _body(schema, given):
     return body
 
 
+class _Undo(Exception):
+    pass
+
+
+def _holds_before_transition(p, conn, obj, subject, was, when):
+    """转换条件按写入后、转换前的数据求值（与入口一致）：在保存点里把状态放回原值求值，再撤销。"""
+    out = None
+    try:
+        with conn.transaction():
+            conn.execute(f'UPDATE "{obj.table}" SET status = %s WHERE id = %s', (was, subject))
+            out = rules.holds(p, when, (obj.name, _pk(subject)), {}, conn) is True
+            raise _Undo
+    except _Undo:
+        pass
+    return out
+
+
+def _drop_absent(c, fields):
+    """不经本接口给出的参数取不到值：读它的原子比较不成立（“未录入”除外），换成恒假，免得为它求不出正例。"""
+    if isinstance(c, list) and c and isinstance(c[0], str):
+        refs = [c[0]] + [x["ref"] for x in c[2:] if isinstance(x, dict) and "ref" in x]
+        absent = any(r.startswith(PARAM) and r[len(PARAM):] not in fields and r[len(PARAM):] not in rules._SYSTEM_PARAMS
+                     for r in refs)
+        if absent:
+            return {"all": []} if c[1] == "未录入" else {"any": []}
+        return c
+    if isinstance(c, dict):
+        out = dict(c)
+        TRUE, FALSE = {"all": []}, {"any": []}
+        if "all" in c:
+            kids = [x for x in (_drop_absent(x, fields) for x in c["all"]) if x != TRUE]
+            return FALSE if FALSE in kids else (kids[0] if len(kids) == 1 else {**c, "all": kids})
+        if "any" in c:
+            kids = [x for x in (_drop_absent(x, fields) for x in c["any"]) if x != FALSE]
+            return TRUE if TRUE in kids else (kids[0] if len(kids) == 1 else {**c, "any": kids})
+        for k in ("not", "where", "then"):
+            if k in c:
+                out[k] = _drop_absent(c[k], fields)
+        return out
+    return c
+
+
+def _fill_refs(p, conn, builder, body, schema, given, tobj, pk):
+    """请求体中必填的实例引用（uuid 字段）：title 是对象名称的，新建一个该对象的实例；是目标对象的关系的，取从目标能到达的实例，
+    没有就建在目标能到达的所属实例下（被引用对象经组合关系所属的那个实例）。情景已给出的参数不动。"""
+    if body is None or not schema:
+        return
+    given_params = {k[len(PARAM):] for k in given if k.startswith(PARAM)}
+    for name, prop in (schema.get("properties") or {}).items():
+        title = prop.get("title")
+        if prop.get("format") != "uuid" or name not in schema.get("required", []) or title in given_params:
+            continue
+        if p.has_object(title):
+            body[name] = str(builder.insert(p.object(title).table, {}))
+            continue
+        rel = p.object(tobj).relations.get(title) if tobj and pk is not None else None
+        if rel is None:
+            continue
+        found = rules.reach(p, (tobj, str(pk)), rel.object, conn)
+        if found:
+            body[name] = str(found[0])
+            continue
+        owner = p.object(rel.object).owner
+        under = rules.reach(p, (tobj, str(pk)), owner[0], conn) if owner else []
+        if under:
+            body[name] = str(builder.insert(p.object(rel.object).table, {owner[1]: under[0]}))
+
+
 def _snapshot(conn, tables):
     snap = {}
     for t in tables:
@@ -582,20 +685,30 @@ def _activity(p, a, edge, conn, schema, tables, dom, call, report):
                 return None, None
         given = as_inputs(given)
         pk = builder.build(tobj, given) if params else None
+        if pk is not None:  # 建出的数据未必能体现情景（如从清单项出发，申请总有清单）：体现不了的不测
+            inputs = {k[len(PARAM):]: v for k, v in given.items() if k.startswith(PARAM)}
+            for c, want in conds:
+                if rules.holds(p, c, (tobj, str(pk)), inputs, conn) is (not want):
+                    report[a.id].details.append(f"建出的数据体现不了情景，未测：{c}")
+                    return None, None
         return given, pk
 
     def invoke_case(role, given, pk):
         url = path.replace("{" + params[0] + "}", str(pk)) if params else path
+        body = _body(body_schema, given)
+        _fill_refs(p, conn, builder, body, body_schema, given, tobj, pk)
         before = _snapshot(conn, tables)
-        r = call(role, method, url, _body(body_schema, given))
+        r = call(role, method, url, body)
         return r, before, _snapshot(conn, tables)
 
     # 本活动的约束：正例和其他约束的用例都让它们不违反（否则正例会被约束拦下）
-    own = [(c["id"], v) for c in p.constraints() if c["applies_to"] == a.id
+    # 作用于本活动对象的约束同样适用（入口在写入后按对象检查）；新建实例的成员由请求体给出，不在这里构造
+    own = [(c["id"], _drop_absent(v, fields)) for c in p.constraints()
+           if (c["applies_to"] == a.id or c["applies_to"] == a.object == tobj)
            and (v := _after_transition(c["check"], p, a, tobj)) is not None]
 
     def keep(except_id=None):
-        return [(v, False) for cid, v in own if cid != except_id]
+        return [(v, False) for cid, v in own if cid != except_id and v != {"any": []}]
 
     def conj(conds):
         return conds[0][0] if len(conds) == 1 and conds[0][1] else {"all": [c if w else {"not": c} for c, w in conds]}
@@ -603,6 +716,15 @@ def _activity(p, a, edge, conn, schema, tables, dom, call, report):
     # 正例
     pos_conds = pre_true + keep()
     positives = [{}] if not pos_conds else solve(conj(pos_conds), True, dom, _facts_for_expr(p))
+
+    def expressible(g):
+        """去掉不经本接口给出的参数后，正例仍成立（如由别的字段推出的参数，取什么值都不影响结论）。"""
+        if not pos_conds:
+            return True
+        ok = fields | set(rules._SYSTEM_PARAMS)
+        kept = {k: v for k, v in g.items() if not k.startswith(PARAM) or k[len(PARAM):] in ok}
+        return X.holds3(conj(pos_conds), X.Situation3(kept, _facts_for_expr(p))) is True
+    positives = sorted(positives, key=lambda g: not expressible(g))
     for g in positives[:1]:
         given, pk = prepare(g, pos_conds)
         if given is None:
@@ -642,6 +764,11 @@ def _activity(p, a, edge, conn, schema, tables, dom, call, report):
         rule_res: Result = report[c["id"]]
         violated = _after_transition(c["check"], p, a, tobj)
         if violated is None:
+            continue
+        absent = sorted({r[len(PARAM):] for r in _all_refs(violated, _facts_for_expr(p)) if r.startswith(PARAM)}
+                        - fields - set(rules._SYSTEM_PARAMS))
+        if absent:  # 约束的参数不经本接口给出：经这个接口违反不了，由给出这些参数的活动测
+            rule_res.details.append(f"{a.id}：约束的参数 {absent} 不经本接口给出，未测")
             continue
         written = [r for r in _written_refs(violated, p, a)  # 读到本活动写入的成员：写入后的值无法预先构造，只在拦下时算通过
                    if not (r.partition(".")[0] == created and r.partition(".")[2] in fields)]  # 请求体给出的新实例成员除外
@@ -808,7 +935,7 @@ def _post_checks(p, a, tobj, pk, before, after, res: Result, report, conn):
         cands = [t for t in obj.transitions if t["by"] == a.id and t["from"] == was]
         expect = was
         for t in cands:
-            if t.get("when") is None or rules.holds(p, t["when"], (obj.name, _pk(subject)), {}, conn) is True:
+            if t.get("when") is None or _holds_before_transition(p, conn, obj, subject, was, t["when"]):
                 expect = t["to"]
                 break
         if now != expect:

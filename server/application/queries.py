@@ -1,0 +1,66 @@
+"""申请的查询（模块设计 application.md 第 3 节）。只读，不经业务活动入口；“待递交”“目标批次窗口”等现算的口径由调用方经 rules 取。"""
+from uuid import UUID
+
+from server.student_profile.queries import _json, _rows
+
+APP_COLS = ("id", "student_id", "student_name", "program_id", "program_name", "school_name", "season", "selected_stream",
+            "status", "other_materials_final", "row_version")
+APP_SQL = """
+    SELECT a.id, a.student_id, st.name, a.program_id, p.program_name, s.school_name, a.season, a.selected_stream,
+           a.status, a.other_materials_final, a.row_version
+    FROM application a JOIN student st ON st.id = a.student_id JOIN program p ON p.id = a.program_id
+    JOIN school s ON s.id = p.school_id"""
+
+
+def application_list(conn, student: UUID | None = None, status: str | None = None) -> list[dict]:
+    where, args = [], []
+    if student:
+        where.append("a.student_id = %s")
+        args.append(student)
+    if status:
+        where.append("a.status = %s")
+        args.append(status)
+    sql = APP_SQL + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY a.created_at DESC"
+    out = _rows(conn, sql, args, APP_COLS)
+    for a in out:
+        a["target_round"] = target_round(conn, a["id"])
+    return out
+
+
+def target_round(conn, aid) -> dict | None:
+    r = _rows(conn, "SELECT r.id, r.round_name, r.opens_on, r.closes_on, r.rolling FROM application a"
+                    " JOIN application_round r ON r.id = a.target_round_id WHERE a.id = %s", (aid,),
+              ("id", "round_name", "opens_on", "closes_on", "rolling"))
+    return r[0] if r else None
+
+
+def application_detail(conn, aid) -> dict | None:
+    head = _rows(conn, APP_SQL + " WHERE a.id = %s", (aid,), APP_COLS)
+    if not head:
+        return None
+    out = head[0]
+    out["target_round"] = target_round(conn, aid)
+    out["rounds"] = _rows(conn, "SELECT r.id, r.round_name, r.opens_on, r.closes_on, r.rolling FROM application a"
+                                " JOIN application_round r ON r.program_requirement_id = a.program_requirement_id"
+                                " WHERE a.id = %s ORDER BY r.closes_on NULLS LAST, r.round_name", (aid,),
+                          ("id", "round_name", "opens_on", "closes_on", "rolling"))
+    # 清单各项：PS 一项在前，其他材料按材料文字，所选分支在后（Q-241）
+    out["checklist"] = _rows(conn, """
+        SELECT i.id, i.kind, i.material, i.final_version_id, v.version_no, i.confirmed_on, i.row_version
+        FROM checklist_item i JOIN material_checklist c ON c.id = i.material_checklist_id
+        LEFT JOIN ps_version v ON v.id = i.final_version_id
+        WHERE c.application_id = %s
+        ORDER BY CASE i.kind WHEN 'ps' THEN 0 WHEN 'other' THEN 1 ELSE 2 END, i.material""", (aid,),
+                             ("id", "kind", "material", "final_version", "final_version_no", "confirmed_on", "row_version"))
+    out["checklist_sent"] = conn.execute("SELECT 1 FROM material_checklist WHERE application_id = %s", (aid,)).fetchone() is not None
+    out["submit_corrections"] = _rows(conn, "SELECT corrected_at, reason FROM application_submit_correction"
+                                            " WHERE application_id = %s ORDER BY corrected_at", (aid,), ("corrected_at", "reason"))
+    return out
+
+
+def has_materials(conn, aid) -> bool:
+    return conn.execute("SELECT 1 FROM requirement_material m JOIN application a ON a.program_requirement_id = m.program_requirement_id"
+                        " WHERE a.id = %s", (aid,)).fetchone() is not None
+
+
+__all__ = ["application_list", "application_detail", "has_materials", "_json"]

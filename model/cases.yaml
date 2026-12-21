@@ -143,15 +143,17 @@ cases:
 
 # ---------- 活动的前置条件 ----------
 
-- {id: C-080, target: act.apply.record_intention, source: 用户确认 2026-12-14, given: {申请项目.分支选项: null}, expect: 满足}
-- {id: C-081, target: act.apply.record_intention, source: 用户确认 2026-12-14, given: {申请项目.分支选项: [数据科学, 商业分析], 参数.所选分支数: 1}, expect: 满足}
+- {id: C-080, target: act.apply.record_intention, source: 用户确认 2026-12-14；Q-242, given: {申请项目.分支选项: null, 申请项目.项目要求: [{项目要求.申请季: "2027-09"}], 参数.申请季: "2027-09"}, expect: 满足}
+- {id: C-081, target: act.apply.record_intention, source: 用户确认 2026-12-14；Q-242, given: {申请项目.分支选项: [数据科学, 商业分析], 参数.所选分支数: 1, 申请项目.项目要求: [{项目要求.申请季: "2027-09"}], 参数.申请季: "2027-09"}, expect: 满足}
+- {id: C-330, target: act.apply.record_intention, source: Q-242, given: {申请项目.分支选项: null, 申请项目.项目要求: [{项目要求.申请季: "2026-09"}], 参数.申请季: "2027-09"}, expect: 不满足}
 - {id: C-082, target: act.apply.record_intention, source: 用户确认 2026-12-14, given: {申请项目.分支选项: [数据科学, 商业分析], 参数.所选分支数: 0}, expect: 不满足}
 - {id: C-083, target: act.apply.record_continue_decision, source: GS-012, given: {申请.达标判断: 未达标}, expect: 满足}
 - {id: C-084, target: act.apply.record_continue_decision, source: 用户确认 2026-12-14, given: {申请.达标判断: 已达标}, expect: 不满足}
 - {id: C-085, target: act.apply.send_checklist, source: 用户确认 2026-12-14, given: {申请.材料已全部定稿: 是, 申请.状态: 准备中}, expect: 满足}
 - {id: C-086, target: act.apply.send_checklist, source: 用户确认 2026-12-14, given: {申请.材料已全部定稿: 否, 申请.状态: 准备中}, expect: 不满足}
-- {id: C-087, target: act.apply.replace_checklist_material, source: GS-043, given: {申请.申请材料清单: [{}], 申请.状态: 准备中}, expect: 满足}
-- {id: C-088, target: act.apply.replace_checklist_material, source: 用户确认 2026-12-14, given: {申请.申请材料清单: [{}], 申请.状态: 已递交}, expect: 不满足}
+- {id: C-087, target: act.apply.replace_checklist_material, source: GS-043；Q-243, given: {申请.申请材料清单: [{}], 申请.状态: 准备中, 清单项.清单项类型: 其他材料}, expect: 满足}
+- {id: C-088, target: act.apply.replace_checklist_material, source: 用户确认 2026-12-14, given: {申请.申请材料清单: [{}], 申请.状态: 已递交, 清单项.清单项类型: 其他材料}, expect: 不满足}
+- {id: C-331, target: act.apply.replace_checklist_material, source: Q-243, given: {申请.申请材料清单: [{}], 申请.状态: 准备中, 清单项.清单项类型: PS}, expect: 不满足}
 - {id: C-089, target: act.apply.record_submitted, source: GS-033, given: {申请.待递交: 是}, expect: 满足}
 - {id: C-090, target: act.apply.record_submitted, source: GS-015, given: {申请.状态: 准备中}, expect: 不满足}
 - {id: C-091, target: act.apply.abandon_application, source: GS-031, given: {申请.状态: 准备中}, expect: 满足}

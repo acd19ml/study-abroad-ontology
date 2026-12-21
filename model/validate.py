@@ -187,6 +187,11 @@ def check_exprs(els):
                     continue
                 if typ == "rule" and e.get("result") == "allow":
                     continue  # 放行规则不进控制层，由拦截规则和前置条件的正例题覆盖（Q-107）
+                if typ == "rule" and e.get("enforced_by"):
+                    act = els.get(e["enforced_by"])
+                    if act is None or act["_type"] != "activity" or "pre_check" not in act:
+                        err("受限表达式", f"{e['id']}.enforced_by 应指向有 pre_check 的活动，实为 {e['enforced_by']}")
+                    continue  # 由活动的前置条件执行：规则违反即前置条件不满足（Q-243）
                 text_only.append(e["id"])
                 continue
             try:
@@ -231,7 +236,9 @@ def check_exprs(els):
             continue
         sit = X.Situation(c.get("given") or {}, facts_by_ref)
         try:
-            if t["_type"] == "rule" and "among" in t.get("check", {}):
+            if t["_type"] == "rule" and "check" not in t and t.get("enforced_by"):
+                got = t["result"] if not X.holds(els[t["enforced_by"]]["pre_check"], sit) else "不触发"
+            elif t["_type"] == "rule" and "among" in t.get("check", {}):
                 got = X.order_of(t["check"], c["items"], sit)
             elif t["_type"] == "rule" and t.get("use") == "recognize":
                 got = "命中" if X.holds(t["check"], sit) else "不命中"

@@ -45,8 +45,8 @@ class _Row(dict):
         if tail in spec.members:
             m = spec.members[tail]
             if m.list:
-                vals = self.ctx.list_values(m.list, self.pk)
-                return vals or None  # 子表没有行即“未录入”
+                vals = [v for v in self.ctx.list_values(m.list, self.pk) if v != ""]
+                return vals or None  # 子表没有行即“未录入”；空字符串不是录入的值（如没有分支的项目的默认分支，数据表约定）
             return m.name_of(self.ctx.column(spec.table, m.column, self.pk))
         if tail in spec.relations:
             r = spec.relations[tail]
@@ -199,6 +199,12 @@ def register_system_param(name: str, provider) -> None:
         _SYSTEM_PARAMS.pop(name, None)
     else:
         _SYSTEM_PARAMS[name] = provider
+
+
+def system_param(name: str, p: Projection, target: ObjRef, conn):
+    """取系统参数的当前值（如“今天”）；没有提供方或取不到时为 None。"""
+    fn = _SYSTEM_PARAMS.get(name)
+    return fn(p, target, conn) if fn else None
 
 
 def _situation(p: Projection, target: ObjRef, inputs: dict, conn) -> X.Situation3:

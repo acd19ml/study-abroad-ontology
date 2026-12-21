@@ -424,7 +424,7 @@ US-1101-AC7:
   - {at: act.apply.send_checklist, p: "申请.材料已全部定稿 = 是"}
   - {at: obj.apply.checklist_item/最终版本, p: 这一项对应的最终版本}
 US-1101-AC8:
-  - {at: act.apply.replace_checklist_material, p: 这一项换成新的最终版本、确认失效，要重新确认}
+  - {at: act.apply.replace_checklist_material, p: 这一项确认失效、要重新确认}
   - {at: act.apply.replace_checklist_material, p: 其他项的确认保留}
   - {at: act.apply.refresh_checklist_ps, p: 清空清单中 PS 项的确认日期}
 US-1101-AC9:
@@ -624,7 +624,7 @@ BR-34:
   - {at: obj.apply.application, p: "from: 准备中, to: 已递交"}
 BR-35:
   - {at: fact.apply.ready_to_submit, p: 使确认失效后自然变回准备中}
-  - {at: act.apply.replace_checklist_material, p: 这一项换成新的最终版本、确认失效，要重新确认}
+  - {at: act.apply.replace_checklist_material, p: 这一项确认失效、要重新确认}
 BR-36:
   - {at: rule.apply.student_edit_content_hint, p: 只有规则检查（如字数）不通过才拦住}
   - {at: rule.apply.student_edit_content_hint, p: 交顾问判断，不拦住}

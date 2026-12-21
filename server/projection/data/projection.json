@@ -5,6 +5,7 @@
     "application": [
      "program_id",
      "program_requirement_id",
+     "season",
      "student_id"
     ]
    },
@@ -105,6 +106,7 @@
     "application": [
      "program_id",
      "program_requirement_id",
+     "season",
      "student_id"
     ]
    },
@@ -273,6 +275,7 @@
     "application": [
      "program_id",
      "program_requirement_id",
+     "season",
      "student_id"
     ],
     "application_submit_correction": [
@@ -462,6 +465,7 @@
     "application": [
      "program_id",
      "program_requirement_id",
+     "season",
      "student_id"
     ]
    },
@@ -734,6 +738,7 @@
     "application": [
      "program_id",
      "program_requirement_id",
+     "season",
      "student_id"
     ]
    },
@@ -798,6 +803,7 @@
     "application": [
      "program_id",
      "program_requirement_id",
+     "season",
      "student_id"
     ]
    },
@@ -806,19 +812,33 @@
    "fixed": {},
    "object": "申请",
    "pre": {
-    "any": [
-     [
-      "申请项目.分支选项",
-      "未录入"
-     ],
-     [
-      "参数.所选分支数",
-      "=",
-      1
-     ]
+    "all": [
+     {
+      "exists": "申请项目.项目要求",
+      "where": [
+       "项目要求.申请季",
+       "=",
+       {
+        "ref": "参数.申请季"
+       }
+      ]
+     },
+     {
+      "any": [
+       [
+        "申请项目.分支选项",
+        "未录入"
+       ],
+       [
+        "参数.所选分支数",
+        "=",
+        1
+       ]
+      ]
+     }
     ]
    },
-   "pre_text": "项目有分支时，同时确认一个所选分支",
+   "pre_text": "该项目在所选申请季的项目要求已取得（Q-242）；项目有分支时，同时确认一个所选分支",
    "removes": [],
    "roles": [
     "consultant"
@@ -875,6 +895,7 @@
     "application": [
      "program_id",
      "program_requirement_id",
+     "season",
      "student_id"
     ]
    },
@@ -931,6 +952,7 @@
     "application": [
      "program_id",
      "program_requirement_id",
+     "season",
      "student_id"
     ]
    },
@@ -1007,10 +1029,15 @@
       "申请.还没递交",
       "=",
       "是"
+     ],
+     [
+      "清单项.清单项类型",
+      "!=",
+      "PS"
      ]
     ]
    },
-   "pre_text": "已发出申请材料清单，申请.还没递交 = 是",
+   "pre_text": "已发出申请材料清单，申请.还没递交 = 是，这一项不是 PS 一项（Q-243）",
    "removes": [],
    "roles": [
     "consultant"
@@ -1018,8 +1045,7 @@
    "targeted": true,
    "writes": {
     "checklist_item": [
-     "confirmed_on",
-     "final_version_id"
+     "confirmed_on"
     ]
    }
   },
@@ -1060,6 +1086,7 @@
     "application": [
      "program_id",
      "program_requirement_id",
+     "season",
      "student_id"
     ]
    },
@@ -1415,6 +1442,7 @@
     "application": [
      "program_id",
      "program_requirement_id",
+     "season",
      "student_id"
     ]
    },
@@ -1723,20 +1751,6 @@
   }
  },
  "constraints": [
-  {
-   "applies_to": "act.apply.record_submitted",
-   "check": {
-    "any": [
-     [
-      "申请.待递交",
-      "!=",
-      "是"
-     ]
-    ]
-   },
-   "id": "rule.apply.checklist_before_submit",
-   "result": "deny"
-  },
   {
    "applies_to": "act.apply.verify_requirement_item",
    "check": {
@@ -5786,5 +5800,5 @@
    }
   }
  ],
- "version": "model-v0+840bc2e+dirty"
+ "version": "model-v0+52864df+dirty"
 }

@@ -1,0 +1,115 @@
+"""申请（模块设计 application.md 第 2 节、第 5 节手写部分）：建立申请时目标批次的默认值、申请材料清单的生成（Q-241）。
+前提数据直接写入测试库，结果只经接口读取。前置条件、状态转换、约束和其余后置结果由基于模型的测试覆盖。"""
+from datetime import datetime, timezone
+
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+
+from server.db.migrate import migrate
+from server.main import create_app, login
+
+NOW = datetime(2026, 12, 20, 18, 0, tzinfo=timezone.utc)  # 香港已是 12 月 21 日
+SCHOOL = "香港浸会大学"  # 学校配置中的时区为香港
+
+
+def _ins(c, table, **cols):
+    cols["model_version"] = "test"
+    names = ", ".join(cols)
+    marks = ", ".join(["%s"] * len(cols))
+    row = c.execute(f"INSERT INTO {table} ({names}) VALUES ({marks}) RETURNING *", list(cols.values())).fetchone()
+    return str(row[0])
+
+
+@pytest.fixture
+def env(empty_db):
+    migrate(empty_db)
+    app = create_app(empty_db, clock=lambda: NOW)
+    client = login(TestClient(app), "consultant")
+    db = psycopg.connect(empty_db, autocommit=True)
+    school = _ins(db, "school", school_name=SCHOOL, region="中国香港")
+    user = db.execute("SELECT id FROM app_user WHERE login = 'gate-consultant'").fetchone()[0]
+    student = _ins(db, "student", name="虚构学生", study_status="undergraduate", created_on="2026-12-01",
+                   responsible_consultant_id=user)
+
+    def program(name, streams=("",), rounds=(), materials=()):
+        """rounds：[(批次, 截止日期)]；materials：[(官网原文, 类别)]。返回 (项目, {分支: 项目要求})。"""
+        pid = _ins(db, "program", school_id=school, program_name=name, program_page=[])
+        reqs = {}
+        for s in streams:
+            _ins(db, "program_stream", program_id=pid, stream=s)
+            rid = reqs[s] = _ins(db, "program_requirement", program_id=pid, season="2027-09", stream=s,
+                                 ps_submission="upload", obtained_by="rule_parsed")
+            for rname, closes in rounds:
+                _ins(db, "application_round", program_requirement_id=rid, round_name=rname, closes_on=closes)
+            for m, k in materials:
+                _ins(db, "requirement_material", program_requirement_id=rid, material=m, category=k)
+        return pid, reqs
+
+    def apply(pid, **body):
+        return client.post(f"/api/programs/{pid}/applications", json={"student": student, "season": "2027-09", **body})
+
+    def ready(app_id):
+        """PS 当前版本已学生最终确认、其他材料已定稿：可以发清单。返回当前版本。"""
+        doc = _ins(db, "ps_document", application_id=app_id)
+        _ins(db, "ps_version", ps_document_id=doc, version_no=1, language="en", origin="manual_upload", body="v1",
+             word_count=1, char_count=2, status="check_passed")
+        v2 = _ins(db, "ps_version", ps_document_id=doc, version_no=2, language="en", origin="student_edit", body="v2",
+                  word_count=1, char_count=2, status="student_final_confirmed")
+        db.execute("UPDATE application SET other_materials_final = 'yes' WHERE id = %s", (app_id,))
+        return v2
+
+    yield type("Env", (), {"client": client, "program": staticmethod(program), "apply": staticmethod(apply),
+                           "ready": staticmethod(ready), "db": db})
+    db.close()
+
+
+def _created(r):
+    assert r.status_code == 200, r.text
+    return r.json()["written"]["application"][0]
+
+
+def test_new_application_targets_the_earliest_round_not_yet_closed_in_the_school_local_date(env):
+    pid, _ = env.program("甲项目", rounds=[("第一批", "2026-12-20"), ("第二批", "2026-12-21"), ("第三批", "2027-01-15")])
+    app_id = _created(env.apply(pid))
+    d = env.client.get(f"/api/applications/{app_id}").json()
+    assert d["target_round"]["round_name"] == "第二批"  # 香港今天 12 月 21 日：截止当天仍算开放
+    assert d["status"] == "preparing" and d["round_window"] == "开放中"
+
+
+def test_chosen_target_round_is_kept(env):
+    pid, reqs = env.program("乙项目", rounds=[("第一批", "2027-01-15"), ("第二批", "2027-03-01")])
+    later = env.db.execute("SELECT id FROM application_round WHERE round_name = '第二批'").fetchone()[0]
+    app_id = _created(env.apply(pid, target_round=str(later)))
+    assert env.client.get(f"/api/applications/{app_id}").json()["target_round"]["round_name"] == "第二批"
+
+
+@pytest.mark.parametrize("rounds", [[("第一批", "2026-11-01"), ("第二批", "2026-12-20")], []])
+def test_target_round_is_empty_when_every_round_has_closed_or_there_are_none(env, rounds):
+    pid, _ = env.program("丙项目", rounds=rounds)
+    app_id = _created(env.apply(pid))
+    assert env.client.get(f"/api/applications/{app_id}").json()["target_round"] is None
+
+
+def test_checklist_lists_the_ps_version_the_other_materials_and_the_selected_stream(env):
+    pid, _ = env.program("丁项目", streams=("方向甲", "方向乙"), rounds=[("第一批", "2027-01-15")],
+                         materials=[("Personal statement in English", "ps"), ("CV", "other"), ("Two references", "other")])
+    app_id = _created(env.apply(pid, selected_stream="方向乙"))
+    current = env.ready(app_id)
+    r = env.client.post(f"/api/applications/{app_id}/send-checklist")
+    assert r.status_code == 200, r.text
+    assert "hint" not in r.json()
+    items = env.client.get(f"/api/applications/{app_id}").json()["checklist"]
+    assert [(i["kind"], i["material"], i["final_version"], i["confirmed_on"]) for i in items] == [
+        ("ps", "PS", current, None), ("other", "CV", None, None), ("other", "Two references", None, None),
+        ("branch", "方向乙", None, None)]
+
+
+def test_checklist_without_known_materials_lists_only_the_ps_and_asks_to_check_the_official_site(env):
+    pid, _ = env.program("戊项目", rounds=[("第一批", "2027-01-15")])
+    app_id = _created(env.apply(pid))
+    env.ready(app_id)
+    r = env.client.post(f"/api/applications/{app_id}/send-checklist")
+    assert r.status_code == 200, r.text
+    assert "请按官网核对" in r.json()["hint"]
+    assert [i["kind"] for i in env.client.get(f"/api/applications/{app_id}").json()["checklist"]] == ["ps"]

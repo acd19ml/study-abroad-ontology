@@ -162,16 +162,16 @@ activities:
   capability: cap.apply.school_planning
   inputs: [客户选定的项目和申请季（发布 1 从项目知识库直接选；有项目建议表后也可从建议表选）]
   outputs: [obj.apply.application]
-  pre: 项目有分支时，同时确认一个所选分支
-  pre_check: {"any": [["申请项目.分支选项", "未录入"], ["参数.所选分支数", "=", 1]]}
-  params: {"所选分支数": {"by": "调用方输入"}}
+  pre: 该项目在所选申请季的项目要求已取得（Q-242）；项目有分支时，同时确认一个所选分支
+  pre_check: {"all": [{"exists": "申请项目.项目要求", "where": ["项目要求.申请季", "=", {"ref": "参数.申请季"}]}, {"any": [["申请项目.分支选项", "未录入"], ["参数.所选分支数", "=", 1]]}]}
+  params: {"所选分支数": {"by": "调用方输入"}, "申请季": {"by": "调用方输入"}}
   post:
     effect: 客户选择申请的项目建立申请，状态为准备中；从项目建议表选的同时记录是否申请（Q-178）。目标批次默认为还没截止的最早一批，顾问可以改（Q-181）。客户对选校分析的反馈只有是否选择该项目，没有单独认可 AI 分析的环节
     attributes: [项目建议.是否申请, 申请.所选分支, 申请.目标批次]
   role: role.apply.consultant
   confirmed_by: role.apply.client
   execution_level: 仅人工  # 记录客户在系统外的确认，AI 无从知道（Q-142）
-  refs: [US-0504, US-0504-AC5, BR-09, BR-33, B5, Q-040, Q-095, Q-178, Q-181]
+  refs: [US-0504, US-0504-AC5, BR-09, BR-33, B5, Q-040, Q-095, Q-178, Q-181, Q-242]
 
 - id: act.apply.change_target_round
   name: 改选目标批次
@@ -301,16 +301,16 @@ activities:
   name: 更换清单项材料
   status: active
   capability: cap.apply.submission
-  inputs: [obj.apply.checklist_item, 新的最终版本]
+  inputs: [obj.apply.checklist_item]
   outputs: [obj.apply.checklist_item]
-  pre: 已发出申请材料清单，申请.还没递交 = 是
-  pre_check: {"all": [{"exists": "申请.申请材料清单"}, ["申请.还没递交", "=", "是"]]}
+  pre: 已发出申请材料清单，申请.还没递交 = 是，这一项不是 PS 一项（Q-243）
+  pre_check: {"all": [{"exists": "申请.申请材料清单"}, ["申请.还没递交", "=", "是"], ["清单项.清单项类型", "!=", "PS"]]}
   post:
-    effect: 清单发出后、递交前 PS 以外的某项材料又改了，顾问把这一项换成新的最终版本、确认失效，要重新确认；其他项的确认保留。PS 项由系统处理（见“更新清单中的 PS 项”，Q-180）
-    attributes: [清单项.最终版本, 清单项.确认日期]
+    effect: 清单发出后、递交前 PS 以外的某项材料又改了，这一项确认失效、要重新确认；其他项的确认保留。这些项是材料快照、没有版本（Q-241）。PS 项由系统处理（见“更新清单中的 PS 项”，Q-180）
+    attributes: [清单项.确认日期]
   role: role.apply.consultant
   execution_level: 执行前确认  # 同上（Q-142）
-  refs: [BR-35, US-1101-AC8, US-1103-AC4, Q-095, Q-180]
+  refs: [BR-35, US-1101-AC8, US-1103-AC4, Q-095, Q-180, Q-241, Q-243]
 
 - id: act.apply.refresh_checklist_ps
   name: 更新清单中的 PS 项

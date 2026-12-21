@@ -197,11 +197,12 @@ def build(version: str) -> dict:
                 fixed.setdefault(tc[0], {})[tc[1]] = value_key(ref, post["fixed"][ref])
             else:
                 writes.setdefault(tc[0], set()).add(tc[1])
-        # 所属实例的外键：只在插入时可写（输出对象和本活动写到的表；列表子表的外键）
+        # 所属实例的外键与为身份加的列：只在插入时可写（输出对象和本活动写到的表；列表子表的外键）
         creates = {}
         for t in {objects[n]["table"] for n in outputs} | set(writes):
             cols = [col for col, *_ in T.FKS.get(t, [])]
             cols += [fk_column(child, owner) for (owner, _), child in T.SPLIT.items() if child == t]
+            cols += [c for c, *_ in T.EXTRA_COLS.get(t, [])]  # 为身份加的列（如申请季），插入时给出
             if cols:
                 creates[t] = sorted(set(cols))
         # 状态转换条件引用的留存事实：本活动写事实表（如检查时写“是否超长”）
