@@ -28,7 +28,7 @@ type Round = { id: string; round_name: string; opens_on: string | null; closes_o
 type Pending = { id: string; item: string; reason: string; source_page: string | null; found_at: string; actions: Acts };
 type Conflict = { id: string; item: string; found_at: string; official_value: string; manual_value: string; sources_and_times: string; human_confirmation: string | null; actions: Acts };
 type Req = Record<string, unknown> & {
-  id: string; season: string; stream: string; obtained_by: string; materials: string[]; rounds: Round[];
+  id: string; season: string; stream: string; obtained_by: string; materials: { material: string; category: string }[]; rounds: Round[];
   sources: { item: string; source_page: string; verified_at: string }[]; pending: Pending[]; conflicts: Conflict[];
   manual_corrections: { id: string; corrected_item: string; corrected_value: string; source: string; corrected_at: string }[];
   changes: { item: string; old_value: string | null; new_value: string | null; synced_at: string }[]; actions: Acts;
@@ -154,7 +154,10 @@ function Requirement({ q }: { q: Req }) {
           </Descriptions.Item>
         ))}
         <Descriptions.Item label={<MemberLabel object={REQ} member="required_materials" />}>
-          {q.materials.length ? q.materials.join("、") : <MemberValue object={REQ} member="required_materials" value={null} />}
+          {q.materials.length
+            ? <Space direction="vertical" size={2}>{q.materials.map((m) => (
+              <span key={m.material}>{m.category === "ps" && <Tag color="blue">PS</Tag>}{m.material}</span>))}</Space>
+            : <MemberValue object={REQ} member="required_materials" value={null} />}
         </Descriptions.Item>
       </Descriptions>
     </Card>

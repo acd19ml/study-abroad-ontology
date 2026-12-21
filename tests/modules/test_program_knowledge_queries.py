@@ -82,7 +82,7 @@ def test_detail_shows_each_season_and_stream_with_sources_pending_corrections_co
         rid = db.execute("SELECT id FROM program_requirement WHERE program_id = %s AND season = '2027-09'", (ids["传理"],)).fetchone()[0]
         db.execute("UPDATE program_requirement SET ps_word_limit = 500 WHERE id = %s", (rid,))
         user = db.execute("SELECT id FROM app_user LIMIT 1").fetchone()[0]
-        _ins(db, "requirement_material", program_requirement_id=rid, material="PS")
+        _ins(db, "requirement_material", program_requirement_id=rid, material="PS", category="ps")
         _ins(db, "requirement_item_source", program_requirement_id=rid, item="ps_word_limit", source_page="https://x.test/p", verified_at="2026-12-01")
         _ins(db, "manual_correction", program_requirement_id=rid, corrected_item="ps_word_limit", corrected_value="450",
              source="online_application", corrected_by_id=user, corrected_at=NOW)
@@ -97,7 +97,7 @@ def test_detail_shows_each_season_and_stream_with_sources_pending_corrections_co
     assert (d["program_name"], d["school_name"], d["region"]) == ("传理学硕士", "香港浸会大学", "中国香港")
     assert [(q["season"], q["stream"]) for q in d["requirements"]] == [("2027-09", ""), ("2026-09", "")]  # 新的一季在前
     q = d["requirements"][0]
-    assert q["ps_word_limit"] == 500 and q["materials"] == ["PS"]
+    assert q["ps_word_limit"] == 500 and q["materials"] == [{"material": "PS", "category": "ps"}]
     assert [x["round_name"] for x in q["rounds"]] == ["第一轮", "第三轮", "第二轮"]  # 按截止日期
     assert q["sources"] == [{"item": "ps_word_limit", "source_page": "https://x.test/p", "verified_at": "2026-12-01"}]
     assert [(p["item"], p["reason"]) for p in q["pending"]] == [("item0", "页面改版")]

@@ -30,7 +30,10 @@ def test_configured_program_reads_season_rounds_limits_and_conditions():
     assert r.values["ps_submission"] == "fill_in"  # 学校配置
     assert r.min_conditions == {"托福总分": 79, "雅思总分": 6.5}
     assert r.streams == [""] and "A.F.7410" in r.values["curriculum"]
-    assert any("Personal statement" in m for m in r.materials)
+    # 材料要求的类别由解析规则标出：PS 一条，其余为其他（Q-241）
+    ps = [m["material"] for m in r.materials if m["category"] == "ps"]
+    assert len(ps) == 1 and ps[0].startswith("Personal statement")
+    assert len(r.materials) > 1 and all(m["category"] in ("ps", "other") for m in r.materials)
     assert r.sources["ps_word_limit"].startswith("https://ar.hkbu.edu.hk/")
 
 

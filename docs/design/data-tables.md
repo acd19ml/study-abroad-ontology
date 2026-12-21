@@ -89,7 +89,8 @@ erDiagram
   requirement_material {
     uuid id PK
     uuid program_requirement_id FK,UK "项目要求"
-    text material UK "材料，如 PS、CV、推荐信"
+    text material UK "材料，官网原文"
+    text category "类别：PS、其他；由该校解析规则标出"
   }
   application_round {
     uuid id PK
@@ -217,8 +218,7 @@ erDiagram
   application ||--o{ application_submit_correction : "申请"
   application ||--o| material_checklist : "申请材料清单"
   material_checklist ||--o{ checklist_item : "清单的各项"
-  requirement_material ||--o{ checklist_item : "材料"
-  ps_version ||--o{ checklist_item : "清单项对应的最终版本"
+  ps_version |o--o{ checklist_item : "清单项对应的最终版本"
   application ||--o| ps_document : "申请的项目最终稿"
   ps_document ||--o{ ps_version : "稿件的版本"
   stored_file |o--o{ ps_version : "原始文件"
@@ -252,7 +252,8 @@ erDiagram
   requirement_material {
     uuid id PK
     uuid program_requirement_id FK,UK "项目要求"
-    text material UK "材料，如 PS、CV、推荐信"
+    text material UK "材料，官网原文"
+    text category "类别：PS、其他；由该校解析规则标出"
   }
   application_round {
     uuid id PK
@@ -290,8 +291,9 @@ erDiagram
   checklist_item {
     uuid id PK
     uuid material_checklist_id FK,UK "清单的各项"
-    uuid requirement_material_id FK,UK "材料"
-    uuid final_version_id FK "清单项对应的最终版本"
+    text material UK "材料"
+    text kind "清单项类型"
+    uuid final_version_id FK "清单项对应的最终版本 可空"
     date confirmed_on "确认日期 可空"
   }
   ps_document {
@@ -614,12 +616,12 @@ erDiagram
 |---|---|---|---|---|
 | `id` | uuid | 否 | PK |  |
 | `material_checklist_id` | uuid | 否 | FK → material_checklist.id ON DELETE CASCADE | rel.apply.checklist_has_items |
-| `requirement_material_id` | uuid | 否 | FK → requirement_material.id ON DELETE RESTRICT | 材料（改由外键表达） |
-| `final_version_id` | uuid | 否 | FK → ps_version.id ON DELETE RESTRICT | 最终版本（rel.apply.item_refers_version） |
+| `material` | text | 否 |  | 材料 |
+| `kind` | text | 否 | CHECK (kind IN ('ps', 'branch', 'other')) | 清单项类型 |
+| `final_version_id` | uuid | 是 | FK → ps_version.id ON DELETE RESTRICT | 最终版本（rel.apply.item_refers_version） |
 | `confirmed_on` | date | 是 |  | 确认日期 |
 
-- 唯一：`(material_checklist_id, requirement_material_id)`
-- 索引：`(requirement_material_id)`
+- 唯一：`(material_checklist_id, material)`
 - 索引：`(final_version_id)`
 
 ### `ps_document`
@@ -690,7 +692,8 @@ erDiagram
 |---|---|---|---|---|
 | `id` | uuid | 否 | PK |  |
 | `program_requirement_id` | uuid | 否 | FK → program_requirement.id ON DELETE CASCADE | 项目要求 |
-| `material` | text | 否 |  | 材料，如 PS、CV、推荐信 |
+| `material` | text | 否 |  | 材料，官网原文 |
+| `category` | text | 否 | CHECK (category IN ('ps', 'other')) | 类别：PS、其他；由该校解析规则标出（Q-241） |
 
 - 唯一：`(program_requirement_id, material)`
 
@@ -752,8 +755,7 @@ erDiagram
 
 复合外键做不到的，由业务活动入口检查：
 
-- `checklist_item.final_version_id`：最终版本属于同一申请的 PS 稿件（跨申请材料清单、申请、PS 稿件三张表）
-- `checklist_item.requirement_material_id`：材料属于该申请适用的要求
+- `checklist_item.final_version_id`：PS 一项必须有最终版本，且属于同一申请的 PS 稿件（跨申请材料清单、申请、PS 稿件三张表，Q-241）
 
 ## 发布 1 不建列的成员
 

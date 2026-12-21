@@ -161,8 +161,9 @@ objects:
     - key: required_materials
       name: 材料要求
       type: 列表
-      meaning: 该项目要求递交的材料，如 PS、CV、推荐信、成绩单、语言成绩；申请材料清单按它列出
-      refs: [US-1101-AC6]
+      meaning: 该项目要求递交的材料，如 PS、CV、推荐信、成绩单、语言成绩；每项记官网原文和类别（PS、其他），类别由该校解析规则标出。申请材料清单按它列出，类别为 PS 的由 PS 一项代替（Q-241）
+      when_empty: 还没取得材料要求
+      refs: [US-1101-AC6, Q-241]
     - key: ps_word_limit
       name: PS 词数上限
       type: 数值
@@ -719,26 +720,33 @@ objects:
 - id: obj.apply.checklist_item
   name: 清单项
   status: active
-  description: 申请材料清单中的一项，对应一份材料的最终版本（PS 具体到定稿版本）或所选分支。
+  description: 申请材料清单中的一项，对应一份材料的最终版本（PS 具体到定稿版本）或所选分支。PS 一项总是由申请的 PS 稿件生成；其他材料按适用要求的材料要求列出（类别为 PS 的不另列）；有分支的加所选分支一项（Q-241）。
   identity: [申请材料清单, 材料]
   attributes:
     - key: material
       name: 材料
       type: 文本
-      meaning: 如 PS、CV、推荐信、成绩单、语言成绩、所选分支
-      refs: [US-1101-AC6]
+      meaning: 如 PS、CV、推荐信、成绩单、语言成绩、所选分支。发出清单时照录（其他材料照录材料要求的官网原文，所选分支照录分支名称），之后官网的材料要求变了也不改，客户确认的是当时发出的内容（Q-241）
+      refs: [US-1101-AC6, Q-241]
+    - key: kind
+      name: 清单项类型
+      type: 枚举
+      values: [{key: ps, name: PS}, {key: branch, name: 所选分支}, {key: other, name: 其他材料}]
+      meaning: PS 一项、所选分支一项由清单项类型认出，不靠材料文字（Q-241）
+      refs: [US-1101-AC4, US-1101-AC6, Q-241]
     - key: final_version
       name: 最终版本
       type: 引用
-      meaning: 这一项对应的最终版本
-      refs: [US-1101-AC7]
+      meaning: 这一项对应的最终版本。PS 一项必须有，且属于本申请的 PS 稿件
+      when_empty: 不是 PS 一项（其他材料的版本对象不在本次范围，Q-241）
+      refs: [US-1101-AC7, Q-241]
     - key: confirmed_on
       name: 确认日期
       type: 日期
       meaning: 客户确认这一项的日期，由顾问记录，可以撤销；这一项的材料换了版本，确认失效、清空（PS 项由系统清空，Q-180）
       when_empty: 未确认
       refs: [US-1101-AC5, US-1101-AC8]
-  refs: [US-1101, B13, Q-095]
+  refs: [US-1101, B13, Q-095, Q-241]
 
 # ---------- PS 与其他文书（E07，以及影响分析用到的 E08、E09、E14） ----------
 

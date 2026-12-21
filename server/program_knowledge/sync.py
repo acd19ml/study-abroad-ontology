@@ -48,6 +48,17 @@ def _items(out, key, field):
     return {x[field]: x for x in out.get(key) or []}
 
 
+def _materials(q) -> dict:
+    """材料要求 -> {官网原文: 类别}。解析规则给出类别（Q-241）；只给文字的（如 AI 抽取）记为“其他”。"""
+    out = {}
+    for m in q.get("材料要求") or []:
+        if isinstance(m, dict):
+            out[m["material"]] = m.get("category") or "other"
+        else:
+            out[m] = "other"
+    return out
+
+
 def register(reg: Registry, deps: Deps) -> None:
     def today(cfg_name):
         return site.local_date(deps.schools.get(cfg_name), deps.clock())
@@ -112,7 +123,8 @@ def register(reg: Registry, deps: Deps) -> None:
             rid = _id()
             rows.append(Row("program_requirement", None, {"ps_submission": "unspecified", **p.columns(REQ, q),
                                                           "id": rid, "program_id": pid, "obtained_by": "rule_parsed"}))
-            rows += [Row("requirement_material", None, {"program_requirement_id": rid, "material": m}) for m in q.get("材料要求") or []]
+            rows += [Row("requirement_material", None, {"program_requirement_id": rid, "material": m, "category": k})
+                     for m, k in _materials(q).items()]
             rows += [Row("application_round", None, {"program_requirement_id": rid, **p.columns("申请批次", r)}) for r in out["申请批次"]]
             rows += [Row("min_condition_item", None, {"program_requirement_id": rid, **p.columns("最低申请条件项", c)})
                      for c in out["最低申请条件项"]]
@@ -219,13 +231,16 @@ def _sync_program(ctx, today, clock):
             _sync_rounds(conn, p, rid, out["申请批次"], rows, changed)
             verified(ROUNDS)
         if MATERIALS in sources_out and MATERIALS not in pending_out:
-            have = dict(conn.execute("SELECT material, id FROM requirement_material WHERE program_requirement_id = %s", (rid,)).fetchall())
-            new_list = q.get("材料要求") or []
-            for m in new_list:
+            have = {m: (mid, k) for m, mid, k in conn.execute(
+                "SELECT material, id, category FROM requirement_material WHERE program_requirement_id = %s", (rid,))}
+            new_list = _materials(q)
+            for m, k in new_list.items():
                 if m not in have:
-                    rows.append(Row("requirement_material", None, {"program_requirement_id": rid, "material": m}))
+                    rows.append(Row("requirement_material", None, {"program_requirement_id": rid, "material": m, "category": k}))
                     changed(MATERIALS, "", m)
-            for m, mid in have.items():
+                elif have[m][1] != k:  # 类别改正（Q-241），材料本身没变，不算差异
+                    rows.append(Row("requirement_material", have[m][0], {"category": k}))
+            for m, (mid, _) in have.items():
                 if m not in new_list:
                     removes.append(("requirement_material", mid))
                     changed(MATERIALS, m, "")

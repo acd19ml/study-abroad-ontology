@@ -105,13 +105,18 @@ def ar_programme(html, url, out):
             out.miss(item, "入学要求的 Others 中没读出文书词数", url)
 
 
+PS_MATERIAL = re.compile(r"Personal statement\b", re.I)
+
+
 def af_programme(html, url, out):
     anchor = BeautifulSoup(html, "html.parser").find(string=re.compile(r"Personal statement in English"))
     if not anchor:
         out.miss("materials", "没找到所需文件清单", url)
         return
     pane = anchor.find_parent(class_="tab-pane") or anchor.find_parent("div")
-    out.set("materials", [clean(li.get_text(" ")) for li in pane.find_all("li") if clean(li.get_text())], url)
+    items = [clean(li.get_text(" ")) for li in pane.find_all("li") if clean(li.get_text())]
+    # 类别（Q-241）：文书一条记 PS，申请材料清单由 PS 一项代替，不另列
+    out.set("materials", [{"material": m, "category": "ps" if PS_MATERIAL.match(m) else "other"} for m in items], url)
 
 
 def _curriculum(courses):

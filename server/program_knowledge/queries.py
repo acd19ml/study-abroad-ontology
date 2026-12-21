@@ -78,8 +78,8 @@ def program_detail(conn, pid) -> dict | None:
     reqs = _rows(conn, f"SELECT {', '.join(REQ_COLS)} FROM program_requirement WHERE program_id = %s ORDER BY season DESC, stream",
                  (pid,), REQ_COLS)
     for q in reqs:
-        q["materials"] = [r[0] for r in conn.execute(
-            "SELECT material FROM requirement_material WHERE program_requirement_id = %s ORDER BY material", (q["id"],))]
+        q["materials"] = [{"material": m, "category": k} for m, k in conn.execute(
+            "SELECT material, category FROM requirement_material WHERE program_requirement_id = %s ORDER BY material", (q["id"],))]
         for key, (table, cols, order) in CHILDREN.items():
             q[key] = _rows(conn, f"SELECT {', '.join(cols)} FROM {table} WHERE program_requirement_id = %s ORDER BY {order}",
                            (q["id"],), cols)

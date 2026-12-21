@@ -80,6 +80,7 @@
      "verified_at"
     ],
     "requirement_material": [
+     "category",
      "material"
     ]
    }
@@ -580,6 +581,7 @@
      "verified_at"
     ],
     "requirement_material": [
+     "category",
      "material"
     ],
     "school": [
@@ -1157,7 +1159,8 @@
    "writes": {
     "checklist_item": [
      "final_version_id",
-     "requirement_material_id"
+     "kind",
+     "material"
     ]
    }
   },
@@ -1294,6 +1297,7 @@
      "verified_at"
     ],
     "requirement_material": [
+     "category",
      "material"
     ],
     "school_source_policy": [
@@ -1605,6 +1609,7 @@
      "verified_at"
     ],
     "requirement_material": [
+     "category",
      "material"
     ]
    }
@@ -1701,6 +1706,7 @@
      "verified_at"
     ],
     "requirement_material": [
+     "category",
      "material"
     ]
    }
@@ -3220,7 +3226,7 @@
     "name": "检查意见"
    },
    "obj.apply.checklist_item": {
-    "description": "申请材料清单中的一项，对应一份材料的最终版本（PS 具体到定稿版本）或所选分支。",
+    "description": "申请材料清单中的一项，对应一份材料的最终版本（PS 具体到定稿版本）或所选分支。PS 一项总是由申请的 PS 稿件生成；其他材料按适用要求的材料要求列出（类别为 PS 的不另列）；有分支的加所选分支一项（Q-241）。",
     "name": "清单项"
    },
    "obj.apply.client_material": {
@@ -4155,11 +4161,21 @@
     "when_empty": "未确认"
    },
    "obj.apply.checklist_item/final_version": {
-    "meaning": "这一项对应的最终版本",
-    "name": "最终版本"
+    "meaning": "这一项对应的最终版本。PS 一项必须有，且属于本申请的 PS 稿件",
+    "name": "最终版本",
+    "when_empty": "不是 PS 一项（其他材料的版本对象不在本次范围，Q-241）"
+   },
+   "obj.apply.checklist_item/kind": {
+    "meaning": "PS 一项、所选分支一项由清单项类型认出，不靠材料文字（Q-241）",
+    "name": "清单项类型",
+    "values": {
+     "branch": "所选分支",
+     "other": "其他材料",
+     "ps": "PS"
+    }
    },
    "obj.apply.checklist_item/material": {
-    "meaning": "如 PS、CV、推荐信、成绩单、语言成绩、所选分支",
+    "meaning": "如 PS、CV、推荐信、成绩单、语言成绩、所选分支。发出清单时照录（其他材料照录材料要求的官网原文，所选分支照录分支名称），之后官网的材料要求变了也不改，客户确认的是当时发出的内容（Q-241）",
     "name": "材料"
    },
    "obj.apply.client_material/material_name": {
@@ -4348,8 +4364,9 @@
     "when_empty": "没有词数上限，或见“PS 长度要求确定程度”"
    },
    "obj.apply.program_requirement/required_materials": {
-    "meaning": "该项目要求递交的材料，如 PS、CV、推荐信、成绩单、语言成绩；申请材料清单按它列出",
-    "name": "材料要求"
+    "meaning": "该项目要求递交的材料，如 PS、CV、推荐信、成绩单、语言成绩；每项记官网原文和类别（PS、其他），类别由该校解析规则标出。申请材料清单按它列出，类别为 PS 的由 PS 一项代替（Q-241）",
+    "name": "材料要求",
+    "when_empty": "还没取得材料要求"
    },
    "obj.apply.program_requirement/season": {
     "meaning": "要求适用的入学年份和学期，如 2027 秋季",
@@ -5056,8 +5073,21 @@
   },
   "清单项": {
    "id": "obj.apply.checklist_item",
-   "identity": [],
+   "identity": [
+    "材料"
+   ],
    "members": {
+    "材料": {
+     "column": "material"
+    },
+    "清单项类型": {
+     "column": "kind",
+     "values": {
+      "branch": "所选分支",
+      "other": "其他材料",
+      "ps": "PS"
+     }
+    },
     "确认日期": {
      "column": "confirmed_on"
     }
@@ -5756,5 +5786,5 @@
    }
   }
  ],
- "version": "model-v0+1de44cc+dirty"
+ "version": "model-v0+840bc2e+dirty"
 }

@@ -65,7 +65,19 @@ def test_sync_on_an_empty_knowledge_base_discovers_and_records_the_school_progra
     assert [(x["round_name"], x["closes_on"]) for x in r05[0]["rounds"]] == [("non-local", "2027-06-07"), ("local", "2027-07-23")]
     assert {s["item"]: s["verified_at"] for s in r05[0]["sources"]}["ps_word_limit"] == "2026-12-21"  # 学校所在地的日期
     assert r05[0]["obtained_by"] == "rule_parsed" and r05[0]["ps_word_limit"] == 500
+    assert [m["category"] for m in r05[0]["materials"] if m["material"].startswith("Personal statement")] == ["ps"]  # Q-241
     assert [q["stream"] for q in env.detail(R06)["requirements"]] == ["Interactive Media Concentration", "不选方向"]
+
+
+def test_resync_corrects_the_category_of_a_material_recorded_before_categories(env):
+    """迁移前入库的材料要求都记为“其他”（Q-241）：下次同步按解析规则改正类别，不算差异。"""
+    env.resync()
+    with psycopg.connect(env.db, autocommit=True) as c:
+        c.execute("UPDATE requirement_material SET category = 'other'")
+    env.resync()
+    q = env.detail(R05)["requirements"][0]
+    assert [m["category"] for m in q["materials"] if m["material"].startswith("Personal statement")] == ["ps"]
+    assert q["changes"] == []
 
 
 def test_syncing_again_creates_nothing_new_and_records_no_differences(env):

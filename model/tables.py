@@ -44,7 +44,6 @@ SKIP = {("application", "progress"): "申请进展属后续发布"}
 # 改由外键表达的成员（Q-202、Q-204）
 REPLACED = {
     ("school_source_policy", "school"): "school_id",
-    ("checklist_item", "material"): "requirement_material_id",
 }
 
 # 外键：表 -> [(列, 目标表, 目标列, 可空, 关系或说明, 删除时)]
@@ -104,7 +103,7 @@ UNIQUE = {
     "background_fact": [("student_id", "fact_no")],
     "application": [("student_id", "program_id", "season")],
     "material_checklist": [("application_id",)],
-    "checklist_item": [("material_checklist_id", "requirement_material_id")],
+    "checklist_item": [("material_checklist_id", "material")],
     "ps_document": [("application_id",)],
     "ps_version": [("ps_document_id", "version_no")],
     "ps_answer": [("ps_version_id", "seq")],
@@ -131,8 +130,7 @@ EXTRA_INDEX = {
 }
 # 入口检查的跨表一致性（复合外键做不到）
 ENTRY_CHECKS = [
-    ("checklist_item.final_version_id", "最终版本属于同一申请的 PS 稿件（跨申请材料清单、申请、PS 稿件三张表）"),
-    ("checklist_item.requirement_material_id", "材料属于该申请适用的要求"),
+    ("checklist_item.final_version_id", "PS 一项必须有最终版本，且属于同一申请的 PS 稿件（跨申请材料清单、申请、PS 稿件三张表，Q-241）"),
 ]
 
 # 子表（第一范式，Q-204）
@@ -145,7 +143,8 @@ CHILD = {
     "requirement_material": dict(
         source="obj.apply.program_requirement 材料要求",
         cols=[("program_requirement_id", "uuid", False, "FK → program_requirement.id ON DELETE CASCADE", "项目要求"),
-              ("material", "text", False, "", "材料，如 PS、CV、推荐信")],
+              ("material", "text", False, "", "材料，官网原文"),
+              ("category", "text", False, "CHECK (category IN ('ps', 'other'))", "类别：PS、其他；由该校解析规则标出（Q-241）")],
         unique=[("program_requirement_id", "material")]),
     "background_fact_correction": dict(
         source="obj.apply.background_fact 更正记录",
