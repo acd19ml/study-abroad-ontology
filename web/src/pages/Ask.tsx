@@ -5,11 +5,14 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert, Button, Card, Empty, Input, Layout, List, Popconfirm, Space, Tag, Typography } from "antd";
 import { get, post } from "../api";
 import { Answer, ObjectRef, type Instance, type Part, type Step } from "../ask/Answer";
+import { Inspector, stepsOf, type Focus, type GraphData, type SavedStep } from "../ask/Inspector";
 import { readEvents } from "../ask/stream";
 
 type Conv = { id: string; title: string | null; updated_at: string };
 type Message = { id: string; question: string; status: string; parts: Part[]; focus: Instance[] | null; failed_step?: string | null;
-  steps?: Step[]; progress?: { done: number; total: number } | null };
+  steps?: (Step | SavedStep)[]; graph?: GraphData | null; progress?: { done: number; total: number } | null };
+// 侧栏看哪一问：key 为消息 ID，生成中为 "live"；follow 表示跟随最新一问（手动切换后不再跳转，Q-134）
+type Side = { key: string; tab: string; focus: Focus; follow: boolean };
 
 const json = (method: string, path: string, body?: unknown) => fetch(new Request(new URL(path, window.location.origin), {
   method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }));
@@ -26,6 +29,10 @@ export function Ask() {
   const [notice, setNotice] = useState<string | null>(null);
   const liveRef = useRef<Message | null>(null);
   const started = useRef(false);  // 从对象页面进入只建一个会话（开发模式下效果会跑两次）
+  const [side, setSide] = useState<Side | null>(null);
+  const sideRef = useRef<Side | null>(null);
+  const closed = useRef(new Set<string>());  // 生成中被关掉侧栏的问，不再自动弹出（US-1803-AC7）
+  const showSide = (v: Side | null) => { sideRef.current = v; setSide(v); };
 
   const names: Record<string, string> = Object.fromEntries(
     [...focus, ...messages.flatMap((m) => m.focus ?? [])].filter((f) => f.名称).map((f) => [f.id, f.名称!]));
@@ -44,7 +51,7 @@ export function Ask() {
       post<{ id: string }>("/api/conversations", { focus: [inst] }).then(([ok, d]) => ok && nav(`/ask/${d.id}`, { replace: true }));
     }
   }, []);
-  useEffect(() => { setLive(null); setNotice(null); if (cid) loadMessages(cid); else { setMessages([]); setFocus([]); } }, [cid]);
+  useEffect(() => { setLive(null); setNotice(null); showSide(null); if (cid) loadMessages(cid); else { setMessages([]); setFocus([]); } }, [cid]);
 
   const saveFocus = async (f: Instance[]) => {
     setFocus(f);
@@ -57,7 +64,17 @@ export function Ask() {
   };
 
   const onEvent = (kind: string, d: any) => {
-    if (kind === "step") update((m) => ({ ...m, id: d.message, steps: [...(m.steps ?? []), d] }));
+    if (kind === "step") {
+      update((m) => {
+        const g = m.graph ?? { nodes: [], edges: [] };
+        const graph = d.status === "done" ? { nodes: [...g.nodes, ...(d.nodes ?? [])], edges: [...g.edges, ...(d.edges ?? [])] } : g;
+        return { ...m, id: d.message, steps: [...(m.steps ?? []), d], graph };
+      });
+      // 第一个图节点出现时自动弹出；不调用工具的回答不弹出；这一问被关掉的不再弹出
+      const cur = sideRef.current;
+      if (d.status === "done" && (d.nodes ?? []).length > 0 && !closed.current.has(d.message) && (!cur || cur.follow) && cur?.key !== "live")
+        showSide({ key: "live", tab: cur?.tab ?? "reason", focus: null, follow: true });
+    }
     else if (kind === "progress") update((m) => ({ ...m, progress: d }));
     else if (kind === "table") update((m) => {
       const at = m.parts.findIndex((p) => p.type === "table" && p.table === d.table);
@@ -92,10 +109,20 @@ export function Ask() {
     }
     await readEvents(r, onEvent);
     await loadMessages(id);
+    const liveId = liveRef.current?.id;
+    if (sideRef.current?.key === "live" && liveId) showSide({ ...sideRef.current, key: liveId });
     setLive(null);
     loadConvs();
     if (id !== cid) nav(`/ask/${id}`);
   };
+
+  const keyOf = (m: Message) => (live && m === live ? "live" : m.id);
+  const openSide = (key: string, tab: string, f: Focus) => showSide({ key, tab, focus: f, follow: key === "live" });
+  const closeSide = () => {
+    if (sideRef.current?.key === "live" && liveRef.current?.id) closed.current.add(liveRef.current.id);
+    showSide(null);
+  };
+  const sideMsg = side ? (side.key === "live" ? live : messages.find((m) => m.id === side.key)) ?? null : null;
 
   const stop = () => { if (cid && live?.id) json("POST", `/api/conversations/${cid}/messages/${live.id}/stop`); };
   const hide = async (id: string) => { await json("DELETE", `/api/conversations/${id}`); loadConvs(); if (id === cid) nav("/ask"); };
@@ -123,8 +150,10 @@ export function Ask() {
                   <strong className="ask-question">{m.question}</strong>
                   {(m.focus ?? []).map((f) => <Tag key={f.id}><ObjectRef o={f} names={names} /></Tag>)}
                 </Space>
-                <Answer parts={m.parts} steps={m.steps} progress={m.progress} status={m.status} failed={m.failed_step}
-                  names={names} onChoose={(i) => saveFocus([i])} />
+                <Answer parts={m.parts} steps={stepsOf(m.steps)} progress={m.progress} status={m.status} failed={m.failed_step}
+                  names={names} onChoose={(i) => saveFocus([i])}
+                  onReason={() => openSide(keyOf(m), "reason", null)}
+                  onCite={(para, n) => openSide(keyOf(m), "basis", { para, n })} />
               </Space>
             </Card>
           ))}
@@ -147,6 +176,12 @@ export function Ask() {
           </Card>
         </Space>
       </Layout.Content>
+      {side && sideMsg && (
+        <Layout.Sider width={460} theme="light" style={{ background: "#fff", padding: 12, borderRadius: 8 }}>
+          <Inspector key={side.key} parts={sideMsg.parts} steps={stepsOf(sideMsg.steps)} graph={sideMsg.graph ?? { nodes: [], edges: [] }}
+            tab={side.tab} onTab={(t) => showSide({ ...side, tab: t })} focus={side.focus} onClose={closeSide} />
+        </Layout.Sider>
+      )}
     </Layout>
   );
 }

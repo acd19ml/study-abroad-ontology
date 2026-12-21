@@ -78,9 +78,10 @@ def mount(app, ask: Ask | None) -> None:
     @api.get("/conversations/{id}/messages", operation_id="conversation_messages")
     def messages(id: str, s=Depends(subject), c=Depends(conn)):
         (focus,) = own(c, id, s)
-        rows = c.execute("SELECT id, question, focus, status, parts, run_id, failed_step, created_at FROM conversation_message"
-                         " WHERE conversation_id = %s ORDER BY seq", (id,))
-        keys = ("id", "question", "focus", "status", "parts", "run_id", "failed_step", "created_at")
+        rows = c.execute("SELECT m.id, m.question, m.focus, m.status, m.parts, m.run_id, m.failed_step, m.created_at,"
+                         " r.detail->'steps', r.detail->'graph' FROM conversation_message m LEFT JOIN run r ON r.id = m.run_id"
+                         " WHERE m.conversation_id = %s ORDER BY m.seq", (id,))
+        keys = ("id", "question", "focus", "status", "parts", "run_id", "failed_step", "created_at", "steps", "graph")
         return {"focus": focus, "messages": [dict(zip(keys, (str(r[0]), *r[1:5], r[5] and str(r[5]), *r[6:]))) for r in rows]}
 
     @api.post("/conversations/{id}/messages", operation_id="ask")

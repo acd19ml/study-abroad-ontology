@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@xyflow/react": "^13.1.0",
     "antd": "^5.29.3",
     "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",

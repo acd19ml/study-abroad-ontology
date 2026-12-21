@@ -1,5 +1,5 @@
 // 问 AI 页面（工单 09 第 4 段）：假的接口和事件流，看页面怎样显示卡片、比较表、点选、文字引用，以及发问、停止。
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -139,4 +139,82 @@ test("coming from an object page starts a conversation focused on that object", 
   await screen.findByLabelText("问题");
   await vi.waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ focus: [{ 类型: "obj.t.order", id: "o1", 名称: "一号" }] }));
   expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);  // 开发模式下效果会跑两次，也只建一个会话
+});
+
+// ---------- 推理侧栏（US-1803） ----------
+const N1 = { id: "act.t.close", kind: "业务活动", name: "关闭甲", step: 2 };
+const N2 = { id: "obj.t.order/status", kind: "状态", name: "状态甲", step: 2 };
+const N3 = { id: "obj.t.other", kind: "业务对象", name: "乙物", step: 1 };
+const EDGE = ["act.t.close", "条件引用", "pre_check", "被引用于前置条件", "obj.t.order/status"];
+
+function live(): [Handler, (e: [string, unknown][]) => void, () => void] {
+  let push: (s: string) => void = () => {};
+  let close = () => {};
+  const body = new ReadableStream<Uint8Array>({ start(c) { push = (s) => c.enqueue(new TextEncoder().encode(s)); close = () => c.close(); } });
+  const h: Handler = (m, p) => {
+    if (p === "/api/conversations/c1/messages" && m === "POST") return new Response(body, { headers: { "content-type": "text/event-stream" } });
+    return saved([])(m, p, undefined);
+  };
+  return [h, (e) => push(sse(e)), () => close()];
+}
+async function sendQuestion(q = "能关吗") {
+  await userEvent.type(await screen.findByLabelText("问题"), q);
+  await userEvent.click(screen.getByRole("button", { name: /发\s*送/ }));
+}
+const msg = { message: "m1" };
+
+test("the reasoning sidebar pops up when the first graph node arrives and shows it", async () => {
+  const [h, push] = live();
+  serve(h);
+  page("/ask/c1");
+  await sendQuestion();
+  push([["step", { ...msg, step: 1, actor: "AI", node: "理解问题", status: "running" }]]);
+  await screen.findByRole("button", { name: /停\s*止/ });
+  expect(screen.queryByTestId("inspector")).toBeNull();  // 还没有图节点，不弹出
+  push([["step", { ...msg, step: 2, actor: "系统", node: "judge", status: "running" }],
+        ["step", { ...msg, step: 2, actor: "系统", node: "judge", status: "done", ret: "t1", nodes: [N1, N2], edges: [EDGE] }]]);
+  const side = await screen.findByTestId("inspector");
+  expect(within(side).getByTestId("gnode-act.t.close").textContent).toContain("关闭甲");
+});
+
+test("closing the sidebar while generating keeps it closed for that question", async () => {
+  const [h, push] = live();
+  serve(h);
+  page("/ask/c1");
+  await sendQuestion();
+  push([["step", { ...msg, step: 1, actor: "系统", node: "judge", status: "done", ret: "t1", nodes: [N1], edges: [] }]]);
+  await userEvent.click(within(await screen.findByTestId("inspector")).getByRole("button", { name: "关闭侧栏" }));
+  push([["step", { ...msg, step: 2, actor: "读取", node: "lookup", status: "done", ret: "t2", nodes: [N3], edges: [] }]]);
+  await new Promise((r) => setTimeout(r, 50));
+  expect(screen.queryByTestId("inspector")).toBeNull();
+});
+
+const SAVED_GRAPH = { id: "m1", question: "能关吗", status: "completed", focus: null, run_id: "r1", parts: [CARD, TEXT],
+  steps: [{ step: 1, actor: "读取", tool: "lookup", args: {}, ret: "t0", elements: ["obj.t.other"] },
+          { step: 2, actor: "系统", tool: "judge", args: { 对象: "o1" }, ret: "t1", elements: ["act.t.close", "obj.t.order/status"] }],
+  graph: { nodes: [{ ...N3, used: false }, { ...N1, used: true }, { ...N2, used: true }], edges: [EDGE] } };
+
+test("a saved answer's graph hides unused elements until expanded, and steps and nodes highlight each other", async () => {
+  serve(saved([SAVED_GRAPH]));
+  page("/ask/c1");
+  await userEvent.click(await screen.findByRole("button", { name: "推理" }));
+  const side = await screen.findByTestId("inspector");
+  expect(within(side).queryByTestId("gnode-obj.t.other")).toBeNull();
+  await userEvent.click(within(side).getByText("另读了 1 个未用到的元素"));
+  expect(within(side).getByTestId("gnode-obj.t.other")).toBeTruthy();
+  await userEvent.click(within(side).getByTestId("gstep-2"));
+  expect(within(side).getByTestId("gnode-act.t.close").dataset.hl).toBe("true");
+  expect(within(side).getByTestId("gnode-obj.t.other").dataset.hl).toBe("false");
+  fireEvent.click(within(side).getByTestId("gnode-obj.t.other"));  // 图在 d3-zoom 中，jsdom 下只发 click，不发 mousedown
+  expect(within(side).getByTestId("gstep-1").dataset.hl).toBe("true");
+});
+
+test("clicking a citation opens the basis tab on that reference", async () => {
+  serve(saved([SAVED_GRAPH]));
+  page("/ask/c1");
+  await userEvent.click(await screen.findByTestId("cite-1"));
+  const side = await screen.findByTestId("inspector");
+  const basis = within(side).getByTestId("basis-1-1");
+  expect(basis.dataset.active).toBe("true");
+  expect(basis.textContent).toContain("judge");  // 来源：第几步、哪个工具
 });

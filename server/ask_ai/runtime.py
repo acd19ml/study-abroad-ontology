@@ -136,7 +136,7 @@ class Run:
                 self._card(spec.card, ret)
             elements = list(dict.fromkeys(self._touching))
             nodes, edges = self._grow(elements)
-            self.steps.append({"step": self.step, "tool": spec.name, "args": args, "ret": tid,
+            self.steps.append({"step": self.step, "actor": "系统" if spec.card else "读取", "tool": spec.name, "args": args, "ret": tid,
                                "ms": int((time.monotonic() - t0) * 1000), "elements": elements})
             self._step("系统" if spec.card else "读取", spec.name, "done", ret=tid, nodes=nodes, edges=edges)
             head = f"[{tid}] 可引用：" + "、".join(f"[[{tid}.{k}]]" for k in ret) if isinstance(ret, dict) else f"[{tid}]"

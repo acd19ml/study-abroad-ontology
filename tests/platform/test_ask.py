@@ -241,3 +241,11 @@ def test_the_run_keeps_each_step_and_a_reasoning_graph_marking_what_the_answer_u
     used = {n["id"]: n["used"] for n in detail["graph"]["nodes"]}
     assert used == {"obj.t.other": False, "act.t.close": True, "obj.t.order/status": True}
     assert detail["graph"]["nodes"][0]["name"] == "乙物"
+
+
+def test_saved_answers_come_back_with_their_reasoning_graph_and_steps(make):
+    _, client, cid = make([{"tools": [("lookup", {}), ("judge", {"对象": "o1"})]}, {"text": ["是[[t2.判定]]。"]}])
+    ask(client, cid)
+    m = client.get(f"/api/conversations/{cid}/messages").json()["messages"][0]
+    assert [(s["actor"], s["tool"]) for s in m["steps"]] == [("读取", "lookup"), ("系统", "judge")]
+    assert {n["id"]: n["used"] for n in m["graph"]["nodes"]}["obj.t.other"] is False
