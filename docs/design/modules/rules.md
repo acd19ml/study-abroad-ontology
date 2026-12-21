@@ -23,6 +23,8 @@ def holds(expr, target: ObjRef, inputs: dict, conn) -> bool | None  # 状态转�
 def reach(start: ObjRef, target_object: str, conn) -> list  # 沿关联找策略目标活动作用的实例（工单 03）
 def check_item(activity_id: str, owner: ObjRef, item, inputs: dict, conn) -> list[str]  # 逐项约束：写该项时违反的规则（Q-232）
 def register_system_param(name: str, provider) -> None  # 业务模块登记系统参数的提供方（如“今天”，工单 06）
+def system_param(name: str, target: ObjRef, conn)  # 取系统参数的当前值（工单 08）
+def compute(fact_id: str, target: ObjRef, conn, given: dict | None = None) -> (FactValue, basis)  # 按口径现算，留存的事实也现算；给写事实表的活动和预览用（工单 08）
 ```
 
 实现时各函数第一个参数为投影（工单 02、03）。`check_constraints` 实为 `(activity_id, subjects, inputs, conn) -> list[(rule_id, result)]`：第一个主体是活动作用的实例，结果含 deny / flag / escalate，由入口决定是否拦截。

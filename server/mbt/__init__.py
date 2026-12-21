@@ -114,11 +114,13 @@ def _atom(c, want, dom: Domain, facts):
             raise Unsolvable(f"不支持的比较 {op}")
         return [_merge(sub, {ref: (shifted if want else flipped)[op]})]
     if isinstance(v, dict) and "max" in v:
-        # 与本集合同一成员的最大值比较（如“是最大的那个”）：集合只有这一个元素时，取任一数值都等于最大值
-        if v["max"][1] == ref and op in ("=", ">=") and want:
-            dom.numeric.add(ref)
-            return [{ref: 1}]
-        raise Unsolvable(f"不支持与集合最大值的这种比较（{ref} {op}）")
+        # 与本集合同一成员的最大值比较（如“是最大的那个”）：集合里有这个元素本身（与它取值相同的一项）；
+        # 不成立时另有一项更大的
+        coll, attr = v["max"]
+        if attr != ref or op not in ("=", ">="):
+            raise Unsolvable(f"不支持与集合最大值的这种比较（{ref} {op}）")
+        dom.numeric.add(ref)
+        return [{ref: 1, coll: [{ref: 1}] if want else [{ref: 1}, {ref: 2}]}]
     f = facts.get(ref)
     if f is not None and f.get("expr") is not None:
         # 业务事实：求能得出所需取值的情景
@@ -218,7 +220,9 @@ def solve(c, want: bool, dom: Domain, facts) -> list[dict]:
         for it in items[:1]:
             inner = {k: v for k, v in it.items() if k.startswith(prefix)}
             outer = {k: v for k, v in it.items() if not k.startswith(prefix)}  # 量词内引用的外层成员
-            out.append({coll: [inner], **outer})
+            m = _merge({coll: [inner]}, outer)  # 量词内的条件也可能说到同一集合（如与集合最大值比较）：合并而不覆盖
+            if m is not None:
+                out.append(m)
         return out
     raise Unsolvable(f"不支持的条件 {c}")
 
@@ -316,6 +320,9 @@ def _iso(v: str) -> bool:
         return False
 
 
+_NOPE = object()
+
+
 class Builder:
     def __init__(self, conn, p: Projection, schema: Schema):
         self.conn, self.p, self.s = conn, p, schema
@@ -401,7 +408,10 @@ class Builder:
         for ref, items in colls.items():
             head, _, rel_name = ref.partition(".")
             rel = self.p.object(head).relation(rel_name)
+            own = {k: v for k, v in given.items() if k.partition(".")[0] == target_obj}
             for it in items:
+                if rel.object == target_obj and it and all(own.get(k, _NOPE) == v for k, v in it.items()):
+                    continue  # 与目标取值相同的一项就是目标本身（如目标版本在所属稿件的版本里），不另建
                 vals = {k.partition(".")[2]: v for k, v in it.items()}
                 cols, lists = self._columns(rel.object, vals)
                 cols[rel.column] = pks[head]

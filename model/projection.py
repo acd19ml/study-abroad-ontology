@@ -129,12 +129,12 @@ def build(version: str) -> dict:
         # 留存的事实取值带编号；其余只有名称，编号即名称
         spec = {"id": f["id"], "values": {(v["key"] if isinstance(v, dict) else v): (v["name"] if isinstance(v, dict) else v)
                                           for v in f.get("values") or []}}
-        if f["id"] in fact_tables:
+        if f["id"] in fact_tables:  # 留存的事实读事实表；口径也带上，供写事实表的活动现算
             t, s = fact_tables[f["id"]]
             spec["retained"] = {"table": t, "column": [c for c, *_, in s["cols"] if c.endswith("_id")][0]}
-        elif f.get("expr") is not None:
+        if f.get("expr") is not None:
             spec["expr"] = f["expr"]
-        else:
+        elif "retained" not in spec:
             spec["text"] = f.get("rule")
         facts[f"{owner['name']}.{f['name']}"] = spec
 

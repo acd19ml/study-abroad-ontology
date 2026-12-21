@@ -25,7 +25,7 @@ PS 稿件的版本、计数与长度检查、学生核对与最终确认。写�
 
 输入：`file_id`；顾问核对后的 `body`（正文）、`language`（语言编号）、`answers`（按要点作答时的 `[{seq, answer_text}]`）。
 
-1. 取申请的 PS 稿件；还没有就新建一行 `ps_document`（只有外键）。
+1. 取申请的 PS 稿件；还没有就新建一行 `ps_document`（只有外键）。已有时也把稿件行列入写入（不改列），入口据此定事件的所属实例，策略“计数即检查”才能找到新版本。
 2. 版本号 = 该稿件已有最大版本号 + 1。
 3. 计数：调扩展点 `count(text) -> (words, chars)`（BR-40），对正文计数；按要点作答的，对每个回答分别计数。
 4. 返回写入：`ps_version`（`version_no`、`origin` = `student_edit` 或 `manual_upload`、`source_file_id`、`language`、`body`、`word_count`、`char_count`）和 `ps_answer` 各行。
@@ -35,8 +35,8 @@ PS 稿件的版本、计数与长度检查、学生核对与最终确认。写�
 
 ### 2.2 检查 PS、重新检查 PS
 
-1. 调 `rules.fact("是否超长", 版本)` 求值：取 PS 版本的计数、各回答词数和适用要求的长度上限（手动修正已写入要求本身，见 `act.apply.record_manual_correction`）。
-2. 返回写入：`fact_ps_over_limit` 一行（取值、依据 = 用到的上限与计数、计算时间、模型版本），重新检查时覆盖该版本原有的一行。
+1. 调 `rules.compute("是否超长", 版本)` 现算（留存的事实，`rules.fact` 只读事实表；投影为此也带上留存事实的口径）：取 PS 版本的计数、各回答词数和适用要求的长度上限（手动修正已写入要求本身，见 `act.apply.record_manual_correction`）。
+2. 返回写入：`fact_ps_over_limit` 一行（取值、依据 = 口径在该版本上读到的上限与计数、计算时间、模型版本），重新检查时覆盖该版本原有的一行；再写版本行本身（不改列），入口按事实表的取值选状态转换。
 3. 状态转换由 `activity` 按转换的条件选：否 → 检查合格；是 → 检查不合格；不判定 → 没有匹配的转换，状态不变（停在待检查，要求不可用时列为待核对）。
 4. 重新检查只针对当前版本；原状态是“学生已最终确认”而变为“检查不合格”时，处理函数声明发生了“最终确认失效”事件，经策略更新清单中的 PS 项，工作台列出。
 
@@ -57,8 +57,8 @@ PS 的业务活动先锁申请行、再锁 PS 稿件行（顺序固定，避免�
 |---|---|
 | `GET /applications/{id}/ps` | 稿件、版本时间线（版本号、来源、语言、状态、计数、是否当前版本、学生核对确认）、当前版本的“下一步”提示（由状态推出，只是建议，C49） |
 | `GET /ps-versions/{id}` | 正文、各回答、计数、是否超长及依据、检查时用的上限 |
-| `GET /ps-versions/{id}/diff?against=` | 与另一版本的差异：按词比较（Python `difflib`），默认与上一版比 |
-| `POST /applications/{id}/ps/previews` | 上传前的预览：按文件解析结果和适用要求，给出识别的语言、切分的回答、计数和是否超长的预判；不写库（Q-210） |
+| `GET /ps-versions/{id}/diff?against=` | 与另一版本的差异：按词比较（Python `difflib`），默认与上一版比；返回 `{against, changes: [{op: equal/delete/insert, text}]}`，第一版 `against` 为空 |
+| `POST /applications/{id}/ps/previews` | 上传前的预览：输入正文（文件解析结果，顾问可先改），按适用要求给出识别的语言、切分的回答、计数和是否超长的预判（与检查同一口径，`rules.compute` 以计数为给定值）；不写库（Q-210） |
 
 预览归本模块而不归 `files`：切分回答要按项目要求的写作要点，属于业务内容，`files`（B 类）不能做。
 

@@ -298,6 +298,27 @@ def predict(p: Projection, activity_id: str, target: ObjRef, inputs: dict, conn)
     return check_pre(p, activity_id, target, inputs, conn)
 
 
+def compute(p: Projection, fact_id: str, target: ObjRef, conn, given: dict | None = None) -> tuple[FactValue, dict]:
+    """按口径现算事实（留存的事实也现算，供写事实表的活动用），返回 (取值, 依据)。依据是口径中的引用在目标实例上
+    读到的值（量词元素自身的成员、未录入的、集合不列）。given：另给的“对象.成员”取值，优先于库中的数据（如上传前预览时还没有的版本）。"""
+    f = p.fact_by_id(fact_id)
+    ctx = _Ctx(p, conn)
+    sit = X.Situation3(_Given(ctx, ctx.row(*target), dict(given or {})),
+                       {ref: {"expr": x.expr} for ref, x in ctx.facts.items() if x.expr is not None and not x.retained})
+    name = X.value_of3(f.expr, sit)
+    basis = {}
+    for ref, _ in X.refs(f.expr):  # 量词内的引用：读得到的（不属于量词元素的，如上限）也列入
+        if ref in basis:
+            continue
+        try:
+            v = sit.get3(ref, [])
+        except X.Missing:
+            continue
+        if v is not None and not isinstance(v, (list, dict)):
+            basis[ref] = v
+    return FactValue(fact_id, None if name is None else f.key_of(name), sorted(sit.missing), p.version), basis
+
+
 def fact(p: Projection, fact_id: str, target: ObjRef, conn) -> FactValue:
     f = p.fact_by_id(fact_id)
     sit = _situation(p, target, {}, conn)

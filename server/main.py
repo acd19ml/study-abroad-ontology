@@ -25,8 +25,9 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
     db_url = db_url or os.environ.get("DATABASE_URL", "postgresql://apply:apply-local@127.0.0.1:54329/apply")
     if projection is None:
         projection = Projection.load(PROJECTION, expect_version=json.loads(PROJECTION.read_text(encoding="utf-8"))["version"])
-    from server import application, files, llm, program_knowledge, student_profile
+    from server import application, files, llm, program_knowledge, ps, student_profile
     from server.application import api as application_api
+    from server.ps import api as ps_api
     from server.files import api as files_api
     from server.activity import check_registry
     from server.program_knowledge import api as program_api
@@ -39,6 +40,7 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
         program_knowledge.register(registry, projection, fetch=fetch, clock=clock)
         student_profile.register(registry, projection, clock=clock, llm_client=llm_client, db_url=db_url)
         application.register(registry, projection, clock=clock)
+        ps.register(registry, projection, clock=clock)
     data_dir = Path(data_dir or os.environ.get("DATA_DIR", Path(__file__).parent.parent / "var" / "data"))
     app = web.build(db_url, projection, registry, clock)
     app.state.llm = llm_client
@@ -50,7 +52,8 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
     program_api.mount(app)
     student_api.mount(app)
     application_api.mount(app)
-    check_registry(projection, registry, program_knowledge.ACTIVITIES + student_profile.ACTIVITIES + application.ACTIVITIES)
+    ps_api.mount(app)
+    check_registry(projection, registry, program_knowledge.ACTIVITIES + student_profile.ACTIVITIES + application.ACTIVITIES + ps.ACTIVITIES)
     return web.finish(app)
 
 
