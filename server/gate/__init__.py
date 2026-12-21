@@ -16,7 +16,7 @@ from server.projection import Projection
 COMMON = {"id", "created_at", "updated_at", "updated_by", "row_version", "model_version", "status"}
 # 模型之外的平台表（实现设计 1.3、1.2）：不要求在 BA-L1 中有含义
 PLATFORM_TABLES = {"schema_migrations", "app_user", "user_session", "stored_file", "task", "control_draft", "run",
-                   "run_feedback", "run_access", "conversation", "conversation_message", "idempotency_key", "event"}
+                   "run_feedback", "run_access", "site_snapshot", "conversation", "conversation_message", "idempotency_key", "event"}
 HTTP_ROLES = {"consultant", "operator"}
 
 

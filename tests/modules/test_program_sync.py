@@ -109,7 +109,7 @@ def test_unreachable_page_keeps_the_value_lists_it_pending_and_next_success_clea
     assert env.detail(R07)["requirements"][0]["pending"] == []
 
 
-def test_math_course_tables_that_need_a_browser_are_left_for_manual_check(empty_db):
+def test_math_course_tables_that_need_a_browser_are_left_for_manual_check(empty_db, tmp_path):
     """数学系课程表要浏览器渲染，学校配置声明 fetch: render；生产只用 HTTP，不取，课程列待核对（Q-251）。"""
     programmes = {
         "Master of Science (MSc) in Mathematical Finance": (
@@ -133,7 +133,7 @@ def test_math_course_tables_that_need_a_browser_are_left_for_manual_check(empty_
 
     migrate(empty_db)
     fetched = []
-    app = create_app(empty_db, fetch=lambda url: fetched.append(url) or pages[url])
+    app = create_app(empty_db, fetch=lambda url: fetched.append(url) or pages[url], data_dir=tmp_path)
     client = login(TestClient(app), "consultant")
 
     def sync():
@@ -152,6 +152,13 @@ def test_math_course_tables_that_need_a_browser_are_left_for_manual_check(empty_
         assert pending["reason"] == "页面需浏览器渲染，人工核对"
         assert pending["source_page"] == f"https://www.math.hkbu.edu.hk/{path}/course-offerings"
     assert not any("course-offerings" in url for url in fetched)
+    # 每次取页都留快照索引，页面落在数据盘（Q-251）
+    from server import page_store as snapshots
+    store = snapshots.Store(tmp_path, empty_db)
+    assert {r["outcome"] for r in store.history("https://www.math.hkbu.edu.hk/mfin/course-offerings")} == {"render"}
+    entry = store.history(f"{catalog}/master-of-science-msc-in-mathematical-finance")
+    assert entry and all(r["outcome"] == "ok" and (tmp_path / r["path"]).is_file() for r in entry)
+    assert store.history(catalog)[0]["outcome"] == "ok"
 
 
 

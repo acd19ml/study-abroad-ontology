@@ -63,8 +63,8 @@ def allowed(cfg: dict, url: str) -> bool:
     return any(re.match(pat, url) for pat in cfg.get("follow", []))
 
 
-def list_programs(cfg: dict, fetch) -> dict[str, str]:
-    found = parser(cfg).list_programs(fetch(cfg["list_page"]), cfg["list_page"])
+def list_programs(cfg: dict, fetch, store=None) -> dict[str, str]:
+    found = parser(cfg).list_programs(acquire(cfg, cfg["list_page"], fetch, store), cfg["list_page"])
     return {name: url for name, url in found.items() if allowed(cfg, url)}
 
 
@@ -136,13 +136,24 @@ def render_pages(cfg: dict) -> set[str]:
     return {pg["url"] for pg in pages if pg.get("fetch") == "render"}
 
 
-def acquire(cfg: dict, url: str, fetch) -> str:
-    """取一页（第 ③ 步）：按配置跳过要渲染的页面，按配置的特征识别站点验证页。失败抛 FetchFailed。"""
+def acquire(cfg: dict, url: str, fetch, store=None) -> str:
+    """取一页（第 ③ 步）：按配置跳过要渲染的页面，按配置的特征识别站点验证页。失败抛 FetchFailed。
+    store（page_store.Store）记下每次取页的结果，页面落在数据盘。"""
+    def note(outcome, html=None, detail=None):
+        if store is not None:
+            store.record(cfg.get("code", ""), url, outcome, html, detail)
     if url in render_pages(cfg):
+        note("render")
         raise FetchFailed(url, "render")
-    html = fetch(url)
+    try:
+        html = fetch(url)
+    except FetchFailed as ex:
+        note(ex.kind, detail=ex.detail)
+        raise
     if any(marker in html for marker in cfg.get("verification_markers", ())):
+        note("verification", html)
         raise FetchFailed(url, "verification")
+    note("ok", html)
     return html
 
 
@@ -159,7 +170,7 @@ def entry_season(cfg: dict, name: str, entry: str | None, fetch) -> str | None:
     return out.season
 
 
-def parse_program(cfg: dict, name: str, entry: str | None, fetch) -> Parsed:
+def parse_program(cfg: dict, name: str, entry: str | None, fetch, store=None) -> Parsed:
     """取页面并解析；对不上或取不到的项列为待核对，其余照常（2.2）。"""
     mod = parser(cfg)
     out = Parsed(entry=entry, values=dict(cfg.get("defaults", {})))
@@ -177,7 +188,7 @@ def parse_program(cfg: dict, name: str, entry: str | None, fetch) -> Parsed:
                 out.miss(item, "页面不在该校配置允许的范围内", url)
             continue
         try:
-            html = acquire(cfg, url, fetch)
+            html = acquire(cfg, url, fetch, store)
         except FetchFailed as ex:  # 保留上次核实值，相关项按失败类别待核对
             for item in items:
                 out.miss(item, FETCH_REASONS[ex.kind], url)
@@ -223,7 +234,7 @@ def _round_records(rounds):
     return [{"批次名称": x["round_name"], "开放日期": x.get("opens_on"), "截止日期": x.get("closes_on")} for x in rounds]
 
 
-def extensions(projection, schools: dict, fetch) -> dict:
+def extensions(projection, schools: dict, fetch, store=None) -> dict:
     req = projection.object("项目要求")
     names = {m.column: m for m in req.members.values() if m.column and not m.list}
 
@@ -234,7 +245,7 @@ def extensions(projection, schools: dict, fetch) -> dict:
         cfg = school_cfg(inputs)
         if cfg is None or parser(cfg) is None:
             return {"列表中的项目": []}
-        return {"列表中的项目": [{"项目名称": n, "官网页面集合": [u]} for n, u in list_programs(cfg, fetch).items()]}
+        return {"列表中的项目": [{"项目名称": n, "官网页面集合": [u]} for n, u in list_programs(cfg, fetch, store).items()]}
 
     def site_parser(inputs):
         cfg = school_cfg(inputs)
@@ -243,7 +254,7 @@ def extensions(projection, schools: dict, fetch) -> dict:
         if cfg is None:
             raise SiteError(f"学校不在配置中：{inputs.get('学校')}")
         entry = entry_page(cfg, name, (prog.get("官网页面集合") or [None])[0])
-        r = parse_program(cfg, name, entry, fetch)
+        r = parse_program(cfg, name, entry, fetch, store)
         if r.season is None or "season" in r.pending:
             raise SiteError(f"{name}：{r.pending.get('season', ('没读出申请季',))[0]}")
         if "streams" in r.pending:

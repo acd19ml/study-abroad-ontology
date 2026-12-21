@@ -19,3 +19,9 @@ def empty_db():
     finally:
         with psycopg.connect(ADMIN_URL, autocommit=True) as c:
             c.execute(f'DROP DATABASE "{name}" WITH (FORCE)')
+
+
+@pytest.fixture(autouse=True)
+def _data_dir(tmp_path, monkeypatch):
+    """数据盘目录指向临时目录：上传文件、官网快照都不写进仓库的 var/data。"""
+    monkeypatch.setenv("DATA_DIR", str(tmp_path / "data"))

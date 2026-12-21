@@ -37,13 +37,15 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
     if llm_client is _UNSET:
         cfg = llm.Config.from_env()
         llm_client = llm.Llm(cfg, db_url) if cfg else None
+    data_dir = Path(data_dir or os.environ.get("DATA_DIR", Path(__file__).parent.parent / "var" / "data"))
     if registry is None:
+        from server.page_store import Store
         registry = Registry()
-        program_knowledge.register(registry, projection, fetch=fetch, clock=clock, schools=schools)
+        program_knowledge.register(registry, projection, fetch=fetch, clock=clock, schools=schools,
+                                   snapshots=Store(data_dir, db_url, clock))
         student_profile.register(registry, projection, clock=clock, llm_client=llm_client, db_url=db_url)
         application.register(registry, projection, clock=clock)
         ps.register(registry, projection, clock=clock)
-    data_dir = Path(data_dir or os.environ.get("DATA_DIR", Path(__file__).parent.parent / "var" / "data"))
     app = web.build(db_url, projection, registry, clock)
     app.state.llm = llm_client
     app.state.data_dir = data_dir

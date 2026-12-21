@@ -66,14 +66,15 @@ def _one(conn, sql, *args):
     return conn.execute(sql, args).fetchone()
 
 
-def register(reg: Registry, projection, fetch=None, clock=None, schools=None) -> None:
-    """fetch(url) -> html：默认联网抓取，测试换成录下的页面；clock() -> 带时区的当前时间。"""
+def register(reg: Registry, projection, fetch=None, clock=None, schools=None, snapshots=None) -> None:
+    """fetch(url) -> html：默认联网抓取，测试换成录下的页面；clock() -> 带时区的当前时间。
+    snapshots（page_store.Store）：记下每次取页，页面落在数据盘（Q-251）；不给则不记。"""
     from server.program_knowledge import fetch as fetcher
     from server.program_knowledge import site, sync
     clock = clock or _now
     schools = site.load_schools() if schools is None else schools
     sync.register(reg, sync.Deps(clock, schools))
-    for ext_id, fn in site.extensions(projection, schools, fetch or fetcher.get).items():
+    for ext_id, fn in site.extensions(projection, schools, fetch or fetcher.get, snapshots).items():
         reg.provides(ext_id)(fn)
 
     def today(conn, table, pk):
