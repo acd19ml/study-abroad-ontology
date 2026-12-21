@@ -260,7 +260,7 @@ def ar_programme(html, url, out, *, structured_scores=True):
         elif re.search(r"statement of purpose of \d+ words", others, re.I):
             reason = "官网给出研究意向书篇幅，未说明是否为上限"
         else:
-            reason = "教务处入学要求中未找到可核实的 PS 词数与要点"
+            reason = "教务处项目页没写，请在网申系统核实"  # Q-252
         for item in ("ps_word_limit", "ps_points", "ps_limit_certainty"):
             out.miss(item, reason, url)
 

@@ -50,6 +50,8 @@ def test_discovered_program_with_unpublished_admissions_items_lists_them_as_pend
     assert r.season == "2027-09" and [x["closes_on"] for x in r.rounds] == ["2027-06-07", "2027-07-30"]
     assert {"language_requirement", "ps_word_limit"} <= set(r.pending)
     assert "ps_word_limit" not in r.values and "ps_limit_certainty" not in r.values  # 没找到不推断为没有限制
+    # 教务处项目页没写 PS 篇幅：交顾问到网申系统核实（Q-252）
+    assert r.pending["ps_word_limit"][0] == r.pending["ps_points"][0] == "教务处项目页没写，请在网申系统核实"
 
 
 def test_redesigned_page_only_marks_the_items_it_can_no_longer_read():
