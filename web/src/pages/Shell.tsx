@@ -6,12 +6,14 @@ import { ProgramList } from "./ProgramList";
 import { ProgramDetail } from "./ProgramDetail";
 import { StudentList } from "./StudentList";
 import { StudentDetail } from "./StudentDetail";
+import { ApplicationDetail } from "./ApplicationDetail";
+import { PsDocument } from "./PsDocument";
 
 export type Me = { user_id: string; login: string; role: string };
 
 export function Shell({ me, logout }: { me: Me; logout: () => void }) {
   const path = useLocation().pathname;
-  const at = path.startsWith("/programs") ? "programs" : path.startsWith("/students") ? "students" : "workbench";
+  const at = path.startsWith("/programs") ? "programs" : path.startsWith("/students") || path.startsWith("/applications") ? "students" : "workbench";
   return (
     <Layout style={{ minHeight: "100vh" }}>
       <Layout.Header style={{ display: "flex", alignItems: "center", gap: 16 }}>
@@ -28,6 +30,8 @@ export function Shell({ me, logout }: { me: Me; logout: () => void }) {
           <Route path="/" element={<Workbench />} />
           <Route path="/students" element={<StudentList />} />
           <Route path="/students/:id" element={<StudentDetail />} />
+          <Route path="/applications/:id" element={<ApplicationDetail />} />
+          <Route path="/applications/:id/ps" element={<PsDocument />} />
           <Route path="/programs" element={<ProgramList />} />
           <Route path="/programs/:id" element={<ProgramDetail />} />
           <Route path="*" element={<Navigate to="/" />} />

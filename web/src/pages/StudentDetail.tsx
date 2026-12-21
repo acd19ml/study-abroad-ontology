@@ -8,6 +8,7 @@ import { ElementName, MemberLabel, MemberValue, useLabels } from "../model/label
 import { ActivityButton, RejectionNote, type Rejected } from "../model/actions";
 import { TaskProgress } from "./TaskProgress";
 import { STUDENT } from "./StudentList";
+import { StudentApplications } from "./StudentApplications";
 
 const FACT = "obj.apply.background_fact";
 const TEXT = "obj.apply.background_source_text";
@@ -65,6 +66,7 @@ export function StudentDetail() {
           { key: "r", label: <MemberLabel object={STUDENT} member="responsible_consultant" />, children: d.responsible_consultant },
         ]} />
       </Card>
+      <StudentApplications studentId={d.id} />
       <Extraction studentId={d.id} onDone={load} />
       {d.drafts.map((x) => <DraftReview key={x.id} id={x.id} studentId={d.id} byNo={byNo} onChange={load} />)}
       <Card title={<ElementName id={FACT} />}>
