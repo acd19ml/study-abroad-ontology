@@ -151,3 +151,13 @@ def test_the_chat_model_for_ask_deidentifies_and_records_usage_under_the_run(db)
     with psycopg.connect(db) as c:
         assert c.execute("SELECT task, model, tokens_in, tokens_out, outcome, run_id::text FROM llm_call").fetchall() == [
             ("ask_ai", "m1", 100, 20, "ok", run_id)]
+
+
+def test_calls_without_a_run_id_belong_to_the_current_run_scope(db):
+    rid = "00000000-0000-0000-0000-000000000002"
+    with llm.run_scope(rid):
+        client(db, lambda req: reply('{"a": 1}')).structured("extract_facts", [{"role": "user", "content": "x"}], {}, run_id=None)
+    client(db, lambda req: reply('{"a": 1}')).structured("extract_facts", [{"role": "user", "content": "y"}], {}, run_id=None)
+    with psycopg.connect(db) as c:
+        assert [r[0] for r in c.execute("SELECT run_id::text FROM llm_call ORDER BY at, id")] in ([rid, None], [None, rid])
+        assert c.execute("SELECT count(*) FROM llm_call WHERE run_id::text = %s", (rid,)).fetchone()[0] == 1

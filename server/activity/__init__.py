@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import time
+import uuid
 from dataclasses import dataclass, field
 from typing import Callable
 
@@ -181,15 +182,17 @@ def _write(conn, row: Row, actor: Actor, version: str):
     return row.pk
 
 
-def _record(conn, p, req, outcome, detail, started):
-    rid = conn.execute(
-        "INSERT INTO run (kind, activity_id, actor, via, request, outcome, detail, model_version, parent_run_id, duration_ms)"
-        " VALUES ('activity', %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-        (req.activity_id, req.actor[1], req.via, json.dumps({"target": req.target and [req.target[0], str(req.target[1])],
-                                                              "inputs": req.inputs}, ensure_ascii=False, default=str),
+def _record(conn, p, req, outcome, detail, started, rid):
+    """运行记录：actor 存角色，actor_id 存用户 ID（Q-246 第 4 项）；运行 ID 在执行前分配，处理函数里的大模型调用据此关联。"""
+    conn.execute(
+        "INSERT INTO run (id, kind, activity_id, actor, actor_id, via, request, outcome, detail, model_version, parent_run_id,"
+        " duration_ms) VALUES (%s, 'activity', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        (rid, req.activity_id, req.actor[1], req.actor[0], req.via,
+         json.dumps({"target": req.target and [req.target[0], str(req.target[1])], "inputs": req.inputs}, ensure_ascii=False,
+                    default=str),
          outcome, json.dumps(detail, ensure_ascii=False, default=str), p.version, req.run_id,
-         int((time.monotonic() - started) * 1000))).fetchone()[0]
-    return str(rid)
+         int((time.monotonic() - started) * 1000)))
+    return rid
 
 
 SYSTEM: Actor = (None, "system")
@@ -219,20 +222,22 @@ def task_handler(p: Projection, registry: Registry):
 
 
 def invoke(p: Projection, registry: Registry, req: ActivityRequest, conn) -> Receipt:
-    started = time.monotonic()
+    from server import llm
+    started, rid = time.monotonic(), str(uuid.uuid4())
     try:
-        try:
-            return _invoke(p, registry, req, conn, started)
-        except (psycopg.errors.DeadlockDetected, psycopg.errors.SerializationFailure):
-            return _invoke(p, registry, req, conn, started)  # 事务已回滚，重试 1 次，仍失败上抛
+        with llm.run_scope(rid):
+            try:
+                return _invoke(p, registry, req, conn, started, rid)
+            except (psycopg.errors.DeadlockDetected, psycopg.errors.SerializationFailure):
+                return _invoke(p, registry, req, conn, started, rid)  # 事务已回滚，重试 1 次，仍失败上抛
     except Rejection as rej:
         with conn.transaction():
             _record(conn, p, req, "rejected", {"kind": rej.kind, "rule_id": rej.rule_id, "failed": rej.failed,
-                                               "missing": rej.missing}, started)
+                                               "missing": rej.missing}, started, rid)
         raise
     except Exception as ex:
         with conn.transaction():
-            _record(conn, p, req, "error", {"error": type(ex).__name__, "message": str(ex)[:500]}, started)
+            _record(conn, p, req, "error", {"error": type(ex).__name__, "message": str(ex)[:500]}, started, rid)
         raise
 
 
@@ -342,7 +347,7 @@ def _remove(conn, p, a, root, removes) -> dict:
     return out
 
 
-def _invoke(p, registry, req, conn, started) -> Receipt:
+def _invoke(p, registry, req, conn, started, rid) -> Receipt:
     a = p.activity(req.activity_id)
     with conn.transaction():
         root = _lock(conn, p, req.target)
@@ -430,5 +435,5 @@ def _invoke(p, registry, req, conn, started) -> Receipt:
                         f"{pol['id']}:{eid}:{pk}", obj=(then_obj.table, pk)))
         run_id = _record(conn, p, req, "ok", {"transition": transition, "events": events, "tasks": task_ids,
                                               "policies_disabled": disabled, "withheld": withheld,
-                                              "removed": removed}, started)
+                                              "removed": removed}, started, rid)
     return Receipt(a.id, transition, written, list(events), task_ids, p.version, run_id, flags, withheld, removed)

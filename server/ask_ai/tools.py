@@ -33,6 +33,38 @@ class Tools:
         c.read_only = True
         return c
 
+    # ---------- 推理图：本步涉及的元素 ----------
+
+    def obj_node(self, o) -> str | None:
+        if o is None:
+            return None
+        if o.id:
+            return o.id
+        return next((i for i, n in self.s.nodes.items() if n["kind"] == "业务对象" and n["name"] == o.name), None)
+
+    def ref_nodes(self, refs) -> list[str]:
+        """受限表达式中的“对象.成员”引用 -> 元素编号：业务事实取事实编号，成员取成员节点，关联取对方对象。"""
+        out = []
+        for ref in refs:
+            if not isinstance(ref, str) or "." not in ref:
+                continue
+            if ref in self.p.facts():
+                out.append(self.p.fact(ref).id)
+                continue
+            head, _, tail = ref.partition(".")
+            if not self.p.has_object(head):
+                continue
+            o = self.p.object(head)
+            oid = self.obj_node(o)
+            if tail in o.relations:
+                out.append(self.obj_node(self.p.object(o.relations[tail].object)))
+            elif oid:
+                out.append(next((m for m in self.s.members.get(oid, []) if self.s.nodes[m]["name"] == tail), None))
+        return [x for x in out if x]
+
+    def expr_nodes(self, expr) -> list[str]:
+        return self.ref_nodes([r for r, _ in X.refs(expr)]) if expr is not None else []
+
     # ---------- 核对输入 ----------
 
     def obj(self, name):
@@ -117,6 +149,7 @@ class Tools:
     def count(self, args, run):
         """汇总只用已有口径：按成员取值或业务事实分组计数；按事实分组时逐个实例计算，并报告进度。"""
         o, by = self.obj(args.get("对象")), args.get("按")
+        run.touch([self.obj_node(o), *self.ref_nodes([f"{o.name}.{by}", *[f"{o.name}.{m}" for m in args.get("条件") or {}]])])
         where, params = self.where(o, args.get("条件"))
         cond = (" WHERE " + " AND ".join(where)) if where else ""
         groups: dict = {}
@@ -140,6 +173,7 @@ class Tools:
     def list_instances(self, args, run):
         o = self.obj(args.get("对象"))
         where, params = self.where(o, args.get("条件"))
+        run.touch([self.obj_node(o), *self.ref_nodes([f"{o.name}.{m}" for m in args.get("条件") or {}])])
         with self.conn() as c:
             rel = args.get("关联")
             if rel:
@@ -184,6 +218,7 @@ class Tools:
 
     def get_instance(self, args, run):
         o, pk = self.obj(args.get("对象")), args.get("id")
+        run.touch([self.obj_node(o), *[f.id for f in self.p.facts().values() if f.ref.partition(".")[0] == o.name]])
         with self.conn() as c:
             row = self.row(c, o, pk)
             members = {}
@@ -217,13 +252,16 @@ class Tools:
         return {"id": i, "名称": self.s.full_name(i) if n else i, "类型": n.get("kind")}
 
     def search(self, args, run):
-        return self.s.locate(args.get("关键词") or "", args.get("类型"))
+        r = self.s.locate(args.get("关键词") or "", args.get("类型"))
+        run.touch([c["id"] for c in r.get("candidates", [])])
+        return r
 
     def get(self, args, run):
         r = self.s.describe([args.get("id")])
         if r["missing"]:
             raise Bad(f"模型中没有“{args.get('id')}”；先用 search 找到编号")
         item = r["items"][args["id"]]
+        run.touch([args["id"]])
         if item["kind"] == "业务活动":
             item["已上线"] = args["id"] in self.s.released
         return item
@@ -239,6 +277,7 @@ class Tools:
             raise Bad(f"模型中没有“{i}”")
         kids = [e[4] for e in self.s.out.get(i, []) if e[1] == "包含"] + [e[0] for e in self.s.inc.get(i, []) if e[1] == "所属"]
         out = {**self.label(i), "包含": [self.label(k) for k in dict.fromkeys(kids)]}
+        run.touch([i, *kids])
         if i in self.s.members:
             out["成员"] = [self.label(m) for m in self.s.members[i]]
         return out
@@ -262,6 +301,7 @@ class Tools:
                     lab = self.label(other)
                     rel.append({"类别": e[1], "含义": e[2] if other == e[4] else e[3], "id": other, "名称": lab["名称"], "类型": lab["类型"]})
             frontier = nxt
+        run.touch([i, *[x["id"] for x in rel]])
         return {**self.label(i), "关系": rel}
 
     # ---------- 判定与计算 ----------
@@ -297,6 +337,10 @@ class Tools:
         o, pk = self.target(args, a.object)
         if pk is not None and a.object and o.name != a.object:
             raise Bad(f"活动 {aid} 作用于“{a.object}”，给的是“{o.name}”；先用 list_instances 找到{a.object}的实例")
+        run.touch([aid, self.obj_node(o), *self.expr_nodes(a.pre),
+                   *[c["id"] for c in self.p.constraints() if c.get("applies_to") == aid],
+                   *[c for cst in self.p.constraints() if cst.get("applies_to") == aid for c in self.expr_nodes(cst["check"])],
+                   *[r["id"] for r in self.text_rules(aid)]])
         conn = self.conn() if pk is not None else None
         try:
             missing: set = set()
@@ -358,6 +402,7 @@ class Tools:
         o, pk = self.target(args, f.ref.partition(".")[0])
         if o is not None and o.name != f.ref.partition(".")[0]:
             raise Bad(f"事实 {f.ref} 属于“{f.ref.partition('.')[0]}”，给的是“{o.name}”")
+        run.touch([f.id, self.obj_node(o), *self.expr_nodes(f.expr)])
         out = {"指标": f.id}
         if pk is not None:
             with self.conn() as c:
@@ -388,6 +433,7 @@ class Tools:
         if not isinstance(check, dict) or "among" not in check:
             raise Bad(f"“{rid}”不是模型中的排序规则")
         o = self.obj(check["among"])
+        run.touch([rid, self.obj_node(o), *self.expr_nodes(check)])
         if args.get("记录") is not None:
             records, obj = args["记录"], {"类型": o.name, "假设": True}
         else:

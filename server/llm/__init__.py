@@ -6,6 +6,8 @@
 from __future__ import annotations
 
 import base64
+import contextlib
+import contextvars
 import json
 import logging
 import os
@@ -20,6 +22,23 @@ import psycopg
 log = logging.getLogger("server.llm")
 RETRIES = 2  # 超时或 5xx 重试 2 次（架构设计 9.4）
 BACKOFF = 2.0  # 第 n 次重试前等 BACKOFF ** n 秒
+
+
+_RUN: contextvars.ContextVar = contextvars.ContextVar("llm_run", default=None)
+
+
+@contextlib.contextmanager
+def run_scope(run_id):
+    """在一次运行（业务活动、文件解析）中执行：其间没给运行 ID 的大模型调用都记到这个运行上（Q-246）。"""
+    token = _RUN.set(run_id)
+    try:
+        yield
+    finally:
+        _RUN.reset(token)
+
+
+def current_run():
+    return _RUN.get()
 
 
 class LlmError(Exception):
@@ -133,6 +152,7 @@ class Llm:
             return float(c.execute("SELECT coalesce(sum(cost), 0) FROM llm_call WHERE at >= %s", (start,)).fetchone()[0])
 
     def _call(self, task, messages, run_id, json_mode):
+        run_id = run_id or _RUN.get()
         model = self.config.model(task)
         body = {"model": model, "messages": messages} | ({"response_format": {"type": "json_object"}} if json_mode else {})
         headers = {"Authorization": f"Bearer {self.config.api_key}"}

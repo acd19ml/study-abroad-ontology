@@ -9,6 +9,7 @@ import io
 import json
 import os
 import time
+import uuid
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
@@ -124,13 +125,19 @@ def _images(kind, content_type, data):
 
 def handler(deps: Deps):
     def parse(conn, params):
+        from server import llm
+        rid = str(uuid.uuid4())  # 解析运行的 ID：其间的大模型调用记到它上面；转粘贴时随等待内容带到续办（Q-246）
+        with llm.run_scope(rid):
+            return _parse(conn, params, rid)
+
+    def _parse(conn, params, rid):
         started = time.monotonic()
         row = conn.execute("SELECT path, content_type FROM stored_file WHERE id = %s", (params["file"],)).fetchone()
         data, kind = (Path(deps.data_dir) / row[0]).read_bytes(), TYPES[row[1]]
         tried = []
 
         def done(step, text):
-            _finish(conn, deps.version, params["file"], step, text, tried, started)
+            _finish(conn, deps.version, params["file"], step, text, tried, started, rid)
             return {"file": params["file"], "step": step}
 
         text = _text_layer(kind, data)
@@ -161,21 +168,23 @@ def handler(deps: Deps):
                     return done("vision", text)
             except LlmError as ex:
                 tried.append({"step": "vision", "ok": False, "reason": str(ex)[:200]})
-        raise tasks.NeedsInput({"file": params["file"], "tried": tried})
+        raise tasks.NeedsInput({"file": params["file"], "tried": tried, "run": rid})
     return parse
 
 
 def resumer(deps: Deps):
     def resume(conn, params, text, waiting):
         """用户粘贴文字后完成解析。"""
-        _finish(conn, deps.version, params["file"], "pasted", text, waiting.get("tried", []), None)
+        _finish(conn, deps.version, params["file"], "pasted", text, waiting.get("tried", []), None,
+                waiting.get("run") or str(uuid.uuid4()))
         return {"file": params["file"], "step": "pasted"}
     return resume
 
 
-def _finish(conn, version, fid, step, text, tried, started):
+def _finish(conn, version, fid, step, text, tried, started, rid):
     conn.execute("UPDATE stored_file SET parse_status = 'parsed', parsed_by_step = %s, parsed_text = %s WHERE id = %s",
                  (step, text, fid))
-    conn.execute("INSERT INTO run (kind, request, outcome, detail, model_version, duration_ms) VALUES ('file_parse', %s, 'ok', %s, %s, %s)",
-                 (json.dumps({"file": fid}), json.dumps({"step": step, "tried": tried}, ensure_ascii=False), version,
+    conn.execute("INSERT INTO run (id, kind, request, outcome, detail, model_version, duration_ms)"
+                 " VALUES (%s, 'file_parse', %s, 'ok', %s, %s, %s)",
+                 (rid, json.dumps({"file": fid}), json.dumps({"step": step, "tried": tried}, ensure_ascii=False), version,
                   None if started is None else int((time.monotonic() - started) * 1000)))

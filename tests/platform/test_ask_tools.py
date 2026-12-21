@@ -22,7 +22,10 @@ CREATE TABLE fact_box_inspected (box_id int PRIMARY KEY REFERENCES box(id), valu
 
 class Run:
     def __init__(self):
-        self.events = []
+        self.events, self.touched = [], []
+
+    def touch(self, ids):
+        self.touched += ids
 
     def emit(self, kind, data):
         self.events.append((kind, data))
@@ -163,3 +166,22 @@ def test_instances_are_named_by_their_identity_following_relations(empty_db, too
     assert listed["实例"] == [{"类型": "物品", "id": "21", "名称": "蓝 · 旧 · c"}]
     got = specs["get_instance"].fn({"对象": "物品", "id": "11"}, Run())
     assert got["对象"]["名称"] == "红 · a" and got["关联"]["盒子"]["名称"] == "红"
+
+
+def test_tools_report_the_model_elements_each_step_touched(empty_db, tools):
+    def node(kind, name, owner=None):
+        return {"kind": kind, "name": name, "aliases": [], "owner": owner, "refs": [], "fields": {}}
+    index = {"nodes": {"obj.t.box": node("业务对象", "盒子"), "obj.t.box/status": node("状态", "状态", "obj.t.box"),
+                       "obj.t.box/color": node("记录属性", "颜色", "obj.t.box"), "act.t.seal": node("业务活动", "封箱")},
+             "edges": []}
+    specs = {t.name: t for t in T.build(P, Semantic(index, "fake-1"), empty_db)}
+
+    def touched(name, **args):
+        run = Run()
+        specs[name].fn(args, run)
+        return run.touched
+    assert set(touched("check_action", 活动="act.t.seal", 对象={"类型": "盒子", "id": "1"})) >= {
+        "act.t.seal", "obj.t.box/status", "obj.t.box/color", "fact.t.overweight"}
+    assert set(touched("compute_fact", 事实="盒子.超重", 对象={"类型": "盒子", "id": "1"})) >= {"fact.t.overweight", "obj.t.box"}
+    assert touched("list_instances", 对象="盒子", 条件={"颜色": "红"}) == ["obj.t.box", "obj.t.box/color"]
+    assert touched("get", id="act.t.seal") == ["act.t.seal"]

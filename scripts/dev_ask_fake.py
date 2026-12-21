@@ -86,7 +86,7 @@ def app():
     from server.main import create_app
     base = create_app(llm_client=None, ask=None)  # 先建一次拿投影和语义服务
     p, s = base.state.projection, base.state.semantic
-    return create_app(llm_client=None, ask=Ask(model=DevChat(), tools=T.build(p, s, base.state.db_url), system_prompt=T.system_prompt(p, s)))
+    return create_app(llm_client=None, ask=Ask(model=DevChat(), tools=T.build(p, s, base.state.db_url), system_prompt=T.system_prompt(p, s), semantic=s))
 
 
 if __name__ == "__main__":

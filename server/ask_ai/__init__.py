@@ -20,6 +20,13 @@ __all__ = ["Ask", "ToolSpec", "mount"]
 HISTORY = 6  # 追问时带上的前几问（问题与文字回答）
 
 
+def hidden_runs(conn, run_ids: list[str]) -> dict[str, object]:
+    """观测用的只读函数（Q-246 第 2 项）：这些运行中属于已隐藏会话的，及隐藏于何时。"""
+    rows = conn.execute("SELECT m.run_id::text, v.hidden_at FROM conversation_message m JOIN conversation v ON v.id = m.conversation_id"
+                        " WHERE m.run_id = ANY(%s::uuid[]) AND v.hidden", (list(run_ids),))
+    return {r: at for r, at in rows}
+
+
 def mark_stale(db_url: str) -> None:
     """进程重启：遗留的“生成中”消息标为失败，用户可重发（ask_ai.md 第 3 节）。"""
     with psycopg.connect(db_url, autocommit=True) as c:
@@ -65,7 +72,7 @@ def mount(app, ask: Ask | None) -> None:
     @api.delete("/conversations/{id}", operation_id="hide_conversation")
     def hide_conversation(id: str, s=Depends(subject), c=Depends(conn)):
         own(c, id, s)
-        c.execute("UPDATE conversation SET hidden = true WHERE id = %s", (id,))
+        c.execute("UPDATE conversation SET hidden = true, hidden_at = now() WHERE id = %s", (id,))
         return {"ok": True}
 
     @api.get("/conversations/{id}/messages", operation_id="conversation_messages")

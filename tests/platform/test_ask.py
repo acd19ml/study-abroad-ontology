@@ -14,6 +14,7 @@ from tests.platform.fake_chat import ScriptedChat
 
 
 def judge(args, ctx):
+    ctx.touch(["act.t.close", "obj.t.order/status"])
     return {"指标": "act.t.close", "对象": {"类型": "甲单", "id": args["对象"]}, "判定": "不能执行", "条件": ["甲单.状态 = 开着"]}
 
 
@@ -21,7 +22,21 @@ def orders(args, ctx):
     return {"实例": [{"类型": "甲单", "id": "o1", "名称": "一号"}, {"类型": "甲单", "id": "o2"}]}
 
 
+def lookup(args, ctx):
+    ctx.touch(["obj.t.other"])
+    return {"定义": "无关的东西"}
+
+
+# 假的语义索引：推理图的节点名称与边从这里取
+INDEX = {"nodes": {
+    "act.t.close": {"kind": "业务活动", "name": "关闭", "aliases": [], "owner": None, "refs": [], "fields": {}},
+    "obj.t.order": {"kind": "业务对象", "name": "甲单", "aliases": [], "owner": None, "refs": [], "fields": {}},
+    "obj.t.order/status": {"kind": "状态", "name": "状态", "aliases": [], "owner": "obj.t.order", "refs": [], "fields": {}},
+    "obj.t.other": {"kind": "业务对象", "name": "乙物", "aliases": [], "owner": None, "refs": [], "fields": {}}},
+    "edges": [["act.t.close", "条件引用", "pre_check", "被引用于前置条件", "obj.t.order/status"]]}
+
 TOOLS = [
+    ToolSpec("lookup", "查一个定义", {}, lookup),
     ToolSpec("judge", "判定一张甲单能否关闭", {"对象": {"type": "string"}}, judge, card="判定"),
     ToolSpec("orders", "列出甲单", {}, orders, instances=True),
 ]
@@ -42,7 +57,9 @@ def make(empty_db):
     migrate(empty_db)
 
     def build(script, fail_at=None):
-        app = create_app(empty_db, ask=Ask(model=ScriptedChat(script=script, fail_at=fail_at), tools=TOOLS))
+        from server.semantic import Semantic
+        app = create_app(empty_db, ask=Ask(model=ScriptedChat(script=script, fail_at=fail_at), tools=TOOLS,
+                                           semantic=Semantic(INDEX, "v")))
         client = login(TestClient(app), "consultant")
         cid = client.post("/api/conversations", json={}).json()["id"]
         return app, client, cid
@@ -204,3 +221,23 @@ def test_with_a_configured_model_the_app_asks_with_the_real_read_tools(empty_db)
     evs = ask(client, cid, "能做什么")
     assert evs[-1][1]["status"] == "completed" and llm.runs == [("ask_ai", evs[-1][1]["run_id"])]
     assert [d["refs"][0]["ok"] for k, d in evs if k == "text"] == [True]
+
+
+def test_the_run_keeps_each_step_and_a_reasoning_graph_marking_what_the_answer_used(make):
+    app, client, cid = make([{"tools": [("lookup", {}), ("judge", {"对象": "o1"})]}, {"text": ["是[[t2.判定]]。"]}])
+    evs = ask(client, cid)
+    done = [d for k, d in evs if k == "step" and d["status"] == "done"]
+    judge_done = next(d for d in done if d["node"] == "judge")
+    assert {n["id"] for n in judge_done["nodes"]} == {"act.t.close", "obj.t.order/status"}
+    assert judge_done["edges"] == [["act.t.close", "条件引用", "pre_check", "被引用于前置条件", "obj.t.order/status"]]
+    with psycopg.connect(app.state.db_url) as c:
+        actor, actor_id, detail = c.execute("SELECT actor, actor_id::text, detail FROM run WHERE id = %s",
+                                            (evs[-1][1]["run_id"],)).fetchone()
+        owner = c.execute("SELECT id::text FROM app_user WHERE login = 'gate-consultant'").fetchone()[0]
+    assert (actor, actor_id) == ("consultant", owner)
+    steps = [x for x in detail["steps"] if x["tool"]]
+    assert [(x["tool"], x["args"], x["ret"]) for x in steps] == [("lookup", {}, "t1"), ("judge", {"对象": "o1"}, "t2")]
+    assert all(isinstance(x["ms"], int) for x in steps)
+    used = {n["id"]: n["used"] for n in detail["graph"]["nodes"]}
+    assert used == {"obj.t.other": False, "act.t.close": True, "obj.t.order/status": True}
+    assert detail["graph"]["nodes"][0]["name"] == "乙物"

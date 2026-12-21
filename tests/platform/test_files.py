@@ -52,6 +52,7 @@ class FakeVision:
 
     def vision_text(self, task, image, content_type, run_id, **kw):
         self.calls.append(content_type)
+        self.runs = getattr(self, "runs", []) + [run_id or llm.current_run()]
         if self.fail:
             raise llm.LlmError("HTTP 503")
         return self.text, llm.Usage("m-v", 10, 10, 1, 0.0, 0)
@@ -169,3 +170,14 @@ def test_unsupported_type_and_oversized_files_are_refused(make, monkeypatch):
     assert upload(c, b"MZ...", "a.exe", "application/octet-stream").status_code == 422
     monkeypatch.setenv("FILES_MAX_BYTES", "100")
     assert upload(c, b"x" * 101, "big.txt", "text/plain").status_code == 422
+
+
+def test_model_calls_while_parsing_belong_to_the_parse_run_even_when_finished_by_pasting(make):
+    import psycopg
+    v = FakeVision(fail=True)
+    c = make(v)
+    f = parsed(c, upload(c, b"\x89PNG\r\n\x1a\nfake3", "photo.png", "image/png", vision=True).json()["id"])
+    c.post(f"/api/tasks/{f['task']['id']}/pasted-text", json={"text": "顾问粘贴的正文"})
+    with psycopg.connect(c.app.state.db_url) as conn:
+        runs = [str(r[0]) for r in conn.execute("SELECT id FROM run WHERE kind = 'file_parse'")]
+    assert v.runs[0] is not None and runs == [v.runs[0]]

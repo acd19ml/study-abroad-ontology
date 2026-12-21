@@ -453,3 +453,20 @@ def test_item_scope_constraint_with_a_protected_object_withholds_only_writes_to_
     assert one(conn, "SELECT note FROM box WHERE id = 1") == (None,)
     assert r.withheld == [("rule.t.keep_named_box", "cup")]
 
+
+
+def test_the_run_records_who_acted_and_model_calls_inside_belong_to_it(conn):
+    from server import llm
+    reg, seen = Registry(), []
+
+    @reg.handles("act.t.seal")
+    def seal(ctx):
+        seen.append(llm.current_run())  # 处理函数里的大模型调用经 llm 出口取当前运行 ID
+        return Writes(rows=[Row("box", ctx.request.target[1], {"note": "x"})])
+
+    r = invoke(P, reg, ActivityRequest("act.t.seal", ("盒子", 1), {}, CONSULTANT, "page"), conn)
+    assert seen == [r.run_id] and llm.current_run() is None
+    assert one(conn, "SELECT actor, actor_id::text FROM run WHERE id = %s", r.run_id) == ("consultant", CONSULTANT[0])
+    with pytest.raises(Rejection):
+        invoke(P, reg, ActivityRequest("act.t.seal", ("盒子", 1), {}, CONSULTANT, "page"), conn)  # 已封好
+    assert one(conn, "SELECT actor_id::text FROM run WHERE outcome = 'rejected'") == (CONSULTANT[0],)

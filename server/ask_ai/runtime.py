@@ -48,6 +48,7 @@ class Ask:
     model_for: Callable[[str], Any] | None = None  # 运行 ID -> 模型（llm.chat_model("ask_ai", run_id)，用量按运行记录）
     tools: list[ToolSpec] = field(default_factory=list)
     system_prompt: Callable[[list], str] | None = None  # 焦点 -> 系统提示；缺省只有回答规则
+    semantic: Any = None  # 语义服务：推理图节点的类别、名称和节点间的边（Q-246 第 1 项）
 
 
 class Stopped(Exception):
@@ -80,6 +81,11 @@ class Run:
         self.step = 0
         self.current = "理解问题"
         self.started = time.monotonic()
+        self.tool_lock = threading.Lock()  # 工具调用串行：步骤、tN 编号和本步涉及的元素一一对应
+        self._touching: list[str] = []
+        self.steps: list[dict] = []
+        self.graph_nodes: dict[str, dict] = {}
+        self.graph_edges: list = []
 
     # ---------- 事件 ----------
 
@@ -113,8 +119,13 @@ class Run:
         from langchain_core.tools import StructuredTool
 
         def call(**args):
+            with self.tool_lock:
+                return run_tool(args)
+
+        def run_tool(args):
             if self.stop_flag.is_set():
                 raise Stopped()
+            t0, self._touching = time.monotonic(), []
             self._step("系统" if spec.card else "读取", spec.name, "running", args=args)
             ret = spec.fn(args, self)
             tid = f"t{len(self.returns) + 1}"
@@ -123,13 +134,48 @@ class Run:
                 self._collect(ret)
             if spec.card:
                 self._card(spec.card, ret)
-            self._step("系统" if spec.card else "读取", spec.name, "done", ret=tid)
+            elements = list(dict.fromkeys(self._touching))
+            nodes, edges = self._grow(elements)
+            self.steps.append({"step": self.step, "tool": spec.name, "args": args, "ret": tid,
+                               "ms": int((time.monotonic() - t0) * 1000), "elements": elements})
+            self._step("系统" if spec.card else "读取", spec.name, "done", ret=tid, nodes=nodes, edges=edges)
             head = f"[{tid}] 可引用：" + "、".join(f"[[{tid}.{k}]]" for k in ret) if isinstance(ret, dict) else f"[{tid}]"
             return head + "\n" + json.dumps(ret, ensure_ascii=False, default=str)
 
         schema = {"type": "object", "properties": spec.params,
                   "required": spec.required if spec.required is not None else list(spec.params)}
         return StructuredTool.from_function(func=call, name=spec.name, description=spec.description, args_schema=schema)
+
+    def touch(self, element_ids) -> None:
+        """工具报告本步读到或产生的模型元素（推理图的节点）。"""
+        self._touching += [i for i in element_ids if i]
+
+    def _grow(self, elements: list[str]) -> tuple[list, list]:
+        """新出现的节点及其与已有节点之间的边（边取自语义服务索引）。"""
+        new = [i for i in elements if i not in self.graph_nodes]
+        sem = self.ask.semantic
+        info = sem.describe(new)["items"] if sem else {i: {"name": n} for i, n in self.describe(new).items()} if new else {}
+        nodes = []
+        for i in new:
+            n = {"id": i, "kind": info.get(i, {}).get("kind"), "name": info.get(i, {}).get("name", i), "step": self.step}
+            self.graph_nodes[i] = n
+            nodes.append(n)
+        edges = []
+        if sem:
+            for i in new:
+                for e in sem.out.get(i, []) + sem.inc.get(i, []):
+                    if e[0] in self.graph_nodes and e[4] in self.graph_nodes and e not in self.graph_edges and e not in edges:
+                        edges.append(e)
+        self.graph_edges += edges
+        return nodes, edges
+
+    def _graph(self) -> dict:
+        """用上的：返回被引用或生成了卡片、选择的步骤所涉及的元素，以及文字直接引用的元素（Q-130：读到没用上是归因线索）。"""
+        cited = {c["ref"].split(".")[0] for c in self.citations if c["ok"]}
+        cited |= {p["return"] for p in self.parts if p["type"] == "card"}
+        used = {e for st in self.steps if st["ret"] in cited or st["tool"] == "offer_choices" for e in st["elements"]}
+        used |= {c["ref"] for c in self.citations if c["ok"] and c["ref"] in self.graph_nodes}
+        return {"nodes": [{**n, "used": n["id"] in used} for n in self.graph_nodes.values()], "edges": self.graph_edges}
 
     def _collect(self, v) -> None:
         """读业务数据工具返回中出现的实例（含相连的实例）都可供点选。"""
@@ -245,15 +291,16 @@ class Run:
     def _finish(self, status: str, failed: str | None) -> None:
         outcome = "error" if status == "failed" else "ok"
         detail = {"status": status, "returns": self.returns, "citations": self.citations, "unsupported": self.unsupported,
-                  "steps": self.step, "failed_step": failed, "message": self.message_id}
+                  "steps": self.steps, "graph": self._graph(), "failed_step": failed, "message": self.message_id,
+                  "parts": self.parts, "question": self.question, "focus": self.focus}
         with psycopg.connect(self.db_url) as c:
             with c.transaction():
                 c.execute("UPDATE conversation_message SET status = %s, parts = %s, failed_step = %s, run_id = %s,"
                           " finished_at = now() WHERE id = %s",
                           (status, Jsonb(self.parts), failed, self.run_id, self.message_id))
-                c.execute("INSERT INTO run (id, kind, actor, via, request, outcome, detail, model_version, duration_ms)"
-                          " VALUES (%s, 'ask', %s, 'page', %s, %s, %s, %s, %s)",
-                          (self.run_id, self.actor[0], Jsonb({"question": self.question, "focus": self.focus}), outcome,
+                c.execute("INSERT INTO run (id, kind, actor, actor_id, via, request, outcome, detail, model_version, duration_ms)"
+                          " VALUES (%s, 'ask', %s, %s, 'page', %s, %s, %s, %s, %s)",
+                          (self.run_id, self.actor[1], self.actor[0], Jsonb({"question": self.question, "focus": self.focus}), outcome,
                            Jsonb(json.loads(json.dumps(detail, ensure_ascii=False, default=str))), self.version,
                            int((time.monotonic() - self.started) * 1000)))
         end = {"run_id": self.run_id, "status": status}
