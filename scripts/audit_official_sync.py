@@ -1,15 +1,15 @@
-"""在一次性本地 PostgreSQL 库验收官网同步。项目根目录运行：
+"""在一次性本地 PostgreSQL 库上验收官网同步（模块设计 2.0，Q-251）：走生产同一条管线（只用 HTTP），
+结果用同步自己产生的覆盖报告判定。项目根目录运行（先 docker compose up -d db）：
 
-    uv run --with playwright python -m scripts.audit_official_sync pilot --output local-private/ticket12
-    uv run --with playwright python -m scripts.audit_official_sync full --output local-private/ticket12
+    uv run python -m scripts.audit_official_sync --output local-private/ticket12/live
+    uv run python -m scripts.audit_official_sync --output local-private/ticket12/live --school hkbu --repeat
 
-默认使用 Chromium。首次使用可运行 uv run --with playwright playwright install chromium。
-本机已有 Chrome 时可加 --channel chrome。先启动 docker compose up -d db。
+输出：coverage.json（覆盖报告与任务状态）、pending.tsv（待核对逐条）、data/site-snapshots/（页面快照）。
+输出含官网整页，放在 local-private/ 下，不入库。--repeat 再同步一次，核对没有产生差异。
 """
 import argparse
 import csv
 import json
-from collections import Counter
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -17,17 +17,14 @@ from uuid import uuid4
 
 import psycopg
 from fastapi.testclient import TestClient
-from playwright.sync_api import TimeoutError as BrowserTimeout
-from playwright.sync_api import sync_playwright
 from psycopg import sql
 
 from server import worker
 from server.db.migrate import migrate
 from server.main import create_app, login
-from server.program_knowledge import fetch, site
+from server.program_knowledge import coverage, site
 
 ADMIN = "postgresql://apply:apply-local@127.0.0.1:54329/apply"
-COURSE_PAGES = frozenset(f"https://www.math.hkbu.edu.hk/{path}/course-offerings" for path in ("mfin", "orbs"))
 PENDING_COLS = ("school_name", "program_name", "season", "stream", "item", "reason", "source_page")
 
 
@@ -45,159 +42,52 @@ def audit_database():
             admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(ident))
 
 
-def rendered_page(browser, url):
-    page = browser.new_page(accept_downloads=False)
-    try:
-        response = page.goto(url, wait_until="commit", timeout=30_000)
-        if response is None or not response.ok or page.url != url:
-            raise RuntimeError(f"课程页返回异常（{response.status if response else '无响应'}）")
-        page.wait_for_function("""() => Array.from(document.querySelectorAll('main table')).some(table =>
-            table.rows.length > 3 && table.innerText.includes('Core Courses') && table.innerText.includes('Elective Courses'))
-        """, timeout=45_000)
-        if page.url != url:
-            raise RuntimeError("课程页跳离已配置的网址")
-        return page.content()
-    finally:
-        page.context.close()
-
-
-def read_course_table(browser, url):
-    for attempt in range(2):
-        try:
-            return rendered_page(browser, url)
-        except BrowserTimeout:
-            if attempt:
-                raise
-            print(f"课程页加载超时，重试一次 · {url}", flush=True)
-
-
-class LivePages:
-    """单次同步内复用公共页面和项目页的响应，下次同步重新请求。"""
-
-    def __init__(self, browser):
-        self.browser = browser
-        self.responses = {}
-        self.requests = {}
-
-    def __call__(self, url):
-        if url not in self.responses:
-            method = "browser" if url in COURSE_PAGES else "http"
-            try:
-                result = read_course_table(self.browser, url) if method == "browser" else fetch.get(url)
-                error = None
-            except Exception as exc:
-                result = exc
-                error = str(exc)
-            self.responses[url] = result
-            self.requests[url] = {"method": method, "error": error}
-            if error or method == "browser" or len(self.requests) % 10 == 0:
-                print(f"已访问 {len(self.requests)} 个页面 · {method} · {url} · {error or '已返回'}", flush=True)
-        result = self.responses[url]
-        if isinstance(result, Exception):
-            raise result
-        return result
-
-
-def sync(client, db_url, app, schools, pages):
-    pages.responses.clear()
-    pages.requests.clear()
+def sync(client, db_url, app):
     began = datetime.now(timezone.utc)
     client.post("/api/programs/resync").raise_for_status()
     worker.drain(db_url, app.state.projection, app.state.registry, lambda: datetime.now(timezone.utc))
-    programs = {name: [] for name in schools}
-    response = client.get("/api/programs").raise_for_status().json()
-    for group in response["groups"]:
-        for school in group["schools"]:
-            programs[school["school_name"]] = [client.get(f"/api/programs/{p['id']}").raise_for_status().json()
-                                               for p in school["programs"]]
     with psycopg.connect(db_url) as conn:
         tasks = dict(conn.execute("SELECT status, count(*) FROM task WHERE created_at >= %s GROUP BY status", (began,)).fetchall())
-    return programs, tasks
+    details = [client.get(f"/api/programs/{p['id']}").raise_for_status().json()
+               for g in client.get("/api/programs").raise_for_status().json()["groups"]
+               for s in g["schools"] for p in s["programs"]]
+    return began, tasks, details
 
 
-def summarize(schools, programs, pages, tasks):
-    pending_rows = []
-    summary = {}
-    for name, config in schools.items():
-        try:
-            catalog = site.list_programs(config, pages)
-        except Exception as exc:
-            catalog, catalog_error = {}, str(exc)
-        else:
-            catalog_error = None
-        details = programs[name]
-        imported = {url for p in details for url in p["program_page"]}
-        pending, verified = Counter(), Counter()
-        for p in details:
-            for req in p["requirements"]:
-                verified.update(s["item"] for s in req["sources"])
-                for issue in req["pending"]:
-                    pending[issue["item"]] += 1
-                    pending_rows.append({**issue, "school_name": name, "program_name": p["program_name"],
-                                         "season": req["season"], "stream": req["stream"],
-                                         "source_page": issue["source_page"] or p["program_page"][0]})
-        summary[name] = {"catalog_projects": len(catalog), "catalog_error": catalog_error,
-                         "projects_written": len(details),
-                         "catalog_projects_missing": {p: url for p, url in catalog.items() if url not in imported},
-                         "intakes": sum(len({r["season"] for r in p["requirements"]}) for p in details),
-                         "projects_with_curriculum": sum(any(r["curriculum"] for r in p["requirements"]) for p in details),
-                         "pending_by_field": dict(pending), "sources_by_field": dict(verified)}
-    return {"schools": summary, "tasks": tasks, "requests": dict(pages.requests)}, pending_rows
-
-
-def pilot_config(schools):
-    name, original = next((name, cfg) for name, cfg in schools.items() if cfg["code"] == "hkbu")
-    programs = [p for p in original["programs"] if any(pg["url"] in COURSE_PAGES for pg in p["pages"])]
-    return {name: {**original, "programs": programs, "follow": []}}
-
-
-def pilot_check(programs):
-    observations = {}
-    for details in programs.values():
-        for program in details:
-            for req in program["requirements"]:
-                sources = [s["source_page"] for s in req["sources"] if s["item"] == "curriculum"]
-                if (len(sources) != 1 or sources[0] not in COURSE_PAGES or not req["curriculum"]
-                        or any(p["item"] == "curriculum" for p in req["pending"])):
-                    raise RuntimeError(f"{program['program_name']} 未取得有出处的课程：{req['pending']}")
-                observations[sources[0]] = {"program_id": program["id"], "requirement_id": req["id"],
-                                            "curriculum": req["curriculum"], "changes": req["changes"]}
-    if set(observations) != COURSE_PAGES or sum(map(len, programs.values())) != len(COURSE_PAGES):
-        raise RuntimeError(f"试点应入库 {len(COURSE_PAGES)} 个项目")
-    return observations
+def pending_rows(details):
+    for p in details:
+        for req in p["requirements"]:
+            for issue in req["pending"]:
+                yield {**issue, "school_name": p.get("school_name"), "program_name": p["program_name"],
+                       "season": req["season"], "stream": req["stream"],
+                       "source_page": issue["source_page"] or (p["program_page"] or [None])[0]}
 
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("mode", choices=("pilot", "full"))
     cli.add_argument("--output", required=True, type=Path)
-    cli.add_argument("--channel", help="本地 Playwright 浏览器通道，例如 chrome")
+    cli.add_argument("--school", action="append", help="只验收这些学校（学校编号，可重复），默认全部")
+    cli.add_argument("--repeat", action="store_true", help="再同步一次，核对没有产生差异")
     args = cli.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
-    all_schools = site.load_schools()
-    schools = pilot_config(all_schools) if args.mode == "pilot" else all_schools
-    with audit_database() as db_url, sync_playwright() as playwright:
-        browser = playwright.chromium.launch(channel=args.channel)
-        pages = LivePages(browser)
-        app = create_app(db_url, schools=schools, fetch=pages, llm_client=None, ocr=None)
+    schools = {n: c for n, c in site.load_schools().items() if not args.school or c["code"] in args.school}
+    with audit_database() as db_url:
+        app = create_app(db_url, schools=schools, llm_client=None, ocr=None, data_dir=args.output / "data")
         client = login(TestClient(app), "consultant")
-        programs, tasks = sync(client, db_url, app, schools, pages)
-        report, pending_rows = summarize(schools, programs, pages, tasks)
-        if args.mode == "pilot":
-            first = pilot_check(programs)
-            programs, tasks = sync(client, db_url, app, schools, pages)
-            repeated = pilot_check(programs)
-            if first != repeated or any(p["changes"] for p in repeated.values()):
-                raise RuntimeError("重复同步改变了项目、申请季要求或课程")
-            report["repeat"], pending_rows = summarize(schools, programs, pages, tasks)
-            report["curricula"] = repeated
-        browser.close()
-    with (args.output / f"live-{args.mode}-pending.tsv").open("w", encoding="utf-8", newline="") as f:
+        began, tasks, details = sync(client, db_url, app)
+        result = {"tasks": tasks, "schools": coverage.report(db_url, began, schools)}
+        if args.repeat:
+            began, tasks, again = sync(client, db_url, app)
+            changed = [p["program_name"] for p in again for r in p["requirements"] if r["changes"]]
+            result["repeat"] = {"tasks": tasks, "programs_with_changes": changed}
+            details = again
+    with (args.output / "pending.tsv").open("w", encoding="utf-8", newline="") as f:
         table = csv.DictWriter(f, fieldnames=PENDING_COLS, delimiter="\t", extrasaction="ignore")
         table.writeheader()
-        table.writerows(pending_rows)
-    (args.output / f"live-{args.mode}.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps({"schools": report["schools"], "tasks": report["tasks"]}, ensure_ascii=False, indent=2))
+        table.writerows(pending_rows(details))
+    (args.output / "coverage.json").write_text(json.dumps(result, ensure_ascii=False, indent=2, default=str) + "\n", encoding="utf-8")
+    brief = {n: {k: r[k] for k in ("programs", "pages", "pending")} for n, r in result["schools"].items()}
+    print(json.dumps({"tasks": result["tasks"], "schools": brief, "repeat": result.get("repeat")}, ensure_ascii=False, indent=2))
 
 
 if __name__ == "__main__":
