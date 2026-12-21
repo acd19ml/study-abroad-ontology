@@ -78,8 +78,13 @@ def mount(app, ask: Ask | None) -> None:
 
     @api.post("/conversations/{id}/messages", operation_id="ask")
     def send(request: Request, id: str, question: str = Body(embed=True, min_length=1), focus: list | None = Body(None, embed=True),
-             s=Depends(subject), c=Depends(conn)):
+             idempotency_key: str | None = Body(None, embed=True), s=Depends(subject), c=Depends(conn)):
         own(c, id, s)
+        if idempotency_key:
+            old = c.execute("SELECT id, status, parts, run_id, failed_step FROM conversation_message"
+                            " WHERE conversation_id = %s AND idempotency_key = %s", (id, idempotency_key)).fetchone()
+            if old is not None:
+                return replay(*old)
         if ask is None:
             return JSONResponse({"kind": "unavailable", "detail": "问 AI 还没配置大模型"}, status_code=503)
         mid, rid = new_ids()
@@ -87,9 +92,9 @@ def mount(app, ask: Ask | None) -> None:
             with c.transaction():
                 seq = c.execute("SELECT coalesce(max(seq), 0) + 1 FROM conversation_message WHERE conversation_id = %s",
                                 (id,)).fetchone()[0]
-                c.execute("INSERT INTO conversation_message (id, conversation_id, seq, question, focus, model_version, status, run_id)"
-                          " VALUES (%s, %s, %s, %s, %s, %s, 'generating', %s)",
-                          (mid, id, seq, question, Jsonb(focus) if focus else None, p.version, rid))
+                c.execute("INSERT INTO conversation_message (id, conversation_id, seq, question, focus, model_version, status, run_id,"
+                          " idempotency_key) VALUES (%s, %s, %s, %s, %s, %s, 'generating', %s, %s)",
+                          (mid, id, seq, question, Jsonb(focus) if focus else None, p.version, rid, idempotency_key))
                 c.execute("UPDATE conversation SET updated_at = now() WHERE id = %s", (id,))
         except psycopg.errors.UniqueViolation:
             return JSONResponse({"kind": "busy", "detail": "上一问还在生成，先停止再发问"}, status_code=409)
@@ -100,15 +105,29 @@ def mount(app, ask: Ask | None) -> None:
                   context=app)
         runs[mid] = run
         threading.Thread(target=run.execute, daemon=True, name=f"ask-{mid}").start()
+        return subscribe(run)
 
+    def sse(events):
+        for kind, data in events:
+            yield f"event: {kind}\ndata: {json.dumps(data, ensure_ascii=False, default=str)}\n\n"
+
+    def subscribe(run: Run):
         def stream():
             try:
-                for kind, data in run.subscribe():
-                    yield f"event: {kind}\ndata: {json.dumps(data, ensure_ascii=False, default=str)}\n\n"
+                yield from sse(run.subscribe())
             finally:
                 if run.finished:
-                    runs.pop(mid, None)
+                    runs.pop(run.message_id, None)
         return StreamingResponse(stream(), media_type="text/event-stream", headers={"cache-control": "no-cache"})
+
+    def replay(mid, status, parts, rid, failed):
+        """同一幂等键重发：还在生成的接着订阅；已结束的按保存的回答回放。"""
+        mid = str(mid)
+        if mid in runs:
+            return subscribe(runs[mid])
+        end = {"run_id": str(rid), "status": status, "message": mid} | ({"failed_step": failed} if failed else {})
+        evs = [(x["type"], {**x, "message": mid}) for x in parts] + [("end", end)]
+        return StreamingResponse(sse(evs), media_type="text/event-stream", headers={"cache-control": "no-cache"})
 
     @api.post("/conversations/{id}/messages/{message_id}/stop", operation_id="stop_answer")
     def stop(id: str, message_id: str, s=Depends(subject), c=Depends(conn)):

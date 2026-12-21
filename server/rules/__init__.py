@@ -248,6 +248,18 @@ def reach(p: Projection, start: ObjRef, target_obj: str, conn) -> list:
     return []
 
 
+def read(p: Projection, refs: list[str], target: ObjRef, conn) -> dict:
+    """在目标实例上读一组“对象.成员”（含经“到一”关联可达的、业务事实），读不到的不列（问 AI 的排序取数）。"""
+    sit = _situation(p, target, {}, conn)
+    out = {}
+    for ref in refs:
+        try:
+            out[ref] = sit.get3(ref, [])
+        except X.Missing:
+            pass
+    return out
+
+
 def holds(p: Projection, expr, target: ObjRef, inputs: dict, conn) -> bool | None:
     """对目标实例求一个条件（状态转换、策略、约束共用）。None 表示信息不足。"""
     return X.holds3(expr, _situation(p, target, inputs, conn))

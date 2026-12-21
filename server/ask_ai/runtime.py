@@ -44,7 +44,8 @@ class ToolSpec:
 
 @dataclass
 class Ask:
-    model: Any  # LangChain 聊天模型（llm.chat_model("ask_ai")；测试为假模型）
+    model: Any = None  # LangChain 聊天模型（测试为假模型）
+    model_for: Callable[[str], Any] | None = None  # 运行 ID -> 模型（llm.chat_model("ask_ai", run_id)，用量按运行记录）
     tools: list[ToolSpec] = field(default_factory=list)
     system_prompt: Callable[[list], str] | None = None  # 焦点 -> 系统提示；缺省只有回答规则
 
@@ -118,8 +119,7 @@ class Run:
             tid = f"t{len(self.returns) + 1}"
             self.returns[tid] = ret
             if spec.instances:
-                for x in ret.get("实例") or []:
-                    self.instances.add((x.get("类型"), str(x.get("id"))))
+                self._collect(ret)
             if spec.card:
                 self._card(spec.card, ret)
             self._step("系统" if spec.card else "读取", spec.name, "done", ret=tid)
@@ -129,6 +129,17 @@ class Run:
         schema = {"type": "object", "properties": spec.params,
                   "required": spec.required if spec.required is not None else list(spec.params)}
         return StructuredTool.from_function(func=call, name=spec.name, description=spec.description, args_schema=schema)
+
+    def _collect(self, v) -> None:
+        """读业务数据工具返回中出现的实例（含相连的实例）都可供点选。"""
+        if isinstance(v, dict):
+            if "类型" in v and "id" in v:
+                self.instances.add((v["类型"], str(v["id"])))
+            for x in v.values():
+                self._collect(x)
+        elif isinstance(v, list):
+            for x in v:
+                self._collect(x)
 
     def _offer(self, args, _ctx) -> dict:
         kind, ids = args.get("对象类型"), [str(x) for x in args.get("实例") or []]
@@ -198,7 +209,8 @@ class Run:
                               "说明": {"type": "string"}}, self._offer, required=["对象类型", "实例"])
             tools = [self._wrap(t) for t in [*self.ask.tools, offer]]
             prompt = self.ask.system_prompt(self.focus) if self.ask.system_prompt else RULES
-            agent = create_agent(self.ask.model, tools=tools, system_prompt=prompt)
+            model = self.ask.model_for(self.run_id) if self.ask.model_for else self.ask.model
+            agent = create_agent(model, tools=tools, system_prompt=prompt)
             msgs = []
             for q, a in self.history:
                 msgs += [HumanMessage(q), AIMessage(a)]

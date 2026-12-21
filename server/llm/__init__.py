@@ -119,6 +119,14 @@ class Llm:
         msg = {"role": "user", "content": [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": url}}]}
         return self._call(task, [msg], run_id, json_mode=False)
 
+    def chat_model(self, task: str, run_id=None):
+        """问 AI：已配置的 LangChain 模型（ADR 0006）。发出前按正则去标识；每次调用的用量记入 llm_call，关联 run_id。
+        重试由 HTTP 调用层做（2 次）；流式不设总超时，超时配置用作单次请求的超时。"""
+        return _chat_class()(model=self.config.model(task), api_key=self.config.api_key, api_base=self.config.base_url,
+                             max_retries=RETRIES, request_timeout=self.config.timeout, stream_usage=True,
+                             http_client=httpx.Client(transport=self.transport, timeout=self.config.timeout),
+                             callbacks=[_usage_handler(self, task, run_id)])
+
     def month_cost(self) -> float:
         start = self.clock().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         with psycopg.connect(self.db_url) as c:
@@ -163,3 +171,49 @@ class Llm:
             if total - cost < self.config.alert <= total:
                 log.warning("本月大模型费用 %s 已达告警线 %s", round(total, 3), self.config.alert)
         return Usage(model, tin, tout, ms, cost, retries)
+
+
+def _chat_class():
+    from langchain_core.messages import BaseMessage
+    from langchain_deepseek import ChatDeepSeek
+
+    def clean(messages):
+        out = []
+        for m in messages:
+            if isinstance(m, BaseMessage) and isinstance(m.content, str):
+                m = m.model_copy(update={"content": deidentify(m.content)})
+            out.append(m)
+        return out
+
+    class Chat(ChatDeepSeek):
+        def _generate(self, messages, *a, **k):
+            return super()._generate(clean(messages), *a, **k)
+
+        def _stream(self, messages, *a, **k):
+            return super()._stream(clean(messages), *a, **k)
+
+    return Chat
+
+
+def _usage_handler(client: "Llm", task: str, run_id):
+    from langchain_core.callbacks import BaseCallbackHandler
+
+    class Usage(BaseCallbackHandler):
+        started = 0.0
+
+        def on_chat_model_start(self, *a, **k):
+            self.started = time.monotonic()
+
+        def on_llm_end(self, response, **k):
+            msg = getattr(response.generations[0][0], "message", None) if response.generations and response.generations[0] else None
+            u = getattr(msg, "usage_metadata", None) or {}
+            if not u:
+                t = (response.llm_output or {}).get("token_usage") or {}
+                u = {"input_tokens": t.get("prompt_tokens", 0), "output_tokens": t.get("completion_tokens", 0)}
+            client._record(task, client.config.model(task), run_id, u.get("input_tokens", 0), u.get("output_tokens", 0),
+                           self.started, 0, None)
+
+        def on_llm_error(self, error, **k):
+            client._record(task, client.config.model(task), run_id, 0, 0, self.started, 0, str(error)[:300])
+
+    return Usage()

@@ -19,7 +19,7 @@ _UNSET = object()
 
 
 def create_app(db_url: str | None = None, clock=None, projection: Projection | None = None, registry: Registry | None = None,
-               fetch=None, llm_client=_UNSET, data_dir=None, ocr=_UNSET, ask=None):
+               fetch=None, llm_client=_UNSET, data_dir=None, ocr=_UNSET, ask=_UNSET):
     """llm_client：大模型出口，缺省按环境变量配置（没配为 None）；测试传假实现。data_dir：上传文件的数据盘目录。
     ask：问 AI 的模型与工具（server.ask_ai.Ask）；测试传假模型、假工具。"""
     import json
@@ -58,6 +58,12 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
     # 本次发布能否使用：注册了处理函数的业务活动（Q-245 第 5 项）
     app.state.semantic = Semantic(projection.semantic_index(), projection.version, released=set(registry.ids()))
     from server import ask_ai
+    if ask is _UNSET:  # 配了大模型才能问 AI；工具与系统提示按投影和语义服务构造
+        from server.ask_ai import tools as ask_tools
+        ask = None if llm_client is None else ask_ai.Ask(
+            model_for=lambda run_id: llm_client.chat_model("ask_ai", run_id),
+            tools=ask_tools.build(projection, app.state.semantic, app.state.db_url),
+            system_prompt=ask_tools.system_prompt(projection, app.state.semantic))
     ask_ai.mount(app, ask)
     check_registry(projection, registry, program_knowledge.ACTIVITIES + student_profile.ACTIVITIES + application.ACTIVITIES + ps.ACTIVITIES)
     return web.finish(app)

@@ -171,3 +171,34 @@ def test_conversations_belong_to_their_owner(make, empty_db):
     assert [c["id"] for c in client.get("/api/conversations").json()["conversations"]] == [cid]
     assert client.delete(f"/api/conversations/{cid}").status_code == 200
     assert client.get("/api/conversations").json()["conversations"] == []
+
+
+def test_sending_again_with_the_same_key_replays_the_answer_instead_of_asking_twice(make):
+    _, client, cid = make([{"tools": [("judge", {"对象": "o1"})]}, {"text": ["好了"]}])
+    body = {"question": "甲单能关吗", "idempotency_key": "k1"}
+    with client.stream("POST", f"/api/conversations/{cid}/messages", json=body) as r:
+        first = events(r)
+    with client.stream("POST", f"/api/conversations/{cid}/messages", json=body) as r:
+        again = events(r)
+    assert kinds(again) == kinds(first) == ["card", "text", "end"]
+    assert again[-1][1]["run_id"] == first[-1][1]["run_id"]
+    assert len(client.get(f"/api/conversations/{cid}/messages").json()["messages"]) == 1
+
+
+def test_with_a_configured_model_the_app_asks_with_the_real_read_tools(empty_db):
+    migrate(empty_db)
+
+    class Llm:
+        def __init__(self):
+            self.runs = []
+
+        def chat_model(self, task, run_id):
+            self.runs.append((task, run_id))
+            return ScriptedChat(script=[{"tools": [("browse", {})]}, {"text": ["见[[t1.业务能力]]"]}])
+
+    llm = Llm()
+    client = login(TestClient(create_app(empty_db, llm_client=llm)), "consultant")
+    cid = client.post("/api/conversations", json={}).json()["id"]
+    evs = ask(client, cid, "能做什么")
+    assert evs[-1][1]["status"] == "completed" and llm.runs == [("ask_ai", evs[-1][1]["run_id"])]
+    assert [d["refs"][0]["ok"] for k, d in evs if k == "text"] == [True]

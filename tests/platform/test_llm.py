@@ -131,3 +131,23 @@ def test_output_that_is_not_json_is_retried_within_the_same_budget(db):
     assert obj == {"a": 1} and usage.retries == 1
     with pytest.raises(llm.LlmError):
         client(db, lambda req: reply("不是 JSON")).structured("t", [{"role": "user", "content": "x"}], {}, run_id=None)
+
+
+def test_the_chat_model_for_ask_deidentifies_and_records_usage_under_the_run(db):
+    from langchain_core.messages import HumanMessage
+    seen = []
+
+    def handler(req):
+        seen.append(json.loads(req.content))
+        return httpx.Response(200, json={"id": "x", "object": "chat.completion", "created": 0, "model": "m1",
+                                         "choices": [{"index": 0, "finish_reason": "stop",
+                                                      "message": {"role": "assistant", "content": "好"}}],
+                                         "usage": {"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120}})
+
+    run_id = "00000000-0000-0000-0000-000000000001"
+    model = client(db, handler).chat_model("ask_ai", run_id)
+    assert model.invoke([HumanMessage("电话 13812345678")]).content == "好"
+    assert seen[0]["model"] == "m1" and "13812345678" not in json.dumps(seen[0])
+    with psycopg.connect(db) as c:
+        assert c.execute("SELECT task, model, tokens_in, tokens_out, outcome, run_id::text FROM llm_call").fetchall() == [
+            ("ask_ai", "m1", 100, 20, "ok", run_id)]
