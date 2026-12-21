@@ -23,8 +23,10 @@ SUBMITTED = "act.apply.record_submitted"
 CORRECT = "act.apply.correct_submitted"
 ABANDON = "act.apply.abandon_application"
 RESTORE = "act.apply.restore_application"
+REFRESH_PS = "act.apply.refresh_checklist_ps"
 ACTIVITIES = [INTENTION, CHANGE_ROUND, MARK_FINAL, UNMARK_FINAL, SEND, CONFIRM, UNDO_CONFIRM, REPLACE, SUBMITTED, CORRECT,
-              ABANDON, RESTORE]
+              ABANDON, RESTORE, REFRESH_PS]
+FINAL_CONFIRMED = "student_final_confirmed"  # PS 版本.状态：学生已最终确认（取值编号）
 TODAY = "今天"  # 系统参数：学校所在地的当天日期（rules.md 第 3 节）
 PS_MATERIAL = "PS"  # 清单 PS 一项的材料文字（Q-241）
 NO_MATERIALS_HINT = "知识库中没有该项目的其他材料要求，请按官网核对"
@@ -134,6 +136,30 @@ def register(reg: Registry, projection, clock=None) -> None:
         """更换清单项材料（PS 以外的项，前置条件拦下 PS 一项，Q-243）：这些项是材料快照、没有版本，
         只清空这一项的确认日期，其他项保留（模块设计 2.2）。"""
         return Writes(rows=[Row("checklist_item", ctx.request.target[1], {"confirmed_on": None})])
+
+    @reg.handles(REFRESH_PS)
+    def refresh_ps(ctx):
+        """更新清单中的 PS 项（模块设计 2.2，策略触发）：一切以 PS 当前版本为准，按现在的数据判断，不看是哪个事件，
+        重复执行结果相同。当前版本已最终确认而 PS 项指向别的版本：改指当前版本、确认待重新做；PS 项指向的版本
+        不是当前版本或不再是最终确认：清空确认日期，仍指向原版本。其他项不动。"""
+        iid = ctx.request.target[1]
+        kind, version, confirmed, aid = ctx.conn.execute(
+            "SELECT i.kind, i.final_version_id, i.confirmed_on, c.application_id FROM checklist_item i"
+            " JOIN material_checklist c ON c.id = i.material_checklist_id WHERE i.id = %s", (iid,)).fetchone()
+        if kind != "ps":
+            return Writes(events=[])
+        current = ctx.conn.execute(
+            "SELECT v.id, v.status FROM ps_version v JOIN ps_document d ON d.id = v.ps_document_id"
+            " WHERE d.application_id = %s ORDER BY v.version_no DESC LIMIT 1", (aid,)).fetchone()
+        mine = ctx.conn.execute("SELECT 1 FROM ps_version v JOIN ps_document d ON d.id = v.ps_document_id"
+                                " WHERE v.id = %s AND d.application_id = %s", (version, aid)).fetchone()
+        if current is None or mine is None:  # 跨表一致性：PS 一项必须指向本申请的 PS 版本（数据表明细）
+            raise RuntimeError(f"清单项 {iid} 的最终版本不属于申请 {aid} 的 PS 稿件")
+        if current[1] == FINAL_CONFIRMED and current[0] != version:
+            return Writes(rows=[Row("checklist_item", iid, {"final_version_id": current[0], "confirmed_on": None})])
+        if confirmed is not None and (current[0] != version or current[1] != FINAL_CONFIRMED):
+            return Writes(rows=[Row("checklist_item", iid, {"confirmed_on": None})])
+        return Writes(events=[])
 
     @reg.handles(CORRECT)
     def correct_submitted(ctx):

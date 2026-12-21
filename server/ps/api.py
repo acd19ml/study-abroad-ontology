@@ -6,9 +6,16 @@ from fastapi import Body, Depends, Path, Request
 from fastapi.responses import JSONResponse
 
 from server import web
-from server.ps import OVER_LIMIT, UPLOAD_MANUAL, UPLOAD_STUDENT, InputError, preview, queries
+from datetime import date
+
+from server.activity import available
+from server.ps import (FINAL, OVER_LIMIT, REVIEW, UNDO_FINAL, UNDO_REVIEW, UPLOAD_MANUAL, UPLOAD_STUDENT, InputError,
+                       preview, queries)
 
 APP = "申请"
+VERSION = "PS 版本"
+VERSION_ACTIONS = (REVIEW, UNDO_REVIEW, FINAL, UNDO_FINAL)
+APP_ACTIONS = (UPLOAD_STUDENT, UPLOAD_MANUAL)
 
 
 def mount(app) -> None:
@@ -42,7 +49,12 @@ def mount(app) -> None:
 
     @api.get("/applications/{id}/ps", operation_id="ps_of_application")
     def ps_of_application(id: UUID, s=Depends(subject), c=Depends(conn)):
-        return queries.ps_of(c, id)
+        out = queries.ps_of(c, id)
+        actor = (s.user_id, s.role)
+        out["actions"] = {aid: available(p, c, aid, (APP, str(id)), actor) for aid in APP_ACTIONS}
+        for v in out["versions"]:
+            v["actions"] = {aid: available(p, c, aid, (VERSION, str(v["id"])), actor) for aid in VERSION_ACTIONS}
+        return out
 
     @api.get("/ps-versions/{id}", operation_id="ps_version_detail")
     def ps_version_detail(id: UUID, s=Depends(subject), c=Depends(conn)):
@@ -52,6 +64,23 @@ def mount(app) -> None:
         if v["over_limit"]:
             v["over_limit"]["value"] = names.get(v["over_limit"]["value"], v["over_limit"]["value"])
         return v
+
+    @api.post("/ps-versions/{id}/record-student-review", operation_id="record_student_review")
+    def record_student_review(request: Request, id: UUID = Path(title=VERSION),
+                              reviewed_on: date | None = Body(None, embed=True, title="核对日期")):
+        return run(request, REVIEW, (VERSION, str(id)), {"核对日期": reviewed_on})
+
+    @api.post("/ps-versions/{id}/undo-student-review", operation_id="undo_student_review")
+    def undo_student_review(request: Request, id: UUID = Path(title=VERSION)):
+        return run(request, UNDO_REVIEW, (VERSION, str(id)), {})
+
+    @api.post("/ps-versions/{id}/record-final-confirmation", operation_id="record_final_confirmation")
+    def record_final_confirmation(request: Request, id: UUID = Path(title=VERSION)):
+        return run(request, FINAL, (VERSION, str(id)), {})
+
+    @api.post("/ps-versions/{id}/undo-final-confirmation", operation_id="undo_final_confirmation")
+    def undo_final_confirmation(request: Request, id: UUID = Path(title=VERSION)):
+        return run(request, UNDO_FINAL, (VERSION, str(id)), {})
 
     @api.get("/ps-versions/{id}/diff", operation_id="ps_version_diff")
     def ps_version_diff(id: UUID, against: UUID | None = None, s=Depends(subject), c=Depends(conn)):

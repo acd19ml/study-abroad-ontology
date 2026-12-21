@@ -97,7 +97,8 @@ def test_preview_splits_counts_and_predicts_over_limit_without_writing_anything(
     assert [a["word_count"] for a in pv["answers"]] == [2, 6] and pv["word_count"] == 8
     assert pv["over_limit"]["value"] == "是" and pv["over_limit"]["basis"]["项目要求.每个回答的词数上限"] == 5
     assert pv["language"] == "英文"
-    assert env.client.get(f"/api/applications/{app_id}/ps").json() == {"document": None, "versions": []}
+    ps = env.client.get(f"/api/applications/{app_id}/ps").json()
+    assert (ps["document"], ps["versions"]) == (None, [])
 
 
 def test_preview_of_a_single_essay_keeps_it_whole(env):

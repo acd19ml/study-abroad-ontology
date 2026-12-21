@@ -20,7 +20,7 @@ def check_constraints(activity_id: str, touched: list[ObjRef], conn) -> list[Vio
 def fact(fact_id: str, target: ObjRef, conn) -> FactValue
 def predict(activity_id: str, target: ObjRef | None, inputs: dict, conn) -> Verdict  # 问 AI 预判，同 check_pre，只读事务
 def holds(expr, target: ObjRef, inputs: dict, conn) -> bool | None  # 状态转换、策略条件共用（工单 03）
-def reach(start: ObjRef, target_object: str, conn) -> list  # 沿关联找策略目标活动作用的实例（工单 03）
+def reach(start: ObjRef, target_object: str, conn) -> list  # 沿关联找策略目标活动作用的实例，取最近一层有实例的（工单 03；工单 08：相邻层没有实例时继续往远处找）
 def check_item(activity_id: str, owner: ObjRef, item, inputs: dict, conn) -> list[str]  # 逐项约束：写该项时违反的规则（Q-232）
 def register_system_param(name: str, provider) -> None  # 业务模块登记系统参数的提供方（如“今天”，工单 06）
 def system_param(name: str, target: ObjRef, conn)  # 取系统参数的当前值（工单 08）

@@ -157,6 +157,7 @@ class Projection:
             for ref, f in data.get("facts", {}).items()
         }
         self._constraints = tuple(data.get("constraints", ()))
+        self._entry_checks = tuple(data.get("entry_checks", ()))
         self._labels = data.get("labels", {"elements": {}, "members": {}})
         self._policies = tuple(data.get("policies", ()))
         self._extensions = {
@@ -221,6 +222,10 @@ class Projection:
             return self._facts[ref]
         except KeyError:
             raise ProjectionError(f"投影中没有业务事实 {ref}") from None
+
+    def entry_checks(self) -> tuple:
+        """入口检查的跨表一致性中按条件必填的列：{table, column, required_when（同一行其他列的取值）}。"""
+        return self._entry_checks
 
     def fact_by_id(self, fact_id) -> FactSpec:
         for f in self._facts.values():

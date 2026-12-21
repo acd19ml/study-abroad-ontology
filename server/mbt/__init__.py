@@ -327,12 +327,16 @@ class Builder:
     def __init__(self, conn, p: Projection, schema: Schema):
         self.conn, self.p, self.s = conn, p, schema
         self.n = _DUMMY  # 同一次运行内共用，占位值不重复（唯一约束）
+        self.made: dict = {}  # 本次构造中各表最近建的实例
 
     def _dummy(self, table, col):
         if (table, col) in self.s.checks:
             return self.s.checks[(table, col)][0]
         if (table, col) in self.s.fks:
-            return self.insert(self.s.fks[(table, col)], {})
+            ref = self.s.fks[(table, col)]
+            if ref in self.made:  # 同一次构造中已建过该表的实例：沿用，免得占位行另起一套（跨表一致，如版本属于同一申请）
+                return self.made[ref]
+            return self.insert(ref, {})
         typ = self.s.cols[table][col][0]
         if typ == "text" and any(col in cols for cols, *_ in self.s.composite.get(table, ())):
             return ""  # 复合外键中的文本列取空字符串：数据表约定的“没有”（如没有分支的默认分支），不凭空造出取值
@@ -345,6 +349,10 @@ class Builder:
         for col, (typ, nullable, default) in self.s.cols[table].items():
             if col not in row and not nullable and default is None:
                 row[col] = self._dummy(table, col)
+        for chk in self.p.entry_checks():  # 按条件必填的列（入口检查的跨表一致性）：条件成立时也补上
+            if chk["table"] == table and row.get(chk["column"]) is None and all(
+                    row.get(k) == v for k, v in chk["required_when"].items()):
+                row[chk["column"]] = self._dummy(table, chk["column"])
         row = {k: (json.dumps(v) if self.s.cols[table][k][0] == "jsonb" and not isinstance(v, str) else v) for k, v in row.items()}
         for k, v in row.items():  # 求解器给的文本样例不是日期：换成占位日期
             if self.s.cols[table][k][0] in ("date", "timestamp with time zone") and isinstance(v, str) and not _iso(v):
@@ -359,7 +367,9 @@ class Builder:
         names = list(row)
         sql = (f'INSERT INTO "{table}" ({", ".join(chr(34) + n + chr(34) for n in names)}) '
                f'VALUES ({", ".join(["%s"] * len(names))}) RETURNING id' if names else f'INSERT INTO "{table}" DEFAULT VALUES RETURNING id')
-        return self.conn.execute(sql, [row[n] for n in names]).fetchone()[0]
+        pk = self.conn.execute(sql, [row[n] for n in names]).fetchone()[0]
+        self.made[table] = pk
+        return pk
 
     def _columns(self, obj, values: dict):
         """成员名称 -> 值，换成列 -> 存储值；列表成员另返回。"""
@@ -375,6 +385,7 @@ class Builder:
 
     def build(self, target_obj: str, given: dict, extra=None):
         """按情景建目标实例及其关联实例，返回目标主键。extra：目标表上另给的列（如所属外键）。"""
+        self.made = {}
         by_obj, colls, retained = {}, {}, {}
         facts = self.p.facts()
         queue, linked = list(given.items()), set()
@@ -1012,6 +1023,11 @@ def _system_activity(p, a, conn, schema, tables, dom, registry, report, edge=Non
         pk = builder.build(tobj, rest)
         for head, part in owned.items():
             builder.build(head, part, extra={p.object(head).owner[1]: pk})
+        inputs = {k[len(PARAM):]: v for k, v in given.items() if k.startswith(PARAM)}
+        for c, want in conds:  # 建出的数据体现不了情景的不测（同业务活动的用例）
+            if rules.holds(p, c, (tobj, str(pk)), inputs, conn) is (not want):
+                report[a.id].details.append(f"建出的数据体现不了情景，未测：{c}")
+                return None, None
         return given, pk
 
     def invoke(given, pk, protect=None):

@@ -206,10 +206,10 @@ rules:
   strength: normative
   applies_to: act.apply.abandon_application
   condition: 申请.状态 = 已递交
-  check: {"any": [["申请.状态", "=", "已递交"]]}
+  enforced_by: act.apply.abandon_application  # 条件即该活动的前置条件（还没递交 = 是）；记放弃后状态已变，写入后求值永不触发（Q-244）
   result: deny
   description: 业务上不存在递交后客户不再申请的情形
-  refs: [BR-20, US-0709-AC1, US-1103-AC6, Q-109]
+  refs: [BR-20, US-0709-AC1, US-1103-AC6, Q-109, Q-244]
 
 # ---------- 背景事实与资料使用 ----------
 
@@ -336,10 +336,10 @@ rules:
   strength: normative
   applies_to: act.apply.record_final_confirmation
   condition: PS 版本.状态 不是 检查合格，或 PS 版本.是当前版本 = 否
-  check: {"any": [["PS 版本.状态", "!=", "检查合格"], ["PS 版本.是当前版本", "=", "否"]]}
+  enforced_by: act.apply.record_final_confirmation  # 条件即该活动的前置条件；记最终确认后状态已变，写入后求值恒违反（Q-244）
   result: deny
   description: 没有越过的例外
-  refs: [BR-16, BR-18, US-0705-AC2, US-0708-AC2, US-0708-AC3, Q-077]
+  refs: [BR-16, BR-18, US-0705-AC2, US-0708-AC2, US-0708-AC3, Q-077, Q-244]
 
 - id: rule.apply.no_edit_after_submit
   name: 已递交的申请不再修改稿件

@@ -200,6 +200,29 @@ def check_exprs(els):
                         err("受限表达式", f"{e['id']}.{f} 引用了模型中没有的概念 {ref}")
             except X.ExprError as ex:
                 err("受限表达式", f"{e['id']}.{f}：{ex}")
+    # 约束按写入后的数据求值：作用于有状态转换的活动、又读到该活动转换的状态（直接或经业务事实）的，
+    # 写入后要么恒违反、要么永不触发，应改用 enforced_by 指向活动的前置条件（Q-244）
+    def reads(expr, seen):
+        out = set()
+        for ref, _ in X.refs(expr):
+            out.add(ref)
+            f = facts_by_ref.get(ref)
+            if f is not None and f.get("expr") is not None and ref not in seen:
+                seen.add(ref)
+                out |= reads(f["expr"], seen)
+        return out
+    for e in els.values():
+        if e["_type"] != "rule" or e.get("use") != "constraint" or "check" not in e:
+            continue
+        moved = [f"{o['name']}.状态" for o in els.values() if o["_type"] == "object"
+                 for t in (o.get("states") or {}).get("transitions", []) if t["by"] == e.get("applies_to")]
+        try:
+            hit = sorted(set(moved) & reads(e["check"], set()))
+        except X.ExprError:
+            continue
+        if hit:
+            err("受限表达式", f"{e['id']} 作用于 {e['applies_to']}，又读到它转换的 {hit[0]}：约束按写入后的数据求值，"
+                f"会恒违反或永不触发；条件与前置条件相同的改用 enforced_by（Q-244）")
     # 状态转换与策略的条件（Q-231）：有文字条件必有 when_check；策略的 when_check 可为 null（只描述发生了什么变化）
     conds = [(f"{e['id']} {t.get('from')}→{t.get('to')}", t, False)
              for e in els.values() for t in (e.get("states") or {}).get("transitions", []) if t.get("when")]

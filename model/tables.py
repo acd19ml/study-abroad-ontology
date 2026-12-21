@@ -129,8 +129,10 @@ EXTRA_INDEX = {
     "program_requirement": ["(program_id) WHERE obtained_by = 'ai_unverified'  -- 复核列表"],
 }
 # 入口检查的跨表一致性（复合外键做不到）
+# (列, 说明, 必填的条件)：必填的条件是同一行其他列的取值，投影带上，基于模型的测试构造数据时据此补上该列
 ENTRY_CHECKS = [
-    ("checklist_item.final_version_id", "PS 一项必须有最终版本，且属于同一申请的 PS 稿件（跨申请材料清单、申请、PS 稿件三张表，Q-241）"),
+    ("checklist_item.final_version_id", "PS 一项必须有最终版本，且属于同一申请的 PS 稿件（跨申请材料清单、申请、PS 稿件三张表，Q-241）",
+     {"kind": "ps"}),
 ]
 
 # 子表（第一范式，Q-204）
@@ -357,7 +359,7 @@ def render(tables):
             out.append(f"- 索引：`{i}`")
         out.append("")
     out += ["## 入口检查的跨表一致性", "", "复合外键做不到的，由业务活动入口检查：", ""]
-    out += [f"- `{c}`：{why}" for c, why in ENTRY_CHECKS]
+    out += [f"- `{c}`：{why}" for c, why, _ in ENTRY_CHECKS]
     out += ["", "## 发布 1 不建列的成员", ""]
     out += [f"- `{t}.{k}`：{why}" for (t, k), why in SKIP.items()]
     out.append("")

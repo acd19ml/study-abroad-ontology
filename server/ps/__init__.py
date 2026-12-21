@@ -1,4 +1,4 @@
-"""PS 稿件（A 类业务模块，模块设计 ps.md）：上传版本、计数、检查与重新检查；学生核对与最终确认在第 3 段。
+"""PS 稿件（A 类业务模块，模块设计 ps.md）：上传版本、计数、检查与重新检查、学生核对与最终确认及撤销。
 
 业务规则不在这里判断：前置条件、约束、状态转换和事件由业务活动入口按投影处理；检查的结论按 BA-L1 的口径
 “是否超长”由 rules 现算，这里只把结果写进事实表。输入的键用 BA-L1 的成员或参数名称。
@@ -18,7 +18,11 @@ UPLOAD_STUDENT = "act.apply.upload_student_edit"
 UPLOAD_MANUAL = "act.apply.upload_manual_draft"
 CHECK = "act.apply.check_ps"
 RECHECK = "act.apply.recheck_ps"
-ACTIVITIES = [UPLOAD_STUDENT, UPLOAD_MANUAL, CHECK, RECHECK]
+REVIEW = "act.apply.record_student_review"
+UNDO_REVIEW = "act.apply.undo_student_review"
+FINAL = "act.apply.record_final_confirmation"
+UNDO_FINAL = "act.apply.undo_final_confirmation"
+ACTIVITIES = [UPLOAD_STUDENT, UPLOAD_MANUAL, CHECK, RECHECK, REVIEW, UNDO_REVIEW, FINAL, UNDO_FINAL]
 OVER_LIMIT = "fact.apply.ps_over_limit"
 EVT_CHECKED = "evt.apply.ps_checked"
 EVT_VOIDED = "evt.apply.ps_final_confirmation_voided"
@@ -92,3 +96,16 @@ def register(reg: Registry, projection, clock=None) -> None:
 
     reg.handles(CHECK)(lambda ctx: check(ctx, False))
     reg.handles(RECHECK)(lambda ctx: check(ctx, True))
+
+    @reg.handles(REVIEW)
+    def record_review(ctx):
+        """记录学生核对确认（模块设计 2.3）：日期默认为今天。"""
+        on = ctx.request.inputs.get("核对日期") or clock().date()
+        return Writes(rows=[Row("ps_version", ctx.request.target[1], {"student_reviewed_on": on})])
+
+    @reg.handles(UNDO_REVIEW)
+    def undo_review(ctx):
+        return Writes(rows=[Row("ps_version", ctx.request.target[1], {"student_reviewed_on": None})])
+
+    for aid in (FINAL, UNDO_FINAL):  # 只有状态转换和事件；写版本行本身，入口按它做状态转换
+        reg.handles(aid)(lambda ctx: Writes(rows=[Row("ps_version", ctx.request.target[1], {})]))

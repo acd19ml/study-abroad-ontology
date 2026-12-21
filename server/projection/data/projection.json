@@ -1804,25 +1804,6 @@
    "result": "deny"
   },
   {
-   "applies_to": "act.apply.record_final_confirmation",
-   "check": {
-    "any": [
-     [
-      "PS 版本.状态",
-      "!=",
-      "检查合格"
-     ],
-     [
-      "PS 版本.是当前版本",
-      "=",
-      "否"
-     ]
-    ]
-   },
-   "id": "rule.apply.final_confirm_checked_current",
-   "result": "deny"
-  },
-  {
    "applies_to": "act.apply.resolve_material_conflict",
    "check": {
     "any": [
@@ -1851,20 +1832,6 @@
     ]
    },
    "id": "rule.apply.min_condition_official_only",
-   "result": "deny"
-  },
-  {
-   "applies_to": "act.apply.abandon_application",
-   "check": {
-    "any": [
-     [
-      "申请.状态",
-      "=",
-      "已递交"
-     ]
-    ]
-   },
-   "id": "rule.apply.no_abandon_after_submit",
    "result": "deny"
   },
   {
@@ -2153,6 +2120,15 @@
    "param": "要求项",
    "result": "deny",
    "scope": "item"
+  }
+ ],
+ "entry_checks": [
+  {
+   "column": "final_version_id",
+   "required_when": {
+    "kind": "ps"
+   },
+   "table": "checklist_item"
   }
  ],
  "extensions": {
@@ -5907,5 +5883,5 @@
    }
   }
  ],
- "version": "model-v0+c631619"
+ "version": "model-v0+c631619+dirty"
 }

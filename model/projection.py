@@ -291,7 +291,10 @@ def build(version: str) -> dict:
 
     return {"version": version, "labels": labels, "objects": objects, "facts": facts, "activities": activities,
             "extensions": extensions, "associations": associations,
-            "constraints": sorted(constraints, key=lambda c: c["id"]), "policies": sorted(policies, key=lambda p: p["id"])}
+            "constraints": sorted(constraints, key=lambda c: c["id"]), "policies": sorted(policies, key=lambda p: p["id"]),
+            # 入口检查的跨表一致性中按条件必填的列（数据表明细）：{表, 列, 必填的条件}
+            "entry_checks": [{"table": c.partition(".")[0], "column": c.partition(".")[2], "required_when": when}
+                             for c, _, when in T.ENTRY_CHECKS]}
 
 
 # 模型角色 -> 可执行的登录角色（工单 04，用户确认）：顾问的活动由顾问执行（执行前确认的也在顾问确认后以顾问身份执行）；

@@ -1,4 +1,5 @@
-"""申请（模块设计 application.md 第 2 节、第 5 节手写部分）：建立申请时目标批次的默认值、申请材料清单的生成（Q-241）。
+"""申请（模块设计 application.md 第 2 节、第 5 节手写部分）：建立申请时目标批次的默认值、申请材料清单的生成（Q-241）、
+清单中 PS 项随 PS 版本变化的更新（策略触发，两种情形）。
 前提数据直接写入测试库，结果只经接口读取。前置条件、状态转换、约束和其余后置结果由基于模型的测试覆盖。"""
 from datetime import datetime, timezone
 
@@ -6,6 +7,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from server import worker
 from server.db.migrate import migrate
 from server.main import create_app, login
 
@@ -59,8 +61,12 @@ def env(empty_db):
         db.execute("UPDATE application SET other_materials_final = 'yes' WHERE id = %s", (app_id,))
         return v2
 
+    def drain():
+        worker.drain(empty_db, app.state.projection, app.state.registry,  # 任务的到期时间取数据库当前时间
+                     lambda: max(NOW, datetime.now(timezone.utc)), extra=app.state.task_kinds)
+
     yield type("Env", (), {"client": client, "program": staticmethod(program), "apply": staticmethod(apply),
-                           "ready": staticmethod(ready), "db": db})
+                           "ready": staticmethod(ready), "drain": staticmethod(drain), "db": db})
     db.close()
 
 
@@ -113,3 +119,41 @@ def test_checklist_without_known_materials_lists_only_the_ps_and_asks_to_check_t
     assert r.status_code == 200, r.text
     assert "请按官网核对" in r.json()["hint"]
     assert [i["kind"] for i in env.client.get(f"/api/applications/{app_id}").json()["checklist"]] == ["ps"]
+
+
+def _confirmed_checklist(env):
+    """清单已发出、各项都已确认的申请（官网明确不限长度：新版本检查即合格）。返回 (申请, 当前版本)。"""
+    pid, reqs = env.program("己项目", rounds=[("第一批", "2027-01-15")], materials=[("CV", "other")])
+    env.db.execute("UPDATE program_requirement SET ps_limit_certainty = 'officially_unlimited' WHERE program_id = %s", (pid,))
+    app_id = _created(env.apply(pid))
+    current = env.ready(app_id)
+    assert env.client.post(f"/api/applications/{app_id}/send-checklist").status_code == 200
+    r = env.client.post(f"/api/applications/{app_id}/checklist-confirmations", json={"confirmed_on": "2026-12-21"})
+    assert r.status_code == 200, r.text
+    return app_id, current
+
+
+def _items(env, app_id):
+    return {i["kind"]: (i["final_version"], i["confirmed_on"])
+            for i in env.client.get(f"/api/applications/{app_id}").json()["checklist"]}
+
+
+def test_a_new_ps_version_voids_the_ps_item_until_it_is_finally_confirmed_and_then_the_item_points_to_it(env):
+    app_id, v2 = _confirmed_checklist(env)
+    r = env.client.post(f"/api/applications/{app_id}/ps/student-edits", json={"body": "A new draft from the student."})
+    assert r.status_code == 200, r.text
+    v3 = r.json()["written"]["ps_version"][0]
+    env.drain()
+    assert _items(env, app_id) == {"ps": (v2, None), "other": (None, "2026-12-21")}  # 其他项的确认保留
+    r = env.client.post(f"/api/ps-versions/{v3}/record-final-confirmation")
+    assert r.status_code == 200, r.text
+    env.drain()
+    assert _items(env, app_id) == {"ps": (v3, None), "other": (None, "2026-12-21")}
+
+
+def test_undoing_the_final_confirmation_voids_the_ps_item_which_keeps_its_version(env):
+    app_id, v2 = _confirmed_checklist(env)
+    r = env.client.post(f"/api/ps-versions/{v2}/undo-final-confirmation")
+    assert r.status_code == 200, r.text
+    env.drain()
+    assert _items(env, app_id) == {"ps": (v2, None), "other": (None, "2026-12-21")}

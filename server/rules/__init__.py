@@ -224,7 +224,7 @@ def _first_failed(c, sit):
 
 
 def reach(p: Projection, start: ObjRef, target_obj: str, conn) -> list:
-    """沿关联（双向，含一对多）从起点找目标对象的实例，取最短路径上的全部实例的主键。"""
+    """沿关联（双向，含一对多）从起点找目标对象的实例，取最近一层有实例的全部主键。"""
     ctx = _Ctx(p, conn)
     if start[0] == target_obj:
         return [start[1]]
@@ -238,7 +238,8 @@ def reach(p: Projection, start: ObjRef, target_obj: str, conn) -> list:
                 ref = f"{row.obj}.{r.name}"
                 val = row[ref] if ref in row else None
                 others = val if isinstance(val, list) else ([val] if val is not None else [])
-                objs.add(r.object)
+                if r.object != target_obj:  # 目标对象在这一层没有实例时继续往远处找（如新版本还没被清单项引用，经申请找）
+                    objs.add(r.object)
                 (found if r.object == target_obj else nxt).extend(others)
         if found:
             return list(dict.fromkeys(x.pk for x in found))
