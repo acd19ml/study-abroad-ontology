@@ -71,6 +71,7 @@ class Run:
         self.parts: list[dict] = []
         self.returns: dict[str, dict] = {}
         self.instances: set[tuple[str, str]] = set()
+        self.names: dict[tuple[str, str], str] = {}
         self.by_metric: dict[tuple, list[str]] = {}
         self.tables: dict[tuple, dict] = {}
         self.buffer = ""
@@ -135,6 +136,8 @@ class Run:
         if isinstance(v, dict):
             if "类型" in v and "id" in v:
                 self.instances.add((v["类型"], str(v["id"])))
+                if v.get("名称"):
+                    self.names[(v["类型"], str(v["id"]))] = v["名称"]
             for x in v.values():
                 self._collect(x)
         elif isinstance(v, list):
@@ -146,7 +149,8 @@ class Run:
         bad = [i for i in ids if (kind, i) not in self.instances]
         if bad or not ids:
             return {"错误": f"只能列出本问中工具返回过的{kind}实例；没有返回过的：{bad or '（空）'}"}
-        part = {"type": "choices", "object_type": kind, "instances": [{"类型": kind, "id": i} for i in ids],
+        part = {"type": "choices", "object_type": kind, "instances": [{"类型": kind, "id": i, **({"名称": self.names[(kind, i)]} if (kind, i) in self.names else {})}
+                                                         for i in ids],
                 "note": args.get("说明")}
         self.parts.append(part)
         self.emit("choices", part)

@@ -1,6 +1,7 @@
 // P4 PS 稿件（page-map 第 3 节；工单 08 第 4 段）：上传（文件解析或粘贴 → 顾问核对正文 → 预览 → 上传），版本时间线，
 // 版本详情（计数、各回答、是否超长及依据），与上一版的差异，学生核对确认、最终确认及撤销。
 // 检查在上传后由后台完成（策略“计数即检查”），页面轮询到状态离开“待检查”或几秒后不再等。
+import { AskButton } from "../ask/AskButton";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Alert, Button, Card, Descriptions, Empty, Input, List, Radio, Space, Spin, Tag, Timeline, Typography, Upload } from "antd";
@@ -54,7 +55,7 @@ export function PsDocument() {
   if (o === null) return <Empty description="没有这个申请" />;
   return (
     <Space direction="vertical" size="large" style={{ width: "100%" }}>
-      <Link to={`/applications/${id}`}>← 申请详情</Link>
+      <Space><Link to={`/applications/${id}`}>← 申请详情</Link><AskButton object="obj.apply.application" id={id!} /></Space>
       <UploadCard appId={id!} actions={o.actions} onUploaded={waitCheck} />
       <Card title="版本">
         {o.versions.length === 0 ? <Empty description="还没有版本" /> : (

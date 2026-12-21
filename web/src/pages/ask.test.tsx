@@ -1,0 +1,142 @@
+// 问 AI 页面（工单 09 第 4 段）：假的接口和事件流，看页面怎样显示卡片、比较表、点选、文字引用，以及发问、停止。
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { StrictMode } from "react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { LabelsProvider, type Labels } from "../model/labels";
+import { Ask } from "./Ask";
+
+const labels: Labels = { elements: { "act.t.close": { name: "关闭甲" }, "obj.t.order": { name: "甲单" } }, members: {} };
+
+type Reply = [number, unknown] | Response;
+type Handler = (method: string, path: string, body: any) => Reply;
+let calls: { method: string; path: string; body: any }[] = [];
+function serve(handler: Handler) {
+  calls = [];
+  vi.stubGlobal("fetch", async (input: Request) => {
+    const url = new URL(input.url);
+    const text = input.method === "GET" ? "" : await input.text();
+    const body = text && text.startsWith("{") ? JSON.parse(text) : undefined;
+    calls.push({ method: input.method, path: url.pathname + url.search, body });
+    const r = handler(input.method, url.pathname + url.search, body);
+    if (r instanceof Response) return r;
+    return new Response(JSON.stringify(r[1]), { status: r[0], headers: { "content-type": "application/json" } });
+  });
+}
+const sse = (events: [string, unknown][]) => events.map(([k, d]) => `event: ${k}\ndata: ${JSON.stringify(d)}\n\n`).join("");
+const page = (path: string) => render(
+  <StrictMode><LabelsProvider value={labels}>
+    <MemoryRouter initialEntries={[path]}>
+      <Routes><Route path="/ask" element={<Ask />} /><Route path="/ask/:cid" element={<Ask />} /></Routes>
+    </MemoryRouter>
+  </LabelsProvider></StrictMode>,
+);
+
+const CARD = { type: "card", card: "c1", category: "判定", metric: "act.t.close", object: { 类型: "obj.t.order", id: "o1" },
+  value: "拒绝", basis: { 前置条件: { 结果: "不满足" } }, return: "t1" };
+const TEXT = { type: "text", para: 1, markdown: "结论是[[1]]，另见[[2]]。[[3]]不能关。", refs: [
+  { n: 3, ref: "f1", ok: true, source: "focus", value: { 类型: "obj.t.order", id: "o1", 名称: "一号" } },
+  { n: 1, ref: "t1.判定", ok: true, source: "tool", value: "拒绝" }, { n: 2, ref: "t1.编的", ok: false, source: "tool", value: null }] };
+const CONVS = { conversations: [{ id: "c1", title: "甲单能关吗", updated_at: "2026-12-21T00:00:00Z" }] };
+
+function saved(messages: unknown[], focus: unknown = null): Handler {
+  return (m, p) => {
+    if (p === "/api/conversations" && m === "GET") return [200, CONVS];
+    if (p === "/api/conversations/c1/messages" && m === "GET") return [200, { focus, messages }];
+    return [404, {}];
+  };
+}
+
+test("a saved answer shows its card and text with citations, unsupported ones marked", async () => {
+  serve(saved([{ id: "m1", question: "甲单能关吗", status: "completed", parts: [CARD, TEXT], focus: null, run_id: "r1" }]));
+  page("/ask/c1");
+  const card = await screen.findByTestId("card-c1");
+  expect(within(card).getByText("关闭甲")).toBeTruthy();
+  expect(within(card).getByText("拒绝")).toBeTruthy();
+  expect(within(card).getByText(/甲单/)).toBeTruthy();
+  expect(screen.getByText("甲单能关吗", { selector: ".ask-question" })).toBeTruthy();
+  expect(screen.getByTestId("cite-1").textContent).toBe("拒绝");  // 引用处显示引用到的值（协议第 3 节）
+  expect(screen.getByTestId("cite-2").textContent).toBe("无依据");
+  expect(screen.getByTestId("cite-3").textContent).toBe("一号");
+});
+
+const CARD2 = { ...CARD, card: "c2", object: { 类型: "obj.t.order", id: "o2" }, value: "允许" };
+const CARD3 = { ...CARD, card: "c3", object: { 类型: "obj.t.order", id: "o3" }, value: "允许" };
+const TABLE = { type: "table", table: "tb1", category: "判定", metric: "act.t.close", rows: [{ card: "c1", object: CARD.object }, { card: "c2", object: CARD2.object }] };
+
+function asking(events: [string, unknown][], after: unknown[] = []): Handler {
+  let asked = false;
+  return (m, p, body) => {
+    if (p === "/api/conversations/c1/messages" && m === "POST") {
+      asked = true;
+      return new Response(sse(events), { headers: { "content-type": "text/event-stream" } });
+    }
+    if (p === "/api/conversations/c1/messages" && m === "GET") return [200, { focus: null, messages: asked ? after : [] }];
+    if (p === "/api/conversations/c1/focus" && m === "PUT") return [200, { ok: true }];
+    if (p === "/api/conversations" && m === "GET") return [200, CONVS];
+    return [404, { body }];
+  };
+}
+
+test("sending a question streams steps, cards, a comparison table with appended rows, then saves", async () => {
+  const msg = { message: "m1" };
+  serve(asking([
+    ["step", { ...msg, step: 1, actor: "AI", node: "理解问题", status: "running" }],
+    ["card", { ...CARD, ...msg }], ["card", { ...CARD2, ...msg }], ["table", { ...TABLE, ...msg }],
+    ["card", { ...CARD3, ...msg }], ["table", { ...TABLE, rows: [{ card: "c3", object: CARD3.object }], ...msg }],
+    ["text", { ...TEXT, ...msg }], ["end", { ...msg, run_id: "r1", status: "completed" }],
+  ], [{ id: "m1", question: "三张能关吗", status: "completed", focus: null, run_id: "r1",
+        parts: [CARD, CARD2, { ...TABLE, rows: [...TABLE.rows, { card: "c3", object: CARD3.object }] }, CARD3, TEXT] }]));
+  page("/ask/c1");
+  await userEvent.type(await screen.findByLabelText("问题"), "三张能关吗");
+  await userEvent.click(screen.getByRole("button", { name: /发\s*送/ }));
+  const table = await screen.findByTestId("table-tb1");
+  expect(within(table).getAllByRole("row")).toHaveLength(4);  // 表头 + 三行
+  expect(calls.find((c) => c.method === "POST")!.body).toMatchObject({ question: "三张能关吗", focus: null });
+  expect(calls.find((c) => c.method === "POST")!.body.idempotency_key).toBeTruthy();
+  expect(screen.getByTestId("cite-1")).toBeTruthy();
+});
+
+test("choosing an offered instance makes it the focus of the next question", async () => {
+  serve(saved([{ id: "m1", question: "哪张", status: "completed", focus: null, run_id: "r1", parts: [
+    { type: "choices", object_type: "obj.t.order", note: "选一张", instances: [{ 类型: "obj.t.order", id: "o1" }, { 类型: "obj.t.order", id: "o2" }] }] }]));
+  const base = saved([]);
+  page("/ask/c1");
+  const choices = await screen.findByTestId("choices");
+  serve((m, p, b) => (p.endsWith("/focus") ? [200, { ok: true }] : base(m, p, b)));
+  await userEvent.click(within(choices).getByText(/o2/));
+  expect(calls).toContainEqual({ method: "PUT", path: "/api/conversations/c1/focus", body: { focus: [{ 类型: "obj.t.order", id: "o2" }] } });
+});
+
+test("stopping posts stop for the message being generated", async () => {
+  let push: (s: string) => void = () => {};
+  const body = new ReadableStream<Uint8Array>({ start(c) { push = (s) => c.enqueue(new TextEncoder().encode(s)); } });
+  serve((m, p) => {
+    if (p === "/api/conversations/c1/messages" && m === "POST") return new Response(body, { headers: { "content-type": "text/event-stream" } });
+    if (p.endsWith("/stop")) return [200, { ok: true }];
+    return saved([])(m, p, undefined);
+  });
+  page("/ask/c1");
+  await userEvent.type(await screen.findByLabelText("问题"), "说说");
+  await userEvent.click(screen.getByRole("button", { name: /发\s*送/ }));
+  push(sse([["step", { message: "m9", step: 1, actor: "AI", node: "理解问题", status: "running" }]]));
+  await userEvent.click(await screen.findByRole("button", { name: /停\s*止/ }));
+  expect(calls.map((c) => c.path)).toContain("/api/conversations/c1/messages/m9/stop");
+});
+
+test("without a configured model or while busy, the page says so and keeps the question", async () => {
+  serve((m, p) => (p === "/api/conversations/c1/messages" && m === "POST" ? [503, { kind: "unavailable" }] : saved([])(m, p, undefined)));
+  page("/ask/c1");
+  await userEvent.type(await screen.findByLabelText("问题"), "能问吗");
+  await userEvent.click(screen.getByRole("button", { name: /发\s*送/ }));
+  expect(await screen.findByText("问 AI 还没配置大模型")).toBeTruthy();
+  expect((screen.getByLabelText("问题") as HTMLTextAreaElement).value).toBe("能问吗");
+});
+
+test("coming from an object page starts a conversation focused on that object", async () => {
+  serve((m, p, b) => (p === "/api/conversations" && m === "POST" ? [200, { id: "c1" }] : saved([], b?.focus)(m, p, b)));
+  page("/ask?focus=obj.t.order:o1&name=一号");
+  await screen.findByLabelText("问题");
+  await vi.waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ focus: [{ 类型: "obj.t.order", id: "o1", 名称: "一号" }] }));
+  expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);  // 开发模式下效果会跑两次，也只建一个会话
+});

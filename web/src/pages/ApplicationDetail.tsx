@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Alert, Button, Card, Checkbox, DatePicker, Descriptions, Empty, Input, Modal, Select, Space, Spin, Table, Tag, Typography } from "antd";
+import { AskButton } from "../ask/AskButton";
 import { get, post } from "../api";
 import { ElementName, MemberLabel, MemberValue } from "../model/labels";
 import { ActivityButton, RejectionNote, type Availability, type Rejected } from "../model/actions";
@@ -70,7 +71,8 @@ export function ApplicationDetail() {
   return (
     <Space direction="vertical" size="large" style={{ width: "100%" }}>
       <Card title={<Space>{d.school_name} · {d.program_name}<AppStatus status={d.status} ready={d.ready_to_submit} /></Space>}
-        extra={<Space><Link to={`/students/${d.student_id}`}>{d.student_name}</Link><Link to={`/applications/${d.id}/ps`}>PS 稿件</Link></Space>}>
+        extra={<Space><Link to={`/students/${d.student_id}`}>{d.student_name}</Link><Link to={`/applications/${d.id}/ps`}>PS 稿件</Link>
+          <AskButton object="obj.apply.application" id={d.id} name={`${d.student_name} · ${d.program_name}`} /></Space>}>
         <Descriptions size="small" column={2} items={[
           { key: "season", label: "申请季", children: d.season },
           { key: "stream", label: <MemberLabel object={APP} member="selected_stream" />,

@@ -18,7 +18,7 @@ def judge(args, ctx):
 
 
 def orders(args, ctx):
-    return {"实例": [{"类型": "甲单", "id": "o1"}, {"类型": "甲单", "id": "o2"}]}
+    return {"实例": [{"类型": "甲单", "id": "o1", "名称": "一号"}, {"类型": "甲单", "id": "o2"}]}
 
 
 TOOLS = [
@@ -91,6 +91,7 @@ def test_choices_only_offer_instances_a_data_tool_returned(make):
     evs = ask(client, cid)
     choices = [d for k, d in evs if k == "choices"]
     assert len(choices) == 1 and [x["id"] for x in choices[0]["instances"]] == ["o2", "o1"]
+    assert choices[0]["instances"][1] == {"类型": "甲单", "id": "o1", "名称": "一号"}
 
 
 def test_unresolvable_citations_show_as_unsupported_and_are_counted_in_the_run(make):
@@ -160,7 +161,8 @@ def test_messages_left_generating_by_a_restart_are_marked_failed(make, empty_db)
     with psycopg.connect(empty_db, autocommit=True) as c:
         c.execute("INSERT INTO conversation_message (conversation_id, seq, question, status, model_version)"
                   " VALUES (%s, 1, '旧的', 'generating', 'v')", (cid,))
-    create_app(empty_db, ask=Ask(model=ScriptedChat(script=[]), tools=TOOLS))
+    with TestClient(create_app(empty_db, ask=Ask(model=ScriptedChat(script=[]), tools=TOOLS))):
+        pass  # 进程启动
     assert client.get(f"/api/conversations/{cid}/messages").json()["messages"][0]["status"] == "failed"
 
 

@@ -32,7 +32,7 @@ def mount(app, ask: Ask | None) -> None:
     subject, conn = app.state.dep_subject, app.state.dep_conn
     runs: dict[str, Run] = {}
     app.state.ask_runs = runs
-    mark_stale(app.state.db_url)
+    app.router.on_startup.append(lambda: mark_stale(app.state.db_url))  # 启动时，不在构造时连库（生成 OpenAPI 不需要库）
 
     def own(c, cid, s):
         r = c.execute("SELECT focus FROM conversation WHERE id = %s AND owner_id = %s AND NOT hidden", (cid, s.user_id)).fetchone()

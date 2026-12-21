@@ -91,7 +91,8 @@ def build(version: str) -> dict:
                  "when": t.get("when_check")}
                 for t in o["states"].get("transitions", []) if t.get("status", "active") == "active"]}
         objects[o["name"]] = {"id": o["id"], "table": k, "members": members, "relations": {}, "states": states,
-                              "identity": [n for n in o.get("identity") or [] if n in members]}  # 标识中的成员（不含所属对象）
+                              "identity": [n for n in o.get("identity") or [] if n in members],  # 标识中的成员（不含所属对象）
+                              "label": list(o.get("identity") or [])}  # 完整的标识（含关联和路径），用于给实例起名称
 
     # 引用类型的成员：到一的关联，名称取成员名称
     for (k, key), (tgt, _) in T.REF_TARGET.items():

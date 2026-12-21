@@ -8,12 +8,13 @@ import { StudentList } from "./StudentList";
 import { StudentDetail } from "./StudentDetail";
 import { ApplicationDetail } from "./ApplicationDetail";
 import { PsDocument } from "./PsDocument";
+import { Ask } from "./Ask";
 
 export type Me = { user_id: string; login: string; role: string };
 
 export function Shell({ me, logout }: { me: Me; logout: () => void }) {
   const path = useLocation().pathname;
-  const at = path.startsWith("/programs") ? "programs" : path.startsWith("/students") || path.startsWith("/applications") ? "students" : "workbench";
+  const at = path.startsWith("/ask") ? "ask" : path.startsWith("/programs") ? "programs" : path.startsWith("/students") || path.startsWith("/applications") ? "students" : "workbench";
   return (
     <Layout style={{ minHeight: "100vh" }}>
       <Layout.Header style={{ display: "flex", alignItems: "center", gap: 16 }}>
@@ -21,6 +22,7 @@ export function Shell({ me, logout }: { me: Me; logout: () => void }) {
           { key: "workbench", label: <Link to="/">工作台</Link> },
           { key: "students", label: <Link to="/students">学生</Link> },
           { key: "programs", label: <Link to="/programs">项目知识库</Link> },
+          { key: "ask", label: <Link to="/ask">问 AI</Link> },
         ]} />
         <span style={{ color: "#fff" }}>{me.login}</span>
         <Button size="small" onClick={logout}>退出</Button>
@@ -34,6 +36,8 @@ export function Shell({ me, logout }: { me: Me; logout: () => void }) {
           <Route path="/applications/:id/ps" element={<PsDocument />} />
           <Route path="/programs" element={<ProgramList />} />
           <Route path="/programs/:id" element={<ProgramDetail />} />
+          <Route path="/ask" element={<Ask />} />
+          <Route path="/ask/:cid" element={<Ask />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </Layout.Content>

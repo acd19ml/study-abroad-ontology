@@ -1,0 +1,152 @@
+// 问 AI（PRD F8；模块设计 ask_ai.md；回答协议 ask-ai-answer.md）。左侧会话列表，右侧问答。
+// 从对象页面进入时带 ?focus=对象编号:实例ID&name=名称，新建以它为焦点的会话。重试就是再发一次。
+import { useEffect, useRef, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Alert, Button, Card, Empty, Input, Layout, List, Popconfirm, Space, Tag, Typography } from "antd";
+import { get, post } from "../api";
+import { Answer, ObjectRef, type Instance, type Part, type Step } from "../ask/Answer";
+import { readEvents } from "../ask/stream";
+
+type Conv = { id: string; title: string | null; updated_at: string };
+type Message = { id: string; question: string; status: string; parts: Part[]; focus: Instance[] | null; failed_step?: string | null;
+  steps?: Step[]; progress?: { done: number; total: number } | null };
+
+const json = (method: string, path: string, body?: unknown) => fetch(new Request(new URL(path, window.location.origin), {
+  method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }));
+
+export function Ask() {
+  const { cid } = useParams();
+  const [search] = useSearchParams();
+  const nav = useNavigate();
+  const [convs, setConvs] = useState<Conv[]>([]);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [focus, setFocus] = useState<Instance[]>([]);
+  const [question, setQuestion] = useState("");
+  const [live, setLive] = useState<Message | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const liveRef = useRef<Message | null>(null);
+  const started = useRef(false);  // 从对象页面进入只建一个会话（开发模式下效果会跑两次）
+
+  const names: Record<string, string> = Object.fromEntries(
+    [...focus, ...messages.flatMap((m) => m.focus ?? [])].filter((f) => f.名称).map((f) => [f.id, f.名称!]));
+
+  const loadConvs = () => get<{ conversations: Conv[] }>("/api/conversations").then((d) => setConvs(d?.conversations ?? []));
+  const loadMessages = (id: string) => get<{ focus: Instance[] | null; messages: Message[] }>(`/api/conversations/${id}/messages`)
+    .then((d) => { setMessages(d?.messages ?? []); setFocus(d?.focus ?? []); });
+
+  useEffect(() => {
+    loadConvs();
+    const f = search.get("focus");
+    if (!cid && f && !started.current) {
+      started.current = true;
+      const [type, id] = [f.slice(0, f.lastIndexOf(":")), f.slice(f.lastIndexOf(":") + 1)];
+      const inst: Instance = { 类型: type, id, ...(search.get("name") ? { 名称: search.get("name")! } : {}) };
+      post<{ id: string }>("/api/conversations", { focus: [inst] }).then(([ok, d]) => ok && nav(`/ask/${d.id}`, { replace: true }));
+    }
+  }, []);
+  useEffect(() => { setLive(null); setNotice(null); if (cid) loadMessages(cid); else { setMessages([]); setFocus([]); } }, [cid]);
+
+  const saveFocus = async (f: Instance[]) => {
+    setFocus(f);
+    if (cid) await json("PUT", `/api/conversations/${cid}/focus`, { focus: f.length ? f : null });
+  };
+
+  const update = (fn: (m: Message) => Message) => {
+    liveRef.current = fn(liveRef.current!);
+    setLive(liveRef.current);
+  };
+
+  const onEvent = (kind: string, d: any) => {
+    if (kind === "step") update((m) => ({ ...m, id: d.message, steps: [...(m.steps ?? []), d] }));
+    else if (kind === "progress") update((m) => ({ ...m, progress: d }));
+    else if (kind === "table") update((m) => {
+      const at = m.parts.findIndex((p) => p.type === "table" && p.table === d.table);
+      if (at < 0) return { ...m, parts: [...m.parts, d] };
+      const parts = [...m.parts];
+      const old = parts[at] as Extract<Part, { type: "table" }>;
+      parts[at] = { ...old, rows: [...old.rows, ...d.rows] };  // 之后的结果只追加新行
+      return { ...m, parts };
+    });
+    else if (kind === "card" || kind === "choices" || kind === "text") update((m) => ({ ...m, id: d.message, parts: [...m.parts, d] }));
+    else if (kind === "end") update((m) => ({ ...m, status: d.status, failed_step: d.failed_step ?? null }));
+  };
+
+  const send = async (q: string) => {
+    let id = cid;
+    if (!id) {
+      const [ok, d] = await post<{ id: string }>("/api/conversations", { focus: focus.length ? focus : null });
+      if (!ok) return;
+      id = d.id;
+    }
+    setNotice(null);
+    liveRef.current = { id: "", question: q, status: "generating", parts: [], focus, steps: [] };
+    setLive(liveRef.current);
+    setQuestion("");
+    const r = await json("POST", `/api/conversations/${id}/messages`,
+      { question: q, focus: focus.length ? focus : null, idempotency_key: crypto.randomUUID() });
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      setLive(null);
+      setQuestion(q);
+      return setNotice(r.status === 503 ? "问 AI 还没配置大模型" : r.status === 409 ? "上一问还在生成，先停止再发问" : d.detail ?? "发问失败");
+    }
+    await readEvents(r, onEvent);
+    await loadMessages(id);
+    setLive(null);
+    loadConvs();
+    if (id !== cid) nav(`/ask/${id}`);
+  };
+
+  const stop = () => { if (cid && live?.id) json("POST", `/api/conversations/${cid}/messages/${live.id}/stop`); };
+  const hide = async (id: string) => { await json("DELETE", `/api/conversations/${id}`); loadConvs(); if (id === cid) nav("/ask"); };
+  const generating = live?.status === "generating";
+
+  return (
+    <Layout style={{ background: "transparent", gap: 16 }} hasSider>
+      <Layout.Sider width={240} theme="light" style={{ background: "transparent" }}>
+        <Button block type="dashed" onClick={() => nav("/ask")} style={{ marginBottom: 8 }}>新会话</Button>
+        <List size="small" dataSource={convs} locale={{ emptyText: "还没有会话" }} renderItem={(c) => (
+          <List.Item className={c.id === cid ? "ask-conv-active" : ""} actions={[
+            <Popconfirm key="h" title="删除这个会话？" okText="删除" cancelText="取消" onConfirm={() => hide(c.id)}>
+              <Button size="small" type="text">删除</Button></Popconfirm>]}>
+            <a onClick={() => nav(`/ask/${c.id}`)}>{c.title ?? "（未提问）"}</a>
+          </List.Item>
+        )} />
+      </Layout.Sider>
+      <Layout.Content>
+        <Space direction="vertical" size="large" style={{ width: "100%" }}>
+          {messages.length === 0 && !live && <Empty description="问规则、问某个学生或申请的现状" />}
+          {[...messages, ...(live ? [live] : [])].map((m, k) => (
+            <Card key={m.id || `live-${k}`} size="small">
+              <Space direction="vertical" style={{ width: "100%" }}>
+                <Space wrap>
+                  <strong className="ask-question">{m.question}</strong>
+                  {(m.focus ?? []).map((f) => <Tag key={f.id}><ObjectRef o={f} names={names} /></Tag>)}
+                </Space>
+                <Answer parts={m.parts} steps={m.steps} progress={m.progress} status={m.status} failed={m.failed_step}
+                  names={names} onChoose={(i) => saveFocus([i])} />
+              </Space>
+            </Card>
+          ))}
+          {notice && <Alert type="warning" showIcon message={notice} />}
+          <Card size="small">
+            <Space direction="vertical" style={{ width: "100%" }}>
+              <Space wrap>
+                <span>焦点：</span>
+                {focus.length === 0 ? <Typography.Text type="secondary">无</Typography.Text> : focus.map((f) => (
+                  <Tag key={f.id} closable onClose={() => saveFocus(focus.filter((x) => x.id !== f.id))}><ObjectRef o={f} names={names} /></Tag>
+                ))}
+              </Space>
+              <Input.TextArea aria-label="问题" autoSize={{ minRows: 2, maxRows: 6 }} value={question}
+                onChange={(e) => setQuestion(e.target.value)} placeholder="输入问题" />
+              <Space>
+                <Button type="primary" disabled={!question.trim() || generating} onClick={() => send(question.trim())}>发送</Button>
+                {generating && <Button danger onClick={stop}>停止</Button>}
+              </Space>
+            </Space>
+          </Card>
+        </Space>
+      </Layout.Content>
+    </Layout>
+  );
+}

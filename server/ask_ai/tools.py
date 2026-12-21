@@ -59,9 +59,42 @@ class Tools:
 
     # ---------- 读业务数据 ----------
 
-    def brief(self, o, row: dict) -> dict:
-        """列表中的一条：id、标识成员和枚举成员的取值名称。"""
+    def related_pk(self, c, o, rel, row):
+        r = o.relations[rel]
+        if r.many:
+            return None
+        if r.inverse:
+            x = c.execute(f'SELECT id FROM "{self.p.object(r.object).table}" WHERE "{r.column}" = %s LIMIT 1', (row["id"],)).fetchone()
+            return x and x[0]
+        return row.get(r.column)
+
+    def part(self, c, o, row, ref, depth) -> str | None:
+        head, _, rest = ref.partition(".")
+        if head in o.members and o.members[head].column:
+            v = row.get(o.members[head].column)
+            return None if v is None else str(o.members[head].name_of(v))
+        if head in o.relations and depth < 3:
+            pk = self.related_pk(c, o, head, row)
+            if pk is None:
+                return None
+            other = self.p.object(o.relations[head].object)
+            orow = self.row(c, other, pk)
+            return self.part(c, other, orow, rest, depth + 1) if rest else self.name(c, other, orow, depth + 1)
+        return None
+
+    def name(self, c, o, row, depth=0) -> str | None:
+        """按模型中的标识给实例起名称：成员取值、到一关联的对方名称、“关联.成员”路径，依次用“ · ”连接。"""
+        parts = [self.part(c, o, row, ref, depth) for ref in o.label]
+        text = " · ".join(x for x in parts if x)
+        return text or None
+
+    def brief(self, o, row: dict, c=None) -> dict:
+        """列表中的一条：id、名称（按标识）、标识成员和枚举成员的取值名称。"""
         out = {"类型": o.name, "id": str(row["id"])}
+        if c is not None and o.label:
+            n = self.name(c, o, row)
+            if n:
+                out["名称"] = n
         for name, m in o.members.items():
             if m.column and (name in o.identity or m.values):
                 out[name] = m.name_of(row.get(m.column))
@@ -121,7 +154,7 @@ class Tools:
             cur = c.execute(f'SELECT * FROM "{o.table}"{cond} ORDER BY id LIMIT {LIMIT + 1}', params)
             cols = [d.name for d in cur.description]
             rows = [dict(zip(cols, r)) for r in cur.fetchall()]
-        out = {"实例": [self.brief(o, r) for r in rows[:LIMIT]], "共": len(rows[:LIMIT])}
+            out = {"实例": [self.brief(o, r, c) for r in rows[:LIMIT]], "共": len(rows[:LIMIT])}
         if len(rows) > LIMIT:
             out["说明"] = f"只列出前 {LIMIT} 条，加条件缩小范围"
         return out
@@ -141,6 +174,14 @@ class Tools:
             return f"无法计算：{ex}"
         return f.values.get(v, v) if v is not None else "信息不足"
 
+    def ref(self, c, o, pk) -> dict:
+        out = {"类型": o.name, "id": str(pk)}
+        if o.label:
+            n = self.name(c, o, self.row(c, o, pk))
+            if n:
+                out["名称"] = n
+        return out
+
     def get_instance(self, args, run):
         o, pk = self.obj(args.get("对象")), args.get("id")
         with self.conn() as c:
@@ -159,14 +200,15 @@ class Tools:
                 if r.many or r.inverse:
                     found = [str(x[0]) for x in c.execute(
                         f'SELECT id FROM "{other.table}" WHERE "{r.column}" = %s ORDER BY id LIMIT {LIMIT}', (pk,))]
-                    refs = [{"类型": other.name, "id": x} for x in found]
+                    refs = [self.ref(c, other, x) for x in found]
                     related[name] = refs if r.many else (refs[0] if refs else None)
                 else:
                     v = row.get(r.column)
-                    related[name] = None if v is None else {"类型": other.name, "id": str(v)}
+                    related[name] = None if v is None else self.ref(c, other, v)
             facts = {f.ref.partition(".")[2]: self.fact_value(f, o, pk, c)
                      for f in self.p.facts().values() if f.ref.partition(".")[0] == o.name}
-        return {"对象": {"类型": o.name, "id": str(pk)}, "成员": members, "关联": related, "事实": facts}
+            me = self.ref(c, o, pk)
+        return {"对象": me, "成员": members, "关联": related, "事实": facts}
 
     # ---------- 查模型 ----------
 
@@ -253,6 +295,8 @@ class Tools:
         aid, params = args.get("活动"), args.get("参数") or {}
         a = self.p.activity(aid)
         o, pk = self.target(args, a.object)
+        if pk is not None and a.object and o.name != a.object:
+            raise Bad(f"活动 {aid} 作用于“{a.object}”，给的是“{o.name}”；先用 list_instances 找到{a.object}的实例")
         conn = self.conn() if pk is not None else None
         try:
             missing: set = set()
@@ -290,12 +334,13 @@ class Tools:
                 hits.append({"规则": c["id"], "结果": "缺信息" if fired is None else (f"命中：{label}" if fired else "未命中")})
                 if fired and RANK.get(label, 0) > RANK[verdict]:
                     verdict = label
+            me = self.ref(conn, o, pk) if pk is not None else None
         finally:
             if conn is not None:
                 conn.close()
         if missing and verdict in ("允许", "提示"):
             verdict = "需要补充信息"
-        obj = {"类型": o.name, "id": pk} if pk is not None else {"类型": o.name if o else None, "假设": True}
+        obj = me if pk is not None else {"类型": o.name if o else None, "假设": True}
         out = {"指标": aid, "对象": obj, "判定": verdict, "前置条件": pre, "规则": hits,
                "只能由 AI 理解的规则": self.text_rules(aid), "执行角色": a.roles, "已上线": aid in self.s.released}
         if missing:
@@ -311,6 +356,8 @@ class Tools:
         from server import rules
         f = self.fact_spec(args.get("事实"))
         o, pk = self.target(args, f.ref.partition(".")[0])
+        if o is not None and o.name != f.ref.partition(".")[0]:
+            raise Bad(f"事实 {f.ref} 属于“{f.ref.partition('.')[0]}”，给的是“{o.name}”")
         out = {"指标": f.id}
         if pk is not None:
             with self.conn() as c:
@@ -318,7 +365,8 @@ class Tools:
                     v, basis = rules.fact(self.p, f.id, (o.name, pk), c), {}
                 else:
                     v, basis = rules.compute(self.p, f.id, (o.name, pk), c)
-            out |= {"对象": {"类型": o.name, "id": pk}, "取值": None if v.value is None else f.values.get(v.value, v.value),
+                me = self.ref(c, o, pk)
+            out |= {"对象": me, "取值": None if v.value is None else f.values.get(v.value, v.value),
                     "依据": basis}
             missing = v.missing
         else:
@@ -437,10 +485,12 @@ def system_prompt(p: Projection, semantic: Semantic):
 
     def build(focus: list) -> str:
         parts = [RULES, f"业务语义模型版本：{p.version}。", "能力边界（超出的明确说明未覆盖）：\n" + "\n".join(caps)]
-        for name in dict.fromkeys(f.get("类型") for f in focus or []):
-            if not name or not p.has_object(name):
+        by_id = {o.id: o for o in p.objects().values() if o.id}
+        for t in dict.fromkeys(f.get("类型") for f in focus or []):
+            o = p.object(t) if t and p.has_object(t) else by_id.get(t)
+            if o is None:
                 continue
-            o = p.object(name)
+            name = o.name
             members = "、".join(f"{m}（{'、'.join(s.values.values())}）" if s.values else m for m, s in o.members.items())
             facts = "、".join(f.ref.partition(".")[2] for f in p.facts().values() if f.ref.partition(".")[0] == name)
             parts.append(f"焦点对象类型“{name}”：成员 {members}；关系 {'、'.join(o.relations)}" + (f"；业务事实 {facts}" if facts else ""))

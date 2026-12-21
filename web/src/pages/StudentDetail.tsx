@@ -5,6 +5,7 @@ import { useParams } from "react-router-dom";
 import { Alert, Button, Card, Collapse, Descriptions, Empty, Input, List, Select, Space, Spin, Tabs, Tag, Typography, Upload } from "antd";
 import { api } from "../api";
 import { ElementName, MemberLabel, MemberValue, useLabels } from "../model/labels";
+import { AskButton } from "../ask/AskButton";
 import { ActivityButton, RejectionNote, type Rejected } from "../model/actions";
 import { TaskProgress } from "./TaskProgress";
 import { STUDENT } from "./StudentList";
@@ -58,7 +59,7 @@ export function StudentDetail() {
 
   return (
     <Space direction="vertical" size="large" style={{ width: "100%" }}>
-      <Card title={d.name}>
+      <Card title={d.name} extra={<AskButton object="obj.apply.student" id={d.id} name={d.name} />}>
         <Descriptions size="small" column={3} items={[
           { key: "s", label: <MemberLabel object={STUDENT} member="study_status" />,
             children: <MemberValue object={STUDENT} member="study_status" value={d.study_status} /> },

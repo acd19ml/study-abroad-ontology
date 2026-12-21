@@ -92,6 +92,7 @@ def test_judging_an_action_on_a_supposed_situation_uses_only_what_is_given(tools
     assert tools("check_action", 活动="act.t.seal", 情境={**sit, "盒子.超重": "否"})["判定"] == "允许"
     assert tools("check_action", 活动="act.t.seal", 情境={**sit, "盒子.物品": [{"物品.重量": 99}], "盒子.容量": 10})["判定"] == "拒绝"
     assert "错误" in tools("check_action", 活动="act.t.nope", 情境={})
+    assert "错误" in tools("check_action", 活动="act.t.seal", 对象={"类型": "物品", "id": "11"})  # 活动作用于盒子
 
 
 def test_a_fact_is_computed_with_its_basis_or_from_a_supposed_situation(tools):
@@ -145,3 +146,20 @@ def test_the_system_prompt_carries_rules_version_boundaries_and_the_focused_type
     assert "[[tN." in text and "fake-1" in text and "装箱：只管装箱" in text
     assert "盒子" in text and "颜色（蓝、红）" in text and "物品" in text
     assert "盒子" not in prompt([])
+    import json
+    data = json.loads(Path(__file__).with_name("fake_projection.json").read_text())
+    data["objects"]["盒子"]["id"] = "obj.t.box"
+    by_id = T.system_prompt(Projection(data), Semantic(index, "fake-1"))([{"类型": "obj.t.box", "id": "1"}])
+    assert "焦点对象类型“盒子”" in by_id
+
+
+def test_instances_are_named_by_their_identity_following_relations(empty_db, tools):
+    import json
+    data = json.loads(Path(__file__).with_name("fake_projection.json").read_text())
+    data["objects"]["盒子"]["label"] = ["颜色", "备注"]
+    data["objects"]["物品"]["label"] = ["盒子", "名称"]
+    specs = {t.name: t for t in T.build(Projection(data), Semantic({"nodes": {}, "edges": []}, "fake-1"), empty_db)}
+    listed = specs["list_instances"].fn({"对象": "物品", "关联": {"对象": "盒子", "id": "2"}}, Run())
+    assert listed["实例"] == [{"类型": "物品", "id": "21", "名称": "蓝 · 旧 · c"}]
+    got = specs["get_instance"].fn({"对象": "物品", "id": "11"}, Run())
+    assert got["对象"]["名称"] == "红 · a" and got["关联"]["盒子"]["名称"] == "红"

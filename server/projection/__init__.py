@@ -50,6 +50,7 @@ class ObjectSpec:
     transitions: tuple = ()  # ({from, to, by, when}, ...)：状态编号；from 为 None 表示新建
     owner: tuple | None = None  # (所属对象名称, 本表指向它的外键列)：组合关系的上一级，一致性边界据此找根
     identity: tuple = ()  # 标识中的成员名称（所属对象另由 owner 给出）
+    label: tuple = ()  # 完整的标识：成员、到一的关联、“关联.成员”路径（界面和问 AI 据此给实例起名称）
     id: str = ""  # 元素 ID：界面按它取名称
 
     def member(self, name) -> Member:
@@ -148,6 +149,7 @@ class Projection:
                 transitions=tuple((o.get("states") or {}).get("transitions", ())),
                 owner=(o["owner"]["object"], o["owner"]["column"]) if o.get("owner") else None,
                 identity=tuple(o.get("identity", ())),
+                label=tuple(o.get("label", ())),
                 id=o.get("id", ""),
             )
             for name, o in data["objects"].items()

@@ -4675,6 +4675,10 @@
    "identity": [
     "序号"
    ],
+   "label": [
+    "PS 版本",
+    "序号"
+   ],
    "members": {
     "回答正文": {
      "column": "answer_text"
@@ -4703,6 +4707,10 @@
   "PS 版本": {
    "id": "obj.apply.ps_version",
    "identity": [
+    "版本号"
+   ],
+   "label": [
+    "PS 稿件",
     "版本号"
    ],
    "members": {
@@ -4883,6 +4891,9 @@
   "PS 稿件": {
    "id": "obj.apply.ps_document",
    "identity": [],
+   "label": [
+    "申请"
+   ],
    "members": {},
    "relations": {
     "PS 版本": {
@@ -4902,6 +4913,11 @@
   "冲突记录": {
    "id": "obj.apply.requirement_conflict",
    "identity": [
+    "要求项",
+    "发现时间"
+   ],
+   "label": [
+    "项目要求",
     "要求项",
     "发现时间"
    ],
@@ -4944,6 +4960,9 @@
    "identity": [
     "学校名称"
    ],
+   "label": [
+    "学校名称"
+   ],
    "members": {
     "国家或地区": {
      "column": "region"
@@ -4974,6 +4993,9 @@
   "学校来源策略": {
    "id": "obj.apply.school_source_policy",
    "identity": [],
+   "label": [
+    "学校"
+   ],
    "members": {
     "学校公共页面": {
      "column": "common_pages"
@@ -4999,6 +5021,10 @@
   "学生": {
    "id": "obj.apply.student",
    "identity": [
+    "姓名",
+    "建档日期"
+   ],
+   "label": [
     "姓名",
     "建档日期"
    ],
@@ -5043,6 +5069,11 @@
     "要求项",
     "同步时间"
    ],
+   "label": [
+    "项目要求",
+    "要求项",
+    "同步时间"
+   ],
    "members": {
     "同步时间": {
      "column": "synced_at"
@@ -5076,6 +5107,10 @@
    "identity": [
     "要求项"
    ],
+   "label": [
+    "项目要求",
+    "要求项"
+   ],
    "members": {
     "发现时间": {
      "column": "found_at"
@@ -5107,6 +5142,11 @@
   "手动修正记录": {
    "id": "obj.apply.manual_correction",
    "identity": [
+    "修正的要求项",
+    "修正时间"
+   ],
+   "label": [
+    "项目要求",
     "修正的要求项",
     "修正时间"
    ],
@@ -5146,6 +5186,10 @@
    "identity": [
     "成绩项"
    ],
+   "label": [
+    "项目要求",
+    "成绩项"
+   ],
    "members": {
     "成绩项": {
      "column": "score_item"
@@ -5171,6 +5215,10 @@
   "清单项": {
    "id": "obj.apply.checklist_item",
    "identity": [
+    "材料"
+   ],
+   "label": [
+    "申请材料清单",
     "材料"
    ],
    "members": {
@@ -5216,6 +5264,11 @@
   "申请": {
    "id": "obj.apply.application",
    "identity": [],
+   "label": [
+    "学生",
+    "项目要求.申请项目",
+    "项目要求.申请季"
+   ],
    "members": {
     "其他材料已定稿": {
      "column": "other_materials_final",
@@ -5338,6 +5391,10 @@
    "identity": [
     "批次名称"
    ],
+   "label": [
+    "项目要求",
+    "批次名称"
+   ],
    "members": {
     "开放日期": {
      "column": "opens_on"
@@ -5381,6 +5438,9 @@
   "申请材料清单": {
    "id": "obj.apply.material_checklist",
    "identity": [],
+   "label": [
+    "申请"
+   ],
    "members": {},
    "owner": {
     "column": "application_id",
@@ -5404,6 +5464,10 @@
   "申请项目": {
    "id": "obj.apply.program",
    "identity": [
+    "项目名称"
+   ],
+   "label": [
+    "学校",
     "项目名称"
    ],
    "members": {
@@ -5442,6 +5506,10 @@
   "背景事实": {
    "id": "obj.apply.background_fact",
    "identity": [
+    "编号"
+   ],
+   "label": [
+    "学生",
     "编号"
    ],
    "members": {
@@ -5527,6 +5595,10 @@
    "identity": [
     "粘贴时间"
    ],
+   "label": [
+    "学生",
+    "粘贴时间"
+   ],
    "members": {
     "原文": {
      "column": "text"
@@ -5559,6 +5631,10 @@
   "要求项出处": {
    "id": "obj.apply.requirement_item_source",
    "identity": [
+    "要求项"
+   ],
+   "label": [
+    "项目要求",
     "要求项"
    ],
    "members": {
@@ -5596,6 +5672,11 @@
   "项目要求": {
    "id": "obj.apply.program_requirement",
    "identity": [
+    "申请季",
+    "分支"
+   ],
+   "label": [
+    "申请项目",
     "申请季",
     "分支"
    ],
