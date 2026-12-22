@@ -14,7 +14,8 @@ from argon2.exceptions import VerificationError
 
 ABSOLUTE = timedelta(hours=12)
 IDLE = timedelta(hours=2)
-ROLES = ("consultant", "operator")
+OPERATOR = "operator"
+ROLES = ("consultant", OPERATOR)
 _hasher = PasswordHasher()
 _DUMMY = _hasher.hash("no-such-user")  # 账号不存在时也做一次校验，失败耗时一致
 

@@ -56,9 +56,16 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
         return s
 
     app.state.dep_conn, app.state.dep_subject = conn, subject
-    api = APIRouter(prefix="/api")
+    app.state.operator_routes = {"me", "projection_labels"}  # 运营账号能用的接口，其余一律拒绝；观测台登记自己的
 
-    @api.post("/session", operation_id="session_login")
+    def scope(request: Request, s: auth.Subject = Depends(subject)):
+        """除登录外的接口都先登录；运营账号只能用登记过的（auth.md 第 2 节、Q-256），新加的接口默认不开放。"""
+        if s.role == auth.OPERATOR and request.scope["route"].operation_id not in app.state.operator_routes:
+            raise Forbidden()
+
+    api, entry = APIRouter(prefix="/api", dependencies=[Depends(scope)]), APIRouter(prefix="/api")
+
+    @entry.post("/session", operation_id="session_login")
     def session_login(response: Response, login: str = Body(), password: str = Body(), c=Depends(conn)):
         token = auth.login(c, login, password, app.state.clock())
         if token is None:
@@ -66,7 +73,7 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
         response.set_cookie(COOKIE, token, httponly=True, samesite="lax", secure=secure, max_age=int(auth.ABSOLUTE.total_seconds()))
         return {"ok": True}
 
-    @api.delete("/session", status_code=204, operation_id="session_logout")
+    @entry.delete("/session", status_code=204, operation_id="session_logout")
     def session_logout(request: Request, response: Response, c=Depends(conn)):
         auth.logout(c, request.cookies.get(COOKIE), app.state.clock())
         response.delete_cookie(COOKIE)
@@ -121,6 +128,7 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
             return JSONResponse({"kind": "not_waiting", "detail": "这个任务不在等待输入"}, status_code=409)
 
     app.state.api = api
+    app.include_router(entry)
     return app
 
 
@@ -146,11 +154,19 @@ IDEMPOTENCY_TTL = timedelta(hours=24)
 NOT_VISIBLE = {"detail": "不存在或无权访问"}
 
 
+class Forbidden(Exception):
+    """这个角色不能用这个接口。"""
+
+
 class NotVisible(Exception):
     """越权对象与不存在对象对外给出相同结果（auth.md 第 3 节）。"""
 
 
 def install_errors(app: FastAPI):
+    @app.exception_handler(Forbidden)
+    async def forbidden(request, exc):
+        return JSONResponse({"kind": "permission", "detail": "这个账号不能使用这项功能"}, status_code=403)
+
     @app.exception_handler(NotVisible)
     async def not_visible(request, exc):
         return JSONResponse(NOT_VISIBLE, status_code=404)

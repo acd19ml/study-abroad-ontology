@@ -23,18 +23,23 @@ export function Shell({ me, logout }: { me: Me; logout: () => void }) {
     <Layout style={{ minHeight: "100vh" }}>
       <Layout.Header style={{ display: "flex", alignItems: "center", gap: 16 }}>
         <Menu theme="dark" mode="horizontal" selectedKeys={[at]} style={{ flex: 1 }} items={[
-          { key: "workbench", label: <Link to="/">工作台</Link> },
-          { key: "students", label: <Link to="/students">学生</Link> },
-          { key: "programs", label: <Link to="/programs">项目知识库</Link> },
-          { key: "ask", label: <Link to="/ask">问 AI</Link> },
-          // 运营组只对模型负责人显示（US-1906-AC1）
-          ...(isOwner(me) ? [{ key: "ops", label: "运营", children: [{ key: "observe", label: <Link to="/observe">观测台</Link> }] }] : []),
+          // 运营组只对模型负责人显示，模型负责人看不到工作组（US-1906-AC1、Q-256）
+          ...(isOwner(me) ? [{ key: "observe", label: <Link to="/observe">观测台</Link> }] : [
+            { key: "workbench", label: <Link to="/">工作台</Link> },
+            { key: "students", label: <Link to="/students">学生</Link> },
+            { key: "programs", label: <Link to="/programs">项目知识库</Link> },
+            { key: "ask", label: <Link to="/ask">问 AI</Link> },
+          ]),
         ]} />
         <span style={{ color: "#fff" }}>{me.login}</span>
         <Button size="small" onClick={logout}>退出</Button>
       </Layout.Header>
       <Layout.Content style={{ padding: 24 }}>
-        <Routes>
+        {isOwner(me) ? <Routes>
+          <Route path="/observe" element={<Observe />} />
+          <Route path="/observe/runs/:id" element={<RunDetail />} />
+          <Route path="*" element={<Navigate to="/observe" />} />
+        </Routes> : <Routes>
           <Route path="/" element={<Workbench />} />
           <Route path="/students" element={<StudentList />} />
           <Route path="/students/:id" element={<StudentDetail />} />
@@ -44,10 +49,8 @@ export function Shell({ me, logout }: { me: Me; logout: () => void }) {
           <Route path="/programs/:id" element={<ProgramDetail />} />
           <Route path="/ask" element={<Ask />} />
           <Route path="/ask/:cid" element={<Ask />} />
-          {isOwner(me) && <Route path="/observe" element={<Observe />} />}
-          {isOwner(me) && <Route path="/observe/runs/:id" element={<RunDetail />} />}
           <Route path="*" element={<Navigate to="/" />} />
-        </Routes>
+        </Routes>}
       </Layout.Content>
     </Layout>
     </MeContext.Provider>

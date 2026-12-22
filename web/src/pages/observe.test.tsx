@@ -124,7 +124,13 @@ test("the model owner sees the run link on answers and the operations menu", asy
   serve(() => [200, { items: [], missing_sources: [] }]);
   const a = shell(CONS);
   expect(a.container.textContent).not.toContain("运营");
+  expect(a.container.textContent).toContain("学生");
   a.unmount();
-  shell(OP);
-  expect(await screen.findByText("运营")).toBeTruthy();
+  // 运营账号没有“工作”组，打开工作页面的地址也回到观测台（Q-256）
+  calls.length = 0;
+  const b = shell(OP);
+  expect(await screen.findByRole("link", { name: "观测台" })).toBeTruthy();
+  for (const name of ["工作台", "学生", "项目知识库", "问 AI"]) expect(screen.queryByRole("link", { name })).toBeNull();
+  expect(b.container.textContent).toContain("归因在线下");
+  expect(calls.every((c) => c.path.startsWith("/api/runs"))).toBe(true);
 });

@@ -8,9 +8,9 @@ from __future__ import annotations
 from fastapi import Body, Depends, Header, Query
 from fastapi.responses import JSONResponse
 
-from server import web
+from server import auth, web
 
-OWNER_ROLE = "operator"
+OWNER_ROLE = auth.OPERATOR
 # 高费用阈值（元/运行，Q-246 第 3 项）：按运行类别配置，其余类别用缺省值；初值待实测，工单 11 重定
 COST_LIMITS = {"ask": 0.2}
 COST_DEFAULT = 0.02
@@ -33,6 +33,7 @@ def mount(app) -> None:
 
     api = app.state.api
     subject, conn = app.state.dep_subject, app.state.dep_conn
+    app.state.operator_routes |= {"list_runs", "get_run", "reveal_run_actor"}
 
     @api.get("/runs", operation_id="list_runs")
     def list_runs(view: str | None = None, kind: str | None = None, activity: str | None = None,

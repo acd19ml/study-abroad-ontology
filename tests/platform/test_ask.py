@@ -7,6 +7,7 @@ import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
+from server import auth
 from server.ask_ai import Ask, ToolSpec
 from server.db.migrate import migrate
 from server.main import create_app, login
@@ -190,7 +191,10 @@ def test_messages_left_generating_by_a_restart_are_marked_failed(make, empty_db)
 
 def test_conversations_belong_to_their_owner(make, empty_db):
     app, client, cid = make([{"text": ["x"]}])
-    other = login(TestClient(app), "operator")
+    with psycopg.connect(empty_db, autocommit=True) as c:  # 另一位顾问
+        auth.create_user(c, "second", "consultant", "correct horse")
+    other = TestClient(app, headers={"origin": "http://testserver"})
+    assert other.post("/api/session", json={"login": "second", "password": "correct horse"}).status_code == 200
     assert other.get(f"/api/conversations/{cid}/messages").status_code == 404
     assert [c["id"] for c in client.get("/api/conversations").json()["conversations"]] == [cid]
     assert client.delete(f"/api/conversations/{cid}").status_code == 200
