@@ -42,11 +42,21 @@ def mount(app) -> None:
                 yield {"source": "application", "category": "requirement_changed", "kind": CHANGE, "record": a["id"],
                        "at": changes[0]["synced_at"], "title": a["title"], "link": f"/programs/{a['program_id']}", "data": {"changes": changes}}
 
-    def active(c):
-        return queries.active(c, lambda aid: rules.fact(p, NOT_SUBMITTED, (APP, str(aid)), c).value == "是")
+    def active(c, aid=None):
+        return queries.active(c, lambda x: rules.fact(p, NOT_SUBMITTED, (APP, str(x)), c).value == "是", aid)
+
+    def next_step(c, a):
+        usable = rules.fact(p, LIMIT_USABLE, ("项目要求", a["requirement_id"]), c).value == "可用"
+        return queries.next_step(a, app.state.current_draft(c, a["id"]), usable, queries.checklist_sent(c, a["id"]),
+                                 len(queries.awaiting_client(c, a["id"])[1]))
+
+    def next_step_of(c, aid):
+        """一个申请接下来做什么；已递交、已放弃的没有。"""
+        return next((next_step(c, a) for a in active(c, aid)), None)
 
     app.state.workbench_providers.append(("application", todo))
     app.state.active_applications = active  # 文书模块按它列当前稿件的事项
+    app.state.next_step_of = next_step_of  # 稿件页顶部的下一步与工作台同一口径
 
     @api.get("/active-applications", operation_id="active_applications")
     def active_applications(s=Depends(subject), c=Depends(conn)):
@@ -54,9 +64,7 @@ def mount(app) -> None:
         out = active(c)
         for a in out:
             a.update(facts(c, a["id"]))
-            a["draft"] = app.state.current_draft(c, a["id"])
-            usable = rules.fact(p, LIMIT_USABLE, ("项目要求", a["requirement_id"]), c).value == "可用"
-            a["next"] = queries.next_step(a, a["draft"], usable, queries.checklist_sent(c, a["id"]), len(queries.awaiting_client(c, a["id"])[1]))
+            a["draft"], a["next"] = app.state.current_draft(c, a["id"]), next_step(c, a)
             today, closes = today_of(p, (APP, a["id"]), c), (a["target_round"] or {}).get("closes_on")
             a["days_left"] = (date.fromisoformat(closes) - today).days if today and closes else None
             a["next_round"] = queries.next_round(c, a["id"], today) if a["round_window"] == "已截止" else None

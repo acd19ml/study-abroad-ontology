@@ -55,9 +55,9 @@ PS 的业务活动先锁申请行、再锁 PS 稿件行（顺序固定，避免�
 
 | 接口 | 返回 |
 |---|---|
-| `GET /applications/{id}/ps` | 稿件、版本时间线（版本号、来源、语言、状态、计数、是否当前版本、学生核对确认）、当前版本的“下一步”提示（由状态推出，只是建议，C49） |
-| `GET /ps-versions/{id}` | 正文、各回答、计数、是否超长及依据、检查时用的上限 |
-| `GET /ps-versions/{id}/diff?against=` | 与另一版本的差异：按词比较（Python `difflib`），默认与上一版比；返回 `{against, changes: [{op: equal/delete/insert, text}]}`，第一版 `against` 为空 |
+| `GET /applications/{id}/ps` | 稿件、版本时间线（版本号、来源、语言、状态、计数、是否当前版本、学生核对确认）、`next` 下一步的代号（由状态推出，只是建议，C49；与工作台“进行中的申请”同一口径，由 `application` 提供；已递交、已放弃的为空） |
+| `GET /ps-versions/{id}` | 正文、各回答、计数、是否超长及依据、检查时用的上限、原始文件（`{id, name}`，粘贴的为空） |
+| `GET /ps-versions/{id}/diff?against=` | 与另一版本的差异：按词比较（Python `difflib`），默认与上一版比；返回 `{against, changes: [{op: equal/delete/insert, text}]}`，保留分段，第一版 `against` 为空；页面总是从旧稿比到新稿 |
 | `POST /applications/{id}/ps/previews` | 上传前的预览：输入正文（文件解析结果，顾问可先改），按适用要求给出识别的语言、切分的回答、计数和是否超长的预判（与检查同一口径，`rules.compute` 以计数为给定值）；不写库（Q-210） |
 
 预览归本模块而不归 `files`：切分回答要按项目要求的写作要点，属于业务内容，`files`（B 类）不能做。

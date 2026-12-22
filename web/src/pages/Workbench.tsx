@@ -9,6 +9,7 @@ import { RejectionNote, type Rejected } from "../model/actions";
 import { AppStatus, RoundWindow, type Application } from "./ApplicationDetail";
 import { ItemName } from "./ProgramDetail";
 import { Basis } from "./PsDocument";
+import { STEPS, type Next } from "./steps";
 
 type Draft = { version_no: number; origin: string; word_count: number; char_count: number; reviewed: boolean; basis: Record<string, unknown> | null };
 type ItemData = Partial<Draft> & { waiting?: string[]; count?: number; reason?: string; where?: "portal" | "site";
@@ -108,21 +109,8 @@ export function Workbench() {
 }
 
 type Active = Application & { title: string; link: string; days_left: number | null; draft: { version_no: number; status: string; reviewed: boolean } | null;
-  next_round: { round_name: string; closes_on: string } | null; next: { step: string; count?: number } };
+  next_round: { round_name: string; closes_on: string } | null; next: Next };
 
-// 下一步的说法和去处；只是建议，不拦任何操作
-const STEPS: Record<string, [(n?: number) => string, (a: Active) => string]> = {
-  fix_limit: [() => "先补充项目要求", (a) => `/programs/${a.program_id}`],
-  upload_first: [() => "上传第 1 稿", (a) => `${a.link}/ps`],
-  wait_check: [() => "等系统检查", (a) => `${a.link}/ps`],
-  upload_shorter: [() => "等学生压缩后上传", (a) => `${a.link}/ps`],
-  record_review: [() => "请学生核对，核对后记下", (a) => `${a.link}/ps`],
-  record_final: [() => "点“学生已定稿”", (a) => `${a.link}/ps`],
-  mark_other_materials: [() => "确认其他材料已定稿", (a) => a.link],
-  send_checklist: [() => "发出申请材料清单", (a) => a.link],
-  record_confirmations: [(n) => `记录客户确认（还差 ${n} 项）`, (a) => a.link],
-  record_submitted: [() => "记录已递交", (a) => a.link],
-};
 const DRAFT_COLOR: Record<string, string> = { check_failed: "red", check_passed: "green", student_final_confirmed: "green" };
 
 /** 进行中的申请：还没递交的，后端已按目标批次的截止日期排好。 */

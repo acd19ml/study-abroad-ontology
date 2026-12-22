@@ -168,7 +168,7 @@
 
 | 接口 | BA-L1 |
 |---|---|
-| `GET /applications/{id}/ps`（稿件、版本时间线、状态和下一步）；`GET /ps-versions/{id}`（正文、计数、检查结果）；`GET /ps-versions/{id}/diff?against=`；`POST /applications/{id}/ps/previews`（上传前预览：识别的语言、切分的回答、计数、是否超长预判，不写库，Q-210） | `obj.apply.ps_document`、`obj.apply.ps_version` |
+| `GET /applications/{id}/ps`（稿件、版本时间线、状态和下一步）；`GET /ps-versions/{id}`（正文、计数、检查结果、原始文件）；`GET /ps-versions/{id}/diff?against=`；`POST /applications/{id}/ps/previews`（上传前预览：识别的语言、切分的回答、计数、是否超长预判，不写库，Q-210） | `obj.apply.ps_document`、`obj.apply.ps_version` |
 | `POST /applications/{id}/ps/student-edits`；`POST /applications/{id}/ps/manual-drafts`：请求是文件 ID 和顾问核对后的正文、语言、各回答（按要点作答时）；文件先经 `POST /files` 解析（第 2.7 节），解析结果由顾问核对后再提交本命令（Q-147、Q-207） | `act.apply.upload_student_edit`、`act.apply.upload_manual_draft` |
 | `POST /ps-versions/{id}/record-student-review`、`/undo-student-review`、`/record-final-confirmation`、`/undo-final-confirmation` | `act.apply.record_student_review`、`act.apply.undo_student_review`、`act.apply.record_final_confirmation`、`act.apply.undo_final_confirmation` |
 | 不提供接口：系统执行 | `act.apply.check_ps`、`act.apply.recheck_ps` |

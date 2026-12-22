@@ -112,6 +112,7 @@ def test_the_next_step_follows_the_application_from_first_draft_to_submission(en
 
     def step():
         a = _row(env, aid)
+        assert env.get(f"/applications/{aid}/ps")["next"] == a["next"]  # 稿件页与工作台同一个下一步
         return a["next"]["step"], (a["draft"] or {}).get("version_no")
     assert step() == ("fix_limit", None)
     env.correct(rid, 5)
@@ -132,6 +133,7 @@ def test_the_next_step_follows_the_application_from_first_draft_to_submission(en
     assert step() == ("record_submitted", 2)
     env.post(f"/applications/{aid}/record-submitted")
     assert env.get("/active-applications")["applications"] == []
+    assert env.get(f"/applications/{aid}/ps")["next"] is None
 
 
 def test_active_applications_come_in_the_order_their_target_round_closes(env):  # noqa: F811

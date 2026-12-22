@@ -63,7 +63,7 @@ def mount(app) -> None:
 
     @api.get("/applications/{id}/ps", operation_id="ps_of_application")
     def ps_of_application(id: UUID, s=Depends(subject), c=Depends(conn)):
-        out = queries.ps_of(c, id)
+        out = {**queries.ps_of(c, id), "next": app.state.next_step_of(c, id)}
         actor = (s.user_id, s.role)
         out["actions"] = {aid: available(p, c, aid, (APP, str(id)), actor) for aid in APP_ACTIONS}
         for v in out["versions"]:

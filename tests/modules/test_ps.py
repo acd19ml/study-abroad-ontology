@@ -22,9 +22,9 @@ def _ins(c, table, **cols):
 
 
 @pytest.fixture
-def env(empty_db):
+def env(empty_db, tmp_path):
     migrate(empty_db)
-    app = create_app(empty_db, clock=lambda: NOW)
+    app = create_app(empty_db, clock=lambda: NOW, data_dir=tmp_path)
     client = login(TestClient(app), "consultant")
     db = psycopg.connect(empty_db, autocommit=True)
     school = _ins(db, "school", school_name="香港浸会大学", region="中国香港")
@@ -123,3 +123,21 @@ def test_the_first_version_has_nothing_to_compare_with(env):
     app_id = env.application(ps_word_limit=50, ps_limit_certainty="found")
     v1 = env.upload(app_id, "I like finance a lot.")
     assert env.client.get(f"/api/ps-versions/{v1}/diff").json() == {"against": None, "changes": []}
+
+
+def test_diff_keeps_the_paragraphs(env):
+    app_id = env.application(ps_word_limit=50, ps_limit_certainty="found")
+    env.upload(app_id, "First one.\n\nSecond one.")
+    v2 = env.upload(app_id, "First one.\n\nSecond two.\nThird.")
+    assert env.client.get(f"/api/ps-versions/{v2}/diff").json()["changes"] == [
+        {"op": "equal", "text": "First one.\nSecond"}, {"op": "delete", "text": "one."}, {"op": "insert", "text": "two.\nThird."}]
+
+
+def test_a_version_tells_which_file_it_came_from(env):
+    app_id = env.application(ps_word_limit=50, ps_limit_certainty="found")
+    pasted = env.upload(app_id, "I like finance.")
+    fid = env.client.post("/api/files", params={"name": "虚构_PS.txt"}, content=b"I like data.", headers={"content-type": "text/plain"}).json()["id"]
+    r = env.client.post(f"/api/applications/{app_id}/ps/student-edits", json={"body": "I like data.", "file": fid})
+    vid = r.json()["written"]["ps_version"][0]
+    assert env.client.get(f"/api/ps-versions/{vid}").json()["file"] == {"id": fid, "name": "虚构_PS.txt"}
+    assert env.client.get(f"/api/ps-versions/{pasted}").json()["file"] is None

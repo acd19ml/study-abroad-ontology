@@ -89,7 +89,7 @@ test("a rejected command shows the rule that stopped it", async () => {
   expect(await screen.findByText("PS 当前版本还没最终确认")).toBeTruthy();
 });
 
-const OVERVIEW = { document: "d1", actions: { "act.apply.upload_student_edit": OK, "act.apply.upload_manual_draft": OK },
+const OVERVIEW = { document: "d1", next: { step: "upload_shorter" } as { step: string; count?: number } | null, actions: { "act.apply.upload_student_edit": OK, "act.apply.upload_manual_draft": OK },
   versions: [
     { id: "v2", version_no: 2, origin: "student_edit", language: "en", status: "check_failed", word_count: 820, char_count: 4900,
       student_reviewed_on: null, created_at: "2027-01-12T08:00:00+00:00", is_current: true,
@@ -97,32 +97,77 @@ const OVERVIEW = { document: "d1", actions: { "act.apply.upload_student_edit": O
     { id: "v1", version_no: 1, origin: "student_edit", language: "en", status: "check_passed", word_count: 790, char_count: 4700,
       student_reviewed_on: null, created_at: "2027-01-10T08:00:00+00:00", is_current: false, actions: {} },
   ] };
-const V2 = { ...OVERVIEW.versions[0], body: "Full text of version two", answers: [],
+const V2 = { ...OVERVIEW.versions[0], body: "Full text of version two", answers: [], file: { id: "f1", name: "林晓_PS_v2.docx" },
   over_limit: { value: "是", basis: { "PS 版本.词数": 820, "项目要求.PS 词数上限": 800 } } };
 const PREVIEW = { language: "英文", word_count: 3, char_count: 12, over_limit: { value: "否", basis: {} },
   answers: [{ seq: 1, answer_text: "First answer", word_count: 2 }, { seq: 2, answer_text: "Two", word_count: 1 }] };
 
-function psServer(extra: Handler = () => [200, {}]): Handler {
+const V1 = { ...OVERVIEW.versions[1], body: "Full text of version one", answers: [], file: null, over_limit: { value: "否", basis: {} } };
+const DIFF = { against: "v1", changes: [{ op: "equal", text: "Full text of version" }, { op: "delete", text: "one" }, { op: "insert", text: "two" }] };
+
+function psServer(extra: Handler = () => [200, {}], overview: object = OVERVIEW): Handler {
   return (m, path, body) => {
-    if (m === "GET" && path === "/api/applications/a1/ps") return [200, OVERVIEW];
+    if (m === "GET" && path === "/api/applications/a1/ps") return [200, overview];
+    if (m === "GET" && path === "/api/applications/a1") return [200, APP];
+    if (m === "GET" && path === "/api/ps-versions/v1") return [200, V1];
+    if (m === "GET" && path === "/api/ps-versions/v2/diff?against=v1") return [200, DIFF];
     if (m === "GET" && path === "/api/ps-versions/v2") return [200, V2];
     if (path === "/api/applications/a1/ps/previews") return [200, PREVIEW];
     return m === "GET" ? [404, {}] : extra(m, path, body);
   };
 }
 
-test("the current version shows the over-limit verdict and its basis, and final confirmation follows the API's availability", async () => {
+test("the current version shows the over-limit verdict and its basis, where it came from, and what changed since the last one", async () => {
   serve(psServer());
   page("/applications/a1/ps");
   expect(await screen.findByText(/项目要求.PS 词数上限 800/)).toBeTruthy();
-  expect(screen.getAllByText("不合格甲").length).toBe(2); // 时间线和版本详情各一处
-  expect(screen.getByRole("button", { name: "最终确认甲" }).hasAttribute("disabled")).toBe(true);
-  expect(screen.getByRole("button", { name: "核对甲" }).hasAttribute("disabled")).toBe(false);
+  const diff = await screen.findByTestId("diff"); // 默认与上一版比较（US-0711-AC3）
+  expect(diff.querySelector("del")!.textContent).toContain("one");
+  expect(diff.querySelector("ins")!.textContent).toContain("two");
+  expect(screen.getByRole("link", { name: "林晓_PS_v2.docx" }).getAttribute("href")).toBe("/api/files/f1/content");
+  expect(screen.getByTestId("version-info").textContent).toMatch(/自改稿甲.*2027/);
+  expect(screen.getByText(/林晓 · 某大学 新闻学硕士/)).toBeTruthy();
+});
+
+test("any two versions can be compared, always from the older to the newer, or none", async () => {
+  serve(psServer());
+  page("/applications/a1/ps");
+  await userEvent.click(await screen.findByTestId("version-1"));
+  expect(await screen.findByText("Full text of version one")).toBeTruthy(); // 第一版没有上一版，直接看正文
+  expect(screen.getByTestId("version-info").textContent).toContain("没有原始文件");
+  await userEvent.click(screen.getByRole("combobox", { name: "比较" }));
+  await userEvent.click(await screen.findByTitle("与第 2 稿"));
+  expect(await screen.findByText(/从第 1 稿到第 2 稿/)).toBeTruthy();
+  expect(calls.at(-1)!.path).toBe("/api/ps-versions/v2/diff?against=v1");
+  await userEvent.click(screen.getByRole("combobox", { name: "比较" }));
+  await userEvent.click(await screen.findByTitle("不比较"));
+  expect(await screen.findByText("Full text of version one")).toBeTruthy();
+});
+
+test("the top shows one next step for the current version; the rest is under more, following the API's availability", async () => {
+  serve(psServer(undefined, { ...OVERVIEW, next: { step: "record_review" } }));
+  page("/applications/a1/ps");
+  await userEvent.click(await screen.findByRole("button", { name: "学生已核对" }));
+  expect(posts().at(-1)!.path).toBe("/api/ps-versions/v2/record-student-review");
+  await userEvent.click(screen.getByRole("button", { name: /更多/ }));
+  const final = await screen.findByRole("menuitem", { name: "学生已定稿" });
+  expect(final.getAttribute("aria-disabled")).toBe("true");
+  expect(screen.getByRole("menuitem", { name: "学生已核对" }).getAttribute("aria-disabled")).not.toBe("true");
+});
+
+test.each([
+  ["fix_limit", "去补充项目要求", "/programs/p1"],
+  ["send_checklist", "去申请材料清单", "/applications/a1"],
+])("when the next step %s is on another page the button leads there", async (step, name, href) => {
+  serve(psServer(undefined, { ...OVERVIEW, next: { step } }));
+  page("/applications/a1/ps");
+  expect((await screen.findByRole("link", { name })).getAttribute("href")).toBe(href);
 });
 
 test("uploading needs a preview first, then sends the text with the answers as split in the preview", async () => {
   serve(psServer((m, path) => (path.endsWith("/student-edits") ? [200, { written: { ps_version: ["v3"] } }] : [200, {}])));
   page("/applications/a1/ps");
+  await userEvent.click(await screen.findByRole("button", { name: "上传新稿" }));
   const upload = await screen.findByRole("button", { name: /^上\s*传$/ });
   await userEvent.type(screen.getByLabelText("正文"), "First answer Two");
   expect(upload.hasAttribute("disabled")).toBe(true);
@@ -131,6 +176,12 @@ test("uploading needs a preview first, then sends the text with the answers as s
   await userEvent.click(screen.getByRole("button", { name: /^上\s*传$/ }));
   expect(posts().at(-1)).toMatchObject({ path: "/api/applications/a1/ps/student-edits",
     body: { body: "First answer Two", answers: ["First answer", "Two"], file: null } });
+});
+
+test("with no draft yet the upload form is already open", async () => {
+  serve(psServer(undefined, { ...OVERVIEW, document: null, versions: [], next: { step: "upload_first" } }));
+  page("/applications/a1/ps");
+  expect(await screen.findByLabelText("正文")).toBeTruthy();
 });
 
 test("a new application is recorded with the chosen season and stream of the program's requirement", async () => {

@@ -12,7 +12,7 @@ APP_SQL = """
     JOIN school s ON s.id = p.school_id"""
 
 
-def application_list(conn, student: UUID | None = None, status: str | None = None) -> list[dict]:
+def application_list(conn, student: UUID | None = None, status: str | None = None, aid=None) -> list[dict]:
     where, args = [], []
     if student:
         where.append("a.student_id = %s")
@@ -20,6 +20,9 @@ def application_list(conn, student: UUID | None = None, status: str | None = Non
     if status:
         where.append("a.status = %s")
         args.append(status)
+    if aid:
+        where.append("a.id = %s")
+        args.append(aid)
     sql = APP_SQL + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY a.created_at DESC"
     out = _rows(conn, sql, args, APP_COLS)
     for a in out:
@@ -58,11 +61,11 @@ def application_detail(conn, aid) -> dict | None:
     return out
 
 
-def active(conn, not_submitted) -> list[dict]:
+def active(conn, not_submitted, aid=None) -> list[dict]:
     """还没递交的申请（口径由调用方经 rules 给出：not_submitted(申请 ID)），供工作台：申请列表的各项，加 title、link、
-    适用的要求 requirement_id。"""
+    适用的要求 requirement_id。aid：只看这一个。"""
     out = []
-    for a in application_list(conn):
+    for a in application_list(conn, aid=aid):
         if not_submitted(a["id"]):
             rid = conn.execute("SELECT program_requirement_id FROM application WHERE id = %s", (a["id"],)).fetchone()[0]
             out.append({**a, "requirement_id": str(rid), "title": f"{a['student_name']} · {a['school_name']} {a['program_name']}",
