@@ -1,5 +1,5 @@
 // 问 AI 页面（工单 09 第 4 段）：假的接口和事件流，看页面怎样显示卡片、比较表、点选、文字引用，以及发问、停止。
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -179,6 +179,28 @@ test("the reasoning sidebar pops up when the first graph node arrives and shows 
         ["step", { ...msg, step: 2, actor: "系统", node: "judge", status: "done", ret: "t1", nodes: [N1, N2], edges: [EDGE] }]]);
   const side = await screen.findByTestId("inspector");
   expect(within(side).getByTestId("gnode-act.t.close").textContent).toContain("关闭甲");
+});
+
+test("the graph grows in place: nodes already shown stay visible and are not rebuilt, also when the answer ends", async () => {
+  const [h, push, end] = live();
+  let done = false;
+  serve((m, p, b) => (done && m === "GET" ? saved([SAVED_GRAPH]) : h)(m, p, b));
+  page("/ask/c1");
+  await sendQuestion();
+  push([["step", { ...msg, step: 1, actor: "系统", node: "judge", status: "done", ret: "t1", nodes: [N1], edges: [] }]]);
+  const node = () => screen.getByTestId("gnode-act.t.close").closest(".react-flow__node") as HTMLElement;
+  await screen.findByTestId("gnode-act.t.close");
+  const first = node();
+  expect(first.style.visibility).toBe("visible");
+  push([["step", { ...msg, step: 2, actor: "系统", node: "judge", status: "done", ret: "t2", nodes: [N2], edges: [EDGE] }]]);
+  await screen.findByTestId("gnode-obj.t.order/status");
+  expect(node()).toBe(first);
+  expect(first.style.visibility).toBe("visible");
+  done = true;
+  push([["end", { ...msg, status: "completed", run_id: "r1" }]]);
+  end();
+  await waitFor(() => expect(screen.queryByRole("button", { name: /停\s*止/ })).toBeNull());
+  expect(node()).toBe(first);
 });
 
 test("closing the sidebar while generating keeps it closed for that question", async () => {

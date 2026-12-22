@@ -197,7 +197,7 @@ export function Ask() {
         <aside className="ask-side" aria-label="推理侧栏">
           {all.length > 1 && <Segmented size="small" style={{ marginBottom: 8, maxWidth: "100%", overflowX: "auto" }} value={side.key}
             onChange={(k) => openSide(String(k), side.tab, null)} options={all.map((m, k) => ({ value: keyOf(m), label: `第 ${k + 1} 问` }))} />}
-          <Inspector key={side.key} parts={sideMsg.parts} steps={stepsOf(sideMsg.steps)} graph={sideMsg.graph ?? { nodes: [], edges: [] }}
+          <Inspector key={sideMsg.id || side.key} parts={sideMsg.parts} steps={stepsOf(sideMsg.steps)} graph={sideMsg.graph ?? { nodes: [], edges: [] }}
             tab={side.tab} onTab={(t) => showSide({ ...side, tab: t })} focus={side.focus} onClose={closeSide} />
         </aside>
       )}

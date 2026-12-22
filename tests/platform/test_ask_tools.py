@@ -63,6 +63,14 @@ def test_listing_filters_by_member_value_names_and_follows_relations(tools):
     assert tools("list_instances", 对象="盒子", 条件={"颜色": "红"})["实例"][0]["状态"] == "打开"
 
 
+def test_a_listing_carries_the_facts_of_each_instance_so_states_are_not_read_alone(tools):
+    """有的现状是算出来的，不在存储的状态里：列表也带上，与单个实例的一致。"""
+    rows = {x["id"]: x["事实"] for x in tools("list_instances", 对象="盒子")["实例"]}
+    assert (rows["1"]["可封箱"], rows["2"]["超重"]) == ("是", "是")
+    assert rows["1"] == tools("get_instance", 对象="盒子", id="1")["事实"]
+    assert "事实" not in tools("list_instances", 对象="物品")["实例"][0]  # 没有业务事实的对象不带
+
+
 def test_listing_rejects_what_the_model_does_not_have(tools):
     assert "错误" in tools("list_instances", 对象="箱子")
     assert "错误" in tools("list_instances", 对象="盒子", 条件={"重量": 3})
@@ -183,5 +191,5 @@ def test_tools_report_the_model_elements_each_step_touched(empty_db, tools):
     assert set(touched("check_action", 活动="act.t.seal", 对象={"类型": "盒子", "id": "1"})) >= {
         "act.t.seal", "obj.t.box/status", "obj.t.box/color", "fact.t.overweight"}
     assert set(touched("compute_fact", 事实="盒子.超重", 对象={"类型": "盒子", "id": "1"})) >= {"fact.t.overweight", "obj.t.box"}
-    assert touched("list_instances", 对象="盒子", 条件={"颜色": "红"}) == ["obj.t.box", "obj.t.box/color"]
+    assert set(touched("list_instances", 对象="盒子", 条件={"颜色": "红"})) == {"obj.t.box", "obj.t.box/color", "fact.t.overweight", "fact.t.sealable", "fact.t.inspected"}
     assert touched("get", id="act.t.seal") == ["act.t.seal"]

@@ -191,6 +191,11 @@ class Tools:
             cols = [d.name for d in cur.description or ()]
             rows = [dict(zip(cols, r)) for r in cur.fetchall()]
             out = {"实例": [self.brief(o, r, c) for r in rows[:LIMIT]], "共": len(rows[:LIMIT])}
+            facts = self.facts_of(o)
+            if facts:  # 有的现状是算出来的，不在存储的状态里：与单个实例一样带上
+                run.touch([f.id for f in facts])
+                for x, r in zip(out["实例"], rows):
+                    x["事实"] = {f.ref.partition(".")[2]: self.fact_value(f, o, r["id"], c) for f in facts}
         if len(rows) > LIMIT:
             out["说明"] = f"只列出前 {LIMIT} 条，加条件缩小范围"
         return out
@@ -201,6 +206,9 @@ class Tools:
         if r is None:
             raise Bad(f"没有 id 为 {pk} 的{o.name}")
         return dict(zip([d.name for d in cur.description or ()], r))
+
+    def facts_of(self, o) -> list:
+        return [f for f in self.p.facts().values() if f.ref.partition(".")[0] == o.name]
 
     def fact_value(self, f, o, pk, c):
         from server import rules
@@ -220,7 +228,7 @@ class Tools:
 
     def get_instance(self, args, run):
         o, pk = self.obj(args.get("对象")), args.get("id")
-        run.touch([self.obj_node(o), *[f.id for f in self.p.facts().values() if f.ref.partition(".")[0] == o.name]])
+        run.touch([self.obj_node(o), *[f.id for f in self.facts_of(o)]])
         with self.conn() as c:
             row = self.row(c, o, pk)
             members = {}
@@ -242,8 +250,7 @@ class Tools:
                 else:
                     v = row.get(r.column)
                     related[name] = None if v is None else self.ref(c, other, v)
-            facts = {f.ref.partition(".")[2]: self.fact_value(f, o, pk, c)
-                     for f in self.p.facts().values() if f.ref.partition(".")[0] == o.name}
+            facts = {f.ref.partition(".")[2]: self.fact_value(f, o, pk, c) for f in self.facts_of(o)}
             me = self.ref(c, o, pk)
         return {"对象": me, "成员": members, "关联": related, "事实": facts}
 
@@ -495,7 +502,7 @@ def build(p: Projection, semantic: Semantic, db_url: str) -> list[ToolSpec]:
                  {"id": {"type": "string"}, "方向": {"type": "string", "enum": ["in", "out", "both"]},
                   "类别": {"type": "array", "items": {"type": "string"}, "description": "可选，只看这些关系类别"},
                   "深度": {"type": "integer", "description": "1 或 2，默认 1"}}, _guard(t.explore), required=["id"]),
-        ToolSpec("list_instances", "读业务数据：列出某类对象的实例（id、标识和枚举成员的取值）。可按成员取值过滤，"
+        ToolSpec("list_instances", "读业务数据：列出某类对象的实例（id、标识、枚举成员的取值，以及按模型口径算出的业务事实）。说现状时状态和业务事实一起看。可按成员取值过滤，"
                  "或只列与某个实例经模型中的关系相连的实例。指代要落到具体实例时先用它找候选。",
                  {"对象": OBJ, "条件": {"type": "object", "description": "可选：{成员名: 取值名称}，取值用模型中的名称"},
                   "关联": {"type": "object", "description": "可选：{\"对象\": 对象名称, \"id\": 实例 id}",

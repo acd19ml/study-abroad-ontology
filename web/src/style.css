@@ -77,3 +77,13 @@ body { margin: 0; }
 .ask-choices .ant-radio-group { display: flex; flex-direction: column; margin-bottom: 8px; }
 .ask-choices .ant-radio-wrapper { margin: 0; padding: 8px 6px; border-bottom: 1px solid #f0f0f0; }
 .ask-choices .ant-radio-wrapper-checked { background: #e6f4ff; }
+
+/* 推理图：节点依次淡入，边随后淡入 */
+.gnode { box-sizing: border-box; padding: 4px 6px; border-radius: 4px; background: #fff; font-size: 12px; line-height: 1.4; text-align: center;
+  animation: gnode-in .35s ease-out backwards; transition: opacity .35s; }
+.gnode .gnode-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.gnode-handle { opacity: 0; pointer-events: none; }
+.gedge { animation: gedge-in .5s ease-out .2s backwards; }
+@keyframes gnode-in { from { opacity: 0; scale: .85; } }
+@keyframes gedge-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .gnode, .gedge { animation: none; transition: none; } }
