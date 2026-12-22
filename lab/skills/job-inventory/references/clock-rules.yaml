@@ -1,0 +1,27 @@
+# 通用时钟规则，对应设计方案附录 B。scan.py 读取本文件；公司自研封装写在另外的项目规则文件中，用 --rules 载入。
+# files 按文件名匹配；pattern 为 Python 正则，逐行匹配；match: path 表示匹配文件名而不是内容。
+# 命中只是候选，要读代码核对完整限定名、装配和绑定后才能确认。
+version: 1
+rules:
+  - {id: J01, name: Spring 定时注解, files: ["*.java", "*.kt"], pattern: '@Scheduled\b|@Schedules\b|@EnableScheduling\b|scheduling\.annotation\.'}
+  - {id: J02, name: Spring 程序注册, files: ["*.java", "*.kt"], pattern: '\b(SchedulingConfigurer|ScheduledTaskRegistrar|TaskScheduler|ThreadPoolTaskScheduler)\b'}
+  - {id: J03, name: Spring XML 定时, files: ["*.xml"], pattern: 'springframework\.org/schema/task|<(\w+:)?scheduled(-tasks)?\b'}
+  - {id: J04, name: Quartz, files: ["*.java", "*.kt", "*.xml"], pattern: 'org\.quartz\b|\b(QuartzJobBean|JobBuilder|TriggerBuilder|CronScheduleBuilder|SimpleScheduleBuilder)\b|\bscheduleJob\s*\('}
+  - {id: J05, name: Quartz 配置与数据, files: ["*.java", "*.xml", "*.properties", "*.yml", "*.yaml", "*.sql"], pattern: 'JobDetailFactoryBean|CronTriggerFactoryBean|SimpleTriggerFactoryBean|org\.quartz\.|QRTZ_'}
+  - {id: J06, name: XXL-JOB, files: ["*.java", "*.kt", "*.xml", "*.properties", "*.yml", "*.yaml"], pattern: '(?i)xxl[.-]?job|\bIJobHandler\b|@JobHandler\b'}
+  - {id: J07, name: ElasticJob, files: ["*.java", "*.kt", "*.xml", "*.properties", "*.yml", "*.yaml"], pattern: '(?i)elastic-?job|\bddframe\.job\b|\b(SimpleJob|DataflowJob)\b'}
+  - {id: J08, name: 其他分布式调度, files: ["*.java", "*.kt", "*.xml", "*.properties", "*.yml", "*.yaml"], pattern: '(?i)powerjob|schedulerx|jobrunr|db-?scheduler|\bsaturn\.job\b|\bBasicProcessor\b|\bJavaProcessor\b'}
+  - {id: J09, name: JDK 定时器, files: ["*.java", "*.kt"], pattern: '\b(ScheduledExecutorService|ScheduledThreadPoolExecutor|scheduleAtFixedRate|scheduleWithFixedDelay|newScheduledThreadPool|newSingleThreadScheduledExecutor|TimerTask)\b|java\.util\.Timer\b|new Timer\s*\('}
+  - {id: J10, name: 自写循环等待, files: ["*.java", "*.kt"], pattern: 'Thread\.sleep\s*\(|TimeUnit\.\w+\.sleep\s*\(|LockSupport\.parkNanos'}
+  - {id: J11, name: EJB 定时, files: ["*.java"], pattern: '(javax|jakarta)\.ejb\.(Schedule|Schedules|Timeout|TimerService|Timer|\*)|@Schedule\s*\(|\bTimerService\b'}
+  - {id: J12, name: 集成与响应式定时, files: ["*.java", "*.kt", "*.xml"], pattern: '["'']timer:|["'']quartz2?:|@Poller\b|<(\w+:)?poller\b|Flux\.interval\s*\('}
+  - {id: J13, name: 延后执行, files: ["*.java", "*.kt"], pattern: '\b(DelayQueue|HashedWheelTimer|RDelayedQueue|getDelayedQueue|setDelayTimeLevel|setStartDeliverTime|setDeliverTimeMs|delayedExecutor)\b'}
+  - {id: J14, name: 数据库作业, files: ["*.sql", "*.xml", "*.pck", "*.pkb", "*.pks", "*.prc", "*.java"], pattern: '(?i)\bdbms_(scheduler|job)\b|\bcreate\s+(or\s+replace\s+)?event\b|\bcron\.schedule\b'}
+  - {id: J15, name: 部署侧定时, files: ["*.yml", "*.yaml", "*.sh", "*.cron", "crontab*", "Dockerfile*", "Jenkinsfile*"], pattern: '(?i)\bkind:\s*["'']?CronJob\b|\bcrontab\b|\bschedules?:|\bcron\s*[(:]'}
+  # 反查：不依赖框架名单，用来暴露上面没有覆盖的时钟；结果只作线索。
+  - {id: R01, name: cron 形字符串, reverse: true, files: ["*"], pattern: '(?<![\w*?/,.-])(?=[^"'']{0,60}[*?])[0-9*][0-9*/,-]*(\s+[0-9*?LW][0-9*?/,LW#-]*){3,5}\s+([0-9*?L][0-9*?/,L#-]*|[A-Z]{3}([-,][A-Z]{3})*)(?![\w.])|@(yearly|annually|monthly|weekly|daily|hourly)\b'}
+  - {id: R02, name: 配置中的间隔或周期键, reverse: true, files: ["*.yml", "*.yaml", "*.xml", "*.properties", "*.json"], pattern: '(?i)\b(period(type)?|\w*interval\w*|fixed[-_]?(rate|delay)|\w*cron\w*|\w*scheduled?type)["'']?\s*[:=]|\.cron\w*\s*='}
+  - {id: R03, name: 名称像任务的文件, reverse: true, match: path, files: ["*.java", "*.kt", "*.sh", "*.sql", "*.xml", "*.yml", "*.yaml"], pattern: '(Job|Task|Schedul|Timer|Cron)|(?i:^(job|task|schedule|timer|batch)[-_.])'}
+# 依赖坐标含下列字样时自动归为“已知时钟”；其余依赖一律“待归类”，由 Agent 查证。
+dependencies:
+  clock: '(?i)quartz|xxl-?job|elastic-?job|powerjob|schedulerx|saturn-job|jobrunr|db-scheduler'

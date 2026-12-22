@@ -4,46 +4,37 @@ Document format rules live in references/doc-template.md; keep this module in sy
 """
 from __future__ import annotations
 
-import hashlib
 import os
 import re
-import subprocess
 from pathlib import Path
 
 import yaml
 
+from contract import (EVIDENCE_KINDS, PURPOSES, SHARED_TYPES, content_hash, git_changed,  # noqa: F401
+                      parse_repo_args, read_source)
+
 SKILL_DIR = Path(__file__).resolve().parent.parent
 REFERENCES = SKILL_DIR / "references"
 
-CONCLUSION_HEADER = ["编号", "项", "内容", "依据", "取法", "置信度", "证据"]
-COVERAGE_HEADER = ["编号", "元模型字段", "本文位置", "状态"]
-
-BASIS_VALUES = {"注释", "代码", "登记", "配置", "表结构", "提交历史", "运行汇总"}
+CONCLUSION_HEADER = ["编号", "项", "内容", "取法", "置信度", "证据"]
+EVIDENCE_HEADER = ["证据编号", "支持什么", "位置", "关键原文"]
 METHOD_VALUES = {"抄", "转", "推", "归", "生", "约定"}
 CONFIDENCE_VALUES = {"确定", "推断", "约定", "待采集", "冲突"}
-COVERAGE_STATUS = {"有", "未发现", "待采集", "不适用"}
 
 JOB_HEADINGS = [
-    "## 1 概要",
-    "## 2 调度与触发",
-    "## 3 执行逻辑",
-    "## 4 数据处理",
-    "## 5 任务数据与状态迁移",
-    "## 6 业务规则与配置",
-    "## 7 外部交互与依赖",
-    "## 8 异常与运维",
-    "## 9 生命周期",
-    "## 10 业务归属",
-    "## 11 其他",
-    "## 12 待人补充",
-    "## 13 审阅要点",
-    "## 附：元模型覆盖对照",
+    "## 1 任务做什么",
+    "## 2 什么时候执行",
+    "## 3 每次处理哪些事项",
+    "## 4 按什么顺序处理",
+    "## 5 遵循哪些业务规则",
+    "## 6 改变什么、影响谁",
+    "## 7 没处理成功怎么办",
+    "## 8 仍未核实的内容",
+    "## 9 依据区",
 ]
-SHARED_HEADINGS = ["## 1 概要", "## 2 内容", "## 3 被哪些任务引用", "## 4 审阅要点"]
-SHARED_TYPES = ["framework", "dispatcher", "base", "table"]  # processing order
-
+SHARED_HEADINGS = ["## 1 概要", "## 2 内容", "## 3 被哪些任务引用", "## 4 仍未核实的内容", "## 5 依据区"]
 INLINE_MARKER = re.compile(
-    r"〔编号\s*([^｜〕]+?)\s*｜依据\s*([^｜〕]+?)\s*｜取法\s*([^｜〕]+?)\s*｜置信度\s*([^｜〕]+?)\s*｜证据\s*([^〕]+?)\s*〕"
+    r"〔编号\s*([^｜〕]+?)\s*｜取法\s*([^｜〕]+?)\s*｜置信度\s*([^｜〕]+?)\s*｜证据\s*([^〕]+?)\s*〕"
 )
 
 
@@ -73,7 +64,7 @@ def split_row(line: str) -> list[str]:
         s = s[1:]
     if s.endswith("|"):
         s = s[:-1]
-    return [c.strip() for c in s.split("|")]
+    return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", s)]
 
 
 def _tables(body: str, header: list[str]):
@@ -92,41 +83,26 @@ def _tables(body: str, header: list[str]):
 def parse_conclusions(body: str) -> list[dict]:
     out = []
     for lineno, cells in _tables(body, CONCLUSION_HEADER):
-        cells = (cells + [""] * 7)[:7]
-        out.append(dict(zip(["id", "item", "content", "basis", "method", "confidence", "evidence"], cells), line=lineno, form="table"))
+        cells = (cells + [""] * 6)[:6]
+        out.append(dict(zip(["id", "item", "content", "method", "confidence", "evidence"], cells), line=lineno, form="table"))
     for lineno, line in enumerate(body.splitlines(), 1):
         for m in INLINE_MARKER.finditer(line):
-            out.append({"id": m.group(1), "item": "", "content": line[: m.start()].strip(), "basis": m.group(2),
-                        "method": m.group(3), "confidence": m.group(4), "evidence": m.group(5), "line": lineno, "form": "inline"})
+            out.append({"id": m.group(1), "item": "", "content": line[: m.start()].strip(),
+                        "method": m.group(2), "confidence": m.group(3), "evidence": m.group(4), "line": lineno, "form": "inline"})
     return out
 
 
-def parse_coverage(body: str) -> list[dict]:
-    return [dict(zip(["id", "field", "where", "status"], (c + [""] * 4)[:4]), line=n) for n, c in _tables(body, COVERAGE_HEADER)]
+def evidence_ids(cell: str) -> list[str]:
+    """'E-01；E-02' -> ['E-01', 'E-02']; other text (missing source, search scope) is ignored."""
+    return re.findall(r"(?<![\w-])E-[A-Za-z0-9]+(?![\w-])", cell or "")
 
 
-def evidence_refs(evidence: str) -> list[tuple[str, str, str | None]]:
-    """'src:path#symbol；src2:PKG.PROC' -> [(src, path, symbol), ...]"""
-    refs = []
-    for part in re.split(r"[；;]", evidence or ""):
-        part = part.strip().strip("`")
-        if ":" not in part:
-            continue
-        src, rest = part.split(":", 1)
-        if "#" in rest:
-            path, symbol = rest.split("#", 1)  # the symbol itself may contain '#' (Class#method)
-        else:
-            path, symbol = rest, None
-        refs.append((src.strip(), path.strip(), (symbol or "").strip() or None))
-    return refs
-
-
-def match_dependency(ref: tuple[str, str, str | None], depends_on: list[dict]) -> dict | None:
-    src, path, symbol = ref
-    for d in depends_on or []:
-        if d.get("source") == src and str(d.get("path")) == path and (symbol is None or d.get("symbol") in (None, symbol)):
-            return d
-    return None
+def parse_evidence_table(body: str) -> dict[str, dict]:
+    out = {}
+    for _, cells in _tables(body, EVIDENCE_HEADER):
+        cells = (cells + [""] * 4)[:4]
+        out[cells[0]] = dict(zip(["id", "supports", "at", "quote"], cells))
+    return out
 
 
 def unit_doc_path(out: str | Path, unit_id: str, unit_type: str) -> Path:
@@ -143,18 +119,6 @@ def all_docs(out: str | Path) -> list[Path]:
 
 # ---------- reference files ----------
 
-def baseline_fields(path: Path | None = None) -> list[str]:
-    text = (path or REFERENCES / "coverage-baseline.md").read_text(encoding="utf-8")
-    fields = []
-    for line in text.splitlines():
-        if line.lstrip().startswith("|"):
-            first = split_row(line)[0]
-            m = re.fullmatch(r"`([A-Za-z][\w.-]*)`", first)
-            if m:
-                fields.append(m.group(1))
-    return fields
-
-
 def tier1_codes(path: Path | None = None) -> list[str]:
     text = (path or REFERENCES / "extension-dims.md").read_text(encoding="utf-8")
     codes, current_all, current_some = [], False, set()
@@ -168,44 +132,3 @@ def tier1_codes(path: Path | None = None) -> list[str]:
             if re.fullmatch(r"[A-Z]\d+", first) and (current_all or first in current_some):
                 codes.append(first)
     return codes
-
-
-# ---------- hashing and git ----------
-
-def is_git(repo: str | Path) -> bool:
-    return (Path(repo) / ".git").exists()
-
-
-def read_source(repo: str | Path, path: str, commit: str | None = None) -> str | None:
-    if commit and is_git(repo):
-        r = subprocess.run(["git", "-C", str(repo), "show", f"{commit}:{path}"], capture_output=True)
-        return r.stdout.decode("utf-8", "replace") if r.returncode == 0 else None
-    p = Path(repo) / path
-    return p.read_text(encoding="utf-8", errors="replace") if p.exists() else None
-
-
-def content_hash(text: str, lines: str | None = None) -> str:
-    rows = text.splitlines()
-    if lines:
-        a, b = (int(x) for x in str(lines).split("-"))
-        rows = rows[a - 1: b]
-    norm = "\n".join(r.rstrip() for r in rows)
-    return hashlib.sha1(norm.encode("utf-8")).hexdigest()[:12]
-
-
-def git_changed(repo: str | Path, old: str, new: str) -> set[str] | None:
-    r = subprocess.run(["git", "-C", str(repo), "diff", "--name-only", old, new], capture_output=True, text=True)
-    return set(r.stdout.split()) if r.returncode == 0 else None
-
-
-def parse_repo_args(items: list[str] | None) -> dict[str, tuple[str, str | None]]:
-    """['name=/path@commit', 'name2=/path'] -> {name: (path, commit or None)}"""
-    out = {}
-    for it in items or []:
-        name, rest = it.split("=", 1)
-        if "@" in rest:
-            path, commit = rest.rsplit("@", 1)
-        else:
-            path, commit = rest, None
-        out[name] = (path, commit)
-    return out

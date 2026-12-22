@@ -1,0 +1,81 @@
+# 清单记录格式
+
+`_state/inventory.yaml` 由 Agent 填写，`scripts/inventory.py` 检查并渲染成 `inventory.md`。不要手改 `inventory.md` 和 `handoff/`。
+
+```yaml
+sources:
+  - {id: repo-a, app: 〈应用〉, name: 〈仓名〉, location: 〈位置〉, snapshot: 〈照抄 scan.yaml〉, scope: 全部}
+materials:                       # 没有就省略
+  - {id: MAT-001, kind: 平台任务清单, location: 〈位置〉, exported_at: "2026-01-01", version: 未知, use: 找任务和对账}
+clocks:                          # 每个仓至少一条，没认出时钟也要写
+  - {repo: repo-a, name: 〈时钟〉, status: 在用, evidence: [E-001]}
+tasks:
+  - id: T-001
+    name: 〈名称线索〉
+    app: 〈应用〉
+    repo: repo-a
+    entry: 〈类#方法〉
+    register: 〈注册名、Bean 名或作业类全名，用于和平台清单对应〉
+    entry_path: 〈入口文件〉
+    params: {jobId: "001"}       # 值一律加引号；没有参数写 {}
+    target: 〈处理器、过程、外部系统；不知道时写断点〉
+    route: 分发                  # 可写列表，表示依次经过
+    purpose: 业务
+    timing: 时间触发关系已核实
+    time_source: 仓内声明
+    schedule: 〈时间原文和含义〉
+    shared_units: [dispatcher-x]
+    evidence: [E-001, E-002]
+evidence:
+  - {id: E-001, source: repo-a, path: 〈文件〉, symbol: 〈类#方法〉, lines: "40-52", kind: 代码, hash: 〈inventory.py hash〉, proves: 〈证明什么〉, quote: 〈关键原文〉}
+findings:
+  - {id: F-001, at: 〈位置〉, how: 〈怎么发现的〉, disposition: 关联任务, refs: [T-001], reason: 〈理由〉, hits: [H-…]}
+  - {id: F-002, at: 〈目录〉, how: 反查, disposition: 排除, refs: [], reason: 〈理由〉, covers: [{rule: R03, source: repo-a, path: "src/test/*"}]}
+reconcile:
+  - {id: CMP-001, material: MAT-001, item: 〈原记录〉, refs: [T-001], verdict: 已对应, reason: 〈依据〉}
+code_only:                       # 有平台清单时，清单中没有的任务
+  - {task: T-002, whereabouts: 暂不能判断, reason: ""}
+shared_units:
+  - {id: dispatcher-x, type: dispatcher}
+gaps:
+  - {id: G-001, what: 〈缺什么〉, affects_set: true, affects: 〈影响哪些〉, need: 〈需要什么〉}
+retired:
+  - {id: T-009, reason: 已拆分, to: [T-010, T-011]}
+checks:
+  机制检查: {result: 通过, note: 〈查了什么〉}
+  关系展开: {result: 受阻, note: 〈卡在哪里〉}
+  独立漏项检查: {result: 未执行, note: ""}
+```
+
+## 取值
+
+| 字段 | 取值 |
+|---|---|
+| `materials.kind` | 平台任务清单、任务配置表、存储过程源码、人工清单、挖掘反馈、其他。前三种必须写导出日期；平台任务清单、人工清单和挖掘反馈必须逐项对账 |
+| `clocks.status` | 在用、只有依赖未装配、有用法但无源码、没有认出时钟 |
+| `purpose` | 业务（处理业务对象或业务状态）、技术支撑（如缓存同步）、框架维护（如消息清理）、迁移、待判断 |
+| `timing` | 时间触发关系已核实；可调度实现已核实，时间未知；触发方式未知 |
+| `time_source` | 仓内声明、代码默认值、平台导出、无 |
+| `route` | 直接处理、分发、消息、存储过程、其他系统、未核实 |
+| `disposition` | 关联任务、公共依据、合并、排除、有安排但入口未核实、待核实 |
+| `verdict` | 已对应；文档提及，代码待匹配；仅有聚合描述；身份或粒度待统一；版本不可直接比较；名称或描述差异 |
+| `whereabouts` | 清单漏记、已停用、技术任务未登记、以别的入口登记、触发方式不是定时、暂不能判断 |
+| `evidence.kind` | 代码、注释、登记、配置、表结构、提交历史、过程源码、平台导出 |
+| `checks.result` | 通过、不通过、受阻、未执行 |
+| `shared_units.type` | framework、dispatcher、base、table |
+
+## 说明
+
+- 任务编号一旦使用就不改、不复用。入口移动后仍是同一任务的，保留编号；拆分或归并的旧编号写入 `retired`。
+- 每个任务至少有一条证据指向 `entry_path`。
+- 离线导出作证据时，`source` 写材料编号，检查时用 `--repos MAT-001=<导出文件所在目录>`。
+- “有安排但入口未核实”和“待核实”默认影响闭合。能证明它不会带来别的任务时，加 `affects_set: false` 并在理由中说明。
+- `covers` 的 `path` 支持 `*`，可跨目录。受阻文件的规则编号是 `BLOCKED`。
+
+## 状态怎么算
+
+| 状态 | 条件 |
+|---|---|
+| 核验失败 | 来源、身份、证据或记录自相矛盾 |
+| 尚未闭合 | 有影响任务集合的缺口，或任何一项检查没有通过 |
+| 范围内已闭合 | 其余情况。只对已提供的仓和已执行的检查成立 |

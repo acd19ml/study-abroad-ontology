@@ -10,7 +10,7 @@ from pathlib import Path
 
 import yaml
 
-from common import all_docs, read_doc
+from common import PURPOSES, all_docs, read_doc
 
 
 def main() -> None:
@@ -19,16 +19,17 @@ def main() -> None:
     a = ap.parse_args()
     out = Path(a.out)
 
-    progress = {}
+    progress, state = {}, {}
     pp = out / "_state" / "progress.yaml"
     if pp.exists():
-        progress = (yaml.safe_load(pp.read_text(encoding="utf-8")) or {}).get("units", {})
+        state = yaml.safe_load(pp.read_text(encoding="utf-8")) or {}
+        progress = state.get("units", {})
 
     jobs, shared, deps = [], [], {}
     for p in all_docs(out):
         fm, _ = read_doc(p)
         uid = fm.get("unit_id")
-        deps[uid] = fm.get("depends_on") or []
+        deps[uid] = fm.get("evidence") or []
         names = fm.get("names") or {}
         run = fm.get("run") or {}
         row = {
@@ -37,10 +38,10 @@ def main() -> None:
             "link": p.relative_to(out).as_posix(),
             "status": fm.get("status", ""),
             "progress": (progress.get(uid) or {}).get("status", ""),
-            "checked": ", ".join(f"{k}@{v}" for k, v in (run.get("last_checked") or run.get("sources") or {}).items()),
+            "checked": ", ".join(f"{k}@{v}" for k, v in {**(run.get("sources") or {}), **(progress.get(uid) or {}).get("last_checked", {})}.items()),
         }
         if fm.get("unit_type") == "job":
-            row.update(mechanism=fm.get("mechanism", ""), in_use=fm.get("in_use", ""))
+            row.update(purpose=fm.get("purpose", ""), in_use=fm.get("in_use", ""))
             jobs.append(row)
         else:
             row.update(type=fm.get("unit_type", ""))
@@ -50,12 +51,20 @@ def main() -> None:
     (out / "_state" / "dependency-index.yaml").write_text(
         yaml.safe_dump(deps, allow_unicode=True, sort_keys=True), encoding="utf-8")
 
-    lines = ["# 定时任务语义索引", "", f"任务 {len(jobs)} 个，共享单元 {len(shared)} 个。", "",
-             "## 任务", "", "| 任务 | 业务名 | 机制 | 是否在用 | 文档状态 | 进度 | 核对快照 |", "|---|---|---|---|---|---|---|"]
-    lines += [f"| [{r['id']}]({r['link']}) | {r['name']} | {r['mechanism']} | {r['in_use']} | {r['status']} | {r['progress']} | {r['checked']} |" for r in jobs]
+    banner = [] if state.get("discovery_status") == "范围内已闭合" else [
+        f"> **清单不完整（{state.get('discovery_status', '未检查')}）。** 本索引只覆盖入口已核实的任务，缺口见 `_state/handoff.yaml` 的 gaps。", ""]
+    fb = out / "feedback.yaml"
+    feedback = (yaml.safe_load(fb.read_text(encoding="utf-8")) or []) if fb.exists() else []
+    if feedback:
+        banner += [f"> 已向清单侧反馈 {len(feedback)} 项，其中漏检 {sum(x['kind'] == '漏检' for x in feedback)} 项，见 [反馈](feedback.yaml)。", ""]
+    rank = {p: i for i, p in enumerate(PURPOSES)}
+    jobs.sort(key=lambda r: (rank.get(r["purpose"], len(rank)), str(r["id"])))
+    lines = ["# 定时任务语义索引", "", f"依据的清单指纹：`{state.get('inventory_fingerprint')}`", "", *banner, f"任务 {len(jobs)} 个，共享单元 {len(shared)} 个。", "",
+             "## 任务", "", "| 任务 | 业务名 | 用途 | 是否在用 | 文档状态 | 进度 | 核对快照 |", "|---|---|---|---|---|---|---|"]
+    lines += [f"| [{r['id']}]({r['link']}) | {r['name']} | {r['purpose']} | {r['in_use']} | {r['status']} | {r['progress']} | {r['checked']} |" for r in jobs]
     lines += ["", "## 共享单元", "", "| 单元 | 类型 | 业务名 | 文档状态 | 进度 | 核对快照 |", "|---|---|---|---|---|---|"]
     lines += [f"| [{r['id']}]({r['link']}) | {r['type']} | {r['name']} | {r['status']} | {r['progress']} | {r['checked']} |" for r in shared]
-    missing = [u for u, v in progress.items() if v.get("status") != "完成" and u not in deps]
+    missing = [u for u, v in progress.items() if v.get("status") != "已移出" and u not in deps]
     if missing:
         lines += ["", "## 尚无文档的单元", ""] + [f"- {u}（{progress[u].get('status')}）" for u in sorted(missing)]
     (out / "index.md").write_text("\n".join(lines) + "\n", encoding="utf-8")

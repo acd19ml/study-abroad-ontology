@@ -8,7 +8,9 @@
 |---|---|---|
 | `mining-method/` | 语义挖掘流水线的开发方法论，以一套 agent 技能落地（原在仓库根目录） | 入库 |
 | `skills/compare-artifacts/` | 无版本记录的产物对比技能（原在仓库根目录） | 入库 |
-| `skills/job-semantic-extraction/` | 定时任务语义抽取 skill：按任务产出带证据的 markdown 语义文档，支持断点续传和增量 | 入库（含元模型中与定时任务相关的字段定义，不含具体企业系统的信息） |
+| `skills/job-inventory/` | 定时任务清单 skill：找出全部定时任务，对账并发布交接文件 | 入库（不含具体企业系统的信息） |
+| `skills/job-semantic-extraction/` | 定时任务语义挖掘 skill：读取交接文件，按任务产出带证据的业务语义文档，支持续跑和增量 | 入库（不含具体企业系统的信息） |
+| `skills/tests/` | 上面两个 skill 的脚本测试，虚构样本 | 入库 |
 | `ocr-compare/` | 留学咨询项目上传文件解析的 OCR 引擎比较（Q-239），虚构样本 | 入库 |
 | `designs/` | 设计方案：定时任务语义抽取 skill、业务语义抽取评测工作流 | 入库（含元模型中与定时任务相关的定义；企业系统线索已泛化） |
 | `notes/job-mining/` | 定时任务挖掘的过程笔记与待确认清单 | 仅本地 |
@@ -26,10 +28,10 @@
 ## 各部分之间的关系
 
 ```
-designs/定时任务语义抽取skill设计方案.md ──落成──▶ skills/job-semantic-extraction/
+designs/定时任务语义抽取skill设计方案.md ──落成──▶ skills/job-inventory/ ──交接文件──▶ skills/job-semantic-extraction/
 designs/业务语义抽取评测工作流设计思路.md ──以定时任务为第一个评测对象，与上面同步建设
 notes/job-mining/                       ──设计方案的过程材料；00-待确认清单.md 汇总待确认项
-inputs/                                 ──人工整理清单，可作为系统画像第一版的起点
+inputs/                                 ──人工整理清单、摸底报告和公司项目规则
 mining-method/                          ──开发和维护挖掘流水线的方法论（通用）
 skills/compare-artifacts/               ──对比两次产物的工具技能
 ```

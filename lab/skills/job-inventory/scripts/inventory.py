@@ -1,0 +1,485 @@
+#!/usr/bin/env python3
+"""Check and render the task inventory. Record format: references/inventory-format.md.
+
+Commands:
+  check   --out DIR --repos name=path ...   run the closure checks, write _state/closure.yaml
+                                            exit 0 范围内已闭合, 2 尚未闭合, 1 核验失败
+  render  --out DIR                         write inventory.md from the records and the last check
+  publish --out DIR                         write handoff/<指纹>.yaml (never changed afterwards) and handoff/latest.yaml
+  hash    --repos name=path --file PATH [--lines A-B]
+                                            content hash for an evidence entry
+  import-platform --out DIR --csv FILE --material MAT-1 --url-col 列名 [--name-col 列名] [--app-col 列名]
+                                            add every row of a platform export to the reconcile records;
+                                            only exact matches on 应用 + 注册名 + 参数 are matched automatically
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import io
+import json
+import re
+import sys
+from collections import Counter
+from datetime import datetime
+from fnmatch import fnmatch
+from pathlib import Path
+from urllib.parse import parse_qsl, urlsplit
+
+import yaml
+
+from contract import (CONTRACT_VERSION, EVIDENCE_KINDS, PURPOSES, SHARED_TYPES, content_hash, decode, digest,
+                      handoff_fingerprint, parse_repo_args, read_source, snapshot, write_yaml)
+from scan import rule_files, rules_digest
+
+TIMINGS = ["时间触发关系已核实", "可调度实现已核实，时间未知", "触发方式未知"]
+TIME_SOURCES = {"仓内声明", "代码默认值", "平台导出", "无"}
+ROUTES = {"直接处理", "分发", "消息", "存储过程", "其他系统", "未核实"}
+DISPOSITIONS = {"关联任务", "公共依据", "合并", "排除", "有安排但入口未核实", "待核实"}
+VERDICTS = {"已对应", "文档提及，代码待匹配", "仅有聚合描述", "身份或粒度待统一", "版本不可直接比较", "名称或描述差异"}
+WHEREABOUTS = {"清单漏记", "已停用", "技术任务未登记", "以别的入口登记", "触发方式不是定时", "暂不能判断"}
+DEP_CLASSES = {"已知时钟", "已知与定时无关", "含义不明"}
+AGENT_CHECKS = ["机制检查", "关系展开", "独立漏项检查"]
+RESULTS = {"通过", "不通过", "受阻", "未执行"}
+INTEGRITY = {"来源一致", "身份与证据", "记录一致"}  # failures here mean 核验失败
+
+
+def load(out: str | Path) -> dict:
+    p = Path(out) / "_state" / "inventory.yaml"
+    if not p.exists():
+        sys.exit(f"找不到 {p}")
+    return yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+
+
+def params_of(t: dict) -> dict:
+    p = t.get("params") or {}
+    return p if isinstance(p, dict) else {}
+
+
+def task_key(t: dict) -> tuple:
+    return (t.get("app"), t.get("entry"), tuple(sorted((str(k), str(v)) for k, v in params_of(t).items())))
+
+
+def covers(rule: dict, h: dict) -> bool:
+    return (rule.get("rule") in ("*", h["rule"]) and rule.get("source") in ("*", h["source"])
+            and fnmatch(h["path"], str(rule.get("path"))))
+
+
+def run_checks(out: Path, inv: dict, repos: dict) -> dict:
+    state = out / "_state"
+    problems: dict[str, list[str]] = {}
+    results: dict[str, dict] = {}
+
+    def bad(check: str, msg: str) -> None:
+        problems.setdefault(check, []).append(msg)
+
+    def ids(section: str) -> set[str]:
+        got = [str(x.get("id")) for x in inv.get(section) or []]
+        for i, n in Counter(got).items():
+            if n > 1:
+                bad("记录一致", f"{section} 编号重复：{i}")
+            if i == "None":
+                bad("记录一致", f"{section} 有记录缺编号")
+        return set(got)
+
+    tasks, findings = inv.get("tasks") or [], inv.get("findings") or []
+    task_ids, finding_ids, evidence_ids = ids("tasks"), ids("findings"), ids("evidence")
+    source_ids, material_ids, shared_ids = ids("sources"), ids("materials"), ids("shared_units")
+    ids("gaps"), ids("reconcile")
+    for s in inv.get("shared_units") or []:
+        if s.get("type") not in SHARED_TYPES:
+            bad("记录一致", f"共用说明 {s.get('id')} 类型非法：{s.get('type')}")
+    for g in inv.get("gaps") or []:
+        if not isinstance(g.get("affects_set"), bool) or not g.get("what"):
+            bad("记录一致", f"缺口 {g.get('id')} 须写明 what 和 affects_set（true/false）")
+
+    # sources
+    scan_file = state / "scan.yaml"
+    scan = yaml.safe_load(scan_file.read_text(encoding="utf-8")) if scan_file.exists() else {}
+    snaps = scan.get("snapshots") or {}
+    for s in inv.get("sources") or []:
+        if snaps.get(s["id"]) != s.get("snapshot"):
+            bad("来源一致", f"{s['id']}：清单快照 {s.get('snapshot')} 与扫描快照 {snaps.get(s['id'])} 不同")
+        if s["id"] in repos:
+            try:
+                now = snapshot(repos[s["id"]][0])
+                if now != s.get("snapshot"):
+                    bad("来源一致", f"{s['id']}：代码仓当前是 {now}")
+            except ValueError as e:
+                bad("来源一致", str(e))
+    for x in set(snaps) - source_ids:
+        bad("来源一致", f"扫描过的 {x} 不在清单来源中")
+    missing_repos = source_ids - set(repos)
+
+    # tasks and evidence
+    if len({task_key(t) for t in tasks}) != len(tasks):
+        dup = [k for k, n in Counter(map(task_key, tasks)).items() if n > 1]
+        bad("身份与证据", f"“应用 + 入口 + 参数”重复：{dup}")
+    for t in tasks:
+        i = t.get("id")
+        for k in ("name", "app", "repo", "entry", "entry_path", "target", "route", "purpose", "timing", "time_source", "evidence"):
+            if not t.get(k):
+                bad("身份与证据", f"{i} 缺少 {k}")
+        if t.get("params") is not None and not isinstance(t["params"], dict):
+            bad("身份与证据", f"{i} 的 params 须为键值对")
+        for k, v in params_of(t).items():
+            if not isinstance(v, str):
+                bad("身份与证据", f"{i} 的参数 {k} 须加引号写成字符串，避免 001 变成 1")
+        for k, allowed in (("purpose", PURPOSES), ("timing", TIMINGS), ("time_source", TIME_SOURCES), ("route", ROUTES)):
+            for v in (t.get(k) if isinstance(t.get(k), list) else [t.get(k)]):
+                if v and v not in allowed:
+                    bad("身份与证据", f"{i} 的 {k} 取值非法：{v}")
+        if t.get("timing") == TIMINGS[0] and t.get("time_source") == "无":
+            bad("身份与证据", f"{i} 时间触发已核实，却没有时间来源")
+        if t.get("repo") not in source_ids:
+            bad("身份与证据", f"{i} 的 repo {t.get('repo')} 不在来源中")
+        for e in t.get("evidence") or []:
+            if e not in evidence_ids:
+                bad("身份与证据", f"{i} 引用了不存在的证据 {e}")
+        for s in t.get("shared_units") or []:
+            if s not in shared_ids:
+                bad("身份与证据", f"{i} 引用了不存在的共用说明 {s}")
+    evidence_at = {e.get("id"): e for e in inv.get("evidence") or []}
+    for t in tasks:
+        cited = [evidence_at[e] for e in t.get("evidence") or [] if e in evidence_at]
+        if cited and not any(e.get("source") == t.get("repo") and e.get("path") == t.get("entry_path") for e in cited):
+            bad("身份与证据", f"{t.get('id')} 没有指向入口文件 {t.get('entry_path')} 的证据")
+    for e in inv.get("evidence") or []:
+        i, src = e.get("id"), e.get("source")
+        for k in ("source", "path", "kind", "hash", "proves"):
+            if not e.get(k):
+                bad("身份与证据", f"证据 {i} 缺少 {k}")
+        if e.get("kind") and e["kind"] not in EVIDENCE_KINDS:
+            bad("身份与证据", f"证据 {i} 的 kind 取值非法：{e['kind']}")
+        if src not in source_ids | material_ids:
+            bad("身份与证据", f"证据 {i} 的来源 {src} 未登记")
+        elif src in repos:
+            text = read_source(repos[src][0], str(e.get("path")))
+            if text is None:
+                bad("身份与证据", f"证据 {i}：找不到 {src}:{e.get('path')}")
+            elif content_hash(text, e.get("lines")) != e.get("hash"):
+                bad("身份与证据", f"证据 {i}：hash 与内容不一致")
+            elif e.get("symbol") and re.split(r"[#.]", str(e["symbol"]))[-1] not in text:
+                bad("身份与证据", f"证据 {i}：文件中找不到 {e['symbol']}")
+        else:
+            missing_repos.add(str(src))
+
+    # findings
+    unresolved = []
+    for f in findings:
+        i, d = f.get("id"), f.get("disposition")
+        if d not in DISPOSITIONS:
+            bad("发现处置", f"{i} 处置非法或缺失：{d}")
+        if not f.get("reason"):
+            bad("发现处置", f"{i} 缺少理由")
+        refs = f.get("refs") or []
+        for r in refs:
+            if r not in task_ids | finding_ids | shared_ids:
+                bad("发现处置", f"{i} 指向不存在的 {r}")
+        if d in ("关联任务", "合并") and not refs:
+            bad("发现处置", f"{i} 处置为{d}，但没有写对应编号")
+        if d in ("有安排但入口未核实", "待核实") and f.get("affects_set") is not False:
+            unresolved.append(i)
+        for c in f.get("covers") or []:
+            if not c.get("path") or str(c["path"]).strip("*/") == "" and c.get("rule") in (None, "*"):
+                bad("发现处置", f"{i} 的 covers 范围过大，须限定规则或路径")
+
+    # search coverage
+    if scan:
+        files = [json.loads(x) for x in (state / "files.jsonl").read_text(encoding="utf-8").splitlines()]
+        hits = [json.loads(x) for x in (state / "hits.jsonl").read_text(encoding="utf-8").splitlines()]
+        direct = {h for f in findings for h in f.get("hits") or []}
+        rules = [c for f in findings for c in f.get("covers") or []]
+        for h in direct - {h["id"] for h in hits}:
+            bad("发现处置", f"发现记录引用了不存在的命中 {h}（重新扫描后已消失）")
+        todo = [h for h in hits if h["id"] not in direct and not any(covers(c, h) for c in rules)]
+        for h in todo:
+            name = {"BLOCKED": "文件覆盖"}.get(h["rule"], "独立漏项检查" if h["reverse"] else "检索覆盖")
+            bad(name, f"{h['id']} {h['rule']} {h['source']}:{h['path']}:{h['line']} {h['text'][:80]}")
+        try:
+            if rules_digest(rule_files(scan.get("rule_paths") or [])) != scan.get("rule_files"):
+                bad("检索覆盖", "扫描后规则文件有改动，须重新扫描")
+        except OSError as e:
+            bad("检索覆盖", f"读不到扫描时使用的规则文件：{e.filename}")
+        deps = yaml.safe_load((state / "deps.yaml").read_text(encoding="utf-8")) or []
+        for d in deps:
+            if d.get("归类") not in DEP_CLASSES:
+                bad("时钟识别", f"依赖未归类：{d['坐标']}")
+            elif d["归类"] == "含义不明" and not d.get("依据"):
+                bad("时钟识别", f"含义不明的依赖未写用法核查结果：{d['坐标']}")
+        for s in source_ids - {c.get("repo") for c in inv.get("clocks") or []}:
+            bad("时钟识别", f"{s} 没有时钟识别结论")
+        results["文件覆盖"] = {"note": "，".join(f"{k} {v}" for k, v in Counter(f["check"] for f in files).items())}
+        results["检索覆盖"] = {"note": f"命中 {len(hits)}，未处置 {len(todo)}"}
+    else:
+        for c in ("来源一致", "文件覆盖", "时钟识别", "检索覆盖"):
+            results[c] = {"result": "未执行", "note": "没有扫描结果"}
+
+    # reconciliation
+    materials = inv.get("materials") or []
+    recs = inv.get("reconcile") or []
+    for r in recs:
+        if r.get("verdict") not in VERDICTS:
+            bad("原材料对账", f"{r.get('id')} 没有对账结论：{str(r.get('item'))[:80]}")
+        if r.get("material") not in material_ids:
+            bad("原材料对账", f"{r.get('id')} 的材料未登记")
+        for x in r.get("refs") or []:
+            if x not in task_ids | finding_ids:
+                bad("原材料对账", f"{r.get('id')} 指向不存在的 {x}")
+        if r.get("verdict") == "已对应" and not r.get("refs"):
+            bad("原材料对账", f"{r.get('id')} 写已对应，但没有对应编号")
+    for m in materials:
+        if m.get("kind") in ("平台任务清单", "任务配置表", "存储过程源码") and not m.get("exported_at"):
+            bad("原材料对账", f"{m['id']} 缺少导出日期")
+        if m.get("kind") in ("平台任务清单", "人工清单", "挖掘反馈") and not any(r.get("material") == m["id"] for r in recs):
+            bad("原材料对账", f"{m['id']} 没有逐项对账记录")
+    if any(m.get("kind") == "平台任务清单" for m in materials):
+        platform = {m["id"] for m in materials if m.get("kind") == "平台任务清单"}
+        matched = {x for r in recs if r.get("material") in platform and r.get("verdict") in ("已对应", "名称或描述差异")
+                   for x in r.get("refs") or []}
+        only = {c.get("task"): c for c in inv.get("code_only") or []}
+        for t in sorted(task_ids - matched):
+            c = only.get(t)
+            if not c:
+                bad("平台清单双向对账", f"{t} 不在平台清单中，未说明去向")
+            elif c.get("whereabouts") not in WHEREABOUTS:
+                bad("平台清单双向对账", f"{t} 去向取值非法：{c.get('whereabouts')}")
+            elif c["whereabouts"] != "暂不能判断" and not c.get("reason"):
+                bad("平台清单双向对账", f"{t} 的去向缺少依据")
+        for t in set(only) & matched:
+            bad("平台清单双向对账", f"{t} 同时写成已对应和代码独有")
+    else:
+        results["平台清单双向对账"] = {"result": "不适用", "note": "未提供平台任务清单"}
+    if not materials:
+        results["原材料对账"] = {"result": "不适用", "note": "未提供材料"}
+
+    # checks only the agent can perform
+    for name in AGENT_CHECKS:
+        given = (inv.get("checks") or {}).get(name) or {}
+        res = given.get("result", "未执行")
+        if res not in RESULTS:
+            bad("记录一致", f"checks.{name} 取值非法：{res}")
+        if res == "通过" and not given.get("note"):
+            bad("记录一致", f"checks.{name} 写通过，但没有说明查了什么")
+        results[name] = {"result": res, "note": given.get("note", "")}
+
+    order = ["来源一致", "文件覆盖", "时钟识别", "检索覆盖", "机制检查", "关系展开", "发现处置", "身份与证据",
+             "原材料对账", "平台清单双向对账", "独立漏项检查", "记录一致"]
+    final = {}
+    for name in order:
+        r = {"result": "通过", "note": "", **results.get(name, {})}
+        if problems.get(name):
+            r.update(result="不通过", problems=problems[name])
+        final[name] = r
+    if missing_repos and final["身份与证据"]["result"] == "通过":
+        final["身份与证据"].update(result="未执行", note=f"未提供 {sorted(missing_repos)}，证据位置未核对")
+
+    set_gaps = [g["id"] for g in inv.get("gaps") or [] if g.get("affects_set")]
+    if any(final[n]["result"] == "不通过" for n in INTEGRITY):
+        status = "核验失败"
+    elif set_gaps or unresolved or any(r["result"] not in ("通过", "不适用") for r in final.values()):
+        status = "尚未闭合"
+    else:
+        status = "范围内已闭合"
+    return {"status": status, "records": digest(inv), "checked_at": datetime.now().isoformat(timespec="seconds"),
+            "gaps": set_gaps, "unresolved": unresolved, "checks": final}
+
+
+def cell(v) -> str:
+    if isinstance(v, dict):
+        v = "，".join(f"{k}={x}" for k, x in v.items())
+    elif isinstance(v, (list, tuple)):
+        v = "，".join(map(str, v))
+    return str("" if v is None else v).replace("|", "\\|").replace("\n", " ")
+
+
+def table(header: list[str], rows: list[list]) -> list[str]:
+    if not rows:
+        return ["无", ""]
+    return ["| " + " | ".join(header) + " |", "|" + "---|" * len(header),
+            *("| " + " | ".join(map(cell, r)) + " |" for r in rows), ""]
+
+
+def timing_text(t: dict) -> str:
+    s = t.get("timing", "")
+    if t.get("schedule"):
+        s += f"；{t['schedule']}"
+    if t.get("time_source") == "代码默认值":
+        s += "；默认值已知，生效值未知"
+    elif t.get("time_source") == "平台导出":
+        s += "；取自平台导出"
+    return s
+
+
+def render(out: Path, inv: dict, closure: dict) -> str:
+    tasks, findings = inv.get("tasks") or [], inv.get("findings") or []
+    stale = closure.get("records") != digest(inv)
+    L = ["# 定时任务清单", ""]
+    if stale:
+        L += ["> **清单在最近一次检查后有改动，请重新运行检查。**", ""]
+    L += [f"发现状态：**{closure.get('status', '未检查')}**。各任务是否已挖掘不在这里记录，见语义文档的索引。", ""]
+    if closure.get("status") != "范围内已闭合":
+        L += ["> **清单不完整。** 缺口和未通过的检查见第六部分，不能称为已找全。", ""]
+    timing = Counter(t.get("timing") for t in tasks)
+    waiting = sum(f.get("disposition") == "有安排但入口未核实" for f in findings)
+    L += table(["统计项", "数量"], [
+        ["任务（主表行数）", len(tasks)], *[[f"其中：{k}", timing.get(k, 0)] for k in TIMINGS],
+        ["代码入口", len({(t.get('app'), t.get('entry')) for t in tasks})],
+        ["实际处理位置", len({t.get('target') for t in tasks if t.get('route') != '未核实'})],
+        *[[f"用途：{p}", sum(t.get("purpose") == p for t in tasks)] for p in PURPOSES],
+        ["有安排但入口未核实（不在主表）", waiting]])
+    L += ["## 一、来源与范围", ""]
+    L += table(["仓库编号", "应用", "名称", "位置", "快照", "查阅范围", "时钟识别结论"],
+               [[s.get("id"), s.get("app"), s.get("name"), s.get("location"), s.get("snapshot"), s.get("scope"),
+                 "；".join(f"{c.get('name')}（{c.get('status')}）" for c in inv.get("clocks") or [] if c.get("repo") == s.get("id"))]
+                for s in inv.get("sources") or []])
+    L += table(["材料编号", "类型", "位置", "导出日期", "对应代码版本", "使用方式"],
+               [[m.get("id"), m.get("kind"), m.get("location"), m.get("exported_at"), m.get("version", "未知"), m.get("use")] for m in inv.get("materials") or []])
+    L += ["## 二、任务主表", ""]
+    L += table(["任务编号", "名称线索", "应用及代码仓", "入口", "区分条件", "实际处理位置", "用途", "定时依据情况", "依据"],
+               [[t.get("id"), t.get("name"), f"{t.get('app')}/{t.get('repo')}", f"{t.get('entry_path')} {t.get('entry')}", t.get("params") or "无",
+                 t.get("target"), t.get("purpose"), timing_text(t), t.get("evidence")] for t in tasks])
+    if inv.get("retired"):
+        L += table(["停用编号", "原因", "指向"], [[r.get("id"), r.get("reason"), r.get("to")] for r in inv["retired"]])
+    L += ["## 三、发现与处置", "", "逐条命中见 `_state/hits.jsonl`。", ""]
+    L += table(["发现编号", "来源位置", "发现方式", "处置", "对应", "理由及依据", "命中数"],
+               [[f.get("id"), f.get("at"), f.get("how"), f.get("disposition"), f.get("refs"), f.get("reason"),
+                 "；".join(([f"逐条 {len(f['hits'])}"] if f.get("hits") else []) + [f"{c.get('rule')} {c.get('source')}:{c.get('path')}" for c in f.get("covers") or []])]
+                for f in findings])
+    L += ["## 四、证据", ""]
+    for e in inv.get("evidence") or []:
+        L += [f"### {e.get('id')}", "", f"- 位置：{e.get('source')}:{e.get('path')}" + (f"#{e['symbol']}" if e.get("symbol") else "")
+              + (f"，第 {e['lines']} 行" if e.get("lines") else ""), f"- 类型：{e.get('kind')}", f"- 证明：{e.get('proves')}"]
+        if e.get("quote"):
+            L += ["", "```text", str(e["quote"]).rstrip().replace("```", "'''"), "```"]
+        L += [""]
+    L += ["## 五、对账", ""]
+    L += table(["对账编号", "材料", "原记录", "对应", "结论", "依据或缺口"],
+               [[r.get("id"), r.get("material"), r.get("item"), r.get("refs"), r.get("verdict") or "待判断", r.get("reason")] for r in inv.get("reconcile") or []])
+    if inv.get("code_only"):
+        L += ["代码中有、平台清单中没有的任务：", ""]
+        L += table(["任务编号", "去向", "依据"], [[c.get("task"), c.get("whereabouts"), c.get("reason")] for c in inv["code_only"]])
+    L += ["## 六、覆盖与缺口", ""]
+    L += table(["检查", "结果", "说明"], [[k, v["result"], v.get("note") or (f"{len(v['problems'])} 项，见 _state/closure.yaml" if v.get("problems") else "")]
+                                      for k, v in (closure.get("checks") or {}).items()])
+    L += table(["缺口编号", "缺什么", "是否影响任务集合", "影响范围", "需要什么"],
+               [[g.get("id"), g.get("what"), "是" if g.get("affects_set") else "否", g.get("affects"), g.get("need")] for g in inv.get("gaps") or []])
+    return "\n".join(L)
+
+
+CLASS_NAME = re.compile(r"[a-z]\w*(\.\w+)+")  # a fully qualified class name identifies the job by itself
+
+
+def platform_key(url: str) -> tuple[str, str, dict]:
+    """'/APP/…/name?taskId=001' -> (last path segment, path, params); a class name stays whole."""
+    u = urlsplit(url.strip())
+    return u.path.rstrip("/").rsplit("/", 1)[-1], u.path, dict(parse_qsl(u.query, keep_blank_values=True))
+
+
+def import_platform(out: Path, inv: dict, a) -> None:
+    text = decode(Path(a.csv).read_bytes())
+    first = text.splitlines()[0]
+    rows = list(csv.DictReader(io.StringIO(text), delimiter=max(",\t;", key=first.count)))
+    for col in filter(None, (a.url_col, a.name_col, a.app_col)):
+        if rows and col not in rows[0]:
+            sys.exit(f"没有列“{col}”，现有列：{list(rows[0])}")
+    if a.material not in {m.get("id") for m in inv.get("materials") or []}:
+        sys.exit(f"先在 materials 中登记 {a.material}")
+    recs = inv.setdefault("reconcile", [])
+    known = {r.get("source_row") for r in recs if r.get("material") == a.material}
+    added = matched = 0
+    for n, row in enumerate(rows, 1):
+        url = (row.get(a.url_col) or "").strip()
+        label = (row.get(a.name_col) or "").strip() if a.name_col else ""
+        app = (row.get(a.app_col) or "").strip() if a.app_col else None
+        row_id = "R-" + hashlib.sha1(f"{url}|{label}|{app}".encode()).hexdigest()[:10]
+        if row_id in known:
+            continue
+        known.add(row_id)
+        name, path, params = platform_key(url)
+        cands = [t for t in inv.get("tasks") or [] if url and name in (t.get("register"), t.get("entry"))
+                 and {str(k): str(v) for k, v in params_of(t).items()} == params]
+        exact = [t for t in cands if (t.get("app") == app if app is not None else f"/{t.get('app')}/" in path or CLASS_NAME.fullmatch(url))]
+        rec = {"id": f"CMP-{a.material}-{row_id[2:]}", "material": a.material, "source_row": row_id,
+               "item": f"第 {n} 行 {label} {url}".strip(), "refs": [], "verdict": None, "reason": ""}
+        if len(exact) == 1:
+            rec.update(refs=[exact[0]["id"]], verdict="已对应", reason="应用、注册名和参数完全一致")
+            matched += 1
+        elif cands:
+            rec["reason"] = "候选（须核实应用或参数）：" + "，".join(t["id"] for t in cands)
+        recs.append(rec)
+        added += 1
+    write_yaml(out / "_state" / "inventory.yaml", inv)
+    print(f"导入 {added} 行，自动对应 {matched} 行，其余 {added - matched} 行待判断")
+
+
+def publish(out: Path, inv: dict, closure: dict) -> None:
+    if closure.get("records") != digest(inv):
+        sys.exit("清单没有检查过，或检查后又有改动：先运行 check")
+    if closure["status"] == "核验失败":
+        sys.exit("清单核验失败，修复前不能发布")
+    handoff = {"contract_version": CONTRACT_VERSION, "status": closure["status"],
+               "checks": {k: v["result"] for k, v in closure["checks"].items()}}
+    for k in ("sources", "materials", "clocks", "tasks", "evidence", "shared_units", "gaps", "retired"):
+        handoff[k] = inv.get(k) or []
+    handoff["unverified"] = [f for f in inv.get("findings") or [] if f.get("disposition") in ("有安排但入口未核实", "待核实")]
+    handoff["fingerprint"] = fp = handoff_fingerprint(handoff)
+    handoff["published_at"] = datetime.now().isoformat(timespec="seconds")
+    target = out / "handoff" / f"{fp}.yaml"
+    if not target.exists():
+        write_yaml(target, handoff)
+    write_yaml(out / "handoff" / "latest.yaml", yaml.safe_load(target.read_text(encoding="utf-8")))
+    print(f"已发布 {target}（{closure['status']}，任务 {len(handoff['tasks'])} 个）")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("cmd", choices=["check", "render", "publish", "import-platform", "hash"])
+    ap.add_argument("--out")
+    ap.add_argument("--repos", nargs="*", default=[])
+    ap.add_argument("--csv")
+    ap.add_argument("--material")
+    ap.add_argument("--url-col")
+    ap.add_argument("--name-col")
+    ap.add_argument("--app-col")
+    ap.add_argument("--file")
+    ap.add_argument("--lines")
+    a = ap.parse_args()
+    if a.cmd == "hash":
+        if len(a.repos) != 1 or not a.file:
+            ap.error("hash 需要一个 --repos 和 --file")
+        text = read_source(next(iter(parse_repo_args(a.repos).values()))[0], a.file)
+        sys.exit(f"找不到 {a.file}") if text is None else print(content_hash(text, a.lines))
+        return
+    if not a.out:
+        ap.error("需要 --out")
+    out = Path(a.out)
+    inv = load(out)
+    cf = out / "_state" / "closure.yaml"
+
+    if a.cmd == "import-platform":
+        if not (a.csv and a.material and a.url_col):
+            ap.error("import-platform 需要 --csv、--material、--url-col")
+        import_platform(out, inv, a)
+    elif a.cmd == "check":
+        closure = run_checks(out, inv, parse_repo_args(a.repos))
+        write_yaml(cf, closure)
+        for name, r in closure["checks"].items():
+            print(f"{r['result']}\t{name}\t{r.get('note', '')}")
+            for p in (r.get("problems") or [])[:10]:
+                print(f"\t- {p}")
+            if len(r.get("problems") or []) > 10:
+                print(f"\t…共 {len(r['problems'])} 项，见 {cf}")
+        print(f"状态：{closure['status']}")
+        sys.exit({"范围内已闭合": 0, "尚未闭合": 2, "核验失败": 1}[closure["status"]])
+    else:
+        closure = yaml.safe_load(cf.read_text(encoding="utf-8")) if cf.exists() else {}
+        if a.cmd == "publish":
+            publish(out, inv, closure)
+        (out / "inventory.md").write_text(render(out, inv, closure).rstrip("\n") + "\n", encoding="utf-8")
+        print(f"inventory.md：任务 {len(inv.get('tasks') or [])} 个")
+
+
+if __name__ == "__main__":
+    main()

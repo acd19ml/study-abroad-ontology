@@ -1,0 +1,283 @@
+"""End-to-end checks for job-inventory and job-semantic-extraction on an invented two-repo system.
+
+Run: python -m unittest discover -s lab/skills/tests
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import yaml
+
+SKILLS = Path(__file__).resolve().parent.parent
+INV, SEM = SKILLS / "job-inventory" / "scripts", SKILLS / "job-semantic-extraction" / "scripts"
+
+FILES = {
+    "app/pom.xml": "<project xmlns='http://maven.apache.org/POM/4.0.0'><dependencies><!-- <dependency><artifactId>ghost</artifactId></dependency> -->"
+                   "<dependency><groupId>demo.corp</groupId><artifactId>corp-timer</artifactId></dependency>"
+                   "<dependency><groupId>org.quartz-scheduler</groupId><artifactId>quartz</artifactId></dependency></dependencies></project>",
+    "app/deploy/jobs.yaml": "kind: DemoSchedule\njobs:\n- name: sync-shelf\n  period: 60\n  arg: shelfJob\n- name: sync-book\n  period: 60\n  arg: bookJob\n",
+    "app/src/SyncEntry.java": "class SyncEntry {\n  @CorpTimed(\"sync\")\n  void run(String arg) { beans.get(arg).sync(); }\n}\n",
+    "app/src/ShelfSync.java": "// 同步书架\nclass ShelfSync {\n  void sync() {\n    if (shelf.closed) return;\n    cache.put(shelf);\n  }\n}\n",
+    "app/lib/tool.jar": b"PK\x00\x01",
+    "app/img/logo.png": b"\x89PNG\x00",
+    "common/src/Register.java": "class Register {\n  String def = \"0 0/30 * * * ?\"; // 默认时间\n}\n".encode("gbk"),
+}
+RULES = """rules:
+  - {id: P1, name: 公司注解, files: ["*.java"], pattern: '@CorpTimed\\b'}
+"""
+
+
+def run(script: Path, *args, code=0):
+    r = subprocess.run([sys.executable, str(script), *map(str, args)], capture_output=True, text=True)
+    if code is not None and r.returncode != code:
+        raise AssertionError(f"{script.name} {args[:2]} -> {r.returncode}\n{r.stdout}\n{r.stderr}")
+    return r.stdout + r.stderr
+
+
+class Flow(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.root)
+        for name, text in FILES.items():
+            p = self.root / name
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(text if isinstance(text, bytes) else text.encode())
+        self.commit("app", "init")
+        (self.root / "rules.yaml").write_text(RULES, encoding="utf-8")
+        self.inv, self.sem = self.root / "inv", self.root / "sem"
+        self.repos = [f"app={self.root / 'app'}", f"common={self.root / 'common'}"]
+
+    def commit(self, repo, msg):
+        env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+               "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+        d = str(self.root / repo)
+        for args in (["init", "-q"], ["add", "-A", "-f"], ["-c", "commit.gpgsign=false", "commit", "-qm", msg]):
+            subprocess.run(["git", "-C", d, *args], check=True, env=env, capture_output=True)
+
+    def scan(self):
+        return run(INV / "scan.py", "--out", self.inv, "--repos", *self.repos, "--rules", self.root / "rules.yaml")
+
+    def hits(self):
+        return [json.loads(x) for x in (self.inv / "_state/hits.jsonl").read_text(encoding="utf-8").splitlines()]
+
+    def save(self, data):
+        (self.inv / "_state/inventory.yaml").write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+
+    def check(self, code):
+        return run(INV / "inventory.py", "check", "--out", self.inv, "--repos", *self.repos, code=code)
+
+    def hash(self, repo, path, lines=None):
+        return run(INV / "inventory.py", "hash", "--repos", f"{repo}={self.root / repo}", "--file", path,
+                   *(["--lines", lines] if lines else [])).strip()
+
+    def inventory(self):
+        """A complete record set for the invented system."""
+        self.scan()
+        snaps = yaml.safe_load((self.inv / "_state/scan.yaml").read_text(encoding="utf-8"))["snapshots"]
+        dep_file = self.inv / "_state/deps.yaml"
+        deps = yaml.safe_load(dep_file.read_text(encoding="utf-8"))
+        for d in deps:
+            if d["归类"] == "待归类":
+                d.update({"归类": "已知时钟", "依据": "注解由此提供"})
+        dep_file.write_text(yaml.safe_dump(deps, allow_unicode=True), encoding="utf-8")
+
+        def task(i, arg):
+            return {"id": i, "name": arg, "app": "library", "repo": "app", "entry": "SyncEntry#run", "register": "sync",
+                    "entry_path": "src/SyncEntry.java", "params": {"arg": arg}, "target": arg, "route": "分发", "purpose": "技术支撑",
+                    "timing": "时间触发关系已核实", "time_source": "仓内声明", "schedule": "每隔 60，单位未核实", "evidence": ["E-1", "E-2"]}
+        return {
+            "sources": [{"id": r, "app": "library", "name": r, "location": r, "snapshot": snaps[r], "scope": "全部"} for r in ("app", "common")],
+            "clocks": [{"repo": "app", "name": "公司平台", "status": "在用"}, {"repo": "common", "name": "默认时间登记", "status": "在用"}],
+            "tasks": [task("T-001", "shelfJob"), task("T-002", "bookJob")],
+            "evidence": [{"id": "E-1", "source": "app", "path": "src/SyncEntry.java", "symbol": "SyncEntry#run", "lines": "2-3",
+                          "hash": self.hash("app", "src/SyncEntry.java", "2-3"), "kind": "代码", "proves": "入口与分发"},
+                         {"id": "E-2", "source": "app", "path": "deploy/jobs.yaml", "hash": self.hash("app", "deploy/jobs.yaml"), "kind": "登记", "proves": "间隔与参数"}],
+            "findings": [{"id": "F-001", "at": "app", "how": "声明", "disposition": "关联任务", "refs": ["T-001", "T-002"], "reason": "读过代码",
+                          "covers": [{"rule": "*", "source": "app", "path": "src/*"}, {"rule": "R02", "source": "app", "path": "deploy/jobs.yaml"},
+                                     {"rule": "R03", "source": "app", "path": "deploy/jobs.yaml"}]},
+                         {"id": "F-002", "at": "app/lib", "how": "受阻", "disposition": "排除", "refs": [], "reason": "只是命令行工具",
+                          "covers": [{"rule": "BLOCKED", "source": "app", "path": "lib/tool.jar"}]},
+                         {"id": "F-004", "at": "app/pom.xml", "how": "依赖", "disposition": "排除", "refs": [], "reason": "只声明依赖，没有装配",
+                          "covers": [{"rule": "J04", "source": "app", "path": "pom.xml"}]},
+                         {"id": "F-003", "at": "common", "how": "反查", "disposition": "公共依据", "refs": [], "reason": "默认时间",
+                          "covers": [{"rule": "R01", "source": "common", "path": "src/Register.java"}]}],
+            "checks": {k: {"result": "通过", "note": "已查"} for k in ("机制检查", "关系展开", "独立漏项检查")},
+        }
+
+    def publish(self):
+        run(INV / "inventory.py", "publish", "--out", self.inv)
+        return self.inv / "handoff/latest.yaml"
+
+    def doc(self, fp, snap, extra=""):
+        tier1 = [f"{c}{i}" for c, n in (("A", 8), ("B", 6), ("C", 4), ("F", 4)) for i in range(1, n + 1)] + ["G1"]
+        must = ["ENG-PAGING", "ENG-LOSS", "ENG-STOP", "ENG-UNBOUNDED"]
+        head = "| 编号 | 项 | 内容 | 取法 | 置信度 | 证据 |\n|---|---|---|---|---|---|\n"
+        fm = {"unit_id": "T-001", "unit_type": "job", "names": {"业务名": "同步书架"}, "entry": "SyncEntry#run", "purpose": "技术支撑",
+              "in_use": "未确认", "status": "完成", "shared_units": [],
+              "run": {"run_id": "r1", "inventory_fingerprint": fp, "skill_version": "0.3", "model": "m", "sources": {"app": snap}},
+              "evidence": [{"id": "E-1", "source": "app", "path": "src/ShelfSync.java", "symbol": "ShelfSync#sync", "lines": "4-4", "kind": "代码",
+                            "hash": self.hash("app", "src/ShelfSync.java", "4-4")},
+                           {"id": "E-2", "source": "app", "path": "src/ShelfSync.java", "symbol": "ShelfSync#sync", "lines": "5-5", "kind": "代码",
+                            "hash": self.hash("app", "src/ShelfSync.java", "5-5")}]}
+        body = ["# 同步书架", "## 1 任务做什么", "更新书架缓存。〔编号 SUM-1｜取法 归｜置信度 推断｜证据 E-2〕" + extra, "## 2 什么时候执行", "无",
+                "## 3 每次处理哪些事项", head + "| RL-1 | 排除 | 已关闭的书架不处理 | 归 | 推断 | E-1 |", "## 4 按什么顺序处理", "无",
+                "## 5 遵循哪些业务规则", "无", "## 6 改变什么、影响谁", "无", "## 7 没处理成功怎么办",
+                head + "\n".join(f"| {i} | x | 未发现 | 归 | 待采集 | 查过入口 |" for i in ("IS-ENTRY", "IS-SILENT", "IS-STALL")),
+                "## 8 仍未核实的内容", "无", "## 9 依据区", head + "\n".join(f"| {i} | x | 未发现 | 归 | 待采集 | 查过入口 |" for i in tier1 + must),
+                "", "| 证据编号 | 支持什么 | 位置 | 关键原文 |\n|---|---|---|---|\n| E-1 | 排除条件 | a | `a \\| b` |\n| E-2 | 动作 | b | y |", ""]
+        return "---\n" + yaml.safe_dump(fm, allow_unicode=True, sort_keys=False) + "---\n" + "\n".join(body)
+
+    def test_contract_copies_are_identical(self):
+        self.assertEqual((INV / "contract.py").read_bytes(), (SEM / "contract.py").read_bytes())
+        self.assertEqual((INV.parent / "references/handoff.md").read_bytes(), (SEM.parent / "references/handoff.md").read_bytes())
+
+    def test_scan(self):
+        self.scan()
+        found = {(h["rule"], h["path"]) for h in self.hits()}
+        for want in [("P1", "src/SyncEntry.java"), ("R02", "deploy/jobs.yaml"), ("R01", "src/Register.java"), ("BLOCKED", "lib/tool.jar")]:
+            self.assertIn(want, found)
+        self.assertIn("默认时间", next(h["text"] for h in self.hits() if h["rule"] == "R01"))  # GBK decoded
+        deps = {d["坐标"]: d["归类"] for d in yaml.safe_load((self.inv / "_state/deps.yaml").read_text(encoding="utf-8"))}
+        self.assertEqual(deps, {"demo.corp:corp-timer": "待归类", "org.quartz-scheduler:quartz": "已知时钟"})
+
+    def test_ids_survive_line_shift(self):
+        self.scan()
+        before = {h["id"] for h in self.hits()}
+        p = self.root / "common/src/Register.java"
+        p.write_bytes(b"\n\n" + p.read_bytes())
+        self.scan()
+        self.assertEqual(before, {h["id"] for h in self.hits()})
+
+    def test_closure_states(self):
+        inv = self.inventory()
+        self.save(inv)
+        self.assertIn("范围内已闭合", self.check(0))
+
+        self.save({**inv, "findings": inv["findings"][:-1]})  # one hit without a disposition
+        self.assertIn("src/Register.java", self.check(2))
+        self.save({**inv, "checks": {}})  # agent checks never claimed as passed
+        self.assertIn("未执行\t关系展开", self.check(2))
+        self.save({**inv, "gaps": [{"id": "G-1", "what": "缺过程源码", "affects_set": True}]})
+        self.check(2)
+
+        dup = json.loads(json.dumps(inv))
+        dup["tasks"][1]["params"] = {"arg": "shelfJob"}
+        self.save(dup)
+        self.assertIn("重复", self.check(1))
+        self.assertIn("核验失败", run(INV / "inventory.py", "publish", "--out", self.inv, code=1))
+        num = json.loads(json.dumps(inv))
+        num["tasks"][0]["params"] = {"arg": 1}
+        self.save(num)
+        self.assertIn("加引号", self.check(1))
+
+        self.save(inv)
+        self.check(0)
+        (self.root / "app/src/New.java").write_text("class New {}")
+        self.commit("app", "more")
+        self.assertIn("代码仓当前是", self.check(1))
+
+    def test_platform_reconcile_both_ways(self):
+        inv = self.inventory()
+        inv["materials"] = [{"id": "MAT-1", "kind": "平台任务清单", "location": "x", "exported_at": "2026-01-01"}]
+        self.save(inv)
+        csv = self.root / "p.csv"
+        csv.write_text("名称\tURL\n书架\thttp://h/library/cb/sync?arg=shelfJob\n别的应用\thttp://h/other/cb/sync?arg=bookJob\n旧任务\thttp://h/library/cb/old\n", encoding="utf-8")
+        args = ("import-platform", "--out", self.inv, "--csv", csv, "--material", "MAT-1", "--url-col", "URL", "--name-col", "名称")
+        self.assertIn("自动对应 1 行", run(INV / "inventory.py", *args))
+        self.assertIn("导入 0 行", run(INV / "inventory.py", *args))
+        out = self.check(2)
+        self.assertIn("T-002 不在平台清单中", out)
+        self.assertIn("旧任务", out)
+
+    def test_mining_only_needs_the_handoff(self):
+        inv = self.inventory()
+        self.save(inv)
+        self.check(0)
+        moved = self.root / "elsewhere.yaml"
+        shutil.copy(self.publish(), moved)
+        shutil.rmtree(self.inv)  # the two sides share nothing but the file
+        state = self.sem / "_state"
+        repo_args = ("--repos", *self.repos)
+        run(SEM / "progress.py", "init", "--state", state, "--handoff", moved, *repo_args)
+        self.assertEqual(run(SEM / "progress.py", "next", "--state", state).count("待处理"), 2)
+
+        h = yaml.safe_load(moved.read_text(encoding="utf-8"))
+        path = self.sem / "jobs/T-001.md"
+        path.parent.mkdir(parents=True)
+        path.write_text(self.doc(h["fingerprint"], h["sources"][0]["snapshot"]), encoding="utf-8")
+        rep = json.loads(run(SEM / "validate_doc.py", path, *repo_args))
+        self.assertEqual((rep["errors"], rep["warnings"]), ([], []))
+        run(SEM / "progress.py", "done", "T-001", "--doc", path, "--state", state, *repo_args)
+        run(SEM / "progress.py", "feedback", "--out", self.sem, "--kind", "漏检", "--at", "app:src/X.java", "--text", "还有一个入口")
+        run(SEM / "build_index.py", "--out", self.sem)
+        index = (self.sem / "index.md").read_text(encoding="utf-8")
+        self.assertIn("同步书架", index)
+        self.assertIn("漏检 1 项", index)
+        self.assertNotIn("清单不完整", index)
+
+        # one line of evidence changes: only the conclusion that cites it must be redone
+        p = self.root / "app/src/ShelfSync.java"
+        p.write_text(p.read_text(encoding="utf-8").replace("cache.put(shelf)", "cache.put(shelf, 5)"), encoding="utf-8")
+        self.commit("app", "change")
+        new = subprocess.run(["git", "-C", str(self.root / "app"), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        repo = f"app={self.root / 'app'}@{new}"
+        self.assertIn("T-001", run(SEM / "impact.py", "affected", "--out", self.sem, "--repo", repo))
+        reuse = yaml.safe_load(run(SEM / "impact.py", "reuse", "--doc", path, "--repo", repo))
+        self.assertIn("RL-1", reuse["reusable"])
+        self.assertIn("SUM-1", reuse["redo"])
+
+    def test_new_release_resets_only_changed_tasks(self):
+        inv = self.inventory()
+        self.save(inv)
+        self.check(0)
+        first = self.root / "one.yaml"
+        shutil.copy(self.publish(), first)
+        state = self.sem / "_state"
+        run(SEM / "progress.py", "init", "--state", state, "--handoff", first)
+        run(SEM / "progress.py", "add-shared", "table-x", "--type", "table", "--state", state)
+        pf = state / "progress.yaml"
+        data = yaml.safe_load(pf.read_text(encoding="utf-8"))
+        for u in data["units"].values():
+            u["status"] = "完成"
+        pf.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+        inv["tasks"][0]["target"] = "otherTarget"
+        inv["tasks"].pop()
+        inv["findings"][0]["refs"] = ["T-001"]
+        self.save(inv)
+        self.check(0)
+        self.assertEqual(run(SEM / "progress.py", "next", "--state", state), "")  # publishing alone changes nothing here
+        run(SEM / "progress.py", "init", "--state", state, "--handoff", self.publish())
+        units = yaml.safe_load(pf.read_text(encoding="utf-8"))["units"]
+        self.assertEqual({k: v["status"] for k, v in units.items()}, {"T-001": "待处理", "T-002": "已移出", "table-x": "完成"})
+        self.assertEqual(len(list((self.inv / "handoff").glob("*.yaml"))), 3)  # two releases + latest
+
+    def test_tampered_handoff_is_refused(self):
+        self.save(self.inventory())
+        self.check(0)
+        p = self.publish()
+        h = yaml.safe_load(p.read_text(encoding="utf-8"))
+        h["tasks"].pop()
+        p.write_text(yaml.safe_dump(h, allow_unicode=True), encoding="utf-8")
+        self.assertIn("指纹不一致", run(SEM / "progress.py", "init", "--state", self.sem / "_state", "--handoff", p, code=1))
+
+    def test_doc_errors(self):
+        self.save(self.inventory())
+        self.check(0)
+        h = yaml.safe_load(self.publish().read_text(encoding="utf-8"))
+        text = self.doc(h["fingerprint"], h["sources"][0]["snapshot"], extra="调用 cachePut 写入 shelf_t")
+        p = self.root / "d.md"
+        p.write_text(text.replace("证据 E-2〕", "证据 E-9〕").replace("| B2 |", "| ZZ |"), encoding="utf-8")
+        rep = json.loads(run(SEM / "validate_doc.py", p, "--repos", *self.repos, code=1))
+        joined = "\n".join(rep["errors"])
+        self.assertIn("E-9", joined)
+        self.assertIn("B2", joined)
+        self.assertIn("cachePut", "\n".join(rep["warnings"]))
+
+
+if __name__ == "__main__":
+    unittest.main()
