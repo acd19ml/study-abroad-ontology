@@ -104,7 +104,11 @@ test("choosing an offered instance makes it the focus of the next question", asy
   page("/ask/c1");
   const choices = await screen.findByTestId("choices");
   serve((m, p, b) => (p.endsWith("/focus") ? [200, { ok: true }] : base(m, p, b)));
+  expect(within(choices).getAllByRole("radio").map((x) => (x as HTMLInputElement).checked)).toEqual([false, false]);
   await userEvent.click(within(choices).getByText(/o2/));
+  expect((within(choices).getAllByRole("radio")[1] as HTMLInputElement).checked).toBe(true);  // 看得出选了哪个
+  expect((screen.getByLabelText("问题") as HTMLTextAreaElement).value).toBe("哪张");  // 原问题放回输入框，由提问人发送
+  expect(calls.some((c) => c.method === "POST")).toBe(false);  // 点选不自动发问
   expect(calls).toContainEqual({ method: "PUT", path: "/api/conversations/c1/focus", body: { focus: [{ 类型: "obj.t.order", id: "o2" }] } });
 });
 

@@ -169,7 +169,8 @@ export function Ask() {
             </div>,
             <Card key={`${m.id || k}-a`} size="small">
               <Answer parts={m.parts} steps={stepsOf(m.steps)} progress={m.progress} status={m.status} failed={m.failed_step}
-                names={names} onChoose={(i) => saveFocus([i])}
+                names={names} chosen={focus.map((f) => f.id)}
+                onChoose={(i) => { saveFocus([i]); setQuestion((q) => q || m.question); }}
                 onReason={() => openSide(keyOf(m), "reason", null)}
                 onCite={(para, n) => openSide(keyOf(m), "basis", { para, n })} />
               {m !== live && <AnswerFooter runId={m.run_id} status={m.status} marked={m.marked_wrong}

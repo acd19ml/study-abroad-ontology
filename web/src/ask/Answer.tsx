@@ -1,6 +1,6 @@
 // 一问的回答（回答协议 docs/design/ask-ai-answer.md 第 2～4 节）：系统推送的卡片、比较表、点选组件，模型的文字段。
 // 文字中的 [[n]] 换成引用到的值（行内微组件），悬停看来源；解析不到的标“无依据”。不渲染模型给的 HTML。
-import { Button, Card, Collapse, Descriptions, Progress, Space, Table, Tag, Tooltip, Typography } from "antd";
+import { Button, Card, Collapse, Descriptions, Progress, Radio, Space, Table, Tag, Tooltip, Typography } from "antd";
 import Markdown from "react-markdown";
 import { ElementName } from "../model/labels";
 import { ACTOR_STYLE } from "../model/kinds";
@@ -83,9 +83,9 @@ function TextView({ t, onCite }: { t: Extract<Part, { type: "text" }>; onCite?: 
   );
 }
 
-export function Answer({ parts, steps, progress, status, failed, onChoose, names, onCite, onReason }: {
+export function Answer({ parts, steps, progress, status, failed, onChoose, chosen, names, onCite, onReason }: {
   parts: Part[]; steps?: GStep[]; progress?: { done: number; total: number } | null; status: string; failed?: string | null;
-  onChoose?: (i: Instance) => void; names: Record<string, string>; onCite?: (para: number, n: number) => void; onReason?: () => void;
+  onChoose?: (i: Instance) => void; chosen?: string[]; names: Record<string, string>; onCite?: (para: number, n: number) => void; onReason?: () => void;
 }) {
   const cards = Object.fromEntries(parts.filter((p) => p.type === "card").map((p) => [(p as { card: string }).card, p])) as Record<string, Extract<Part, { type: "card" }>>;
   return (
@@ -102,14 +102,13 @@ export function Answer({ parts, steps, progress, status, failed, onChoose, names
         if (p.type === "card") return <CardView key={k} c={p} names={names} />;
         if (p.type === "table") return <TableView key={k} t={p} cards={cards} names={names} />;
         if (p.type === "choices") return (
-          <Space key={k} wrap data-testid="choices">
-            {p.note && <span>{p.note}</span>}
-            {p.instances.map((i) => (
-              <Tag.CheckableTag key={i.id} checked={false} onChange={() => onChoose?.(i)}>
-                <ObjectRef o={i} names={names} />
-              </Tag.CheckableTag>
-            ))}
-          </Space>
+          <Card key={k} size="small" data-testid="choices" title={p.note ?? "选一个"} className="ask-choices">
+            <Radio.Group value={p.instances.find((i) => chosen?.includes(i.id))?.id ?? null} disabled={!onChoose}
+              onChange={(e) => onChoose?.(p.instances.find((i) => i.id === e.target.value)!)}>
+              {p.instances.map((i) => <Radio key={i.id} value={i.id}><ObjectRef o={i} names={names} /></Radio>)}
+            </Radio.Group>
+            {onChoose && <Typography.Text type="secondary">点选后成为当前对象，再点发送</Typography.Text>}
+          </Card>
         );
         return <TextView key={k} t={p} onCite={onCite} />;
       })}
