@@ -1,0 +1,144 @@
+# 六个项目的样例（人工整理，不经大模型接口）。每项：[值, 页面（why 的片段）, 依据短句]；短句由 check.py 在抓到的原文里核对。
+# “未找到”的写 [~, 查过的页面, ~]。scope 空着表示项目自己写的；“全校”表示取自全校共用页。
+cityu-p79:
+  基本情况:
+    - [代码 P79；2027 年入学；全日制 1 年 / 兼读 2 年；30 学分；计划招 150 人, 项目页, 'Full-time: 1 year']
+    - [授课语言英语（全校默认，除非项目另有说明）, 全校页：申请说明, "English is the University's medium of instruction"]
+  费用:
+    - [申请费 HK$600, 全校页：申请说明, 'is HK$600']
+    - [接受录取要交留位费，不退（金额未写）, 全校页：申请说明, 'pay the acceptance fee in full']
+    - [~, 学费在另一页，返回站点验证页，没读到, ~]
+  批次:
+    - [2026-09-15 开放，2027-03-31 截止；滚动录取，招满即止, 项目页, 'rolling basis']
+  其他文书与 PS:
+    - [方向选择说明：一页 PDF，写明四个方向选哪个和理由；有官方表格, 项目页, 'one-page PDF file']
+    - [~, 项目页与申请说明没写 PS 要求；Applicant Statement 页返回站点验证页, ~]
+  材料:
+    - [学位证；内地学历另附学位在线验证报告, 全校页：申请说明, 'official degree certificate']
+  语言:
+    - [托福 79（2026-01-21 前）/ 4（之后）；雅思 6.0；六级 450, 项目页, 'overall band score of 6.0']
+    - [托福、雅思两年有效；不收家考、单科重考等, 项目页, 'considered valid for two years']
+  入学条件与申请过程:
+    - [有学位，最好有 STEM 背景, 项目页, 'preferably with academic background']
+  课程与特色:
+    - [核心 15 学分 + 所选方向的选修 15 学分, 项目网站, 'Core Courses (15 credit units)']
+    - [培养目标、就业方向均有, 项目页, 'pursue diverse roles']
+  限制与联系:
+    - [不得把申请委托给第三方或中介，不得替他人建账号；违者取消资格, 全校页：申请说明, 'Entrust their application to a third party or an intermediary agency']
+hkbu-aidm:
+  基本情况:
+    - [2027 年 9 月入学；全日制 1 年 / 兼读 2 年；30 学分；英语授课, 项目页, 'Full-time: 1 year; Part-time: 2 years']
+  费用:
+    - [学费 HK$180000；有入学奖学金, 项目页, 'HK$180,000/programme']
+    - [接受录取要交确认费，不退, 全校页：接受录取, 'non-refundable admission confirmation fee']
+  批次:
+    - [2026-10-06 开放；非本地 2027-06-07、本地 2027-07-23 截止, 项目页, '7 Jun 2027 (non-local)']
+  其他文书与 PS:
+    - [500 词英文意向书, 项目页, '500-word letter of interest']
+    - [作品集, 项目页, 'work portfolio']
+  材料:
+    - [两位推荐人；学校发邮件请其在线填写推荐表, 全校页：所需文件, 'references from two referees']
+    - [身份证件、学位证、成绩单、英语成绩, 全校页：所需文件, 'Your identity document']
+  语言:
+    - [项目：雅思 6.0；托福 74；六级 450；录取信发出前两年内, 项目页, 'overall band score of at least 6.0']
+    - [全校一般要求更高（雅思 6.5、托福 79）；以项目写的为准, 全校页：入学要求, 'Overall Band at 6.5']
+  入学条件与申请过程:
+    - [荣誉学士学位；入围者可能面试, 项目页, 'Short-listed applicants may be interviewed']
+  课程与特色:
+    - [项目页写必修 15 + 选修 15, 项目页, 'Required Courses']
+    - [项目网站写衔接课 6 + 核心 12 + 选修 12，与上一条不同, 项目网站, '6 units of bridging courses']
+  限制与联系:
+    - [学校不委托任何中介办理申请，请直接向学校提交, 全校页：所需文件, 'does not entrust any third-party intermediary']
+    - [aidm@hkbu.edu.hk, 项目页, 'aidm@hkbu.edu.hk']
+polyu-aibd:
+  基本情况:
+    - [代码 62037；2027 年 9 月入学；全日制 1 年 / 兼读 2 年；31 学分, 项目页, '1 year (Full-time)']
+    - [~, 看过项目页、系网站和 FAQ，没写授课语言, ~]
+  费用:
+    - [每学分 HK$13500（诚信课 1 学分免费）, 项目页, 'HK$13,500 per credit']
+    - [~, 申请费：看过网上申请、其他费用两页，没写金额, ~]
+  批次:
+    - [首轮 2026-10-20；主轮 2027-02-25；本地与非本地相同, 项目页, 'Early Round: 2026-10-20']
+  其他文书与 PS:
+    - [全校附加文件页列出本项目，没有要求个人陈述, 全校页：附加文件, 'Programme Code: 62037']
+  材料:
+    - [雇主推荐信（优先但不强制）；成绩单和毕业证, 项目页, 'Preferred but not compulsory']
+  语言:
+    - [雅思 6.0；托福 80 / 4.5；两年内、同一次考试（项目未另设要求）, 全校页：入学与语言要求, 'Overall Band score of 6.0']
+  入学条件与申请过程:
+    - [计算机、工程、数学等相关学位；其他专业要 3 年 IT 工作经验, 项目页, 'at least 3 years of relevant work experience']
+  课程与特色:
+    - [两种修读方式（选修或论文）, 项目页, 'Option 2']
+    - [具体科目表, 菜单：Curriculum, 'COMP5434 Big Data Computing']
+  限制与联系:
+    - [非本地生只能读全日制, 项目页, 'must be registered as full-time students']
+    - [学校不授权任何人或机构代为招生，请本人直接提交, 全校页：网上申请, 'authorize any person, organisation or agency']
+eduhk-aiiv:
+  基本情况:
+    - [一年全日制 A1M163 / 两年兼读 C2M074；30 学分, 项目页, 'A1M163']
+    - [授课语言：中文（普通话为主）, 项目页, '普通話為主']
+  费用:
+    - [学费 HK$280000；学院奖学金 HK$30000, 项目页, '280,000']
+    - [申请费：本地 HK$300、非本地 HK$400, 全校页：申请人常见问题, 'HK$300 and HK$400']
+  批次:
+    - [2026-10-05 开放；首轮 2027-01-04；主轮 2027-02-15；非本地 2027-05-10, 全校页：申请排期, 'Early Round Application Deadline']
+    - [排期页注明个别项目可能更早截止, 全校页：申请排期, 'Some programmes may close applications earlier']
+  其他文书与 PS:
+    - [~, 看过项目页和全校的入学要求、常见问题、证明文件说明，没写 PS 要求, ~]
+  材料:
+    - [内地学历：学位证和毕业证原件扫描、六个月内有效的学信网报告、最终成绩单, 项目页, '六個月內有效']
+  语言:
+    - [英语授课项目：雅思 6.0；托福 80 / 4；六级 430, 全校页：入学要求, '總分430']
+    - [中文授课项目看各项目自己的要求，本项目没写，要向学校核实, 全校页：入学要求, '個別課程或設有特定的入學語文能力要求']
+  入学条件与申请过程:
+    - [认可的学士学位，各专业均可；可能面试, 项目页, '或需參與入學面試']
+  课程与特色:
+    - [必修 12 + 选修 18 学分；可走专题研究；每科都有介绍, 项目页, '授課科目路徑']
+  限制与联系:
+    - [不鼓励委托第三方代理；申请人须自己在系统提交并留本人联系方式, 项目页, '亦不鼓勵學生委託第三方代理']
+    - [内地学历认证会查在港停留时间, 项目页, '出入境記錄']
+lu-aais:
+  基本情况:
+    - [一年全日制（最长三年）；30 学分, 菜单：Curriculum, 'one year of full-time study']
+    - [授课语言英语（只写在宣传册里）, 菜单：Download Programme Brochure, 'Medium of Instruction']
+  费用:
+    - [学费：2027 年 1 月入学 HK$289000，9 月入学 HK$293000, 菜单：Tuition, 'HK$293,000']
+    - [申请费 HK$400；每门预修课 HK$3000；押金 HK$600, 菜单：Tuition, 'HK$3,000']
+  批次:
+    - [1 月入学 2026-11-30 截止；9 月入学首轮 2027-04-30、末轮 2027-06-30, 菜单：Application Procedure, 'Spring admission application deadline']
+    - [研究生院只写 2026-09-01 至 2027-06-30, 项目页, '30 Jun 2027']
+  其他文书与 PS:
+    - [要交个人陈述，没写篇幅, 全校页：申请说明, 'Personal statement']
+  材料:
+    - [中英文学信网学位验证报告；成绩单要附评分说明；推荐信（如有）；简历, 全校页：申请说明, 'Reference letters (if any)']
+  语言:
+    - [雅思 6.0；托福 79 / 4；六级 430 且要证明口语, 菜单：Admission Requirements, 'proof of competency in spoken English']
+    - [雅思、托福两年有效，六级五年, 菜单：Admission Requirements, 'five-year validity period']
+  入学条件与申请过程:
+    - [相关学士学位；没有数学或计算机背景的要先修预修课, 菜单：Admission Requirements, 'pre-entry course(s)']
+    - [可能面试；面试后 2 到 4 周出结果, 菜单：Application Procedure, '2 to 4 weeks after the interview']
+  课程与特色:
+    - [8 门必修 + 2 门选修；项目亮点与每门课介绍各有单独一页, 菜单：Curriculum, 'eight required courses']
+  限制与联系:
+    - [~, 没看到关于委托中介的规定, ~]
+lu-machi:
+  基本情况:
+    - [只收全日制；30 学分, 菜单：Admission, 'has no longer been accepted']
+    - [另有 Global Chinese Studies 方向，必修和选修都不同, 菜单：Global Chinese Studies, 'Concentration Core Courses']
+  费用:
+    - [2027-28 学费 HK$175000；申请费 HK$400；签证申请费 HK$700；毕业费 HK$600, 菜单：Admission, 'total HKD175,000']
+    - [985、211、双一流毕业生可获 1 万到 3 万入学奖学金, 菜单：Admission, 'HKD 10,000 to HKD 30,000']
+  批次:
+    - [2026-09-01 至 2027-05-15, 菜单：Admission, '15th May 2027']
+  其他文书与 PS:
+    - [要交个人陈述，没写篇幅, 全校页：申请说明, 'Personal statement']
+  材料:
+    - [同岭南全校要求, 全校页：申请说明, 'Verification proof by third-party authorities']
+  语言:
+    - [2027-28 起不要求英语成绩（写在 News 栏）；覆盖全校的雅思 6.0 要求, 菜单：Admission, 'there is no English entrance requirement']
+  入学条件与申请过程:
+    - [相关学士学位；须面试, 菜单：Admission, 'be interviewed by a panel']
+  课程与特色:
+    - [必修 12 学分 + 6 门选修；含创作与学位论文, 项目网站, 'Directed Thesis']
+  限制与联系:
+    - [非本地生须经系里申请签证, 菜单：Admission, 'must apply for an entry permit or student visa through the department']

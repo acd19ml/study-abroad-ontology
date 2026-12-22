@@ -1,0 +1,24 @@
+# 归类先看标题（heading），先匹配先得；标题认不出时逐行看内容（content）。名称对应与用户议定的九类（Q-266）；“不收”是明确排除的内容。
+classes:
+  - {name: 不收, heading: 'grading system|degree classification|graduation require|^graduation$|progression|academic staff|administrative staff|faculty & staff|^(prof|dr|mr|ms)\.? |student message|sharing|免責|disclaimer|誠信|bribery|policies|privacy|cookie|collection statement|direct marketing|insurance|learn more about|information for .* staff|accommodation|cost of living|message from'}
+  - {name: 限制与联系, heading: '查詢|課程主任|non-local|visa|enquir|contact|非本地|內地國'}
+  - {name: 基本情况, heading: '課程編號|授課語言$'}
+  - {name: 费用, heading: 'fee|scholarship|financial|deposit|payment|學費|獎學金', content: 'HK\$|HKD|scholarship|tuition|港幣'}
+  - {name: 批次, heading: 'deadline|cut.?off|application (period|start|date)|admission(s)? (schedule|timeline)|early round|main round|截止|申請日期|schedule for', content: 'deadline|start from|apply by|intake .*open|截止'}
+  - {name: 其他文书与 PS, heading: 'personal statement|applicant statement|statement$|letter of interest|portfolio|study plan|^others$|自述', content: 'letter of interest|personal statement|portfolio|essay'}
+  - {name: 语言, heading: 'english|language (proficiency|require)|ielts|toefl|語文|英語|授課語言的課程', content: 'english|ielts|toefl|cet-?6'}
+  - {name: 材料, heading: 'supporting document|documents? required|additional document|documents to be submitted|transcript|certificate|recommendation|referee|confidential reference|photocopies|證明文件|文件', content: 'transcript|certificate|referee'}
+  - {name: 入学条件, heading: 'entrance|entry require|admission (require|criteria)|academic qualification|general require|eligib|入學要求|特定要求', content: "bachelor"}
+  - {name: 申请过程, heading: 'procedure|how to apply|selection|interview|processing|admission result|^application|application (procedure|result|status)|pre-entry|accept an offer|deferred|面試|申請', content: 'interview'}
+  - {name: 课程与特色, heading: 'curriculum|course|subject|programme (structure|content|aim|highlight|overview|objective)|^aims|learning outcome|characteristic|feature|unique|career|prospect|concentration|track|^outline|syllab|award requirement|dissertation|credit transfer|about this programme|^schedule$|課程|科目|就業|學生', content: 'programme|credit|課程'}
+  - {name: 基本情况, heading: 'mode|duration|study period|medium|programme code|stream code|credits?|units|fund|intake|year of entry|entrance year|department|school of|teaching|time & venue|授課|編號|上課|^nature$'}
+  - {name: 限制与联系, heading: 'remark|note|director|leader|programme office|主任'}
+# 标题说不收，但行里出现这些就不许丢
+key: 'ielts|toefl|cet-?6|english (entrance|language|requirement)|deadline|截止|entrance requirement|application .* start|personal statement|HK\$|HKD'
+# 到这个标题为止，后面是别的项目
+stop: '^view other programmes'
+# 不是 h 标签、单独成行时也当标题的字段名
+label: '(year of entry|entrance year|entry|application deadline|cut off date|application start date|(non-)?local application( deadline)?s?|mode of study|study mode|mode of funding|funding|fund type|nature|tuition fees?|application fee|programme code|stream code|normal duration|(normal|maximum) (study period|period of study)|(minimum no\. of )?credits? required( for graduation)?|minimum no\. of credits required|indicative intake target|mode of processing|programme leader(\(s\))?|programme director|programme office|medium of instruction|selection process|academic qualification|language proficiency requirement|others|study curriculum|programme structure|aims|general enquiries|enquiries|remarks|personal statement|transcript / certificate|curriculum vitae|employer.s recommendation|english language requirement|general requirement|english proficiency requirements|課程編號|課程主任|授課語言|上課地點|學費|supporting documents|track selection statement|entrance requirements|scholarships?|view other programmes|procedures|policies|student message)'
+# 从项目页跟随的链接文字（网址还须匹配各项目的 named）
+follow: 'tuition fee|statement|leaflet|brochure|entrance|admission|require|document|deadline|curriculum|課程|入學|download'
+skip: 'student.portal|sitemap|staff|/news|event|gallery|login|\.(jpg|png|mp4)|mailto|facebook|/zh-?h|/tc/|/sc/|current-student|alumni|undergrad|research-degree|professional-doctorate'

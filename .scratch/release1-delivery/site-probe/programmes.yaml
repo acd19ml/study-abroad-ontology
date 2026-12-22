@@ -1,0 +1,63 @@
+# 用户指定的六个项目（2026-12-22）。entry 是学校招生列表指向的项目页；site 用来认出页面上的项目网站链接；
+# named 限制页内链接只跟本项目的；extra 是该校各项目共用的页面，每校配置一次。
+- key: cityu-p79
+  name: 城大 · MSc Artificial Intelligence for Sciences（P79）
+  domain: cityu.edu.hk
+  entry: https://www.cb.cityu.edu.hk/en/pg/programme/program-list/2027/college-of-computing/department-of-data-science/p79
+  site: 'ds\.cityu\.edu\.hk/.*msaifs'
+  named: 'msaifs|P79'
+  extra:
+    申请说明: https://www.cb.cityu.edu.hk/en/pg/taught-postgraduate-programmes/apply-now
+    入学要求: https://www.cb.cityu.edu.hk/en/pg/taught-postgraduate-programmes/entrance-requirements
+    Applicant Statement: https://www.cityu.edu.hk/sgs/files/master_admission/Applicant_Statement.html
+- key: hkbu-aidm
+  name: 浸大 · MSc in AI and Digital Media
+  domain: hkbu.edu.hk
+  entry: https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-ai-and-digital-media
+  site: 'comm\.hkbu\.edu\.hk/en/.*aidm'
+  named: 'aidm|ai-and-digital-media'
+  extra:
+    所需文件: https://ar.hkbu.edu.hk/tpg-studies/prospective-student/how-to-apply/2-submit-application-documents-required
+    入学要求: https://ar.hkbu.edu.hk/tpg-admissions/admission-requirements
+    申请时间: https://ar.hkbu.edu.hk/tpg-studies/prospective-student/how-to-apply/1-plan-your-study-admission-timeline
+    接受录取: https://ar.hkbu.edu.hk/tpg-studies/prospective-student/how-to-apply/4-accept-offer-offer-acceptance
+    申请人常见问题: https://ar.hkbu.edu.hk/tpg-studies/faq/before-submission-of-admission-application
+- key: polyu-aibd
+  name: 理大 · MSc in Artificial Intelligence and Big Data Computing（62037）
+  domain: polyu.edu.hk
+  entry: https://www.polyu.edu.hk/study/pg/tpg/2027/62037-fai-pai
+  site: '/dsai/study/.*mscaibd'
+  named: '62037|mscaibd'
+  extra:
+    入学与语言要求: https://www.polyu.edu.hk/study/pg/taught-postgraduate/admission-requirements-tpg
+    附加文件: https://www.polyu.edu.hk/study/pg/taught-postgraduate/additional-supporting-documents-required-application-admissions-tpg
+    网上申请: https://www.polyu.edu.hk/study/pg/taught-postgraduate/online-application-tpg
+    其他费用: https://www.polyu.edu.hk/study/pg/taught-postgraduate/other-fees-and-expenses-tpg
+- key: eduhk-aiiv
+  name: 教大 · 人工智能創新與創業理學碩士（A1M163 / C2M074）
+  domain: eduhk.hk
+  entry: https://aapsef.eduhk.hk/zht/study/prospective-students/academic-programmes/MScAIIV
+  site: '^$'
+  named: 'MScAIIV'
+  extra:
+    申请排期: https://www.eduhk.hk/acadprog/postgrad/schedule_index.html
+    入学要求: https://www.eduhk.hk/acadprog/zh-hant/EnReq(Pg)/index.html
+    申请人常见问题: https://www.eduhk.hk/acadprog/zh-hant/FAQS/index.htm
+    证明文件说明: https://www.eduhk.hk/acadprog/downloads/Submission_of_Supporting_Documents.pdf
+- key: lu-aais
+  name: 岭南 · MSc in Agentic AI Systems
+  domain: ln.edu.hk
+  entry: https://www.ln.edu.hk/sgs/programmes-on-offer/master-of-science-in-agentic-ai-systems
+  list: &lulist https://www.ln.edu.hk/sgs/programmes-on-offer
+  site: 'sds/dai/mscaais'
+  named: 'mscaais'
+  extra: &lu
+    申请说明: https://www.ln.edu.hk/sgs/for-prospective-students/taught-postgraduate-programmes/admission-information
+- key: lu-machi
+  name: 岭南 · MA in Chinese（含 Global Chinese Studies）
+  domain: ln.edu.hk
+  entry: https://www.ln.edu.hk/sgs/programmes-on-offer/master-of-arts-in-chinese
+  list: *lulist
+  site: 'edu.hk/chi/machi'
+  named: 'machi'
+  extra: *lu
