@@ -14,6 +14,7 @@ from server.calendar_day import local_day
 APP = "申请"
 INTENTION = "act.apply.record_intention"
 CHANGE_ROUND = "act.apply.change_target_round"
+ACK_CHANGES = "act.apply.acknowledge_requirement_changes"
 MARK_FINAL = "act.apply.mark_other_materials_final"
 UNMARK_FINAL = "act.apply.unmark_other_materials_final"
 SEND = "act.apply.send_checklist"
@@ -25,7 +26,7 @@ CORRECT = "act.apply.correct_submitted"
 ABANDON = "act.apply.abandon_application"
 RESTORE = "act.apply.restore_application"
 REFRESH_PS = "act.apply.refresh_checklist_ps"
-ACTIVITIES = [INTENTION, CHANGE_ROUND, MARK_FINAL, UNMARK_FINAL, SEND, CONFIRM, UNDO_CONFIRM, REPLACE, SUBMITTED, CORRECT,
+ACTIVITIES = [INTENTION, CHANGE_ROUND, ACK_CHANGES, MARK_FINAL, UNMARK_FINAL, SEND, CONFIRM, UNDO_CONFIRM, REPLACE, SUBMITTED, CORRECT,
               ABANDON, RESTORE, REFRESH_PS]
 FINAL_CONFIRMED = "student_final_confirmed"  # PS 版本.状态：学生已最终确认（取值编号）
 TODAY = "今天"  # 系统参数：学校所在地的当天日期（rules.md 第 3 节）
@@ -74,6 +75,15 @@ def register(reg: Registry, projection, clock=None) -> None:
                                 " WHERE r.id = %s AND a.id = %s", (target, aid)).fetchone():
             raise InputError("所选的批次不属于这个申请适用的要求")
         return Writes(rows=[Row("application", aid, {"target_round_id": target})])
+
+    @reg.handles(ACK_CHANGES)
+    def acknowledge_changes(ctx):
+        """知悉要求变化（Q-260）：记到看到的最近一条为止；看的时候又同步出来的不算看过。只前移，不后退。"""
+        aid = ctx.request.target[1]
+        seen = ctx.conn.execute("SELECT greatest(a.changes_seen_until, (SELECT max(x.synced_at) FROM requirement_change x"
+                                " WHERE x.program_requirement_id = a.program_requirement_id AND x.synced_at <= %s))"
+                                " FROM application a WHERE a.id = %s", (ctx.request.inputs["看到的最近一条变化"], aid)).fetchone()[0]
+        return Writes(rows=[Row("application", aid, {"changes_seen_until": seen} if seen else {})])
 
     @reg.handles(MARK_FINAL)
     def mark_final(ctx):

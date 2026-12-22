@@ -680,6 +680,12 @@ objects:
       meaning: 打算赶的申请批次；建立申请时默认为还没截止的最早一批，顾问可以改选。已递交的申请即为实际递交的批次（Q-181）
       when_empty: 项目还没有批次信息
       refs: [US-0504-AC6, BR-41, Q-181]
+    - key: changes_seen_until
+      name: 要求变化已知悉到
+      type: 时间
+      meaning: 顾问点“已知悉”时看到的最近一条要求变化的同步时间；工作台只列在它之后（没有时为建立申请之后）的、该申请适用的项目要求的差异记录（Q-260）
+      when_empty: 还没有点过已知悉
+      refs: [US-0403-AC6, Q-260]
     - key: submit_corrections
       name: 递交记录改正
       type: 列表

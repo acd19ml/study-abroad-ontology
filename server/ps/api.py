@@ -24,10 +24,15 @@ def mount(app) -> None:
 
     run = web.command
 
+    def current_draft(c, aid):
+        return queries.current_draft(c, aid, (EVT_VOIDED, VOIDED_BY_RECHECK))
+
+    app.state.current_draft = current_draft  # 申请模块列“进行中的申请”用
+
     def todo(s, c):
         """工作台：还没递交的申请中，当前稿件检查不合格（其中最终确认因此作废的另列）、合格而等学生定稿的。"""
         for a in app.state.active_applications(c):
-            v = queries.current_draft(c, a["id"], (EVT_VOIDED, VOIDED_BY_RECHECK))
+            v = current_draft(c, a["id"])
             if v is None or v["status"] not in ("check_failed", "check_passed"):
                 continue
             category = "awaiting_final" if v["status"] == "check_passed" else "final_voided" if v["voided_at"] else "check_failed"

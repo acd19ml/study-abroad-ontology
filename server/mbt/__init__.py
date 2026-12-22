@@ -324,6 +324,10 @@ def _iso(v: str) -> bool:
 _NOPE = object()
 
 
+# 有格式要求的文字参数的样例
+SAMPLE_TEXT = {"date": "2027-01-01", "date-time": "2027-01-01T00:00:00Z"}
+
+
 class Builder:
     def __init__(self, conn, p: Projection, schema: Schema):
         self.conn, self.p, self.s = conn, p, schema
@@ -537,7 +541,7 @@ def _body(schema, given):
             prop = next((x for x in prop.get("anyOf", []) if x.get("type") != "null"), prop)  # 几种类型都收的取第一种
             t = prop.get("type")
             body[name] = prop["enum"][0] if "enum" in prop else {"integer": 5, "number": 5, "boolean": False,
-                                                                   "array": [], "object": {}}.get(t, "样例")
+                                                                   "array": [], "object": {}}.get(t, SAMPLE_TEXT.get(prop.get("format"), "样例"))
     return body
 
 

@@ -34,9 +34,9 @@ def env(empty_db):
         def get(self, path):
             return client.get(f"/api{path}").json()
 
-        def application(self, pending=(), **req):
-            student = self.post("/students", {"name": "虚构学生", "study_status": "undergraduate"}).json()["written"]["student"][0]
-            pid = _ins(db, "program", school_id=school, program_name="虚构项目", program_page=[])
+        def application(self, pending=(), name="", **req):
+            student = self.post("/students", {"name": f"虚构学生{name}", "study_status": "undergraduate"}).json()["written"]["student"][0]
+            pid = _ins(db, "program", school_id=school, program_name=f"虚构项目{name}", program_page=[])
             _ins(db, "program_stream", program_id=pid, stream="")
             rid = _ins(db, "program_requirement", program_id=pid, season="2027-09", stream="", ps_submission="upload",
                        obtained_by="rule_parsed", **req)

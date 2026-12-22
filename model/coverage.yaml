@@ -27,7 +27,8 @@ US-0103-AC7:
 US-0103-AC8:
   - gap: 签约前初步匹配在后续发布，轮到该发布时深入建模（Q-174，OQ-31）
 US-0403-AC6:
-  - gap: 发布 1 在工作台列出涉及进行中申请的要求变化；工作台待办在 BA-L1 中尚未建模，补画板时一并补（Q-178）
+  - {at: act.apply.acknowledge_requirement_changes, p: 这些变化不再列在工作台}
+  - {at: obj.apply.application/要求变化已知悉到, p: 工作台只列在它之后}
 US-0504-AC5:
   - {at: act.apply.record_intention, p: 发布 1 从项目知识库直接选}
 US-0504-AC6:

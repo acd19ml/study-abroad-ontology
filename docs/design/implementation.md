@@ -155,6 +155,7 @@
 | `GET /applications?student=&status=`；`GET /applications/{id}` | `obj.apply.application`、`obj.apply.material_checklist`、`obj.apply.checklist_item` |
 | `POST /applications`（学生、项目、申请季、分支、目标批次） | `act.apply.record_intention` |
 | `POST /applications/{id}/change-target-round` | `act.apply.change_target_round` |
+| `POST /applications/{id}/acknowledge-requirement-changes` | `act.apply.acknowledge_requirement_changes` |
 | `POST /applications/{id}/mark-other-materials-final`；`POST /applications/{id}/unmark-other-materials-final` | `act.apply.mark_other_materials_final`、`act.apply.unmark_other_materials_final`（Q-199） |
 | `POST /applications/{id}/send-checklist` | `act.apply.send_checklist` |
 | `POST /applications/{id}/checklist-confirmations`（清单项 ID 列表，全部确认即传全部） | `act.apply.record_checklist_confirmation` |
@@ -183,6 +184,8 @@
 ### 2.8 工作台
 
 `GET /workbench-items`：汇总项目要求有变化、冲突待确认、AI 抽取待核对、逐项待核对（Q-215）、解析失败待处理、待递交等事项。偏离“查询不按页面定制”，理由：这些事项分散在多个对象上，工作台需要一次取齐（Q-199）。
+
+`GET /active-applications`：工作台“进行中的申请”。还没递交的申请，按目标批次的截止日期排序，没有截止日期的在后；每条带当前稿件、下一步（代号，说法由页面写，只是建议）、目标批次窗口、剩余天数，目标批次已截止时带还没截止的最早一批（工单 14）。
 
 ### 2.9 F8 问 AI
 

@@ -12,6 +12,7 @@
 |---|---|---|
 | `act.apply.record_intention` 记录选择意向 | 顾问 | `POST /applications` |
 | `act.apply.change_target_round` 改选目标批次 | 顾问 | `POST /applications/{id}/change-target-round` |
+| `act.apply.acknowledge_requirement_changes` 知悉要求变化 | 顾问 | `POST /applications/{id}/acknowledge-requirement-changes` |
 | `act.apply.mark_other_materials_final` / `unmark_other_materials_final` | 顾问 | `POST /applications/{id}/mark-other-materials-final`、`/unmark-other-materials-final` |
 | `act.apply.send_checklist` 发出申请材料清单 | 顾问 | `POST /applications/{id}/send-checklist` |
 | `act.apply.record_checklist_confirmation` 记录清单项确认 | 顾问 | `POST /applications/{id}/checklist-confirmations` |

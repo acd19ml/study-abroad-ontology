@@ -38,9 +38,10 @@
 | `checklist_unconfirmed` 清单待确认 | `application` | 清单已发出，有项等客户确认；文书一项要等学生定稿，在那之前不算 |
 | `facts_draft` 草稿待确认 | `student_profile` | 提取出的背景事实草稿还有没处理的 |
 | `requirement_conflict`、`requirement_pending` | `program_knowledge` | 未确认的冲突、待核对项；待核对项的 `where` 指明去网申系统还是去官网核实（Q-252） |
+| `requirement_changed` 要求有变化 | `application` | 还没递交的申请，建立之后（点过“已知悉”的为那之后）适用的要求又有变化；一个申请一条，点“已知悉”后消失（Q-260） |
 | `fetch_failed` 官网没取到 | `program_knowledge` | 重试后仍失败，以后成功即消失（Q-256） |
 
-“要求有变化”待 Q-260 确认。文件解析失败在上传它的页面上处理（转粘贴正文），没有列入工作台。
+文件解析失败在上传它的页面上处理（转粘贴正文），没有列入工作台。
 
 ## 4. 流式响应与测试
 

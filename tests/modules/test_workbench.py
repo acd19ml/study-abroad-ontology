@@ -77,3 +77,76 @@ def test_a_pending_requirement_says_whether_to_look_in_the_application_system_or
              reason="教务处项目页没写，请在网申系统核实", found_at=NOW)
     assert {x["item"]: x["data"]["where"] for x in _items(env, "requirement_pending")} == {
         "curriculum": "site", "ps_word_limit": "portal"}
+
+
+def _change(env, rid, item, days):
+    """同步写下的一条差异记录，时间为现在起的第几天。"""
+    import psycopg
+    with psycopg.connect(env.db_url, autocommit=True) as db:
+        db.execute("INSERT INTO requirement_change (program_requirement_id, item, old_value, new_value, synced_at, model_version)"
+                   " VALUES (%s, %s, '旧', '新', now() + make_interval(days => %s), 'test')", (rid, item, days))
+
+
+def test_changes_after_the_application_was_made_are_listed_once_per_application_until_acknowledged(env):  # noqa: F811
+    aid, rid, _ = env.application()
+    _change(env, rid, "curriculum", -1)  # 建立申请之前的
+    assert _items(env, "requirement_changed") == []
+    _change(env, rid, "ps_word_limit", 1)
+    _change(env, rid, "rounds", 2)
+    [x] = _items(env, "requirement_changed")
+    assert x["title"] == "虚构学生 · 香港浸会大学 虚构项目" and x["record"] == aid
+    assert [(c["item"], c["old_value"], c["new_value"]) for c in x["data"]["changes"]] == [("rounds", "旧", "新"), ("ps_word_limit", "旧", "新")]
+    _change(env, rid, "materials", 3)  # 顾问看的时候又同步出来的
+    env.post(f"/applications/{aid}/acknowledge-requirement-changes", {"seen_until": x["at"]})
+    assert [c["item"] for x in _items(env, "requirement_changed") for c in x["data"]["changes"]] == ["materials"]
+    env.post(f"/applications/{aid}/abandon")
+    assert _items(env, "requirement_changed") == []
+
+
+def _row(env, aid):
+    return next(a for a in env.get("/active-applications")["applications"] if a["id"] == aid)
+
+
+def test_the_next_step_follows_the_application_from_first_draft_to_submission(env):  # noqa: F811
+    aid, rid, _ = env.application()
+
+    def step():
+        a = _row(env, aid)
+        return a["next"]["step"], (a["draft"] or {}).get("version_no")
+    assert step() == ("fix_limit", None)
+    env.correct(rid, 5)
+    assert step() == ("upload_first", None)
+    env.draft(aid)
+    assert step() == ("upload_shorter", 1)
+    vid = env.draft(aid, "two words")
+    assert step() == ("record_review", 2)
+    env.post(f"/ps-versions/{vid}/record-student-review")
+    assert step() == ("record_final", 2)
+    env.post(f"/ps-versions/{vid}/record-final-confirmation")
+    assert step() == ("mark_other_materials", 2)
+    env.post(f"/applications/{aid}/mark-other-materials-final")
+    assert step() == ("send_checklist", 2)
+    env.post(f"/applications/{aid}/send-checklist")
+    assert _row(env, aid)["next"] == {"step": "record_confirmations", "count": 1}
+    env.post(f"/applications/{aid}/checklist-confirmations")
+    assert step() == ("record_submitted", 2)
+    env.post(f"/applications/{aid}/record-submitted")
+    assert env.get("/active-applications")["applications"] == []
+
+
+def test_active_applications_come_in_the_order_their_target_round_closes(env):  # noqa: F811
+    import psycopg
+    made = {}
+    with psycopg.connect(env.db_url, autocommit=True) as db:
+        for name, rounds in {"滚动": [(None, "yes")], "晚": [("2027-01-15", None)], "已截止": [("2026-12-10", None), ("2027-01-31", None)]}.items():
+            aid, rid, pid = env.application(name=name)
+            ids = [db.execute("INSERT INTO application_round (program_requirement_id, round_name, closes_on, rolling, model_version)"
+                              " VALUES (%s, %s, %s, %s, 'test') RETURNING id", (rid, f"第{n}批", d, r)).fetchone()[0]
+                   for n, (d, r) in enumerate(rounds, 1)]
+            env.post(f"/applications/{aid}/change-target-round", {"target_round": str(ids[0])})
+            made[aid] = name
+    rows = env.get("/active-applications")["applications"]
+    assert [made[a["id"]] for a in rows] == ["已截止", "晚", "滚动"]
+    assert [a["round_window"] for a in rows] == ["已截止", "开放中", "滚动录取"]
+    assert rows[0]["next_round"]["closes_on"] == "2027-01-31" and rows[1]["next_round"] is None
+    assert rows[1]["days_left"] == 25  # 香港的 12 月 21 日起算

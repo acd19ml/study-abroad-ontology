@@ -1,6 +1,6 @@
 """申请的接口（实现设计 2.5、模块设计 application.md 第 1、3 节）。路径参数的 title 写所指实例的对象名称，请求字段的 title 用
 BA-L1 的成员或参数名称，基于模型的测试据此对应（implementation.md 2.1）。"""
-from datetime import date
+from datetime import date, datetime
 from uuid import UUID
 
 import psycopg
@@ -9,13 +9,15 @@ from fastapi.responses import JSONResponse
 
 from server import rules, web
 from server.activity import available
-from server.application import (ABANDON, APP, CHANGE_ROUND, CONFIRM, CORRECT, INTENTION, MARK_FINAL, NO_MATERIALS_HINT, REPLACE,
-                                RESTORE, SEND, SUBMITTED, UNDO_CONFIRM, UNMARK_FINAL, queries)
+from server.application import (ABANDON, ACK_CHANGES, APP, CHANGE_ROUND, CONFIRM, CORRECT, INTENTION, MARK_FINAL, NO_MATERIALS_HINT, REPLACE,
+                                RESTORE, SEND, SUBMITTED, UNDO_CONFIRM, UNMARK_FINAL, queries, today_of)
 
 ITEM = "清单项"
 APP_ACTIONS = (CHANGE_ROUND, MARK_FINAL, UNMARK_FINAL, SEND, CONFIRM, SUBMITTED, CORRECT, ABANDON, RESTORE)
 ITEM_ACTIONS = (UNDO_CONFIRM, REPLACE)
 NOT_SUBMITTED = "fact.apply.not_submitted"
+LIMIT_USABLE = "fact.apply.ps_limit_usable"
+CHANGE = "obj.apply.requirement_change"
 FACTS = {"round_window": "fact.apply.round_window", "ready_to_submit": "fact.apply.ready_to_submit",
          "materials_finalized": "fact.apply.materials_finalized"}
 
@@ -36,12 +38,34 @@ def mount(app) -> None:
             if waiting:
                 yield {"source": "application", "category": "checklist_unconfirmed", "kind": CONFIRM, "record": a["id"], "at": at,
                        "title": a["title"], "link": a["link"], "data": {"waiting": waiting}}
+            if changes := queries.unseen_changes(c, a["id"]):
+                yield {"source": "application", "category": "requirement_changed", "kind": CHANGE, "record": a["id"],
+                       "at": changes[0]["synced_at"], "title": a["title"], "link": f"/programs/{a['program_id']}", "data": {"changes": changes}}
 
     def active(c):
         return queries.active(c, lambda aid: rules.fact(p, NOT_SUBMITTED, (APP, str(aid)), c).value == "是")
 
     app.state.workbench_providers.append(("application", todo))
     app.state.active_applications = active  # 文书模块按它列当前稿件的事项
+
+    @api.get("/active-applications", operation_id="active_applications")
+    def active_applications(s=Depends(subject), c=Depends(conn)):
+        """工作台“进行中的申请”：还没递交的，目标批次先截止的在前，没有截止日期的在后。"""
+        out = active(c)
+        for a in out:
+            a.update(facts(c, a["id"]))
+            a["draft"] = app.state.current_draft(c, a["id"])
+            usable = rules.fact(p, LIMIT_USABLE, ("项目要求", a["requirement_id"]), c).value == "可用"
+            a["next"] = queries.next_step(a, a["draft"], usable, queries.checklist_sent(c, a["id"]), len(queries.awaiting_client(c, a["id"])[1]))
+            today, closes = today_of(p, (APP, a["id"]), c), (a["target_round"] or {}).get("closes_on")
+            a["days_left"] = (date.fromisoformat(closes) - today).days if today and closes else None
+            a["next_round"] = queries.next_round(c, a["id"], today) if a["round_window"] == "已截止" else None
+        return {"applications": sorted(out, key=lambda a: ((a["target_round"] or {}).get("closes_on") or "9999", a["title"]))}
+
+    @api.post("/applications/{id}/acknowledge-requirement-changes", operation_id="acknowledge_requirement_changes")
+    def acknowledge_requirement_changes(request: Request, id: UUID = Path(title=APP),
+                                        seen_until: datetime = Body(embed=True, title="看到的最近一条变化")):
+        return run(request, ACK_CHANGES, (APP, str(id)), {"看到的最近一条变化": seen_until.isoformat()})
 
     @api.get("/applications", operation_id="application_list")
     def application_list(student: UUID | None = None, status: str | None = None, s=Depends(subject), c=Depends(conn)):

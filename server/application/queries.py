@@ -52,16 +52,54 @@ def application_detail(conn, aid) -> dict | None:
         WHERE c.application_id = %s
         ORDER BY CASE i.kind WHEN 'ps' THEN 0 WHEN 'other' THEN 1 ELSE 2 END, i.material""", (aid,),
                              ("id", "kind", "material", "final_version", "final_version_no", "confirmed_on", "row_version"))
-    out["checklist_sent"] = conn.execute("SELECT 1 FROM material_checklist WHERE application_id = %s", (aid,)).fetchone() is not None
+    out["checklist_sent"] = checklist_sent(conn, aid)
     out["submit_corrections"] = _rows(conn, "SELECT corrected_at, reason FROM application_submit_correction"
                                             " WHERE application_id = %s ORDER BY corrected_at", (aid,), ("corrected_at", "reason"))
     return out
 
 
 def active(conn, not_submitted) -> list[dict]:
-    """还没递交的申请（口径由调用方经 rules 给出：not_submitted(申请 ID)），供工作台：{id, title, link}。"""
-    return [{"id": a["id"], "title": f"{a['student_name']} · {a['school_name']} {a['program_name']}", "link": f"/applications/{a['id']}"}
-            for a in _rows(conn, APP_SQL + " ORDER BY a.created_at", (), APP_COLS) if not_submitted(a["id"])]
+    """还没递交的申请（口径由调用方经 rules 给出：not_submitted(申请 ID)），供工作台：申请列表的各项，加 title、link、
+    适用的要求 requirement_id。"""
+    out = []
+    for a in application_list(conn):
+        if not_submitted(a["id"]):
+            rid = conn.execute("SELECT program_requirement_id FROM application WHERE id = %s", (a["id"],)).fetchone()[0]
+            out.append({**a, "requirement_id": str(rid), "title": f"{a['student_name']} · {a['school_name']} {a['program_name']}",
+                        "link": f"/applications/{a['id']}"})
+    return out
+
+
+def unseen_changes(conn, aid) -> list[dict]:
+    """建立申请之后、上次“已知悉”之后，该申请适用的要求的变化，新的在前（Q-260）。"""
+    return _rows(conn, "SELECT x.item, x.old_value, x.new_value, x.synced_at FROM requirement_change x"
+                       " JOIN application a ON a.program_requirement_id = x.program_requirement_id"
+                       " WHERE a.id = %s AND x.synced_at > coalesce(a.changes_seen_until, a.created_at)"
+                       " ORDER BY x.synced_at DESC, x.item", (aid,), ("item", "old_value", "new_value", "synced_at"))
+
+
+def next_round(conn, aid, today) -> dict | None:
+    """还没截止的最早一批，目标批次截止时提示改选用。"""
+    r = _rows(conn, "SELECT r.id, r.round_name, r.closes_on FROM application a JOIN application_round r"
+                    " ON r.program_requirement_id = a.program_requirement_id WHERE a.id = %s AND r.closes_on >= %s"
+                    " ORDER BY r.closes_on, r.round_name LIMIT 1", (aid, today), ("id", "round_name", "closes_on"))
+    return r[0] if r else None
+
+
+def next_step(a: dict, draft: dict | None, limit_usable: bool, sent: bool, waiting: int) -> dict:
+    """接下来做什么（只是建议，不拦任何操作；画板“进行中的申请”）。步骤的说法由页面写。"""
+    status = draft and draft["status"]
+    if status in (None, "pending_check"):
+        return {"step": "fix_limit" if not limit_usable else "upload_first" if draft is None else "wait_check"}
+    if status == "check_failed":
+        return {"step": "upload_shorter"}
+    if status == "check_passed":
+        return {"step": "record_final" if draft and draft["reviewed"] else "record_review"}
+    if a["other_materials_final"] != "yes":
+        return {"step": "mark_other_materials"}
+    if not sent:
+        return {"step": "send_checklist"}
+    return {"step": "record_confirmations", "count": waiting} if waiting else {"step": "record_submitted"}
 
 
 def awaiting_client(conn, aid) -> tuple[str | None, list[str]]:
@@ -74,6 +112,10 @@ def awaiting_client(conn, aid) -> tuple[str | None, list[str]]:
                SELECT 1 FROM ps_version n WHERE n.ps_document_id = v.ps_document_id AND n.version_no > v.version_no))
         ORDER BY CASE i.kind WHEN 'ps' THEN 0 WHEN 'other' THEN 1 ELSE 2 END, i.material""", (aid,)).fetchall()
     return (rows[0][0].isoformat() if rows else None), [m for _, m in rows]
+
+
+def checklist_sent(conn, aid) -> bool:
+    return conn.execute("SELECT 1 FROM material_checklist WHERE application_id = %s", (aid,)).fetchone() is not None
 
 
 def has_materials(conn, aid) -> bool:

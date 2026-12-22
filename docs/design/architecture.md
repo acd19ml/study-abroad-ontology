@@ -441,6 +441,7 @@ flowchart TB
 | `act.apply.mark_other_materials_final` 标记其他材料已定稿 | 仅人工 | 页面 → 入口 | — |
 | `act.apply.unmark_other_materials_final` 撤销其他材料已定稿 | 仅人工 | 页面 → 入口 | — |
 | `act.apply.change_target_round` 改选目标批次 | 仅人工 | 页面 → 入口 | — |
+| `act.apply.acknowledge_requirement_changes` 知悉要求变化 | 仅人工 | 工作台 → 入口 | — |
 | `act.apply.send_checklist` 发出申请材料清单 | 执行前确认 | 页面 → 入口 | — |
 | `act.apply.record_checklist_confirmation` 记录清单项确认 | 仅人工 | 页面 → 入口 | — |
 | `act.apply.undo_checklist_confirmation` 撤销清单项确认 | 仅人工 | 页面 → 入口 | — |

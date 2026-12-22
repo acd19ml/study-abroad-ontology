@@ -26,6 +26,36 @@
    "targeted": true,
    "writes": {}
   },
+  "act.apply.acknowledge_requirement_changes": {
+   "creates": {
+    "application": [
+     "program_id",
+     "program_requirement_id",
+     "season",
+     "student_id"
+    ]
+   },
+   "emits": [],
+   "execution_level": "仅人工",
+   "fixed": {},
+   "object": "申请",
+   "pre": [
+    "申请.还没递交",
+    "=",
+    "是"
+   ],
+   "pre_text": "申请.还没递交 = 是",
+   "removes": [],
+   "roles": [
+    "consultant"
+   ],
+   "targeted": true,
+   "writes": {
+    "application": [
+     "changes_seen_until"
+    ]
+   }
+  },
   "act.apply.ai_extract_requirement": {
    "creates": {
     "application_round": [
@@ -2970,6 +3000,9 @@
    "act.apply.abandon_application": {
     "name": "记录放弃"
    },
+   "act.apply.acknowledge_requirement_changes": {
+    "name": "知悉要求变化"
+   },
    "act.apply.ai_extract_requirement": {
     "name": "AI 抽取项目要求"
    },
@@ -4055,6 +4088,11 @@
    }
   },
   "members": {
+   "obj.apply.application/changes_seen_until": {
+    "meaning": "顾问点“已知悉”时看到的最近一条要求变化的同步时间；工作台只列在它之后（没有时为建立申请之后）的、该申请适用的项目要求的差异记录（Q-260）",
+    "name": "要求变化已知悉到",
+    "when_empty": "还没有点过已知悉"
+   },
    "obj.apply.application/ineligible_reason": {
     "meaning": "记录客户确认仍申请时一并记录",
     "name": "未达标原因",
@@ -5362,6 +5400,9 @@
       "rejected": "被拒"
      }
     },
+    "要求变化已知悉到": {
+     "column": "changes_seen_until"
+    },
     "递交记录改正": {
      "list": {
       "column": "corrected_at",
@@ -6070,6 +6111,41 @@
    ],
    [
     "act.apply.abandon_application",
+    "输入输出",
+    "outputs",
+    "输出",
+    "obj.apply.application"
+   ],
+   [
+    "act.apply.acknowledge_requirement_changes",
+    "所属",
+    "capability",
+    "所属能力",
+    "cap.apply.school_planning"
+   ],
+   [
+    "act.apply.acknowledge_requirement_changes",
+    "条件引用",
+    "pre_check",
+    "被前置条件引用",
+    "fact.apply.not_submitted"
+   ],
+   [
+    "act.apply.acknowledge_requirement_changes",
+    "角色",
+    "role",
+    "执行角色",
+    "role.apply.consultant"
+   ],
+   [
+    "act.apply.acknowledge_requirement_changes",
+    "输入输出",
+    "inputs",
+    "输入",
+    "obj.apply.application"
+   ],
+   [
+    "act.apply.acknowledge_requirement_changes",
     "输入输出",
     "outputs",
     "输出",
@@ -8481,6 +8557,13 @@
     "包含",
     "activities",
     "包含",
+    "act.apply.acknowledge_requirement_changes"
+   ],
+   [
+    "flow.apply.application",
+    "包含",
+    "activities",
+    "包含",
     "act.apply.change_target_round"
    ],
    [
@@ -10430,6 +10513,41 @@
      "B8",
      "Q-075",
      "Q-116"
+    ]
+   },
+   "act.apply.acknowledge_requirement_changes": {
+    "aliases": [],
+    "fields": {
+     "capability": "cap.apply.school_planning",
+     "execution_level": "仅人工",
+     "inputs": [
+      "obj.apply.application",
+      "看到的最近一条变化的同步时间"
+     ],
+     "outputs": [
+      "obj.apply.application"
+     ],
+     "post": {
+      "attributes": [
+       "申请.要求变化已知悉到"
+      ],
+      "effect": "顾问看过该申请适用的项目要求的变化后点“已知悉”，这些变化不再列在工作台；之后同步出来的新变化照常列出，差异记录保留（Q-260）"
+     },
+     "pre": "申请.还没递交 = 是",
+     "pre_check": [
+      "申请.还没递交",
+      "=",
+      "是"
+     ],
+     "role": "role.apply.consultant",
+     "untested": "开发集没有题目检验"
+    },
+    "kind": "业务活动",
+    "name": "知悉要求变化",
+    "owner": null,
+    "refs": [
+     "US-0403-AC6",
+     "Q-260"
     ]
    },
    "act.apply.ai_extract_requirement": {
@@ -14182,6 +14300,7 @@
      "activities": [
       "act.apply.record_intention",
       "act.apply.change_target_round",
+      "act.apply.acknowledge_requirement_changes",
       "act.apply.judge_eligibility",
       "act.apply.record_continue_decision",
       "act.apply.mark_other_materials_final",
@@ -14352,6 +14471,22 @@
      "US-1104",
      "US-0504",
      "GLOSSARY"
+    ]
+   },
+   "obj.apply.application/changes_seen_until": {
+    "aliases": [],
+    "fields": {
+     "key": "changes_seen_until",
+     "meaning": "顾问点“已知悉”时看到的最近一条要求变化的同步时间；工作台只列在它之后（没有时为建立申请之后）的、该申请适用的项目要求的差异记录（Q-260）",
+     "type": "时间",
+     "when_empty": "还没有点过已知悉"
+    },
+    "kind": "记录属性",
+    "name": "要求变化已知悉到",
+    "owner": "obj.apply.application",
+    "refs": [
+     "US-0403-AC6",
+     "Q-260"
     ]
    },
    "obj.apply.application/ineligible_reason": {
@@ -20415,5 +20550,5 @@
    }
   }
  },
- "version": "model-v0+4df217c+dirty"
+ "version": "model-v0+f7e06a5+dirty"
 }

@@ -275,6 +275,7 @@ erDiagram
     text ineligible_reason "未达标原因 可空"
     text other_materials_final "其他材料已定稿 可空"
     uuid target_round_id FK "申请的目标批次 可空"
+    timestamptz changes_seen_until "要求变化已知悉到 可空"
     text result "申请结果 可空"
     text status "状态"
   }
@@ -586,6 +587,7 @@ erDiagram
 | `ineligible_reason` | text | 是 |  | 未达标原因 |
 | `other_materials_final` | text | 是 | CHECK (other_materials_final IN ('yes', 'no')) | 其他材料已定稿 |
 | `target_round_id` | uuid | 是 | FK → application_round.id ON DELETE RESTRICT | 目标批次（rel.apply.application_targets_round） |
+| `changes_seen_until` | timestamptz | 是 |  | 要求变化已知悉到 |
 | `result` | text | 是 | CHECK (result IN ('admitted', 'rejected')) | 申请结果 |
 | `status` | text | 否 | CHECK (status IN ('preparing', 'submitted', 'abandoned')) | 状态 |
 

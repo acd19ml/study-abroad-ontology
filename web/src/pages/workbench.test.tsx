@@ -17,8 +17,7 @@ const pending = (record: string, link: string, name: string, where: string) =>
   item("requirement_pending", record, link, { item: name, data: { reason: `原因${where}`, where } });
 
 function show(items: unknown[]) {
-  vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ items, missing_sources: [] }), { status: 200, headers: { "content-type": "application/json" } }));
-  render(<LabelsProvider value={labels}><MemoryRouter><Workbench /></MemoryRouter></LabelsProvider>);
+  serve(items, []);
 }
 const row = async (link: string) => (await screen.findByText(`标题${link}`)).closest("tr")!;
 
@@ -57,4 +56,46 @@ test("可以只看一类", async () => {
   await userEvent.click(screen.getByText("稿件"));
   expect(screen.queryByText("标题/programs/p")).toBeNull();
   screen.getByText("标题/applications/b/ps");
+});
+
+const app = (id: string, more = {}) => ({ id, title: `学生${id} · 项目${id}`, link: `/applications/${id}`, program_id: `p${id}`, status: "preparing",
+  ready_to_submit: "否", target_round: { id: "r1", round_name: "第 1 批", opens_on: null, closes_on: "2027-01-15", rolling: null },
+  round_window: "开放中", days_left: 28, next_round: null, draft: null, next: { step: "upload_first" }, ...more });
+
+function serve(items: unknown[], applications: unknown[]) {
+  const calls: { path: string; body: unknown }[] = [];
+  vi.stubGlobal("fetch", async (input: Request) => {
+    const path = new URL(input.url).pathname;
+    if (input.method === "POST") { calls.push({ path, body: await input.json() }); items = []; }
+    const data = path === "/api/active-applications" ? { applications } : { items, missing_sources: [] };
+    return new Response(JSON.stringify(data), { status: 200, headers: { "content-type": "application/json" } });
+  });
+  render(<LabelsProvider value={labels}><MemoryRouter><Workbench /></MemoryRouter></LabelsProvider>);
+  return calls;
+}
+
+test("进行中的申请写出当前稿件、下一步和目标批次", async () => {
+  serve([], [
+    app("a", { round_window: "已截止", days_left: -3, next_round: { id: "r2", round_name: "第 2 批", closes_on: "2027-01-31" },
+      draft: { version_no: 3, status: "check_failed", reviewed: false }, next: { step: "upload_shorter" } }),
+    app("b", { next: { step: "record_confirmations", count: 2 }, draft: { version_no: 2, status: "student_final_confirmed", reviewed: true } }),
+    app("c", { next: { step: "fix_limit" }, target_round: null, round_window: "未知", days_left: null }),
+  ]);
+  const a = (await screen.findByText("学生a · 项目a")).closest("tr")!;
+  expect(a.textContent).toMatch(/第 3 稿.*压缩后上传.*第 1 批.*已截止.*第 2 批.*2027-01-31 截止.*改选/);
+  const b = screen.getByText("学生b · 项目b").closest("tr")!;
+  expect(b.textContent).toMatch(/第 2 稿.*还差 2 项.*还剩 28 天/);
+  const c = screen.getByText("学生c · 项目c").closest("tr")!;
+  expect(c.textContent).toContain("还没有稿件");
+  expect(within(c).getByRole("link", { name: "先补充项目要求" }).getAttribute("href")).toBe("/programs/pc");
+});
+
+test("要求有变化写明前后的值，点已知悉记到看到的最近一条", async () => {
+  const calls = serve([item("requirement_changed", "app1", "/programs/p", { at: "2026-12-21T01:00:00Z",
+    data: { changes: [{ item: "curriculum", old_value: "甲", new_value: "乙", synced_at: "2026-12-21T01:00:00Z" }] } })], []);
+  const r = await row("/programs/p");
+  expect(r.textContent).toMatch(/课程甲：甲 → 乙/);
+  await userEvent.click(within(r).getByRole("button", { name: "已知悉" }));
+  await screen.findByText("待我处理 · 0");
+  expect(calls).toEqual([{ path: "/api/applications/app1/acknowledge-requirement-changes", body: { seen_until: "2026-12-21T01:00:00Z" } }]);
 });

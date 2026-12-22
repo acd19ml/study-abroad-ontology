@@ -190,6 +190,22 @@ activities:
   execution_level: 仅人工
   refs: [US-0504-AC6, BR-41, Q-181]
 
+- id: act.apply.acknowledge_requirement_changes
+  name: 知悉要求变化
+  status: active
+  untested: 开发集没有题目检验
+  capability: cap.apply.school_planning
+  inputs: [obj.apply.application, 看到的最近一条变化的同步时间]
+  outputs: [obj.apply.application]
+  pre: 申请.还没递交 = 是
+  pre_check: ["申请.还没递交", "=", "是"]
+  post:
+    effect: 顾问看过该申请适用的项目要求的变化后点“已知悉”，这些变化不再列在工作台；之后同步出来的新变化照常列出，差异记录保留（Q-260）
+    attributes: [申请.要求变化已知悉到]
+  role: role.apply.consultant
+  execution_level: 仅人工
+  refs: [US-0403-AC6, Q-260]
+
 - id: act.apply.judge_eligibility
   name: 判断达标
   status: active
