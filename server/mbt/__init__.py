@@ -91,12 +91,6 @@ def _merge(*parts):
     return out
 
 
-def _value(v, dom, local_prefix):
-    if isinstance(v, dict) and "ref" in v:
-        raise Unsolvable(f"比较对象是引用：{v['ref']}")
-    return v
-
-
 def _atom(c, want, dom: Domain, facts):
     ref, op = c[0], c[1]
     v: Any = c[2] if len(c) == 3 else None

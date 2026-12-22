@@ -40,7 +40,7 @@
 | 模块接口与边界设计 | `/codebase-design` | 偏离实现设计的写进模块设计并说明理由 |
 
 - 编码阶段启用 `/tdd`、`/codebase-design`（Q-230）。不用 `/to-spec`：PRD 和设计文档已是需求与规格；工单按 `docs/agents/issue-tracker.md` 手写。
-- 编码约定：业务内容只来自 BA-L1 或声明过的扩展点；平台代码不含元素 ID 和业务术语（实现设计 5.3）；测试连 Docker 中的 PostgreSQL；不修改 `app/`（冻结，逐步替换）。编码时不读 `evals/golden/`，跑题与发布验收另开会话（白皮书 7.4、6.1）；业务规则、状态转换、后置结果不手写测试，由基于模型的测试展开（9.7）；规则求值与运行时同用 `model/expr.py`，表达式正确性由关键例子保证；发现 BA-L1 缺口先停下记入 `questions.md`，不在代码里补规则。用户按功能审阅，每完成一个 F 在浏览器演示主要用例路径。
+- 编码约定：业务内容只来自 BA-L1 或声明过的扩展点；平台代码不含元素 ID 和业务术语（实现设计 5.3）；测试连 Docker 中的 PostgreSQL。编码时不读 `evals/golden/`，跑题与发布验收另开会话（白皮书 7.4、6.1）；业务规则、状态转换、后置结果不手写测试，由基于模型的测试展开（9.7）；规则求值与运行时同用 `model/expr.py`，表达式正确性由关键例子保证；发现 BA-L1 缺口先停下记入 `questions.md`，不在代码里补规则。用户按功能审阅，每完成一个 F 在浏览器演示主要用例路径。
 - 阶段交接：每个工作步骤经用户确认后，才进入下一步。需要换会话时用 `/handoff`。
 - Issue tracker：本地 markdown，位于 `.scratch/<feature>/`；发布 1 交付的工单在 `.scratch/release1-delivery/`。见 `docs/agents/issue-tracker.md`。
 - Triage 标签：使用默认五个标签。见 `docs/agents/triage-labels.md`。

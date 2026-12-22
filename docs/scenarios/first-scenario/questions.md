@@ -3330,6 +3330,13 @@ Q-064：建议通用初稿是可复用中间产出，目标项目明确时允许
 - 现状限制：清单发出后不能增减材料（Q-257 清单只发一份），误去掉的补不回来，待端到端试用时确认是否需要补充办法。
 - 同步：PRD US-1101 AC6；BA-L1 `act.apply.send_checklist`、`obj.apply.checklist_item`；`application.md` 2.2；工单 22。
 
+## Q-275：提前删除旧提问页 `app/`
+
+- 状态：已解决（2026-12-22，用户：“app 我理解已经没用了”“同意”）
+- 背景：Q-245 定为发布验收后删除。它的功能已由 `server/`、`web/` 取代，不再运行。
+- 结论：现在删除 `app/`、只测它的 `tests/test_agent.py` 和 `tests/test_runtime.py`、旧入口 `scripts/check.sh`；取代 Q-245 中的删除时间。泄题检查改为查问 AI 实际加载的工具描述和系统提示。需要时从 git 历史找回。
+- 同步：`AGENTS.md`、`README.md`、`implementation.md`、`architecture.md`、工单 11。
+
 - 状态使用：待讨论、待负责人确认、已解决、已撤销。
 - 只有确认结论与依据已记录，并同步到对应产出物后，才标为已解决。
 - 问题编号用于文档跟踪，不作为正式业务模型元素 ID。

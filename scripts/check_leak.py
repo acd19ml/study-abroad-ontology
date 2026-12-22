@@ -1,7 +1,7 @@
 """泄题检查（docs/design/architecture.md 第 4 节，白皮书 10.7）：答题方能看到的内容里不得出现金标。
 
 查两样：金标题号；金标题目、结论、要点中连续 10 个字以上的原文片段。
-范围：app/（冻结的旧实现）、server/、web/ 下的代码与投影，以及旧实现加载后的工具描述（工具描述的示例取自模型，要按实际生成的文字查）。
+范围：server/、web/ 下的代码与投影，以及问 AI 加载后的工具描述与系统提示（内容取自模型，要按实际生成的文字查）。
 """
 import json
 import re
@@ -30,13 +30,20 @@ def golden_fragments():
 
 
 def main():
-    sys.path.insert(0, str(ROOT / "app/agent"))
-    from tools import TOOLS
+    sys.path.insert(0, str(ROOT))
+    from server.ask_ai import tools
+    from server.main import PROJECTION
+    from server.projection import Projection
+    from server.semantic import Semantic
+    p = Projection.load(PROJECTION, expect_version=json.loads(PROJECTION.read_text(encoding="utf-8"))["version"])
+    semantic = Semantic(p.semantic_index(), p.version, released=set(p.activities()))
+    specs = tools.build(p, semantic, "")  # 只生成描述，不连库
     sources = {str(p.relative_to(ROOT)): p.read_text(encoding="utf-8")
-               for root in ("app", "server", "web") if (ROOT / root).exists()
+               for root in ("server", "web") if (ROOT / root).exists()
                for p in sorted((ROOT / root).rglob("*")) if p.suffix in (".py", ".ts", ".tsx", ".md", ".txt", ".json")
                and not {"node_modules", "dist", "__pycache__"} & set(p.parts)}
-    sources["工具描述（加载后）"] = json.dumps(TOOLS, ensure_ascii=False)
+    sources["工具描述（加载后）"] = "\n".join(map(str, specs))
+    sources["系统提示（加载后）"] = tools.system_prompt(p, semantic)([])
     frags, hits = golden_fragments(), []
     for name, text in sources.items():
         for m in re.finditer(r"GS-\d{3}", text):

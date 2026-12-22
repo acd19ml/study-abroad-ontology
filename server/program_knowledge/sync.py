@@ -269,7 +269,6 @@ def _sync_program(ctx, today, clock, schools):
     out = ctx.gathered
     day, now = today(school), clock()
     writable = set(p.activity(SYNC).writes["program_requirement"])
-    req_spec = p.object(REQ)
     rows = _source_policy_rows(conn, p, schools.get(school), school_id)
     removes, events = [], set()
     fetched = out["申请项目"].get("官网页面集合")

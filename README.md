@@ -43,7 +43,6 @@ scripts/gate                                           # 合入门禁：全部�
 | `web/` | 前端 |
 | `tests/` | 手写测试；业务规则由基于模型的测试从 `model/` 展开 |
 | `migrations/`、`config/`、`scripts/` | 数据库迁移；学校配置与登记的外发地址；门禁与开发脚本 |
-| `app/` | 旧的提问页，已冻结，发布验收后删除 |
 | `.scratch/release1-delivery/` | 发布 1 的工单与进度 |
 | `docs/adr/` | 技术提案层：已确认且难以回退的决定 |
 | `docs/design/` | 技术提案、架构设计、实现设计、模块详细设计 |

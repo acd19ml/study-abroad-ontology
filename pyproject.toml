@@ -28,7 +28,6 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-# 旧切片的测试（tests/test_*.py）随 app/ 冻结，不在新测试范围内
 testpaths = ["tests/db", "tests/platform", "tests/modules"]
 pythonpath = ["."]
 
@@ -36,6 +35,6 @@ pythonpath = ["."]
 package = false
 
 [tool.pyright]
-include = ["server", "scripts/gate.py", "scripts/openapi.py"]  # app/ 冻结，不查
+include = ["server", "scripts/gate.py", "scripts/openapi.py"]
 pythonVersion = "3.12"
 typeCheckingMode = "basic"
