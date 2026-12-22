@@ -77,7 +77,10 @@ def mount(app) -> None:
         hidden = _hidden(c, [x["id"] for x in out if x["kind"] == "ask"])
         for x in out:
             x["hidden"], x["hidden_at"] = x["id"] in hidden, hidden.get(x["id"])
-        return {"runs": out}
+        # 筛选的选项取全部运行中出现过的，不随当前筛选变少；版本按最近用过的在前
+        versions = c.execute("SELECT model_version FROM run GROUP BY 1 ORDER BY max(started_at) DESC").fetchall()
+        activities = c.execute("SELECT DISTINCT activity_id FROM run WHERE activity_id IS NOT NULL ORDER BY 1").fetchall()
+        return {"runs": out, "options": {"model_versions": [r[0] for r in versions], "activities": [r[0] for r in activities]}}
 
     @api.get("/runs/{id}", operation_id="get_run")
     def get_run(id: str, s=Depends(subject), c=Depends(conn)):

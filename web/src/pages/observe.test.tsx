@@ -1,5 +1,5 @@
 // 观测台页面（工单 10 第 4 段；US-1901、US-1906）：假的接口，看列表视图、详情回放、查看身份、“答错了”、按角色显示。
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { LabelsProvider, type Labels } from "../model/labels";
@@ -143,4 +143,15 @@ test("the sidebar counts the pending rows of the workbench, one per object and c
   serve((_, p) => [200, p === "/api/workbench-items" ? { items: [item("1", "/programs/a"), item("2", "/programs/a"), item("3", "/programs/b")], missing_sources: [] } : null]);
   render(<LabelsProvider value={labels}><MemoryRouter initialEntries={["/programs/none"]}><Shell me={CONS} logout={() => {}} /></MemoryRouter></LabelsProvider>);
   expect((await screen.findByRole("link", { name: /工作台\s*2/ })).getAttribute("href")).toBe("/");
+});
+
+test("runs can be narrowed to a model version and to a business activity", async () => {
+  serve(() => [200, { runs: [ROW], options: { model_versions: ["v2", "v1"], activities: ["act.t.close"] } }]);
+  page("/observe");
+  await screen.findByText("能递交吗");
+  await userEvent.click(screen.getByRole("combobox", { name: "模型版本" }));
+  await userEvent.click(await screen.findByTitle("v2"));
+  await userEvent.click(screen.getByRole("combobox", { name: "业务活动" }));
+  await userEvent.click(await screen.findByTitle("act.t.close"));
+  await waitFor(() => expect(calls.at(-1)!.path).toBe("/api/runs?activity=act.t.close&model_version=v2"));
 });

@@ -170,3 +170,13 @@ def test_revealing_who_acted_needs_a_reason_and_leaves_a_trace(app):
     with psycopg.connect(app.state.db_url) as c:
         trace = c.execute("SELECT run_id::text, viewer_id::text, reason FROM run_access ORDER BY at").fetchall()
     assert trace == [(rid, user_id(app, "operator"), "联系核实答错的情况"), (old, user_id(app, "operator"), "核实")]
+
+
+def test_the_list_offers_the_model_versions_and_activities_that_ran_and_filters_by_them(app):
+    op = login(TestClient(app), "operator")
+    a, b = seed(app, at="2026-12-11"), seed(app, kind="ask", at="2026-12-10")
+    with psycopg.connect(app.state.db_url) as c:
+        c.execute("UPDATE run SET model_version = 'v2', activity_id = 'act.t.close' WHERE id = %s", (a,))
+    r = op.get("/api/runs?model_version=v2")
+    assert ids(r) == [a] and ids(op.get("/api/runs?activity=act.t.close")) == [a] and ids(op.get("/api/runs?model_version=v1")) == [b]
+    assert r.json()["options"] == {"model_versions": ["v2", "v1"], "activities": ["act.t.close"]}  # 选项不随筛选变少

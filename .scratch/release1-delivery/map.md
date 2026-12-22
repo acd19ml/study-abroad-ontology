@@ -21,10 +21,11 @@
 | [08](issues/08-f3-f7-ps-application.md) | F3～F7 PS 与申请 | resolved（工作台与 PS 页余项在 14） | 07 |
 | [09](issues/09-f8-ask-ai.md) | F8 问 AI | resolved（推理图侧栏在 10 第 2 段完成，Q-246） | 08 |
 | [10](issues/10-f9-observe.md) | F9 观测与反馈 | resolved | 09 |
-| [11](issues/11-release-acceptance.md) | 发布验收 | ready-for-agent | 10、12、13、14、15 |
+| [11](issues/11-release-acceptance.md) | 发布验收 | ready-for-agent | 10、12、13、14、15、18 |
 | [12](issues/12-school-page-config.md) | 扩充学校与页面配置 | resolved | 06 |
 | [13](issues/13-model-gaps-reliability.md) | 模型缺口与可靠性 | resolved | 10 |
 | [14](issues/14-workbench-ps-page.md) | 补齐工作台和 PS 稿件页 | resolved | 13 |
 | [15](issues/15-deployment.md) | 部署与上线准备 | ready-for-agent | 13 |
 | [16](issues/16-page-layout.md) | 页面布局按原型调整 | ready-for-human | 14 |
 | [17](issues/17-theme.md) | 正式主题 | ready-for-human | 16 |
+| [18](issues/18-release1-gaps.md) | 发布 1 需求缺口与文档维护 | ready-for-human | 17 |

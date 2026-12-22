@@ -108,3 +108,12 @@ test("要求有变化写明前后的值，点已知悉记到看到的最近一�
   await screen.findByText("待我处理 · 0");
   expect(calls).toEqual([{ path: "/api/applications/app1/acknowledge-requirement-changes", body: { seen_until: "2026-12-21T01:00:00Z" } }]);
 });
+
+test("待核对的要求写明发现日期和来源页面（US-0402 AC4）", async () => {
+  const data = { reason: "原因", where: "site" };
+  show([item("requirement_pending", "1", "/programs/a", { item: "x", data: { ...data, page: "/page-a" } }),
+    item("requirement_pending", "2", "/programs/a", { item: "y", at: "2026-12-18T00:00:00Z", data: { ...data, page: null } })]);
+  const r = await row("/programs/a");
+  expect(within(r).getByText(/发现于 2026-12-18 至 2026-12-20/)).toBeTruthy();
+  expect(within(r).getByRole("link", { name: "来源页面" }).getAttribute("href")).toBe("/page-a");
+});

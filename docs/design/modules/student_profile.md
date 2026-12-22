@@ -1,7 +1,7 @@
 # 模块详细设计：`student_profile` 学生与背景事实
 
 - 状态：用户已审阅（2026-12-20，Q-212）。
-- 类别：A 类；扩展点在 `server/student_profile/extensions/`（C 类）。
+- 类别：A 类；扩展点实现在 `transcript.py`、`extract.py`（篇幅小，直接放模块内，实现设计 5.1）。
 - 依据：架构设计 6.1、7.3；实现设计第 2.4 节；[数据表明细](../data-tables.md)；BA-L1 能力 `cap.apply.background_facts`；扩展点 `ext.apply.transcript_template`、`ext.apply.ai_extract_background_facts`（Q-211）。
 
 ## 1. 职责
@@ -63,8 +63,8 @@
 
 | 扩展点 | 位置 | 手写测试 |
 |---|---|---|
-| `ext.apply.transcript_template` 成绩单模板解析（按模板） | `extensions/transcripts/<模板编号>.py`，前期只有雅思 | 用虚构的成绩单样本：各字段、日期格式统一、不读个人信息 |
-| `ext.apply.ai_extract_background_facts` AI 提取背景事实 | `extensions/ai_extract_background_facts.py` | 评测样例：原文没有的不补、口述成绩不提取、编造请求单列 |
+| `ext.apply.transcript_template` 成绩单模板解析（按模板） | `transcript.py`，前期只有雅思 | 用虚构的成绩单样本：各字段、日期格式统一、不读个人信息 |
+| `ext.apply.ai_extract_background_facts` AI 提取背景事实 | `extract.py` | 评测样例：原文没有的不补、口述成绩不提取、编造请求单列 |
 
 真实雅思成绩单只在本地 `local-private/ielts/`（不进仓库），手写测试只用虚构样本。
 

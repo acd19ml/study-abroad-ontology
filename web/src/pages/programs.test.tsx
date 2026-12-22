@@ -133,3 +133,25 @@ test("an item with fixed values is verified by choosing one of them, not by typi
   await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body)
     .toEqual({ item: "ps_limit_certainty", mode: "更正", value: "found", page: "官网页面甲" }));
 });
+
+test("pending items show when they were found and their source page; a kept value says it was not verified this time", async () => {
+  const req = DETAIL.requirements[0];
+  const pending = [{ ...req.pending[0], item: "ps_word_limit", source_page: "/example/p" }];
+  serve((_, path) => [200, path === "/api/programs" ? LIST : { ...DETAIL, requirements: [{ ...req, pending }] }]);
+  page("/programs/p1");
+  const item = within((await screen.findByText(/页面改版/)).closest("li")!);
+  expect(item.getByText(/2026-12-20/)).toBeTruthy();
+  expect(item.getByRole("link", { name: "来源页面" }).getAttribute("href")).toBe("/example/p");
+  expect(screen.getAllByText("本次未核实")).toHaveLength(1);
+});
+
+test("materials and structured minimum conditions show their source too", async () => {
+  const req = DETAIL.requirements[0];
+  const src = (item: string) => ({ item, source_page: `/example/${item}`, verified_at: "2026-12-01" });
+  serve((_, path) => [200, path === "/api/programs" ? LIST : { ...DETAIL, requirements: [{ ...req,
+    sources: [src("materials"), src("min_conditions")], min_conditions: [{ score_item: "总分", min_value: 6.5 }] }] }]);
+  page("/programs/p1");
+  expect(await screen.findByText(/总分.*6\.5/)).toBeTruthy();
+  expect(screen.getAllByRole("link", { name: "出处" }).map((a) => a.getAttribute("href")))
+    .toEqual(["/example/min_conditions", "/example/materials"]);
+});

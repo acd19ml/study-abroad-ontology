@@ -13,6 +13,7 @@ import { ApplicationDetail } from "./ApplicationDetail";
 import { PsDocument } from "./PsDocument";
 import { Ask } from "./Ask";
 import { Observe } from "./Observe";
+import { Open } from "./Open";
 import { RunDetail } from "./RunDetail";
 import { isOwner, type Me } from "../me";
 
@@ -78,6 +79,7 @@ export function Shell({ me, logout }: { me: Me; logout: () => void }) {
           <Route path="/applications/:id/ps" element={<PsDocument />} />
           <Route path="/programs" element={<ProgramList />} />
           <Route path="/programs/:id" element={<ProgramDetail />} />
+          <Route path="/open" element={<Open />} />
           <Route path="/ask" element={<Ask />} />
           <Route path="/ask/:cid" element={<Ask />} />
           <Route path="*" element={<Navigate to="/" />} />

@@ -302,3 +302,53 @@ test("object names are not said twice, and a long name in brackets becomes a lab
   await userEvent.click(screen.getByRole("button", { name: /^查了/ }));
   expect((await screen.findByTestId("gstep-1")).textContent).toContain("某个名字很长的专业");
 });
+
+// ---------- 工单 18：来源标识、告知、打开页面、缺信息、比较表 ----------
+
+const many = (parts: unknown[]) => saved([{ id: "m1", question: "甲单能关吗", status: "completed", parts, focus: null, run_id: "r1" }]);
+
+test("what the system judged and what the AI wrote are told apart, once per stretch of text", async () => {
+  serve(many([CARD, TEXT, { ...TEXT, para: 2 }]));
+  page("/ask/c1");
+  expect(within(await screen.findByTestId("card-c1")).getByText("系统判定")).toBeTruthy();
+  expect(screen.getAllByText("AI 归纳")).toHaveLength(1);
+});
+
+test("the page says conversations are used to improve the AI, and deleting says the run records stay", async () => {
+  serve(many([]));
+  page("/ask/c1");
+  expect(await screen.findByText(/对话会用于改进 AI/)).toBeTruthy();
+  await userEvent.click(await screen.findByRole("button", { name: /^删除 甲单能关吗/ }));
+  expect(await screen.findByText(/运行记录会保留/)).toBeTruthy();
+});
+
+test("objects in cards, tables and choices open in their page, in a new tab; supposed ones do not", async () => {
+  const supposed = { ...CARD, card: "c9", object: { 类型: "obj.t.order", 假设: true } };
+  serve(many([CARD, supposed, { type: "choices", object_type: "obj.t.order", instances: [{ 类型: "甲单", id: "o2" }] }]));
+  page("/ask/c1");
+  const link = within(await screen.findByTestId("card-c1")).getByRole("link", { name: "在页面中打开" });
+  expect(link.getAttribute("href")).toBe("/open?type=obj.t.order&id=o1");
+  expect(link.getAttribute("target")).toBe("_blank");
+  expect(within(screen.getByTestId("card-c9")).queryByRole("link")).toBeNull();
+  expect(within(screen.getByTestId("choices")).getByRole("link", { name: "在页面中打开" }).getAttribute("href")).toContain("id=o2");
+});
+
+test("a card that lacks information says what is missing and links to where to add it", async () => {
+  serve(many([{ ...CARD, value: "需要补充信息", basis: { 需要补充: ["甲单.重量", "参数.日期"] } }]));
+  page("/ask/c1");
+  const card = within(await screen.findByTestId("card-c1"));
+  expect(card.getByText(/缺：甲单\.重量、日期/)).toBeTruthy();
+  expect(card.getByRole("link", { name: "去补录" }).getAttribute("href")).toBe("/open?type=obj.t.order&id=o1");
+});
+
+test("a comparison table filters by result and each cell opens its basis", async () => {
+  serve(many([CARD, CARD2, TABLE]));
+  page("/ask/c1");
+  const table = within(await screen.findByTestId("table-tb1"));
+  await userEvent.click(table.getByRole("button", { name: "拒绝" }));
+  expect(await screen.findByText("不满足", { exact: false, selector: ".ask-pop *" })).toBeTruthy();
+  await userEvent.click(table.getByRole("button", { name: /filter|筛选/ }));
+  await userEvent.click(await screen.findByRole("menuitem", { name: "允许" }));
+  await userEvent.click(screen.getByRole("button", { name: /OK|确\s*定/ }));
+  await waitFor(() => expect(table.getAllByRole("row")).toHaveLength(2));  // 表头 + 一行
+});

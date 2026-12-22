@@ -181,3 +181,17 @@ test("background facts can be narrowed to one category", async () => {
   expect(screen.queryByTestId("category-experience")).toBeNull();
   expect(screen.getByTestId("category-grade")).toBeTruthy();
 });
+
+test("the test module and report number read from a score report show in the draft and in the fact", async () => {
+  const more = { report_number: "26CN000001", test_module: "academic" };
+  const named = { ...labels, members: { ...labels.members, [`${FACT}/test_module`]: { name: "考试类别甲", values: { academic: "学术甲" } }, [`${FACT}/report_number`]: { name: "编号甲" } } };
+  const item = { ...DRAFT.content.items[2], fact: { ...DRAFT.content.items[2].fact, ...more } };
+  serve((method, path) => (path === "/api/students/s1" ? [200, { ...DETAIL, facts: [{ category: "grade", facts: [{ ...GRADE, ...more }] }] }]
+    : [200, { ...DRAFT, content: { ...DRAFT.content, items: [item] } }]));
+  render(<LabelsProvider value={named}><MemoryRouter initialEntries={["/students/s1/background"]}>
+    <Routes><Route path="/students/:id/:tab?" element={<StudentDetail />} /></Routes></MemoryRouter></LabelsProvider>);
+  for (const box of [await screen.findByTestId("draft-item-0"), await screen.findByTestId("category-grade")]) {
+    expect(within(box).getByText("学术甲")).toBeTruthy();
+    expect(box.textContent).toContain("26CN000001");
+  }
+});

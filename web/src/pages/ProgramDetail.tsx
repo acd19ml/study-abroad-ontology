@@ -32,7 +32,7 @@ type Pending = { id: string; item: string; reason: string; source_page: string |
 type Conflict = { id: string; item: string; found_at: string; official_value: string; manual_value: string; sources_and_times: string; human_confirmation: string | null; actions: Acts };
 type Req = Record<string, unknown> & {
   id: string; season: string; stream: string; obtained_by: string; materials: { material: string; category: string }[]; rounds: Round[];
-  sources: { item: string; source_page: string; verified_at: string }[]; pending: Pending[]; conflicts: Conflict[];
+  min_conditions?: { score_item: string; min_value: number }[]; sources: { item: string; source_page: string; verified_at: string }[]; pending: Pending[]; conflicts: Conflict[];
   manual_corrections: { id: string; corrected_item: string; corrected_value: string; source: string; corrected_at: string }[];
   changes: { item: string; old_value: string | null; new_value: string | null; synced_at: string }[]; actions: Acts;
 };
@@ -142,6 +142,7 @@ function Requirement({ q }: { q: Req }) {
             <Space direction="vertical" size={2} style={{ width: "100%" }}>
               <span style={{ whiteSpace: "pre-wrap" }}>
                 <MemberValue object={REQ} member={item} value={show(q[item])} />
+                {pending.has(item) && show(q[item]) && <Tag color="orange" style={{ marginLeft: 8 }}>本次未核实</Tag>}
                 {pending.has(item) && <Tag color="orange" style={{ marginLeft: 8 }}><ElementName id={PENDING} /></Tag>}
               </span>
               {corrections(item).map((m) => (
@@ -152,11 +153,17 @@ function Requirement({ q }: { q: Req }) {
             </Space>
           </Descriptions.Item>
         ))}
+        {(q.min_conditions ?? []).length > 0 && (
+          <Descriptions.Item label={<ElementName id="obj.apply.min_condition_item" />}>
+            <div>{q.min_conditions!.map((x) => `${x.score_item} ≥ ${x.min_value}`).join("；")}</div>
+            <Source q={q} item="min_conditions" />
+          </Descriptions.Item>)}
         <Descriptions.Item label={<MemberLabel object={REQ} member="required_materials" />}>
           {q.materials.length
             ? <Space direction="vertical" size={2}>{q.materials.map((m) => (
               <span key={m.material}>{m.category === "ps" && <Tag color="blue">PS</Tag>}{m.material}</span>))}</Space>
             : <MemberValue object={REQ} member="required_materials" value={null} />}
+          <div><Source q={q} item="materials" /></div>
         </Descriptions.Item>
       </Descriptions>
     </Card>
@@ -191,7 +198,8 @@ function PendingItems({ q, reload }: { q: Req; reload: () => void }) {
       <List size="small" dataSource={q.pending} locale={{ emptyText: "没有待核对项" }} renderItem={(p) => (
         <List.Item actions={[<ActivityButton key="v" id={A.verifyItem} actions={p.actions} size="small"
           onClick={() => { setErr(null); form.resetFields(); form.setFieldsValue({ page: p.source_page ?? "" }); setOpen(p); }} />]}>
-          <List.Item.Meta title={<ItemName item={p.item} />} description={p.reason} />
+          <List.Item.Meta title={<ItemName item={p.item} />} description={<>{p.reason}<div>发现于 {day(p.found_at)}{p.source_page && <> · <Typography.Link
+            href={p.source_page} target="_blank" rel="noreferrer">来源页面</Typography.Link></>}</div></>} />
         </List.Item>
       )} />
       <Modal open={!!open} title={open && <><ElementName id={A.verifyItem} />：<ItemName item={open.item} /></>} onOk={save} onCancel={() => setOpen(null)} okText="保存" cancelText="取消">

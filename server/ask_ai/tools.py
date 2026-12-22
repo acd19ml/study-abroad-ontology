@@ -19,6 +19,7 @@ from server.projection import Projection, ProjectionError
 from server.semantic import Semantic
 
 LIMIT = 50  # 列出实例时一次最多返回的条数
+STATEMENT_TIMEOUT = "20s"  # 与每次工具调用的时限一致（runtime.Ask.tool_timeout）：超时的查询在库里也停下
 
 
 class Bad(Exception):
@@ -31,7 +32,7 @@ class Tools:
         self.by_id = {o.id: o for o in p.objects().values() if o.id}
 
     def conn(self):
-        c = psycopg.connect(self.db_url)
+        c = psycopg.connect(self.db_url, options=f"-c statement_timeout={STATEMENT_TIMEOUT}")
         c.read_only = True
         return c
 
@@ -90,6 +91,24 @@ class Tools:
         if value in m.values:
             return value
         raise Bad(f"成员“{m.name}”没有取值“{value}”；可用的取值：{'、'.join(m.values.values())}")
+
+    # ---------- 在页面中打开 ----------
+
+    def home(self, kind: str, pk: str, pages: set[str]) -> dict | None:
+        """从一个实例沿到一关联走，找到最近的、属于 pages（对象名称或编号）的实例；找不到返回 None。"""
+        try:
+            level, seen = [(self.obj(kind), pk)], set()
+            with self.conn() as c:
+                while level:
+                    for o, k in level:
+                        if (o.name in pages or o.id in pages) and self.row(c, o, k):
+                            return {"类型": o.id or o.name, "id": str(k)}
+                    seen |= {o.name for o, _ in level}
+                    level = [(self.p.object(r.object), v) for o, k in level for row in [self.row(c, o, k)] for r in o.relations.values()
+                             if not r.many and not r.inverse and r.object not in seen and (v := row.get(r.column)) is not None]
+        except (Bad, psycopg.errors.InvalidTextRepresentation):
+            return None
+        return None
 
     # ---------- 读业务数据 ----------
 

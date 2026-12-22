@@ -15,6 +15,7 @@ from psycopg.types.json import Jsonb
 
 from server import web
 from server.ask_ai.runtime import Ask, Run, ToolSpec, new_ids
+from server.ask_ai.tools import Tools
 
 __all__ = ["Ask", "ToolSpec", "mount"]
 HISTORY = 6  # 追问时带上的前几问（问题与文字回答）
@@ -74,6 +75,14 @@ def mount(app, ask: Ask | None) -> None:
         own(c, id, s)
         c.execute("UPDATE conversation SET hidden = true, hidden_at = now() WHERE id = %s", (id,))
         return {"ok": True}
+
+    @api.get("/instances/{object}/{id}/home", operation_id="locate_instance")
+    def locate(object: str, id: str, pages: str, s=Depends(subject)):
+        """对话中的对象在哪个页面看：pages 是有页面的对象编号（逗号分隔），返回自己或最近的一个。"""
+        found = Tools(p, app.state.semantic, app.state.db_url).home(object, id, set(pages.split(",")))
+        if found is None:
+            raise web.NotVisible()
+        return found
 
     @api.get("/conversations/{id}/messages", operation_id="conversation_messages")
     def messages(id: str, s=Depends(subject), c=Depends(conn)):

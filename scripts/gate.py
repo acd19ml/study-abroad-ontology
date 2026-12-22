@@ -82,7 +82,7 @@ def app_checks():
     from server import main as app_main
     from server import mbt
     from server.db.migrate import migrate
-    from server.gate import classify, collect, untestable
+    from server.gate import classify, collect, docs, untestable
 
     admin = os.environ.get("TEST_DATABASE_ADMIN_URL", "postgresql://apply:apply-local@127.0.0.1:54329/apply")
     name = "gate_" + uuid.uuid4().hex[:12]
@@ -92,6 +92,8 @@ def app_checks():
     try:
         migrate(url)
         app = app_main.create_app(url)
+        gaps = docs.interfaces((ROOT / "docs/design/implementation.md").read_text(encoding="utf-8"), app.openapi())
+        report("实现设计的接口清单与代码一致", not gaps, "\n".join(gaps))
         p = app.state.projection
         cur = collect(p, app.openapi(), app.state.registry.ids(), url)
         base = json.loads(BASELINE.read_text(encoding="utf-8")) if BASELINE.exists() else None

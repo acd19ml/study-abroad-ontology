@@ -3,6 +3,7 @@
 - 工具经包装：返回登记为本问第 n 次返回 tn，开头列出可引用的顶层项；判定、事实、排序工具一返回即推送卡片，
   同一问中同一项指标的第二个结果生成比较表（之后只追加新行）；offer_choices 只接受读数据工具返回过的实例。
 - 模型文字按段（空行结束）收齐后解析引用再推送；解析不到的标“无依据”，计入越界。
+- 护栏：每问的步数上限、工具超时、相同调用不重复执行（架构设计第 6 节）。
 - 停止：设标记，在下一个文字分块或工具调用时生效；未收齐的段丢弃。
 - 结束：同一事务写消息终态与运行记录，提交后发 end。问 AI 只读，不调用业务活动入口。
 """
@@ -10,6 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
+import queue
 import threading
 import time
 import uuid
@@ -30,7 +32,10 @@ RULES = """你是只读的业务助手，只根据工具返回作答，不编造
 2. 文字里出现业务值、判定、对象时，写行内引用标记：[[tN.键]]（本问第 N 次工具返回中的一项，可接更深的键名或从 1 起的位置）、[[fN]]（焦点对象）、[[元素编号]]（模型元素）。每次工具返回开头列出了可引用的项。
 3. 只用段落、列表、加粗。段与段之间空一行。
 4. 需要用户从几个对象中选一个时，调用 offer_choices，只能列出工具返回过的实例。
-   这时本次回答到此为止：最多用一句话说明要选什么，不列各个对象的内容，等用户选定再答。"""
+   这时本次回答到此为止：最多用一句话说明要选什么，不列各个对象的内容，等用户选定再答。
+5. 问题里的“这个”“他”等指代，按焦点对象和工具读到的关系确定：只有一个时直接用，并写明“指的是”哪一个（写引用标记）；
+   有几个候选时按第 4 条给出选项；没有时直说没有找到，不猜。
+6. 查过仍没有结果的，直说没有找到，不用常识补。工具返回“需要补充”的，写明缺什么、补上后才能判断。"""
 
 
 @dataclass
@@ -53,10 +58,34 @@ class Ask:
     tools: list[ToolSpec] = field(default_factory=list)
     system_prompt: Callable[[list], str] | None = None  # 焦点 -> 系统提示；缺省只有回答规则
     semantic: Any = None  # 语义服务：推理图节点的类别、名称和节点间的边（Q-246 第 1 项）
+    max_steps: int = 30  # 每问的步数（模型调用与工具调用都算）；初定，发布验收时按实测调整（Q-264）
+    tool_timeout: float = 20  # 秒
 
 
 class Stopped(Exception):
     pass
+
+
+class OverLimit(Exception):
+    """到了步数上限、已告诉模型不能再调用工具，它仍继续调用。"""
+
+
+class Call:
+    """一次工具调用看到的运行：涉及的元素记在本次调用上；超时后再报告的不算数。"""
+
+    def __init__(self, run: "Run"):
+        self._run, self.elements, self.live = run, [], True
+
+    def __getattr__(self, name):
+        return getattr(self._run, name)
+
+    def touch(self, element_ids) -> None:
+        """工具报告本步读到或产生的模型元素（推理图的节点）。"""
+        self.elements += [i for i in element_ids if i]
+
+    def emit(self, kind: str, data: dict) -> None:
+        if self.live:
+            self._run.emit(kind, data)
 
 
 VALUE_KEYS = ("判定", "取值", "结果")
@@ -86,7 +115,9 @@ class Run:
         self.current = "理解问题"
         self.started = self._turn_started = time.monotonic()
         self.tool_lock = threading.Lock()  # 工具调用串行：步骤、tN 编号和本步涉及的元素一一对应
-        self._touching: list[str] = []
+        self.turn = 0  # 第几轮模型调用
+        self._refused_at: int | None = None  # 到上限后，在第几轮告诉了模型不能再调用工具
+        self.called: dict[str, str] = {}  # 已成功的调用（工具名与参数）-> 返回编号
         self.steps: list[dict] = []
         self.graph_nodes: dict[str, dict] = {}
         self.graph_edges: list = []
@@ -129,17 +160,26 @@ class Run:
         def run_tool(args):
             if self.stop_flag.is_set():
                 raise Stopped()
-            t0, self._touching = time.monotonic(), []
+            if self.step >= self.ask.max_steps:
+                if self._refused_at not in (None, self.turn):
+                    raise OverLimit()
+                self._refused_at = self.turn
+                return "已到这一问的步数上限，不能再调用工具。根据已有的返回作答，并说明哪些还没有查到。"
+            t0, now = time.monotonic(), Call(self)
             self._step("系统" if spec.card else "读取", spec.name, "running", args=args)
-            ret = spec.fn(args, self)
+            same = json.dumps([spec.name, args], ensure_ascii=False, sort_keys=True, default=str)
+            ret = {"错误": f"与 {self.called[same]} 的调用完全相同，没有重复执行；直接引用 {self.called[same]}"} if same in self.called \
+                else self._within(spec, args, now)
             tid = f"t{len(self.returns) + 1}"
             self.returns[tid] = ret
-            failed = isinstance(ret, dict) and "错误" in ret  # 输入不对：只把错误交回模型，不生成卡片、不提供点选
+            failed = isinstance(ret, dict) and "错误" in ret  # 输入不对、超时、重复：只把错误交回模型，不生成卡片、不提供点选
+            if not failed:
+                self.called[same] = tid
             if spec.instances and not failed:
                 self._collect(ret)
             if spec.card and not failed:
                 self._card(spec.card, ret)
-            elements = list(dict.fromkeys(self._touching))
+            elements = list(dict.fromkeys(now.elements))
             nodes, edges = self._grow(elements)
             self.steps.append({"step": self.step, "actor": "系统" if spec.card else "读取", "tool": spec.name, "args": args, "ret": tid,
                                "ms": int((time.monotonic() - t0) * 1000), "elements": elements})
@@ -151,6 +191,25 @@ class Run:
                   "required": spec.required if spec.required is not None else list(spec.params)}
         return StructuredTool.from_function(func=call, name=spec.name, description=spec.description, args_schema=schema)
 
+    def _within(self, spec: ToolSpec, args: dict, call: Call) -> dict:
+        """限时执行。线程停不下来，超时后它的结果和报告都不再采用；读库的由数据库的语句时限停下。"""
+        out: queue.Queue = queue.Queue()
+
+        def work():
+            try:
+                out.put((spec.fn(args, call), None))
+            except Exception as ex:  # noqa: BLE001 —— 交回调用方照原样抛出
+                out.put((None, ex))
+        threading.Thread(target=work, daemon=True, name=f"tool-{spec.name}").start()
+        try:
+            ret, ex = out.get(timeout=self.ask.tool_timeout)
+        except queue.Empty:
+            call.live, call.elements = False, []
+            return {"错误": f"{spec.name} 超过 {self.ask.tool_timeout:g} 秒没有返回；缩小范围再试，或说明没有查到"}
+        if ex is not None:
+            raise ex
+        return ret
+
     def _turns(self):
         """每轮模型调用记为一个 AI 步骤（Q-247 第 2 项）：调用开始“思考”，结束时按有无工具调用定为“决定下一步”或“写回答”。
         费用只在 llm_call；观测台按先后把同一运行的模型调用与 AI 步骤配对。"""
@@ -159,6 +218,7 @@ class Run:
 
         class Turns(BaseCallbackHandler):
             def on_chat_model_start(self, serialized, messages, **kw):
+                run.turn += 1
                 run._turn_started = time.monotonic()
                 run._step("AI", "思考", "running")
 
@@ -171,10 +231,6 @@ class Run:
                                   "ms": ms, "elements": [], "tokens": {k: usage.get(k) for k in ("input_tokens", "output_tokens")}})
                 run._step("AI", label, "done", ms=ms)
         return Turns()
-
-    def touch(self, element_ids) -> None:
-        """工具报告本步读到或产生的模型元素（推理图的节点）。"""
-        self._touching += [i for i in element_ids if i]
 
     def _grow(self, elements: list[str]) -> tuple[list, list]:
         """新出现的节点及其与已有节点之间的边（边取自语义服务索引）。"""
@@ -302,6 +358,8 @@ class Run:
             self.buffer = ""
         except Stopped:
             status = "stopped"
+        except OverLimit:
+            status, failed = "failed", f"超过每问 {self.ask.max_steps} 步的上限"
         except Exception as ex:  # noqa: BLE001 —— 大模型或工具失败：注明哪一步，已发出的保留
             if self.stop_flag.is_set():
                 status = "stopped"
@@ -334,7 +392,7 @@ class Run:
         try:
             self._save(status, failed, self.parts, {
                 "returns": self.returns, "citations": self.citations, "unsupported": self.unsupported, "steps": self.steps,
-                "graph": self._graph(), "parts": self.parts, "history": [{"question": q, "answer": a} for q, a in self.history]})
+                "graph": self._graph(), "limited": self._refused_at is not None, "parts": self.parts, "history": [{"question": q, "answer": a} for q, a in self.history]})
         except Exception as ex:  # noqa: BLE001
             log.exception("问 AI 的回答没有存下：%s", self.message_id)
             status, failed = "failed", f"保存回答：{type(ex).__name__}"

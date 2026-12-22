@@ -47,6 +47,7 @@ RECENT_CHANGES = 20
 CHILDREN = {  # 键：(表, 列, 排序)
     "rounds": ("application_round", ("id", "round_name", "opens_on", "closes_on", "results_on", "rolling"),
                "closes_on NULLS LAST, round_name"),
+    "min_conditions": ("min_condition_item", ("score_item", "min_value"), "score_item"),
     "sources": ("requirement_item_source", ("item", "source_page", "verified_at"), "item"),
     "pending": ("pending_requirement_item", ("id", "item", "reason", "source_page", "found_at"), "found_at, item"),
     "manual_corrections": ("manual_correction", ("id", "corrected_item", "corrected_value", "source", "corrected_at"),
@@ -88,11 +89,11 @@ def program_detail(conn, pid) -> dict | None:
 
 
 WORKBENCH = """
-SELECT 'conflict', x.id::text, x.item, x.found_at, p.id::text, s.school_name || ' · ' || p.program_name, NULL
+SELECT 'conflict', x.id::text, x.item, x.found_at, p.id::text, s.school_name || ' · ' || p.program_name, NULL, NULL
 FROM requirement_conflict x JOIN program_requirement q ON q.id = x.program_requirement_id
 JOIN program p ON p.id = q.program_id JOIN school s ON s.id = p.school_id WHERE x.human_confirmation IS NULL
 UNION ALL
-SELECT 'pending', x.id::text, x.item, x.found_at, p.id::text, s.school_name || ' · ' || p.program_name, x.reason
+SELECT 'pending', x.id::text, x.item, x.found_at, p.id::text, s.school_name || ' · ' || p.program_name, x.reason, x.source_page
 FROM pending_requirement_item x JOIN program_requirement q ON q.id = x.program_requirement_id
 JOIN program p ON p.id = q.program_id JOIN school s ON s.id = p.school_id
 ORDER BY 4 DESC
@@ -117,8 +118,8 @@ def workbench_items(conn, kinds: dict) -> list[dict]:
     """工作台事项（web.md 第 3 节）：未确认的冲突、待核对项、取官网失败的（活动的元素 ID 作类别）。kinds：'conflict'/'pending' -> 对象的元素 ID（界面据此取名称）。"""
     return [{"source": "program_knowledge", "category": f"requirement_{k}", "kind": kinds[k], "record": rec, "item": item, "at": _json(at),
              "title": title, "link": f"/programs/{pid}", "data": {} if reason is None else {
-                 "reason": reason, "where": "portal" if "网申系统" in reason else "site"}}  # 去网申系统核实，还是去官网核对（Q-252）
-            for k, rec, item, at, pid, title, reason in conn.execute(WORKBENCH)] + [
+                 "reason": reason, "page": page, "where": "portal" if "网申系统" in reason else "site"}}  # 去网申系统核实，还是去官网核对（Q-252）
+            for k, rec, item, at, pid, title, reason, page in conn.execute(WORKBENCH)] + [
         {"source": "program_knowledge", "category": "fetch_failed", "kind": kinds[k], "record": rec, "item": None, "at": _json(at), "title": title,
          "note": error, "link": f"/programs/{pid}" if pid else "/programs"}
         for k, rec, at, pid, title, error in conn.execute(FAILED_FETCHES, ([k for k in kinds if k.startswith("act.")],))]

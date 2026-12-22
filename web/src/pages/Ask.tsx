@@ -153,7 +153,7 @@ export function Ask() {
             {list.map((c) => (
               <div key={c.id} className={`ask-item${c.id === cid ? " ask-conv-active" : ""}`}>
                 <a onClick={() => nav(`/ask/${c.id}`)}>{c.title ?? "（未提问）"}</a>
-                <Popconfirm title="删除这个会话？" okText="删除" cancelText="取消" onConfirm={() => hide(c.id)}>
+                <Popconfirm title="删除这个会话？" description="只从你的列表中去掉；运行记录会保留，标为“顾问已删除”。" okText="删除" cancelText="取消" onConfirm={() => hide(c.id)}>
                   <Button size="small" type="text" aria-label={`删除 ${c.title ?? "未提问的会话"}`}>×</Button></Popconfirm>
               </div>))}
           </div>))}
@@ -191,6 +191,7 @@ export function Ask() {
             {generating && <Button danger onClick={stop}>停止</Button>}
             <Button type="primary" shape="circle" aria-label="发送" title="发送" disabled={!question.trim() || generating} onClick={() => send(question.trim())}>↑</Button>
           </div>
+          <Typography.Text type="secondary" className="ask-notice">对话会用于改进 AI。“AI 归纳”可能有错，以“系统判定”和依据为准。</Typography.Text>
         </div>
       </div>
       {side && sideMsg && (

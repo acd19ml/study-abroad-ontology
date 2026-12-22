@@ -3,12 +3,15 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Card, DatePicker, Select, Space, Statistic, Switch, Table, Tabs, Tag, Typography } from "antd";
 import { get } from "../api";
+import { ElementName, useLabels } from "../model/labels";
 import { PageFrame } from "./PageFrame";
 import { KIND, STATUS, when, yuan } from "./observe-labels";
 
 type Row = { id: string; kind: string; activity_id: string | null; actor: string | null; outcome: string; status: string | null;
   unsupported: number; model_version: string; started_at: string; duration_ms: number | null; cost: number; feedback: number;
   question: string | null; hidden: boolean; hidden_at: string | null };
+
+type Options = { model_versions: string[]; activities: string[] };
 
 const VIEWS = [
   { key: "", label: "全部" }, { key: "wrong", label: "答错了（归因在线下）" }, { key: "overreach", label: "越界" },
@@ -20,16 +23,22 @@ export function Observe() {
   const [kind, setKind] = useState<string | undefined>();
   const [range, setRange] = useState<[string, string] | null>(null);
   const [byCost, setByCost] = useState(false);
+  const [activity, setActivity] = useState<string | undefined>();
+  const [version, setVersion] = useState<string | undefined>();
+  const [options, setOptions] = useState<Options>({ model_versions: [], activities: [] });
+  const { elements } = useLabels();
   const [rows, setRows] = useState<Row[] | null>(null);
   useEffect(() => {
     const q = new URLSearchParams();
     if (view) q.set("view", view);
     if (kind) q.set("kind", kind);
+    if (activity) q.set("activity", activity);
+    if (version) q.set("model_version", version);
     if (range) { q.set("since", range[0]); q.set("until", range[1]); }
     if (byCost) q.set("sort", "cost");
     setRows(null);
-    get<{ runs: Row[] }>(`/api/runs${q.size ? `?${q}` : ""}`).then((d) => setRows(d?.runs ?? []));
-  }, [view, kind, range, byCost]);
+    get<{ runs: Row[]; options?: Options }>(`/api/runs${q.size ? `?${q}` : ""}`).then((d) => { setRows(d?.runs ?? []); if (d?.options) setOptions(d.options); });
+  }, [view, kind, activity, version, range, byCost]);
   const list = rows ?? [];
   const cost = list.reduce((n, r) => n + r.cost, 0);
   return (
@@ -47,12 +56,16 @@ export function Observe() {
       <Space wrap style={{ marginBottom: 12 }}>
         <Select allowClear placeholder="类别" style={{ width: 140 }} value={kind} onChange={setKind}
           options={Object.entries(KIND).map(([value, label]) => ({ value, label }))} />
+        <Select allowClear showSearch optionFilterProp="label" aria-label="业务活动" placeholder="业务活动" style={{ width: 180 }} value={activity} onChange={setActivity}
+          options={options.activities.map((x) => ({ value: x, label: elements[x]?.name ?? x }))} />
+        <Select allowClear aria-label="模型版本" placeholder="模型版本" style={{ width: 200 }} value={version} onChange={setVersion}
+          options={options.model_versions.map((x) => ({ value: x, label: x }))} />
         <span>按费用排序 <Switch size="small" checked={byCost} onChange={setByCost} /></span>
       </Space>
       <Table<Row> rowKey="id" size="small" loading={rows === null} dataSource={rows ?? []} pagination={{ pageSize: 50 }} columns={[
         { title: "时间", dataIndex: "started_at", render: when, width: 170 },
         { title: "类别", dataIndex: "kind", render: (k) => KIND[k] ?? k, width: 90 },
-        { title: "内容", render: (_, r) => <Link to={`/observe/runs/${r.id}`}>{r.question ?? r.activity_id ?? r.id.slice(0, 8)}</Link> },
+        { title: "内容", render: (_, r) => <Link to={`/observe/runs/${r.id}`}>{r.question ?? (r.activity_id ? <ElementName id={r.activity_id} /> : r.id.slice(0, 8))}</Link> },
         { title: "状态", width: 90, render: (_, r) => { const [n, c] = STATUS[r.status ?? r.outcome] ?? [r.status ?? r.outcome, "default"]; return <Tag color={c}>{n}</Tag>; } },
         { title: "越界", dataIndex: "unsupported", width: 60, render: (v) => (v ? <Tag color="red">{v}</Tag> : null) },
         { title: "费用", dataIndex: "cost", width: 90, render: yuan },

@@ -1,6 +1,6 @@
 # 实现设计
 
-- 状态：已据此实现（工单 01～13）；整体尚未按六步法评审（Q-162 第 3、4 条）。内容来自 [ADR 0003](../adr/0003-engineering-conventions.md) 原第 2 节，用户已于 Q-117 确认；2026-12-16 按三类决策层级移入本文（Q-166），只搬原文，去掉翻译层，未加新的设计决定。
+- 状态：已据此实现（工单 01～18）；编码后以代码、OpenAPI 和数据库结构为准，本文保留工程约定、接口与业务活动的对应和偏离理由；整体尚未按六步法评审（Q-162 第 3、4 条）。内容来自 [ADR 0003](../adr/0003-engineering-conventions.md) 原第 2 节，用户已于 Q-117 确认；2026-12-16 按三类决策层级移入本文（Q-166），只搬原文，去掉翻译层，未加新的设计决定。
 - 进度：接口与数据表已定稿（2026-12-20，Q-207）；模块划分已写回架构设计 6.1（Q-206）；工程约定已写（第 5 节）；模块详细设计第 1、2 批已审阅（第 6 节，Q-208、Q-210）；扩展点已在 BA-L1 声明（Q-211）。现有代码（`backend/`、`app/`）按 ADR 0004 重写，不作本文依据；接口初版、数据表、模块划分时在本文上修改，偏离模型推出的形状处记理由。
 - 定稿后补充（Q-213）：第 2.9 节列出问 AI 对接口与存储的影响，第 5.4 节补充测试范围。回答协议按探针结果收缩（Q-224、Q-226），第 4 批据此修订并经用户审阅（Q-222）。
 - Q-215 补充逐项核对的数据表与接口（1.7、2.3、2.8），更新后的数据表由脚本生成。
@@ -68,6 +68,8 @@
 | `run_feedback` | “答错了” | 运行 ID、反馈人、说明 |
 | `llm_call` | 大模型调用的用量与费用，属运行记录（`llm` 第 4 节）；另起连接写入，调用方回滚也保留 | 运行 ID、任务类别、模型、输入输出 token、耗时、费用、重试次数、结果 |
 | `conversation`、`conversation_message` | 问 AI 的会话与消息 | 会话存所属用户与最近选定的焦点（可空）。消息保留发送时焦点、回答快照、引用关系和运行 ID（Q-221） |
+| `run_access` | 查看顾问身份的访问记录（NFR-13） | 运行 ID、查看人、理由、时间 |
+| `site_snapshot` | 抓取到的官网页面及抓取结果（Q-251） | 见 [program_knowledge](modules/program_knowledge.md) |
 | `idempotency_key` | 命令接口的幂等键 | 键、接口、回执、过期时间 |
 
 ### 1.4 业务事实
@@ -153,7 +155,7 @@
 | 接口 | BA-L1 |
 |---|---|
 | `GET /applications?student=&status=`；`GET /applications/{id}` | `obj.apply.application`、`obj.apply.material_checklist`、`obj.apply.checklist_item` |
-| `POST /applications`（学生、项目、申请季、分支、目标批次） | `act.apply.record_intention` |
+| `POST /programs/{id}/applications`（学生、申请季、分支、目标批次；挂在项目下，执行器才能按路径参数准备目标） | `act.apply.record_intention` |
 | `POST /applications/{id}/change-target-round` | `act.apply.change_target_round` |
 | `POST /applications/{id}/acknowledge-requirement-changes` | `act.apply.acknowledge_requirement_changes` |
 | `POST /applications/{id}/mark-other-materials-final`；`POST /applications/{id}/unmark-other-materials-final` | `act.apply.mark_other_materials_final`、`act.apply.unmark_other_materials_final`（Q-199） |
@@ -170,13 +172,14 @@
 |---|---|
 | `GET /applications/{id}/ps`（稿件、版本时间线、状态和下一步）；`GET /ps-versions/{id}`（正文、计数、检查结果、原始文件）；`GET /ps-versions/{id}/diff?against=`；`POST /applications/{id}/ps/previews`（上传前预览：识别的语言、切分的回答、计数、是否超长预判，不写库，Q-210） | `obj.apply.ps_document`、`obj.apply.ps_version` |
 | `POST /applications/{id}/ps/student-edits`；`POST /applications/{id}/ps/manual-drafts`：请求是文件 ID 和顾问核对后的正文、语言、各回答（按要点作答时）；文件先经 `POST /files` 解析（第 2.7 节），解析结果由顾问核对后再提交本命令（Q-147、Q-207） | `act.apply.upload_student_edit`、`act.apply.upload_manual_draft` |
-| `POST /ps-versions/{id}/record-student-review`、`/undo-student-review`、`/record-final-confirmation`、`/undo-final-confirmation` | `act.apply.record_student_review`、`act.apply.undo_student_review`、`act.apply.record_final_confirmation`、`act.apply.undo_final_confirmation` |
+| `POST /ps-versions/{id}/record-student-review`、`POST /ps-versions/{id}/undo-student-review`、`POST /ps-versions/{id}/record-final-confirmation`、`POST /ps-versions/{id}/undo-final-confirmation` | `act.apply.record_student_review`、`act.apply.undo_student_review`、`act.apply.record_final_confirmation`、`act.apply.undo_final_confirmation` |
 | 不提供接口：系统执行 | `act.apply.check_ps`、`act.apply.recheck_ps` |
 
 ### 2.7 文件与任务
 
 - `POST /files` 上传，返回文件 ID 和解析任务 ID；原始文件照常保存。
 - `GET /files/{id}`：解析结果——正文、解析成功的步骤、是否经大模型读取（Q-207）。按写作要点切分回答属于业务内容，由 `ps` 的预览接口做（Q-210）。
+- `GET /files/{id}/content`：下载原始文件，出处可以点开核对。
 - `GET /tasks/{id}` 任务状态。
 - `POST /tasks/{id}/pasted-text` 兜底链最后一步，顾问粘贴正文。
 - `POST /tasks/{id}/retry` 重试“失败待处理”的任务。
@@ -194,7 +197,7 @@
 
 **第 4 批（Q-222，按 Q-226 修订，已审阅）**
 
-- 另有 `GET /conversations/{id}/messages` 取历史、`PUT /conversations/{id}/focus` 保存焦点、`POST /conversations/{id}/messages/{message_id}/stop` 停止、`DELETE /conversations/{id}` 隐藏会话。重试即重新发问；断点续传、从失败步骤续答排在上线后（Q-223）。
+- 另有 `GET /conversations/{id}/messages` 取历史、`PUT /conversations/{id}/focus` 保存焦点、`POST /conversations/{id}/messages/{message_id}/stop` 停止、`DELETE /conversations/{id}` 隐藏会话。`GET /instances/{object}/{id}/home` 找到对话中的对象在哪个页面看（自己没有页面的，沿到一关联找最近的一个；工单 18）。重试即重新发问；断点续传、从失败步骤续答排在上线后（Q-223）。
 - `conversation` 存所属用户与当前焦点；`conversation_message` 存问题、发送时焦点、模型版本、回答各部分的最终内容、状态、运行 ID；工具返回与引用解析结果记在 `run`。不涉及业务表。
 - 按 NFR-13 建议补 `POST /runs/{id}/reveal-advisor`，仅供运营在联系核实时查看顾问身份，由 [observe](modules/observe.md) 追加访问记录后才返回身份。
 
@@ -286,3 +289,8 @@ migrations/              按 model/migrations/ 的迁移声明手写的迁移
 | 2 | [`ps` PS 稿件](modules/ps.md)、[`application` 申请与递交](modules/application.md) | 已审阅 |
 | 3 | [`program_knowledge`](modules/program_knowledge.md)、[`student_profile`](modules/student_profile.md)、[`control`](modules/control.md)、[`tasks`](modules/tasks.md)、[`files`](modules/files.md)、[`llm`](modules/llm.md) | 已审阅 |
 | 4 | [`ask_ai`](modules/ask_ai.md)、[`semantic`](modules/semantic.md)、[`observe`](modules/observe.md)、[`auth`](modules/auth.md)、[`web`](modules/web.md) | 已审阅，共用[回答协议](ask-ai-answer.md) |
+
+## 7. 文档怎样跟上代码（Q-264）
+
+- 改动接口、表或模块职责的提交，同时改对应的文档；接口清单由门禁核对，数据表明细和状态机由脚本生成。
+- 能从代码直接读出的事实（文件名、函数、字段）不在文档中逐项抄写；确需写的，写在模块文档的“实现说明”中。

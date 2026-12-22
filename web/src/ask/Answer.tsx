@@ -4,6 +4,7 @@ import { Card, Collapse, Descriptions, Popover, Progress, Radio, Space, Table, T
 import Markdown from "react-markdown";
 import { ElementName } from "../model/labels";
 import type { GNode, GStep } from "./Graph";
+import { OpenLink } from "./Open";
 import { phrase, seconds, sourceName, useNames, type NameOf } from "./steps";
 
 export type Ref = { n: number; ref: string; ok: boolean; source: string; value: unknown };
@@ -18,41 +19,52 @@ export type Step = { step: number; actor: string; node: string; status: string; 
 const show = (v: unknown): string =>
   v == null ? "未录入" : Array.isArray(v) ? v.map(show).join("、") : typeof v === "object" ? JSON.stringify(v) : String(v);
 
-/** 对象：类型是元素编号时显示名称；假设情境标“假设”。 */
-export function ObjectRef({ o, names }: { o: Record<string, unknown> | null; names: Record<string, string> }) {
+/** 对象：类型是元素编号时显示名称；假设情境标“假设”。open：后面跟“在页面中打开”。 */
+export function ObjectRef({ o, names, open }: { o: Record<string, unknown> | null; names: Record<string, string>; open?: boolean }) {
   if (!o) return null;
   const type = String(o["类型"] ?? "");
   const kind = type.includes(".") ? <ElementName id={type} /> : <span>{type}</span>;
   if (o["假设"]) return <span>{kind}（假设）</span>;
   const id = o["id"] as string | undefined;
   const name = (o["名称"] as string | undefined) ?? (id ? names[id] : undefined);
-  return <span>{kind}{id ? ` · ${name ?? id.slice(0, 8)}` : ""}</span>;
+  return <span>{kind}{id ? ` · ${name ?? id.slice(0, 8)}` : ""}{open && id && <> <OpenLink type={type} id={id} /></>}</span>;
+}
+
+const MISSING = "需要补充";
+/** 系统产生的结果都标“系统判定”，与“AI 归纳”分开（US-1804-AC1）；不是判定的再写明是哪一种。 */
+const Origin = ({ category }: { category: string }) => <Tag color="blue">{["系统判定", ...(category === "判定" ? [] : [category])].join(" · ")}</Tag>;
+
+function Basis({ c }: { c: Extract<Part, { type: "card" }> }) {
+  return <Descriptions size="small" column={1} items={Object.entries(c.basis ?? {}).map(([k, v]) => (
+    { key: k, label: k, children: <pre className="ask-basis">{show(v)}</pre> }))} />;
 }
 
 function CardView({ c, names }: { c: Extract<Part, { type: "card" }>; names: Record<string, string> }) {
-  const basis = Object.entries(c.basis ?? {});
+  const missing = c.basis?.[MISSING] as string[] | undefined;
   return (
     <Card size="small" data-testid={`card-${c.card}`} style={{ maxWidth: 560 }}
-      title={<Space><Tag color="blue">{c.category}</Tag><ElementName id={c.metric} /></Space>}>
+      title={<Space><Origin category={c.category} /><ElementName id={c.metric} /></Space>}>
       <Space direction="vertical" style={{ width: "100%" }}>
-        <ObjectRef o={c.object} names={names} />
+        <ObjectRef o={c.object} names={names} open />
         <Typography.Text strong style={{ fontSize: 16 }}>{show(c.value)}</Typography.Text>
-        {basis.length > 0 && (
-          <Collapse size="small" items={[{ key: "b", label: "依据", children: (
-            <Descriptions size="small" column={1} items={basis.map(([k, v]) => ({ key: k, label: k, children: <pre className="ask-basis">{show(v)}</pre> }))} />
-          ) }]} />
-        )}
+        {missing && missing.length > 0 && <Typography.Text type="warning">缺：{missing.map((x) => x.replace(/^参数\./, "")).join("、")}
+          {c.object?.id ? <> <OpenLink type={c.object["类型"]} id={c.object.id}>去补录</OpenLink></> : null}</Typography.Text>}
+        {Object.keys(c.basis ?? {}).length > 0 && <Collapse size="small" items={[{ key: "b", label: "依据", children: <Basis c={c} /> }]} />}
       </Space>
     </Card>
   );
 }
 
 function TableView({ t, cards, names }: { t: Extract<Part, { type: "table" }>; cards: Record<string, Extract<Part, { type: "card" }>>; names: Record<string, string> }) {
+  const value = (r: { card: string }) => show(cards[r.card]?.value);
   return (
-    <Card size="small" data-testid={`table-${t.table}`} title={<Space><Tag color="purple">比较</Tag><ElementName id={t.metric} /></Space>}>
+    <Card size="small" data-testid={`table-${t.table}`} title={<Space><Origin category={t.category} /><Tag color="purple">比较</Tag><ElementName id={t.metric} /></Space>}>
       <Table size="small" pagination={false} rowKey="card" dataSource={t.rows} columns={[
-        { title: "对象", key: "o", render: (_, r) => <ObjectRef o={r.object} names={names} /> },
-        { title: "结果", key: "v", render: (_, r) => show(cards[r.card]?.value) },
+        { title: "对象", key: "o", render: (_, r) => <ObjectRef o={r.object} names={names} open /> },
+        { title: "结果", key: "v", width: 110, filters: [...new Set(t.rows.map(value))].map((v) => ({ text: v, value: v })), onFilter: (v, r) => value(r) === v,
+          render: (_, r) => !cards[r.card] ? "—" : (
+            <Popover trigger="click" title="依据" content={<div className="ask-pop"><Basis c={cards[r.card]} /></div>}>
+              <button type="button" className="ask-cell">{value(r)}</button></Popover>) },
       ]} />
     </Card>
   );
@@ -91,7 +103,7 @@ function Cite({ r, pill, source, onClick }: { r: Ref | undefined; pill: boolean;
   if (!r || !r.ok) return <span data-testid={`cite-${r?.n ?? "x"}`} className="ask-cite ask-cite-bad" onClick={onClick}>无依据</span>;
   const text = pill ? null : inline(r);
   return (
-    <Popover mouseEnterDelay={0.3} content={<div className="ask-pop"><Typography.Text type="secondary">{source}</Typography.Text><div><Value v={r.value} /></div></div>}>
+    <Popover mouseEnterDelay={0.3} content={<div className="ask-pop"><Typography.Text type="secondary">{source}</Typography.Text><div><Value v={r.value} />{" "}<OpenLink type={(r.value as Instance | null)?.类型} id={(r.value as Instance | null)?.id} /></div></div>}>
       <span data-testid={`cite-${r.n}`} className={text === null ? "ask-cite ask-pill" : "ask-cite"} onClick={onClick}>{text ?? source}</span>
     </Popover>
   );
@@ -156,12 +168,13 @@ export function Answer({ parts, steps, nodes, progress, status, failed, onChoose
           <Card key={k} size="small" data-testid="choices" title={p.note ?? "选一个"} className="ask-choices">
             <Radio.Group value={p.instances.find((i) => chosen?.includes(i.id))?.id ?? null} disabled={!onChoose}
               onChange={(e) => onChoose?.(p.instances.find((i) => i.id === e.target.value)!)}>
-              {p.instances.map((i) => <Radio key={i.id} value={i.id}><ObjectRef o={i} names={names} /></Radio>)}
+              {p.instances.map((i) => <Radio key={i.id} value={i.id}><ObjectRef o={i} names={names} open /></Radio>)}
             </Radio.Group>
             {onChoose && <Typography.Text type="secondary">点选后成为当前对象，再点发送</Typography.Text>}
           </Card>
         );
-        return <TextView key={k} t={p} steps={steps ?? []} name={name} onCite={onCite} />;
+        return <div key={k}>{parts[k - 1]?.type !== "text" && <div className="ask-by">AI 归纳</div>}
+          <TextView t={p} steps={steps ?? []} name={name} onCite={onCite} /></div>;
       })}
       {status === "stopped" && <Typography.Text type="secondary">已停止</Typography.Text>}
       {status === "failed" && <Typography.Text type="danger">回答失败{failed ? `：${failed}` : ""}，可以重发</Typography.Text>}

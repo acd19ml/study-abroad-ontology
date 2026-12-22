@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { Alert, Button, Card, Empty, Segmented, Table, Tag, Typography } from "antd";
 import { get, post } from "../api";
 import { MemberValue } from "../model/labels";
+import { localDay as day } from "../model/time";
 import { RejectionNote, type Rejected } from "../model/actions";
 import { AppStatus, RoundWindow, type Application } from "./ApplicationDetail";
 import { ItemName } from "./ProgramDetail";
@@ -13,7 +14,7 @@ import { STATUS_COLOR, STEPS, type Next } from "./steps";
 import { PageFrame, PageLoading } from "./PageFrame";
 
 type Draft = { version_no: number; origin: string; word_count: number; char_count: number; reviewed: boolean; basis: Record<string, unknown> | null };
-type ItemData = Partial<Draft> & { waiting?: string[]; count?: number; reason?: string; where?: "portal" | "site";
+type ItemData = Partial<Draft> & { waiting?: string[]; count?: number; reason?: string; page?: string | null; where?: "portal" | "site";
   changes?: { item: string; old_value: string | null; new_value: string | null; synced_at: string }[] };
 type Item = { source: string; category: string; kind: string; record: string; item?: string | null; at?: string; title: string;
   link: string; note?: string | null; data?: ItemData };
@@ -25,6 +26,8 @@ type Kind = { name: string; color?: string; tab: string; action: string; what: (
 
 const draftName = (d: ItemData) => <><MemberValue object="obj.apply.ps_version" member="origin" value={d.origin} />的第 {d.version_no} 稿</>;
 const names = (items: Item[]) => items.map((x, i) => <span key={x.record}>{i > 0 && "、"}<ItemName item={x.item!} /></span>);
+/** 一组待核对项最早和最近的发现日期。 */
+const when = (items: Item[]) => { const d = [...new Set(items.flatMap((x) => (x.at ? [day(x.at)] : [])))].sort(); return d.length ? `发现于 ${d.length > 1 ? `${d[0]} 至 ${d.at(-1)}` : d[0]}` : ""; };
 const at = (g: Group, where: string) => g.items.filter((x) => x.data?.where === where);
 
 // 先后即显示的先后：已经定稿又作废的最急，要求的核对排在后面
@@ -54,7 +57,8 @@ const KINDS: Record<string, Kind> = {
     what: (g) => (["portal", "site"] as const).filter((w) => at(g, w).length).map((w) => (
       <div key={w}>{names(at(g, w))}
         <div><Typography.Text type="secondary">{[...new Set(at(g, w).map((x) => x.data!.reason))].join("；")}。
-          {w === "portal" ? "没写不等于没有限制，在网申系统看到后补充" : "对照官网核对，确认或更正"}</Typography.Text></div></div>)),
+          {w === "portal" ? "没写不等于没有限制，在网申系统看到后补充" : "对照官网核对，确认或更正"}。{when(at(g, w))}
+          {[...new Set(at(g, w).flatMap((x) => x.data!.page ?? []))].map((u, i) => <Typography.Link key={u} href={u} target="_blank" rel="noreferrer"> 来源页面{i > 0 && i + 1}</Typography.Link>)}</Typography.Text></div></div>)),
     next: () => null },
 };
 const ORDER = Object.keys(KINDS);

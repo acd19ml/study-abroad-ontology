@@ -156,3 +156,20 @@ def test_workbench_lists_unconfirmed_conflicts_and_pending_items_with_a_link_to_
     assert conflicts[0]["title"] == "香港浸会大学 · 传理学硕士"
     pending = [x for x in mine if x["kind"] == "obj.apply.pending_requirement_item"]
     assert sorted(x["link"] for x in pending) == sorted([f"/programs/{ids['传理']}"] + [f"/programs/{ids['新闻']}"] * 3)
+
+
+def test_a_requirement_carries_its_structured_minimum_conditions(seeded, empty_db):
+    c, ids = seeded
+    with psycopg.connect(empty_db, autocommit=True) as db:
+        rid = db.execute("SELECT id FROM program_requirement WHERE program_id = %s", (ids["教育"],)).fetchone()[0]
+        _ins(db, "min_condition_item", program_requirement_id=rid, score_item="雅思总分", min_value=6.5)
+    [q] = c.get(f"/api/programs/{ids['教育']}").json()["requirements"]
+    assert [(x["score_item"], x["min_value"]) for x in q["min_conditions"]] == [("雅思总分", 6.5)]
+
+
+def test_the_workbench_gives_the_source_page_of_a_pending_item(seeded, empty_db):
+    c, _ = seeded
+    with psycopg.connect(empty_db, autocommit=True) as db:
+        db.execute("UPDATE pending_requirement_item SET source_page = 'https://example.test/p' WHERE item = 'item2'")
+    pages = {x["item"]: x["data"]["page"] for x in c.get("/api/workbench-items").json()["items"] if x["category"] == "requirement_pending"}
+    assert pages["item2"] == "https://example.test/p" and pages["item1"] is None

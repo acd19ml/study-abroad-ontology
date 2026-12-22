@@ -69,10 +69,10 @@ def events(resp) -> list[tuple[str, dict]]:
 def make(empty_db):
     migrate(empty_db)
 
-    def build(script, fail_at=None):
+    def build(script, fail_at=None, tools=TOOLS, **limits):
         from server.semantic import Semantic
-        app = create_app(empty_db, ask=Ask(model=ScriptedChat(script=script, fail_at=fail_at), tools=TOOLS,
-                                           semantic=Semantic(INDEX, "v")))
+        app = create_app(empty_db, ask=Ask(model=ScriptedChat(script=script, fail_at=fail_at), tools=tools,
+                                           semantic=Semantic(INDEX, "v"), **limits))
         client = login(TestClient(app), "consultant")
         cid = client.post("/api/conversations", json={}).json()["id"]
         return app, client, cid
@@ -339,3 +339,68 @@ def test_a_tool_error_goes_back_to_the_model_without_making_a_card(make):
     _, client, cid = make([{"tools": [("refuse", {})]}, {"text": ["换个对象再试。"]}])
     evs = ask(client, cid)
     assert "card" not in kinds(evs)
+
+
+# ---------- 护栏：步数上限、重复调用、工具超时（架构设计第 6 节；工单 18） ----------
+
+def run_detail(app, evs):
+    with psycopg.connect(app.state.db_url) as c:
+        return c.execute("SELECT detail FROM run WHERE id = %s", (evs[-1][1]["run_id"],)).fetchone()[0]
+
+
+def test_at_the_step_limit_tools_are_refused_and_the_model_answers_with_what_it_has(make):
+    app, client, cid = make([{"tools": [("judge", {"对象": "o1"})]}, {"tools": [("judge", {"对象": "o2"})]},
+                             {"text": ["只查到一张。"]}], max_steps=3)
+    evs = ask(client, cid)
+    assert kinds(evs) == ["card", "text", "end"] and evs[-1][1]["status"] == "completed"
+    detail = run_detail(app, evs)
+    assert list(detail["returns"]) == ["t1"] and detail["limited"] is True
+
+
+def test_a_model_that_keeps_calling_tools_past_the_limit_is_cut_off(make):
+    app, client, cid = make([{"tools": [("judge", {"对象": f"o{k}"})]} for k in range(20)], max_steps=3)
+    evs = ask(client, cid)
+    assert evs[-1][1]["status"] == "failed" and "步" in evs[-1][1]["failed_step"]
+    assert kinds(evs) == ["card", "end"]  # 已显示的保留
+    assert len([s for s in run_detail(app, evs)["steps"] if s["actor"] == "AI"]) <= 3
+
+
+def test_the_same_call_twice_is_not_run_again_but_pointed_to_the_earlier_return(make):
+    ran = []
+
+    def count(args, ctx):
+        ran.append(args)
+        return {"指标": "act.t.close", "对象": {"类型": "甲单", "id": args["对象"]}, "判定": "能"}
+    tool = ToolSpec("judge", "判定", {"对象": {"type": "string"}}, count, card="判定")
+    app, client, cid = make([{"tools": [("judge", {"对象": "o1"})]}, {"tools": [("judge", {"对象": "o1"})]}, {"text": ["好了"]}], tools=[tool])
+    evs = ask(client, cid)
+    assert len(ran) == 1 and kinds(evs) == ["card", "text", "end"]
+    assert "t1" in run_detail(app, evs)["returns"]["t2"]["错误"]
+
+
+def test_a_call_that_failed_may_be_tried_again(make):
+    _, client, cid = make([{"tools": [("offer_choices", {"对象类型": "甲单", "实例": ["o1"]})]}, {"tools": [("orders", {})]},
+                           {"tools": [("offer_choices", {"对象类型": "甲单", "实例": ["o1"]})]}, {"text": ["选吧"]}])
+    assert "choices" in kinds(ask(client, cid))
+
+
+def test_a_tool_that_does_not_return_in_time_is_reported_to_the_model_and_its_late_result_is_ignored(make):
+    gate, late = threading.Event(), threading.Event()
+
+    def slow(args, ctx):
+        gate.wait(10)
+        ctx.touch(["obj.t.other"])
+        ctx.emit("progress", {"done": 1, "total": 1})
+        late.set()
+        return {"定义": "太晚了"}
+
+    def then(args, ctx):
+        gate.set()
+        assert late.wait(5)
+        return {"定义": "及时"}
+    app, client, cid = make([{"tools": [("slow", {})]}, {"tools": [("then", {})]}, {"text": ["没查到"]}],
+                            tools=[ToolSpec("slow", "慢", {}, slow), ToolSpec("then", "快", {}, then)], tool_timeout=0.2)
+    evs = ends_within(8, lambda: ask(client, cid))
+    assert evs[-1][1]["status"] == "completed" and "progress" not in [k for k, _ in evs]
+    detail = run_detail(app, evs)
+    assert "没有返回" in detail["returns"]["t1"]["错误"] and detail["graph"]["nodes"] == []

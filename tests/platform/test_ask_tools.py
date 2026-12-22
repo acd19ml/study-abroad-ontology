@@ -193,3 +193,24 @@ def test_tools_report_the_model_elements_each_step_touched(empty_db, tools):
     assert set(touched("compute_fact", 事实="盒子.超重", 对象={"类型": "盒子", "id": "1"})) >= {"fact.t.overweight", "obj.t.box"}
     assert set(touched("list_instances", 对象="盒子", 条件={"颜色": "红"})) == {"obj.t.box", "obj.t.box/color", "fact.t.overweight", "fact.t.sealable", "fact.t.inspected"}
     assert touched("get", id="act.t.seal") == ["act.t.seal"]
+
+
+def test_the_rules_ask_to_say_who_is_meant_what_is_missing_and_when_nothing_is_found():
+    """效果由真实模型决定，在发布验收核对；这里只保证提示里有这几条。"""
+    from server.ask_ai.runtime import RULES
+    for said in ("指的是", "没有找到", "缺什么", "不猜"):
+        assert said in RULES
+
+
+def test_reading_the_database_is_cut_off_by_the_database_itself(empty_db):
+    """超时的工具在库里也停下，不留着查询继续跑。"""
+    with T.Tools(P, Semantic({"nodes": {}, "edges": []}, "v"), empty_db).conn() as c:
+        assert c.execute("SHOW statement_timeout").fetchone()[0] not in ("0", None)
+
+
+def test_an_instance_leads_to_the_nearest_instance_that_has_a_page(empty_db, tools):
+    """对话中的对象“在页面中打开”：有的对象没有自己的页面，沿模型中的到一关联找到最近的、有页面的那个。"""
+    t = T.Tools(P, Semantic({"nodes": {}, "edges": []}, "v"), empty_db)
+    assert t.home("物品", "21", {"盒子"}) == {"类型": "盒子", "id": "2"}
+    assert t.home("盒子", "2", {"盒子"}) == {"类型": "盒子", "id": "2"}
+    assert t.home("盒子", "2", {"没有的"}) is None and t.home("物品", "99", {"盒子"}) is None and t.home("没有", "1", {"盒子"}) is None

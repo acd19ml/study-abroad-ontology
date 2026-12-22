@@ -22,7 +22,7 @@ const GRADE = "grade";
 
 type Fact = Record<string, unknown> & {
   id: string; fact_no: string; category: string; content: string; source: string; provenance: string | null; score_item: string | null;
-  score: number | null; test_date: string | null; corrections: { corrected_at: string; old_content: string; new_content: string }[];
+  score: number | null; test_date: string | null; test_module: string | null; report_number: string | null; corrections: { corrected_at: string; old_content: string; new_content: string }[];
   source_texts: string[]; row_version: number;
 };
 type SourceText = { id: string; pasted_at: string; text: string; source: string; file: string | null };
@@ -107,6 +107,12 @@ function Background({ d, load }: { d: Detail; load: () => void }) {
   );
 }
 
+/** 成绩单上的考试类别和编号；没读到的不显示。 */
+function Report({ fact }: { fact: Record<string, unknown> }) {
+  return <>{["test_module", "report_number"].filter((m) => fact[m]).map((m) => (
+    <span key={m}><MemberLabel object={FACT} member={m} />：<MemberValue object={FACT} member={m} value={String(fact[m])} /></span>))}</>;
+}
+
 function FactRow({ f, texts }: { f: Fact; texts: Record<string, SourceText> }) {
   const grade = f.category === GRADE;
   return (
@@ -116,6 +122,7 @@ function FactRow({ f, texts }: { f: Fact; texts: Record<string, SourceText> }) {
           <Tag>{f.fact_no}</Tag>
           <span>{f.content}</span>
           {grade && <span><MemberLabel object={FACT} member="test_date" />：{day(f.test_date)}</span>}
+          {grade && <Report fact={f} />}
           <MemberValue object={FACT} member="source" value={f.source} tag />
         </Space>
         {f.provenance && <Typography.Text type="secondary">“{f.provenance}”</Typography.Text>}
@@ -292,6 +299,7 @@ function DraftItem({ n, it, draft, studentId, byNo, onDone }: {
             ))}
           </Space>
         )}
+        {grade && <Space wrap><Report fact={it.fact} /></Space>}
         <Space wrap>
           <MemberLabel object={FACT} member="category" />
           <Select style={{ width: 160 }} value={category} placeholder="请选择" disabled={correcting}
