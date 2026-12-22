@@ -3,7 +3,7 @@
 import { localDay as day } from "../model/time";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Alert, Button, Card, Collapse, Empty, Input, List, Segmented, Select, Space, Spin, Tabs, Tag, Typography, Upload } from "antd";
+import { Alert, Button, Card, Collapse, Empty, Input, List, Segmented, Select, Skeleton, Space, Tabs, Tag, Typography, Upload } from "antd";
 import { api, post } from "../api";
 import { ElementName, MemberLabel, MemberValue, useLabels } from "../model/labels";
 import { AskButton } from "../ask/AskButton";
@@ -13,7 +13,7 @@ import { STUDENT } from "./StudentList";
 import { StudentApplications } from "./StudentApplications";
 import { StudentDocuments, StudentOverview } from "./StudentOverview";
 import { StudentTabs, studentPath } from "./StudentTabs";
-import { Columns, PageFrame } from "./PageFrame";
+import { Columns, PageFrame, PageLoading } from "./PageFrame";
 
 const FACT = "obj.apply.background_fact";
 const TEXT = "obj.apply.background_source_text";
@@ -55,7 +55,7 @@ export function StudentDetail() {
   const load = () => api.GET("/api/students/{id}", { params: { path: { id: id! } } }).then(({ data, response }) =>
     setD(response.ok ? (data as unknown as Detail) : null));
   useEffect(() => { load(); }, [id]);
-  if (d === undefined) return <Spin />;
+  if (d === undefined) return <PageLoading />;
   if (d === null) return <Empty description="没有这个学生" />;
   const go = (to: string, name: string) => <Link to={studentPath(d.id, to)}><Button tabIndex={-1}>{name}</Button></Link>;
 
@@ -224,7 +224,7 @@ function DraftReview({ id, studentId, byNo, onChange }: { id: string; studentId:
   const [d, setD] = useState<Draft | null>(null);
   const load = () => api.GET("/api/fact-extractions/{id}", { params: { path: { id } } }).then(({ data }) => setD(data as unknown as Draft));
   useEffect(() => { load(); }, [id]);
-  if (!d) return <Spin />;
+  if (!d) return <Skeleton active />;
   const c = d.content;
   const done = () => { load(); onChange(); };
   const discardAll = async () => { await submit(`/api/fact-extractions/${id}/discard`, {}); done(); };

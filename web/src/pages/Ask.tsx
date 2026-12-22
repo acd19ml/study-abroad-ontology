@@ -189,7 +189,7 @@ export function Ask() {
             <Input.TextArea aria-label="问题" autoSize={{ minRows: 1, maxRows: 6 }} value={question}
               onChange={(e) => setQuestion(e.target.value)} placeholder="问规则，或说出学生、申请…" />
             {generating && <Button danger onClick={stop}>停止</Button>}
-            <Button type="primary" disabled={!question.trim() || generating} onClick={() => send(question.trim())}>发送</Button>
+            <Button type="primary" shape="circle" aria-label="发送" title="发送" disabled={!question.trim() || generating} onClick={() => send(question.trim())}>↑</Button>
           </div>
         </div>
       </div>

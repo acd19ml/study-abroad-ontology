@@ -56,7 +56,7 @@ export function Observe() {
         { title: "状态", width: 90, render: (_, r) => { const [n, c] = STATUS[r.status ?? r.outcome] ?? [r.status ?? r.outcome, "default"]; return <Tag color={c}>{n}</Tag>; } },
         { title: "越界", dataIndex: "unsupported", width: 60, render: (v) => (v ? <Tag color="red">{v}</Tag> : null) },
         { title: "费用", dataIndex: "cost", width: 90, render: yuan },
-        { title: "耗时", dataIndex: "duration_ms", width: 80, render: (v) => (v == null ? "—" : `${v} ms`) },
+        { title: "耗时", dataIndex: "duration_ms", width: 110, render: (v) => (v == null ? "—" : `${v} ms`) },
         { title: "反馈", dataIndex: "feedback", width: 60, render: (v) => (v ? <Tag color="orange">答错了 {v}</Tag> : null) },
         { title: "标记", width: 100, render: (_, r) => (r.hidden ? <Tag>已删除会话</Tag> : null) },
       ]} />

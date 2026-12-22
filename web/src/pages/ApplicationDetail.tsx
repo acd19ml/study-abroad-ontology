@@ -2,14 +2,14 @@
 // 能否执行由接口给出的 actions 决定，名称、取值名称从模型标签取（界面约定 Q-138）。
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, Card, DatePicker, Descriptions, Dropdown, Empty, Input, Modal, Select, Space, Spin, Table, Tag, Typography } from "antd";
+import { Alert, Button, Card, DatePicker, Descriptions, Dropdown, Empty, Input, Modal, Select, Skeleton, Space, Table, Tag, Typography } from "antd";
 import { AskButton } from "../ask/AskButton";
 import { get, post } from "../api";
 import { ElementName, MemberLabel, MemberValue } from "../model/labels";
 import { STATUS_COLOR, STEPS, type Next } from "./steps";
 import { localTime } from "../model/time";
 import { ActivityButton, RejectionNote, activityItem, type Availability, type Rejected } from "../model/actions";
-import { Columns, PageFrame } from "./PageFrame";
+import { Columns, PageFrame, PageLoading } from "./PageFrame";
 import { NewApplication } from "./StudentApplications";
 import { StudentTabs, studentPath } from "./StudentTabs";
 
@@ -62,7 +62,7 @@ export function ApplicationDetail() {
   const [hint, setHint] = useState<string | null>(null);
   const load = () => get<Detail>(`/api/applications/${id}`).then(setD);
   useEffect(() => { setHint(null); setRejected(null); load(); }, [id]);
-  if (d === undefined) return <Spin />;
+  if (d === undefined) return <PageLoading />;
   if (d === null) return <Empty description="没有这个申请" />;
 
   const run = async (path: string, body: unknown = {}, version?: number) => {
@@ -183,17 +183,16 @@ function Checklist({ d, hint, run }: { d: Detail; hint: string | null; run: Run 
       ) : <Table size="small" rowKey="id" pagination={false} dataSource={d.checklist} columns={[
         { title: <MemberLabel object={ITEM} member="material" />, render: (_, i: Item) =>
           <Space><MemberValue object={ITEM} member="kind" value={i.kind} tag />{i.material}</Space> },
-        { title: "最终版本", render: (_, i: Item) => i.final_version_no
+        { title: "最终版本", width: 92, render: (_, i: Item) => i.final_version_no
           ? <Link to={`/applications/${d.id}/ps`}>第 {i.final_version_no} 稿</Link> : <Typography.Text type="secondary">—</Typography.Text> },
-        { title: <MemberLabel object={ITEM} member="confirmed_on" />, render: (_, i: Item) =>
+        { title: <MemberLabel object={ITEM} member="confirmed_on" />, width: 124, render: (_, i: Item) =>
           <MemberValue object={ITEM} member="confirmed_on" value={i.confirmed_on} /> },
         { title: "", align: "right", render: (_, i: Item) => !i.confirmed_on
           ? <ActivityButton id={A.confirm} actions={d.actions} type="primary" size="small" aria-label={`客户已确认 ${i.material}`} onClick={() => confirm([i.id])}>客户已确认</ActivityButton>
-          : <Space wrap>
-            <ActivityButton id={A.undo} actions={i.actions} size="small" onClick={() => run(`/api/checklist-items/${i.id}/undo-confirmation`)} />
-            {i.kind !== "ps" && <ActivityButton id={A.replace} actions={i.actions} size="small"
-              onClick={() => run(`/api/checklist-items/${i.id}/replace-material`)} />}
-          </Space> },
+          : <Dropdown trigger={["click"]} menu={{ items: [
+            activityItem(A.undo, i.actions, () => run(`/api/checklist-items/${i.id}/undo-confirmation`)),
+            ...(i.kind !== "ps" ? [activityItem(A.replace, i.actions, () => run(`/api/checklist-items/${i.id}/replace-material`))] : []),
+          ] }}><Button size="small" aria-label={`更多 ${i.material}`}>更多 ▾</Button></Dropdown> },
       ]} />}
       {d.status === "preparing" && <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
         {d.checklist_sent && pending.length > 0 && <Typography.Text type="secondary">还有 {pending.length} 项没确认，记不了已递交</Typography.Text>}
@@ -210,7 +209,7 @@ function PsSummary({ d }: { d: Detail }) {
   const v = ps?.versions?.[0];
   return (
     <Card title="PS 稿件" data-testid="ps-summary" extra={<Link to={`/applications/${d.id}/ps`}>打开稿件页</Link>}>
-      {!ps ? <Spin /> : <Space wrap>
+      {!ps ? <Skeleton active title={false} paragraph={{ rows: 1 }} /> : <Space wrap>
         {v ? <Tag color={STATUS_COLOR[v.status]}>第 {v.version_no} 稿 · <MemberValue object="obj.apply.ps_version" member="status" value={v.status} /></Tag> : <Tag>还没有稿件</Tag>}
         {ps.next && <Typography.Text type="secondary">下一步：{STEPS[ps.next.step][0](ps.next.count)}</Typography.Text>}
       </Space>}

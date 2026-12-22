@@ -4,15 +4,14 @@
 import { AskButton } from "../ask/AskButton";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Alert, Button, Card, Descriptions, Empty, Input, List, Dropdown, Radio, Select, Space, Spin, Tag, Typography, Upload,
-  type MenuProps } from "antd";
+import { Alert, Button, Card, Descriptions, Dropdown, Empty, Input, List, type MenuProps, Radio, Select, Skeleton, Space, Tag, Typography, Upload } from "antd";
 import { get, post } from "../api";
 import { ElementName, MemberLabel, MemberValue } from "../model/labels";
 import { ActivityButton, RejectionNote, type Availability, type Rejected } from "../model/actions";
 import { RoundWindow, type Application } from "./ApplicationDetail";
 import { STATUS_COLOR, STEPS, type Next } from "./steps";
 import { localTime } from "../model/time";
-import { PageFrame } from "./PageFrame";
+import { PageFrame, PageLoading } from "./PageFrame";
 
 const VERSION = "obj.apply.ps_version";
 const ANSWER = "obj.apply.ps_answer";
@@ -23,7 +22,6 @@ const A = {
   final: "act.apply.record_final_confirmation", unfinal: "act.apply.undo_final_confirmation",
 };
 const PATH: Record<string, string> = { [A.student]: "student-edits", [A.manual]: "manual-drafts" };
-const ADDED = { background: "#dafbe1", textDecoration: "none" }, REMOVED = { background: "#ffebe9" };
 
 type Answer = { seq: number; answer_text: string; word_count: number };
 type OverLimit = { value: string; basis: Record<string, unknown>; computed_at?: string } | null;
@@ -64,7 +62,7 @@ export function PsDocument() {
     const [ok, data] = await post<Rejected>(`/api/ps-versions/${vid}/${path}`);
     if (!ok) setRejected(data); else load();
   };
-  if (o === undefined) return <Spin />;
+  if (o === undefined) return <PageLoading />;
   if (o === null) return <Empty description="没有这个申请" />;
   const shown = o.versions.find((v) => v.id === open);
   return (
@@ -77,11 +75,11 @@ export function PsDocument() {
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           {o.versions.length === 0 && <Typography.Text type="secondary">还没有稿件</Typography.Text>}
           {[...o.versions].reverse().map((v) => (
-            <Button key={v.id} type={v.id === open ? "primary" : "default"} ghost={v.id === open} style={{ height: "auto", display: "block", textAlign: "left" }}
+            <Button key={v.id} className={v.id === open ? "version version-on" : "version"} aria-pressed={v.id === open}
               onClick={() => setOpen(v.id)} data-testid={`version-${v.version_no}`}>
               <div>第 {v.version_no} 稿{v.is_current && " · 当前"}</div>
-              <div style={{ fontSize: 12 }}><MemberValue object={VERSION} member="origin" value={v.origin} /> · <MemberValue
-                object={VERSION} member="status" value={v.status} />{v.student_reviewed_on && " · 学生已核对"}</div>
+              <small><MemberValue object={VERSION} member="origin" value={v.origin} /> · <MemberValue
+                object={VERSION} member="status" value={v.status} />{v.student_reviewed_on && " · 学生已核对"}</small>
             </Button>))}
           <span style={{ flex: 1 }} />
           <NextStep next={o.next} appId={id!} app={app} current={o.versions[0]} upload={() => setUploading(true)} run={run} />
@@ -248,7 +246,7 @@ function VersionView({ row, versions }: { row: VersionRow; versions: VersionRow[
     if (from) get<{ changes: Change[] }>(`/api/ps-versions/${to.id}/diff?against=${from.id}`).then((x) => { if (live) setDiff(x?.changes ?? []); });
     return () => { live = false; };
   }, [id, against]);
-  if (!v) return <Spin />;
+  if (!v) return <Skeleton active />;
   const space = (t: string) => (t.endsWith("\n") ? t : `${t} `);
   return (
     <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
@@ -256,11 +254,11 @@ function VersionView({ row, versions }: { row: VersionRow; versions: VersionRow[
         extra={<Space>比较<Select aria-label="比较" size="small" style={{ width: 130 }} value={against} onChange={setAgainst} options={[
           { value: "", label: "不比较" },
           ...versions.filter((x) => x.id !== id).map((x) => ({ value: x.id, label: `与第 ${x.version_no} 稿` }))]} /></Space>}>
-        {from ? (!diff ? <Spin /> : <>
-          <Typography.Paragraph type="secondary">从第 {from.version_no} 稿到第 {to.version_no} 稿：<ins style={ADDED}>新增</ins> <del style={REMOVED}>删除</del></Typography.Paragraph>
+        {from ? (!diff ? <Skeleton active /> : <>
+          <Typography.Paragraph type="secondary">从第 {from.version_no} 稿到第 {to.version_no} 稿：<ins className="diff-add">新增</ins> <del className="diff-del">删除</del></Typography.Paragraph>
           <Typography.Paragraph data-testid="diff" style={{ whiteSpace: "pre-wrap" }}>
             {diff.map((c, i) => c.op === "equal" ? <span key={i}>{space(c.text)}</span>
-              : c.op === "delete" ? <del key={i} style={REMOVED}>{space(c.text)}</del> : <ins key={i} style={ADDED}>{space(c.text)}</ins>)}
+              : c.op === "delete" ? <del key={i} className="diff-del">{space(c.text)}</del> : <ins key={i} className="diff-add">{space(c.text)}</ins>)}
           </Typography.Paragraph></>)
           : v.answers.length > 0 ? <Answers answers={v.answers} />
           : <Typography.Paragraph style={{ whiteSpace: "pre-wrap" }}>{v.body}</Typography.Paragraph>}

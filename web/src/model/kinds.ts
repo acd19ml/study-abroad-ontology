@@ -1,15 +1,20 @@
 // 元素类别的配色（Q-130 第 1 项：推理图节点按元素类别着色，与微组件一致）。B 类：只认元模型的类别名，不含业务内容。
-export const KIND_COLOR: Record<string, string> = {
-  业务对象: "#1677ff", 记录属性: "#69b1ff", 状态: "#13c2c2", 对象关系: "#91caff",
-  业务活动: "#fa8c16", 规则: "#f5222d", 业务事实: "#52c41a", 事件: "#faad14", 策略: "#d4b106",
-  决策场景: "#eb2f96", 方案: "#f759ab", 业务能力: "#595959", 业务流: "#8c8c8c", 价值流: "#434343",
-  角色: "#a0d911", 业务术语: "#bfbfbf", 扩展点: "#2f54eb", 限界上下文: "#262626",
+export type KindStyle = { line: string; fill: string; text: string };
+const PLAIN: KindStyle = { line: "#d2d2d7", fill: "#fafafc", text: "#6e6e73" }, FLOW: KindStyle = { line: "#8e8e93", fill: "#ececf0", text: "#3a3a3c" },
+  WHEN: KindStyle = { line: "#b0568a", fill: "#fbeaf3", text: "#8a2f63" }, CHOICE: KindStyle = { line: "#3d8fb5", fill: "#e2f1f8", text: "#1d5f80" };
+const KIND_STYLE: Record<string, KindStyle> = {
+  业务对象: { line: "#b4b4bb", fill: "#fff", text: "#6e6e73" }, 业务活动: { line: "#0a64d6", fill: "#e3eefc", text: "#0a4fa8" },
+  规则: { line: "#e08a1e", fill: "#fff6ea", text: "#8a4b00" }, 业务事实: { line: "#2aa198", fill: "#dff3f1", text: "#0b5f57" },
+  角色: { line: "#7a9a2e", fill: "#f1f6e2", text: "#4f6a12" },
+  事件: WHEN, 策略: WHEN, 决策场景: CHOICE, 方案: CHOICE, 价值流: FLOW, 业务流: FLOW, 业务能力: FLOW, 限界上下文: FLOW, 扩展点: FLOW,
 };
-export const kindColor = (kind?: string | null) => (kind && KIND_COLOR[kind]) || "#d9d9d9";
+/** 节点的边、底、字三种颜色；没单列的类别用中性灰。紫色留给 AI。 */
+export const kindStyle = (kind?: string | null): KindStyle => (kind && KIND_STYLE[kind]) || PLAIN;
 
 // 步骤三类样式（Q-129，US-1803-AC2）：只表示谁做的。只有 AI 用紫色，读取用中性灰，系统用深色并注明“系统”。
-export const ACTOR_STYLE: Record<string, { color: string; label: string }> = {
-  AI: { color: "#722ed1", label: "AI" }, 读取: { color: "#8c8c8c", label: "读取" }, 系统: { color: "#262626", label: "系统" },
+export const ACTOR_STYLE: Record<string, { label: string; icon: string; color: string; background: string }> = {
+  AI: { label: "AI", icon: "✦", color: "#7c4dff", background: "#efebfd" }, 读取: { label: "读取", icon: "⌕", color: "#6e6e73", background: "#f0f0f3" },
+  系统: { label: "系统", icon: "✓", color: "#fff", background: "#1d1d1f" },
 };
 
 // 推理图的四列（从左到右：谁触发、做什么、按什么判断、作用于什么），未列出的类别放在最后一列。
@@ -25,8 +30,8 @@ export const normalKind = (kind?: string | null) => (kind ? OLD_KIND[kind] ?? ki
 
 // 关系的颜色：归属类最淡，触发、判断、读写较醒目
 export const RELATION_COLOR: Record<string, string> = {
-  触发: "#d48806", 条件引用: "#cf1322", 约束: "#c41d7f", 输入输出: "#1677ff", 状态转换: "#08979c", 角色: "#7cb305",
-  引用: "#597ef7", 组合: "#597ef7", 关联: "#597ef7", 术语: "#bfbfbf", 所属: "#d0d0d0", 包含: "#d0d0d0",
+  触发: "#b0568a", 条件引用: "#e08a1e", 约束: "#d7342a", 输入输出: "#0a64d6", 状态转换: "#2aa198", 角色: "#7a9a2e",
+  引用: "#8e9bb8", 组合: "#8e9bb8", 关联: "#8e9bb8", 术语: "#c7c7cc", 所属: "#c7c7cc", 包含: "#c7c7cc",
 };
 const RELATION_ORDER = Object.keys(RELATION_COLOR);
 /** 一条线有几种关系时，按最醒目的一种着色。 */

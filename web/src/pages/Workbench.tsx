@@ -2,7 +2,7 @@
 // 这里写明发生了什么、接下来怎么做。同一对象同一类别的事项合成一行（如一个项目的多个待核对项）。
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Button, Card, Empty, Segmented, Spin, Table, Tag, Typography } from "antd";
+import { Alert, Button, Card, Empty, Segmented, Table, Tag, Typography } from "antd";
 import { get, post } from "../api";
 import { MemberValue } from "../model/labels";
 import { RejectionNote, type Rejected } from "../model/actions";
@@ -10,14 +10,14 @@ import { AppStatus, RoundWindow, type Application } from "./ApplicationDetail";
 import { ItemName } from "./ProgramDetail";
 import { Basis } from "./PsDocument";
 import { STATUS_COLOR, STEPS, type Next } from "./steps";
-import { PageFrame } from "./PageFrame";
+import { PageFrame, PageLoading } from "./PageFrame";
 
 type Draft = { version_no: number; origin: string; word_count: number; char_count: number; reviewed: boolean; basis: Record<string, unknown> | null };
 type ItemData = Partial<Draft> & { waiting?: string[]; count?: number; reason?: string; where?: "portal" | "site";
   changes?: { item: string; old_value: string | null; new_value: string | null; synced_at: string }[] };
 type Item = { source: string; category: string; kind: string; record: string; item?: string | null; at?: string; title: string;
   link: string; note?: string | null; data?: ItemData };
-type Data = { items: Item[]; missing_sources: string[] };
+export type Data = { items: Item[]; missing_sources: string[] };
 type Group = { category: string; link: string; title: string; at?: string; items: Item[] };
 
 const DRAFT = "稿件", LIST = "申请材料清单", REQUIREMENT = "项目要求", FACTS = "背景事实";
@@ -58,6 +58,7 @@ const KINDS: Record<string, Kind> = {
     next: () => null },
 };
 const ORDER = Object.keys(KINDS);
+const URGENT = new Set<string | undefined>(["red", "orange"]);  // 要顾问动手的，入口用主按钮
 
 function groups(items: Item[]): Group[] {
   const out = new Map<string, Group>();
@@ -71,13 +72,16 @@ function groups(items: Item[]): Group[] {
     .sort((a, b) => ORDER.indexOf(a.category) - ORDER.indexOf(b.category) || (b.at ?? "").localeCompare(a.at ?? ""));
 }
 
-export function Workbench() {
+/** 待处理有几行，和工作台列表的合并方式一致；侧边栏用。 */
+export const countItems = (d: Data | null) => groups(d?.items ?? []).length;
+
+export function Workbench({ onCount }: { onCount?: (n: number) => void }) {
   const [data, setData] = useState<Data | null>(null);
   const [tab, setTab] = useState("全部");
   const [rejected, setRejected] = useState<Rejected | null>(null);
   const [apps, setApps] = useState<Active[] | null>(null);
   useEffect(() => { get<{ applications: Active[] }>("/api/active-applications").then((x) => setApps(x?.applications ?? [])); }, []);
-  const load = () => get<Data>("/api/workbench-items").then((x) => setData(x ?? { items: [], missing_sources: ["工作台"] }));
+  const load = () => get<Data>("/api/workbench-items").then((x) => { setData(x ?? { items: [], missing_sources: ["工作台"] }); onCount?.(countItems(x)); });
   useEffect(() => { load(); }, []);
   // 记到页面上看到的最近一条：看的时候又同步出来的新变化不会被一并点掉（Q-260）
   const acknowledge = async (g: Group) => {
@@ -85,7 +89,7 @@ export function Workbench() {
     setRejected(ok ? null : r);
     if (ok) load();
   };
-  if (!data) return <Spin />;
+  if (!data) return <PageLoading />;
   const all = groups(data.items);
   const shown = all.filter((g) => tab === "全部" || KINDS[g.category].tab === tab);
   return (
@@ -101,7 +105,7 @@ export function Workbench() {
             { title: "事项", render: (_, g) => <>{KINDS[g.category].what(g)}<div><Typography.Text type="secondary">{KINDS[g.category].next(g)}</Typography.Text></div></> },
             { title: "学生 · 项目", width: 280, render: (_, g) => g.title },
             { title: "", width: 110, align: "right", render: (_, g) => <>
-              <Link to={g.link}>{KINDS[g.category].action}</Link>
+              <Link to={g.link} className={URGENT.has(KINDS[g.category].color) ? "row-action row-action-main" : "row-action"}>{KINDS[g.category].action}</Link>
               {g.category === "requirement_changed" && <Button size="small" type="link" onClick={() => acknowledge(g)}>已知悉</Button>}</> },
           ]} />
         <RejectionNote r={rejected} />

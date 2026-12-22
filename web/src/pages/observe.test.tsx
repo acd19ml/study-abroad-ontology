@@ -137,3 +137,10 @@ test("the model owner sees the observatory only, the consultant sees the work pa
   expect(b.container.textContent).toContain("归因在线下");
   expect(calls.every((c) => c.path.startsWith("/api/runs"))).toBe(true);
 });
+
+test("the sidebar counts the pending rows of the workbench, one per object and category", async () => {
+  const item = (record: string, link: string) => ({ source: "s", category: "requirement_pending", kind: "k", record, item: "x", title: link, link, data: { reason: "r", where: "site" } });
+  serve((_, p) => [200, p === "/api/workbench-items" ? { items: [item("1", "/programs/a"), item("2", "/programs/a"), item("3", "/programs/b")], missing_sources: [] } : null]);
+  render(<LabelsProvider value={labels}><MemoryRouter initialEntries={["/programs/none"]}><Shell me={CONS} logout={() => {}} /></MemoryRouter></LabelsProvider>);
+  expect((await screen.findByRole("link", { name: /工作台\s*2/ })).getAttribute("href")).toBe("/");
+});

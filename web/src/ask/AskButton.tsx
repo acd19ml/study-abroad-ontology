@@ -4,5 +4,5 @@ import { Button } from "antd";
 
 export function AskButton({ object, id, name }: { object: string; id: string; name?: string }) {
   const q = new URLSearchParams({ focus: `${object}:${id}`, ...(name ? { name } : {}) });
-  return <Link to={`/ask?${q}`}><Button size="small">问 AI</Button></Link>;
+  return <Link to={`/ask?${q}`}><Button className="ask-entry" icon={<span aria-hidden>✦</span>}>问 AI</Button></Link>;
 }

@@ -11,7 +11,7 @@ import { StudentApplications } from "./StudentApplications";
 const labels: Labels = {
   elements: {
     "act.apply.send_checklist": { name: "发清单甲" }, "act.apply.record_checklist_confirmation": { name: "录确认甲" },
-    "act.apply.record_submitted": { name: "记递交甲" }, "act.apply.correct_submitted": { name: "改正甲" },
+    "act.apply.record_submitted": { name: "记递交甲" }, "act.apply.undo_checklist_confirmation": { name: "撤确认甲" }, "act.apply.replace_checklist_material": { name: "换材料甲" }, "act.apply.correct_submitted": { name: "改正甲" },
     "act.apply.abandon_application": { name: "放弃甲" }, "act.apply.restore_application": { name: "恢复甲" }, "act.apply.record_intention": { name: "记意向甲" },
     "act.apply.upload_student_edit": { name: "传自改稿甲" }, "act.apply.upload_manual_draft": { name: "手动上传甲" },
     "act.apply.record_final_confirmation": { name: "最终确认甲" }, "act.apply.record_student_review": { name: "核对甲" },
@@ -81,6 +81,16 @@ test("the client's confirmation is recorded for one item, or for all pending ite
   expect(screen.getByText(/已确认 0 \/ 2/)).toBeTruthy();
   expect(posts()[0]).toMatchObject({ path: "/api/applications/a1/checklist-confirmations", body: { items: [] } });
   expect(posts()[1]).toMatchObject({ body: { items: ["i2"] } });
+});
+
+test("undoing a confirmation or replacing a material sits under the row's more menu, once the row is confirmed", async () => {
+  const confirmed = APP.checklist.map((i) => ({ ...i, confirmed_on: "2026-12-21", actions: { "act.apply.undo_checklist_confirmation": OK, "act.apply.replace_checklist_material": OK } }));
+  serve((m) => [200, m === "GET" ? { ...APP, checklist: confirmed } : { written: {} }]);
+  page("/applications/a1");
+  await userEvent.click(await screen.findByRole("button", { name: "更多 CV" }));
+  expect(await screen.findByRole("menuitem", { name: "换材料甲" })).toBeTruthy();
+  await userEvent.click(screen.getByRole("menuitem", { name: "撤确认甲" }));
+  expect(posts()[0].path).toBe("/api/checklist-items/i2/undo-confirmation");
 });
 
 test("the application page shows the current draft, its status and the next step", async () => {

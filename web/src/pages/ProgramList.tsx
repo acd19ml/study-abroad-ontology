@@ -1,13 +1,13 @@
 // P5 项目知识库列表（设计稿“R1 · 项目知识库列表”；列与排序 Q-229）：按国家或地区、学校分组，按待核对项数排在前。
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Alert, Card, Empty, Input, Space, Spin, Table, Tag, Typography } from "antd";
+import { Alert, Card, Empty, Input, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { api, post } from "../api";
 import { ElementName, MemberLabel } from "../model/labels";
 import { ActivityButton, RejectionNote, type Availability, type Rejected } from "../model/actions";
 import { TaskProgress } from "./TaskProgress";
-import { PageFrame } from "./PageFrame";
+import { PageFrame, PageLoading } from "./PageFrame";
 
 export type ProgramRow = { id: string; program_name: string; season: string | null; next_deadline: string | null; all_closed: boolean; pending: number };
 type School = { school_name: string; programs: ProgramRow[] };
@@ -55,7 +55,7 @@ export function ProgramList() {
     else setTasks(r.tasks ?? []);
   };
 
-  if (!data) return <Spin />;
+  if (!data) return <PageLoading />;
   const count = data.groups.reduce((n, g) => n + g.schools.reduce((m, s) => m + s.programs.length, 0), 0);
   const schools = data.groups.flatMap((g) => g.schools);
   const size = (xs: School[]) => xs.reduce((n, x) => n + x.programs.length, 0);

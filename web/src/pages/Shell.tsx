@@ -3,7 +3,8 @@ import { useEffect, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Button, Menu, Typography } from "antd";
 import { get } from "../api";
-import { Workbench } from "./Workbench";
+import { countItems, Workbench, type Data } from "./Workbench";
+import { Avatar, NavIcon } from "./icons";
 import { ProgramList } from "./ProgramList";
 import { ProgramDetail } from "./ProgramDetail";
 import { StudentList } from "./StudentList";
@@ -18,7 +19,8 @@ import { isOwner, type Me } from "../me";
 export type { Me };
 
 const WORK = [["/", "工作台"], ["/students", "学生"], ["/programs", "项目知识库"], ["/ask", "问 AI"]];
-const items = (rows: string[][]) => rows.map(([to, name]) => ({ key: to, label: <Link to={to}>{name}</Link> }));
+const items = (rows: string[][], counts: Record<string, number> = {}) => rows.map(([to, name]) => ({ key: to, label: (
+  <Link to={to}><NavIcon to={to} />{name}{counts[to] > 0 && <span className="nav-count">{counts[to]}</span>}</Link>) }));
 
 /** 进行中的学生：有还没递交的申请的，按最近的截止日期排（接口已排好）。换页时重取，新建、放弃申请后跟着变。 */
 function ActiveStudents({ path }: { path: string }) {
@@ -32,13 +34,21 @@ function ActiveStudents({ path }: { path: string }) {
   if (!students.length) return null;
   return <>
     <div className="shell-group">进行中的学生</div>
-    <Menu mode="inline" selectedKeys={[path.split("/").slice(0, 3).join("/")]} items={items(students.map(([id, name]) => [`/students/${id}`, name]))} />
+    <Menu mode="inline" selectedKeys={[path.split("/").slice(0, 3).join("/")]} items={students.map(([id, name]) => ({ key: `/students/${id}`, label: <Link to={`/students/${id}`}><Avatar name={name} />{name}</Link> }))} />
   </>;
 }
 
 export function Shell({ me, logout }: { me: Me; logout: () => void }) {
   const path = useLocation().pathname;
   const at = path.startsWith("/applications") ? "/students" : WORK.slice(1).find(([to]) => path.startsWith(to))?.[0] ?? "/";
+  // 工作台的待处理数：在工作台上由页面告诉（点掉一条就变），在别的页面换页时重取
+  const [todo, setTodo] = useState(0);
+  useEffect(() => {
+    if (isOwner(me) || path === "/") return;
+    let live = true;
+    get<Data>("/api/workbench-items").then((x) => { if (live) setTodo(countItems(x)); });
+    return () => { live = false; };
+  }, [path, me]);
   return (
     <div className="shell">
       <aside className="shell-side">
@@ -47,7 +57,7 @@ export function Shell({ me, logout }: { me: Me; logout: () => void }) {
           <div className="shell-group">运营</div>
           <Menu mode="inline" selectedKeys={["/observe"]} items={items([["/observe", "观测台"]])} />
         </> : <>
-          <Menu mode="inline" selectedKeys={[at]} items={items(WORK)} />
+          <Menu mode="inline" selectedKeys={[at]} items={items(WORK, { "/": todo })} />
           <ActiveStudents path={path} />
         </>}
         <div className="shell-me">
@@ -61,7 +71,7 @@ export function Shell({ me, logout }: { me: Me; logout: () => void }) {
           <Route path="/observe/runs/:id" element={<RunDetail />} />
           <Route path="*" element={<Navigate to="/observe" />} />
         </Routes> : <Routes>
-          <Route path="/" element={<Workbench />} />
+          <Route path="/" element={<Workbench onCount={setTodo} />} />
           <Route path="/students" element={<StudentList />} />
           <Route path="/students/:id/:tab?" element={<StudentDetail />} />
           <Route path="/applications/:id" element={<ApplicationDetail />} />

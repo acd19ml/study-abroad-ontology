@@ -7,7 +7,7 @@ import { BaseEdge, Handle, MarkerType, Panel, Position, ReactFlow, useReactFlow,
          type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { Button, Empty, Space, Tag, Typography } from "antd";
-import { ACTOR_STYLE, kindColor, mainRelation, relationColor } from "../model/kinds";
+import { ACTOR_STYLE, kindStyle, mainRelation, relationColor } from "../model/kinds";
 import { phrase, seconds, useNames } from "./steps";
 import { curve, group, H, layout, ownerId, SMALL, W, type Box, type Link, type XY } from "./layout";
 
@@ -114,10 +114,10 @@ export function Graph({ nodes, edges, steps, selection, onSelect, showUnused, on
       id: n.id, type: "element", position: at(n.id), draggable: false, width: W, height: h, measured: { width: W, height: h }, handles: HANDLES,
       data: { label: (
         <span data-testid={`gnode-${n.id}`} data-hl={String(hl)} onClick={() => onSelect({ node: n.id })} className="gnode-label" title={`${n.kind ?? ""} ${n.name}`}>
-          {!small && <><small style={{ color: kindColor(n.kind) }}>{n.kind ?? ""}{n.parts.length > 0 && ` · 读了 ${n.parts.length} 个属性`}</small><br /></>}{n.name}
+          {!small && <><small style={{ color: kindStyle(n.kind).text }}>{n.kind ?? ""}{n.parts.length > 0 && ` · 读了 ${n.parts.length} 个属性`}</small><br /></>}{n.name}
         </span>) },
       className: "gnode",
-      style: { borderColor: kindColor(n.kind), borderWidth: hl ? 3 : 1, borderStyle: n.used === false ? "dashed" : "solid",
+      style: { borderColor: kindStyle(n.kind).line, background: kindStyle(n.kind).fill, borderWidth: hl ? 3 : 1, borderStyle: n.used === false ? "dashed" : "solid",
                opacity: lit && !lit.has(n.id) ? 0.2 : n.used === false ? 0.6 : 1,
                animationDelay: `${boxes.filter((x) => x.step === n.step).indexOf(n) * 50}ms` },
     };
@@ -146,7 +146,7 @@ export function Graph({ nodes, edges, steps, selection, onSelect, showUnused, on
   return (
     <Space direction="vertical" style={{ width: "100%" }}>
       {boxes.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="这些步骤没有读到模型元素" /> : (<>
-      <div style={{ height, border: "1px solid #f0f0f0", borderRadius: 6 }}>
+      <div className="gcanvas" style={{ height }}>
         <ReactFlow nodes={flowNodes} edges={flowEdges} nodeTypes={NODE_TYPES} edgeTypes={EDGE_TYPES} forceColorMode="light"
           nodesDraggable={false} nodesConnectable={false} minZoom={0.1} maxZoom={2} proOptions={{ hideAttribution: true }}
           onNodeClick={(_, n) => { if (n.type === "element") onSelect({ node: n.id }); }} onPaneClick={() => onSelect({})}
@@ -173,7 +173,7 @@ export function Graph({ nodes, edges, steps, selection, onSelect, showUnused, on
           return (
             <li key={s.step} data-testid={`gstep-${s.step}`} data-hl={String(hl)} title={st.label}
               className={`gstep${hl ? " gstep-hl" : ""}${s.actor === "AI" ? " gstep-ai" : ""}${s.running ? " gstep-live" : ""}`} onClick={() => onSelect({ step: s.step })}>
-              <i style={{ background: st.color }} /><span>{phrase(s, name)}
+              <i aria-hidden style={{ background: st.background, color: st.color }}>{st.icon}</i><span>{phrase(s, name)}
               {detailed ? <small>{s.actor !== "AI" && ` · ${s.label}`}{s.args ? <code> {JSON.stringify(s.args)}</code> : null}
                 {s.ms !== undefined && ` · ${s.ms} ms`}{s.cost !== undefined && ` · ¥${s.cost.toFixed(4)}`}</small>
                 : s.actor === "AI" && s.ms !== undefined && <small> {seconds(s.ms)}</small>}</span>

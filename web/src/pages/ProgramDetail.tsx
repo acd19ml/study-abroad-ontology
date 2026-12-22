@@ -3,12 +3,12 @@
 import { localDay as day } from "../model/time";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Button, Card, Checkbox, Descriptions, Empty, Form, Input, InputNumber, List, Modal, Radio, Segmented, Select, Space, Spin, Table, Tag, Typography } from "antd";
+import { Button, Card, Checkbox, Descriptions, Empty, Form, Input, InputNumber, List, Modal, Radio, Segmented, Select, Space, Table, Tag, Typography } from "antd";
 import { api, post } from "../api";
 import { ElementName, MemberLabel, MemberValue, useLabels } from "../model/labels";
 import { ActivityButton, RejectionNote, type Availability, type Rejected } from "../model/actions";
 import { ProgramTable, type ListData } from "./ProgramList";
-import { Columns, PageFrame } from "./PageFrame";
+import { Columns, PageFrame, PageLoading } from "./PageFrame";
 
 const REQ = "obj.apply.program_requirement";
 const ROUND = "obj.apply.application_round";
@@ -75,7 +75,7 @@ export function ProgramDetail() {
     if (d) api.GET("/api/programs", { params: { query: { school: d.school_name } } }).then(({ data }) => setSiblings(data as unknown as ListData));
   }, [d?.school_name]);
 
-  if (d === undefined) return <Spin />;
+  if (d === undefined) return <PageLoading />;
   if (d === null) return <Empty description="没有这个项目" />;
   const seasons = [...new Set(d.requirements.map((q) => q.season))];
   const s = season && seasons.includes(season) ? season : seasons[0];
