@@ -234,3 +234,30 @@ def test_the_school_entrance_requirements_are_kept_beside_the_programmes_own(mon
 def test_a_programme_without_its_own_entrance_requirements_takes_the_school_ones_once(monkeypatch):
     r = two_level(monkeypatch, lambda o, u: o.none("min_requirements", u), lambda o, u: o.set("min_requirements", "认可的学士学位", u), ["min_requirements"])
     assert (r.values["min_requirements"], r.scopes["min_requirements"]) == ("认可的学士学位", "school") and "general_requirements" not in r.values
+
+
+def test_the_school_materials_are_added_to_the_programmes_own_list_without_repeating_the_same_one(monkeypatch):
+    """两份都列（Q-273）；名称相同的只留项目自己的，项目已要 PS 的不再加全校的 PS。"""
+    paper = lambda name, kind="other": {"material": name, "category": kind}
+    r = two_level(monkeypatch, lambda o, u: o.set("materials", [paper("Identity documents"), paper("Proof of English, e.g. IELTS"), paper("A 2-page statement", "ps")], u),
+                  lambda o, u: (o.set("materials", [paper("Identity documents (e.g. passport)"), paper("Proof of English"), paper("Personal statement", "ps"),
+                                                    paper("Degree verification report")], u), o.extra("materials", [paper("Referees’ reports")], u)), ["materials"])
+    assert [m["material"] for m in r.materials] == ["Identity documents", "Proof of English, e.g. IELTS", "A 2-page statement", "Degree verification report", "Referees’ reports"]
+    assert (r.sources["materials"], r.scopes["materials"]) == (OWN, "programme")
+    assert [(r.sources[k], r.scopes[k]) for k in ("materials:Degree verification report", "materials:Referees’ reports")] == [(ALL, "school")] * 2
+
+
+@pytest.mark.parametrize("own,school,same", [
+    ("Degree certificate (學位證書)", "Graduates from Mainland Universities: Degree certificate (學位證書 – 掃描)", True),
+    ("The latest transcript", "Final-year Students: latest transcript", True),
+    ("Assessment report from the Council", "Assessment report from the Council, if necessary", True),
+    ("Reference letters (if any)", "Reference letters", True),
+    ("Degree certificate", "Graduates from Mainland Universities: Degree verification report", False),
+    ("成績單", "學位證書", False)])
+def test_the_same_material_is_recognised_across_wordings_that_differ_only_in_group_or_condition(own, school, same):
+    assert (site._plain(own) == site._plain(school)) is same
+
+
+def test_an_unread_programme_list_is_not_replaced_by_the_school_materials(monkeypatch):
+    r = two_level(monkeypatch, lambda o, u: o.miss("materials", "版式变了", u), lambda o, u: o.set("materials", [{"material": "Transcript", "category": "other"}], u), ["materials"])
+    assert r.materials == [] and r.pending["materials"] == ("版式变了", OWN)

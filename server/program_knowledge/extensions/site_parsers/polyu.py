@@ -6,7 +6,7 @@ from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 
-from .wording import clean, copies, exemption, language_scores, length, lines, necessity, picked, word_limit
+from .wording import between, clean, copies, exemption, language_scores, length, lines, necessity, picked, word_limit
 
 DETAILS = ["program_name", "programme_code", "offering_unit", "study_mode", "teaching_language", "credits", "tuition_fee", "scholarships",
            "interview", "pre_entry_courses", "programme_features", "career_prospects", "non_local_limits", "contact_email"]
@@ -15,7 +15,7 @@ PS = ["ps_points", "ps_word_limit", "ps_limit_certainty"]
 ITEMS = {
     "study_programme": ["season", "rounds", "min_requirements", "materials", "documents", "curriculum", *PS, *DETAILS, *LANGUAGE],
     "bcc_curriculum": ["curriculum"],
-    "admission": [*LANGUAGE, "min_conditions"],
+    "admission": ["min_requirements", *LANGUAGE, "min_conditions"],
 }
 REQUIRED = ["curriculum", "language_requirement"]
 STATEMENT = "Personal Statement"
@@ -206,6 +206,10 @@ def bcc_curriculum(html, url, out):
 
 def admission(html, url, out):
     rows = lines(BeautifulSoup(html, "html.parser"))
+    if general := between(rows, "General Entrance Requirements", "English Language Requirement"):
+        out.set("min_requirements", general, url)
+    else:
+        out.miss("min_requirements", "全校入学要求页没读出一般入学要求", url)
     scores = language_scores(rows)
     if {"TOEFL", "IELTS"} <= {x["exam"] for x in scores}:
         out.set("language_requirement", "\n".join(x["min_score"] for x in scores), url)
@@ -214,7 +218,7 @@ def admission(html, url, out):
         out.set_or_none("language_exemption", exemption(rows), url)
         out.miss("min_conditions", "托福门槛按考试日期采用不同分制，参照语言要求原文", url)
     else:
-        for item in ITEMS["admission"]:
+        for item in [x for x in ITEMS["admission"] if x != "min_requirements"]:
             out.miss(item, "学校招生说明没找到托福或雅思要求", url)
 
 

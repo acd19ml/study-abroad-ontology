@@ -17,7 +17,7 @@ ITEMS = {"ar_programme": AR_ITEMS, "af_programme": ["materials"], "af_structure"
          "mfa_structure": ["curriculum"], "daai_structure": ["curriculum"], "curriculum_section": ["curriculum"],
          "music_structure": ["curriculum"],
          "on_offer": ["offering_unit", "study_mode", "teaching_language", "tuition_fee"],
-         "documents_required": ["materials", "application_fee"], "admission": LANGUAGE}
+         "documents_required": ["materials", "application_fee"], "admission": ["min_requirements", *LANGUAGE]}
 REQUIRED = ["curriculum"]
 NO_CONCENTRATION = "不选方向"
 
@@ -394,6 +394,10 @@ def documents_required(html, url, out):
 
 def admission(html, url, out):
     rows = w.lines(BeautifulSoup(html, "html.parser"))
+    if general := w.between(rows, "Academic Qualification Requirements", "Language Proficiency Requirements"):
+        out.set("min_requirements", general, url)
+    else:
+        out.miss("min_requirements", "全校入学要求页没读出一般入学要求", url)
     scores = w.language_scores(rows)
     if scores:
         out.set("language_requirement", "\n".join(x["min_score"] for x in scores), url)

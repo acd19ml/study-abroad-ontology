@@ -81,6 +81,14 @@ def exemption(rows) -> str | None:
     return picked(rows, NEED)
 
 
+def between(rows: list[str], start: str, end: str) -> str | None:
+    """两个小标题之间的各段；缺一个标题就不取。"""
+    if start not in rows or end not in rows[rows.index(start):]:
+        return None
+    i = rows.index(start) + 1
+    return "\n".join(rows[i:rows.index(end, i)]) or None
+
+
 def necessity(text: str) -> str | None:
     if re.search(r"\boptional\b|not (?:compulsory|required|mandatory)|\bif (?:any|applicable|available)\b", text, re.I):
         return "optional"

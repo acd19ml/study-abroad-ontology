@@ -174,7 +174,7 @@ class Parsed:
 
     def merge(self, page: "Parsed", scope: str):
         """项目级页面：后读的更具体，有值时取代先前的结论。全校页：只补项目没写的；项目没读到的不补（BR-42）。
-        入学条件例外：全校的与项目自己的同时适用，项目写了的，全校的另记一项。"""
+        入学条件、材料例外：全校的与项目自己的同时适用。入学条件另记一项；材料并进清单，各自记来源范围。"""
         for item in page.said:
             own = item in self.sources and item not in self.silent
             if scope == SCHOOL and (own or item in self.pending):
@@ -182,6 +182,8 @@ class Parsed:
                     self._fill_language(page)
                 if item == "min_requirements":
                     self._keep_general(page)
+                if item == "materials" and own and page.materials:
+                    self._add_school_materials(page)
                 continue
             if item in page.pending:
                 self.pending[item] = page.pending[item]
@@ -196,6 +198,14 @@ class Parsed:
         self.extras += [(m, url, scope) for m, url, _ in page.extras]
         self.quotes |= {k: v for k, v in page.quotes.items() if ":" in k}
         self.said |= page.said
+
+    def _add_school_materials(self, page: "Parsed"):
+        url, lines = page.sources["materials"], page.quotes.get("materials", "").split("\n")
+        for m in page.materials:
+            self.extras.append((m, url, SCHOOL))
+            if lines != [""]:
+                name = m["material"].rpartition(": ")[2]
+                page.quotes[f"materials:{m['material']}"] = next((x for x in lines if name in x), "\n".join(lines))
 
     def _keep_general(self, page: "Parsed"):
         if "min_requirements" in page.pending:
@@ -218,19 +228,28 @@ class Parsed:
                     self.scopes[f"language_scores:{key}"] = SCHOOL
 
     def add_extras(self):
-        """项目给了完整清单的，另要的已在其中；清单取自全校说明时并入。"""
+        """项目给了完整清单的，它另要的已在其中，只并入全校的（名称相同的不重复）；清单取自全校说明时，并入项目另要的。"""
         if "materials" in self.pending or not self.extras:
             return
-        if self.scopes.get("materials") == PROGRAMME and "materials" not in self.silent:
-            return
+        complete = self.scopes.get("materials") == PROGRAMME and "materials" not in self.silent
+        same = {_plain(m["material"]) for m in self.materials}
+        ps = any(m.get("category") == "ps" for m in self.materials)
         self.materials = list(self.materials)
         for m, url, scope in self.extras:
+            if complete and (scope == PROGRAMME or _plain(m["material"]) in same or (ps and m.get("category") == "ps")):
+                continue
             if any(m["material"] == x["material"] for x in self.materials):
                 continue
             self.materials.append(m)
-            key = f"materials:{m['material']}" if self.scopes.get("materials") == SCHOOL else "materials"
+            key = f"materials:{m['material']}" if complete or self.scopes.get("materials") == SCHOOL else "materials"
             self.sources[key], self.scopes[key] = url, scope
         self.silent.discard("materials")
+
+
+def _plain(name: str) -> str:
+    """材料名称去掉适用人群（“……：”之前）、括号、举例、条件、冠词和大小写，用来认出项目和全校写的是同一样。"""
+    name = re.sub(r"\([^)]*\)|,?\s*\be\.g\..*|,?\s*\bif (?:necessary|any|applicable|available)\b.*", " ", name.rpartition(": ")[2])
+    return re.sub(r"^(?:the|an?) ", "", re.sub(r"[^\w]+", " ", name).strip().lower())
 
 
 def render_pages(cfg: dict) -> set[str]:
