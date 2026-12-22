@@ -2,7 +2,7 @@
 
 Status: ready-for-human
 Type: task
-Blocked by: 20
+Blocked by: 20, 22
 出处：Q-266（用户：“同意”“改”）。记录：2026-12-22。
 
 新建一个空数据库，只放账号；旧的虚构数据保留在原库，不删。

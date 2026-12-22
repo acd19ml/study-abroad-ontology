@@ -83,6 +83,19 @@ test("the client's confirmation is recorded for one item, or for all pending ite
   expect(posts()[1]).toMatchObject({ body: { items: ["i2"] } });
 });
 
+test("before sending the checklist the consultant unticks materials that do not apply; everything is ticked at first", async () => {
+  const materials = [{ material: "CV", necessity: "required", note: null, school_wide: false }, { material: "内地验证报告", necessity: null, note: "六个月内有效", school_wide: true }];
+  const actions = { ...APP.actions, "act.apply.send_checklist": OK };
+  serve((m) => [200, m === "GET" ? { ...APP, checklist_sent: false, checklist: [], materials, actions } : { written: {} }]);
+  page("/applications/a1");
+  const box = await screen.findByRole("checkbox", { name: "内地验证报告" }) as HTMLInputElement;
+  expect([box.checked, (screen.getByRole("checkbox", { name: "CV" }) as HTMLInputElement).checked]).toEqual([true, true]);
+  expect(screen.getByText("六个月内有效")).toBeTruthy();
+  await userEvent.click(box);
+  await userEvent.click(screen.getByRole("button", { name: "发清单甲" }));
+  expect(posts()[0]).toMatchObject({ path: "/api/applications/a1/send-checklist", body: { left_out: ["内地验证报告"] } });
+});
+
 test("undoing a confirmation or replacing a material sits under the row's more menu, once the row is confirmed", async () => {
   const confirmed = APP.checklist.map((i) => ({ ...i, confirmed_on: "2026-12-21", actions: { "act.apply.undo_checklist_confirmation": OK, "act.apply.replace_checklist_material": OK } }));
   serve((m) => [200, m === "GET" ? { ...APP, checklist: confirmed } : { written: {} }]);

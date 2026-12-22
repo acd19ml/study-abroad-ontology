@@ -121,9 +121,20 @@ def checklist_sent(conn, aid) -> bool:
     return conn.execute("SELECT 1 FROM material_checklist WHERE application_id = %s", (aid,)).fetchone() is not None
 
 
+def offered_materials(conn, aid) -> list[dict]:
+    """发出清单前供顾问勾选的材料（PS 由稿件生成，不在内）：项目自己写的在前，全校统一的在后。"""
+    rows = conn.execute("""
+        SELECT m.material, m.necessity, m.note, coalesce(o.source_scope, l.source_scope) IS NOT DISTINCT FROM 'school' AS school_wide
+        FROM requirement_material m JOIN application a ON a.program_requirement_id = m.program_requirement_id
+        LEFT JOIN requirement_item_source o ON o.program_requirement_id = m.program_requirement_id AND o.item = 'materials:' || m.material
+        LEFT JOIN requirement_item_source l ON l.program_requirement_id = m.program_requirement_id AND l.item = 'materials'
+        WHERE a.id = %s AND m.category <> 'ps' ORDER BY school_wide, m.material""", (aid,)).fetchall()
+    return [dict(zip(("material", "necessity", "note", "school_wide"), r)) for r in rows]
+
+
 def has_materials(conn, aid) -> bool:
     return conn.execute("SELECT 1 FROM requirement_material m JOIN application a ON a.program_requirement_id = m.program_requirement_id"
                         " WHERE a.id = %s", (aid,)).fetchone() is not None
 
 
-__all__ = ["application_list", "application_detail", "has_materials", "_json"]
+__all__ = ["application_list", "application_detail", "has_materials", "offered_materials", "_json"]

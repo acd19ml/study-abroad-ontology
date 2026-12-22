@@ -21,7 +21,7 @@
 | [08](issues/08-f3-f7-ps-application.md) | F3～F7 PS 与申请 | resolved（工作台与 PS 页余项在 14） | 07 |
 | [09](issues/09-f8-ask-ai.md) | F8 问 AI | resolved（推理图侧栏在 10 第 2 段完成，Q-246） | 08 |
 | [10](issues/10-f9-observe.md) | F9 观测与反馈 | resolved | 09 |
-| [11](issues/11-release-acceptance.md) | 发布验收 | ready-for-agent | 10、12、13、14、15、18～21 |
+| [11](issues/11-release-acceptance.md) | 发布验收 | ready-for-agent | 10、12、13、14、15、18～22 |
 | [12](issues/12-school-page-config.md) | 扩充学校与页面配置 | resolved | 06 |
 | [13](issues/13-model-gaps-reliability.md) | 模型缺口与可靠性 | resolved | 10 |
 | [14](issues/14-workbench-ps-page.md) | 补齐工作台和 PS 稿件页 | resolved | 13 |
@@ -31,4 +31,5 @@
 | [18](issues/18-release1-gaps.md) | 发布 1 需求缺口与文档维护 | ready-for-human | 17 |
 | [19](issues/19-official-details-three-schools.md) | 官网信息补全：浸大、理大、城大 | ready-for-human（用户抽查未做） | 18 |
 | [20](issues/20-ai-extract-lingnan-eduhk.md) | 岭南、教大用 AI 抽取 | ready-for-human（已实现并真跑，待用户抽查） | 19 |
-| [21](issues/21-empty-library-trial.md) | 空库端到端试用 | ready-for-human | 20 |
+| [21](issues/21-empty-library-trial.md) | 空库端到端试用 | ready-for-human | 20、22 |
+| [22](issues/22-choose-checklist-materials.md) | 发出申请材料清单前勾选适用的材料 | done | 20 |

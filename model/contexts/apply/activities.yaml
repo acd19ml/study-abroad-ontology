@@ -271,16 +271,16 @@ activities:
   name: 发出申请材料清单
   status: active
   capability: cap.apply.submission
-  inputs: [obj.apply.application]
+  inputs: [obj.apply.application, 不列入的材料（顾问去掉的，默认没有）]
   outputs: [obj.apply.material_checklist]
   pre: 申请.材料已全部定稿 = 是；申请.状态 = 准备中；还没有申请材料清单（发出后更换材料，不再发一份，Q-257）
   pre_check: {"all": [["申请.材料已全部定稿", "=", "是"], ["申请.状态", "=", "准备中"], {"not": {"exists": "申请.申请材料清单"}}]}
   post:
-    effect: 按项目要求列出申请材料清单，顾问在微信中发给客户；客户逐项确认清单，不需要查看顾问的内部台账
+    effect: 按项目要求列出申请材料清单，顾问发出前去掉重复的和不适用于这个学生的材料，PS 和所选分支总是列入；顾问在微信中发给客户；客户逐项确认清单，不需要查看顾问的内部台账
     attributes: [清单项.材料, 清单项.清单项类型, 清单项.最终版本]
   role: role.apply.consultant
   execution_level: 执行前确认  # 同上（Q-142）
-  refs: [BR-24, US-1101-AC1, US-1101-AC5, US-1101-AC6, US-1101-AC7, B13, Q-095, Q-241, Q-257]
+  refs: [BR-24, US-1101-AC1, US-1101-AC5, US-1101-AC6, US-1101-AC7, B13, Q-095, Q-241, Q-257, Q-274]
 
 - id: act.apply.record_checklist_confirmation
   name: 记录清单项确认

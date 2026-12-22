@@ -1248,6 +1248,14 @@ export interface components {
             /** Focus */
             focus?: unknown[] | null;
         };
+        /** Body_send_checklist */
+        Body_send_checklist: {
+            /**
+             * 不列入的材料
+             * @default []
+             */
+            left_out: string[];
+        };
         /** Body_session_login */
         Body_session_login: {
             /** Login */
@@ -2371,7 +2379,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Body_send_checklist"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

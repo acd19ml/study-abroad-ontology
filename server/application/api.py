@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 
 from server import rules, web
 from server.activity import available
-from server.application import (ABANDON, ACK_CHANGES, APP, CHANGE_ROUND, CONFIRM, CORRECT, INTENTION, MARK_FINAL, NO_MATERIALS_HINT, REPLACE,
+from server.application import (ABANDON, ACK_CHANGES, APP, CHANGE_ROUND, CONFIRM, CORRECT, INTENTION, LEFT_OUT, MARK_FINAL, NO_MATERIALS_HINT, REPLACE,
                                 RESTORE, SEND, SUBMITTED, UNDO_CONFIRM, UNMARK_FINAL, queries, today_of)
 
 ITEM = "清单项"
@@ -88,6 +88,7 @@ def mount(app) -> None:
         if d is None:
             raise web.NotVisible()
         d.update(facts(c, id))
+        d["materials"] = [] if d["checklist_sent"] else queries.offered_materials(c, id)
         actor = (s.user_id, s.role)
         d["actions"] = {aid: available(p, c, aid, (APP, str(id)), actor) for aid in APP_ACTIONS}
         for x in d["checklist"]:
@@ -122,8 +123,8 @@ def mount(app) -> None:
         return run(request, UNMARK_FINAL, (APP, str(id)), {})
 
     @api.post("/applications/{id}/send-checklist", operation_id="send_checklist")
-    def send_checklist(request: Request, id: UUID = Path(title=APP), c=Depends(conn)):
-        r = run(request, SEND, (APP, str(id)), {})
+    def send_checklist(request: Request, id: UUID = Path(title=APP), left_out: list[str] = Body([], embed=True, title=LEFT_OUT), c=Depends(conn)):
+        r = run(request, SEND, (APP, str(id)), {LEFT_OUT: left_out})
         if isinstance(r, dict) and not queries.has_materials(c, id):
             r["hint"] = NO_MATERIALS_HINT  # Q-241
         return r

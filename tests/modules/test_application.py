@@ -134,6 +134,23 @@ def test_checklist_lists_the_ps_version_the_other_materials_and_the_selected_str
         ("branch", "方向乙", None, None)]
 
 
+def test_the_consultant_leaves_out_materials_that_do_not_apply_before_sending_the_checklist(env):
+    """Q-274：发出前勾选；没勾选的不进清单，PS 和所选分支总是列入。"""
+    pid, reqs = env.program("辛项目", streams=("方向甲", "方向乙"), rounds=[("第一批", "2027-01-15")],
+                            materials=[("Personal statement", "ps"), ("CV", "other"), ("Mainland report", "other"), ("Local report", "other")])
+    _ins(env.db, "requirement_item_source", program_requirement_id=reqs["方向乙"], item="materials:Local report", source_page="https://a.test/", source_scope="school")
+    app_id = _created(env.apply(pid, selected_stream="方向乙"))
+    env.ready(app_id)
+    offered = env.client.get(f"/api/applications/{app_id}").json()["materials"]
+    assert [(m["material"], m["school_wide"]) for m in offered] == [("CV", False), ("Mainland report", False), ("Local report", True)]
+    send = lambda left_out: env.client.post(f"/api/applications/{app_id}/send-checklist", json={"left_out": left_out})
+    for wrong in (["没有这一项"], ["Personal statement"]):
+        assert send(wrong).status_code == 422
+    assert send(["Local report"]).status_code == 200
+    d = env.client.get(f"/api/applications/{app_id}").json()
+    assert [i["material"] for i in d["checklist"]] == ["PS", "CV", "Mainland report", "方向乙"] and d["materials"] == []
+
+
 def test_checklist_without_known_materials_lists_only_the_ps_and_asks_to_check_the_official_site(env):
     pid, _ = env.program("戊项目", rounds=[("第一批", "2027-01-15")])
     app_id = _created(env.apply(pid))

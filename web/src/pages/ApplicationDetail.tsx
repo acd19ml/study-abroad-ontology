@@ -2,7 +2,7 @@
 // 能否执行由接口给出的 actions 决定，名称、取值名称从模型标签取（界面约定 Q-138）。
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, Card, DatePicker, Descriptions, Dropdown, Empty, Input, Modal, Select, Skeleton, Space, Table, Tag, Typography } from "antd";
+import { Alert, Button, Card, Checkbox, DatePicker, Descriptions, Dropdown, Empty, Input, Modal, Select, Skeleton, Space, Table, Tag, Typography } from "antd";
 import { AskButton } from "../ask/AskButton";
 import { get, post } from "../api";
 import { ElementName, MemberLabel, MemberValue } from "../model/labels";
@@ -31,7 +31,8 @@ export type Application = {
   selected_stream: string | null; status: string; other_materials_final: string | null; target_round: Round | null;
   round_window: string; ready_to_submit: string; materials_finalized?: string;
 };
-type Detail = Application & { row_version: number; rounds: Round[]; checklist: Item[]; checklist_sent: boolean;
+type Offered = { material: string; necessity: string | null; note: string | null; school_wide: boolean };
+type Detail = Application & { materials?: Offered[]; row_version: number; rounds: Round[]; checklist: Item[]; checklist_sent: boolean;
   submit_corrections: { corrected_at: string; reason: string }[]; actions: Record<string, Availability> };
 
 const WINDOW_COLOR: Record<string, string> = { 开放中: "green", 滚动录取: "blue", 未开放: "default", 已截止: "red", 本申请季已截止: "red" };
@@ -163,6 +164,28 @@ function More({ d, run }: { d: Detail; run: Run }) {
   </>;
 }
 
+/** 发出清单前勾选适用于这个学生的材料：默认全选，只提交去掉的（Q-274）。 */
+function Choose({ d, run }: { d: Detail; run: Run }) {
+  const [leftOut, setLeftOut] = useState<string[]>([]);
+  const materials = d.materials ?? [];
+  return (
+    <Space direction="vertical" style={{ width: "100%" }}>
+      <Typography.Text type="secondary">PS 当前版本学生最终确认、其他材料已定稿后，发出清单请客户逐项确认。{materials.length > 0 && "发出前去掉重复的和不适用于这个学生的材料；发出后不能再增减。PS 和所选分支总是列入。"}</Typography.Text>
+      {materials.map((m) => (
+        <Checkbox key={m.material} aria-label={m.material} checked={!leftOut.includes(m.material)}
+          onChange={(e) => setLeftOut(e.target.checked ? leftOut.filter((x) => x !== m.material) : [...leftOut, m.material])}>
+          {m.material} {m.necessity && <Tag><MemberValue object="obj.apply.document_requirement" member="necessity" value={m.necessity} /></Tag>}
+          {m.school_wide && <Tag><MemberValue object="obj.apply.requirement_item_source" member="source_scope" value="school" /></Tag>}
+          {m.note && <Typography.Text type="secondary" style={{ display: "block", fontSize: 12 }}>{m.note}</Typography.Text>}
+        </Checkbox>))}
+      <Space>
+        <ActivityButton id={A.send} actions={d.actions} type="primary" onClick={() => run(`/api/applications/${d.id}/send-checklist`, { left_out: leftOut })} />
+        {materials.length > 0 && <Typography.Text type="secondary">已选 {materials.length - leftOut.length} / {materials.length}</Typography.Text>}
+      </Space>
+    </Space>
+  );
+}
+
 /** 申请材料清单：发出后逐项或一次记下客户确认，可撤销；PS 以外的项可更换材料。最下面是记录递交。 */
 function Checklist({ d, hint, run }: { d: Detail; hint: string | null; run: Run }) {
   const [on, setOn] = useState<string | null>(null);
@@ -176,10 +199,7 @@ function Checklist({ d, hint, run }: { d: Detail; hint: string | null; run: Run 
         <ActivityButton id={A.confirm} actions={d.actions} size="small" onClick={() => confirm([])}>客户确认了全部</ActivityButton></Space>}>
       {hint && <Alert type="warning" showIcon message={hint} style={{ marginBottom: 12 }} />}
       {!d.checklist_sent ? (
-        <Space direction="vertical">
-          <Typography.Text type="secondary">PS 当前版本学生最终确认、其他材料已定稿后，发出清单请客户逐项确认。</Typography.Text>
-          <ActivityButton id={A.send} actions={d.actions} type="primary" onClick={() => run(`/api/applications/${d.id}/send-checklist`)} />
-        </Space>
+        <Choose key={d.id} d={d} run={run} />
       ) : <Table size="small" rowKey="id" pagination={false} dataSource={d.checklist} columns={[
         { title: <MemberLabel object={ITEM} member="material" />, render: (_, i: Item) =>
           <Space><MemberValue object={ITEM} member="kind" value={i.kind} tag />{i.material}</Space> },

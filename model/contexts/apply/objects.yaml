@@ -918,7 +918,7 @@ objects:
 - id: obj.apply.checklist_item
   name: 清单项
   status: active
-  description: 申请材料清单中的一项，对应一份材料的最终版本（PS 具体到定稿版本）或所选分支。PS 一项总是由申请的 PS 稿件生成；其他材料按适用要求的材料要求列出（类别为 PS 的不另列）；有分支的加所选分支一项（Q-241）。
+  description: 申请材料清单中的一项，对应一份材料的最终版本（PS 具体到定稿版本）或所选分支。PS 一项总是由申请的 PS 稿件生成；其他材料按适用要求的材料要求列出（类别为 PS 的不另列），顾问发出前去掉的不列（Q-274）；有分支的加所选分支一项（Q-241）。
   identity: [申请材料清单, 材料]
   attributes:
     - key: material

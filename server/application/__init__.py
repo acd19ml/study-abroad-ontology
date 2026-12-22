@@ -30,6 +30,7 @@ ACTIVITIES = [INTENTION, CHANGE_ROUND, ACK_CHANGES, MARK_FINAL, UNMARK_FINAL, SE
               ABANDON, RESTORE, REFRESH_PS]
 FINAL_CONFIRMED = "student_final_confirmed"  # PS 版本.状态：学生已最终确认（取值编号）
 TODAY = "今天"  # 系统参数：学校所在地的当天日期（rules.md 第 3 节）
+LEFT_OUT = "不列入的材料"  # 发出清单的输入：只记去掉的，页面打开后新同步到的材料仍会列入（Q-274）
 PS_MATERIAL = "PS"  # 清单 PS 一项的材料文字（Q-241）
 NO_MATERIALS_HINT = "知识库中没有该项目的其他材料要求，请按官网核对"
 
@@ -96,7 +97,7 @@ def register(reg: Registry, projection, clock=None) -> None:
     @reg.handles(SEND)
     def send_checklist(ctx):
         """发出申请材料清单（模块设计 2.2，Q-241）：PS 一项指向当前版本；其他材料照录官网原文（类别为 PS 的由 PS 一项代替）；
-        有分支的加所选分支一项。没有取得材料要求时的提示由接口加在回执上。"""
+        有分支的加所选分支一项。顾问在发出前去掉的（不适用于这个学生的，Q-274）不列。没有取得材料要求时的提示由接口加在回执上。"""
         aid = ctx.request.target[1]
         rid, stream = ctx.conn.execute("SELECT program_requirement_id, selected_stream FROM application WHERE id = %s",
                                        (aid,)).fetchone()
@@ -108,8 +109,11 @@ def register(reg: Registry, projection, clock=None) -> None:
         materials = ctx.conn.execute("SELECT material, category FROM requirement_material WHERE program_requirement_id = %s"
                                      " ORDER BY material", (rid,)).fetchall()
         cid = ctx.conn.execute("SELECT gen_random_uuid()").fetchone()[0]
+        others, left_out = [m for m, k in materials if k != "ps"], set(ctx.request.inputs.get(LEFT_OUT) or [])
+        if left_out - set(others):
+            raise InputError("材料要求已有变化，请刷新后重新勾选")
         items = [("ps", PS_MATERIAL, current[0])]
-        items += [("other", m, None) for m, k in materials if k != "ps"]
+        items += [("other", m, None) for m in others if m not in left_out]
         if stream:
             items.append(("branch", stream, None))
         rows = [Row("material_checklist", None, {"id": cid, "application_id": aid})]
