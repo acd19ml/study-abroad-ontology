@@ -48,9 +48,11 @@ def main():
                ("测试（业务模块与业务链路）", [py, "-m", "pytest", "-q", "tests/modules"], ROOT, None)]
     if (ROOT / "web/node_modules").exists():
         checks += [("前端类型检查", ["npx", "--prefix", "web", "tsc", "-b", "web"], ROOT, None),
-                   ("前端测试（微组件）", ["npx", "vitest", "run"], ROOT / "web", None)]
+                   ("前端测试（微组件）", ["npx", "vitest", "run"], ROOT / "web", None),
+                   ("前端接口类型与后端一致", [py, "scripts/openapi.py", "--check"], ROOT, None)]
     else:
         print("未启用  前端检查（web/ 未安装依赖：cd web && npm install）")
+    checks.append(("Python 类型检查", [py, "-m", "pyright"], ROOT, None))
     checks.append(("泄题", [py, "scripts/check_leak.py"], ROOT, None))
     cur = run_together(checks, app_checks)
 
@@ -74,17 +76,18 @@ def app_checks():
     import uuid
 
     import psycopg
+    import yaml
     from fastapi.testclient import TestClient
 
     from server import main as app_main
     from server import mbt
     from server.db.migrate import migrate
-    from server.gate import classify, collect
+    from server.gate import classify, collect, untestable
 
     admin = os.environ.get("TEST_DATABASE_ADMIN_URL", "postgresql://apply:apply-local@127.0.0.1:54329/apply")
     name = "gate_" + uuid.uuid4().hex[:12]
     with psycopg.connect(admin, autocommit=True) as c:
-        c.execute(f'CREATE DATABASE "{name}"')
+        c.execute(f'CREATE DATABASE "{name}"')  # pyright: ignore[reportArgumentType, reportCallIssue]
     url = admin.rsplit("/", 1)[0] + "/" + name
     try:
         migrate(url)
@@ -106,10 +109,13 @@ def app_checks():
         fails = [f"{k}：{'；'.join(v['details'])}" for k, v in sorted(res.items()) if v["status"] == "fail"]
         counts = {s: sum(1 for v in res.values() if v["status"] == s) for s in ("pass", "fail", "untestable")}
         report(f"基于模型的测试（通过 {counts['pass']}，失败 {counts['fail']}，无法测试 {counts['untestable']}）", not fails, "\n".join(fails))
+        listed = yaml.safe_load((ROOT / "config/untestable.yaml").read_text(encoding="utf-8"))
+        gaps = untestable(res, listed, p, set(app.state.registry.ids()))
+        report("无法测试的元素都有交代（config/untestable.yaml）", not gaps, "\n".join(gaps))
         return cur
     finally:
         with psycopg.connect(admin, autocommit=True) as c:
-            c.execute(f'DROP DATABASE "{name}" WITH (FORCE)')
+            c.execute(f'DROP DATABASE "{name}" WITH (FORCE)')  # pyright: ignore[reportArgumentType, reportCallIssue]
 
 
 if __name__ == "__main__":

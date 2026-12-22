@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 import secrets
 from pathlib import Path
+from typing import Any
 
 from server import web
 from server.activity import Registry
@@ -15,7 +16,7 @@ from server.projection import Projection
 PROJECTION = Path(__file__).with_name("projection") / "data" / "projection.json"
 
 
-_UNSET = object()
+_UNSET: Any = object()
 
 
 def create_app(db_url: str | None = None, clock=None, projection: Projection | None = None, registry: Registry | None = None,

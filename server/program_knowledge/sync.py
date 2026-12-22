@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from typing import Callable
 
 from server import rules
@@ -42,7 +42,7 @@ def _text(v):
         return ""
     if isinstance(v, float) and v.is_integer():
         return str(int(v))
-    return v.isoformat() if hasattr(v, "isoformat") else str(v)
+    return v.isoformat() if isinstance(v, date) else str(v)
 
 
 def _program_id(conn, school_id, name, english_name):

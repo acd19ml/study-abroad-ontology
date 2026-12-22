@@ -299,7 +299,7 @@ def _recorded(p, req, conn, g: Gathered):
             """留下运行记录；可重复执行。调用方的外层事务若回滚，回滚后再调一次（任务、页面命令）。"""
             with c.transaction():
                 _record(c, p, req, outcome, detail, g.started, g.run_id)
-        ex.record = record
+        setattr(ex, "record", record)
         record(conn)
         raise
 
@@ -482,13 +482,13 @@ def _invoke(p, registry, req, conn, g: Gathered) -> Receipt:
         for e in events:
             eid = conn.execute(
                 "INSERT INTO event (event_id, object_table, object_pk, payload, model_version) VALUES (%s, %s, %s, %s, %s) RETURNING id",
-                (e, obj.table if subject is not None else None, str(subject) if subject is not None else None,
+                (e, obj.table if obj and subject is not None else None, str(subject) if subject is not None else None,
                  json.dumps(writes.payload, ensure_ascii=False, default=str), p.version)).fetchone()[0]
             for pol in p.policies_for(e):
                 if pol["then"] not in registry:
                     disabled.append(pol["id"])  # 目标活动不在本发布：只记“策略未启用”
                     continue
-                if subject is None:
+                if subject is None or obj is None:
                     # 事件没有所属实例：登记不带目标的任务，事件内容作为输入；由目标活动的拆分函数或入口处理（Q-233）
                     task_ids.append(tasks.enqueue(
                         conn, "activity", {"activity_id": pol["then"], "target": None, "inputs": writes.payload,

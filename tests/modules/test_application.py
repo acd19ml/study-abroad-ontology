@@ -110,6 +110,16 @@ def test_a_rolling_round_is_the_default_target_only_when_no_dated_round_is_still
     assert env.client.get(f"/api/applications/{app_id}").json()["target_round"]["round_name"] == want
 
 
+def test_one_program_and_season_takes_one_stream_and_one_application(env):
+    """基于模型的测试给不出“所选分支数”（接口按请求算出），在这里覆盖（config/untestable.yaml）。"""
+    pid, _ = env.program("戊项目", streams=("甲方向", "乙方向"))
+    refused = env.apply(pid)
+    assert refused.status_code == 409 and refused.json()["kind"] in ("precondition", "constraint"), refused.text
+    _created(env.apply(pid, selected_stream="甲方向"))
+    again = env.apply(pid, selected_stream="乙方向")
+    assert (again.status_code, again.json()["kind"]) == (409, "duplicate")
+
+
 def test_checklist_lists_the_ps_version_the_other_materials_and_the_selected_stream(env):
     pid, _ = env.program("丁项目", streams=("方向甲", "方向乙"), rounds=[("第一批", "2027-01-15")],
                          materials=[("Personal statement in English", "ps"), ("CV", "other"), ("Two references", "other")])

@@ -21,7 +21,7 @@ def list_programs(html, url):
             continue
         parts = title.get_text(" ", strip=True).split(" - ")
         if len(parts) == 3:
-            found[f"{parts[2]} in {parts[0]}"] = urljoin(url, link["href"])
+            found[f"{parts[2]} in {parts[0]}"] = urljoin(url, str(link["href"]))
     return found
 
 
@@ -75,8 +75,8 @@ def bcc_curriculum(html, url, out):
 
 def admission(html, url, out):
     soup = BeautifulSoup(html, "html.parser")
-    toefl = soup.find(string=lambda t: t and "Test of English as a Foreign Language (TOEFL)" in t)
-    ielts = soup.find(string=lambda t: t and "International English Language Testing System (IELTS)" in t)
+    toefl = soup.find(string=re.compile(re.escape("Test of English as a Foreign Language (TOEFL)")))
+    ielts = soup.find(string=re.compile(re.escape("International English Language Testing System (IELTS)")))
     if toefl and ielts:
         out.set("language_requirement", f"{toefl.strip()}\n{ielts.strip()}", url)
         out.miss("min_conditions", "托福门槛按考试日期采用不同分制，参照语言要求原文", url)

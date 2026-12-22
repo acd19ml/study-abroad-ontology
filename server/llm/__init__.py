@@ -16,6 +16,7 @@ import threading
 import time
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
+from typing import Any, Callable
 
 import httpx
 import psycopg
@@ -97,7 +98,8 @@ def deidentify(text: str, names: dict | None = None) -> str:
     """证件号、护照号、邮箱、手机号换成占位符；names 为本次调用涉及的人名 -> 替换词（由调用方给出）。"""
     for pat, ph in PATTERNS:
         text = pat.sub(ph, text)
-    for name in sorted(names or {}, key=len, reverse=True):
+    names = names or {}
+    for name in sorted(names, key=len, reverse=True):
         if name:
             text = text.replace(name, names[name])
     return text
@@ -121,9 +123,9 @@ class Llm:
     config: Config
     db_url: str
     transport: httpx.BaseTransport | None = None
-    sleep: object = time.sleep
-    clock: object = field(default=lambda: datetime.now(timezone.utc))
-    slots: object = field(default_factory=lambda: threading.BoundedSemaphore(2), repr=False)
+    sleep: Callable[[float], None] = time.sleep
+    clock: Callable[[], datetime] = field(default=lambda: datetime.now(timezone.utc))
+    slots: threading.BoundedSemaphore = field(default_factory=lambda: threading.BoundedSemaphore(2), repr=False)
 
     def structured(self, task: str, messages: list, schema: dict, run_id, names: dict | None = None):
         """结构化输出：返回 (解析后的 JSON, Usage)。输出格式写进系统消息（接口只保证 JSON 对象，不校验结构）。"""
@@ -146,15 +148,17 @@ class Llm:
     def chat_model(self, task: str, run_id=None):
         """问 AI：已配置的 LangChain 模型（ADR 0006）。发出前按正则去标识；每次调用的用量记入 llm_call，关联 run_id。
         重试由 HTTP 调用层做（2 次）；流式不设总超时，超时配置用作单次请求的超时。"""
-        return _chat_class()(model=self.config.model(task), api_key=self.config.api_key, api_base=self.config.base_url,
-                             max_retries=RETRIES, request_timeout=self.config.timeout, stream_usage=True,
-                             http_client=httpx.Client(transport=self.transport, timeout=self.config.timeout),
-                             callbacks=[_usage_handler(self, task, run_id)])
+        cls: Any = _chat_class()  # 参数按别名给，类型检查器只认字段名
+        return cls(model=self.config.model(task), api_key=self.config.api_key, api_base=self.config.base_url,
+                   max_retries=RETRIES, request_timeout=self.config.timeout, stream_usage=True,
+                   http_client=httpx.Client(transport=self.transport, timeout=self.config.timeout),
+                   callbacks=[_usage_handler(self, task, run_id)])
 
     def month_cost(self) -> float:
         start = self.clock().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         with psycopg.connect(self.db_url) as c:
-            return float(c.execute("SELECT coalesce(sum(cost), 0) FROM llm_call WHERE at >= %s", (start,)).fetchone()[0])
+            row = c.execute("SELECT coalesce(sum(cost), 0) FROM llm_call WHERE at >= %s", (start,)).fetchone()
+            return float(row[0]) if row else 0.0
 
     def _call(self, task, messages, run_id, json_mode):
         run_id = run_id or _RUN.get()

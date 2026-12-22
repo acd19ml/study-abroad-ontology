@@ -1,0 +1,49 @@
+# 基于模型的测试测不到的元素，逐个交代（门禁核对，server/gate 的 untestable）：
+#   tests：由哪些测试覆盖；later：本发布没有，写原因。
+# 能测到了、或对应的业务活动有了处理函数，门禁会要求删掉或改写。
+
+# 发布 1 有，由别的测试覆盖
+pol.apply.recheck_on_limit_change:
+  tests:
+    - tests/modules/test_chains.py::test_a_limit_found_in_the_application_system_makes_the_waiting_draft_checkable_and_confirmable
+    - tests/modules/test_chains.py::test_correcting_a_mistaken_submission_rechecks_the_draft_against_the_current_limit
+pol.apply.refresh_checklist_on_ps_change:
+  tests:
+    - tests/modules/test_application.py::test_a_new_ps_version_voids_the_ps_item_until_it_is_finally_confirmed_and_then_the_item_points_to_it
+    - tests/modules/test_application.py::test_undoing_the_final_confirmation_voids_the_ps_item_which_keeps_its_version
+pol.apply.monthly_sync:
+  tests: [tests/modules/test_program_sync.py::test_sync_on_an_empty_knowledge_base_discovers_and_records_the_school_programs]
+rule.apply.one_stream:  # 由接口算出的分支数和数据库唯一约束保证
+  tests: [tests/modules/test_application.py::test_one_program_and_season_takes_one_stream_and_one_application]
+
+# 发布 1 没有
+act.apply.ai_extract_requirement: {later: AI 抽取项目要求不在发布 1（Q-256）}
+act.apply.assess_change_impact: {later: 变化影响评估不在发布 1，要求变化只在工作台列出（Q-178）}
+act.apply.check_ps_content: {later: 内容检查在发布 2}
+act.apply.draft_ps: {later: AI 起草在发布 2}
+act.apply.draft_school_email: {later: 起草给学校的邮件不在发布 1}
+act.apply.generate_followup_list: {later: 追问清单不在发布 1}
+act.apply.handle_check_comments: {later: 内容检查的意见在发布 2 才有}
+act.apply.judge_eligibility: {later: 达标判断不在发布 1}
+act.apply.recommend_programs: {later: 项目建议不在发布 1（Q-178）}
+act.apply.record_continue_decision: {later: 达标判断不在发布 1}
+act.apply.record_result: {later: 申请结果不在发布 1}
+act.apply.resolve_material_conflict: {later: 资料矛盾处理不在发布 1}
+act.apply.revise_ps: {later: AI 修改在发布 2}
+act.apply.submit_for_review: {later: 内容检查后的顾问确认在发布 2}
+pol.apply.check_content_on_new_version: {later: 内容检查在发布 2}
+pol.apply.language_score_supplement: {later: 申请结果和补充语言成绩不在发布 1}
+pol.apply.rejudge_eligibility: {later: 达标判断不在发布 1}
+pol.apply.remind_on_change: {later: 变化影响评估不在发布 1（Q-178）}
+pol.apply.remind_on_restore: {later: 变化影响评估不在发布 1（Q-178）}
+pol.apply.review_after_content_check: {later: 内容检查在发布 2}
+pol.apply.unfinished_ps_for_failed_student_edit: {later: AI 起草在发布 2，在那之前按检查不合格等新版本（Q-190）}
+rule.apply.material_conflict: {later: 资料矛盾处理不在发布 1}
+rule.apply.min_condition_official_only: {later: 达标判断不在发布 1}
+rule.apply.no_edit_after_submit: {later: 作用于 AI 修改，在发布 2}
+rule.apply.no_manual_eligible: {later: 达标判断不在发布 1，没有接口能改它}
+rule.apply.no_other_students: {later: 作用于 AI 起草，在发布 2}
+rule.apply.reassess_only: {later: 变化影响评估不在发布 1（Q-178）}
+rule.apply.remind_consultant_only: {later: 变化影响评估不在发布 1（Q-178）}
+rule.apply.student_edit_content_hint: {later: 内容检查在发布 2}
+rule.apply.unverified_detail: {later: 内容检查在发布 2}

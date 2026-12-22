@@ -16,7 +16,7 @@ def enqueue(kind, params, idempotency_key, after: list[task_id] = (), conn) -> t
 def register(kind, handler)          # 业务模块和平台模块启动时注册任务类型
 ```
 
-任务类型：`activity`（执行一个业务活动，参数为活动 ID、对象、输入，由策略或定时登记）、`file_parse`（`files`）、`ai_extract`（业务模块的后台 AI 活动）、`sync_school`（`program_knowledge` 按学校同步）。
+任务类型：`activity`（执行一个业务活动，参数为活动 ID、对象、输入，由策略或定时登记）、`file_parse`（`files`）。后台 AI 活动和按学校、按项目的同步都是 `activity`，由目标活动的拆分函数分成子任务。
 
 ## 3. 执行
 

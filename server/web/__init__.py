@@ -196,13 +196,14 @@ def command(request: Request, activity_id: str, target, inputs: dict, before=Non
                 old = c.execute("SELECT params_hash, status_code, receipt FROM idempotency_key"
                                 " WHERE subject = %s AND method = %s AND path = %s AND key = %s",
                                 (s.user_id, request.method, request.url.path, key)).fetchone()
+                assert old is not None  # 插入因冲突没写成，所以必有这一行
                 if old[0] != digest:
                     return JSONResponse({"kind": "idempotency", "detail": "同一幂等键用于不同参数"}, status_code=409)
                 return JSONResponse(old[2], status_code=old[1])
         expected = request.headers.get("if-match")
         if expected is not None and target is not None:
             table = p.object(target[0]).table
-            row = c.execute(f'SELECT row_version FROM "{table}" WHERE id = %s FOR UPDATE', (target[1],)).fetchone()
+            row = c.execute(f'SELECT row_version FROM "{table}" WHERE id = %s FOR UPDATE', (target[1],)).fetchone()  # pyright: ignore[reportArgumentType, reportCallIssue]
             if row is None or str(row[0]) != expected.strip('"'):
                 c.rollback()
                 return JSONResponse({"kind": "stale", "detail": "数据已被修改，请刷新后再操作"}, status_code=409)
@@ -223,8 +224,8 @@ def command(request: Request, activity_id: str, target, inputs: dict, before=Non
             return JSONResponse(body, status_code=STATUS[ex.kind])
         except Exception as ex:  # 输入有误或程序错误：幂等记录回滚，运行记录补记
             c.rollback()
-            if hasattr(ex, "record"):
-                ex.record(c)
+            if (record := getattr(ex, "record", None)) is not None:
+                record(c)
                 c.commit()
             if isinstance(ex, InputError):
                 return JSONResponse({"kind": "input", "activity_id": activity_id, "detail": str(ex)}, status_code=422)

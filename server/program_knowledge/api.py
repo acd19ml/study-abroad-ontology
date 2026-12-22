@@ -1,3 +1,5 @@
+# pyright: reportInvalidTypeForm=false
+# 取值范围从投影读出，类型检查器不认运行时构造的 Literal
 """项目知识库的接口（实现设计 2.3）。请求字段的 title 用 BA-L1 的参数名称，基于模型的测试据此对应（implementation.md 2.1）。"""
 
 from typing import Any, Literal

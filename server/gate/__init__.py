@@ -8,11 +8,13 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 import psycopg
 
 from server.projection import Projection
 
+ROOT = Path(__file__).resolve().parents[2]
 COMMON = {"id", "created_at", "updated_at", "updated_by", "row_version", "model_version", "status"}
 # 模型之外的平台表（实现设计 1.3、1.2）：不要求在 BA-L1 中有含义
 PLATFORM_TABLES = {"schema_migrations", "app_user", "user_session", "stored_file", "task", "control_draft", "run",
@@ -123,3 +125,35 @@ def classify(cur: dict, base: dict | None, p: Projection) -> list[Finding]:
     now, was = _nodes(cur), _nodes(base)
     out += [Finding("auto", f"+ {n}") for n in sorted(now - was)] + [Finding("auto", f"- {n}") for n in sorted(was - now)]
     return out
+
+
+def untestable(results: dict, listed: dict, p: Projection, released: set[str], root: Path = ROOT) -> list[str]:
+    """基于模型的测试测不到的元素，逐个要在 config/untestable.yaml 中交代，返回要拦下的说明。
+
+    tests：由这些测试覆盖，测试须存在；later：本发布没有，写原因——对应的业务活动一旦有了处理函数就不再成立。
+    已能测到或模型中已没有的，交代要删掉。"""
+    out = []
+    found = {k for k, v in results.items() if v["status"] == "untestable"}
+    acts = p.activities()
+    leads_to = {x["id"]: x["then"] for x in p.policies()} | {c["id"]: c.get("applies_to") for c in p.constraints()}
+    for k in sorted(found - listed.keys()):
+        out.append(f"{k}：无法测试，没有交代由哪项测试覆盖")
+    for k in sorted(listed.keys() - found):
+        out.append(f"{k}：已能测到或已不在模型中，从交代中删掉")
+    for k in sorted(found & listed.keys()):
+        tests, later = listed[k].get("tests"), listed[k].get("later")
+        if tests:
+            out += [f"{k}：覆盖它的测试不存在：{t}" for t in tests if not _has_test(root, t)]
+        elif later:
+            act = k if k in acts else leads_to.get(k)
+            if act in released:
+                out.append(f"{k}：{act} 已有处理函数，不能再写“本发布没有”")
+        else:
+            out.append(f"{k}：没有写覆盖它的测试（tests）或本发布没有的原因（later）")
+    return out
+
+
+def _has_test(root: Path, node: str) -> bool:
+    file, _, name = node.partition("::")
+    f = root / file
+    return f.is_file() and f"def {name}(" in f.read_text(encoding="utf-8")

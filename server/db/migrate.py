@@ -19,7 +19,7 @@ def migrate(url: str) -> list[str]:
             if f.name in done:
                 continue
             with conn.transaction():
-                conn.execute(f.read_text())
+                conn.execute(f.read_text())  # pyright: ignore[reportArgumentType, reportCallIssue]
                 conn.execute("INSERT INTO schema_migrations (name) VALUES (%s)", (f.name,))
             applied.append(f.name)
     return applied

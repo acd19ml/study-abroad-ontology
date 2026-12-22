@@ -40,7 +40,7 @@ flowchart LR
   pipeline --> reg[处理函数注册表]
   pipeline --> scope[写入范围校验]
   pipeline --> trans[状态转换<br/>读投影中的状态机]
-  pipeline --> writer[写入器<br/>SQLAlchemy Core]
+  pipeline --> writer[写入器<br/>psycopg]
   pipeline --> emit[事件与策略<br/>调 tasks 登记]
   pipeline --> rec[运行记录<br/>调 observe]
 ```

@@ -8,6 +8,7 @@
 """
 import os
 import ssl
+from typing import Any
 
 import httpx
 import truststore
@@ -43,8 +44,8 @@ def _verify():
 
 def get(url: str, transport: httpx.BaseTransport | None = None) -> str:
     """取一页的文本；失败抛 FetchFailed。transport 供测试替换网络层。"""
-    kw = {"transport": transport} if transport else {"verify": _verify()}
-    last = None
+    kw: dict[str, Any] = {"transport": transport} if transport else {"verify": _verify()}
+    last = FetchFailed(url, "network")
     with httpx.Client(headers={"User-Agent": UA}, timeout=TIMEOUT, follow_redirects=False, **kw) as client:
         for _ in range(1 + RETRIES):
             try:

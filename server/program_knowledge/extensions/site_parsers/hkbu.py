@@ -51,7 +51,7 @@ def intake_season(text):
 def intake_rounds(rows, seasons):
     """官网同页列多季时，日期须带该季的标签。Closed 且无日期的批次不作为可选窗口。"""
     opens = {}
-    rounds = {season: [] for season in seasons}
+    rounds: dict[str, list | None] = {season: [] for season in seasons}
     for line in rows.get("Application Start Date", []):
         match = INTAKE_WINDOW.fullmatch(line)
         if not match or (season := intake_season(match[3])) not in rounds:
@@ -65,15 +65,16 @@ def intake_rounds(rows, seasons):
         match = INTAKE_WINDOW.fullmatch(line)
         if not match or (season := intake_season(match[3])) not in rounds:
             return dict.fromkeys(seasons)
-        if match[1] == "Closed" or rounds[season] is None:
+        listed = rounds[season]
+        if match[1] == "Closed" or listed is None:
             continue
         closes = date_iso(match[1]) if re.fullmatch(DATE, match[1]) else None
         if closes is None:
             rounds[season] = None
             continue
         mode = match[2]
-        rounds[season].append({"round_name": mode or "Application Deadline",
-                               "opens_on": opens.get((season, mode), opens.get((season, None))), "closes_on": closes})
+        listed.append({"round_name": mode or "Application Deadline",
+                       "opens_on": opens.get((season, mode), opens.get((season, None))), "closes_on": closes})
     return {season: windows if windows and len({w["round_name"] for w in windows}) == len(windows) else None
             for season, windows in rounds.items()}
 
@@ -141,7 +142,7 @@ def language_scores(text):
 def list_programs(html, url):
     found = {}
     for a in BeautifulSoup(html, "html.parser").find_all("a", href=True):
-        href = a["href"]
+        href = str(a["href"])
         if re.search(r"/tpg-admissions/programmes/[\w-]+$", href):
             found.setdefault(clean(a.get_text()), href if href.startswith("http") else "https://ar.hkbu.edu.hk" + href)
     return found
@@ -158,17 +159,19 @@ def ar_programme(html, url, out, *, structured_scores=True):
         t = p.find(class_="rte-field-row__title")
         label = clean(t.get_text()) if t else ""
         if label in ("Year of Entry", "Application Start Date", "Application Deadline"):
-            t.extract()
+            if t:
+                t.extract()
             rows[label] = [clean(x) for x in p.get_text("\n").split("\n") if clean(x)]
 
-    seasons = [intake_season(line) for line in rows.get("Year of Entry", []) if line != "OR"]
-    if seasons and all(seasons) and len(set(seasons)) == len(seasons):
+    read = [intake_season(line) for line in rows.get("Year of Entry", []) if line != "OR"]
+    seasons = [s for s in read if s]
+    if seasons and len(seasons) == len(read) and len(set(seasons)) == len(seasons):
         out.set("season", max(seasons), url)
     else:
         out.miss("season", "没读全入学年份和月份（Year of Entry）", url)
 
     labelled_deadline = any(INTAKE_WINDOW.fullmatch(line) for line in rows.get("Application Deadline", []))
-    if out.season and (len(seasons) > 1 or labelled_deadline):
+    if out.season and (len(read) > 1 or labelled_deadline):
         out.set_rounds_by_season(intake_rounds(rows, seasons), url)
     else:
         rounds = application_rounds(rows)
@@ -178,8 +181,9 @@ def ar_programme(html, url, out, *, structured_scores=True):
             out.miss("rounds", "截止日期的写法对不上（Application Deadline）", url)
 
     sel = main.find("td", string=re.compile(r"^\s*Selection Process\s*$"))
-    if sel:
-        conc = re.search(r"Application for ([\w ]+?Concentration)", clean(sel.find_next_sibling("td").get_text(" ")))
+    cell = sel.find_next_sibling("td") if sel else None
+    if cell:
+        conc = re.search(r"Application for ([\w ]+?Concentration)", clean(cell.get_text(" ")))
         if conc:
             out.set("streams", [NO_CONCENTRATION, conc.group(1)], url)
     concentrations = main.find("p", string=re.compile(r"offered with two concentrations\s*:", re.I))
@@ -270,10 +274,10 @@ PS_MATERIAL = re.compile(r"Personal statement\b", re.I)
 
 def af_programme(html, url, out):
     anchor = BeautifulSoup(html, "html.parser").find(string=re.compile(r"Personal statement in English"))
-    if not anchor:
+    pane = (anchor.find_parent(class_="tab-pane") or anchor.find_parent("div")) if anchor else None
+    if pane is None:
         out.miss("materials", "没找到所需文件清单", url)
         return
-    pane = anchor.find_parent(class_="tab-pane") or anchor.find_parent("div")
     items = [clean(li.get_text(" ")) for li in pane.find_all("li") if clean(li.get_text())]
     # 类别（Q-241）：文书一条记 PS，申请材料清单由 PS 一项代替，不另列
     out.set("materials", [{"material": m, "category": "ps" if PS_MATERIAL.match(m) else "other"} for m in items], url)

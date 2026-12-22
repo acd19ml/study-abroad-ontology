@@ -13,6 +13,7 @@ import uuid
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, Callable
 
 import psycopg
 
@@ -50,8 +51,8 @@ def usable(text: str | None, least: int | None = None) -> bool:
 class Deps:
     data_dir: Path
     version: str  # 运行记录的模型版本
-    vision: object = None  # 有 vision_text(task, image, content_type, run_id) 的大模型出口；None 为没配置
-    ocr: object = None  # ocr(bytes, content_type) -> 文字，读不准时 None；没配置为 None（server.files.ocr，Q-239）
+    vision: Any = None  # 有 vision_text(task, image, content_type, run_id) 的大模型出口；None 为没配置
+    ocr: Callable[[bytes, str], str | None] | None = None  # ocr(bytes, content_type) -> 文字，读不准时 None；没配置为 None（server.files.ocr，Q-239）
 
 
 def store(conn, data_dir: Path, data: bytes, name: str, content_type: str, user_id, vision: bool) -> tuple[str, str]:
@@ -182,10 +183,11 @@ def handler(deps: Deps):
             tried.append({"step": "ocr", "ok": False, "reason": "not_configured" if deps.ocr is None else "no_image"})
         else:
             pages = [deps.ocr(b, ct) for b, ct in images]
-            if any(t is None for t in pages):  # 引擎判定有一页读不准（Q-239）
+            read = [t for t in pages if t is not None]
+            if len(read) < len(pages):  # 引擎判定有一页读不准（Q-239）
                 tried.append({"step": "ocr", "ok": False, "reason": "unreliable"})
             else:
-                text = "\n".join(pages)
+                text = "\n".join(read)
                 tried.append({"step": "ocr", "ok": usable(text)})
                 if tried[-1]["ok"]:
                     return done("ocr", text)

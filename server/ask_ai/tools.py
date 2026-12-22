@@ -8,6 +8,8 @@
 """
 from __future__ import annotations
 
+from typing import Any
+
 import psycopg
 
 from model import expr as X
@@ -156,11 +158,11 @@ class Tools:
         with self.conn() as c:
             if by in o.members and o.members[by].column:
                 m = o.members[by]
-                for v, n in c.execute(f'SELECT "{m.column}", count(*) FROM "{o.table}"{cond} GROUP BY 1 ORDER BY 2 DESC, 1', params):
+                for v, n in c.execute(f'SELECT "{m.column}", count(*) FROM "{o.table}"{cond} GROUP BY 1 ORDER BY 2 DESC, 1', params):  # pyright: ignore[reportArgumentType, reportCallIssue]
                     groups[m.name_of(v) if v is not None else "未录入"] = n
             elif f"{o.name}.{by}" in self.p.facts():
                 f = self.p.fact(f"{o.name}.{by}")
-                pks = [r[0] for r in c.execute(f'SELECT id FROM "{o.table}"{cond} ORDER BY id', params)]
+                pks = [r[0] for r in c.execute(f'SELECT id FROM "{o.table}"{cond} ORDER BY id', params)]  # pyright: ignore[reportArgumentType, reportCallIssue]
                 for k, pk in enumerate(pks, 1):
                     v = self.fact_value(f, o, pk, c)
                     groups[v] = groups.get(v, 0) + 1
@@ -185,8 +187,8 @@ class Tools:
                 where.append("id = ANY(%s)")
                 params.append(pks)
             cond = (" WHERE " + " AND ".join(where)) if where else ""
-            cur = c.execute(f'SELECT * FROM "{o.table}"{cond} ORDER BY id LIMIT {LIMIT + 1}', params)
-            cols = [d.name for d in cur.description]
+            cur = c.execute(f'SELECT * FROM "{o.table}"{cond} ORDER BY id LIMIT {LIMIT + 1}', params)  # pyright: ignore[reportArgumentType, reportCallIssue]
+            cols = [d.name for d in cur.description or ()]
             rows = [dict(zip(cols, r)) for r in cur.fetchall()]
             out = {"实例": [self.brief(o, r, c) for r in rows[:LIMIT]], "共": len(rows[:LIMIT])}
         if len(rows) > LIMIT:
@@ -198,7 +200,7 @@ class Tools:
         r = cur.fetchone()
         if r is None:
             raise Bad(f"没有 id 为 {pk} 的{o.name}")
-        return dict(zip([d.name for d in cur.description], r))
+        return dict(zip([d.name for d in cur.description or ()], r))
 
     def fact_value(self, f, o, pk, c):
         from server import rules
@@ -226,7 +228,7 @@ class Tools:
                 if m.list:
                     l = m.list
                     members[name] = [m.name_of(x[0]) for x in c.execute(
-                        f'SELECT "{l["column"]}" FROM "{l["table"]}" WHERE "{l["fk"]}" = %s ORDER BY 1', (pk,))]
+                        f'SELECT "{l["column"]}" FROM "{l["table"]}" WHERE "{l["fk"]}" = %s ORDER BY 1', (pk,))]  # pyright: ignore[reportArgumentType, reportCallIssue]
                 elif m.column:
                     members[name] = m.name_of(row.get(m.column))
             related = {}
@@ -234,7 +236,7 @@ class Tools:
                 other = self.p.object(r.object)
                 if r.many or r.inverse:
                     found = [str(x[0]) for x in c.execute(
-                        f'SELECT id FROM "{other.table}" WHERE "{r.column}" = %s ORDER BY id LIMIT {LIMIT}', (pk,))]
+                        f'SELECT id FROM "{other.table}" WHERE "{r.column}" = %s ORDER BY id LIMIT {LIMIT}', (pk,))]  # pyright: ignore[reportArgumentType, reportCallIssue]
                     refs = [self.ref(c, other, x) for x in found]
                     related[name] = refs if r.many else (refs[0] if refs else None)
                 else:
@@ -306,7 +308,7 @@ class Tools:
 
     # ---------- 判定与计算 ----------
 
-    def target(self, args, default_obj):
+    def target(self, args, default_obj) -> tuple[Any, Any]:
         """真实实例 (对象, id)，或假设情境（返回 None）。两者都没给时报错。"""
         t = args.get("对象")
         if t and t.get("id") is not None:
@@ -346,7 +348,7 @@ class Tools:
             missing: set = set()
             # 前置条件
             if a.pre is None:
-                pre = {"结果": "没有受限表达式" if a.pre_text else "无"}
+                pre: dict[str, Any] = {"结果": "没有受限表达式" if a.pre_text else "无"}
             elif pk is not None:
                 v = rules.predict(self.p, aid, (o.name, pk), params, conn)
                 pre = {"结果": {"yes": "满足", "no": "不满足", "missing": "缺信息"}[v.result]}
@@ -374,7 +376,7 @@ class Tools:
                     sit = self.supposed(args.get("情境"), params)
                     fired = X.holds3(c["check"], sit)
                     missing |= sit.missing
-                label = {"deny": "拒绝", "escalate": "转人工", "flag": "提示"}.get(c["result"], c["result"])
+                label = str({"deny": "拒绝", "escalate": "转人工", "flag": "提示"}.get(c["result"], c["result"]))
                 hits.append({"规则": c["id"], "结果": "缺信息" if fired is None else (f"命中：{label}" if fired else "未命中")})
                 if fired and RANK.get(label, 0) > RANK[verdict]:
                     verdict = label
@@ -391,7 +393,7 @@ class Tools:
             out["需要补充"] = sorted(missing)
         return out
 
-    def fact_spec(self, ref):
+    def fact_spec(self, ref) -> Any:
         if ref in self.p.facts():
             return self.p.fact(ref)
         return self.p.fact_by_id(ref)
@@ -400,10 +402,11 @@ class Tools:
         from server import rules
         f = self.fact_spec(args.get("事实"))
         o, pk = self.target(args, f.ref.partition(".")[0])
-        if o is not None and o.name != f.ref.partition(".")[0]:
+        o = o or self.obj(f.ref.partition(".")[0])
+        if o.name != f.ref.partition(".")[0]:
             raise Bad(f"事实 {f.ref} 属于“{f.ref.partition('.')[0]}”，给的是“{o.name}”")
         run.touch([f.id, self.obj_node(o), *self.expr_nodes(f.expr)])
-        out = {"指标": f.id}
+        out: dict[str, Any] = {"指标": f.id}
         if pk is not None:
             with self.conn() as c:
                 if f.retained or f.expr is None:
@@ -430,7 +433,7 @@ class Tools:
         rid = args.get("规则")
         node = self.s.nodes.get(rid)
         check = (node or {}).get("fields", {}).get("check")
-        if not isinstance(check, dict) or "among" not in check:
+        if node is None or not isinstance(check, dict) or "among" not in check:
             raise Bad(f"“{rid}”不是模型中的排序规则")
         o = self.obj(check["among"])
         run.touch([rid, self.obj_node(o), *self.expr_nodes(check)])

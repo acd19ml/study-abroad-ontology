@@ -18,6 +18,7 @@ import itertools
 import json
 import re
 from dataclasses import dataclass, field
+from typing import Any
 
 import psycopg
 
@@ -98,7 +99,7 @@ def _value(v, dom, local_prefix):
 
 def _atom(c, want, dom: Domain, facts):
     ref, op = c[0], c[1]
-    v = c[2] if len(c) == 3 else None
+    v: Any = c[2] if len(c) == 3 else None
     if isinstance(v, dict) and "ref" in v:
         r2 = v["ref"]
         if op in ("=", "!=") and not ({ref, r2} & dom.numeric):
@@ -150,7 +151,7 @@ def _atom(c, want, dom: Domain, facts):
         "in": (v[0] if isinstance(v, list) and v else None, dom.other(ref, v)),
         "not in": (dom.other(ref, v), v[0] if isinstance(v, list) and v else None),
     }
-    if num:
+    if isinstance(v, (int, float)) and num:
         table.update({">": (v + 1, v), ">=": (v, v - 1), "<": (v - 1, v), "<=": (v, v + 1)})
     if op not in table:
         raise Unsolvable(f"不支持的比较 {op}（{ref}）")
@@ -178,7 +179,7 @@ def solve(c, want: bool, dom: Domain, facts) -> list[dict]:
     if isinstance(c, list) and c and isinstance(c[0], str):
         return _atom(c, want, dom, facts)
     if isinstance(c, dict) and ("all" in c or "any" in c):
-        kids = c.get("all") if "all" in c else c.get("any")
+        kids = c["all"] if "all" in c else c["any"]
         conj = ("all" in c) == want  # 需要每个子条件都取 want
         if conj:
             parts = [solve(k, want, dom, facts) for k in kids]
@@ -204,7 +205,7 @@ def solve(c, want: bool, dom: Domain, facts) -> list[dict]:
     if isinstance(c, dict) and "not" in c:
         return solve(c["not"], not want, dom, facts)
     if isinstance(c, dict) and ("exists" in c or "every" in c):
-        coll = c.get("exists") or c.get("every")
+        coll = c["exists"] if "exists" in c else c["every"]
         body = c.get("where") if "exists" in c else c.get("then")
         need_item = want if "exists" in c else not want
         if not need_item:
@@ -431,7 +432,7 @@ class Builder:
         for ref, v in retained.items():
             f = facts[ref]
             head = ref.partition(".")[0]
-            if v is not None:
+            if v is not None and f.retained is not None:
                 self.insert(f.retained["table"], {f.retained["column"]: pks[head], "value": f.key_of(v)})
         return pks[target_obj]
 
@@ -439,12 +440,14 @@ class Builder:
         o = self.p.object(obj)
         for member, vals in lists.items():
             spec = o.members[member].list
-            for v in vals or []:
+            for v in (vals or []) if spec else ():
+                assert spec is not None
                 self.insert(spec["table"], {spec["fk"]: pk, spec["column"]: o.members[member].key_of(v)})
 
     def _tree(self, start, needed):
         """从目标沿到一关联的最短路径树：对象 -> (父对象, 关联)。"""
-        parent, frontier = {start: None}, [start]
+        parent: dict[str, Any] = {start: None}
+        frontier = [start]
         while frontier and not needed <= set(parent):
             nxt = []
             for obj in frontier:
@@ -706,8 +709,8 @@ def _activity(p, a, edge, conn, schema, tables, dom, call, report):
             if check(c, given, p) is not want:
                 return None, None
         given = as_inputs(given)
-        pk = builder.build(tobj, given) if params else None
-        if pk is not None:  # 建出的数据未必能体现情景（如从清单项出发，申请总有清单）：体现不了的不测
+        pk = builder.build(tobj, given) if params and tobj else None
+        if pk is not None and tobj:  # 建出的数据未必能体现情景（如从清单项出发，申请总有清单）：体现不了的不测
             inputs = {k[len(PARAM):]: v for k, v in given.items() if k.startswith(PARAM)}
             for c, want in conds:
                 if rules.holds(p, c, (tobj, str(pk)), inputs, conn) is (not want):

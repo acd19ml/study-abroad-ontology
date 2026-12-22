@@ -14,6 +14,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
@@ -50,7 +51,7 @@ def local_date(cfg: dict | None, now: datetime):
     return now.astimezone(ZoneInfo(cfg["timezone"]) if cfg else ZoneInfo("UTC")).date()
 
 
-def parser(cfg: dict):
+def parser(cfg: dict) -> Any:
     name = cfg.get("parser")
     return importlib.import_module(f"{__package__}.extensions.site_parsers.{name}") if name else None
 
@@ -271,7 +272,7 @@ def extensions(projection, schools: dict, fetch, store=None) -> dict:
     def site_parser(inputs):
         cfg = school_cfg(inputs)
         prog = inputs.get("申请项目") or {}
-        name = prog.get("项目名称")
+        name = prog.get("项目名称") or ""
         if cfg is None:
             raise SiteError(f"学校不在配置中：{inputs.get('学校')}")
         entry = entry_page(cfg, name, (prog.get("官网页面集合") or [None])[0])

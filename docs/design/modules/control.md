@@ -18,14 +18,16 @@ AI 产出的写入，按业务活动的执行等级决定何时、经谁的确�
 ## 2. 接口
 
 ```python
-def submit(activity_id, target, items: list[dict], run_id) -> SubmitResult
-    # 执行后复核：调入口，返回回执；执行前确认：存草稿，返回草稿 ID
-def confirm(draft_id, decisions: list[Decision], actor) -> list[ItemResult]
-    # Decision：条目序号、动作（确认 / 修改后确认 / 丢弃）、修改后的值、要调用的业务活动
-def discard(draft_id, actor)
+def submit(p, conn, activity_id, target, content, run_id) -> str
+    # 执行前确认：存草稿，返回草稿 ID。content：items 为条目列表，其余键（如待追问）原样保存
+def get(p, conn, draft_id, lock=False) -> dict      # 读一份草稿；逐条确认前加锁
+def settle(conn, draft_id, index, outcome, actor, final, receipt)   # 记一条怎么了结：确认（最终值与回执）或丢弃
+def discard(conn, draft_id, actor, item=None)       # 丢弃一条，或整份
+def pending(conn, activity_id) -> list[dict]        # 待确认的草稿（工作台、学生详情）
 ```
 
-- 草稿条目对应哪个业务活动由提交方给出（如提取背景事实的草稿条目分别对应录入、更正），确认时逐条调入口，`actor` 为确认人，`run_id` 串起原来的 AI 运行。
+- 本模块不调业务活动入口。确认由业务模块的接口做：同一事务内锁住草稿、按条目调对应的业务活动（如录入、更正背景事实）、`settle` 记下了结；同一条目同时确认只成一次，其余得到“已经处理过”（工单 13）。
+- 执行后复核的活动发布 1 没有（AI 抽取项目要求移出，Q-256），`submit` 只处理执行前确认。
 - 一条一个事务；拦截的条目返回入口的拒绝原因，草稿中该条保持待确认，可修改后再确认。
 - 全部条目处理完（确认或丢弃），草稿状态为“已确认”；整份丢弃为“已放弃”。
 

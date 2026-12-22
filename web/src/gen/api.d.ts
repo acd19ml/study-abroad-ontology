@@ -104,7 +104,7 @@ export interface paths {
         put?: never;
         /**
          * Task Retry
-         * @description 失败待处理的任务由人重试（tasks.md 第 3 节）。
+         * @description 重试次数用完而失败的任务由人重试（tasks.md 第 3 节）。
          */
         post: operations["task_retry"];
         delete?: never;

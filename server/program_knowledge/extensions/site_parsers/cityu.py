@@ -19,7 +19,7 @@ def list_programs(html, url):
     found = {}
     for link in BeautifulSoup(html, "html.parser").select(".col-prog-title a[href]"):
         text = link.get_text("\n", strip=True)
-        target = urlsplit(link["href"])
+        target = urlsplit(str(link["href"]))
         # 官网目录在同一套 CityUHK Postgraduate Admissions 镜像上提供相同的项目路径。
         if target.netloc not in {"www.cityu.edu.hk", urlsplit(url).netloc}:
             continue
@@ -31,7 +31,8 @@ def list_programs(html, url):
 def programme(html, url, out):
     soup = BeautifulSoup(html, "html.parser")
     label = soup.find("h2", string="Year of Entry")
-    year = label.find_next_sibling(class_="prog_content").get_text(strip=True) if label else ""
+    cell = label.find_next_sibling(class_="prog_content") if label else None
+    year = cell.get_text(strip=True) if cell else ""
     if re.fullmatch(r"\d{4}", year):
         out.set("season", f"{year}-09", url)
     else:

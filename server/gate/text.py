@@ -28,7 +28,7 @@ def web_platform_paths(src: Path) -> list[Path]:
 
 def business(paths) -> list[str]:
     sys.path.insert(0, str(ROOT / "scripts"))
-    import check_no_business as C  # 词表从模型读出（scripts/check_no_business.py）
+    import check_no_business as C  # pyright: ignore[reportMissingImports]  # 词表从模型读出（scripts/check_no_business.py）
     out = []
     for p in paths:
         for h in C.scan([Path(p).resolve()]) if Path(p).resolve().is_relative_to(ROOT) else _scan_outside(C, Path(p)):
@@ -92,6 +92,6 @@ def bypass(paths) -> list[str]:
         if f.suffix != ".py":
             continue
         for n, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
-            if not line.lstrip().startswith("#") and WRITE.search(line):
-                out.append(f"{f}:{n}: 旁路写入 {WRITE.search(line).group(0)}")
+            if not line.lstrip().startswith("#") and (hit := WRITE.search(line)):
+                out.append(f"{f}:{n}: 旁路写入 {hit.group(0)}")
     return out

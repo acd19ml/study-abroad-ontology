@@ -1,3 +1,5 @@
+# pyright: reportInvalidTypeForm=false
+# 取值范围从投影读出，类型检查器不认运行时构造的 Literal
 """学生与背景事实的接口（实现设计 2.4；录入、更正各一个接口，Q-238）。请求字段的 title 用 BA-L1 的成员或参数名称，
 基于模型的测试据此对应（implementation.md 2.1）；取值用成员的取值编号。"""
 import uuid

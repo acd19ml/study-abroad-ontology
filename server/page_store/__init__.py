@@ -39,5 +39,5 @@ class Store:
         with psycopg.connect(self.db_url) as c:
             cur = c.execute("SELECT url, scope, fetched_at, outcome, detail, sha256, path FROM site_snapshot"
                             " WHERE url = %s ORDER BY id", (url,))
-            cols = [d.name for d in cur.description]
+            cols = [d.name for d in cur.description or ()]
             return [dict(zip(cols, r)) for r in cur.fetchall()]

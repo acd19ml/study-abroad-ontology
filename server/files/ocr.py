@@ -14,6 +14,7 @@ import json
 import os
 import subprocess
 import sys
+from typing import Any
 
 
 class RapidOcr:
@@ -55,7 +56,7 @@ def _child(threads: int) -> dict:
     engine = RapidOCR(params={"EngineConfig.onnxruntime.intra_op_num_threads": threads,
                               "EngineConfig.onnxruntime.inter_op_num_threads": 1,
                               "Global.text_score": 0.0})  # 不丢低置信度的行：由调用方按 min_score 判断
-    r = engine(img)
+    r: Any = engine(img)  # 三步都开时返回合并结果
     heights = [float(max(p[1] for p in b) - min(p[1] for p in b)) for b in (r.boxes if r.boxes is not None else ())]
     return {"size": [w, h], "line_px": statistics.median(heights) if heights else 0.0,
             "lines": [[t, float(s)] for t, s in zip(r.txts or (), r.scores or ())]}

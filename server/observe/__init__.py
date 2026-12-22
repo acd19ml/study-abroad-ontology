@@ -72,7 +72,7 @@ def mount(app) -> None:
             WHERE {" AND ".join(where)} ORDER BY {order} LIMIT {LIMIT}""", args).fetchall()
         keys = ("id", "kind", "activity_id", "actor", "via", "outcome", "status", "unsupported", "model_version",
                 "started_at", "duration_ms", "cost", "feedback", "question")
-        out = [dict(zip(keys, r)) for r in rows]
+        out: list[dict] = [dict(zip(keys, r)) for r in rows]
         hidden = _hidden(c, [x["id"] for x in out if x["kind"] == "ask"])
         for x in out:
             x["hidden"], x["hidden_at"] = x["id"] in hidden, hidden.get(x["id"])
