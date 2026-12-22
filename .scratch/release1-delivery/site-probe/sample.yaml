@@ -12,7 +12,7 @@ cityu-p79:
     - [2026-09-15 开放，2027-03-31 截止；滚动录取，招满即止, 项目页, 'rolling basis']
   其他文书与 PS:
     - [方向选择说明：一页 PDF，写明四个方向选哪个和理由；有官方表格, 项目页, 'one-page PDF file']
-    - [~, 项目页与申请说明没写 PS 要求；Applicant Statement 页返回站点验证页, ~]
+    - [~, Applicant Statement 页列出 15 个有单独要求的项目，没有 P79；项目页也没写 PS 要求, ~]
   材料:
     - [学位证；内地学历另附学位在线验证报告, 全校页：申请说明, 'official degree certificate']
   语言:
@@ -23,8 +23,6 @@ cityu-p79:
   课程与特色:
     - [核心 15 学分 + 所选方向的选修 15 学分, 项目网站, 'Core Courses (15 credit units)']
     - [培养目标、就业方向均有, 项目页, 'pursue diverse roles']
-  限制与联系:
-    - [不得把申请委托给第三方或中介，不得替他人建账号；违者取消资格, 全校页：申请说明, 'Entrust their application to a third party or an intermediary agency']
 hkbu-aidm:
   基本情况:
     - [2027 年 9 月入学；全日制 1 年 / 兼读 2 年；30 学分；英语授课, 项目页, 'Full-time: 1 year; Part-time: 2 years']
@@ -48,7 +46,6 @@ hkbu-aidm:
     - [项目页写必修 15 + 选修 15, 项目页, 'Required Courses']
     - [项目网站写衔接课 6 + 核心 12 + 选修 12，与上一条不同, 项目网站, '6 units of bridging courses']
   限制与联系:
-    - [学校不委托任何中介办理申请，请直接向学校提交, 全校页：所需文件, 'does not entrust any third-party intermediary']
     - [aidm@hkbu.edu.hk, 项目页, 'aidm@hkbu.edu.hk']
 polyu-aibd:
   基本情况:
@@ -72,7 +69,6 @@ polyu-aibd:
     - [具体科目表, 菜单：Curriculum, 'COMP5434 Big Data Computing']
   限制与联系:
     - [非本地生只能读全日制, 项目页, 'must be registered as full-time students']
-    - [学校不授权任何人或机构代为招生，请本人直接提交, 全校页：网上申请, 'authorize any person, organisation or agency']
 eduhk-aiiv:
   基本情况:
     - [一年全日制 A1M163 / 两年兼读 C2M074；30 学分, 项目页, 'A1M163']
@@ -95,7 +91,6 @@ eduhk-aiiv:
   课程与特色:
     - [必修 12 + 选修 18 学分；可走专题研究；每科都有介绍, 项目页, '授課科目路徑']
   限制与联系:
-    - [不鼓励委托第三方代理；申请人须自己在系统提交并留本人联系方式, 项目页, '亦不鼓勵學生委託第三方代理']
     - [内地学历认证会查在港停留时间, 项目页, '出入境記錄']
 lu-aais:
   基本情况:
@@ -119,8 +114,6 @@ lu-aais:
     - [可能面试；面试后 2 到 4 周出结果, 菜单：Application Procedure, '2 to 4 weeks after the interview']
   课程与特色:
     - [8 门必修 + 2 门选修；项目亮点与每门课介绍各有单独一页, 菜单：Curriculum, 'eight required courses']
-  限制与联系:
-    - [~, 没看到关于委托中介的规定, ~]
 lu-machi:
   基本情况:
     - [只收全日制；30 学分, 菜单：Admission, 'has no longer been accepted']
