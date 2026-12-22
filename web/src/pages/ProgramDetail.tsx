@@ -2,7 +2,7 @@
 // 名称、取值名称、为空时的说法都从模型标签取；按钮可不可用由接口的 actions 给出。
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Card, Descriptions, Empty, Form, Input, InputNumber, List, Modal, Radio, Segmented, Select, Space, Spin, Table, Tag, Typography } from "antd";
+import { Card, Checkbox, Descriptions, Empty, Form, Input, InputNumber, List, Modal, Radio, Segmented, Select, Space, Spin, Table, Tag, Typography } from "antd";
 import { api } from "../api";
 import { ElementName, MemberLabel, MemberValue, useLabels } from "../model/labels";
 import { ActivityButton, RejectionNote, type Availability, type Rejected } from "../model/actions";
@@ -22,6 +22,7 @@ const A = {
 const ITEMS = ["min_requirements", "language_requirement", "ps_answer_mode", "ps_points", "ps_point_word_limit", "ps_word_limit",
   "ps_char_limit", "ps_limit_certainty", "ps_submission", "ps_extra", "curriculum"];
 const LIMITS = ["ps_word_limit", "ps_char_limit"];
+const NO_LIMIT = "没有限制"; // 网申系统没有限制时的修正值（Q-254）
 
 type Acts = Record<string, Availability>;
 type Round = { id: string; round_name: string; opens_on: string | null; closes_on: string | null; results_on: string | null; rolling: boolean | null };
@@ -179,6 +180,8 @@ function PendingItems({ q, reload }: { q: Req; reload: () => void }) {
   const [open, setOpen] = useState<Pending | null>(null);
   const [err, setErr] = useState<Rejected | null>(null);
   const [form] = Form.useForm();
+  const labels = useLabels();
+  const values = open ? labels.members[`${REQ}/${open.item}`]?.values : undefined; // 有固定取值的项从中选
   const submit = async () => {
     const v = await form.validateFields();
     const r = await post(`/api/requirements/${q.id}/pending-items/verify`, { item: open!.item, ...v, value: v.value ?? null });
@@ -196,7 +199,9 @@ function PendingItems({ q, reload }: { q: Req; reload: () => void }) {
       <Modal open={!!open} title={open && <><ElementName id={A.verifyItem} />：<ItemName item={open.item} /></>} onOk={submit} onCancel={() => setOpen(null)} okText="保存" cancelText="取消">
         <Form form={form} layout="vertical" initialValues={{ mode: "确认原值" }}>
           <Form.Item name="mode" label="核对方式"><Radio.Group options={["确认原值", "更正"]} /></Form.Item>
-          <Form.Item name="value" label="核实后的值"><Input.TextArea autoSize /></Form.Item>
+          <Form.Item name="value" label="核实后的值">
+            {values ? <Select options={Object.entries(values).map(([value, label]) => ({ value, label }))} /> : <Input.TextArea autoSize />}
+          </Form.Item>
           <Form.Item name="page" label="官网依据" rules={[{ required: true }]}><Input /></Form.Item>
         </Form>
         <RejectionNote r={err} />
@@ -211,7 +216,7 @@ function Conflicts({ q, reload }: { q: Req; reload: () => void }) {
   const [form] = Form.useForm();
   const submit = async () => {
     const v = await form.validateFields();
-    const r = await post(`/api/conflicts/${open!.id}/confirm`, { plan: v.plan, value: v.value ?? null });
+    const r = await post(`/api/conflicts/${open!.id}/confirm`, { plan: v.plan, value: v.none ? NO_LIMIT : v.value ?? null });
     setErr(r);
     if (!r) { setOpen(null); reload(); }
   };
@@ -229,6 +234,7 @@ function Conflicts({ q, reload }: { q: Req; reload: () => void }) {
         <Form form={form} layout="vertical" initialValues={{ plan: "保留冲突，暂不裁决" }}>
           <Form.Item name="plan" label="选定方案"><Radio.Group options={["保留冲突，暂不裁决", "核实后更新手动修正"]} /></Form.Item>
           <Form.Item name="value" label="网申系统中核实的值"><InputNumber min={0} /></Form.Item>
+          <Form.Item name="none" valuePropName="checked"><Checkbox>网申系统没有限制</Checkbox></Form.Item>
         </Form>
         <RejectionNote r={err} />
       </Modal>
@@ -243,7 +249,7 @@ function Correction({ q, reload }: { q: Req; reload: () => void }) {
   const labels = useLabels();
   const submit = async () => {
     const v = form.getFieldsValue();
-    const r = await post(`/api/requirements/${q.id}/manual-corrections`, { item: v.item, value: v.value == null ? null : Number(v.value) });
+    const r = await post(`/api/requirements/${q.id}/manual-corrections`, { item: v.item, value: v.none ? NO_LIMIT : v.value == null ? null : Number(v.value) });
     setErr(r);
     if (!r) { setOpen(false); reload(); }
   };
@@ -259,6 +265,7 @@ function Correction({ q, reload }: { q: Req; reload: () => void }) {
             <Select options={LIMITS.map((x) => ({ value: x, label: labels.members[`${REQ}/${x}`]?.name ?? x }))} />
           </Form.Item>
           <Form.Item name="value" label="值" htmlFor="correction-value"><Input id="correction-value" inputMode="numeric" /></Form.Item>
+          <Form.Item name="none" valuePropName="checked"><Checkbox>网申系统没有限制</Checkbox></Form.Item>
           <Space><ActivityButton id={A.correct} actions={q.actions} onClick={submit} type="primary">保存</ActivityButton></Space>
           <RejectionNote r={err} />
         </Form>

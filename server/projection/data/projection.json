@@ -282,7 +282,9 @@
      "application_id"
     ]
    },
-   "emits": [],
+   "emits": [
+    "evt.apply.submission_corrected"
+   ],
    "execution_level": "仅人工",
    "fixed": {},
    "object": "申请",
@@ -787,10 +789,15 @@
       "PS 版本.是当前版本",
       "=",
       "是"
+     ],
+     [
+      "申请.还没递交",
+      "=",
+      "是"
      ]
     ]
    },
-   "pre_text": "PS 版本.状态 = 检查合格；PS 版本.是当前版本 = 是",
+   "pre_text": "PS 版本.状态 = 检查合格；PS 版本.是当前版本 = 是；申请.还没递交 = 是（已放弃的要先恢复，Q-255）",
    "removes": [],
    "roles": [
     "consultant"
@@ -872,7 +879,9 @@
    "object": "手动修正记录",
    "pre": null,
    "pre_text": null,
-   "removes": [],
+   "removes": [
+    "pending_requirement_item"
+   ],
    "roles": [
     "consultant"
    ],
@@ -1948,8 +1957,11 @@
     "all": [
      [
       "PS 版本.状态",
-      "=",
-      "检查合格"
+      "in",
+      [
+       "检查合格",
+       "学生已最终确认"
+      ]
      ],
      [
       "PS 版本.是否超长",
@@ -2048,23 +2060,46 @@
   {
    "applies_to": "act.apply.sync_official_site",
    "check": {
-    "exists": "项目要求.要求项出处",
-    "where": {
-     "all": [
-      [
-       "要求项出处.要求项",
-       "=",
-       {
-        "ref": "参数.要求项"
-       }
-      ],
-      [
-       "要求项出处.核实方式",
-       "=",
-       "顾问核对"
-      ]
-     ]
-    }
+    "any": [
+     {
+      "exists": "项目要求.要求项出处",
+      "where": {
+       "all": [
+        [
+         "要求项出处.要求项",
+         "=",
+         {
+          "ref": "参数.要求项"
+         }
+        ],
+        [
+         "要求项出处.核实方式",
+         "=",
+         "顾问核对"
+        ]
+       ]
+      }
+     },
+     {
+      "exists": "项目要求.手动修正记录",
+      "where": {
+       "any": [
+        [
+         "手动修正记录.修正的要求项",
+         "=",
+         {
+          "ref": "参数.要求项"
+         }
+        ],
+        [
+         "参数.要求项",
+         "=",
+         "ps_limit_certainty"
+        ]
+       ]
+      }
+     }
+    ]
    },
    "id": "rule.apply.sync_keeps_verified_item",
    "param": "要求项",
@@ -2400,11 +2435,20 @@
      },
      {
       "value": "否",
-      "when": [
-       "项目要求.PS 长度要求确定程度",
-       "=",
-       "官方明确没有限制"
-      ]
+      "when": {
+       "all": [
+        [
+         "项目要求.PS 长度要求确定程度",
+         "=",
+         "官方明确没有限制"
+        ],
+        {
+         "not": {
+          "exists": "项目要求.手动修正记录"
+         }
+        }
+       ]
+      }
      },
      {
       "value": "是",
@@ -2881,6 +2925,12 @@
         "官方明确没有限制"
        ]
       ]
+     },
+     {
+      "value": "可用",
+      "when": {
+       "exists": "项目要求.手动修正记录"
+      }
      }
     ],
     "else": "不可用"
@@ -3168,6 +3218,9 @@
    "evt.apply.resync_requested": {
     "name": "顾问要求同步官网"
    },
+   "evt.apply.submission_corrected": {
+    "name": "递交记录已改正"
+   },
    "fact.apply.checklist_all_confirmed": {
     "description": "每个清单项.确认日期 都已录入",
     "name": "全部确认",
@@ -3219,7 +3272,7 @@
     }
    },
    "fact.apply.ps_limit_usable": {
-    "description": "项目要求.PS 长度要求确定程度 为 已查明 或 官方明确没有限制 时可用；有手动修正记录的，按修正值。首次 AI 抽取待核对的上限不可用。未查明且未明确不限时不可用。已有核实依据时，本次解析失败仍按上次核实的要求，待核对项不改变其可用性（Q-180、Q-215）",
+    "description": "项目要求.PS 长度要求确定程度 为 已查明 或 官方明确没有限制 时可用；有手动修正记录的，按修正值，不论官网结论是什么（Q-254）。首次 AI 抽取待核对的上限不可用。未查明且未明确不限时不可用。已有核实依据时，本次解析失败仍按上次核实的要求，待核对项不改变其可用性（Q-180、Q-215）",
     "name": "PS 长度要求可用",
     "values": {
      "不可用": "不可用",
@@ -3227,7 +3280,7 @@
     }
    },
    "fact.apply.ps_over_limit": {
-    "description": "长度要求不可用时不判定。可用时，PS 版本.词数 超过 项目要求.PS 词数上限，或 PS 版本.字符数 超过 项目要求.PS 字符数上限，或按要点分别作答时任一 PS 回答.词数 超过 项目要求.每个回答的词数上限，任一超出即为是；两项都有记录时都要满足，只有一项的按这一项（有手动修正的按修正值）；官方明确没有限制时为否",
+    "description": "长度要求不可用时不判定。可用时，PS 版本.词数 超过 项目要求.PS 词数上限，或 PS 版本.字符数 超过 项目要求.PS 字符数上限，或按要点分别作答时任一 PS 回答.词数 超过 项目要求.每个回答的词数上限，任一超出即为是；两项都有记录时都要满足，只有一项的按这一项（有手动修正的按修正值）；官方明确没有限制、又没有手动修正时为否，有手动修正的仍按修正值比较（Q-254）",
     "name": "是否超长",
     "values": {
      "no": "否",
@@ -3692,7 +3745,7 @@
     "name": "一个项目只选一个分支"
    },
    "rule.apply.over_limit_not_pass": {
-    "description": "不变量：约束的是检查的结果，不是能否检查。超长稿照常检查，结果只能是不合格；拒绝的是判为合格，任何活动执行后都不得出现超长而合格的版本。两项上限超出任一项都算超长。不能因“规则太死”改判（Q-144）",
+    "description": "不变量：约束的是检查的结果，不是能否检查。超长稿照常检查，结果只能是不合格；拒绝的是判为合格，任何活动执行后都不得出现超长而合格或已最终确认的版本（Q-255）。两项上限超出任一项都算超长。不能因“规则太死”改判（Q-144）",
     "name": "超过已查明长度限制的不得判为合格"
    },
    "rule.apply.ps_priority": {
@@ -4309,7 +4362,7 @@
     "name": "修正的要求项"
    },
    "obj.apply.manual_correction/corrected_value": {
-    "meaning": "修正或补充后的值；检查和写稿以它为准",
+    "meaning": "修正或补充后的值；检查和写稿以它为准。网申系统没有限制的记“没有限制”，该项上限随之为空（Q-254）",
     "name": "修正值"
    },
    "obj.apply.manual_correction/source": {
@@ -4426,7 +4479,7 @@
     "when_empty": "没有附带要求"
    },
    "obj.apply.program_requirement/ps_limit_certainty": {
-    "meaning": "已查明：词数上限、字符数上限或每个回答的词数上限至少记录了一项；没找到限制：查了知识库和官网都没找到，不等于没有限制；官方明确没有限制：官网写明不限；暂无记录：还没查过",
+    "meaning": "已查明：词数上限、字符数上限或每个回答的词数上限至少记录了一项；没找到限制：查了知识库和官网都没找到，不等于没有限制；官方明确没有限制：官网写明不限；只记官网的结论，录入手动修正不改它（Q-254）；暂无记录：还没查过",
     "name": "PS 长度要求确定程度",
     "values": {
      "found": "已查明",
@@ -5866,7 +5919,8 @@
    "trigger": [
     "evt.apply.requirement_changed",
     "evt.apply.requirement_verified",
-    "evt.apply.application_restored"
+    "evt.apply.application_restored",
+    "evt.apply.submission_corrected"
    ],
    "when": [
     "申请.还没递交",
@@ -6309,6 +6363,13 @@
     "role",
     "执行角色",
     "role.apply.consultant"
+   ],
+   [
+    "act.apply.correct_submitted",
+    "触发",
+    "emits",
+    "产生",
+    "evt.apply.submission_corrected"
    ],
    [
     "act.apply.correct_submitted",
@@ -6805,6 +6866,13 @@
     "条件引用",
     "pre_check",
     "被前置条件引用",
+    "fact.apply.not_submitted"
+   ],
+   [
+    "act.apply.record_final_confirmation",
+    "条件引用",
+    "pre_check",
+    "被前置条件引用",
     "obj.apply.ps_version/status"
    ],
    [
@@ -6904,6 +6972,13 @@
     "outputs",
     "输出",
     "obj.apply.application"
+   ],
+   [
+    "act.apply.record_manual_correction",
+    "引用",
+    "removes",
+    "被引用",
+    "obj.apply.pending_requirement_item"
    ],
    [
     "act.apply.record_manual_correction",
@@ -8145,6 +8220,13 @@
     "obj.apply.program_requirement/ps_limit_certainty"
    ],
    [
+    "fact.apply.ps_limit_usable",
+    "条件引用",
+    "expr",
+    "被口径引用",
+    "rel.apply.requirement_has_corrections"
+   ],
+   [
     "fact.apply.ps_over_limit",
     "所属",
     "of",
@@ -8206,6 +8288,13 @@
     "expr",
     "被口径引用",
     "obj.apply.ps_version/word_count"
+   ],
+   [
+    "fact.apply.ps_over_limit",
+    "条件引用",
+    "expr",
+    "被口径引用",
+    "rel.apply.requirement_has_corrections"
    ],
    [
     "fact.apply.ps_over_limit",
@@ -9230,6 +9319,13 @@
     "evt.apply.requirement_verified"
    ],
    [
+    "pol.apply.recheck_on_limit_change",
+    "触发",
+    "trigger",
+    "触发条件",
+    "evt.apply.submission_corrected"
+   ],
+   [
     "pol.apply.refresh_checklist_on_ps_change",
     "条件引用",
     "when_check",
@@ -9550,6 +9646,13 @@
     "条件",
     "被条件引用",
     "fact.apply.is_current_version"
+   ],
+   [
+    "rule.apply.final_confirm_checked_current",
+    "条件引用",
+    "条件",
+    "被条件引用",
+    "fact.apply.not_submitted"
    ],
    [
     "rule.apply.final_confirm_checked_current",
@@ -9913,6 +10016,20 @@
     "条件引用",
     "check",
     "被规则引用",
+    "obj.apply.manual_correction/corrected_item"
+   ],
+   [
+    "rule.apply.sync_keeps_verified_item",
+    "条件引用",
+    "check",
+    "被规则引用",
+    "obj.apply.program_requirement/ps_limit_certainty"
+   ],
+   [
+    "rule.apply.sync_keeps_verified_item",
+    "条件引用",
+    "check",
+    "被规则引用",
     "obj.apply.requirement_item_source/item"
    ],
    [
@@ -9921,6 +10038,13 @@
     "check",
     "被规则引用",
     "obj.apply.requirement_item_source/verified_by"
+   ],
+   [
+    "rule.apply.sync_keeps_verified_item",
+    "条件引用",
+    "check",
+    "被规则引用",
+    "rel.apply.requirement_has_corrections"
    ],
    [
     "rule.apply.sync_keeps_verified_item",
@@ -10620,7 +10744,10 @@
       "attributes": [
        "申请.递交记录改正"
       ],
-      "effect": "只用于记错“已递交”（手误），申请回到准备中；必须写原因，留下改正记录。真正递交后要改材料的，由顾问给学校发邮件，不在系统中改正递交记录（Q-180）"
+      "effect": "只用于记错“已递交”（手误），申请回到准备中；必须写原因，留下改正记录。真正递交后要改材料的，由顾问给学校发邮件，不在系统中改正递交记录（Q-180）。改正后系统按当前要求重新检查 PS 当前版本（Q-255）",
+      "emits": [
+       "evt.apply.submission_corrected"
+      ]
      },
      "pre": "申请.状态 = 已递交",
      "pre_check": [
@@ -10636,7 +10763,8 @@
     "owner": null,
     "refs": [
      "US-1103-AC6",
-     "Q-180"
+     "Q-180",
+     "Q-255"
     ]
    },
    "act.apply.create_student": {
@@ -11049,7 +11177,7 @@
       "obj.apply.ps_version"
      ],
      "post": {
-      "effect": "生效的长度上限改变、长度要求首次可用或申请恢复时，按当前要求重新检查 PS 当前版本：超长的改为检查不合格，原已最终确认的最终确认作废、工作台列出；待检查的按检查 PS 的规则判定；没超长的保持不变；长度要求不可用时保持不变。仅本次解析失败或再次核实相同值不触发重查（Q-180、Q-215）",
+      "effect": "生效的长度上限改变、长度要求首次可用、申请恢复或递交记录改正时，按当前要求重新检查 PS 当前版本：超长的改为检查不合格，原已最终确认的最终确认作废、工作台列出；待检查的按检查 PS 的规则判定；没超长的保持不变；长度要求不可用时保持不变。仅本次解析失败或再次核实相同值不触发重查（Q-180、Q-215）",
       "emits": [
        "evt.apply.ps_checked",
        "evt.apply.ps_final_confirmation_voided"
@@ -11274,7 +11402,7 @@
        "evt.apply.ps_final_confirmed"
       ]
      },
-     "pre": "PS 版本.状态 = 检查合格；PS 版本.是当前版本 = 是",
+     "pre": "PS 版本.状态 = 检查合格；PS 版本.是当前版本 = 是；申请.还没递交 = 是（已放弃的要先恢复，Q-255）",
      "pre_check": {
       "all": [
        [
@@ -11284,6 +11412,11 @@
        ],
        [
         "PS 版本.是当前版本",
+        "=",
+        "是"
+       ],
+       [
+        "申请.还没递交",
         "=",
         "是"
        ]
@@ -11302,7 +11435,8 @@
      "B8",
      "Q-077",
      "Q-092",
-     "Q-180"
+     "Q-180",
+     "Q-255"
     ]
    },
    "act.apply.record_intention": {
@@ -11401,13 +11535,16 @@
        "项目要求.PS 词数上限",
        "项目要求.PS 字符数上限"
       ],
-      "effect": "顾问反馈网申系统与知识库不一致的要求后，修改或补充知识库并留下带备注的修正记录（来源网申系统、修正人、时间），此后以它为准；补充包括官网上看不到的要求项，如 PS 字符数上限",
+      "effect": "顾问反馈网申系统与知识库不一致的要求后，修改或补充知识库并留下带备注的修正记录（来源网申系统、修正人、时间），此后以它为准；补充包括官网上看不到的要求项，如 PS 字符数上限。网申系统没有限制的，修正值记“没有限制”，该项上限为空。录入后长度要求即可用；解除该项和 PS 长度要求确定程度的待核对（Q-254）",
       "emits": [
        "evt.apply.requirement_changed"
       ],
       "fixed": {
        "手动修正记录.来源": "网申系统"
-      }
+      },
+      "removes": [
+       "obj.apply.pending_requirement_item"
+      ]
      },
      "pre": "—",
      "role": "role.apply.consultant"
@@ -11421,7 +11558,8 @@
      "B6",
      "Q-051",
      "B11",
-     "Q-092"
+     "Q-092",
+     "Q-254"
     ]
    },
    "act.apply.record_result": {
@@ -12922,6 +13060,22 @@
      "Q-180"
     ]
    },
+   "evt.apply.submission_corrected": {
+    "aliases": [],
+    "fields": {
+     "payload": [
+      "申请",
+      "原因"
+     ]
+    },
+    "kind": "事件",
+    "name": "递交记录已改正",
+    "owner": null,
+    "refs": [
+     "US-1103-AC6",
+     "Q-255"
+    ]
+   },
    "ext.apply.ai_extract_background_facts": {
     "aliases": [],
     "fields": {
@@ -13510,13 +13664,19 @@
           "官方明确没有限制"
          ]
         ]
+       },
+       {
+        "value": "可用",
+        "when": {
+         "exists": "项目要求.手动修正记录"
+        }
        }
       ],
       "else": "不可用"
      },
      "of": "obj.apply.program_requirement",
      "retained": false,
-     "rule": "项目要求.PS 长度要求确定程度 为 已查明 或 官方明确没有限制 时可用；有手动修正记录的，按修正值。首次 AI 抽取待核对的上限不可用。未查明且未明确不限时不可用。已有核实依据时，本次解析失败仍按上次核实的要求，待核对项不改变其可用性（Q-180、Q-215）",
+     "rule": "项目要求.PS 长度要求确定程度 为 已查明 或 官方明确没有限制 时可用；有手动修正记录的，按修正值，不论官网结论是什么（Q-254）。首次 AI 抽取待核对的上限不可用。未查明且未明确不限时不可用。已有核实依据时，本次解析失败仍按上次核实的要求，待核对项不改变其可用性（Q-180、Q-215）",
      "when_missing": "不可用"
     },
     "kind": "业务事实",
@@ -13527,9 +13687,11 @@
      "BR-04",
      "US-0402",
      "US-0404-AC3",
+     "US-0404-AC4",
      "US-0706-AC9",
      "Q-180",
-     "Q-215"
+     "Q-215",
+     "Q-254"
     ],
     "values": {
      "不可用": "不可用",
@@ -13551,11 +13713,20 @@
        },
        {
         "value": "否",
-        "when": [
-         "项目要求.PS 长度要求确定程度",
-         "=",
-         "官方明确没有限制"
-        ]
+        "when": {
+         "all": [
+          [
+           "项目要求.PS 长度要求确定程度",
+           "=",
+           "官方明确没有限制"
+          ],
+          {
+           "not": {
+            "exists": "项目要求.手动修正记录"
+           }
+          }
+         ]
+        }
        },
        {
         "value": "是",
@@ -13648,7 +13819,7 @@
      },
      "of": "obj.apply.ps_version",
      "retained": true,
-     "rule": "长度要求不可用时不判定。可用时，PS 版本.词数 超过 项目要求.PS 词数上限，或 PS 版本.字符数 超过 项目要求.PS 字符数上限，或按要点分别作答时任一 PS 回答.词数 超过 项目要求.每个回答的词数上限，任一超出即为是；两项都有记录时都要满足，只有一项的按这一项（有手动修正的按修正值）；官方明确没有限制时为否",
+     "rule": "长度要求不可用时不判定。可用时，PS 版本.词数 超过 项目要求.PS 词数上限，或 PS 版本.字符数 超过 项目要求.PS 字符数上限，或按要点分别作答时任一 PS 回答.词数 超过 项目要求.每个回答的词数上限，任一超出即为是；两项都有记录时都要满足，只有一项的按这一项（有手动修正的按修正值）；官方明确没有限制、又没有手动修正时为否，有手动修正的仍按修正值比较（Q-254）",
      "when_missing": "不判定：要求不可用的，列为待核对；有上限的那一项稿件计数未录入、其余各项也没有超出的，等录入后再判（Q-145）"
     },
     "kind": "业务事实",
@@ -13664,7 +13835,8 @@
      "Q-111",
      "Q-145",
      "Q-154",
-     "Q-215"
+     "Q-215",
+     "Q-254"
     ],
     "values": {
      "no": "否",
@@ -15315,7 +15487,7 @@
     "aliases": [],
     "fields": {
      "key": "corrected_value",
-     "meaning": "修正或补充后的值；检查和写稿以它为准",
+     "meaning": "修正或补充后的值；检查和写稿以它为准。网申系统没有限制的记“没有限制”，该项上限随之为空（Q-254）",
      "type": "文本"
     },
     "kind": "记录属性",
@@ -15796,7 +15968,7 @@
     "aliases": [],
     "fields": {
      "key": "ps_limit_certainty",
-     "meaning": "已查明：词数上限、字符数上限或每个回答的词数上限至少记录了一项；没找到限制：查了知识库和官网都没找到，不等于没有限制；官方明确没有限制：官网写明不限；暂无记录：还没查过",
+     "meaning": "已查明：词数上限、字符数上限或每个回答的词数上限至少记录了一项；没找到限制：查了知识库和官网都没找到，不等于没有限制；官方明确没有限制：官网写明不限；只记官网的结论，录入手动修正不改它（Q-254）；暂无记录：还没查过",
      "type": "枚举",
      "when_empty": "暂无记录"
     },
@@ -17147,10 +17319,11 @@
      "trigger": [
       "evt.apply.requirement_changed",
       "evt.apply.requirement_verified",
-      "evt.apply.application_restored"
+      "evt.apply.application_restored",
+      "evt.apply.submission_corrected"
      ],
      "untested": "开发集没有题目检验",
-     "when": "生效的 PS 长度上限改变、长度要求从不可用变为可用，或申请恢复；申请.还没递交 = 是",
+     "when": "生效的 PS 长度上限改变、长度要求从不可用变为可用，申请恢复，或递交记录改正；申请.还没递交 = 是",
      "when_check": [
       "申请.还没递交",
       "=",
@@ -17163,8 +17336,10 @@
     "refs": [
      "BR-17",
      "US-0706-AC9",
+     "US-1103-AC6",
      "Q-180",
-     "Q-215"
+     "Q-215",
+     "Q-255"
     ]
    },
    "pol.apply.refresh_checklist_on_ps_change": {
@@ -18330,7 +18505,7 @@
     "aliases": [],
     "fields": {
      "applies_to": "act.apply.record_final_confirmation",
-     "condition": "PS 版本.状态 不是 检查合格，或 PS 版本.是当前版本 = 否",
+     "condition": "PS 版本.状态 不是 检查合格，或 PS 版本.是当前版本 = 否，或 申请.还没递交 = 否",
      "description": "没有越过的例外",
      "enforced_by": "act.apply.record_final_confirmation",
      "result": "deny",
@@ -18732,8 +18907,11 @@
       "all": [
        [
         "PS 版本.状态",
-        "=",
-        "检查合格"
+        "in",
+        [
+         "检查合格",
+         "学生已最终确认"
+        ]
        ],
        [
         "PS 版本.是否超长",
@@ -18742,8 +18920,8 @@
        ]
       ]
      },
-     "condition": "PS 版本.状态 = 检查合格，且 PS 版本.是否超长 = 是",
-     "description": "不变量：约束的是检查的结果，不是能否检查。超长稿照常检查，结果只能是不合格；拒绝的是判为合格，任何活动执行后都不得出现超长而合格的版本。两项上限超出任一项都算超长。不能因“规则太死”改判（Q-144）",
+     "condition": "PS 版本.状态 为 检查合格 或 学生已最终确认，且 PS 版本.是否超长 = 是",
+     "description": "不变量：约束的是检查的结果，不是能否检查。超长稿照常检查，结果只能是不合格；拒绝的是判为合格，任何活动执行后都不得出现超长而合格或已最终确认的版本（Q-255）。两项上限超出任一项都算超长。不能因“规则太死”改判（Q-144）",
      "result": "deny",
      "strength": "normative",
      "use": "constraint"
@@ -18758,7 +18936,8 @@
      "US-0706-AC4",
      "B7",
      "Q-077",
-     "Q-144"
+     "Q-144",
+     "Q-255"
     ]
    },
    "rule.apply.ps_priority": {
@@ -19139,25 +19318,50 @@
     "fields": {
      "applies_to": "act.apply.sync_official_site",
      "check": {
-      "exists": "项目要求.要求项出处",
-      "where": {
-       "all": [
-        [
-         "要求项出处.要求项",
-         "=",
-         {
-          "ref": "参数.要求项"
-         }
-        ],
-        [
-         "要求项出处.核实方式",
-         "=",
-         "顾问核对"
-        ]
-       ]
-      }
+      "any": [
+       {
+        "exists": "项目要求.要求项出处",
+        "where": {
+         "all": [
+          [
+           "要求项出处.要求项",
+           "=",
+           {
+            "ref": "参数.要求项"
+           }
+          ],
+          [
+           "要求项出处.核实方式",
+           "=",
+           "顾问核对"
+          ]
+         ]
+        }
+       },
+       {
+        "exists": "项目要求.手动修正记录",
+        "where": {
+         "any": [
+          [
+           "手动修正记录.修正的要求项",
+           "=",
+           {
+            "ref": "参数.要求项"
+           }
+          ],
+          [
+           "参数.要求项",
+           "=",
+           {
+            "member": "项目要求.PS 长度要求确定程度"
+           }
+          ]
+         ]
+        }
+       }
+      ]
      },
-     "condition": "该要求项已由顾问核对",
+     "condition": "该要求项已由顾问核对，或已有手动修正记录；有长度上限的手动修正记录时，PS 长度要求确定程度也不再登记（Q-254）",
      "description": "拒绝的是再次登记待核对；页面取到了值照常写入，与核对值不同写差异记录",
      "params": {
       "要求项": {
@@ -19174,7 +19378,9 @@
     "name": "同步不重列顾问核对过的项",
     "owner": null,
     "refs": [
-     "Q-237"
+     "Q-237",
+     "US-0404-AC4",
+     "Q-254"
     ]
    },
    "rule.apply.timeline_order": {
@@ -19930,7 +20136,7 @@
      "人工修正"
     ],
     "fields": {
-     "definition": "顾问依据网申系统对某项项目要求所做的修正或补充（如补充官网上没有的字符数上限），带备注；此后以它为准，每月同步官网不覆盖（Q-111）。\n别名：手动修正、人工修正",
+     "definition": "顾问依据网申系统对某项项目要求所做的修正或补充（如补充官网上没有的字符数上限），带备注；此后以它为准，每月同步官网不覆盖（Q-111）。网申系统没有限制的，修正值记为“没有限制”（Q-254）。\n别名：手动修正、人工修正",
      "maps_to": "obj.apply.manual_correction"
     },
     "kind": "业务术语",
@@ -19998,7 +20204,7 @@
      "长度限制"
     ],
     "fields": {
-     "definition": "项目要求中 PS 的长度上限，分为词数上限和字符数上限两项，各项可有可无；两项都有时都要满足，超出任一项即不合格。字符数上限官网上常常看不到，由顾问依据网申系统手动补充；有的学校没有字符数上限。有手动修正的，以修正后的值为准（Q-111）。\n别名：字数限制、字数要求、长度限制",
+     "definition": "项目要求中 PS 的长度上限，分为词数上限和字符数上限两项，各项可有可无；两项都有时都要满足，超出任一项即不合格。字符数上限官网上常常看不到，由顾问依据网申系统手动补充；有的学校没有字符数上限。有手动修正的，以修正后的值为准，官网写明不限的也一样（Q-111、Q-254）。\n别名：字数限制、字数要求、长度限制",
      "maps_to": "obj.apply.program_requirement/PS 词数上限"
     },
     "kind": "业务术语",
@@ -20189,5 +20395,5 @@
    }
   }
  },
- "version": "model-v0+7ca01b1+dirty"
+ "version": "model-v0+3d1b220+dirty"
 }

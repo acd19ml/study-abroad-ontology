@@ -7,7 +7,7 @@
   组合      {all: [条件...]}、{any: [条件...]}、{not: 条件}
   量词      {exists: 集合引用, where: 条件}、{every: 集合引用, then: 条件}
             集合引用是“对象.关联对象”，在 where/then 中用“关联对象.属性”引用每一项
-  值        字面量、列表、{ref: 引用}、{max: [集合引用, 关联对象.属性]}
+  值        字面量、列表、{ref: 引用}、{max: [集合引用, 关联对象.属性]}、{member: 对象.属性}（指名某个要求项这类成员本身；例题中即名称，投影中换成成员编号）
 口径（业务事实）
   {cases: [{when: 条件, value: 值}...], else: 值}
 计算规则
@@ -69,6 +69,8 @@ def refs_value(v, scope) -> list:
     if isinstance(v, dict) and "max" in v:
         coll, attr = v["max"]
         return [(coll, scope), (attr, scope + (coll,))]
+    if isinstance(v, dict) and "member" in v:
+        return [(v["member"], scope)]
     return []
 
 
@@ -102,6 +104,8 @@ def _val(v, sit: Situation, local):
         vals = [sit.get(attr, local + [it]) for it in sit.get(coll, local) or []]
         vals = [x for x in vals if x is not None]
         return max(vals) if vals else None
+    if isinstance(v, dict) and "member" in v:
+        return v["member"].partition(".")[2]
     return v
 
 
@@ -234,6 +238,8 @@ def _val3(v, sit: Situation3, local):
         vals = [sit.get3(attr, local + [it]) for it in sit.get3(coll, local) or []]
         vals = [x for x in vals if x is not None]
         return max(vals) if vals else None
+    if isinstance(v, dict) and "member" in v:
+        return v["member"].partition(".")[2]
     return v
 
 

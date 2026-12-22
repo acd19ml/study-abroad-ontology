@@ -115,13 +115,14 @@ activities:
   outputs: [obj.apply.manual_correction]
   pre: —
   post:
-    effect: 顾问反馈网申系统与知识库不一致的要求后，修改或补充知识库并留下带备注的修正记录（来源网申系统、修正人、时间），此后以它为准；补充包括官网上看不到的要求项，如 PS 字符数上限
+    effect: 顾问反馈网申系统与知识库不一致的要求后，修改或补充知识库并留下带备注的修正记录（来源网申系统、修正人、时间），此后以它为准；补充包括官网上看不到的要求项，如 PS 字符数上限。网申系统没有限制的，修正值记“没有限制”，该项上限为空。录入后长度要求即可用；解除该项和 PS 长度要求确定程度的待核对（Q-254）
     attributes: [手动修正记录.修正的要求项, 手动修正记录.修正值, 手动修正记录.来源, 手动修正记录.修正人, 手动修正记录.修正时间, 项目要求.PS 词数上限, 项目要求.PS 字符数上限]
     fixed: {手动修正记录.来源: 网申系统}  # 活动固定写入，不由执行者填写（Q-146）
+    removes: [obj.apply.pending_requirement_item]  # 已按网申系统补上的项（Q-254）
     emits: [evt.apply.requirement_changed]
   role: role.apply.consultant
   execution_level: 执行前确认  # 同上（Q-142）
-  refs: [US-0404, BR-31, B6, Q-051, B11, Q-092]
+  refs: [US-0404, BR-31, B6, Q-051, B11, Q-092, Q-254]
 
 - id: act.apply.confirm_conflict
   name: 人工确认冲突
@@ -353,11 +354,12 @@ activities:
   pre: 申请.状态 = 已递交
   pre_check: ["申请.状态", "=", "已递交"]
   post:
-    effect: 只用于记错“已递交”（手误），申请回到准备中；必须写原因，留下改正记录。真正递交后要改材料的，由顾问给学校发邮件，不在系统中改正递交记录（Q-180）
+    effect: 只用于记错“已递交”（手误），申请回到准备中；必须写原因，留下改正记录。真正递交后要改材料的，由顾问给学校发邮件，不在系统中改正递交记录（Q-180）。改正后系统按当前要求重新检查 PS 当前版本（Q-255）
     attributes: [申请.递交记录改正]
+    emits: [evt.apply.submission_corrected]
   role: role.apply.consultant
   execution_level: 仅人工
-  refs: [US-1103-AC6, Q-180]
+  refs: [US-1103-AC6, Q-180, Q-255]
 
 - id: act.apply.abandon_application
   name: 记录放弃
@@ -677,15 +679,15 @@ activities:
   capability: cap.apply.writing
   inputs: [obj.apply.ps_version]
   outputs: [obj.apply.ps_version]
-  pre: PS 版本.状态 = 检查合格；PS 版本.是当前版本 = 是
-  pre_check: {"all": [["PS 版本.状态", "=", "检查合格"], ["PS 版本.是当前版本", "=", "是"]]}
+  pre: PS 版本.状态 = 检查合格；PS 版本.是当前版本 = 是；申请.还没递交 = 是（已放弃的要先恢复，Q-255）
+  pre_check: {"all": [["PS 版本.状态", "=", "检查合格"], ["PS 版本.是当前版本", "=", "是"], ["申请.还没递交", "=", "是"]]}
   post:
     effect: 学生在微信中最终确认，顾问点“学生已定稿”记下，不需要附依据
     emits: [evt.apply.ps_final_confirmed]
   role: role.apply.consultant
   confirmed_by: role.apply.student
   execution_level: 仅人工  # 同上（Q-142）
-  refs: [BR-15, BR-18, BR-19, US-0708, B8, Q-077, Q-092, Q-180]
+  refs: [BR-15, BR-18, BR-19, US-0708, B8, Q-077, Q-092, Q-180, Q-255]
 
 - id: act.apply.undo_final_confirmation
   name: 撤销学生最终确认
@@ -713,7 +715,7 @@ activities:
   pre: PS 版本.是当前版本 = 是；申请.还没递交 = 是（已递交的不重查）
   pre_check: {"all": [["PS 版本.是当前版本", "=", "是"], ["申请.还没递交", "=", "是"]]}  # Q-189 补齐
   post:
-    effect: 生效的长度上限改变、长度要求首次可用或申请恢复时，按当前要求重新检查 PS 当前版本：超长的改为检查不合格，原已最终确认的最终确认作废、工作台列出；待检查的按检查 PS 的规则判定；没超长的保持不变；长度要求不可用时保持不变。仅本次解析失败或再次核实相同值不触发重查（Q-180、Q-215）
+    effect: 生效的长度上限改变、长度要求首次可用、申请恢复或递交记录改正时，按当前要求重新检查 PS 当前版本：超长的改为检查不合格，原已最终确认的最终确认作废、工作台列出；待检查的按检查 PS 的规则判定；没超长的保持不变；长度要求不可用时保持不变。仅本次解析失败或再次核实相同值不触发重查（Q-180、Q-215）
     emits: [evt.apply.ps_checked, evt.apply.ps_final_confirmation_voided]
   role: role.apply.system
   # 由策略“长度要求变化即重新检查”触发（Q-180）
@@ -771,3 +773,4 @@ events:
 - { id: evt.apply.ps_content_checked, status: active, name: PS 内容已检查, payload: [PS 版本, 检查意见], refs: [US-0706-AC1, Q-126] }
 - { id: evt.apply.application_submitted, status: active, name: 申请已递交, payload: [申请], refs: [US-0710] }
 - { id: evt.apply.application_restored, status: active, name: 申请已恢复, payload: [申请, 放弃期间], refs: [US-0709-AC4] }
+- { id: evt.apply.submission_corrected, status: active, name: 递交记录已改正, payload: [申请, 原因], refs: [US-1103-AC6, Q-255] }

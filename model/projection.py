@@ -231,9 +231,17 @@ def build(version: str) -> dict:
             "emits": post.get("emits", []),
         }
 
+    def member_keys(x):
+        """{member: 对象.属性} 换成该成员的列名：库中的要求项按列名存（Q-254）。"""
+        if isinstance(x, dict) and set(x) == {"member"}:
+            return column_of(x["member"])[1]
+        if isinstance(x, dict):
+            return {k: member_keys(v) for k, v in x.items()}
+        return [member_keys(v) for v in x] if isinstance(x, list) else x
+
     obj_name = {o["id"]: o["name"] for o in els.values() if o["id"].startswith("obj.")}
     constraints = [
-        {"id": r["id"], "applies_to": obj_name.get(r["applies_to"], r["applies_to"]), "result": r["result"], "check": r["check"],
+        {"id": r["id"], "applies_to": obj_name.get(r["applies_to"], r["applies_to"]), "result": r["result"], "check": member_keys(r["check"]),
          **({"scope": "item", "param": next(k for k, v in r["params"].items() if v.get("by") == "调用方输入"),
              **({"protects": obj_name[r["protects"]]} if r.get("protects") else {})}
             if r.get("scope") == "逐项" else {})}

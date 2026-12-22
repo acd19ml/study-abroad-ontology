@@ -4,7 +4,6 @@
 """
 from __future__ import annotations
 
-import importlib.util
 import json
 import os
 import subprocess
@@ -26,24 +25,34 @@ def report(name, ok, detail=""):
             print(f"        {line}")
 
 
-def sh(name, *cmd):
-    r = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
-    report(name, r.returncode == 0, r.stdout + r.stderr)
+def run_together(checks, meanwhile):
+    """互不依赖的检查同时跑，按登记的顺序报告；等待期间在本进程执行 meanwhile，返回它的结果。
+    checks：(名称, 命令, 目录, 判定函数或 None)。"""
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        jobs = [(name, passed, pool.submit(subprocess.run, cmd, cwd=cwd, capture_output=True, text=True))
+                for name, cmd, cwd, passed in checks]
+        out = meanwhile()
+        for name, passed, job in jobs:
+            r = job.result()
+            report(name, passed(r) if passed else r.returncode == 0, r.stdout + r.stderr)
+    return out
 
 
 def main():
     py = sys.executable
-    r = subprocess.run([py, "model/validate.py"], cwd=ROOT, capture_output=True, text=True)
-    report("模型校验", "错误 0 条" in r.stdout, r.stdout + r.stderr)
-    for gen in ("tables", "states", "projection"):
-        sh(f"生成物与模型一致（{gen}）", py, f"model/{gen}.py", "--check")
-    sh("测试（平台、迁移与数据表明细、投影与库结构）", py, "-m", "pytest", "-q")
+    checks = [("模型校验", [py, "model/validate.py"], ROOT, lambda r: "错误 0 条" in r.stdout)]
+    checks += [(f"生成物与模型一致（{gen}）", [py, f"model/{gen}.py", "--check"], ROOT, None) for gen in ("tables", "states", "projection")]
+    # 每个测试各建自己的库，按目录分两份同时跑；两份合起来是 pyproject.toml 的 testpaths
+    checks += [("测试（平台、迁移与数据表明细、投影与库结构）", [py, "-m", "pytest", "-q", "tests/platform", "tests/db"], ROOT, None),
+               ("测试（业务模块与业务链路）", [py, "-m", "pytest", "-q", "tests/modules"], ROOT, None)]
     if (ROOT / "web/node_modules").exists():
-        sh("前端类型检查", "npx", "--prefix", "web", "tsc", "-b", "web")
-        r = subprocess.run(["npx", "vitest", "run"], cwd=ROOT / "web", capture_output=True, text=True)
-        report("前端测试（微组件）", r.returncode == 0, r.stdout + r.stderr)
+        checks += [("前端类型检查", ["npx", "--prefix", "web", "tsc", "-b", "web"], ROOT, None),
+                   ("前端测试（微组件）", ["npx", "vitest", "run"], ROOT / "web", None)]
     else:
         print("未启用  前端检查（web/ 未安装依赖：cd web && npm install）")
+    checks.append(("泄题", [py, "scripts/check_leak.py"], ROOT, None))
+    cur = run_together(checks, app_checks)
 
     from server.gate import text
     hits = text.business(text.platform_paths(ROOT / "server") + text.web_platform_paths(ROOT / "web/src"))
@@ -53,12 +62,10 @@ def main():
     targets = [ROOT / "server", ROOT / "docker-compose.yml"] + [ROOT / p for p in ("web/src", "deploy") if (ROOT / p).exists()]
     hits = text.outbound(targets, text.registered_hosts())
     report("外发地址已登记", not hits, "\n".join(hits))
-    sh("泄题", py, "scripts/check_leak.py")
 
-    if importlib.util.find_spec("server.main") is None:
-        print("未启用  AA、IA 采集与基于模型的测试（server/main.py 在工单 05 建立后启用）")
-    else:
-        app_checks()
+    if cur is not None and not blocked:
+        BASELINE.parent.mkdir(parents=True, exist_ok=True)
+        BASELINE.write_text(json.dumps(cur, ensure_ascii=False, indent=1), encoding="utf-8")
     return 1 if blocked else 0
 
 
@@ -99,9 +106,7 @@ def app_checks():
         fails = [f"{k}：{'；'.join(v['details'])}" for k, v in sorted(res.items()) if v["status"] == "fail"]
         counts = {s: sum(1 for v in res.values() if v["status"] == s) for s in ("pass", "fail", "untestable")}
         report(f"基于模型的测试（通过 {counts['pass']}，失败 {counts['fail']}，无法测试 {counts['untestable']}）", not fails, "\n".join(fails))
-        if not blocked:
-            BASELINE.parent.mkdir(parents=True, exist_ok=True)
-            BASELINE.write_text(json.dumps(cur, ensure_ascii=False, indent=1), encoding="utf-8")
+        return cur
     finally:
         with psycopg.connect(admin, autocommit=True) as c:
             c.execute(f'DROP DATABASE "{name}" WITH (FORCE)')

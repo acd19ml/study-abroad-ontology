@@ -22,6 +22,7 @@ ACTIVITIES = [RESYNC, VERIFY_AI, VERIFY_ITEM, CORRECT, CONFIRM, SYNC, QUERY]
 
 CONFIRM_ORIGINAL, CORRECTED = "确认原值", "更正"
 KEEP_BOTH, UPDATE_CORRECTION = "保留冲突，暂不裁决", "核实后更新手动修正"
+NO_LIMIT, CERTAINTY = "没有限制", "ps_limit_certainty"  # 网申系统没有限制时的修正值（Q-254）
 INT_ITEMS = {"ps_word_limit", "ps_char_limit", "ps_point_word_limit"}
 
 
@@ -35,7 +36,7 @@ def item_keys(p) -> list[str]:
     return sorted(cols, key=lambda c: (c in INT_ITEMS, c))
 
 
-def _value(item, raw):
+def _value(p, item, raw):
     if raw is None:
         return None
     if item in INT_ITEMS:
@@ -43,6 +44,9 @@ def _value(item, raw):
             return int(raw)
         except (TypeError, ValueError):
             raise InputError(f"{item} 须为整数") from None
+    allowed = next((m.values for m in p.object(REQ).members.values() if m.column == item), None)
+    if allowed and raw not in allowed:
+        raise InputError(f"{item} 只能取：{'、'.join(allowed.values())}")
     return str(raw)
 
 
@@ -98,7 +102,7 @@ def register(reg: Registry, projection, fetch=None, clock=None, schools=None, sn
         bad = sorted(set(fixes) - allowed)
         if bad:
             raise InputError(f"不能更正的项：{bad}")
-        rows = [Row("program_requirement", rid, {k: _value(k, v) for k, v in fixes.items()})]
+        rows = [Row("program_requirement", rid, {k: _value(ctx.projection, k, v) for k, v in fixes.items()})]
         for (sid,) in ctx.conn.execute("SELECT id FROM requirement_item_source WHERE program_requirement_id = %s", (rid,)):
             rows.append(Row("requirement_item_source", sid, {"verified_at": today(ctx.conn, "program_requirement", rid)}))
         return Writes(rows=rows)  # 待核对项不动（2.5：不得顺带清空规则解析产生的待核对项）
@@ -111,7 +115,7 @@ def register(reg: Registry, projection, fetch=None, clock=None, schools=None, sn
             raise InputError(f"未知要求项 {item}")
         old = _one(conn, f'SELECT "{item}" FROM program_requirement WHERE id = %s', rid)[0]
         if mode == CORRECTED:  # 不给值由 rule.apply.correction_needs_value 在入口拦截
-            new = _value(item, inputs["核实后的值"])
+            new = _value(ctx.projection, item, inputs["核实后的值"])
         else:
             new = old
         owner = (REQ, rid)
@@ -139,16 +143,24 @@ def register(reg: Registry, projection, fetch=None, clock=None, schools=None, sn
         pending = _one(conn, "SELECT id FROM pending_requirement_item WHERE program_requirement_id = %s AND item = %s", rid, item)
         return Writes(rows=rows, removes=[("pending_requirement_item", pending[0])] if pending else [], events=events)
 
+    def correction(ctx, rid, item, raw, **fixed):
+        """一条手动修正及其影响：(要写的行, 事件)。没有限制的，修正值记文字、该项上限为空（Q-254）。
+        首次修正会让长度要求变为可用，即使上限的值没变也要发出事件。"""
+        value = None if raw == NO_LIMIT else _value(ctx.projection, item, raw)
+        old, first = _one(ctx.conn, f'SELECT "{item}", NOT EXISTS (SELECT 1 FROM manual_correction WHERE program_requirement_id = q.id)'
+                                    " FROM program_requirement q WHERE id = %s", rid)
+        rows = [Row("manual_correction", None, {"program_requirement_id": rid, "corrected_item": item, "corrected_value": str(raw),
+                                                "corrected_by_id": ctx.request.actor[0], "corrected_at": clock(), **fixed}),
+                Row("program_requirement", rid, {item: value})]
+        return rows, ["evt.apply.requirement_changed"] if first or value != old else []
+
     @reg.handles(CORRECT)
     def correct(ctx):
-        rid, inputs = ctx.request.target[1], ctx.request.inputs
-        item, value = inputs["修正的要求项"], _value(inputs["修正的要求项"], inputs["修正值"])
-        old = _one(ctx.conn, f'SELECT "{item}" FROM program_requirement WHERE id = %s', rid)[0]
-        return Writes(rows=[
-            Row("manual_correction", None, {"program_requirement_id": rid, "corrected_item": item, "corrected_value": str(value),
-                                            "corrected_by_id": ctx.request.actor[0], "corrected_at": clock()}),
-            Row("program_requirement", rid, {item: value})],
-            events=["evt.apply.requirement_changed"] if value != old else [])
+        rid, item = ctx.request.target[1], ctx.request.inputs["修正的要求项"]
+        rows, events = correction(ctx, rid, item, ctx.request.inputs["修正值"])
+        settled = ctx.conn.execute("SELECT id FROM pending_requirement_item WHERE program_requirement_id = %s AND item = ANY(%s)",
+                                   (rid, [item, CERTAINTY])).fetchall()
+        return Writes(rows=rows, removes=[("pending_requirement_item", x) for (x,) in settled], events=events)
 
     @reg.handles(CONFIRM)
     def confirm(ctx):
@@ -158,12 +170,6 @@ def register(reg: Registry, projection, fetch=None, clock=None, schools=None, sn
         events = []
         if plan == UPDATE_CORRECTION and inputs.get("网申系统中核实的值") is not None:
             rid, item = _one(conn, "SELECT program_requirement_id, item FROM requirement_conflict WHERE id = %s", cid)
-            value = _value(item, inputs["网申系统中核实的值"])
-            old = _one(conn, f'SELECT "{item}" FROM program_requirement WHERE id = %s', rid)[0]
-            rows += [Row("manual_correction", None, {"program_requirement_id": rid, "corrected_item": item,
-                                                     "corrected_value": str(value), "source": "online_application",
-                                                     "corrected_by_id": ctx.request.actor[0], "corrected_at": clock()}),
-                     Row("program_requirement", rid, {item: value})]
-            if value != old:
-                events.append("evt.apply.requirement_changed")
+            more, events = correction(ctx, rid, item, inputs["网申系统中核实的值"], source="online_application")
+            rows += more
         return Writes(rows=rows, events=events)

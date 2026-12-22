@@ -1019,7 +1019,7 @@ export interface components {
              */
             plan: "保留冲突，暂不裁决" | "核实后更新手动修正";
             /** 网申系统中核实的值 */
-            value?: number | null;
+            value?: number | "没有限制" | null;
         };
         /** Body_correct_background_fact */
         Body_correct_background_fact: {
@@ -1143,7 +1143,7 @@ export interface components {
              */
             item: "ps_word_limit" | "ps_char_limit";
             /** 修正值 */
-            value: number;
+            value: number | "没有限制";
         };
         /** Body_record_student_review */
         Body_record_student_review: {

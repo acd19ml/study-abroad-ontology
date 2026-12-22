@@ -119,6 +119,10 @@ US-0404-AC2:
 US-0404-AC3:
   - {at: act.apply.record_manual_correction, p: 来源网申系统、修正人、时间}
   - {at: fact.apply.ps_limit_usable, p: 有手动修正记录的，按修正值}
+US-0404-AC4:
+  - {at: fact.apply.ps_limit_usable, p: 有手动修正记录的，按修正值}
+  - {at: act.apply.record_manual_correction, p: 解除该项和 PS 长度要求确定程度的待核对}
+  - {at: rule.apply.sync_keeps_verified_item, p: 或已有手动修正记录}
 US-0501-AC1:
   - {at: obj.apply.program_recommendation, p: 15 个字段}
   - {at: obj.apply.program/项目英文名称, p: 项目的英文官方名称}

@@ -7,7 +7,7 @@
 - 每张工单按 `/tdd` 先写失败的测试再实现，门禁通过后本地提交；用户按功能审阅（每完成一个 F，在浏览器演示主要用例路径）。
 - 本地 PostgreSQL 16 用 Docker，测试连真实库。新前端在根目录 `web/`；旧 `app/web` 冻结，组件逐个搬，覆盖后删除。
 - 编码会话不读 `evals/golden/`（验收问题、标准答案、评测记录，白皮书 7.4）；用真实模型跑题与发布验收另开会话。业务规则、状态转换、后置结果不手写测试，由基于模型的测试展开（9.7）；编码中发现 BA-L1 缺口先停下，记入 `questions.md` 交用户确认，改了模型再写代码。
-- 解决的工单在文件末尾写 `## Answer`，Status 改为 resolved。
+- 解决的工单在文件末尾写 `## Answer`，Status 改为 resolved；改之前逐条对照 PRD 验收标准和已走查的画板（Q-256）。
 
 | # | 工单 | 状态 | 依赖 |
 |---|---|---|---|
@@ -17,9 +17,12 @@
 | [04](issues/04-merge-gate.md) | 合入门禁 | resolved | 03 |
 | [05](issues/05-auth-web-frontend.md) | 登录、接口外壳与前端骨架 | resolved | 03 |
 | [06](issues/06-f1-program-knowledge.md) | F1 项目知识库 | resolved | 04、05 |
-| [07](issues/07-f2-student-profile.md) | F2 学生与背景事实 | ready-for-agent | 06 |
-| [08](issues/08-f3-f7-ps-application.md) | F3～F7 PS 与申请 | resolved | 07 |
+| [07](issues/07-f2-student-profile.md) | F2 学生与背景事实 | resolved | 06 |
+| [08](issues/08-f3-f7-ps-application.md) | F3～F7 PS 与申请 | resolved（工作台与 PS 页余项在 14） | 07 |
 | [09](issues/09-f8-ask-ai.md) | F8 问 AI | resolved（推理图侧栏在 10 第 2 段完成，Q-246） | 08 |
 | [10](issues/10-f9-observe.md) | F9 观测与反馈 | resolved | 09 |
-| [11](issues/11-release-acceptance.md) | 发布验收 | ready-for-agent | 10、12 |
-| [12](issues/12-school-page-config.md) | 扩充学校与页面配置 | claimed | 06 |
+| [11](issues/11-release-acceptance.md) | 发布验收 | ready-for-agent | 10、12、13、14、15 |
+| [12](issues/12-school-page-config.md) | 扩充学校与页面配置 | claimed（实网复跑排在 13 之后） | 06 |
+| [13](issues/13-model-gaps-reliability.md) | 模型缺口与可靠性 | claimed | 10 |
+| [14](issues/14-workbench-ps-page.md) | 补齐工作台和 PS 稿件页 | ready-for-agent | 13 |
+| [15](issues/15-deployment.md) | 部署与上线准备 | ready-for-agent | 13 |

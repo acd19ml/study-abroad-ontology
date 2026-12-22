@@ -9,8 +9,8 @@ from fastapi.responses import JSONResponse
 from server import web
 from server.activity import available
 from server.program_knowledge import queries, site
-from server.program_knowledge import (CONFIRM, CONFIRM_ORIGINAL, CORRECT, CORRECTED, KEEP_BOTH, REQ, RESYNC, UPDATE_CORRECTION,
-                                      VERIFY_AI, VERIFY_ITEM, InputError, item_keys)
+from server.program_knowledge import (CONFIRM, CONFIRM_ORIGINAL, CORRECT, CORRECTED, KEEP_BOTH, NO_LIMIT, REQ, RESYNC,
+                                      UPDATE_CORRECTION, VERIFY_AI, VERIFY_ITEM, InputError, item_keys)
 
 
 def mount(app) -> None:
@@ -74,10 +74,10 @@ def mount(app) -> None:
 
     @api.post("/requirements/{id}/manual-corrections", operation_id="record_manual_correction")
     def record_manual_correction(request: Request, id: UUID = Path(title=REQ), item: Limit = Body(embed=True, title="修正的要求项"),
-                                 value: int = Body(embed=True, title="修正值")):
+                                 value: int | Literal[NO_LIMIT] = Body(embed=True, title="修正值")):
         return run(request, CORRECT, (REQ, str(id)), {"修正的要求项": item, "修正值": value})
 
     @api.post("/conflicts/{id}/confirm", operation_id="confirm_conflict")
     def confirm_conflict(request: Request, id: UUID = Path(title="冲突记录"), plan: Plan = Body(embed=True, title="选定方案"),
-                         value: int | None = Body(None, embed=True, title="网申系统中核实的值")):
+                         value: int | Literal[NO_LIMIT] | None = Body(None, embed=True, title="网申系统中核实的值")):
         return run(request, CONFIRM, ("冲突记录", str(id)), {"选定方案": plan, "网申系统中核实的值": value})

@@ -531,6 +531,7 @@ def _body(schema, given):
         if title in params:
             body[name] = params[title]
         elif name in schema.get("required", []):
+            prop = next((x for x in prop.get("anyOf", []) if x.get("type") != "null"), prop)  # 几种类型都收的取第一种
             t = prop.get("type")
             body[name] = prop["enum"][0] if "enum" in prop else {"integer": 5, "number": 5, "boolean": False,
                                                                    "array": [], "object": {}}.get(t, "样例")
@@ -999,8 +1000,12 @@ def _system_activity(p, a, conn, schema, tables, dom, registry, report, edge=Non
     pre_true = [] if a.pre is None else [(a.pre, True)]
     own = [(c["id"], v) for c in own_rules if (v := _after_transition(c["check"], p, a, a.object)) is not None]
 
+    protects = {c["id"]: c.get("protects") for c in own_rules}
+
     def keep(except_id=None):
-        return [(v, False) for cid, v in own if cid != except_id]
+        """其他约束不违反。逐项约束保护的对象不同的，各管各的写入，不必排除（Q-254）。"""
+        mine = protects.get(except_id)
+        return [(v, False) for cid, v in own if cid != except_id and not (mine and protects[cid] and protects[cid] != mine)]
 
     def conj(conds):
         return conds[0][0] if len(conds) == 1 and conds[0][1] else {"all": [c if w else {"not": c} for c, w in conds]}

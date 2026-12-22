@@ -1,5 +1,5 @@
 // 项目知识库页面（工单 06 第 4 段）：给假的接口返回，看页面怎样显示、提交什么。名称用假标签，证明取自模型而不是写在页面里。
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { LabelsProvider, type Labels } from "../model/labels";
@@ -8,10 +8,11 @@ import { ProgramDetail } from "./ProgramDetail";
 
 const REQ = "obj.apply.program_requirement";
 const labels: Labels = {
-  elements: { "rule.apply.correction_needs_value": { name: "规则甲" }, "act.apply.record_manual_correction": { name: "修正甲" } },
+  elements: { "rule.apply.correction_needs_value": { name: "规则甲" }, "act.apply.record_manual_correction": { name: "修正甲" }, "act.apply.verify_requirement_item": { name: "核对甲" } },
   members: {
     [`${REQ}/ps_word_limit`]: { name: "词数甲" },
     [`${REQ}/ps_char_limit`]: { name: "字符数甲" },
+    [`${REQ}/ps_limit_certainty`]: { name: "确定程度甲", values: { found: "查明甲", not_found: "没找到甲" } },
     [`${REQ}/obtained_by`]: { name: "取得方式甲", values: { rule_parsed: "规则甲解析" } },
   },
 };
@@ -101,4 +102,30 @@ test("manual correction sends the item and value, and a rejection shows the rule
   const post = calls.find((c) => c.method === "POST")!;
   expect(post.path).toBe("/api/requirements/r1/manual-corrections");
   expect(post.body).toEqual({ item: "ps_word_limit", value: 600 });
+});
+
+test("a limit the application system does not have is recorded as no limit", async () => {
+  serve((_, path) => [200, path === "/api/programs" ? LIST : DETAIL]);
+  page("/programs/p1");
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: /修正甲/ }));
+  await user.click(screen.getByLabelText("网申系统没有限制"));
+  await user.click(screen.getByRole("button", { name: /保\s*存/ }));
+  await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body).toEqual({ item: "ps_word_limit", value: "没有限制" }));
+});
+
+test("an item with fixed values is verified by choosing one of them, not by typing", async () => {
+  const req = DETAIL.requirements[0];
+  const pending = [{ ...req.pending[0], item: "ps_limit_certainty" }];
+  serve((_, path) => [200, path === "/api/programs" ? LIST : { ...DETAIL, requirements: [{ ...req, pending }] }]);
+  page("/programs/p1");
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button", { name: /核对甲/ }));
+  await user.click(screen.getByLabelText("更正"));
+  await user.click(screen.getByLabelText("核实后的值"));
+  await user.click(await screen.findByText("查明甲"));
+  await user.type(screen.getByLabelText("官网依据"), "官网页面甲");
+  await user.click(screen.getByRole("button", { name: /保\s*存/ }));
+  await waitFor(() => expect(calls.find((c) => c.method === "POST")?.body)
+    .toEqual({ item: "ps_limit_certainty", mode: "更正", value: "found", page: "官网页面甲" }));
 });

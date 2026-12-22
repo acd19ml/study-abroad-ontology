@@ -52,14 +52,14 @@ rules:
   use: constraint
   strength: normative
   applies_to: act.apply.sync_official_site
-  condition: 该要求项已由顾问核对
-  check: {"exists": "项目要求.要求项出处", "where": {"all": [["要求项出处.要求项", "=", {"ref": "参数.要求项"}], ["要求项出处.核实方式", "=", "顾问核对"]]}}
+  condition: 该要求项已由顾问核对，或已有手动修正记录；有长度上限的手动修正记录时，PS 长度要求确定程度也不再登记（Q-254）
+  check: {"any": [{"exists": "项目要求.要求项出处", "where": {"all": [["要求项出处.要求项", "=", {"ref": "参数.要求项"}], ["要求项出处.核实方式", "=", "顾问核对"]]}}, {"exists": "项目要求.手动修正记录", "where": {"any": [["手动修正记录.修正的要求项", "=", {"ref": "参数.要求项"}], ["参数.要求项", "=", {"member": "项目要求.PS 长度要求确定程度"}]]}}]}
   params: {"要求项": {"by": "调用方输入"}}
   result: deny
   scope: 逐项
   protects: obj.apply.pending_requirement_item
   description: 拒绝的是再次登记待核对；页面取到了值照常写入，与核对值不同写差异记录
-  refs: [Q-237]
+  refs: [Q-237, US-0404-AC4, Q-254]
 
 - id: rule.apply.verify_keeps_manual_correction
   name: 核对单项不覆盖手动修正
@@ -269,11 +269,11 @@ rules:
   use: constraint
   strength: normative
   applies_to: obj.apply.ps_version
-  condition: PS 版本.状态 = 检查合格，且 PS 版本.是否超长 = 是
-  check: {"all": [["PS 版本.状态", "=", "检查合格"], ["PS 版本.是否超长", "=", "是"]]}
+  condition: PS 版本.状态 为 检查合格 或 学生已最终确认，且 PS 版本.是否超长 = 是
+  check: {"all": [["PS 版本.状态", "in", ["检查合格", "学生已最终确认"]], ["PS 版本.是否超长", "=", "是"]]}
   result: deny
-  description: 不变量：约束的是检查的结果，不是能否检查。超长稿照常检查，结果只能是不合格；拒绝的是判为合格，任何活动执行后都不得出现超长而合格的版本。两项上限超出任一项都算超长。不能因“规则太死”改判（Q-144）
-  refs: [BR-17, Q-111, US-0706-AC2, US-0706-AC4, B7, Q-077, Q-144]
+  description: 不变量：约束的是检查的结果，不是能否检查。超长稿照常检查，结果只能是不合格；拒绝的是判为合格，任何活动执行后都不得出现超长而合格或已最终确认的版本（Q-255）。两项上限超出任一项都算超长。不能因“规则太死”改判（Q-144）
+  refs: [BR-17, Q-111, US-0706-AC2, US-0706-AC4, B7, Q-077, Q-144, Q-255]
 
 - id: rule.apply.score_needs_file
   name: 成绩以成绩文件为准
@@ -335,7 +335,7 @@ rules:
   use: constraint
   strength: normative
   applies_to: act.apply.record_final_confirmation
-  condition: PS 版本.状态 不是 检查合格，或 PS 版本.是当前版本 = 否
+  condition: PS 版本.状态 不是 检查合格，或 PS 版本.是当前版本 = 否，或 申请.还没递交 = 否
   enforced_by: act.apply.record_final_confirmation  # 条件即该活动的前置条件；记最终确认后状态已变，写入后求值恒违反（Q-244）
   result: deny
   description: 没有越过的例外
@@ -396,11 +396,11 @@ policies:
   name: 长度要求变化即重新检查
   status: active
   untested: 开发集没有题目检验
-  trigger: [evt.apply.requirement_changed, evt.apply.requirement_verified, evt.apply.application_restored]
-  when: 生效的 PS 长度上限改变、长度要求从不可用变为可用，或申请恢复；申请.还没递交 = 是
+  trigger: [evt.apply.requirement_changed, evt.apply.requirement_verified, evt.apply.application_restored, evt.apply.submission_corrected]
+  when: 生效的 PS 长度上限改变、长度要求从不可用变为可用，申请恢复，或递交记录改正；申请.还没递交 = 是
   when_check: ["申请.还没递交", "=", "是"]  # Q-231：“发生了什么变化”不在策略上判断，由重新检查的幂等保证
   then: act.apply.recheck_ps
-  refs: [BR-17, US-0706-AC9, Q-180, Q-215]
+  refs: [BR-17, US-0706-AC9, US-1103-AC6, Q-180, Q-215, Q-255]
 
 - id: pol.apply.refresh_checklist_on_ps_change
   name: PS 版本变化即更新清单

@@ -48,7 +48,7 @@ cases:
 - id: C-024
   target: rule.apply.final_confirm_checked_current
   source: GS-027
-  given: {PS 版本.状态: 检查合格, PS 版本.版本号: 1, PS 稿件.PS 版本: [{PS 版本.版本号: 1}]}
+  given: {PS 版本.状态: 检查合格, PS 版本.版本号: 1, PS 稿件.PS 版本: [{PS 版本.版本号: 1}], 申请.状态: 准备中}
   expect: 不触发
 - {id: C-025, target: rule.apply.final_confirm_checked_current, source: GS-026, given: {PS 版本.状态: 检查不合格, PS 版本.版本号: 1, PS 稿件.PS 版本: [{PS 版本.版本号: 1}]}, expect: deny}
 - {id: C-026, target: rule.apply.no_edit_after_submit, source: GS-033, given: {申请.状态: 已递交}, expect: deny}
@@ -174,7 +174,7 @@ cases:
 - {id: C-104d, target: act.apply.submit_for_review, source: Q-138, given: {PS 版本.是当前版本: 否}, expect: 不满足}
 - {id: C-104e, target: act.apply.record_student_review, source: Q-138, given: {申请.还没递交: 是}, expect: 满足}
 - {id: C-104f, target: act.apply.record_student_review, source: Q-138, given: {申请.还没递交: 否}, expect: 不满足}
-- {id: C-105, target: act.apply.record_final_confirmation, source: GS-027, given: {PS 版本.状态: 检查合格, PS 版本.版本号: 1, PS 稿件.PS 版本: [{PS 版本.版本号: 1}]}, expect: 满足}
+- {id: C-105, target: act.apply.record_final_confirmation, source: GS-027, given: {PS 版本.状态: 检查合格, PS 版本.版本号: 1, PS 稿件.PS 版本: [{PS 版本.版本号: 1}], 申请.状态: 准备中}, expect: 满足}
 - {id: C-106, target: act.apply.record_final_confirmation, source: GS-026, given: {PS 版本.状态: 检查不合格, PS 版本.版本号: 1, PS 稿件.PS 版本: [{PS 版本.版本号: 1}]}, expect: 不满足}
 - {id: C-107, target: act.apply.draft_school_email, source: GS-050, given: {申请.状态: 已递交}, expect: 满足}
 - {id: C-108, target: act.apply.draft_school_email, source: 用户确认 2026-12-14, given: {申请.状态: 准备中}, expect: 不满足}
@@ -409,3 +409,14 @@ cases:
 - {id: C-327, target: rule.apply.sync_keeps_verified_item, source: Q-237, given: {参数.要求项: 语言要求, 项目要求.要求项出处: [{要求项出处.要求项: 语言要求, 要求项出处.核实方式: 顾问核对}]}, expect: deny}
 - {id: C-328, target: rule.apply.sync_keeps_verified_item, source: Q-237, given: {参数.要求项: 语言要求, 项目要求.要求项出处: [{要求项出处.要求项: 语言要求, 要求项出处.核实方式: 规则解析}]}, expect: 不触发}
 - {id: C-329, target: rule.apply.sync_keeps_verified_item, source: Q-237, given: {参数.要求项: 语言要求, 项目要求.要求项出处: [{要求项出处.要求项: 课程, 要求项出处.核实方式: 顾问核对}]}, expect: 不触发}
+- {id: C-330, target: fact.apply.ps_limit_usable, source: Q-254, given: {项目要求.取得方式: 规则解析, 项目要求.PS 长度要求确定程度: 没找到限制, 项目要求.手动修正记录: [{手动修正记录.修正的要求项: PS 词数上限, 手动修正记录.修正值: "500"}]}, expect: 可用}
+- {id: C-331, target: fact.apply.ps_limit_usable, source: Q-254, given: {项目要求.取得方式: 规则解析, 项目要求.PS 长度要求确定程度: null, 项目要求.手动修正记录: []}, expect: 不可用}
+- {id: C-332, target: fact.apply.ps_limit_usable, source: Q-254, given: {项目要求.取得方式: AI 抽取待核对, 项目要求.PS 长度要求确定程度: 没找到限制, 项目要求.手动修正记录: [{手动修正记录.修正的要求项: PS 词数上限, 手动修正记录.修正值: "500"}]}, expect: 不可用}
+- {id: C-333, target: fact.apply.ps_over_limit, source: Q-254, given: {项目要求.取得方式: 规则解析, 项目要求.PS 长度要求确定程度: 官方明确没有限制, 项目要求.手动修正记录: [{手动修正记录.修正的要求项: PS 词数上限, 手动修正记录.修正值: "500"}], 项目要求.PS 词数上限: 500, PS 版本.词数: 501}, expect: 是}
+- {id: C-334, target: fact.apply.ps_over_limit, source: Q-254, given: {项目要求.取得方式: 规则解析, 项目要求.PS 长度要求确定程度: 官方明确没有限制, 项目要求.手动修正记录: [{手动修正记录.修正的要求项: PS 词数上限, 手动修正记录.修正值: "500"}], 项目要求.PS 词数上限: 500, PS 版本.词数: 500}, expect: 否}
+- {id: C-335, target: fact.apply.ps_over_limit, source: Q-254, given: {项目要求.取得方式: 规则解析, 项目要求.PS 长度要求确定程度: 没找到限制, 项目要求.手动修正记录: [{手动修正记录.修正的要求项: PS 词数上限, 手动修正记录.修正值: 没有限制}], 项目要求.PS 词数上限: null, PS 版本.词数: 1200}, expect: 否}
+- {id: C-336, target: rule.apply.sync_keeps_verified_item, source: Q-254, given: {参数.要求项: PS 词数上限, 项目要求.要求项出处: [], 项目要求.手动修正记录: [{手动修正记录.修正的要求项: PS 词数上限}]}, expect: deny}
+- {id: C-337, target: rule.apply.sync_keeps_verified_item, source: Q-254, given: {参数.要求项: PS 长度要求确定程度, 项目要求.要求项出处: [], 项目要求.手动修正记录: [{手动修正记录.修正的要求项: PS 词数上限}]}, expect: deny}
+- {id: C-338, target: rule.apply.sync_keeps_verified_item, source: Q-254, given: {参数.要求项: PS 写作要点, 项目要求.要求项出处: [], 项目要求.手动修正记录: [{手动修正记录.修正的要求项: PS 词数上限}]}, expect: 不触发}
+- {id: C-339, target: rule.apply.over_limit_not_pass, source: Q-255, given: {PS 版本.状态: 学生已最终确认, PS 版本.是否超长: 是}, expect: deny}
+- {id: C-340, target: act.apply.record_final_confirmation, source: Q-255, given: {PS 版本.状态: 检查合格, PS 版本.版本号: 1, PS 稿件.PS 版本: [{PS 版本.版本号: 1}], 申请.状态: 已放弃}, expect: 不满足}
