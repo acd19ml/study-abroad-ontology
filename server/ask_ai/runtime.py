@@ -183,7 +183,8 @@ class Run:
         info = sem.describe(new)["items"] if sem else {i: {"name": n} for i, n in self.describe(new).items()} if new else {}
         nodes = []
         for i in new:
-            n = {"id": i, "kind": info.get(i, {}).get("kind"), "name": info.get(i, {}).get("name", i), "step": self.step}
+            # 类别取索引的：有的元素自己也有叫 kind 的字段，describe 里会盖掉类别
+            n = {"id": i, "kind": sem.nodes[i]["kind"] if sem and i in sem.nodes else None, "name": info.get(i, {}).get("name", i), "step": self.step}
             self.graph_nodes[i] = n
             nodes.append(n)
         edges = []

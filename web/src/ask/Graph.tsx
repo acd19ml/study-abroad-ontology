@@ -1,39 +1,46 @@
-// 推理图（US-1803；Q-130、Q-131）：一个组件，问 AI 侧栏与观测台整页共用。按步骤先后排节点，节点按元素类别着色；
+// 推理图（US-1803；Q-130、Q-131）：一个组件，问 AI 侧栏与观测台整页共用。元素按类别分列（layout.ts），线按关系着色；
 // 读过但没用到的默认隐藏（showUnused 控制），点步骤高亮其节点，点节点高亮读到它的步骤。upTo 只显示到第几步（观测台回放用）。
-// 生成中图逐步长大：新节点依次淡入，已有节点不重建，画面自动缩放到能看见全部。
+// 指到或选中一个元素时只亮它的线和相邻元素，并显示关系名称；选中后在图下列出它的属性和关系。
+// 生成中图逐步长大：新节点依次淡入，已有节点不重建，换位置时滑过去，画面自动缩放到能看见全部。
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Handle, Panel, Position, ReactFlow, useReactFlow, useViewportStore, type Edge, type Node, type NodeProps } from "@xyflow/react";
+import { BaseEdge, Handle, MarkerType, Panel, Position, ReactFlow, useReactFlow, useViewportStore,
+         type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Button, Empty, Space, Tag } from "antd";
-import { ACTOR_STYLE, kindColor } from "../model/kinds";
+import { Button, Empty, Space, Tag, Typography } from "antd";
+import { ACTOR_STYLE, kindColor, mainRelation, relationColor } from "../model/kinds";
+import { curve, group, H, layout, ownerId, SMALL, W, type Box, type Link, type XY } from "./layout";
 
 export type GNode = { id: string; kind?: string | null; name: string; step: number; used?: boolean };
 export type GEdge = [string, string, string, string, string];
 export type GStep = { step: number; actor: string; label: string; args?: unknown; ret?: string; nodeIds: string[]; ms?: number; cost?: number };
 export type Selection = { step?: number; node?: string };
 
-const W = 160, H = 48, COL = 210, ROW = 64, ROWS = 8, GLIDE = 450;
-type XY = { x: number; y: number };
+const GLIDE = 450;
 
 const HANDLES = [
   { id: "out", type: "source" as const, position: Position.Right, x: W, y: H / 2, width: 1, height: 1 },
-  { id: "left", type: "target" as const, position: Position.Left, x: 0, y: H / 2, width: 1, height: 1 },
-  { id: "right", type: "target" as const, position: Position.Right, x: W, y: H / 2, width: 1, height: 1 },
+  { id: "in", type: "target" as const, position: Position.Left, x: 0, y: H / 2, width: 1, height: 1 },
 ];
-const NODE_TYPES = { element: ({ data }: NodeProps) => <>
-  {HANDLES.map((h) => <Handle key={h.id} id={h.id} type={h.type} position={h.position} isConnectable={false} className="gnode-handle" />)}
-  {data.label as React.ReactNode}
-</> };
-
-/** 按步骤先后从上往下排，满 ROWS 个换到右边一列；后来的只往后加，不挪动已有的。不按步骤分列：步骤一多就成了一条细带，字看不清。 */
-function layout(nodes: GNode[]): Map<string, XY> {
-  return new Map([...nodes].sort((a, b) => a.step - b.step).map((n, k) => [n.id, { x: Math.floor(k / ROWS) * COL, y: (k % ROWS) * ROW }]));
-}
+const NODE_TYPES = {
+  element: ({ data }: NodeProps) => <>
+    {HANDLES.map((h) => <Handle key={h.id} id={h.id} type={h.type} position={h.position} isConnectable={false} className="gnode-handle" />)}
+    {data.label as React.ReactNode}
+  </>,
+  note: ({ data }: NodeProps) => <span className="gnote">{data.label as React.ReactNode}</span>,
+};
+type LineData = { path: string; labelAt: XY };
+const EDGE_TYPES = {
+  line: ({ data, label, style, markerStart, markerEnd }: EdgeProps) => {
+    const d = data as LineData;
+    return <BaseEdge path={d.path} label={label} labelX={d.labelAt.x} labelY={d.labelAt.y} style={style} markerStart={markerStart} markerEnd={markerEnd}
+      labelStyle={{ fontSize: 13 }} labelBgPadding={[4, 2]} labelBgStyle={{ fill: "#fff", fillOpacity: 0.95 }} />;
+  },
+};
 
 const calm = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const ease = (t: number) => 1 - (1 - t) ** 3;
 
-/** 已有节点换位置时滑过去（边跟着走）；新节点直接出现在自己的位置。 */
+/** 已有节点换位置时滑过去（线跟着走）；新节点直接出现在自己的位置。 */
 function useGlide(target: Map<string, XY>): (id: string) => XY {
   const cur = useRef(target);
   const [, redraw] = useState(0);
@@ -64,7 +71,7 @@ function Fit({ target, on }: { target: Map<string, XY>; on: boolean }) {
   useEffect(() => {
     if (!on || !width || !height || target.size === 0) return;
     const right = Math.max(...[...target.values()].map((p) => p.x)) + W, bottom = Math.max(...[...target.values()].map((p) => p.y)) + H;
-    const w = Math.max(right + 32, width), h = Math.max(bottom + 32, height);  // 四周留边
+    const w = Math.max(right + 48, width), h = Math.max(bottom + 32, height);  // 四周留边
     void fitBounds({ x: (right - w) / 2, y: (bottom - h) / 2, width: w, height: h },
       { padding: 0, duration: drawn.current && !calm() ? GLIDE : 0, ease, interpolate: "linear" });
     drawn.current = true;
@@ -72,53 +79,86 @@ function Fit({ target, on }: { target: Map<string, XY>; on: boolean }) {
   return null;
 }
 
-export function Graph({ nodes, edges, steps, selection, onSelect, showUnused, onShowUnused, upTo, height = 360 }: {
+export function Graph({ nodes, edges, steps, selection, onSelect, showUnused, onShowUnused, upTo, height = 420 }: {
   nodes: GNode[]; edges: GEdge[]; steps: GStep[]; selection: Selection; onSelect: (s: Selection) => void;
   showUnused: boolean; onShowUnused?: (v: boolean) => void; upTo?: number; height?: number;
 }) {
   const inRange = (n: GNode) => upTo === undefined || n.step <= upTo;
   const unused = nodes.filter((n) => n.used === false && inRange(n));
   const shown = nodes.filter((n) => inRange(n) && (showUnused || n.used !== false));
-  const ids = new Set(shown.map((n) => n.id));
-  const stepNodes = new Set(selection.step !== undefined ? steps.find((s) => s.step === selection.step)?.nodeIds ?? [] : []);
-  const nodeSteps = new Set(selection.node ? steps.filter((s) => s.nodeIds.includes(selection.node!)).map((s) => s.step) : []);
-  const hlNode = (id: string) => stepNodes.has(id) || selection.node === id;
+  const has = (s: GStep, id: string) => s.nodeIds.some((x) => x === id || (ownerId(x) === id));
+  const stepNodes = new Set(selection.step !== undefined ? steps.find((s) => s.step === selection.step)?.nodeIds.map(ownerId) ?? [] : []);
+  const nodeSteps = new Set(selection.node ? steps.filter((s) => has(s, selection.node!)).map((s) => s.step) : []);
 
-  const key = shown.map((n) => `${n.id}@${n.step}`).join("|");
-  const target = useMemo(() => layout(shown), [key]);
-  const at = useGlide(target);
-  const flowNodes: Node[] = shown.map((n, k) => {
-    const hl = hlNode(n.id);
+  const key = shown.map((n) => `${n.id}@${n.step}${n.used}`).join(" ") + "#" + edges.length;
+  const { boxes, links, laid } = useMemo(() => {
+    const ids = new Set(shown.map((n) => n.id));
+    const g = group(shown, edges.filter((e) => ids.has(e[0]) && ids.has(e[4])));
+    return { boxes: g.nodes, links: g.links, laid: layout(g.nodes, g.links) };
+  }, [key]);
+  const at = useGlide(laid.at);
+  const [follow, setFollow] = useState(true);  // 手动拖动或缩放后不再自动适应，点“适应画面”恢复
+  const [hover, setHover] = useState<string | null>(null);
+
+  const chosen = selection.node ? ownerId(selection.node) : null;
+  const active = hover ?? (boxes.some((b) => b.id === chosen) ? chosen : null);
+  const touches = (k: Link) => k.a === active || k.b === active;
+  const lit = active ? new Set([active, ...links.filter(touches).flatMap((k) => [k.a, k.b])]) : null;
+
+  const flowNodes: Node[] = boxes.map((n) => {
+    const hl = stepNodes.has(n.id) || chosen === n.id, small = laid.alone.has(n.id), h = small ? SMALL : H;
     return {
       // 尺寸和连接点直接给定：否则每次更新图库都先隐藏节点再量一遍，画面会闪
-      id: n.id, type: "element", position: at(n.id), draggable: false, width: W, height: H, measured: { width: W, height: H }, handles: HANDLES,
+      id: n.id, type: "element", position: at(n.id), draggable: false, width: W, height: h, measured: { width: W, height: h }, handles: HANDLES,
       data: { label: (
-        <span data-testid={`gnode-${n.id}`} data-hl={String(hl)} onClick={() => onSelect({ node: n.id })} className="gnode-label" title={n.name}>
-          <small style={{ color: kindColor(n.kind) }}>{n.kind ?? ""}</small><br />{n.name}
+        <span data-testid={`gnode-${n.id}`} data-hl={String(hl)} onClick={() => onSelect({ node: n.id })} className="gnode-label" title={`${n.kind ?? ""} ${n.name}`}>
+          {!small && <><small style={{ color: kindColor(n.kind) }}>{n.kind ?? ""}{n.parts.length > 0 && ` · 读了 ${n.parts.length} 个属性`}</small><br /></>}{n.name}
         </span>) },
       className: "gnode",
       style: { borderColor: kindColor(n.kind), borderWidth: hl ? 3 : 1, borderStyle: n.used === false ? "dashed" : "solid",
-               opacity: n.used === false ? 0.6 : 1, animationDelay: `${shown.slice(0, k).filter((x) => x.step === n.step).length * 50}ms` },
+               opacity: lit && !lit.has(n.id) ? 0.2 : n.used === false ? 0.6 : 1,
+               animationDelay: `${boxes.filter((x) => x.step === n.step).indexOf(n) * 50}ms` },
     };
   });
-  // 边从左边的节点画到右边的节点；同一列的走右侧
-  const flowEdges: Edge[] = edges.filter((e) => ids.has(e[0]) && ids.has(e[4])).map((e) => {
-    const [a, b] = target.get(e[0])!.x <= target.get(e[4])!.x ? [e[0], e[4]] : [e[4], e[0]];
-    return { id: e.join("|"), source: a, target: b, targetHandle: target.get(a)!.x === target.get(b)!.x ? "right" : "left", label: e[1], className: "gedge" };
+  if (laid.rest) flowNodes.push({ id: "~rest", type: "note", position: laid.rest, draggable: false, selectable: false, width: W, height: 20,
+    measured: { width: W, height: 20 }, data: { label: "没有关联的" } });
+
+  const flowEdges: Edge[] = links.map((k) => {
+    const pts = laid.points(k, at), arc = laid.arc(k), on = touches(k), rel = mainRelation(k.rels), color = relationColor(rel);
+    // 线从 pts 的起点画到终点；箭头按关系的方向放在哪一头
+    const start = at(k.a), first = pts[0], fromA = first.y === start.y + H / 2 && first.x === start.x + W;
+    const forward = (fromA ? k.a : k.b) === k.from, marker = { type: MarkerType.ArrowClosed, color, width: 14, height: 14 };
+    // 名称写在远离选中元素的一头，免得都挤在它旁边
+    const far = k.a === active ? k.b : k.a, p = at(far), side = !arc && p.x > at(k.a === far ? k.b : k.a).x ? -1 : 1;
+    return {
+      id: k.id, source: k.a, target: k.b, sourceHandle: "out", targetHandle: "in", type: "line", className: "gedge", zIndex: on ? 1 : 0,
+      data: { path: curve(pts, arc), labelAt: arc ? { x: p.x + W + 28, y: (pts[0].y + pts[3].y) / 2 } : { x: p.x + (side < 0 ? 0 : W) + side * 34, y: p.y + H / 2 } } satisfies LineData,
+      label: on ? k.rels.join("、") : undefined,
+      markerEnd: forward || k.back ? marker : undefined, markerStart: !forward || k.back ? { ...marker, orient: "auto-start-reverse" } : undefined,
+      style: { stroke: color, strokeWidth: on ? 2.5 : 1.5, opacity: active && !on ? 0.12 : 1 },
+    };
   });
-  const [follow, setFollow] = useState(true);  // 手动拖动或缩放后不再自动适应，点“适应画面”恢复
+  const legend = [...new Set(links.map((k) => mainRelation(k.rels)))];
+  const detail = boxes.find((b) => b.id === chosen);
 
   return (
     <Space direction="vertical" style={{ width: "100%" }}>
-      {shown.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="这些步骤没有读到模型元素" /> : (
+      {boxes.length === 0 ? <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="这些步骤没有读到模型元素" /> : (<>
       <div style={{ height, border: "1px solid #f0f0f0", borderRadius: 6 }}>
-        <ReactFlow nodes={flowNodes} edges={flowEdges} nodeTypes={NODE_TYPES} forceColorMode="light" nodesDraggable={false} nodesConnectable={false}
-          minZoom={0.1} maxZoom={2} proOptions={{ hideAttribution: true }} onNodeClick={(_, n) => onSelect({ node: n.id })}
+        <ReactFlow nodes={flowNodes} edges={flowEdges} nodeTypes={NODE_TYPES} edgeTypes={EDGE_TYPES} forceColorMode="light"
+          nodesDraggable={false} nodesConnectable={false} minZoom={0.1} maxZoom={2} proOptions={{ hideAttribution: true }}
+          onNodeClick={(_, n) => { if (n.type === "element") onSelect({ node: n.id }); }} onPaneClick={() => onSelect({})}
+          onNodeMouseEnter={(_, n) => { if (n.type === "element") setHover(n.id); }} onNodeMouseLeave={() => setHover(null)}
           onMove={(e) => { if (e) setFollow(false); }}>
-          <Fit target={target} on={follow} />
+          <Fit target={laid.at} on={follow} />
           {!follow && <Panel position="top-right"><Button size="small" onClick={() => setFollow(true)}>适应画面</Button></Panel>}
         </ReactFlow>
-      </div>)}
+      </div>
+      {legend.length > 0 && <div className="glegend">
+        {legend.map((r) => <span key={r}><i style={{ background: relationColor(r) }} />{r}</span>)}
+      </div>}
+      {detail && <Detail box={detail} links={links} name={(id) => boxes.find((b) => b.id === id)?.name ?? id} onSelect={onSelect} />}
+      </>)}
       {unused.length > 0 && onShowUnused && (
         <Button size="small" type="link" onClick={() => onShowUnused(!showUnused)}>
           {showUnused ? "隐藏未用到的元素" : `另读了 ${unused.length} 个未用到的元素`}
@@ -140,5 +180,27 @@ export function Graph({ nodes, edges, steps, selection, onSelect, showUnused, on
         })}
       </ul>
     </Space>
+  );
+}
+
+/** 选中的元素：读到的属性，和它与图上其他元素的关系（按方向写）。 */
+function Detail({ box, links, name, onSelect }: { box: Box; links: Link[]; name: (id: string) => string; onSelect: (s: Selection) => void }) {
+  const own = links.filter((k) => k.a === box.id || k.b === box.id);
+  return (
+    <div className="gdetail" data-testid="gdetail">
+      <Typography.Text strong>{box.name}</Typography.Text> <Typography.Text type="secondary">{box.kind}{box.ghost && "（只读了属性）"}</Typography.Text>
+      {box.parts.length > 0 && <div>属性：{box.parts.map((p) => (
+        <Tag key={p.id} className="gpart" onClick={() => onSelect({ node: p.id })}>{p.name.replace(`${box.name}.`, "")}</Tag>))}</div>}
+      {own.map((k) => {
+        const other = k.a === box.id ? k.b : k.a;
+        return (
+          <div key={k.id}>
+            <span style={{ color: relationColor(mainRelation(k.rels)) }}>{k.back ? "↔" : k.from === box.id ? "→" : "←"}</span> {k.rels.join("、")}{" "}
+            <Typography.Link onClick={() => onSelect({ node: other })}>{name(other)}</Typography.Link>
+          </div>
+        );
+      })}
+      {own.length === 0 && <Typography.Text type="secondary">和图上其他元素没有直接关系</Typography.Text>}
+    </div>
   );
 }

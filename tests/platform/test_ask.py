@@ -35,7 +35,7 @@ INDEX = {"nodes": {
     "act.t.close": {"kind": "业务活动", "name": "关闭", "aliases": [], "owner": None, "refs": [], "fields": {}},
     "obj.t.order": {"kind": "业务对象", "name": "甲单", "aliases": [], "owner": None, "refs": [], "fields": {}},
     "obj.t.order/status": {"kind": "状态", "name": "状态", "aliases": [], "owner": "obj.t.order", "refs": [], "fields": {}},
-    "obj.t.other": {"kind": "业务对象", "name": "乙物", "aliases": [], "owner": None, "refs": [], "fields": {}}},
+    "obj.t.other": {"kind": "业务对象", "name": "乙物", "aliases": [], "owner": None, "refs": [], "fields": {"kind": "细分"}}},
     "edges": [["act.t.close", "条件引用", "pre_check", "被引用于前置条件", "obj.t.order/status"]]}
 
 def dated(args, ctx):
@@ -297,6 +297,12 @@ def test_the_run_keeps_each_step_and_a_reasoning_graph_marking_what_the_answer_u
     used = {n["id"]: n["used"] for n in detail["graph"]["nodes"]}
     assert used == {"obj.t.other": False, "act.t.close": True, "obj.t.order/status": True}
     assert detail["graph"]["nodes"][0]["name"] == "乙物"
+
+
+def test_graph_nodes_keep_their_element_kind_when_the_element_has_a_kind_field_of_its_own(make):
+    _, client, cid = make([{"tools": [("lookup", {})]}, {"text": ["好了"]}])
+    nodes = [n for k, d in ask(client, cid) if k == "step" for n in d.get("nodes") or []]
+    assert [(n["id"], n["kind"]) for n in nodes] == [("obj.t.other", "业务对象")]
 
 
 def test_saved_answers_come_back_with_their_reasoning_graph_and_steps(make):

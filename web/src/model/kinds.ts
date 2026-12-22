@@ -11,3 +11,24 @@ export const kindColor = (kind?: string | null) => (kind && KIND_COLOR[kind]) ||
 export const ACTOR_STYLE: Record<string, { color: string; label: string }> = {
   AI: { color: "#722ed1", label: "AI" }, 读取: { color: "#8c8c8c", label: "读取" }, 系统: { color: "#262626", label: "系统" },
 };
+
+// 推理图的四列（从左到右：谁触发、做什么、按什么判断、作用于什么），未列出的类别放在最后一列。
+const COLUMN: Record<string, number> = {
+  价值流: 0, 业务流: 0, 业务能力: 0, 限界上下文: 0, 扩展点: 0, 角色: 0, 事件: 0, 策略: 0,
+  业务活动: 1, 决策场景: 1, 方案: 1, 规则: 2, 业务事实: 2,
+};
+export const columnOf = (kind?: string | null) => (kind ? COLUMN[kind] : undefined) ?? 3;
+
+// 早先保存的运行把关系、角色的细分类型记成了类别
+const OLD_KIND: Record<string, string> = { composition: "对象关系", reference: "对象关系", association: "对象关系", human: "角色", agent: "角色", system: "角色" };
+export const normalKind = (kind?: string | null) => (kind ? OLD_KIND[kind] ?? kind : kind);
+
+// 关系的颜色：归属类最淡，触发、判断、读写较醒目
+export const RELATION_COLOR: Record<string, string> = {
+  触发: "#d48806", 条件引用: "#cf1322", 约束: "#c41d7f", 输入输出: "#1677ff", 状态转换: "#08979c", 角色: "#7cb305",
+  引用: "#597ef7", 组合: "#597ef7", 关联: "#597ef7", 术语: "#bfbfbf", 所属: "#d0d0d0", 包含: "#d0d0d0",
+};
+const RELATION_ORDER = Object.keys(RELATION_COLOR);
+/** 一条线有几种关系时，按最醒目的一种着色。 */
+export const mainRelation = (rels: string[]) => [...rels].sort((a, b) => (RELATION_ORDER.indexOf(a) + 99) % 99 - (RELATION_ORDER.indexOf(b) + 99) % 99)[0];
+export const relationColor = (rel: string) => RELATION_COLOR[rel] ?? "#8c8c8c";

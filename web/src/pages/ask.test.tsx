@@ -147,7 +147,7 @@ test("coming from an object page starts a conversation focused on that object", 
 
 // ---------- 推理侧栏（US-1803） ----------
 const N1 = { id: "act.t.close", kind: "业务活动", name: "关闭甲", step: 2 };
-const N2 = { id: "obj.t.order/status", kind: "状态", name: "状态甲", step: 2 };
+const N2 = { id: "obj.t.order/status", kind: "状态", name: "甲单.状态甲", step: 2 };
 const N3 = { id: "obj.t.other", kind: "业务对象", name: "乙物", step: 1 };
 const EDGE = ["act.t.close", "条件引用", "pre_check", "被引用于前置条件", "obj.t.order/status"];
 
@@ -193,7 +193,7 @@ test("the graph grows in place: nodes already shown stay visible and are not reb
   const first = node();
   expect(first.style.visibility).toBe("visible");
   push([["step", { ...msg, step: 2, actor: "系统", node: "judge", status: "done", ret: "t2", nodes: [N2], edges: [EDGE] }]]);
-  await screen.findByTestId("gnode-obj.t.order/status");
+  await screen.findByTestId("gnode-obj.t.order");
   expect(node()).toBe(first);
   expect(first.style.visibility).toBe("visible");
   done = true;
@@ -231,6 +231,13 @@ test("a saved answer's graph hides unused elements until expanded, and steps and
   await userEvent.click(within(side).getByTestId("gstep-2"));
   expect(within(side).getByTestId("gnode-act.t.close").dataset.hl).toBe("true");
   expect(within(side).getByTestId("gnode-obj.t.other").dataset.hl).toBe("false");
+  // 状态收在所属对象里；选中一个元素，下面列出它的属性和关系
+  expect(within(side).getByTestId("gnode-obj.t.order").textContent).toContain("读了 1 个属性");
+  fireEvent.click(within(side).getByTestId("gnode-obj.t.order"));
+  const detail = within(side).getByTestId("gdetail");
+  expect(within(detail).getByText("状态甲")).toBeTruthy();
+  expect(detail.textContent).toContain("条件引用");
+  expect(detail.textContent).toContain("关闭甲");
   fireEvent.click(within(side).getByTestId("gnode-obj.t.other"));  // 图在 d3-zoom 中，jsdom 下只发 click，不发 mousedown
   expect(within(side).getByTestId("gstep-1").dataset.hl).toBe("true");
 });
