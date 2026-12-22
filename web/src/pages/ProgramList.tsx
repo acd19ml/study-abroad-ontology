@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Alert, Card, Empty, Input, Space, Spin, Table, Tag, Typography } from "antd";
-import { api } from "../api";
+import { api, post } from "../api";
 import { ElementName, MemberLabel } from "../model/labels";
 import { ActivityButton, RejectionNote, type Availability, type Rejected } from "../model/actions";
 import { TaskProgress } from "./TaskProgress";
@@ -46,9 +46,9 @@ export function ProgramList() {
 
   const resync = async () => {
     setRejected(null);
-    const { data: r, error } = await api.POST("/api/programs/resync");
-    if (error) setRejected(error as Rejected);
-    else setTasks(((r as { tasks?: string[] }).tasks ?? []));
+    const [ok, r] = await post<Rejected & { tasks?: string[] }>("/api/programs/resync");
+    if (!ok) setRejected(r);
+    else setTasks(r.tasks ?? []);
   };
 
   if (!data) return <Spin />;

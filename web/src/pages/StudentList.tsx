@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Card, Form, Input, Modal, Select, Space, Table } from "antd";
-import { api } from "../api";
+import { api, post } from "../api";
 import { ElementName, MemberLabel, MemberValue, useLabels } from "../model/labels";
 import { ActivityButton, RejectionNote, type Rejected } from "../model/actions";
 
@@ -24,8 +24,8 @@ export function StudentList() {
   const create = async () => {
     const v = await form.validateFields();
     setRejected(null);
-    const { error } = await api.POST("/api/students", { body: { name: v.name, study_status: v.study_status } });
-    if (error) return setRejected(error as Rejected);
+    const [ok, data] = await post<Rejected>("/api/students", { name: v.name, study_status: v.study_status });
+    if (!ok) return setRejected(data);
     setOpen(false);
     form.resetFields();
     load();

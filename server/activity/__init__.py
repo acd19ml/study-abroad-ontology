@@ -8,7 +8,8 @@ from __future__ import annotations
 import json
 import time
 import uuid
-from dataclasses import dataclass, field
+from contextlib import contextmanager
+from dataclasses import dataclass, field, replace
 from typing import Callable
 
 import psycopg
@@ -52,6 +53,7 @@ class HandlerContext:
     conn: object
     projection: Projection
     registry: "Registry | None" = None
+    gathered: object = None  # 取数步骤的结果（Registry.gathers）；没有登记取数的为空
 
     def extension(self, ext_id: str) -> Callable[[dict], dict]:
         """取扩展点的实现（Q-236）：只能取服务本活动的扩展点；输入输出用模型的对象和成员名称。"""
@@ -119,6 +121,7 @@ class Registry:
         self._handlers: dict[str, Callable] = {}
         self._splitters: dict[str, Callable] = {}
         self._extensions: dict[str, Callable] = {}
+        self._gatherers: dict[str, Callable] = {}
 
     def provides(self, ext_id):
         """装饰器：登记扩展点的实现 fn(输入) -> 输出（Q-236）。"""
@@ -137,7 +140,7 @@ class Registry:
         """同一套处理函数、换掉部分扩展点实现的副本（基于模型的测试用假实现）。"""
         r = Registry()
         r._handlers, r._splitters = dict(self._handlers), dict(self._splitters)
-        r._extensions = {**self._extensions, **fakes}
+        r._extensions, r._gatherers = {**self._extensions, **fakes}, dict(self._gatherers)
         return r
 
     def splits(self, activity_id):
@@ -150,6 +153,18 @@ class Registry:
 
     def splitter(self, activity_id):
         return self._splitters.get(activity_id)
+
+    def gathers(self, activity_id):
+        """装饰器：登记活动的取数步骤 fn(ctx) -> 任意结果，经 ctx.gathered 交给处理函数。
+        抓网页、调大模型等耗时的事放在这里：在数据库事务之外执行，不锁数据，只读不写；
+        处理函数在事务内按当时的数据写入，不能依赖取数时读到的数据仍然没变。"""
+        def deco(fn):
+            self._gatherers[activity_id] = fn
+            return fn
+        return deco
+
+    def gatherer(self, activity_id):
+        return self._gatherers.get(activity_id)
 
     def handles(self, activity_id):
         def deco(fn):
@@ -204,10 +219,21 @@ SYSTEM: Actor = (None, "system")
 
 def task_handler(p: Projection, registry: Registry):
     """任务类型 activity 的处理函数：以系统身份执行策略或定时登记的业务活动。"""
-    def run(conn, params):
+    def children_of(conn, params):
+        split = None if params.get("target") else registry.splitter(params["activity_id"])
+        return split(conn, p, params.get("inputs", {})) if split else None
+
+    def request(params):
         target = params.get("target")
-        split = None if target else registry.splitter(params["activity_id"])
-        children = split(conn, p, params.get("inputs", {})) if split else None
+        return ActivityRequest(params["activity_id"], tuple(target) if target else None, params.get("inputs", {}),
+                               SYSTEM, "policy" if params.get("event") else "schedule")
+
+    def gather_first(conn, params):
+        """任务的取数步骤（tasks.run_one）：要拆分的任务没有。"""
+        return None if children_of(conn, params) is not None else gather(p, registry, request(params), conn)
+
+    def run(conn, params, gathered=None):
+        children = children_of(conn, params)
         if children is not None:
             parent = params.get("event") or params.get("batch") or params.get("split") or ""
             ids = []
@@ -217,23 +243,50 @@ def task_handler(p: Projection, registry: Registry):
                 ids.append(tasks.enqueue(conn, "activity", {"activity_id": params["activity_id"], "target": list(t) if t else None,
                                                             "inputs": inputs, "split": parent}, key, obj=obj))
             return {"split": ids}
-        req = ActivityRequest(params["activity_id"], tuple(target) if target else None, params.get("inputs", {}),
-                              SYSTEM, "policy" if params.get("event") else "schedule")
-        r = invoke(p, registry, req, conn)
+        r = invoke(p, registry, request(params), conn, gathered)
         return {"run_id": r.run_id, "transition": r.transition, "events": r.events, "tasks": r.tasks,
                 "withheld": [list(w) for w in r.withheld], "flags": r.flags}
+    run.gather = gather_first
     return run
 
 
-def invoke(p: Projection, registry: Registry, req: ActivityRequest, conn) -> Receipt:
+@dataclass(frozen=True)
+class Gathered:
+    """取数步骤的结果；运行 ID 和起点随它带到写入，两步记成一次运行。"""
+    run_id: str
+    started: float
+    data: object = None
+
+
+def gather(p: Projection, registry: Registry, req: ActivityRequest, conn) -> Gathered | None:
+    """执行活动的取数步骤；没有登记的返回 None。先查一遍权限和前置条件，注定不能执行的不去取；
+    写入时（invoke）按最新数据再查一遍，以那次为准。"""
+    fn = registry.gatherer(req.activity_id)
+    if fn is None:
+        return None
+    g = Gathered(str(uuid.uuid4()), time.monotonic())
+    with _recorded(p, req, conn, g):
+        _allowed(conn, p, req)
+        return replace(g, data=fn(HandlerContext(req, conn, p, registry)))
+
+
+def invoke(p: Projection, registry: Registry, req: ActivityRequest, conn, gathered: Gathered | None = None) -> Receipt:
+    """gathered：调用方已在事务外取好的结果（任务）；没给而活动登记了取数步骤的，在这里先取。"""
+    g = gathered or gather(p, registry, req, conn) or Gathered(str(uuid.uuid4()), time.monotonic())
+    with _recorded(p, req, conn, g):
+        try:
+            return _invoke(p, registry, req, conn, g)
+        except (psycopg.errors.DeadlockDetected, psycopg.errors.SerializationFailure):
+            return _invoke(p, registry, req, conn, g)  # 事务已回滚，重试 1 次，仍失败上抛
+
+
+@contextmanager
+def _recorded(p, req, conn, g: Gathered):
+    """其间的大模型调用记到这次运行上；没有成功的，留下运行记录再上抛。"""
     from server import llm
-    started, rid = time.monotonic(), str(uuid.uuid4())
     try:
-        with llm.run_scope(rid):
-            try:
-                return _invoke(p, registry, req, conn, started, rid)
-            except (psycopg.errors.DeadlockDetected, psycopg.errors.SerializationFailure):
-                return _invoke(p, registry, req, conn, started, rid)  # 事务已回滚，重试 1 次，仍失败上抛
+        with llm.run_scope(g.run_id):
+            yield
     except Exception as ex:
         if isinstance(ex, Rejection):
             outcome, detail = "rejected", {"kind": ex.kind, "rule_id": ex.rule_id, "failed": ex.failed, "missing": ex.missing}
@@ -245,7 +298,7 @@ def invoke(p: Projection, registry: Registry, req: ActivityRequest, conn) -> Rec
         def record(c):
             """留下运行记录；可重复执行。调用方的外层事务若回滚，回滚后再调一次（任务、页面命令）。"""
             with c.transaction():
-                _record(c, p, req, outcome, detail, started, rid)
+                _record(c, p, req, outcome, detail, g.started, g.run_id)
         ex.record = record
         record(conn)
         raise
@@ -357,24 +410,30 @@ def _remove(conn, p, a, root, removes) -> dict:
     return out
 
 
-def _invoke(p, registry, req, conn, started, rid) -> Receipt:
+def _allowed(conn, p, req):
+    """目标存在、角色可执行、前置条件满足；否则抛 Rejection。"""
+    a = p.activity(req.activity_id)
+    if req.target is not None and not _exists(conn, p, req.target):
+        raise Rejection("not_found", a.id)
+    if req.actor[1] not in a.roles:
+        raise Rejection("permission", a.id)
+    if a.pre is not None and req.target is None:
+        raise ValueError(f"{a.id} 有前置条件，请求必须给出前置条件所指的实例")
+    if req.target is not None:
+        v = rules.check_pre(p, a.id, req.target, req.inputs, conn)
+        if v.result == "no":
+            raise Rejection("precondition", a.id, failed=v.failed)
+        if v.result == "missing":
+            raise Rejection("missing_info", a.id, missing=v.missing)
+
+
+def _invoke(p, registry, req, conn, g: Gathered) -> Receipt:
     a = p.activity(req.activity_id)
     with conn.transaction():
         root = _lock(conn, p, req.target)
-        if req.target is not None and not _exists(conn, p, req.target):
-            raise Rejection("not_found", a.id)
-        if req.actor[1] not in a.roles:
-            raise Rejection("permission", a.id)
-        if a.pre is not None and req.target is None:
-            raise ValueError(f"{a.id} 有前置条件，请求必须给出前置条件所指的实例")
-        if req.target is not None:
-            v = rules.check_pre(p, a.id, req.target, req.inputs, conn)
-            if v.result == "no":
-                raise Rejection("precondition", a.id, failed=v.failed)
-            if v.result == "missing":
-                raise Rejection("missing_info", a.id, missing=v.missing)
+        _allowed(conn, p, req)
         handler = registry.get(a.id)
-        writes = handler(HandlerContext(req, conn, p, registry))
+        writes = handler(HandlerContext(req, conn, p, registry, g.data))
         _check_scope(a, writes.rows)
         written, transition = {}, None
         obj = p.object(a.object) if a.object else None
@@ -445,5 +504,5 @@ def _invoke(p, registry, req, conn, started, rid) -> Receipt:
                         f"{pol['id']}:{eid}:{pk}", obj=(then_obj.table, pk)))
         run_id = _record(conn, p, req, "ok", {"transition": transition, "events": events, "tasks": task_ids,
                                               "policies_disabled": disabled, "withheld": withheld,
-                                              "removed": removed}, started, rid)
+                                              "removed": removed}, g.started, g.run_id)
     return Receipt(a.id, transition, written, list(events), task_ids, p.version, run_id, flags, withheld, removed)

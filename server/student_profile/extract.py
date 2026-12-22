@@ -58,25 +58,37 @@ def _grade_items(scores, existing):
     return items
 
 
+def gather(ctx) -> dict:
+    """读模板、调大模型（事务外）。"""
+    i, sid = ctx.request.inputs, ctx.request.target[1]
+    fid = i.get("文件")
+    text, _ = _source(ctx)
+    scores = (ctx.extension(TEMPLATE)({"原始文件": fid}).get("成绩") or []) if fid else []
+    if scores:
+        return {"成绩": scores}
+    name = ctx.conn.execute("SELECT name FROM student WHERE id = %s", (sid,)).fetchone()[0]
+    return ctx.extension(AI)({"原文": text, "已有背景事实": _facts(ctx, sid), "学生姓名": name})
+
+
+def _source(ctx) -> tuple[str, str]:
+    """(原文, 来源)：上传的文件取解析出的文字，否则为粘贴的文本。"""
+    fid = ctx.request.inputs.get("文件")
+    if not fid:
+        return ctx.request.inputs.get("原文") or "", VERBAL
+    row = ctx.conn.execute("SELECT parsed_text FROM stored_file WHERE id = %s AND parse_status = 'parsed'", (fid,)).fetchone()
+    if row is None:
+        raise ValueError(f"文件 {fid} 还没有解析出文字")
+    return row[0], FILE
+
+
 def handler(clock):
     def extract(ctx):
-        i, sid = ctx.request.inputs, ctx.request.target[1]
-        fid = i.get("文件")
-        if fid:
-            row = ctx.conn.execute("SELECT parsed_text FROM stored_file WHERE id = %s AND parse_status = 'parsed'", (fid,)).fetchone()
-            if row is None:
-                raise ValueError(f"文件 {fid} 还没有解析出文字")
-            text, source = row[0], FILE
-        else:
-            text, source = i.get("原文") or "", VERBAL
-        existing = _facts(ctx, sid)
-        name = ctx.conn.execute("SELECT name FROM student WHERE id = %s", (sid,)).fetchone()[0]
-        scores = (ctx.extension(TEMPLATE)({"原始文件": fid}).get("成绩") or []) if fid else []
+        sid, fid, out = ctx.request.target[1], ctx.request.inputs.get("文件"), ctx.gathered
+        text, source = _source(ctx)
         extra = {"待追问": [], "给你的事项": [], "编造请求": []}
-        if scores:
-            items = _grade_items(scores, existing)
+        if out.get("成绩"):
+            items = _grade_items(out["成绩"], _facts(ctx, sid))
         else:
-            out = ctx.extension(AI)({"原文": text, "已有背景事实": existing, "学生姓名": name})
             items, categories = [], set(ctx.projection.object("背景事实").members["类别"].values.values())
             for d in out.get("草稿") or []:
                 f = dict(d.get("事实") or {})

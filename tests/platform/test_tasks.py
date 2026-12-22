@@ -148,3 +148,47 @@ def test_the_error_kept_on_a_task_does_not_repeat_the_data_in_the_message(conn):
         tasks.run_one(conn, {"a": broken, "b": explained}, T0)
     errors = dict(conn.execute("SELECT id::text, error FROM task").fetchall())
     assert errors == {a: "ValueError", b: "官网列表页打不开"}
+
+
+def test_a_task_gathers_outside_the_transaction_then_writes_in_one(conn):
+    from psycopg.pq import TransactionStatus
+    seen = []
+
+    def work(c, params, gathered):
+        seen.append(("write", c.info.transaction_status == TransactionStatus.IDLE, gathered))
+        return {}
+    work.gather = lambda c, params: seen.append(("gather", c.info.transaction_status == TransactionStatus.IDLE)) or "网页"
+    tasks.enqueue(conn, "k", {}, "a")
+    tasks.run_one(conn, {"k": work}, T0)
+    assert seen == [("gather", True), ("write", False, "网页")]
+
+
+def test_a_task_that_keeps_killing_its_worker_is_given_up_after_three_attempts(conn):
+    tid = tasks.enqueue(conn, "k", {}, "a")
+    for i in range(3):
+        assert tasks.claim(conn, T0 + timedelta(hours=i)).id == tid
+    assert tasks.claim(conn, T0 + timedelta(hours=3)) is None
+    assert status(conn, tid) == ("failed", 3)
+
+
+def test_a_worker_that_lost_its_lease_writes_nothing(conn):
+    """租约过期后任务被别人领走：原来的执行者写不进去，避免同一任务写两次。"""
+    tid = tasks.enqueue(conn, "k", {}, "a")
+
+    def slow(c, params, gathered):
+        c.execute("INSERT INTO task (kind, params, idempotency_key) VALUES ('trace', '{}', 'trace')")
+        return {}
+    slow.gather = lambda c, params: tasks.claim(c, T0 + timedelta(hours=1))
+    tasks.run_one(conn, {"k": slow}, T0)
+    assert conn.execute("SELECT count(*) FROM task WHERE kind = 'trace'").fetchone() == (0,)
+    assert status(conn, tid) == ("running", 2)
+
+
+def test_a_long_task_keeps_its_lease(db, conn):
+    import time
+    tid = tasks.enqueue(conn, "k", {}, "a")
+    t = tasks.claim(conn, T0)
+    before = conn.execute("SELECT lease_until FROM task").fetchone()[0]
+    with tasks.keep_lease(db, t, clock=lambda: T0 + timedelta(minutes=3), every=0.05):
+        time.sleep(0.3)
+    assert conn.execute("SELECT lease_until FROM task WHERE id = %s", (tid,)).fetchone()[0] > before

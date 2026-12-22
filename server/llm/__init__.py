@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import re
+import threading
 import time
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
@@ -116,11 +117,13 @@ def _clean(messages, names):
 
 @dataclass
 class Llm:
+    """slots：同时进行的结构化与看图调用不超过 2 个，避免费用突增（tasks.md 第 3 节）；问 AI 的流式调用不在此列。"""
     config: Config
     db_url: str
     transport: httpx.BaseTransport | None = None
     sleep: object = time.sleep
     clock: object = field(default=lambda: datetime.now(timezone.utc))
+    slots: object = field(default_factory=lambda: threading.BoundedSemaphore(2), repr=False)
 
     def structured(self, task: str, messages: list, schema: dict, run_id, names: dict | None = None):
         """结构化输出：返回 (解析后的 JSON, Usage)。输出格式写进系统消息（接口只保证 JSON 对象，不校验结构）。"""
@@ -159,7 +162,7 @@ class Llm:
         body = {"model": model, "messages": messages} | ({"response_format": {"type": "json_object"}} if json_mode else {})
         headers = {"Authorization": f"Bearer {self.config.api_key}"}
         started, retries, error = time.monotonic(), 0, None
-        with httpx.Client(transport=self.transport, timeout=self.config.timeout) as http:
+        with self.slots, httpx.Client(transport=self.transport, timeout=self.config.timeout) as http:
             while True:
                 try:
                     r = http.post(f"{self.config.base_url}/chat/completions", json=body, headers=headers)

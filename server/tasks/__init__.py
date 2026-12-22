@@ -5,8 +5,15 @@
 from __future__ import annotations
 
 import json
+import logging
+import threading
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+
+import psycopg
+
+log = logging.getLogger(__name__)
 
 
 def enqueue(conn, kind: str, params: dict, idempotency_key: str, after=(), obj: tuple[str, object] | None = None) -> str:
@@ -70,9 +77,38 @@ def provide_input(conn, task_id: str, text: str, resumers: dict) -> dict:
     return result
 
 
+class LeaseLost(Exception):
+    """租约过期后任务已由别的执行者领走。"""
+
+
+@contextmanager
+def keep_lease(db_url: str, t: Task, clock, every: float = 60):
+    """执行期间定时续约，自己用一个连接；任务已不归本执行者的不续。"""
+    stop = threading.Event()
+
+    def beat():
+        while not stop.wait(every):
+            try:
+                with psycopg.connect(db_url, autocommit=True) as c:
+                    c.execute("UPDATE task SET lease_until = %s WHERE id = %s AND status = 'running' AND attempts = %s",
+                              (clock() + LEASE, t.id, t.attempts))
+            except psycopg.Error:
+                log.warning("任务 %s 续约失败，下次再试", t.id)
+    th = threading.Thread(target=beat, daemon=True)
+    th.start()
+    try:
+        yield
+    finally:
+        stop.set()
+        th.join()
+
+
 def claim(conn, now: datetime, lease: timedelta = LEASE) -> Task | None:
-    """领取一个可执行的任务：待执行且已到点、依赖都已完成；或执行中而租约已过期（执行者卡住或重启）。"""
+    """领取一个可执行的任务：待执行且已到点、依赖都已完成；或执行中而租约已过期（执行者卡住或重启）。
+    次数用完仍没有结论的（每次都让执行者中断）记为失败，不再领取。"""
     with conn.transaction():
+        conn.execute("UPDATE task SET status = 'failed', error = '执行中断', lease_until = NULL, updated_at = now()"
+                     " WHERE status = 'running' AND lease_until < %s AND attempts > %s", (now, len(BACKOFF)))
         row = conn.execute(
             """UPDATE task SET status = 'running', lease_until = %(lease)s, attempts = attempts + 1, updated_at = now()
                WHERE id = (
@@ -86,31 +122,42 @@ def claim(conn, now: datetime, lease: timedelta = LEASE) -> Task | None:
     return None if row is None else Task(str(row[0]), row[1], row[2], row[3])
 
 
-def run_one(conn, handlers: dict, now: datetime) -> str | None:
-    """领取并执行一个任务，返回任务 ID；没有可执行的返回 None。"""
+def run_one(conn, handlers: dict, now: datetime, lease=lambda t: nullcontext()) -> str | None:
+    """领取并执行一个任务，返回任务 ID；没有可执行的返回 None。lease(任务)：执行期间续约的上下文（keep_lease）。
+
+    处理函数带 gather(conn, params) 的先在事务外取数，再以 handler(conn, params, 取到的结果) 在事务内写入。"""
     t = claim(conn, now)
     if t is None:
         return None
+    with lease(t):
+        _run(conn, handlers[t.kind], t, now)
+    return t.id
+
+
+def _run(conn, handler, t: Task, now: datetime) -> None:
+    def close(sets: str, *args) -> bool:
+        """了结任务：只在它仍归本次领取时有效。"""
+        return conn.execute(f"UPDATE task SET {sets}, lease_until = NULL, updated_at = now()"
+                            " WHERE id = %s AND status = 'running' AND attempts = %s", (*args, t.id, t.attempts)).rowcount == 1
     try:
+        gather = getattr(handler, "gather", None)
+        extra = (gather(conn, t.params),) if gather else ()
         with conn.transaction():
-            result = handlers[t.kind](conn, t.params)
-            conn.execute("UPDATE task SET status = 'done', result = %s, lease_until = NULL, updated_at = now() WHERE id = %s",
-                         (json.dumps(result, ensure_ascii=False, default=str), t.id))
+            result = handler(conn, t.params, *extra)
+            if not close("status = 'done', result = %s", json.dumps(result, ensure_ascii=False, default=str)):
+                raise LeaseLost(t.id)
+    except LeaseLost:
+        log.warning("任务 %s 的租约已过期并由别的执行者领走，本次结果作废", t.id)
     except NeedsInput as ex:
-        conn.execute("UPDATE task SET status = 'waiting_input', result = %s, lease_until = NULL, updated_at = now() WHERE id = %s",
-                     (json.dumps(ex.result, ensure_ascii=False, default=str), t.id))
+        close("status = 'waiting_input', result = %s", json.dumps(ex.result, ensure_ascii=False, default=str))
     except Blocked as ex:
-        conn.execute("UPDATE task SET status = 'blocked', rule_id = %s, lease_until = NULL, updated_at = now() WHERE id = %s",
-                     (ex.blocked_by, t.id))
+        close("status = 'blocked', rule_id = %s", ex.blocked_by)
         _keep_record(conn, ex)
     except Exception as ex:
         retry = t.attempts <= len(BACKOFF)
-        conn.execute(
-            "UPDATE task SET status = %s, run_after = %s, error = %s, lease_until = NULL, updated_at = now() WHERE id = %s",
-            ("pending" if retry else "failed", now + BACKOFF[t.attempts - 1] if retry else now,
-             str(ex)[:500] if isinstance(ex, Explained) else type(ex).__name__, t.id))
+        close("status = %s, run_after = %s, error = %s", "pending" if retry else "failed",
+              now + BACKOFF[t.attempts - 1] if retry else now, str(ex)[:500] if isinstance(ex, Explained) else type(ex).__name__)
         _keep_record(conn, ex)
-    return t.id
 
 
 def retry(conn, task_id: str) -> bool:

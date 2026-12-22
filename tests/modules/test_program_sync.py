@@ -273,3 +273,26 @@ def test_a_school_whose_list_page_cannot_be_read_is_reported_until_a_later_sync_
     env.client.post("/api/programs/resync")
     give_up()
     assert failures() == []
+
+
+def test_a_correction_made_while_pages_are_being_fetched_is_neither_blocked_nor_overwritten(env):
+    env.resync()
+    q = env.detail(R05)["requirements"][0]
+    page, pid, seen = env.detail(R05)["program_page"][0], env.programs()[R05]["id"], []
+
+    def edit(url, html):
+        if url == page:
+            seen.append(url)
+            with psycopg.connect(env.db) as c:  # 每次抓这个项目的页面时都没有锁着它
+                c.execute("SELECT 1 FROM program WHERE id = %s FOR UPDATE NOWAIT", (pid,))
+            if len(seen) == 1:
+                r = env.client.post(f"/api/requirements/{q['id']}/manual-corrections", json={"item": "ps_word_limit", "value": 450})
+                assert r.status_code == 200, r.text
+        return html
+
+    env.page["edit"] = edit
+    env.resync()
+    after = env.detail(R05)["requirements"][0]
+    assert len(seen) >= 2 and after["ps_word_limit"] == 450
+    assert after["pending"] == []  # 每次都取到了
+    assert [(x["official_value"], x["manual_value"]) for x in after["conflicts"]] == [("500", "450")]

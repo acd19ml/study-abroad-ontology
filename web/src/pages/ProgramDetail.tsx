@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Card, Checkbox, Descriptions, Empty, Form, Input, InputNumber, List, Modal, Radio, Segmented, Select, Space, Spin, Table, Tag, Typography } from "antd";
-import { api } from "../api";
+import { api, post } from "../api";
 import { ElementName, MemberLabel, MemberValue, useLabels } from "../model/labels";
 import { ActivityButton, RejectionNote, type Availability, type Rejected } from "../model/actions";
 import { ProgramTable, type ListData } from "./ProgramList";
@@ -53,9 +53,10 @@ export function ItemName({ item }: { item: string }) {
   return <span>{item}</span>;
 }
 
-async function post(path: string, body: unknown): Promise<Rejected | null> {
-  const r = await fetch(new Request(new URL(path, window.location.origin), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
-  return r.ok ? null : ((await r.json().catch(() => ({}))) as Rejected);
+/** 提交；成功返回 null，被拦下返回说明。 */
+async function submit(path: string, body: unknown, version?: number): Promise<Rejected | null> {
+  const [ok, data] = await post<Rejected>(path, body, version);
+  return ok ? null : data;
 }
 
 export function ProgramDetail() {
@@ -182,9 +183,9 @@ function PendingItems({ q, reload }: { q: Req; reload: () => void }) {
   const [form] = Form.useForm();
   const labels = useLabels();
   const values = open ? labels.members[`${REQ}/${open.item}`]?.values : undefined; // 有固定取值的项从中选
-  const submit = async () => {
+  const save = async () => {
     const v = await form.validateFields();
-    const r = await post(`/api/requirements/${q.id}/pending-items/verify`, { item: open!.item, ...v, value: v.value ?? null });
+    const r = await submit(`/api/requirements/${q.id}/pending-items/verify`, { item: open!.item, ...v, value: v.value ?? null });
     setErr(r);
     if (!r) { setOpen(null); reload(); }
   };
@@ -196,7 +197,7 @@ function PendingItems({ q, reload }: { q: Req; reload: () => void }) {
           <List.Item.Meta title={<ItemName item={p.item} />} description={p.reason} />
         </List.Item>
       )} />
-      <Modal open={!!open} title={open && <><ElementName id={A.verifyItem} />：<ItemName item={open.item} /></>} onOk={submit} onCancel={() => setOpen(null)} okText="保存" cancelText="取消">
+      <Modal open={!!open} title={open && <><ElementName id={A.verifyItem} />：<ItemName item={open.item} /></>} onOk={save} onCancel={() => setOpen(null)} okText="保存" cancelText="取消">
         <Form form={form} layout="vertical" initialValues={{ mode: "确认原值" }}>
           <Form.Item name="mode" label="核对方式"><Radio.Group options={["确认原值", "更正"]} /></Form.Item>
           <Form.Item name="value" label="核实后的值">
@@ -214,9 +215,9 @@ function Conflicts({ q, reload }: { q: Req; reload: () => void }) {
   const [open, setOpen] = useState<Conflict | null>(null);
   const [err, setErr] = useState<Rejected | null>(null);
   const [form] = Form.useForm();
-  const submit = async () => {
+  const save = async () => {
     const v = await form.validateFields();
-    const r = await post(`/api/conflicts/${open!.id}/confirm`, { plan: v.plan, value: v.none ? NO_LIMIT : v.value ?? null });
+    const r = await submit(`/api/conflicts/${open!.id}/confirm`, { plan: v.plan, value: v.none ? NO_LIMIT : v.value ?? null });
     setErr(r);
     if (!r) { setOpen(null); reload(); }
   };
@@ -230,7 +231,7 @@ function Conflicts({ q, reload }: { q: Req; reload: () => void }) {
             description={<><MemberValue object={CONFLICT} member="human_confirmation" value={c.human_confirmation} /> · {day(c.found_at)}</>} />
         </List.Item>
       )} />
-      <Modal open={!!open} title={<ElementName id={A.confirm} />} onOk={submit} onCancel={() => setOpen(null)} okText="保存" cancelText="取消">
+      <Modal open={!!open} title={<ElementName id={A.confirm} />} onOk={save} onCancel={() => setOpen(null)} okText="保存" cancelText="取消">
         <Form form={form} layout="vertical" initialValues={{ plan: "保留冲突，暂不裁决" }}>
           <Form.Item name="plan" label="选定方案"><Radio.Group options={["保留冲突，暂不裁决", "核实后更新手动修正"]} /></Form.Item>
           <Form.Item name="value" label="网申系统中核实的值"><InputNumber min={0} /></Form.Item>
@@ -247,9 +248,9 @@ function Correction({ q, reload }: { q: Req; reload: () => void }) {
   const [err, setErr] = useState<Rejected | null>(null);
   const [form] = Form.useForm();
   const labels = useLabels();
-  const submit = async () => {
+  const save = async () => {
     const v = form.getFieldsValue();
-    const r = await post(`/api/requirements/${q.id}/manual-corrections`, { item: v.item, value: v.none ? NO_LIMIT : v.value == null ? null : Number(v.value) });
+    const r = await submit(`/api/requirements/${q.id}/manual-corrections`, { item: v.item, value: v.none ? NO_LIMIT : v.value == null ? null : Number(v.value) });
     setErr(r);
     if (!r) { setOpen(false); reload(); }
   };
@@ -266,7 +267,7 @@ function Correction({ q, reload }: { q: Req; reload: () => void }) {
           </Form.Item>
           <Form.Item name="value" label="值" htmlFor="correction-value"><Input id="correction-value" inputMode="numeric" /></Form.Item>
           <Form.Item name="none" valuePropName="checked"><Checkbox>网申系统没有限制</Checkbox></Form.Item>
-          <Space><ActivityButton id={A.correct} actions={q.actions} onClick={submit} type="primary">保存</ActivityButton></Space>
+          <Space><ActivityButton id={A.correct} actions={q.actions} onClick={save} type="primary">保存</ActivityButton></Space>
           <RejectionNote r={err} />
         </Form>
       )}

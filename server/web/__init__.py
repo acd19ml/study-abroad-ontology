@@ -173,8 +173,9 @@ def _receipt(r):
             "removed": {t: [_key(x) for x in pks] for t, pks in r.removed.items()}, "model_version": r.model_version, "run_id": r.run_id}
 
 
-def command(request: Request, activity_id: str, target, inputs: dict):
-    """业务命令的统一处理（web.md 第 2 节）：主体从会话取；请求头 Idempotency-Key 幂等；If-Match 带目标的 row_version。"""
+def command(request: Request, activity_id: str, target, inputs: dict, before=None, after=None):
+    """业务命令的统一处理（web.md 第 2 节）：主体从会话取；请求头 Idempotency-Key 幂等；If-Match 带目标的 row_version。
+    before(连接) 返回响应则不执行，after(连接, 主体, 回执) 记附带的结果：都与活动同一事务（如了结草稿中的一条）。"""
     app = request.app
     p: Projection = app.state.projection
     now = app.state.clock()
@@ -205,6 +206,9 @@ def command(request: Request, activity_id: str, target, inputs: dict):
             if row is None or str(row[0]) != expected.strip('"'):
                 c.rollback()
                 return JSONResponse({"kind": "stale", "detail": "数据已被修改，请刷新后再操作"}, status_code=409)
+        if before is not None and (stop := before(c)) is not None:
+            c.rollback()
+            return stop
         try:
             r = invoke(p, app.state.registry, ActivityRequest(activity_id, target, inputs, (s.user_id, s.role), "page"), c)
         except Rejection as ex:
@@ -226,6 +230,8 @@ def command(request: Request, activity_id: str, target, inputs: dict):
                 return JSONResponse({"kind": "input", "activity_id": activity_id, "detail": str(ex)}, status_code=422)
             raise
         receipt = _receipt(r)
+        if after is not None:
+            after(c, s, receipt)
         if key:
             c.execute("UPDATE idempotency_key SET status_code = 200, receipt = %s WHERE subject = %s AND method = %s"
                       " AND path = %s AND key = %s",

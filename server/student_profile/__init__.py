@@ -29,6 +29,7 @@ def _now():
 def register(reg: Registry, projection, clock=None, llm_client=None, db_url=None) -> None:
     from server.student_profile import extract
     clock = clock or _now
+    reg.gathers(EXTRACT)(extract.gather)
     reg.handles(EXTRACT)(extract.handler(clock))
     reg.provides(extract.TEMPLATE)(extract.template_provider(db_url))
     reg.provides(extract.AI)(extract.ai_provider(llm_client))

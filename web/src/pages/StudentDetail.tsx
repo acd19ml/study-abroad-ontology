@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Alert, Button, Card, Collapse, Descriptions, Empty, Input, List, Select, Space, Spin, Tabs, Tag, Typography, Upload } from "antd";
-import { api } from "../api";
+import { api, post } from "../api";
 import { ElementName, MemberLabel, MemberValue, useLabels } from "../model/labels";
 import { AskButton } from "../ask/AskButton";
 import { ActivityButton, RejectionNote, type Rejected } from "../model/actions";
@@ -19,7 +19,7 @@ const GRADE = "grade";
 type Fact = Record<string, unknown> & {
   id: string; fact_no: string; category: string; content: string; source: string; provenance: string | null; score_item: string | null;
   score: number | null; test_date: string | null; corrections: { corrected_at: string; old_content: string; new_content: string }[];
-  source_texts: string[];
+  source_texts: string[]; row_version: number;
 };
 type SourceText = { id: string; pasted_at: string; text: string; source: string; file: string | null };
 type Detail = {
@@ -40,10 +40,10 @@ const minute = (t: string) => {
   return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
 };
 
-async function send(path: string, body: unknown): Promise<Rejected | null> {
-  const r = await fetch(new Request(new URL(path, window.location.origin), {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
-  return r.ok ? null : ((await r.json().catch(() => ({}))) as Rejected);
+/** 提交；成功返回 null，被拦下返回说明。 */
+async function submit(path: string, body: unknown, version?: number): Promise<Rejected | null> {
+  const [ok, data] = await post<Rejected>(path, body, version);
+  return ok ? null : data;
 }
 
 export function StudentDetail() {
@@ -188,15 +188,15 @@ function FileParse({ taskId }: { taskId: string }) {
     return () => { stop = true; };
   }, [taskId]);
   if (status !== "waiting_input") return null;
-  const submit = async () => {
-    const r = await send(`/api/tasks/${taskId}/pasted-text`, { text });
+  const save = async () => {
+    const r = await submit(`/api/tasks/${taskId}/pasted-text`, { text });
     if (r) setRejected(r); else setStatus("done");
   };
   return (
     <Alert type="warning" showIcon style={{ margin: "12px 0" }} message="这个文件读不出文字，请打开原文件，把正文粘贴在这里"
       description={<Space direction="vertical" style={{ width: "100%" }}>
         <Input.TextArea rows={4} value={text} onChange={(e) => setText(e.target.value)} />
-        <Button type="primary" disabled={!text.trim()} onClick={submit}>提交正文</Button>
+        <Button type="primary" disabled={!text.trim()} onClick={save}>提交正文</Button>
         <RejectionNote r={rejected} />
       </Space>} />
   );
@@ -212,7 +212,7 @@ function DraftReview({ id, studentId, byNo, onChange }: { id: string; studentId:
   if (!d) return <Spin />;
   const c = d.content;
   const done = () => { load(); onChange(); };
-  const discardAll = async () => { await send(`/api/fact-extractions/${id}/discard`, {}); done(); };
+  const discardAll = async () => { await submit(`/api/fact-extractions/${id}/discard`, {}); done(); };
   return (
     <Card title={<Space>AI 整理的草稿<Tag color="gold">待确认</Tag></Space>}
       extra={<Button size="small" onClick={discardAll}>整份丢弃</Button>}>
@@ -247,12 +247,12 @@ function DraftItem({ n, it, draft, studentId, byNo, onDone }: {
   const confirm = async () => {
     setRejected(null);
     const r = correcting
-      ? await send(`/api/background-facts/${linked!.id}/corrections`,
-        { content, provenance: it.fact.provenance ?? null, score: it.fact.score ?? null, draft, item: n })
-      : await send(`/api/students/${studentId}/background-facts`, { ...it.fact, category, content, draft, item: n });
+      ? await submit(`/api/background-facts/${linked!.id}/corrections`,
+        { content, provenance: it.fact.provenance ?? null, score: it.fact.score ?? null, draft, item: n }, linked!.row_version)
+      : await submit(`/api/students/${studentId}/background-facts`, { ...it.fact, category, content, draft, item: n });
     if (r) setRejected(r); else onDone();
   };
-  const discard = async () => { await send(`/api/fact-extractions/${draft}/discard`, { item: n }); onDone(); };
+  const discard = async () => { await submit(`/api/fact-extractions/${draft}/discard`, { item: n }); onDone(); };
 
   return (
     <Card size="small" data-testid={`draft-item-${n}`}>

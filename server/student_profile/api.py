@@ -29,24 +29,33 @@ def mount(app) -> None:
     categories = list(fact.members["类别"].values)
     api_name = {name: col for col, name in FACT_FIELDS.items()}
 
-    def draft_conflict(c, draft, item):
-        """确认草稿中的一条（Q-238）：草稿和这一条须待确认；否则返回 409。"""
+    def of_draft(draft, item, final):
+        """确认草稿中的一条（Q-238）：查它待确认、执行活动、了结它在同一事务，并锁住草稿，同时确认的只成一次。
+        返回交给 web.command 的前后两步；不是确认草稿的都为空。"""
         if draft is None:
-            return None
-        try:
-            d = control.get(p, c, draft)
-        except control.NotFound:
-            raise web.NotVisible()
-        items = d["content"]["items"]
-        if d["status"] != "pending" or item is None or not 0 <= item < len(items) or items[item]["status"] != "pending":
-            return JSONResponse({"kind": "draft_handled", "detail": "这一条已经处理过"}, status_code=409)
-        return None
+            return {}
+
+        def before(c):
+            try:
+                d = control.get(p, c, draft, lock=True)
+            except control.NotFound:
+                raise web.NotVisible()
+            items = d["content"]["items"]
+            if d["status"] != "pending" or item is None or not 0 <= item < len(items) or items[item]["status"] != "pending":
+                return JSONResponse({"kind": "draft_handled", "detail": "这一条已经处理过"}, status_code=409)
+
+        def after(c, s, receipt):
+            control.settle(c, draft, item, "confirmed", s.user_id, final, receipt)
+        return {"before": before, "after": after}
 
     def source_of(c, draft, sid_sql, sid_arg):
         """草稿所依据的背景原文（标识：学生、粘贴时间），确认时记为事实依据的原文（Q-239）。"""
         if draft is None:
             return None
-        pasted = control.get(p, c, draft)["content"].get("背景原文", {}).get("粘贴时间")
+        try:
+            pasted = control.get(p, c, draft)["content"].get("背景原文", {}).get("粘贴时间")
+        except control.NotFound:
+            raise web.NotVisible()
         row = c.execute(f"SELECT t.id FROM background_source_text t WHERE t.student_id = ({sid_sql}) AND t.pasted_at = %s",
                         (sid_arg, pasted)).fetchone() if pasted else None
         return str(row[0]) if row else None
@@ -55,11 +64,9 @@ def mount(app) -> None:
         return {str(i): f for i, f in c.execute(f"SELECT id, file_id FROM background_source_text WHERE student_id = ({sid_sql})"
                                                  " AND file_id IS NOT NULL", (sid_arg,))}
 
-    def confirm(c, s, draft, item, final, receipt, before=None):
-        if draft is not None and isinstance(receipt, dict):
-            control.settle(c, draft, item, "confirmed", s.user_id, final, receipt)
-        if isinstance(receipt, dict) and before:
-            # 删掉的背景原文的原始文件：没有别处再用就删除（旧成绩文件不保留，Q-188、Q-239）
+    def discard_files(c, receipt, before):
+        """删掉的背景原文的原始文件：没有别处再用就删除（旧成绩文件不保留，Q-188、Q-239）。"""
+        if isinstance(receipt, dict):
             gone = [before[t] for t in receipt.get("removed", {}).get("background_source_text", []) if t in before]
             if gone:
                 files.discard(c, app.state.data_dir, gone)
@@ -103,15 +110,13 @@ def mount(app) -> None:
                                test_module: Module | None = Body(None, embed=True, title="考试类别"),
                                draft: UUID | None = Body(None, embed=True), item: int | None = Body(None, embed=True),
                                s=Depends(subject), c=Depends(conn)):
-        if (bad := draft_conflict(c, draft, item)) is not None:
-            return bad
         inputs = {"类别": category, "内容": content, "来源": source, "出处": provenance, "成绩类型": score_type, "成绩项": score_item,
                   "分值": score, "考试日期": test_date, "签发日期": report_issue_date, "成绩单编号": report_number,
                   "考试类别": test_module}
         if (src := source_of(c, draft, "%s", id)) is not None:
             inputs[SOURCE] = src
         before = files_of(c, "%s", id)
-        return confirm(c, s, draft, item, inputs, web.command(request, RECORD, ("学生", str(id)), inputs), before)
+        return discard_files(c, web.command(request, RECORD, ("学生", str(id)), inputs, **of_draft(draft, item, inputs)), before)
 
     @api.post("/background-facts/{id}/corrections", operation_id="correct_background_fact")
     def correct_background_fact(request: Request, id: UUID = Path(title=FACT),
@@ -120,12 +125,10 @@ def mount(app) -> None:
                                 score: float | None = Body(None, embed=True, title="分值"),
                                 draft: UUID | None = Body(None, embed=True), item: int | None = Body(None, embed=True),
                                 s=Depends(subject), c=Depends(conn)):
-        if (bad := draft_conflict(c, draft, item)) is not None:
-            return bad
         inputs = {"内容": content, "出处": provenance, "分值": score}
         if (src := source_of(c, draft, "SELECT student_id FROM background_fact WHERE id = %s", id)) is not None:
             inputs[SOURCE] = src
-        return confirm(c, s, draft, item, inputs, web.command(request, CORRECT, (FACT, str(id)), inputs))
+        return web.command(request, CORRECT, (FACT, str(id)), inputs, **of_draft(draft, item, inputs))
 
     @api.post("/students/{id}/fact-extractions", operation_id="extract_background_facts", openapi_extra=RUNS_AS_TASK)
     def extract_background_facts(id: UUID = Path(title="学生"), text: str | None = Body(None, embed=True, title="原文"),

@@ -420,3 +420,4 @@ cases:
 - {id: C-338, target: rule.apply.sync_keeps_verified_item, source: Q-254, given: {参数.要求项: PS 写作要点, 项目要求.要求项出处: [], 项目要求.手动修正记录: [{手动修正记录.修正的要求项: PS 词数上限}]}, expect: 不触发}
 - {id: C-339, target: rule.apply.over_limit_not_pass, source: Q-255, given: {PS 版本.状态: 学生已最终确认, PS 版本.是否超长: 是}, expect: deny}
 - {id: C-340, target: act.apply.record_final_confirmation, source: Q-255, given: {PS 版本.状态: 检查合格, PS 版本.版本号: 1, PS 稿件.PS 版本: [{PS 版本.版本号: 1}], 申请.状态: 已放弃}, expect: 不满足}
+- {id: C-341, target: act.apply.send_checklist, source: Q-257, given: {申请.材料已全部定稿: 是, 申请.状态: 准备中, 申请.申请材料清单: {申请材料清单.申请: A}}, expect: 不满足}

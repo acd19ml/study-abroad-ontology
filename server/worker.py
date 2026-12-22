@@ -1,10 +1,13 @@
 """后台任务进程（模块设计 tasks.md）。B 类。
 
-运行：uv run python -m server.worker（DATABASE_URL 指向数据库）。每分钟登记到点的定时策略，其余时间循环领取并执行任务。
-发布 1 先用单线程；tasks.md 的 4 个执行线程在需要时再加。
+运行：uv run python -m server.worker（DATABASE_URL 指向数据库）。主线程每分钟登记到点的定时策略，
+4 个执行线程循环领取并执行任务：一次同步要抓很久，不能让顾问的文件解析和提取排在它后面。
 """
 from __future__ import annotations
 
+import logging
+import os
+import threading
 import time
 
 import psycopg
@@ -12,6 +15,8 @@ import psycopg
 from server import tasks
 from server.activity import task_handler
 
+log = logging.getLogger(__name__)
+THREADS = 4
 IDLE_SECONDS = 2
 SCHEDULE_EVERY = 60
 
@@ -30,20 +35,31 @@ def drain(db_url: str, projection, registry, now, limit: int = 10_000, extra: di
     return n
 
 
+def _loop(st, h) -> None:
+    """一个执行线程：循环领取并执行；连不上数据库等意外不让线程退出。"""
+    while True:
+        try:
+            with psycopg.connect(st.db_url, autocommit=True) as c:
+                while tasks.run_one(c, h, st.clock(), lease=lambda t: tasks.keep_lease(st.db_url, t, st.clock)) is not None:
+                    pass
+        except Exception:
+            log.exception("执行线程出错，稍后继续")
+        time.sleep(IDLE_SECONDS)
+
+
 def main() -> None:
     from server.main import create_app
     st = create_app().state
-    h, last = handlers(st.projection, st.registry, st.task_kinds), None
+    h = handlers(st.projection, st.registry, st.task_kinds)
+    for _ in range(int(os.environ.get("WORKER_THREADS", THREADS))):
+        threading.Thread(target=_loop, args=(st, h), daemon=True).start()
     while True:
-        now = st.clock()
-        with psycopg.connect(st.db_url, autocommit=True) as c:
-            if last is None or (now - last).total_seconds() >= SCHEDULE_EVERY:
-                with c.transaction():
-                    tasks.schedule_due(c, st.projection, now)
-                last = now
-            ran = tasks.run_one(c, h, now)
-        if ran is None:
-            time.sleep(IDLE_SECONDS)
+        try:
+            with psycopg.connect(st.db_url, autocommit=True) as c, c.transaction():
+                tasks.schedule_due(c, st.projection, st.clock())
+        except Exception:
+            log.exception("登记定时任务出错，稍后继续")
+        time.sleep(SCHEDULE_EVERY)
 
 
 if __name__ == "__main__":

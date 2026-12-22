@@ -105,6 +105,21 @@ def register(reg: Registry, deps: Deps) -> None:
             return None
         return [(None, {"学校": inputs["学校"], "来源": inputs.get("来源"), **x}) for x in inputs["项目"]]
 
+    # ---------- 取官网页面：在事务外（tasks.run_one），抓取期间顾问照常能改 ----------
+    @reg.gathers(SYNC)
+    def fetch_sync(ctx):
+        if ctx.request.target is not None:
+            _, school, name, pages = _identity(ctx.conn, ctx.request.target[1])
+            return ctx.extension(SITE_PARSER)({"学校": {"学校名称": school}, "申请项目": {"项目名称": name, "官网页面集合": pages or []}})
+        return _find_new(ctx) if "学校" in ctx.request.inputs else None
+
+    @reg.gathers(QUERY)
+    def fetch_query(ctx):
+        inputs = ctx.request.inputs
+        return ctx.extension(SITE_PARSER)({"学校": {"学校名称": inputs.get("学校")},
+                                           "申请项目": {"项目名称": inputs.get("项目名称"),
+                                                    "官网页面集合": [inputs["入口页"]] if inputs.get("入口页") else []}})
+
     # ---------- 月度同步官网 ----------
     @reg.handles(SYNC)
     def sync(ctx):
@@ -118,10 +133,10 @@ def register(reg: Registry, deps: Deps) -> None:
     @reg.handles(QUERY)
     def query(ctx):
         conn, p, inputs = ctx.conn, ctx.projection, ctx.request.inputs
-        out = ctx.extension(SITE_PARSER)({"学校": {"学校名称": inputs.get("学校")},
-                                          "申请项目": {"项目名称": inputs.get("项目名称"),
-                                                   "官网页面集合": [inputs["入口页"]] if inputs.get("入口页") else []}})
+        out = ctx.gathered
         school, prog = out["学校"], out["申请项目"]
+        # 同一学校的新项目可能同时入库：依次写，后来的看得到先建的学校和项目
+        conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (school["学校名称"],))
         day, now = today(school["学校名称"]), deps.clock()
         rows = []
         found = conn.execute("SELECT id FROM school WHERE school_name = %s", (school["学校名称"],)).fetchone()
@@ -167,8 +182,14 @@ def register(reg: Registry, deps: Deps) -> None:
         return Writes(rows=rows, events=[CHANGED] if created else [])
 
 
-def _discover(ctx, schools):
-    """读列表：库中没有的项目、已有项目缺少的申请季，经“发现新项目”交给查询（2.1 第 2、3 步）。"""
+def _identity(conn, pid):
+    return conn.execute(
+        "SELECT s.id, s.school_name, coalesce(p.program_name_en, p.program_name), p.program_page"
+        " FROM program p JOIN school s ON s.id = p.school_id WHERE p.id = %s", (pid,)).fetchone()
+
+
+def _find_new(ctx) -> list[dict]:
+    """读列表：库中没有的项目、已有项目缺少的申请季（2.1 第 2、3 步）。"""
     conn, name = ctx.conn, ctx.request.inputs["学校"]
     school = conn.execute("SELECT id FROM school WHERE school_name = %s", (name,)).fetchone()
     found = []
@@ -186,6 +207,13 @@ def _discover(ctx, schools):
         have = {r[0] for r in conn.execute("SELECT season FROM program_requirement WHERE program_id = %s", (row[0],))}
         for season in sorted(seasons - have):
             found.append({"项目名称": prog["项目名称"], "入口页": entry, "申请季": season})
+    return found
+
+
+def _discover(ctx, schools):
+    """列表中发现的经“发现新项目”交给查询；查询对已入库的不重复建。"""
+    conn, name, found = ctx.conn, ctx.request.inputs["学校"], ctx.gathered
+    school = conn.execute("SELECT id FROM school WHERE school_name = %s", (name,)).fetchone()
     rows = _source_policy_rows(conn, ctx.projection, schools.get(name), school[0]) if school else []
     if not found:
         return Writes(rows=rows, events=[])
@@ -196,11 +224,8 @@ def _sync_program(ctx, today, clock, schools):
     """一个已有项目：逐项比较并记录（2.2 第 4、5 步）。"""
     conn, p = ctx.conn, ctx.projection
     pid = ctx.request.target[1]
-    school_id, school, name, pages = conn.execute(
-        "SELECT s.id, s.school_name, coalesce(p.program_name_en, p.program_name), p.program_page"
-        " FROM program p JOIN school s ON s.id = p.school_id WHERE p.id = %s",
-        (pid,)).fetchone()
-    out = ctx.extension(SITE_PARSER)({"学校": {"学校名称": school}, "申请项目": {"项目名称": name, "官网页面集合": pages or []}})
+    school_id, school, _, pages = _identity(conn, pid)
+    out = ctx.gathered
     day, now = today(school), clock()
     writable = set(p.activity(SYNC).writes["program_requirement"])
     req_spec = p.object(REQ)

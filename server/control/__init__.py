@@ -45,8 +45,8 @@ def _row(conn, draft_id, lock=False):
     return row
 
 
-def get(p, conn, draft_id) -> dict:
-    r = _row(conn, draft_id)
+def get(p, conn, draft_id, lock=False) -> dict:
+    r = _row(conn, draft_id, lock)
     return {"id": str(r[0]), "activity_id": r[1], "target": _target(p, r[2], r[3]), "content": r[4], "status": r[5],
             "confirmed_by": str(r[6]) if r[6] else None, "confirmed_at": r[7].isoformat() if r[7] else None,
             "run_id": str(r[8]) if r[8] else None, "created_at": r[9].isoformat()}

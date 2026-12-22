@@ -26,7 +26,7 @@ export type Application = {
   selected_stream: string | null; status: string; other_materials_final: string | null; target_round: Round | null;
   round_window: string; ready_to_submit: string; materials_finalized?: string;
 };
-type Detail = Application & { rounds: Round[]; checklist: Item[]; checklist_sent: boolean;
+type Detail = Application & { row_version: number; rounds: Round[]; checklist: Item[]; checklist_sent: boolean;
   submit_corrections: { corrected_at: string; reason: string }[]; actions: Record<string, Availability> };
 
 const WINDOW_COLOR: Record<string, string> = { 开放中: "green", 滚动录取: "blue", 未开放: "default", 已截止: "red", 本申请季已截止: "red" };
@@ -59,9 +59,9 @@ export function ApplicationDetail() {
   if (d === undefined) return <Spin />;
   if (d === null) return <Empty description="没有这个申请" />;
 
-  const run = async (path: string, body: unknown = {}) => {
+  const run = async (path: string, body: unknown = {}, version?: number) => {
     setRejected(null);
-    const [ok, data] = await post<Rejected & { hint?: string }>(path, body);
+    const [ok, data] = await post<Rejected & { hint?: string }>(path, body, version);
     if (!ok) return setRejected(data);
     if (data.hint) setHint(data.hint);
     load();
@@ -79,7 +79,7 @@ export function ApplicationDetail() {
             children: <MemberValue object={APP} member="selected_stream" value={d.selected_stream} /> },
           { key: "round", label: <MemberLabel object={APP} member="target_round" />,
             children: <Space wrap><RoundWindow round={d.target_round} window={d.round_window} />
-              <ChangeRound d={d} onRun={(round) => run(`${base}/change-target-round`, { target_round: round })} /></Space> },
+              <ChangeRound d={d} onRun={(round) => run(`${base}/change-target-round`, { target_round: round }, d.row_version)} /></Space> },
           { key: "final", label: <MemberLabel object={APP} member="other_materials_final" />,
             children: <Space>
               <MemberValue object={APP} member="other_materials_final" value={d.other_materials_final} />

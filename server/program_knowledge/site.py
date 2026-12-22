@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import importlib
 import re
+import threading
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -138,6 +140,9 @@ def render_pages(cfg: dict) -> set[str]:
     return {pg["url"] for pg in pages if pg.get("fetch") == "render"}
 
 
+_TURN: dict = defaultdict(threading.Lock)
+
+
 def acquire(cfg: dict, url: str, fetch, store=None) -> str:
     """取一页（第 ③ 步）：按配置跳过要渲染的页面，按配置的特征识别站点验证页。失败抛 FetchFailed。
     store（page_store.Store）记下每次取页的结果，页面落在数据盘。"""
@@ -148,7 +153,8 @@ def acquire(cfg: dict, url: str, fetch, store=None) -> str:
         note("render")
         raise FetchFailed(url, "render")
     try:
-        html = fetch(url)
+        with _TURN[cfg.get("code", "")]:  # 多个任务同时执行时，同一所学校的页面仍依次取
+            html = fetch(url)
     except FetchFailed as ex:
         note(ex.kind, detail=ex.detail)
         raise

@@ -132,6 +132,11 @@ def _readable(read, *args):
 
 
 def handler(deps: Deps):
+    """任务处理函数：识别和看图耗时，在取数步骤做（事务外）；写结果在事务内。"""
+    def finish(conn, params, found):
+        _finish(conn, deps.version, params["file"], *found)
+        return {"file": params["file"], "step": found[0], "run_id": found[-1]}
+
     def parse(conn, params):
         from server import llm
         rid = str(uuid.uuid4())  # 解析运行的 ID：其间的大模型调用记到它上面；转粘贴时随等待内容带到续办（Q-246）
@@ -145,8 +150,7 @@ def handler(deps: Deps):
         tried = []
 
         def done(step, text):
-            _finish(conn, deps.version, params["file"], step, text, tried, started, rid)
-            return {"file": params["file"], "step": step, "run_id": rid}
+            return step, text, tried, started, rid
 
         text, broken = _readable(_text_layer, kind, data)
         tried.append({"step": "text_layer", "ok": usable(text), "chars": len((text or "").strip()),
@@ -178,7 +182,8 @@ def handler(deps: Deps):
             except LlmError as ex:
                 tried.append({"step": "vision", "ok": False, "reason": str(ex)[:200]})
         raise tasks.NeedsInput({"file": params["file"], "tried": tried, "run": rid})
-    return parse
+    finish.gather = parse
+    return finish
 
 
 def resumer(deps: Deps):

@@ -490,3 +490,27 @@ def test_a_background_activity_that_does_not_go_through_still_leaves_a_run_recor
     tasks.run_one(conn, {"activity": task_handler(P, reg)}, datetime(2027, 1, 1, tzinfo=timezone.utc))
     assert one(conn, "SELECT status FROM task") == (status,)
     assert conn.execute("SELECT activity_id, outcome FROM run").fetchall() == [("act.t.label_item", outcome)]
+
+
+def test_slow_gathering_happens_before_the_transaction_and_conditions_are_checked_again_after_it(conn, empty_db):
+    """抓网页、调大模型在事务外：期间不锁数据，别人能改；写入前按最新数据重新检查。"""
+    reg = Registry()
+
+    @reg.gathers("act.t.seal")
+    def look(ctx):
+        with psycopg.connect(empty_db) as other:
+            other.execute("SELECT 1 FROM box WHERE id = 1 FOR UPDATE NOWAIT")
+            other.execute("UPDATE box SET color = %s WHERE id = 1", (ctx.request.inputs["改成"],))
+        return "取到的内容"
+
+    @reg.handles("act.t.seal")
+    def seal(ctx):
+        return Writes(rows=[Row("box", ctx.request.target[1], {"note": ctx.gathered})])
+
+    with pytest.raises(Rejection) as ex:
+        invoke(P, reg, ActivityRequest("act.t.seal", ("盒子", 1), {"改成": "blue"}, CONSULTANT, "page"), conn)
+    assert ex.value.kind == "precondition"
+    conn.execute("UPDATE box SET color = 'red' WHERE id = 1")
+    invoke(P, reg, ActivityRequest("act.t.seal", ("盒子", 1), {"改成": "red"}, CONSULTANT, "page"), conn)
+    assert one(conn, "SELECT note, status FROM box WHERE id = 1") == ("取到的内容", "sealed")
+    assert conn.execute("SELECT outcome FROM run ORDER BY started_at").fetchall() == [("rejected",), ("ok",)]

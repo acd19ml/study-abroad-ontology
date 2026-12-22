@@ -171,3 +171,24 @@ def test_an_unreachable_service_is_retried_recorded_and_reported_as_a_model_erro
         client(db, down).structured("extract_facts", [{"role": "user", "content": "x"}], {}, run_id=None)
     with psycopg.connect(db) as c:
         assert c.execute("SELECT outcome, retries FROM llm_call").fetchall() == [("error", 2)]
+
+
+def test_no_more_than_two_calls_run_at_the_same_time(db):
+    import threading
+    import time
+    now, most, lock = [0], [0], threading.Lock()
+
+    def slow(req):
+        with lock:
+            now[0] += 1
+            most[0] = max(most[0], now[0])
+        time.sleep(0.1)
+        with lock:
+            now[0] -= 1
+        return reply('{"ok": true}')
+
+    c = client(db, slow)
+    threads = [threading.Thread(target=lambda: c.structured("x", [{"role": "user", "content": "x"}], {}, run_id=None)) for _ in range(5)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert most[0] == 2

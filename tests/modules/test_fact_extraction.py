@@ -166,3 +166,16 @@ def test_transcript_file_is_read_by_the_template_and_a_later_one_overwrites_the_
     assert all(g["source_texts"] == [new_text] for g in detail["facts"][0]["facts"])
     assert c.get(f"/api/files/{fid}").status_code == 404 and c.get(f"/api/files/{fid2}").status_code == 200
     assert len(list((c.app.state.data_dir / "files").rglob("*"))) - len(list((c.app.state.data_dir / "files").glob("*"))) == 1
+
+
+def test_confirming_the_same_item_twice_at_once_records_one_fact(env):
+    from concurrent.futures import ThreadPoolExecutor
+    c, replay = env
+    sid = student(c, "林晓")
+    d = extract_text(c, replay, sid, "new")
+    body = {**{k: v for k, v in d["content"]["items"][0]["fact"].items() if v is not None}, "draft": d["id"], "item": 0}
+    with ThreadPoolExecutor(4) as pool:
+        codes = sorted(r.status_code for r in pool.map(lambda _: c.post(f"/api/students/{sid}/background-facts", json=body), range(4)))
+    assert codes == [200, 409, 409, 409]
+    facts = [f for g in c.get(f"/api/students/{sid}").json()["facts"] for f in (g["facts"] if "facts" in g else [g])]
+    assert len(facts) == 1
