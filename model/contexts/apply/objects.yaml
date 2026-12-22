@@ -144,7 +144,7 @@ objects:
       type: 枚举
       values: [{key: single, name: 一篇完整的 PS}, {key: per_point, name: 按要点分别作答}]
       meaning: 官网对每个问题分别限定词数的（如“每题不超过 200 词”），按要点分别写回答，不是一整篇（Q-154）
-      when_empty: 官网没写；按一篇完整的 PS 处理（Q-205）
+      when_empty: 官网没写；按一篇完整的 PS 处理
       refs: [US-0401-AC5, US-0702-AC4, Q-205]
     - key: ps_point_word_limit
       name: 每个回答的词数上限
@@ -168,7 +168,7 @@ objects:
       name: 课程
       type: 文本
       meaning: 官网的课程介绍，写 PS 时使用
-      when_empty: 官网没写（Q-205）
+      when_empty: 官网没写
       refs: [US-0701-AC1, Q-205]
     - key: required_materials
       name: 材料要求
@@ -844,7 +844,7 @@ objects:
       name: 未达标原因
       type: 文本
       meaning: 记录客户确认仍申请时一并记录
-      when_empty: 客户还没确认仍申请，或没有未达标（Q-204）
+      when_empty: 客户还没确认仍申请，或没有未达标
       refs: [US-0506-AC1]
     - key: other_materials_final
       name: 其他材料已定稿
@@ -1023,7 +1023,7 @@ objects:
       name: 交付说明
       type: 文本
       meaning: 交顾问确认时附上的采用的关键要求及出处、使用的背景依据、检查结果、需要顾问决定的问题；每一版都有写作任务单（每个官方要点写什么、用哪些背景事实、篇幅，编写标准中不适用的维度及理由）：起草和修改时生成，学生自改稿由内容检查生成
-      when_empty: 还没生成：手动上传的稿件没有交付说明；学生自改稿在内容检查前为空（Q-204）
+      when_empty: 还没生成：手动上传的稿件没有交付说明；学生自改稿在内容检查前为空
       refs: [US-0707-AC1, US-0701-AC5, US-0706-AC8, Q-161]
   states:
     key: status

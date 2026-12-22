@@ -29,6 +29,6 @@
 | [16](issues/16-page-layout.md) | 页面布局按原型调整 | ready-for-human | 14 |
 | [17](issues/17-theme.md) | 正式主题 | ready-for-human | 16 |
 | [18](issues/18-release1-gaps.md) | 发布 1 需求缺口与文档维护 | ready-for-human | 17 |
-| [19](issues/19-official-details-three-schools.md) | 官网信息补全：浸大、理大、城大 | ready-for-human（浏览器走查和抽查未做） | 18 |
+| [19](issues/19-official-details-three-schools.md) | 官网信息补全：浸大、理大、城大 | ready-for-human（用户抽查未做） | 18 |
 | [20](issues/20-ai-extract-lingnan-eduhk.md) | 岭南、教大用 AI 抽取 | ready-for-agent（跑之前先估费用） | 19 |
 | [21](issues/21-empty-library-trial.md) | 空库端到端试用 | ready-for-human | 20 |

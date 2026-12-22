@@ -207,3 +207,14 @@ test("a value from the school-wide page says so, what the site leaves out is tol
   expect(screen.getByText("要点甲")).toBeTruthy();
   expect(screen.getByText("6.0 起")).toBeTruthy();
 });
+
+test("an item waiting to be checked never reads as if the site had no limit", async () => {
+  const req = DETAIL.requirements[0];
+  const named: Labels = { ...labels, members: { ...labels.members, [`${REQ}/ps_word_limit`]: { name: "词数甲", when_empty: "没有上限甲" } } };
+  const pending = [{ id: "x1", item: "ps_word_limit", reason: "原因甲", source_page: null, found_at: "2026-12-22", actions: {} }];
+  serve((_, path) => [200, path === "/api/programs" ? LIST : { ...DETAIL, requirements: [{ ...req, ps_word_limit: null, pending }] }]);
+  render(<LabelsProvider value={named}><MemoryRouter initialEntries={["/programs/p1"]}><Routes><Route path="/programs/:id" element={<ProgramDetail />} /></Routes></MemoryRouter></LabelsProvider>);
+  const row = (await screen.findAllByText("词数甲")).map((x) => x.closest("tr")).find(Boolean)!;
+  expect(row.textContent).toContain("还没取得");
+  expect(row.textContent).not.toContain("没有上限甲");
+});

@@ -103,6 +103,7 @@ def test_documents_other_than_the_ps_keep_their_length_and_format():
 def test_programme_documents_join_the_school_list_with_copies():
     r = parsed(*AIDM)
     names = [m["material"] for m in r.materials]
+    assert not any(n.endswith((" ii", " iii")) or " ii " in n for n in names)
     assert any("identity document" in n for n in names) and any("letter of interest" in n.lower() for n in names)
     assert {m["copies"] for m in r.materials if "reference" in m["material"].lower() and m.get("copies")} == {2}
     assert r.scopes["materials"] == "school"

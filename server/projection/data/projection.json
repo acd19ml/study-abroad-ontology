@@ -4442,7 +4442,7 @@
    "obj.apply.application/ineligible_reason": {
     "meaning": "记录客户确认仍申请时一并记录",
     "name": "未达标原因",
-    "when_empty": "客户还没确认仍申请，或没有未达标（Q-204）"
+    "when_empty": "客户还没确认仍申请，或没有未达标"
    },
    "obj.apply.application/other_materials_final": {
     "meaning": "PS 以外的材料是否都已定稿，由顾问在发出申请材料清单前确认；其他材料的定稿方式不在本次范围",
@@ -4920,7 +4920,7 @@
    "obj.apply.program_requirement/curriculum": {
     "meaning": "官网的课程介绍，写 PS 时使用",
     "name": "课程",
-    "when_empty": "官网没写（Q-205）"
+    "when_empty": "官网没写"
    },
    "obj.apply.program_requirement/interview": {
     "meaning": "是否面试、怎样安排，按官网写法",
@@ -4982,7 +4982,7 @@
      "per_point": "按要点分别作答",
      "single": "一篇完整的 PS"
     },
-    "when_empty": "官网没写；按一篇完整的 PS 处理（Q-205）"
+    "when_empty": "官网没写；按一篇完整的 PS 处理"
    },
    "obj.apply.program_requirement/ps_char_limit": {
     "meaning": "正文不超过的字符数；官网上常常看不到，由顾问依据网申系统手动补充。稿件的字符数由系统按“稿件计数算法”计算，与某家网申系统不一致时由用户反馈新需求（Q-178）",
@@ -5086,7 +5086,7 @@
    "obj.apply.ps_version/delivery_notes": {
     "meaning": "交顾问确认时附上的采用的关键要求及出处、使用的背景依据、检查结果、需要顾问决定的问题；每一版都有写作任务单（每个官方要点写什么、用哪些背景事实、篇幅，编写标准中不适用的维度及理由）：起草和修改时生成，学生自改稿由内容检查生成",
     "name": "交付说明",
-    "when_empty": "还没生成：手动上传的稿件没有交付说明；学生自改稿在内容检查前为空（Q-204）"
+    "when_empty": "还没生成：手动上传的稿件没有交付说明；学生自改稿在内容检查前为空"
    },
    "obj.apply.ps_version/language": {
     "meaning": "中文稿是可选的核对稿；递交的是英文稿。中文版和英文版是各自独立的版本，可以依据另一种语言已确认的版本生成（Q-228）。发布 1 只上传英文稿，上传活动固定写“英文”，不做自动识别（Q-228）",
@@ -15588,7 +15588,7 @@
      "key": "ineligible_reason",
      "meaning": "记录客户确认仍申请时一并记录",
      "type": "文本",
-     "when_empty": "客户还没确认仍申请，或没有未达标（Q-204）"
+     "when_empty": "客户还没确认仍申请，或没有未达标"
     },
     "kind": "记录属性",
     "name": "未达标原因",
@@ -17394,7 +17394,7 @@
      "key": "curriculum",
      "meaning": "官网的课程介绍，写 PS 时使用",
      "type": "文本",
-     "when_empty": "官网没写（Q-205）"
+     "when_empty": "官网没写"
     },
     "kind": "记录属性",
     "name": "课程",
@@ -17563,7 +17563,7 @@
      "key": "ps_answer_mode",
      "meaning": "官网对每个问题分别限定词数的（如“每题不超过 200 词”），按要点分别写回答，不是一整篇（Q-154）",
      "type": "枚举",
-     "when_empty": "官网没写；按一篇完整的 PS 处理（Q-205）"
+     "when_empty": "官网没写；按一篇完整的 PS 处理"
     },
     "kind": "记录属性",
     "name": "PS 作答方式",
@@ -17955,7 +17955,7 @@
      "key": "delivery_notes",
      "meaning": "交顾问确认时附上的采用的关键要求及出处、使用的背景依据、检查结果、需要顾问决定的问题；每一版都有写作任务单（每个官方要点写什么、用哪些背景事实、篇幅，编写标准中不适用的维度及理由）：起草和修改时生成，学生自改稿由内容检查生成",
      "type": "文本",
-     "when_empty": "还没生成：手动上传的稿件没有交付说明；学生自改稿在内容检查前为空（Q-204）"
+     "when_empty": "还没生成：手动上传的稿件没有交付说明；学生自改稿在内容检查前为空"
     },
     "kind": "记录属性",
     "name": "交付说明",
@@ -22217,5 +22217,5 @@
    }
   }
  },
- "version": "model-v0+8882243+dirty"
+ "version": "model-v0+e2bb313+dirty"
 }

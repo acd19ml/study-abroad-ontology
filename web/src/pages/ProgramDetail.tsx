@@ -171,7 +171,7 @@ function Items({ q, items, children }: { q: Req; items: string[]; children?: Rea
           <Space direction="vertical" size={2} style={{ width: "100%" }}>
             <div>
               {show(q[item]) && !labelled(item) ? <Long>{show(q[item])!}</Long>
-                : !show(q[item]) && DETAILS.has(item) && !known(item) ? <span className="value-empty">还没取得</span>  // 没读到，不等于官网没写
+                : !show(q[item]) && (pending.has(item) || (DETAILS.has(item) && !known(item))) ? <span className="value-empty">还没取得</span>  // 没读到，不等于官网没写
                   : <MemberValue object={REQ} member={item} value={show(q[item])} />}
               {pending.has(item) && show(q[item]) && <Tag color="orange" style={{ marginLeft: 8 }}>本次未核实</Tag>}
               {pending.has(item) && <Tag color="orange" style={{ marginLeft: 8 }}><ElementName id={PENDING} /></Tag>}

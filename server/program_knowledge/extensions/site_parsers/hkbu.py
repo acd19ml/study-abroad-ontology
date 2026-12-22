@@ -367,6 +367,8 @@ def on_offer(html, url, out):
 
 def documents_required(html, url, out):
     soup = BeautifulSoup(html, "html.parser")
+    for note in soup.find_all("sup"):  # 脚注号不是材料名称的一部分
+        note.decompose()
     materials = []
     for title, need in (("Essential", "required"), ("Supplementary", "optional")):
         head = soup.find(string=re.compile(rf"^\s*{title}\s*$"))
