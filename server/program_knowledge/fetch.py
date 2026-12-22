@@ -8,6 +8,7 @@
 """
 import os
 import ssl
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -18,6 +19,8 @@ from server.tasks import Explained
 UA = "Mozilla/5.0 (compatible; semantic-apply-sync/0.1)"
 TIMEOUT = 30
 RETRIES = 2
+_LEGACY = Path(__file__).resolve().parents[2] / "config" / "legacy-tls-hosts.txt"
+LEGACY_TLS_HOSTS = frozenset(h for line in _LEGACY.read_text(encoding="utf-8").splitlines() if (h := line.split("#")[0].strip()))
 
 
 class FetchFailed(Explained):
@@ -35,16 +38,21 @@ def _certificate(ex: BaseException) -> bool:
     return False
 
 
-def _verify():
+def _verify(url: str):
     # 由操作系统验证学校网站的证书链。部署显式配置的 CA 仍由 HTTPX 读取。
-    if os.environ.get("SSL_CERT_FILE") or os.environ.get("SSL_CERT_DIR"):
+    cafile, capath = os.environ.get("SSL_CERT_FILE"), os.environ.get("SSL_CERT_DIR")
+    legacy = httpx.URL(url).host in LEGACY_TLS_HOSTS
+    if (cafile or capath) and not legacy:
         return True
-    return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    context = ssl.create_default_context(cafile=cafile, capath=capath) if cafile or capath else truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    if legacy:  # 只放宽握手，证书和主机名仍核验（Q-269）
+        context.options |= ssl.OP_LEGACY_SERVER_CONNECT
+    return context
 
 
 def get(url: str, transport: httpx.BaseTransport | None = None) -> str:
     """取一页的文本；失败抛 FetchFailed。transport 供测试替换网络层。"""
-    kw: dict[str, Any] = {"transport": transport} if transport else {"verify": _verify()}
+    kw: dict[str, Any] = {"transport": transport} if transport else {"verify": _verify(url)}
     last = FetchFailed(url, "network")
     with httpx.Client(headers={"User-Agent": UA}, timeout=TIMEOUT, follow_redirects=False, **kw) as client:
         for _ in range(1 + RETRIES):

@@ -44,3 +44,4 @@ chem.hkbu.edu.hk                  # 浸大分析化学课程（工单 12）
 emba.hkbu.edu.hk                  # 浸大高级工商管理课程页（工单 12）
 dba.hkbu.edu.hk                   # 浸大工商管理博士课程页（工单 12）
 hkbulewi.wixsite.com               # 浸大教务处指定的全球社会研究项目网站（工单 12）
+www.eduhk.hk                      # 教大主站（工单 20，Q-269）
