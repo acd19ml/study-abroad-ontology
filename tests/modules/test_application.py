@@ -97,6 +97,19 @@ def test_target_round_is_empty_when_every_round_has_closed_or_there_are_none(env
     assert env.client.get(f"/api/applications/{app_id}").json()["target_round"] is None
 
 
+@pytest.mark.parametrize("dated, rolling, want", [
+    ([], [("滚动甲", "2026-11-01"), ("滚动乙", "2026-10-01")], "滚动乙"),
+    ([], [("滚动甲", "2026-11-01"), ("滚动乙", None)], "滚动乙"),  # 没有开放日期的按已开放
+    ([("第一批", "2027-01-15")], [("滚动甲", "2026-10-01")], "第一批"),
+    ([("第一批", "2026-11-01")], [("滚动甲", "2026-10-01")], "滚动甲")])
+def test_a_rolling_round_is_the_default_target_only_when_no_dated_round_is_still_open(env, dated, rolling, want):
+    pid, reqs = env.program("丁项目", rounds=dated)
+    for name, opens in rolling:
+        _ins(env.db, "application_round", program_requirement_id=reqs[""], round_name=name, opens_on=opens, rolling="yes")
+    app_id = _created(env.apply(pid))
+    assert env.client.get(f"/api/applications/{app_id}").json()["target_round"]["round_name"] == want
+
+
 def test_checklist_lists_the_ps_version_the_other_materials_and_the_selected_stream(env):
     pid, _ = env.program("丁项目", streams=("方向甲", "方向乙"), rounds=[("第一批", "2027-01-15")],
                          materials=[("Personal statement in English", "ps"), ("CV", "other"), ("Two references", "other")])

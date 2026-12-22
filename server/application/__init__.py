@@ -42,7 +42,8 @@ def register(reg: Registry, projection, clock=None) -> None:
 
     @reg.handles(INTENTION)
     def record_intention(ctx):
-        """建立申请（模块设计 2.1）：找适用的项目要求；目标批次没给时取还没截止的最早一批（学校所在地的今天）。"""
+        """建立申请（模块设计 2.1）：找适用的项目要求；目标批次没给时取还没截止的最早一批（学校所在地的今天），
+        没有时取滚动录取中开放最早的（Q-258）。"""
         pid, i = ctx.request.target[1], ctx.request.inputs
         stream = i.get("所选分支") or ""
         req = ctx.conn.execute("SELECT id FROM program_requirement WHERE program_id = %s AND season = %s AND stream = %s",
@@ -54,8 +55,10 @@ def register(reg: Registry, projection, clock=None) -> None:
         if target is None:
             today = rules.system_param(TODAY, ctx.projection, ctx.request.target, ctx.conn)
             row = ctx.conn.execute(
-                "SELECT id FROM application_round WHERE program_requirement_id = %s AND closes_on >= %s"
-                " ORDER BY closes_on, round_name LIMIT 1", (rid, today)).fetchone() if today else None
+                "SELECT id FROM application_round WHERE program_requirement_id = %s"
+                " AND (rolling = 'yes' OR closes_on >= %s)"
+                " ORDER BY rolling IS NOT DISTINCT FROM 'yes', CASE WHEN rolling = 'yes' THEN NULL ELSE closes_on END,"
+                " opens_on NULLS FIRST, round_name LIMIT 1", (rid, today)).fetchone() if today else None
             target = row[0] if row else None
         elif not ctx.conn.execute("SELECT 1 FROM application_round WHERE id = %s AND program_requirement_id = %s",
                                   (target, rid)).fetchone():
