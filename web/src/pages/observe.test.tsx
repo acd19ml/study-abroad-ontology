@@ -3,7 +3,6 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { LabelsProvider, type Labels } from "../model/labels";
-import { MeContext } from "../me";
 import { Observe } from "./Observe";
 import { RunDetail } from "./RunDetail";
 import { Ask } from "./Ask";
@@ -25,8 +24,8 @@ function serve(handler: Handler) {
 }
 const OP = { user_id: "u-op", login: "owner", role: "operator" };
 const CONS = { user_id: "u-c", login: "c1", role: "consultant" };
-const page = (path: string, me = OP) => render(
-  <MeContext.Provider value={me}><LabelsProvider value={labels}>
+const page = (path: string) => render(
+  <LabelsProvider value={labels}>
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route path="/observe" element={<Observe />} />
@@ -34,7 +33,7 @@ const page = (path: string, me = OP) => render(
         <Route path="/ask/:cid" element={<Ask />} />
       </Routes>
     </MemoryRouter>
-  </LabelsProvider></MeContext.Provider>,
+  </LabelsProvider>,
 );
 
 const ROW = { id: "r1", kind: "ask", activity_id: null, actor: "consultant", via: "page", outcome: "ok", status: "completed",
@@ -103,7 +102,7 @@ function askApi(marked = false): Handler {
 
 test("the asker marks an answer wrong with a note, once", async () => {
   serve(askApi());
-  page("/ask/c1", CONS);
+  page("/ask/c1");
   await userEvent.click(await screen.findByRole("button", { name: "答错了" }));
   await userEvent.type(screen.getByLabelText("说明（可不填）"), "学校写错了");
   await userEvent.click(screen.getByRole("button", { name: /提\s*交/ }));
@@ -111,16 +110,17 @@ test("the asker marks an answer wrong with a note, once", async () => {
   const post = calls.find((c) => c.method === "POST")!;
   expect(post.body).toEqual({ note: "学校写错了" });
   expect(post.headers.get("idempotency-key")).toBeTruthy();
-  expect(screen.queryByRole("link", { name: "查看运行" })).toBeNull();  // 顾问看不到跳转
 });
 
-test("the model owner sees the run link on answers and the operations menu", async () => {
+test("an answer marked before still shows as marked", async () => {
   serve(askApi(true));
-  page("/ask/c1", OP);
-  expect((await screen.findByRole("link", { name: "查看运行" })).getAttribute("href")).toBe("/observe/runs/r1");
-  expect(screen.getByText("已反馈")).toBeTruthy();
-  const shell = (me: typeof OP) => render(<MeContext.Provider value={me}><LabelsProvider value={labels}>
-    <MemoryRouter initialEntries={["/x"]}><Shell me={me} logout={() => {}} /></MemoryRouter></LabelsProvider></MeContext.Provider>);
+  page("/ask/c1");
+  expect(await screen.findByText("已反馈")).toBeTruthy();
+});
+
+test("the model owner sees the observatory only, the consultant sees the work pages only", async () => {
+  const shell = (me: typeof OP) => render(<LabelsProvider value={labels}>
+    <MemoryRouter initialEntries={["/x"]}><Shell me={me} logout={() => {}} /></MemoryRouter></LabelsProvider>);
   serve(() => [200, { items: [], missing_sources: [] }]);
   const a = shell(CONS);
   expect(a.container.textContent).not.toContain("运营");

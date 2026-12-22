@@ -1,9 +1,7 @@
 // 后台任务进度：轮询 GET /api/tasks/{id}（tasks.md 第 5 节），结束后通知页面刷新。
 import { useEffect, useState } from "react";
 import { Button, Tag } from "antd";
-import { Link } from "react-router-dom";
 import { api } from "../api";
-import { isOwner, useMe } from "../me";
 
 type Task = { id: string; status: string; attempts: number; error: string | null; run_id?: string | null; subtasks?: { total: number; done: number; failed: number } };
 const NAME: Record<string, [string, string]> = {
@@ -13,7 +11,6 @@ const NAME: Record<string, [string, string]> = {
 
 export function TaskProgress({ id, onDone }: { id: string; onDone?: () => void }) {
   const [t, setT] = useState<Task | null>(null);
-  const me = useMe();
   const [round, setRound] = useState(0);
   const retry = async () => {
     const { response } = await api.POST("/api/tasks/{task_id}/retry", { params: { path: { task_id: id } } });
@@ -36,7 +33,6 @@ export function TaskProgress({ id, onDone }: { id: string; onDone?: () => void }
   const [name, color] = NAME[t.status] ?? [t.status, "default"];
   return (
     <div>后台任务 <Tag color={color}>{name}</Tag>{t.subtasks && <span>{t.subtasks.done}/{t.subtasks.total}{t.subtasks.failed > 0 && `，失败 ${t.subtasks.failed}`}</span>}{t.error && <span>{t.error}</span>}
-      {t.status === "failed" && !t.subtasks && <Button size="small" type="link" onClick={retry}>重试</Button>}
-      {isOwner(me) && t.run_id && <Link to={`/observe/runs/${t.run_id}`}> 查看运行</Link>}</div>
+      {t.status === "failed" && !t.subtasks && <Button size="small" type="link" onClick={retry}>重试</Button>}</div>
   );
 }

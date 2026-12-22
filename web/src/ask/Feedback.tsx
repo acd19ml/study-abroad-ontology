@@ -1,15 +1,12 @@
-// 问 AI 回答底部（US-1901-AC5、US-1906-AC2）：提问本人标“答错了”（可附一句说明），模型负责人可跳到观测台的运行。
+// 问 AI 回答底部（US-1901-AC5）：提问本人标“答错了”（可附一句说明）。
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { Button, Input, Modal, Space, Tag } from "antd";
-import { isOwner, useMe } from "../me";
 
 const key = () => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`);
 
 export function AnswerFooter({ runId, status, marked, onMarked }: {
   runId?: string | null; status: string; marked?: boolean; onMarked: () => void;
 }) {
-  const me = useMe();
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState("");
   const [idem] = useState(key);  // 同一次标记重试用同一个幂等键
@@ -26,7 +23,6 @@ export function AnswerFooter({ runId, status, marked, onMarked }: {
   return (
     <Space size="small" className="ask-footer">
       {marked ? <Tag>已反馈</Tag> : <Button size="small" type="text" onClick={() => setOpen(true)}>答错了</Button>}
-      {isOwner(me) && <Link to={`/observe/runs/${runId}`}>查看运行</Link>}
       <Modal title="这个回答答错了" open={open} okText="提交" cancelText="取消" confirmLoading={busy} onOk={submit}
         onCancel={() => setOpen(false)}>
         <Input.TextArea aria-label="说明（可不填）" value={note} onChange={(e) => setNote(e.target.value)} rows={3}

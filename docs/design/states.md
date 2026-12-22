@@ -48,6 +48,7 @@ stateDiagram-v2
   student_final_confirmed --> check_passed : 撤销学生最终确认
   pending_check --> check_passed : 重新检查 PS [PS 版本.是否超长 = 否]
   pending_check --> check_failed : 重新检查 PS [PS 版本.是否超长 = 是]
+  check_failed --> check_passed : 重新检查 PS [PS 版本.是否超长 = 否]
   check_passed --> check_failed : 重新检查 PS [PS 版本.是否超长 = 是]
   student_final_confirmed --> check_failed : 重新检查 PS [PS 版本.是否超长 = 是]
 ```
@@ -64,7 +65,8 @@ stateDiagram-v2
 | 学生已最终确认 | 检查合格 | `act.apply.undo_final_confirmation` 撤销学生最终确认 | — | Q-180 | 1 |
 | 待检查 | 检查合格 | `act.apply.recheck_ps` 重新检查 PS | PS 版本.是否超长 = 否 | Q-180 | 1 |
 | 待检查 | 检查不合格 | `act.apply.recheck_ps` 重新检查 PS | PS 版本.是否超长 = 是 | BR-17, Q-180 | 1 |
+| 检查不合格 | 检查合格 | `act.apply.recheck_ps` 重新检查 PS | PS 版本.是否超长 = 否 | BR-17, Q-261 | 1 |
 | 检查合格 | 检查不合格 | `act.apply.recheck_ps` 重新检查 PS | PS 版本.是否超长 = 是 | BR-17, Q-180 | 1 |
 | 学生已最终确认 | 检查不合格 | `act.apply.recheck_ps` 重新检查 PS | PS 版本.是否超长 = 是 | BR-17, Q-180 | 1 |
 
-说明：修改不改变旧版本的状态，而是形成新版本（从“待检查”开始）。长度要求不可用时停在待检查；长度上限变化、待核对的上限经顾问核对、申请恢复时，由系统按当前要求重新检查当前版本，超长的改为检查不合格，任何时候都不出现超长而合格的版本（BR-17，Q-180）。
+说明：修改不改变旧版本的状态，而是形成新版本（从“待检查”开始）。长度要求不可用时停在待检查；长度上限变化、待核对的上限经顾问核对、申请恢复时，由系统按当前要求重新检查当前版本，超长的改为检查不合格，不再超长的恢复为检查合格（作废的最终确认不自动恢复，Q-261），任何时候都不出现超长而合格的版本（BR-17，Q-180）。

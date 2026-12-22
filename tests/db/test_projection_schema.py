@@ -70,7 +70,7 @@ def test_every_post_attribute_of_a_stored_object_is_in_the_write_scope():
 
 def test_transitions_and_policies_carry_their_conditions():
     with_when = [t for o in PROJ["objects"].values() for t in (o.get("states") or {}).get("transitions", []) if t.get("when")]
-    assert len(with_when) == 8
+    assert len(with_when) == 9  # 含 Q-261 的“不再超长即恢复合格”
     assert all(t["to"] in PROJ["objects"][n]["members"]["状态"]["values"]
                for n, o in PROJ["objects"].items() for t in (o.get("states") or {}).get("transitions", []))
     assert sum(1 for p in PROJ["policies"] if p.get("when")) == 5

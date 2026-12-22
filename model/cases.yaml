@@ -423,3 +423,5 @@ cases:
 - {id: C-341, target: act.apply.send_checklist, source: Q-257, given: {申请.材料已全部定稿: 是, 申请.状态: 准备中, 申请.申请材料清单: {申请材料清单.申请: A}}, expect: 不满足}
 - {id: C-342, target: act.apply.acknowledge_requirement_changes, source: Q-260, given: {申请.状态: 准备中}, expect: 满足}
 - {id: C-343, target: act.apply.acknowledge_requirement_changes, source: Q-260, given: {申请.状态: 已递交}, expect: 不满足}
+- {id: C-344, target: act.apply.recheck_ps, source: Q-261, transition_from: 检查不合格, given: {PS 版本.是否超长: 否}, expect: 检查合格}
+- {id: C-345, target: act.apply.recheck_ps, source: Q-261, transition_from: 检查不合格, given: {PS 版本.是否超长: 是}, expect: 状态不变}

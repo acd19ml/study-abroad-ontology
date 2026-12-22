@@ -11,7 +11,7 @@ import { PsDocument } from "./PsDocument";
 import { Ask } from "./Ask";
 import { Observe } from "./Observe";
 import { RunDetail } from "./RunDetail";
-import { isOwner, MeContext, type Me } from "../me";
+import { isOwner, type Me } from "../me";
 
 export type { Me };
 
@@ -19,7 +19,6 @@ export function Shell({ me, logout }: { me: Me; logout: () => void }) {
   const path = useLocation().pathname;
   const at = path.startsWith("/observe") ? "observe" : path.startsWith("/ask") ? "ask" : path.startsWith("/programs") ? "programs" : path.startsWith("/students") || path.startsWith("/applications") ? "students" : "workbench";
   return (
-    <MeContext.Provider value={me}>
     <Layout style={{ minHeight: "100vh" }}>
       <Layout.Header style={{ display: "flex", alignItems: "center", gap: 16 }}>
         <Menu theme="dark" mode="horizontal" selectedKeys={[at]} style={{ flex: 1 }} items={[
@@ -53,7 +52,6 @@ export function Shell({ me, logout }: { me: Me; logout: () => void }) {
         </Routes>}
       </Layout.Content>
     </Layout>
-    </MeContext.Provider>
   );
 }
 

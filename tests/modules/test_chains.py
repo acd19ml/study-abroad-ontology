@@ -1,6 +1,6 @@
 """业务链路（Q-256）：几个活动经策略和后台任务串起来的结果，只经接口操作和读取。
 单个活动的前置条件、转换、约束由基于模型的测试覆盖，这里只看串起来之后顾问看到什么。"""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import psycopg
 import pytest
@@ -16,7 +16,8 @@ from .test_ps import NOW, SIX_WORDS, _ins
 @pytest.fixture
 def env(empty_db):
     migrate(empty_db)
-    app = create_app(empty_db, clock=lambda: NOW)
+    at = [NOW]
+    app = create_app(empty_db, clock=lambda: at[0])
     client = login(TestClient(app), "consultant")
     db = psycopg.connect(empty_db, autocommit=True)
     school = _ins(db, "school", school_name="香港浸会大学", region="中国香港")
@@ -49,6 +50,7 @@ def env(empty_db):
             return self.post(f"/applications/{aid}/ps/manual-drafts", {"body": body}).json()["written"]["ps_version"][0]
 
         def correct(self, rid, value, item="ps_word_limit"):
+            at[0] += timedelta(minutes=1)  # 先后两次修正不在同一时刻
             return self.post(f"/requirements/{rid}/manual-corrections", {"item": item, "value": value})
 
         def ps(self, vid):
@@ -70,6 +72,22 @@ def test_a_limit_found_in_the_application_system_makes_the_waiting_draft_checkab
     env.correct(rid, 500)
     assert env.ps(vid) == ("check_passed", "否")
     assert env.pending(pid) == ["ps_points"]
+    env.post(f"/ps-versions/{vid}/record-final-confirmation")
+    assert env.ps(vid)[0] == "student_final_confirmed"
+
+
+def test_a_draft_that_fits_again_after_the_limit_is_raised_can_be_finalised_again(env):
+    """上限录小了、定稿作废 → 改回来 → 稿件恢复合格，核对还在，定稿要重新记（Q-261）。"""
+    aid, rid, _ = env.application()
+    env.correct(rid, 10)
+    vid = env.draft(aid)
+    env.post(f"/ps-versions/{vid}/record-student-review")
+    env.post(f"/ps-versions/{vid}/record-final-confirmation")
+    env.correct(rid, 5)
+    assert env.ps(vid) == ("check_failed", "是")
+    env.correct(rid, 10)
+    assert env.ps(vid) == ("check_passed", "否")
+    assert env.get(f"/ps-versions/{vid}")["student_reviewed_on"] is not None
     env.post(f"/ps-versions/{vid}/record-final-confirmation")
     assert env.ps(vid)[0] == "student_final_confirmed"
 

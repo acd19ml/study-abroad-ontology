@@ -24,5 +24,5 @@
 | [11](issues/11-release-acceptance.md) | 发布验收 | ready-for-agent | 10、12、13、14、15 |
 | [12](issues/12-school-page-config.md) | 扩充学校与页面配置 | resolved | 06 |
 | [13](issues/13-model-gaps-reliability.md) | 模型缺口与可靠性 | resolved | 10 |
-| [14](issues/14-workbench-ps-page.md) | 补齐工作台和 PS 稿件页 | claimed | 13 |
+| [14](issues/14-workbench-ps-page.md) | 补齐工作台和 PS 稿件页 | resolved | 13 |
 | [15](issues/15-deployment.md) | 部署与上线准备 | ready-for-agent | 13 |
