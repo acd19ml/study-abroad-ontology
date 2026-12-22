@@ -59,8 +59,8 @@ def test_site_verification_is_reported_with_the_official_source():
     result = site.parse_program(cfg, name, site.list_programs(cfg, fetch)[name], fetch)
     # 站点验证页按学校配置的特征在采集时识别（模块设计 2.0 第 ③ 步），这一页负责的各项都待核对
     assert result.pending["ps_word_limit"] == ("官网返回站点验证页，沿用上次核实值", source)
-    assert {k for k, (why, _) in result.pending.items() if "站点验证页" in why} == {
-        "ps_points", "ps_word_limit", "ps_limit_certainty", "ps_submission", "ps_extra"}
+    assert {k for k, (_, page) in result.pending.items() if page == source} == {
+        "ps_points", "ps_word_limit", "ps_point_word_limit", "ps_answer_mode", "ps_limit_certainty", "ps_submission", "ps_extra"}
 
 
 def test_a_statement_without_upload_or_extra_instructions_records_them_as_not_stated():

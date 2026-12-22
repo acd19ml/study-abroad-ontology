@@ -80,6 +80,37 @@ def test_resync_corrects_the_category_of_a_material_recorded_before_categories(e
     assert q["changes"] == []
 
 
+def test_details_are_recorded_with_the_level_of_their_source_and_with_scores_and_copies(env):
+    """补充信息入库（US-0401-AC10、AC11）：项目写了的标项目，没写的取全校的并标全校。"""
+    env.resync()
+    d = env.detail(CHINESE)
+    q = d["requirements"][0]
+    assert d["offering_unit"] and q["study_mode"] and q["teaching_language"] and q["tuition_fee"].startswith("HK$")
+    scope = {s["item"]: s["source_scope"] for s in q["sources"]}
+    assert (scope["tuition_fee"], scope["application_fee"], scope["language_requirement"]) == ("programme", "school", "school")
+    assert {x["exam"] for x in q["language_scores"]} >= {"IELTS", "TOEFL"}
+    assert [m["copies"] for m in q["materials"] if m["material"] == "Confidential Reference Form"] == [2]
+    assert [x["applicant_scope"] for x in env.detail(R05)["requirements"][0]["rounds"]] == ["non_local", "local"]
+
+
+def test_details_new_to_programmes_already_recorded_are_filled_in_without_differences(env):
+    """模型加成员以前入库的项目：第一次取到只是补上，不算官网有变化；以后变了才记。"""
+    env.resync()
+    with psycopg.connect(env.db, autocommit=True) as c:
+        c.execute("UPDATE program_requirement SET tuition_fee = NULL, study_mode = NULL")
+        c.execute("UPDATE program SET offering_unit = NULL")
+        c.execute("UPDATE requirement_material SET necessity = NULL, copies = NULL")
+        c.execute("DELETE FROM language_score_requirement")
+        c.execute("DELETE FROM requirement_item_source WHERE item IN ('tuition_fee', 'study_mode', 'language_scores')")
+    env.resync()
+    d = env.detail(R05)
+    q = d["requirements"][0]
+    assert d["offering_unit"] and q["tuition_fee"] and q["study_mode"] and q["language_scores"] and q["changes"] == []
+    env.page["edit"] = lambda url, html: html.replace("HK$", "HKD ") if "on-offer" in url else html
+    env.resync()
+    assert [c["item"] for c in env.detail(R05)["requirements"][0]["changes"]] == ["tuition_fee"]
+
+
 def test_discovered_program_uses_the_official_chinese_name_in_the_catalogue(env):
     env.resync()
     english = "Master of Arts (MA) in Chinese Literature, Language and Culture"

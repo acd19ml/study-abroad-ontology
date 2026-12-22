@@ -47,6 +47,10 @@ def load_elements():
     return out
 
 
+# 按子对象存的要求项在出处、待核对项、差异记录中用的标识
+ITEM_GROUPS = {"application_round": "rounds", "requirement_material": "materials"}
+
+
 def build(version: str) -> dict:
     els = load_elements()
     objs_by_key = T.load()
@@ -122,26 +126,7 @@ def build(version: str) -> dict:
             rel_b.setdefault(name_of[a], {"object": name_of[a], "many": many(left), "column": col,
                                           **({} if many(left) else {"inverse": True})})
 
-    facts = {}
-    fact_tables = {spec["source"].split("（")[0]: (t, spec) for t, spec in T.FACT_TABLES.items()}
-    for f in (e for e in els.values() if e["id"].startswith("fact.")):
-        owner = els.get(f["of"], {})
-        if owner.get("name") not in objects:
-            continue
-        # 留存的事实取值带编号；其余只有名称，编号即名称
-        spec = {"id": f["id"], "values": {(v["key"] if isinstance(v, dict) else v): (v["name"] if isinstance(v, dict) else v)
-                                          for v in f.get("values") or []}}
-        if f["id"] in fact_tables:  # 留存的事实读事实表；口径也带上，供写事实表的活动现算
-            t, s = fact_tables[f["id"]]
-            spec["retained"] = {"table": t, "column": [c for c, *_, in s["cols"] if c.endswith("_id")][0]}
-        if f.get("expr") is not None:
-            spec["expr"] = f["expr"]
-        elif "retained" not in spec:
-            spec["text"] = f.get("rule")
-        facts[f"{owner['name']}.{f['name']}"] = spec
-
     by_name = {o["name"]: (k, o) for k, o in in_db.items()}
-    retained_by_ref = {ref: f["retained"] for ref, f in facts.items() if "retained" in f}
 
     def column_of(ref):
         """后置结果中的“对象.成员” -> (表, 列)；不建表或不存储的返回 None。"""
@@ -162,6 +147,35 @@ def build(version: str) -> dict:
         if a.get("type") in T.REF_TYPES:
             return k, a["key"] + "_id"
         return k, a["key"]
+
+    def member_keys(x):
+        """{member: 对象.属性} 换成库中的要求项标识：列名（Q-254）；批次、材料按子对象存，整组一个标识。"""
+        if isinstance(x, dict) and set(x) == {"member"}:
+            table, column = column_of(x["member"])
+            return ITEM_GROUPS.get(table, column)
+        if isinstance(x, dict):
+            return {k: member_keys(v) for k, v in x.items()}
+        return [member_keys(v) for v in x] if isinstance(x, list) else x
+
+    facts = {}
+    fact_tables = {spec["source"].split("（")[0]: (t, spec) for t, spec in T.FACT_TABLES.items()}
+    for f in (e for e in els.values() if e["id"].startswith("fact.")):
+        owner = els.get(f["of"], {})
+        if owner.get("name") not in objects:
+            continue
+        # 留存的事实取值带编号；其余只有名称，编号即名称
+        spec = {"id": f["id"], "values": {(v["key"] if isinstance(v, dict) else v): (v["name"] if isinstance(v, dict) else v)
+                                          for v in f.get("values") or []}}
+        if f["id"] in fact_tables:  # 留存的事实读事实表；口径也带上，供写事实表的活动现算
+            t, s = fact_tables[f["id"]]
+            spec["retained"] = {"table": t, "column": [c for c, *_, in s["cols"] if c.endswith("_id")][0]}
+        if f.get("expr") is not None:
+            spec["expr"] = member_keys(f["expr"])
+        elif "retained" not in spec:
+            spec["text"] = f.get("rule")
+        facts[f"{owner['name']}.{f['name']}"] = spec
+
+    retained_by_ref = {ref: f["retained"] for ref, f in facts.items() if "retained" in f}
 
     def value_key(ref, name):
         obj, _, member = ref.partition(".")
@@ -230,14 +244,6 @@ def build(version: str) -> dict:
             "fixed": fixed,
             "emits": post.get("emits", []),
         }
-
-    def member_keys(x):
-        """{member: 对象.属性} 换成该成员的列名：库中的要求项按列名存（Q-254）。"""
-        if isinstance(x, dict) and set(x) == {"member"}:
-            return column_of(x["member"])[1]
-        if isinstance(x, dict):
-            return {k: member_keys(v) for k, v in x.items()}
-        return [member_keys(v) for v in x] if isinstance(x, list) else x
 
     obj_name = {o["id"]: o["name"] for o in els.values() if o["id"].startswith("obj.")}
     constraints = [

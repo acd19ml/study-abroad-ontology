@@ -1,4 +1,4 @@
-# 研究生院项目目录与 Applicant Statement（Q-153、Q-183）。
+# 研究生院项目目录（全部授课型硕士）、Applicant Statement 与全校申请说明（Q-153、Q-183、Q-266）。
 code: cityu
 school_name: 香港城市大学
 school_en: City University of Hong Kong
@@ -7,8 +7,9 @@ timezone: Asia/Hong_Kong
 parser: cityu
 list_page: https://www.cb.cityu.edu.hk/en/pg/taught-postgraduate-programmes/list
 entry_parser: programme
+skip_names: '^(?:Doctor (?:of|in) |Engineering Doctorate|Postgraduate Certificate)'   # 只收授课型硕士（Q-266）
 follow:
-  - '^https://www\.cb\.cityu\.edu\.hk/en/pg/programme/program-list/\d{4}/[\w-]+/[\w-]+/p(?:25|39|81)$'
+  - '^https://www\.cb\.cityu\.edu\.hk/en/pg/programme/program-list/\d{4}/[\w-]+/[\w-]+/p\d+[a-z]?$'
 source_priority: PS 写作要点、词数上限、提交方式和附带要求以研究生院 Applicant Statement 页为准。申请批次、入学要求与课程以研究生院项目页为准。
 item_sources:
   ps_points: applicant_statement
@@ -16,13 +17,21 @@ item_sources:
   ps_limit_certainty: applicant_statement
   ps_submission: applicant_statement
   ps_extra: applicant_statement
+  ps_answer_mode: applicant_statement
+  ps_point_word_limit: applicant_statement
 # 站点验证页的特征（采集时识别，相关项待核对）：后台请求可能拿到脚本或内嵌框架两种验证页，都引用这一资源。
 verification_markers:
   - /_Incapsula_Resource
+# scope: programme 表示这一页按项目分列要求，取到的算项目自己写的；没写的是全校统一说明，只补项目没写的（BR-42）。
 common_pages:
   - https://www.cityu.edu.hk/sgs/files/master_admission/Applicant_Statement.html
+  - https://www.cb.cityu.edu.hk/en/pg/taught-postgraduate-programmes/apply-now
+  - https://www.cb.cityu.edu.hk/en/pg/taught-postgraduate-programmes/entrance-requirements
 common_parsers:
-  - {parser: applicant_statement, url: 'https://www.cityu.edu.hk/sgs/files/master_admission/Applicant_Statement.html'}
+  - {parser: applicant_statement, scope: programme, url: 'https://www.cityu.edu.hk/sgs/files/master_admission/Applicant_Statement.html'}
+  - {parser: catalogue, scope: programme, url: 'https://www.cb.cityu.edu.hk/en/pg/taught-postgraduate-programmes/list'}
+  - {parser: apply_now, url: 'https://www.cb.cityu.edu.hk/en/pg/taught-postgraduate-programmes/apply-now'}
+  - {parser: entrance, url: 'https://www.cb.cityu.edu.hk/en/pg/taught-postgraduate-programmes/entrance-requirements'}
 program_names:
   p25: 文學碩士(傳播與新媒體)
   p39: 文學碩士(整合營銷傳播)

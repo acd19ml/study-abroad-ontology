@@ -24,6 +24,7 @@ def env(empty_db):
 
     class Env:
         db_url = empty_db
+        projection = app.state.projection
 
         def post(self, path, body=None, ok=True):
             r = client.post(f"/api{path}", json=body or {})

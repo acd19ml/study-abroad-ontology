@@ -25,8 +25,8 @@ def test_list_page_gives_program_names_and_entry_pages():
 def test_configured_program_reads_season_rounds_limits_and_conditions():
     r = parse(R05)
     assert r.season == "2027-09" and r.pending == {}
-    assert r.rounds == [{"round_name": "non-local", "opens_on": "2026-10-06", "closes_on": "2027-06-07"},
-                        {"round_name": "local", "opens_on": "2026-10-06", "closes_on": "2027-07-23"}]
+    assert r.rounds == [{"round_name": "non-local", "opens_on": "2026-10-06", "closes_on": "2027-06-07", "applicant_scope": "non_local"},
+                        {"round_name": "local", "opens_on": "2026-10-06", "closes_on": "2027-07-23", "applicant_scope": "local"}]
     assert r.values["ps_word_limit"] == 500 and r.values["ps_limit_certainty"] == "found"
     assert r.values["ps_points"] == "outlining the applicant's interests, and present knowledge/understanding of the field of the study"
     assert r.values["ps_submission"] == "fill_in"  # 学校配置
@@ -48,7 +48,9 @@ def test_concentration_is_a_stream_next_to_no_concentration():
 def test_discovered_program_with_unpublished_admissions_items_lists_them_as_pending():
     r = parse(CHINESE)
     assert r.season == "2027-09" and [x["closes_on"] for x in r.rounds] == ["2027-06-07", "2027-07-30"]
-    assert {"language_requirement", "ps_word_limit"} <= set(r.pending)
+    assert "ps_word_limit" in r.pending
+    # 项目页没写语言要求：用全校的，并标明来源范围（BR-42）
+    assert "6.5" in r.values["language_requirement"] and r.scopes["language_requirement"] == "school"
     assert "ps_word_limit" not in r.values and "ps_limit_certainty" not in r.values  # 没找到不推断为没有限制
     # 教务处项目页没写 PS 篇幅：交顾问到网申系统核实（Q-252）
     assert r.pending["ps_word_limit"][0] == r.pending["ps_points"][0] == "教务处项目页没写，请在网申系统核实"

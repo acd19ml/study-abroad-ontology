@@ -2,6 +2,8 @@
 import json
 from uuid import UUID
 
+from server import rules
+
 LIST = """
 WITH local AS (SELECT s.id AS school_id, (%(now)s::timestamptz AT TIME ZONE coalesce(%(tz)s::jsonb ->> s.school_name, 'UTC'))::date AS today
                FROM school s),
@@ -42,13 +44,18 @@ def program_list(conn, now, timezones: dict, country=None, school=None) -> dict:
 
 REQ_COLS = ("id", "season", "stream", "min_requirements", "language_requirement", "ps_points", "ps_answer_mode",
             "ps_point_word_limit", "ps_submission", "ps_extra", "curriculum", "ps_word_limit", "ps_char_limit",
-            "ps_limit_certainty", "obtained_by", "row_version")
+            "ps_limit_certainty", "study_mode", "teaching_language", "credits", "tuition_fee", "application_fee", "admission_deposit",
+            "scholarships", "interview", "pre_entry_courses", "programme_features", "career_prospects", "non_local_limits",
+            "contact_email", "language_need", "language_exemption", "obtained_by", "row_version")
 RECENT_CHANGES = 20
 CHILDREN = {  # 键：(表, 列, 排序)
-    "rounds": ("application_round", ("id", "round_name", "opens_on", "closes_on", "results_on", "rolling"),
+    "rounds": ("application_round", ("id", "round_name", "applicant_scope", "opens_on", "closes_on", "results_on", "rolling"),
                "closes_on NULLS LAST, round_name"),
     "min_conditions": ("min_condition_item", ("score_item", "min_value"), "score_item"),
-    "sources": ("requirement_item_source", ("item", "source_page", "verified_at"), "item"),
+    "sources": ("requirement_item_source", ("item", "source_page", "source_scope", "verified_at"), "item"),
+    "materials": ("requirement_material", ("material", "category", "necessity", "copies", "note"), "material"),
+    "language_scores": ("language_score_requirement", ("exam", "min_score", "validity", "not_accepted"), "exam"),
+    "documents": ("document_requirement", ("document_name", "necessity", "points", "length_limit", "format", "submission"), "document_name"),
     "pending": ("pending_requirement_item", ("id", "item", "reason", "source_page", "found_at"), "found_at, item"),
     "manual_corrections": ("manual_correction", ("id", "corrected_item", "corrected_value", "source", "corrected_at"),
                            "corrected_at DESC"),
@@ -69,9 +76,9 @@ def _rows(conn, sql, args, cols):
 def program_detail(conn, pid) -> dict | None:
     """各申请季（新的在前）、分支的要求，及材料要求、申请批次、出处、待核对项、手动修正、冲突（含已确认的）、最近的差异记录。
     窗口状态不在此现算：BA-L1 只定义了申请目标批次的窗口（fact.apply.round_window），界面按日期显示。"""
-    head = _rows(conn, "SELECT p.id, p.program_name, p.program_name_en, p.program_page, s.school_name, s.school_en, s.region"
+    head = _rows(conn, "SELECT p.id, p.program_name, p.program_name_en, p.program_page, p.programme_code, p.offering_unit, s.school_name, s.school_en, s.region"
                        " FROM program p JOIN school s ON s.id = p.school_id WHERE p.id = %s", (pid,),
-                 ("id", "program_name", "program_name_en", "program_page", "school_name", "school_en", "region"))
+                 ("id", "program_name", "program_name_en", "program_page", "programme_code", "offering_unit", "school_name", "school_en", "region"))
     if not head:
         return None
     out = head[0]
@@ -79,8 +86,6 @@ def program_detail(conn, pid) -> dict | None:
     reqs = _rows(conn, f"SELECT {', '.join(REQ_COLS)} FROM program_requirement WHERE program_id = %s ORDER BY season DESC, stream",
                  (pid,), REQ_COLS)
     for q in reqs:
-        q["materials"] = [{"material": m, "category": k} for m, k in conn.execute(
-            "SELECT material, category FROM requirement_material WHERE program_requirement_id = %s ORDER BY material", (q["id"],))]
         for key, (table, cols, order) in CHILDREN.items():
             q[key] = _rows(conn, f"SELECT {', '.join(cols)} FROM {table} WHERE program_requirement_id = %s ORDER BY {order}",
                            (q["id"],), cols)
@@ -96,6 +101,7 @@ UNION ALL
 SELECT 'pending', x.id::text, x.item, x.found_at, p.id::text, s.school_name || ' · ' || p.program_name, x.reason, x.source_page
 FROM pending_requirement_item x JOIN program_requirement q ON q.id = x.program_requirement_id
 JOIN program p ON p.id = q.program_id JOIN school s ON s.id = p.school_id
+WHERE EXISTS (SELECT 1 FROM application a WHERE a.program_requirement_id = q.id)
 ORDER BY 4 DESC
 """
 
@@ -114,12 +120,26 @@ WHERE status = 'failed' ORDER BY updated_at DESC
 """
 
 
-def workbench_items(conn, kinds: dict) -> list[dict]:
+NEEDS = "fact.apply.pending_needs_consultant"
+# 随所属要求项一起判断的
+MEMBER_OF = {"documents": "materials", "language_scores": "language_requirement",
+             "language_exemption": "language_requirement"}
+
+
+def _needs_consultant(p, conn, rec, item) -> bool:
+    """待核对的这一项要不要列进工作台（Q-266）：口径在 BA-L1，这里只把子项换成它所属的成员。"""
+    base = item.partition(":")[0]
+    value, _ = rules.compute(p, NEEDS, ("待核对项", rec), conn, given={"待核对项.要求项": MEMBER_OF.get(base, base)})
+    return value.value == "是"
+
+
+def workbench_items(conn, p, kinds: dict) -> list[dict]:
     """工作台事项（web.md 第 3 节）：未确认的冲突、待核对项、取官网失败的（活动的元素 ID 作类别）。kinds：'conflict'/'pending' -> 对象的元素 ID（界面据此取名称）。"""
     return [{"source": "program_knowledge", "category": f"requirement_{k}", "kind": kinds[k], "record": rec, "item": item, "at": _json(at),
              "title": title, "link": f"/programs/{pid}", "data": {} if reason is None else {
                  "reason": reason, "page": page, "where": "portal" if "网申系统" in reason else "site"}}  # 去网申系统核实，还是去官网核对（Q-252）
-            for k, rec, item, at, pid, title, reason, page in conn.execute(WORKBENCH)] + [
+            for k, rec, item, at, pid, title, reason, page in conn.execute(WORKBENCH).fetchall()
+            if k != "pending" or _needs_consultant(p, conn, rec, item)] + [
         {"source": "program_knowledge", "category": "fetch_failed", "kind": kinds[k], "record": rec, "item": None, "at": _json(at), "title": title,
          "note": error, "link": f"/programs/{pid}" if pid else "/programs"}
         for k, rec, at, pid, title, error in conn.execute(FAILED_FETCHES, ([k for k in kinds if k.startswith("act.")],))]

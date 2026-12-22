@@ -97,9 +97,9 @@ def test_detail_shows_each_season_and_stream_with_sources_pending_corrections_co
     assert (d["program_name"], d["school_name"], d["region"]) == ("传理学硕士", "香港浸会大学", "中国香港")
     assert [(q["season"], q["stream"]) for q in d["requirements"]] == [("2027-09", ""), ("2026-09", "")]  # 新的一季在前
     q = d["requirements"][0]
-    assert q["ps_word_limit"] == 500 and q["materials"] == [{"material": "PS", "category": "ps"}]
+    assert q["ps_word_limit"] == 500 and [(m["material"], m["category"]) for m in q["materials"]] == [("PS", "ps")]
     assert [x["round_name"] for x in q["rounds"]] == ["第一轮", "第三轮", "第二轮"]  # 按截止日期
-    assert q["sources"] == [{"item": "ps_word_limit", "source_page": "https://x.test/p", "verified_at": "2026-12-01"}]
+    assert q["sources"] == [{"item": "ps_word_limit", "source_page": "https://x.test/p", "source_scope": None, "verified_at": "2026-12-01"}]
     assert [(p["item"], p["reason"]) for p in q["pending"]] == [("item0", "页面改版")]
     assert [(m["corrected_item"], m["corrected_value"]) for m in q["manual_corrections"]] == [("ps_word_limit", "450")]
     # 人工确认后仍保留（BA-L1 冲突记录），由界面区分未确认的
@@ -139,8 +139,8 @@ def test_list_and_detail_carry_what_the_consultant_can_do_on_each_instance(seede
     assert q["conflicts"][0]["actions"] == {"act.apply.confirm_conflict": {"ok": True}}
 
 
-def test_workbench_lists_unconfirmed_conflicts_and_pending_items_with_a_link_to_the_program(seeded):
-    """工作台事项（web.md 第 3 节）：未确认的冲突、待核对项；已确认的冲突不再列出。"""
+def test_workbench_lists_unconfirmed_conflicts_with_a_link_to_the_program(seeded):
+    """工作台事项（web.md 第 3 节）：未确认的冲突；已确认的冲突不再列出。"""
     c, ids = seeded
     with psycopg.connect(c.app.state.db_url, autocommit=True) as db:
         rid = db.execute("SELECT id FROM program_requirement WHERE program_id = %s AND season = '2027-09'", (ids["传理"],)).fetchone()[0]
@@ -154,8 +154,8 @@ def test_workbench_lists_unconfirmed_conflicts_and_pending_items_with_a_link_to_
     conflicts = [x for x in mine if x["kind"] == "obj.apply.requirement_conflict"]
     assert [(x["record"], x["item"], x["link"]) for x in conflicts] == [(str(open_id), "ps_word_limit", f"/programs/{ids['传理']}")]
     assert conflicts[0]["title"] == "香港浸会大学 · 传理学硕士"
-    pending = [x for x in mine if x["kind"] == "obj.apply.pending_requirement_item"]
-    assert sorted(x["link"] for x in pending) == sorted([f"/programs/{ids['传理']}"] + [f"/programs/{ids['新闻']}"] * 3)
+    # 没有学生申请的项目，待核对项只在项目详情中显示（Q-266）；有申请的见 test_workbench.py
+    assert [x for x in mine if x["kind"] == "obj.apply.pending_requirement_item"] == []
 
 
 def test_a_requirement_carries_its_structured_minimum_conditions(seeded, empty_db):
@@ -165,11 +165,3 @@ def test_a_requirement_carries_its_structured_minimum_conditions(seeded, empty_d
         _ins(db, "min_condition_item", program_requirement_id=rid, score_item="雅思总分", min_value=6.5)
     [q] = c.get(f"/api/programs/{ids['教育']}").json()["requirements"]
     assert [(x["score_item"], x["min_value"]) for x in q["min_conditions"]] == [("雅思总分", 6.5)]
-
-
-def test_the_workbench_gives_the_source_page_of_a_pending_item(seeded, empty_db):
-    c, _ = seeded
-    with psycopg.connect(empty_db, autocommit=True) as db:
-        db.execute("UPDATE pending_requirement_item SET source_page = 'https://example.test/p' WHERE item = 'item2'")
-    pages = {x["item"]: x["data"]["page"] for x in c.get("/api/workbench-items").json()["items"] if x["category"] == "requirement_pending"}
-    assert pages["item2"] == "https://example.test/p" and pages["item1"] is None

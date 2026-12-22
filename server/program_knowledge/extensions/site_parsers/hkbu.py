@@ -5,12 +5,19 @@ import re
 
 from bs4 import BeautifulSoup
 
+from . import wording as w
+
+LANGUAGE = ["language_requirement", "language_scores", "language_need", "language_exemption"]
 AR_ITEMS = ["season", "rounds", "streams", "min_requirements", "language_requirement", "min_conditions",
-            "ps_word_limit", "ps_points", "ps_limit_certainty"]
+            "ps_word_limit", "ps_points", "ps_limit_certainty", "language_scores", "language_need", "language_exemption",
+            "materials", "documents", "credits", "scholarships", "interview", "pre_entry_courses", "programme_features",
+            "career_prospects", "contact_email", "admission_deposit", "non_local_limits"]
 ITEMS = {"ar_programme": AR_ITEMS, "af_programme": ["materials"], "af_structure": ["curriculum"],
          "comm_structure": ["curriculum"], "chi_structure": ["curriculum"],
          "mfa_structure": ["curriculum"], "daai_structure": ["curriculum"], "curriculum_section": ["curriculum"],
-         "music_structure": ["curriculum"]}
+         "music_structure": ["curriculum"],
+         "on_offer": ["offering_unit", "study_mode", "teaching_language", "tuition_fee"],
+         "documents_required": ["materials", "application_fee"], "admission": LANGUAGE}
 REQUIRED = ["curriculum"]
 NO_CONCENTRATION = "不选方向"
 
@@ -117,6 +124,10 @@ def application_rounds(rows):
         rounds.append({"round_name": name, "opens_on": opens, "closes_on": closes})
     if len({r["round_name"] for r in rounds}) != len(rounds):
         return []
+    for x in rounds:
+        named = re.search(r"\bnon-local\b|\blocal\b", re.sub("local & non-local", "", x["round_name"], flags=re.I), re.I)
+        if named:
+            x["applicant_scope"] = "non_local" if named[0].lower() == "non-local" else "local"
     return sorted(rounds, key=lambda r: r["closes_on"])
 
 
@@ -197,6 +208,7 @@ def ar_programme(html, url, out, *, structured_scores=True):
     if not out.told("streams"):
         out.set("streams", [""], url)  # 招生页没有分支：单一分支（数据表约定为空字符串）
 
+    _details(main, url, out)
     tabs = main.select("[role=tab][aria-controls]")
     admission = next((tab for tab in tabs if clean(tab.get_text()).upper() == "ADMISSION REQUIREMENTS"), None)
     pane = main.find(id=admission["aria-controls"]) if admission else None
@@ -205,7 +217,7 @@ def ar_programme(html, url, out, *, structured_scores=True):
         pane = next((tab for tab in main.select(".tab-pane") if tab.find(string=headings)), None)
     if pane is None:
         for item in ("min_requirements", "language_requirement", "min_conditions", "ps_word_limit", "ps_points",
-                     "ps_limit_certainty"):
+                     "ps_limit_certainty", "language_scores", "language_need", "language_exemption", "documents", "materials"):
             out.miss(item, "没找到入学要求标签页", url)
         return
     sections, cur = {}, None
@@ -241,14 +253,24 @@ def ar_programme(html, url, out, *, structured_scores=True):
     if lang:
         out.set("language_requirement", lang, url)
     else:
-        out.miss("language_requirement", "入学要求中未找到语言要求原文", url)
+        out.none("language_requirement", url)  # 项目没另写：由全校说明补上
     scores = language_scores(lang) if structured_scores else {}
     if scores:
         out.set("min_conditions", scores, url)
     else:
         reason = "语言要求没读出托福或雅思分数" if structured_scores else "官网语言资格有替代路径，参照语言要求原文"
         out.miss("min_conditions", reason, url)
+    rows = next((sections[k] for k in sections if k.startswith("Language Proficiency")), [])
+    if rows:
+        listed = w.language_scores(rows)
+        out.set("language_scores", listed, url)  # 项目另写了语言要求：没列考试分数也不套用全校分数
+        out.set_or_none("language_need", "required" if listed else None, url)
+    else:
+        out.none("language_scores", url)
+        out.none("language_need", url)
+    out.set_or_none("language_exemption", w.exemption(rows), url)
     others = " ".join(sections.get("Others", []))
+    _documents(sections.get("Others", []), url, out)
     ps = re.search(r"(\d+)-word (?:paper|essay)(?: in English)? (outlining .+?)(?=, and (?:a|A) sample|;|\.|$)", others)
     if not ps:
         ps = re.search(r"personal statement of not more than (\d+) words on (.+?)(?=, as part of|;|\.|$)", others, re.I)
@@ -267,6 +289,118 @@ def ar_programme(html, url, out, *, structured_scores=True):
             reason = "教务处项目页没写，请在网申系统核实"  # Q-252
         for item in ("ps_word_limit", "ps_points", "ps_limit_certainty"):
             out.miss(item, reason, url)
+
+
+NOTICE = re.compile(r"above information is for reference|University reserves the right|admission confirmation fee")
+WRITTEN = [("Letter of interest", r"letter of interest"), ("Portfolio", r"portfolio"), ("Master Project proposal", r"Master Project proposal"),
+           ("Study proposal", r"study proposal"), ("Statement of purpose", r"statement of purpose"), ("Writing sample", r"writing sample"),
+           ("Sample of publication", r"sample(?: of|s of)? (?:a )?(?:publication|piece)|example of the applicant's publications")]
+STATEMENT = re.compile(r"\d+-word (?:paper|essay|self-statement)|two \d+-word self-statements|personal statement", re.I)
+
+
+def _details(main, url, out):
+    """项目资料页上的其余信息。"""
+    rows = {}
+    for p in main.select(".rte-field-row p"):
+        title = p.find(class_="rte-field-row__title")
+        if title:
+            label = clean(title.get_text())
+            rows.setdefault(label, clean(p.get_text(" "))[len(clean(title.get_text(" "))):].strip())
+    cells = {clean(td.get_text(" ")): td.find_next_sibling(["td", "th"]) for td in main.find_all(["td", "th"]) if td.find_next_sibling(["td", "th"])}
+    content = BeautifulSoup("".join(map(str, main.select(".tab-pane"))), "html.parser")  # 不含侧边菜单
+    everything = [x for x in w.lines(content) if not NOTICE.search(x)]
+    units = cells.get("Units Requirement")
+    out.set_or_none("credits", clean(units.get_text(" ")) if units else None, url)
+    selection = w.lines(cells.get("Selection Process"))
+    out.set_or_none("interview", w.picked(selection + everything, r"\binterview", skip="arrangement"), url)
+    emails = re.findall(r"[\w.+-]+@[\w.-]+\w", rows.get("Programme Office", ""))
+    out.set_or_none("contact_email", "；".join(dict.fromkeys(emails)), url)
+    out.set_or_none("programme_features", "\n".join(w.lines(cells.get("Aims"))), url)
+    out.set_or_none("career_prospects", w.picked(everything, r"graduates? (?:from this programme|can (?:move|work|find|pursue)|may (?:work|find|pursue)|are employed)|career (?:prospect|opportunit|path)|employment"), url)
+    out.set_or_none("scholarships", w.picked(everything, r"scholarship|tuition-waiver"), url)
+    out.set_or_none("pre_entry_courses", w.picked(everything, r"bridging course|enhancement course|intensive foundation course|make-up of"), url)
+    out.set_or_none("non_local_limits", w.picked(everything, r"non-local (?:applicants|students).*(?:must|only|full-time)"), url)
+    out.set_or_none("admission_deposit", w.picked(w.lines(main), r"admission confirmation fee"), url)
+
+
+def _documents(rows, url, out):
+    """Others 一段里项目另要的文书和材料；PS 由 ps_* 各项记录，材料清单里也列出。"""
+    documents, extra = [], []
+    for row in rows:
+        if NOTICE.search(row):
+            continue
+        for s in w.sentences(row):
+            if STATEMENT.search(s) and not re.search("letter of interest", s, re.I):
+                extra.append({"material": s, "category": "ps", "necessity": w.necessity(s), "copies": None, "note": None})
+            for name, pattern in WRITTEN:
+                if re.search(pattern, s, re.I):
+                    # 一句里提到几样东西时，只看这一样所在的分句是否可选
+                    asked = next(x for x in re.split(r",? and (?=provide|submit|a |an |sample|example)|; ", s) + [s] if re.search(pattern, x, re.I))
+                    need = w.necessity(asked) or "required"
+                    documents.append({"document_name": name, "necessity": need, "points": s, "length_limit": w.length(asked),
+                                      "format": None, "submission": None})
+                    extra.append({"material": name, "category": "document", "necessity": need, "copies": None, "note": s})
+            if re.search(r"reference letter|letters from referees|letters? of recommendation|of (?:two|three) referees", s, re.I):
+                extra.append({"material": "Reference letters", "category": "other", "necessity": w.necessity(s) or "required",
+                              "copies": w.copies(s), "note": s})
+    out.set_or_none("documents", documents, url)
+    out.none("materials", url)  # 项目页不列通用材料，由全校的所需文件页补上
+    out.extra("materials", extra, url)
+
+
+def on_offer(html, url, out):
+    """开设项目一览：按学院分节，每行一个项目，链接指向项目页。"""
+    unit = None
+    for row in BeautifulSoup(html, "html.parser").select("table tr"):
+        cells = [clean(c.get_text(" ")) for c in row.find_all("td")]
+        if len(cells) == 1:
+            unit = cells[0]
+        elif len(cells) >= 5 and any(str(a["href"]).rstrip("/") == (out.entry or "").rstrip("/") for a in row.select("a[href]")):
+            out.set_or_none("offering_unit", unit, url)
+            out.set("study_mode", f"{cells[1]}；{cells[2]}", url)
+            out.set("teaching_language", cells[3], url)
+            out.set("tuition_fee", cells[4], url)
+            return
+    for item in ITEMS["on_offer"]:
+        out.miss(item, "开设项目一览页没有列这个项目", url)
+
+
+def documents_required(html, url, out):
+    soup = BeautifulSoup(html, "html.parser")
+    materials = []
+    for title, need in (("Essential", "required"), ("Supplementary", "optional")):
+        head = soup.find(string=re.compile(rf"^\s*{title}\s*$"))
+        above = head.find_parent("p") if head else None
+        listed = above.find_next_sibling(["ol", "ul"]) if above else None
+        for li in listed.find_all("li", recursive=False) if listed else []:
+            materials.append({"material": re.sub(r"\s*For the required identity.*$", "", clean(li.get_text(" "))), "category": "other",
+                              "necessity": need, "copies": None, "note": None})
+    rows = w.lines(soup)
+    reference = w.picked(rows, r"references from two referees")
+    if reference:
+        materials.append({"material": "Confidential Reference Form", "category": "other", "necessity": "required", "copies": 2, "note": reference})
+    if any(m["necessity"] == "required" for m in materials):
+        out.set("materials", materials, url)
+    else:
+        out.miss("materials", "所需文件页没读出文件清单", url)
+    fee = w.picked(rows, r"application fee is HK\$")
+    if fee:
+        out.set("application_fee", fee, url)
+    else:
+        out.miss("application_fee", "所需文件页没读出申请费", url)
+
+
+def admission(html, url, out):
+    rows = w.lines(BeautifulSoup(html, "html.parser"))
+    scores = w.language_scores(rows)
+    if scores:
+        out.set("language_requirement", "\n".join(x["min_score"] for x in scores), url)
+        out.set("language_scores", scores, url)
+        out.set("language_need", "required", url)
+        out.set_or_none("language_exemption", w.picked(rows, r"English is the medium of instruction"), url)
+    else:
+        for item in LANGUAGE:
+            out.miss(item, "全校入学要求页没读出语言要求", url)
 
 
 PS_MATERIAL = re.compile(r"Personal statement\b", re.I)
@@ -406,4 +540,4 @@ def music_structure(html, url, out):
 PARSERS = {"ar_programme": ar_programme, "af_programme": af_programme, "af_structure": af_structure,
            "comm_structure": comm_structure, "chi_structure": chi_structure,
            "mfa_structure": mfa_structure, "daai_structure": daai_structure, "curriculum_section": curriculum_section,
-           "music_structure": music_structure}
+           "music_structure": music_structure, "on_offer": on_offer, "documents_required": documents_required, "admission": admission}

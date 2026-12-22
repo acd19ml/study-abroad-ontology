@@ -69,14 +69,34 @@ def test_an_abandoned_application_leaves_the_workbench(env):  # noqa: F811
 
 
 def test_a_pending_requirement_says_whether_to_look_in_the_application_system_or_on_the_site(env):  # noqa: F811
-    _, rid, _ = env.application(pending=["curriculum"])
+    aid, rid, _ = env.application(pending=["curriculum", "rounds", "tuition_fee"])
     from .test_ps import NOW, _ins
     import psycopg
     with psycopg.connect(env.db_url, autocommit=True) as db:
         _ins(db, "pending_requirement_item", program_requirement_id=rid, item="ps_word_limit",
-             reason="教务处项目页没写，请在网申系统核实", found_at=NOW)
+             reason="教务处项目页没写，请在网申系统核实", source_page="https://example.test/p", found_at=NOW)
+    pages = {x["item"]: x["data"]["page"] for x in _items(env, "requirement_pending")}
+    assert pages == {"rounds": None, "ps_word_limit": "https://example.test/p"}
     assert {x["item"]: x["data"]["where"] for x in _items(env, "requirement_pending")} == {
-        "curriculum": "site", "ps_word_limit": "portal"}
+        "rounds": "site", "ps_word_limit": "portal"}  # 课程、学费只在项目详情中显示（Q-266）
+    fact = {}  # 问 AI 按同一口径算，结果与工作台一致
+    from server import rules
+    with psycopg.connect(env.db_url) as db:
+        for pk, item in db.execute("SELECT id, item FROM pending_requirement_item").fetchall():
+            fact[item] = rules.fact(env.projection, "fact.apply.pending_needs_consultant", ("待核对项", pk), db).value
+    assert {k for k, v in fact.items() if v == "是"} == {"rounds", "ps_word_limit"}
+    env.post(f"/applications/{aid}/abandon")
+    assert _items(env, "requirement_pending") == []
+
+
+def test_pending_items_of_a_programme_nobody_applies_to_stay_out_of_the_workbench(env):  # noqa: F811
+    import psycopg
+    from .test_ps import NOW, _ins
+    with psycopg.connect(env.db_url, autocommit=True) as db:
+        _, _, pid = env.application()
+        rid = _ins(db, "program_requirement", program_id=pid, season="2028-09", stream="", ps_submission="upload", obtained_by="rule_parsed")
+        _ins(db, "pending_requirement_item", program_requirement_id=rid, item="rounds", reason="项目页没写", found_at=NOW)
+    assert _items(env, "requirement_pending") == []
 
 
 def _change(env, rid, item, days):

@@ -26,7 +26,7 @@ def mount(app) -> None:
     run = web.command
 
     kinds = {"conflict": p.object("冲突记录").id, "pending": p.object("待核对项").id, SYNC: SYNC, QUERY: QUERY}
-    app.state.workbench_providers.append(("program_knowledge", lambda s, c: queries.workbench_items(c, kinds)))
+    app.state.workbench_providers.append(("program_knowledge", lambda s, c: queries.workbench_items(c, p, kinds)))
 
     timezones = {name: cfg["timezone"] for name, cfg in site.load_schools().items()}
 

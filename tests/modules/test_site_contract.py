@@ -140,3 +140,82 @@ def test_pages_declared_as_needing_a_browser_are_not_fetched(monkeypatch):
     calls = []
     r = site.parse_program(cfg, "一号", site.entry_page(cfg, "一号", None), lambda url: calls.append(url) or "")
     assert calls == [] and r.pending == {"ps_points": ("页面需浏览器渲染，人工核对", "https://a.test/p/one")}
+
+
+# ---------- 项目写了的用项目的，没写的用全校的，并标明来源范围（BR-42、US-0401-AC6、AC10） ----------
+
+OWN, ALL = "https://a.test/p/one", "https://a.test/school"
+
+
+def two_level(monkeypatch, own, school, items, fetch=lambda url: "<html/>", **page):
+    mod = SimpleNamespace(PARSERS={"entry": lambda h, u, out: (out.set("season", "2027-09", u), own(out, u)),
+                                   "school": lambda h, u, out: school(out, u)},
+                          ITEMS={"entry": ["season", *items], "school": items}, REQUIRED=[])
+    monkeypatch.setattr(site, "parser", lambda cfg: mod)
+    cfg = {**CFG, "common_pages": [ALL], "common_parsers": [{"parser": "school", "url": ALL, **page}]}
+    return site.parse_program(cfg, "一号", OWN, fetch)
+
+
+def test_the_programme_value_wins_and_a_silent_programme_takes_the_school_value(monkeypatch):
+    r = two_level(monkeypatch, lambda o, u: (o.set("teaching_language", "中文", u), o.none("application_fee", u)),
+                  lambda o, u: (o.set("teaching_language", "英语", u), o.set("application_fee", "HK$600", u)),
+                  ["teaching_language", "application_fee"])
+    assert (r.values["teaching_language"], r.sources["teaching_language"], r.scopes["teaching_language"]) == ("中文", OWN, "programme")
+    assert (r.values["application_fee"], r.sources["application_fee"], r.scopes["application_fee"]) == ("HK$600", ALL, "school")
+
+
+def test_when_neither_level_states_it_the_item_is_recorded_as_not_stated_and_not_pending(monkeypatch):
+    r = two_level(monkeypatch, lambda o, u: o.none("application_fee", u), lambda o, u: o.none("application_fee", u), ["application_fee"])
+    assert r.values["application_fee"] is None and r.sources["application_fee"] == OWN and r.pending == {}
+
+
+def test_an_unread_programme_item_is_not_filled_with_the_school_value(monkeypatch):
+    """项目页没读到，不知道项目有没有另写，不能拿全校的顶上。"""
+    r = two_level(monkeypatch, lambda o, u: o.miss("language_requirement", "版式变了", u),
+                  lambda o, u: o.set("language_requirement", "雅思 6.0", u), ["language_requirement"])
+    assert r.pending["language_requirement"] == ("版式变了", OWN) and "language_requirement" not in r.values
+
+
+def test_a_programme_that_needs_no_language_score_does_not_get_the_school_scores(monkeypatch):
+    r = two_level(monkeypatch, lambda o, u: (o.set("language_need", "not_required", u), o.set("language_scores", [], u)),
+                  lambda o, u: (o.set("language_need", "required", u), o.set("language_scores", [{"exam": "IELTS", "min_score": "6.0"}], u)),
+                  ["language_need", "language_scores"])
+    assert r.values["language_need"] == "not_required" and r.language_scores == [] and r.scopes["language_scores"] == "programme"
+
+
+def test_the_school_rules_on_validity_apply_to_the_scores_a_programme_sets_itself(monkeypatch):
+    r = two_level(monkeypatch, lambda o, u: o.set("language_scores", [{"exam": "IELTS", "min_score": "6.5"}], u),
+                  lambda o, u: o.set("language_scores", [{"exam": "IELTS", "min_score": "6.0", "validity": "两年"},
+                                                         {"exam": "TOEFL", "min_score": "80", "validity": "两年"}], u), ["language_scores"])
+    assert r.language_scores == [{"exam": "IELTS", "min_score": "6.5", "validity": "两年"}]
+    assert (r.sources["language_scores"], r.sources["language_scores:validity"]) == (OWN, ALL)
+
+
+def test_documents_a_programme_asks_for_on_top_are_added_to_the_school_list(monkeypatch):
+    r = two_level(monkeypatch, lambda o, u: (o.none("materials", u), o.extra("materials", [{"material": "Portfolio", "category": "document"}], u)),
+                  lambda o, u: o.set("materials", [{"material": "Transcript", "category": "other"}], u), ["materials"])
+    assert [m["material"] for m in r.materials] == ["Transcript", "Portfolio"]
+    assert (r.sources["materials"], r.sources["materials:Portfolio"], r.scopes["materials:Portfolio"]) == (ALL, OWN, "programme")
+
+
+def test_a_school_page_listing_requirements_by_programme_counts_as_the_programmes_own(monkeypatch):
+    r = two_level(monkeypatch, lambda o, u: o.none("tuition_fee", u), lambda o, u: o.set("tuition_fee", "HK$1", u), ["tuition_fee"],
+                  scope="programme")
+    assert r.values["tuition_fee"] == "HK$1" and r.scopes["tuition_fee"] == "programme"
+
+
+def test_the_extension_reports_the_new_details_with_model_names(monkeypatch):
+    def parse(html, url, out):
+        out.set("season", "2027-09", url)
+        out.set("programme_code", "P1", url)
+        out.set("language_need", "required", url)
+        out.set("rounds", [{"round_name": "local", "closes_on": "2027-01-01", "applicant_scope": "local"}], url)
+        out.set("language_scores", [{"exam": "IELTS", "min_score": "6.0", "validity": "两年", "not_accepted": None}], url)
+        out.set("documents", [{"document_name": "Letter", "necessity": "required", "length_limit": "500 词"}], url)
+    out = run_extension(monkeypatch, parse, ["season", "programme_code", "language_need", "rounds", "language_scores", "documents"])()
+    assert out["申请项目"]["项目代码"] == "P1"
+    assert out["项目要求"][0]["语言成绩是否需要"] == "需要语言成绩"
+    assert out["申请批次"][0]["适用申请人"] == "本地申请人"
+    assert out["语言成绩要求"] == [{"考试": "IELTS", "最低分": "6.0", "成绩有效期": "两年", "不接受的形式": None}]
+    assert out["文书要求"][0]["文书名称"] == "Letter" and out["文书要求"][0]["是否必交"] == "必交"
+    assert {s["要求项"]: s["来源范围"] for s in out["要求项出处"]}["documents"] == "项目自己写的"

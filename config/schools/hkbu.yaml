@@ -7,6 +7,7 @@ region: 中国香港
 timezone: Asia/Hong_Kong          # “今天”按学校所在地
 parser: hkbu                      # server/program_knowledge/extensions/site_parsers/hkbu.py
 list_page: https://ar.hkbu.edu.hk/tpg-admissions/programmes
+skip_names: '^(?:Doctor (?:of|in) |Engineering Doctorate|Postgraduate Certificate)'   # 只收授课型硕士（Q-266）
 follow:                           # 从列表页允许跟随的项目入口页
   - '^https://ar\.hkbu\.edu\.hk/tpg-admissions/programmes/(?!zhuhai-)[\w-]+$'
 entry_parser: ar_programme        # 发现的项目入口页用哪个解析规则
@@ -14,6 +15,12 @@ defaults:
   ps_submission: fill_in          # 用户答复：PS 在网申系统填文本框（Q-184 进展）
 common_pages:
 - https://ar.hkbu.edu.hk/tpg-admissions/programmes-on-offer-2027-28-intake
+- https://ar.hkbu.edu.hk/tpg-studies/prospective-student/how-to-apply/2-submit-application-documents-required
+- https://ar.hkbu.edu.hk/tpg-admissions/admission-requirements
+common_parsers:                   # scope: programme 为按项目分列的页面；没写的是全校说明，只补项目没写的（BR-42）
+- {parser: on_offer, scope: programme, url: 'https://ar.hkbu.edu.hk/tpg-admissions/programmes-on-offer-2027-28-intake'}
+- {parser: documents_required, url: 'https://ar.hkbu.edu.hk/tpg-studies/prospective-student/how-to-apply/2-submit-application-documents-required'}
+- {parser: admission, url: 'https://ar.hkbu.edu.hk/tpg-admissions/admission-requirements'}
 source_priority: 申请要求以教务处项目页为准。课程以项目网站的课程结构页为准。
 program_names:
   master-of-social-sciences-msocsc-in-digital-humanities-and-social-sciences: 數碼人文及社會科學社會科學碩士

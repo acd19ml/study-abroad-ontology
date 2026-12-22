@@ -155,3 +155,24 @@ test("materials and structured minimum conditions show their source too", async 
   expect(screen.getAllByRole("link", { name: "出处" }).map((a) => a.getAttribute("href")))
     .toEqual(["/example/min_conditions", "/example/materials"]);
 });
+
+test("a value from the school-wide page says so, what the site leaves out is told apart from what was not read", async () => {
+  const req = DETAIL.requirements[0];
+  const named: Labels = { ...labels, members: { ...labels.members,
+    [`${REQ}/application_fee`]: { name: "申请费甲" }, [`${REQ}/credits`]: { name: "学分甲", when_empty: "官网没写甲" }, [`${REQ}/tuition_fee`]: { name: "学费甲", when_empty: "官网没写甲" },
+    "obj.apply.requirement_item_source/source_scope": { values: { school: "全校甲" } } } };
+  const src = (item: string, source_scope: string) => ({ item, source_page: `/example/${item}`, source_scope, verified_at: "2026-12-22" });
+  serve((_, path) => [200, path === "/api/programs" ? LIST : { ...DETAIL, requirements: [{ ...req, application_fee: "HK$1", credits: null, tuition_fee: null,
+    sources: [src("application_fee", "school"), src("credits", "programme")],
+    materials: [{ material: "推荐信甲", category: "other", necessity: "required", copies: 2, note: null }],
+    documents: [{ document_name: "文书甲", necessity: "required", points: "要点甲", length_limit: "500 词", format: null, submission: null }],
+    language_scores: [{ exam: "IELTS", min_score: "6.0 起", validity: null, not_accepted: null }] }] }]);
+  render(<LabelsProvider value={named}><MemoryRouter initialEntries={["/programs/p1"]}><Routes><Route path="/programs/:id" element={<ProgramDetail />} /></Routes></MemoryRouter></LabelsProvider>);
+  const cell = async (name: string) => (await screen.findByText(name)).closest("tr")!;
+  expect((await cell("申请费甲")).textContent).toContain("全校甲");
+  expect((await cell("学分甲")).textContent).toContain("官网没写甲");
+  expect((await cell("学费甲")).textContent).toContain("还没取得");
+  expect(screen.getByText(/推荐信甲 × 2/)).toBeTruthy();
+  expect(screen.getByText("要点甲")).toBeTruthy();
+  expect(screen.getByText("6.0 起")).toBeTruthy();
+});

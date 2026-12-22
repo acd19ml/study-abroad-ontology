@@ -34,11 +34,12 @@ def test_report_counts_page_outcomes_item_verdicts_and_pending_reasons(empty_db,
     worker.drain(empty_db, app.state.projection, app.state.registry, lambda: datetime.now(timezone.utc) + timedelta(minutes=1))  # 数据库时钟可能略快于本机
 
     r = coverage.report(empty_db, since=start)["香港浸会大学"]
-    # 列表页、入口页；读不到的传播学入口页和它在配置中的项目网站页；声明要渲染的数学课程表
-    assert r["pages"] == {"ok": 2, "gone": 2, "render": 1}
+    # 列表页、入口页；读不到的三个全校共用页，以及传播学入口页和它在配置中的项目网站页；声明要渲染的数学课程表
+    assert r["pages"] == {"ok": 2, "gone": 5, "render": 1}
     assert r["programs"] == 1                                       # 读不到入口的项目认不出申请季，没有入库
     assert "season" not in r["items"]                             # 申请季、分支是身份，不是要求项
     assert r["items"]["rounds"] == {"有出处": 1, "待核对": 0}
     assert r["items"]["curriculum"] == {"有出处": 0, "待核对": 1}
+    assert r["items"]["credits"] == {"有出处": 0, "待核对": 0, "官网没写": 1}  # 页面读到了，没有这一项
     assert r["pending"]["页面需浏览器渲染，人工核对"] == 1
-    assert r["failed_pages"][0] == (f"{CATALOG}/master-of-arts-ma-in-communication", "gone", "HTTP 404")
+    assert (f"{CATALOG}/master-of-arts-ma-in-communication", "gone", "HTTP 404") in r["failed_pages"]

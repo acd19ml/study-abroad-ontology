@@ -72,15 +72,21 @@ def _source_policy_rows(conn, projection, cfg, school_id, *, school_exists=True)
     return [Row("school_source_policy", current[0], attrs)]
 
 
+MATERIAL_DETAILS = ("copies", "necessity", "note")
+
+
 def _materials(q) -> dict:
-    """材料要求 -> {官网原文: 类别}。解析规则给出类别（Q-241）；只给文字的（如 AI 抽取）记为“其他”。"""
+    """材料要求 -> {官网原文: 类别和份数等}。解析规则给出类别（Q-241）；只给文字的（如 AI 抽取）记为“其他”。"""
     out = {}
     for m in q.get("材料要求") or []:
-        if isinstance(m, dict):
-            out[m["material"]] = m.get("category") or "other"
-        else:
-            out[m] = "other"
+        m = m if isinstance(m, dict) else {"material": m}
+        out[m["material"]] = {"category": m.get("category") or "other", **{k: m.get(k) for k in MATERIAL_DETAILS}}
     return out
+
+
+# 按子对象存、逐条比较的要求项（Q-266）：要求项 -> (对象, 表, 定位的列)
+DETAILS = {"language_scores": ("语言成绩要求", "language_score_requirement", "exam"),
+           "documents": ("文书要求", "document_requirement", "document_name")}
 
 
 def register(reg: Registry, deps: Deps) -> None:
@@ -168,8 +174,10 @@ def register(reg: Registry, deps: Deps) -> None:
             rid = _id()
             rows.append(Row("program_requirement", None, {"ps_submission": "unspecified", **p.columns(REQ, q),
                                                           "id": rid, "program_id": pid, "obtained_by": "rule_parsed"}))
-            rows += [Row("requirement_material", None, {"program_requirement_id": rid, "material": m, "category": k})
-                     for m, k in _materials(q).items()]
+            rows += [Row("requirement_material", None, {"program_requirement_id": rid, "material": m, **x})
+                     for m, x in _materials(q).items()]
+            rows += [Row(table, None, {"program_requirement_id": rid, **p.columns(obj, x)})
+                     for obj, table, _ in DETAILS.values() for x in out.get(obj) or []]
             rows += [Row("application_round", None, {"program_requirement_id": rid, **p.columns("申请批次", r)})
                      for r in q.get(REQUIREMENT_ROUNDS, out["申请批次"])]
             rows += [Row("min_condition_item", None, {"program_requirement_id": rid, **p.columns("最低申请条件项", c)})
@@ -236,6 +244,11 @@ def _sync_program(ctx, today, clock, schools):
     fetched = out["申请项目"].get("官网页面集合")
     if fetched is not None and list(fetched) != list(pages or []):
         rows.append(Row("program", pid, {"program_page": list(fetched)}))
+    facts = {k: v for k, v in p.columns(PROGRAM, out["申请项目"]).items() if k in ("programme_code", "offering_unit")}
+    if facts:
+        now_have = conn.execute(f"SELECT {', '.join(facts)} FROM program WHERE id = %s", (pid,)).fetchone()
+        if tuple(facts.values()) != tuple(now_have):
+            rows.append(Row("program", pid, facts))
     for q in out["项目要求"]:
         rec = conn.execute(f"SELECT id, {', '.join(sorted(writable))} FROM program_requirement"
                            " WHERE program_id = %s AND season = %s AND stream = %s", (pid, q["申请季"], q["分支"])).fetchone()
@@ -252,11 +265,15 @@ def _sync_program(ctx, today, clock, schools):
             src = sources_out.get(item)
             if src is None:
                 return
-            vals = {"source_page": src["来源页面"], "verified_at": day}
+            vals = {"source_page": src["来源页面"], "verified_at": day, "source_scope": p.columns("要求项出处", src).get("source_scope")}
             rows.append(Row("requirement_item_source", sources[item], vals) if item in sources
                         else Row("requirement_item_source", None, {"program_requirement_id": rid, "item": item, **vals}))
             if item in pending:
                 removes.append(("pending_requirement_item", pending[item]))
+
+        def first_time(item, old):
+            """这一项以前没有取过（如模型新加的要求项）：补上取值，不算官网有变化。"""
+            return old is None and item not in sources and item not in pending
 
         def changed(item, old, new):
             rows.append(Row("requirement_change", None, {"program_requirement_id": rid, "item": item, "old_value": _text(old),
@@ -285,27 +302,40 @@ def _sync_program(ctx, today, clock, schools):
                     events.add(CONFLICT)
                 continue
             rows.append(row)
-            changed(item, old, new)
+            if not first_time(item, old):
+                changed(item, old, new)
             verified(item)
 
         if ROUNDS in sources_out and ROUNDS not in pending_out:
             _sync_rounds(conn, p, rid, q.get(REQUIREMENT_ROUNDS, out["申请批次"]), rows, changed)
             verified(ROUNDS)
         if MATERIALS in sources_out and MATERIALS not in pending_out:
-            have = {m: (mid, k) for m, mid, k in conn.execute(
-                "SELECT material, id, category FROM requirement_material WHERE program_requirement_id = %s", (rid,))}
+            cols = ("category", *MATERIAL_DETAILS)
+            have = {m: (mid, dict(zip(cols, x))) for m, mid, *x in conn.execute(
+                f"SELECT material, id, {', '.join(cols)} FROM requirement_material WHERE program_requirement_id = %s", (rid,))}
             new_list = _materials(q)
-            for m, k in new_list.items():
+            for m, x in new_list.items():
                 if m not in have:
-                    rows.append(Row("requirement_material", None, {"program_requirement_id": rid, "material": m, "category": k}))
+                    rows.append(Row("requirement_material", None, {"program_requirement_id": rid, "material": m, **x}))
                     changed(MATERIALS, "", m)
-                elif have[m][1] != k:  # 类别改正（Q-241），材料本身没变，不算差异
-                    rows.append(Row("requirement_material", have[m][0], {"category": k}))
+                elif have[m][1] != x:  # 类别改正（Q-241）、补上说明：材料本身没变，不算差异
+                    rows.append(Row("requirement_material", have[m][0], x))
+                    if have[m][1]["necessity"] and have[m][1]["necessity"] != x["necessity"]:
+                        changed(f"{MATERIALS}:{m}", have[m][1]["necessity"], x["necessity"])
             for m, (mid, _) in have.items():
                 if m not in new_list:
                     removes.append(("requirement_material", mid))
                     changed(MATERIALS, m, "")
             verified(MATERIALS)
+        for item, (obj, table, key) in DETAILS.items():
+            if item in sources_out and item not in pending_out:
+                known = item in sources or item in pending
+                _sync_details(conn, rid, item, table, key, [p.columns(obj, x) for x in out.get(obj) or []], rows, removes,
+                              changed if known else lambda *_: None)
+                verified(item)
+        for sub in sources_out:  # 要求项里单独有出处的部分（如项目另要的材料、全校的有效期）
+            if ":" in sub and sub.partition(":")[0] not in pending_out:
+                verified(sub)
         if CONDITIONS in sources_out and CONDITIONS not in pending_out:
             have = {r[0]: (r[1], r[2]) for r in conn.execute(
                 "SELECT score_item, id, min_value FROM min_condition_item WHERE program_requirement_id = %s", (rid,))}
@@ -333,10 +363,31 @@ def _sync_program(ctx, today, clock, schools):
     return Writes(rows=rows, removes=removes, events=sorted(events))
 
 
+def _sync_details(conn, rid, item, table, key, new, rows, removes, changed):
+    """语言成绩要求、文书要求：按考试或文书名称逐条比较；官网不再列出的删掉，写差异记录。"""
+    cols = sorted({k for x in new for k in x} - {key})
+    have = {r[0]: (r[1], dict(zip(cols, r[2:]))) for r in conn.execute(
+        f"SELECT {', '.join([key, 'id', *cols])} FROM {table} WHERE program_requirement_id = %s", (rid,))}
+
+    def words(x):
+        return "；".join(_text(x[c]) for c in cols if x.get(c))
+    for x in new:
+        name, rest = x[key], {c: x.get(c) for c in cols}
+        if name not in have:
+            rows.append(Row(table, None, {"program_requirement_id": rid, **x}))
+            changed(f"{item}:{name}", "", words(rest))
+        elif have[name][1] != rest:
+            rows.append(Row(table, have[name][0], rest))
+            changed(f"{item}:{name}", words(have[name][1]), words(rest))
+    for name in have.keys() - {x[key] for x in new}:
+        removes.append((table, have[name][0]))
+        changed(f"{item}:{name}", words(have[name][1]) or name, "")
+
+
 def _sync_rounds(conn, p, rid, rounds, rows, changed):
     """按批次名称比较；官网上消失的批次不删（可能已被申请引用），写在差异记录中，只记一次（2.3）。"""
-    have = {r[0]: (r[1], _text(r[2]) or None, _text(r[3]) or None) for r in conn.execute(
-        "SELECT round_name, id, opens_on, closes_on FROM application_round WHERE program_requirement_id = %s", (rid,))}
+    have = {r[0]: (r[1], _text(r[2]) or None, _text(r[3]) or None, r[4]) for r in conn.execute(
+        "SELECT round_name, id, opens_on, closes_on, applicant_scope FROM application_round WHERE program_requirement_id = %s", (rid,))}
     names = set()
     for r in rounds:
         cols = p.columns("申请批次", r)
@@ -347,11 +398,13 @@ def _sync_rounds(conn, p, rid, rounds, rows, changed):
             rows.append(Row("application_round", None, {"program_requirement_id": rid, **cols}))
             changed(f"{ROUNDS}:{name}", "", span)
             continue
-        round_id, opens, closes = have[name]
+        round_id, opens, closes, scope = have[name]
         if (opens, closes) != (_text(cols.get("opens_on")) or None, _text(cols.get("closes_on")) or None):
             rows.append(Row("application_round", round_id, {k: v for k, v in cols.items() if k != "round_name"}))
             changed(f"{ROUNDS}:{name}", f"{opens or ''}～{closes or ''}", span)
-    for name, (_, opens, closes) in have.items():
+        elif scope != cols.get("applicant_scope"):  # 补上适用申请人：日期没变，不算差异
+            rows.append(Row("application_round", round_id, {"applicant_scope": cols.get("applicant_scope")}))
+    for name, (_, opens, closes, _) in have.items():
         last = conn.execute("SELECT new_value FROM requirement_change WHERE program_requirement_id = %s AND item = %s"
                             " ORDER BY synced_at DESC LIMIT 1", (rid, f"{ROUNDS}:{name}")).fetchone()
         if name not in names and (last is None or last[0] != GONE):

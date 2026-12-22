@@ -1,4 +1,4 @@
-# 理大招生目录与项目详情；课程表来自语言科学及技术学系（Q-183）。
+# 理大招生目录与项目详情（全部授课型硕士，Q-266）；双语企业传讯的课程表来自语言科学及技术学系（Q-183）。
 code: polyu
 school_name: 香港理工大学
 school_en: The Hong Kong Polytechnic University
@@ -7,9 +7,10 @@ timezone: Asia/Hong_Kong
 parser: polyu
 list_page: https://www.polyu.edu.hk/study/pg/taught-postgraduate
 entry_parser: study_programme
+skip_names: '^(?:Doctor (?:of|in) |Engineering Doctorate|Postgraduate Certificate)'   # 只收授课型硕士（Q-266）
 follow:
-  - '^https://www\.polyu\.edu\.hk/study/pg/tpg/\d{4}/72017-bcf-bcp$'
-source_priority: 申请季、批次和材料以 Study@PolyU 项目页为准。语言要求取项目页所指的全校招生说明，课程取学系课程页。
+  - '^https://www\.polyu\.edu\.hk/study/pg/tpg/\d{4}/[\w-]+$'
+source_priority: 申请季、批次和材料以 Study@PolyU 项目页为准。语言要求项目页写了分数的用项目的，没写的取全校招生说明，课程取项目页，另配了学系课程页的以学系页为准。
 common_pages:
   - https://www.polyu.edu.hk/study/pg/taught-postgraduate/admission-requirements-tpg
 common_parsers:

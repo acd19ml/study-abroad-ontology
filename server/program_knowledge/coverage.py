@@ -31,8 +31,10 @@ def report(db_url: str, since: datetime, schools: dict | None = None) -> dict:
                                  " GROUP BY s.school_name"):
             out[name]["programs"] = n
         for name, item, kind, n in c.execute(
-                "SELECT s.school_name, x.item, x.kind, count(*) FROM ("
-                "  SELECT program_requirement_id, item, '有出处' AS kind FROM requirement_item_source"
+                "SELECT s.school_name, x.item, x.kind, count(*) FROM ("  # 有出处而值为空：页面读到了，官网没写（Q-266）
+                "  SELECT o.program_requirement_id, o.item, CASE WHEN to_jsonb(v) ? o.item AND to_jsonb(v) ->> o.item IS NULL"
+                "    THEN '官网没写' ELSE '有出处' END AS kind"
+                "  FROM requirement_item_source o JOIN program_requirement v ON v.id = o.program_requirement_id"
                 "  UNION ALL SELECT program_requirement_id, item, '待核对' FROM pending_requirement_item) x"
                 " JOIN program_requirement q ON q.id = x.program_requirement_id JOIN program p ON p.id = q.program_id"
                 " JOIN school s ON s.id = p.school_id GROUP BY 1, 2, 3"):

@@ -1,7 +1,7 @@
 // P6 项目详情（设计稿“R1 · 项目详情”）：按申请季、分支显示要求，每项附出处；待核对项、冲突、手动修正、变化记录。
 // 名称、取值名称、为空时的说法都从模型标签取；按钮可不可用由接口的 actions 给出。
 import { localDay as day } from "../model/time";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Button, Card, Checkbox, Descriptions, Empty, Form, Input, InputNumber, List, Modal, Radio, Segmented, Select, Space, Table, Tag, Typography } from "antd";
 import { api, post } from "../api";
@@ -20,33 +20,47 @@ const A = {
   correct: "act.apply.record_manual_correction", verifyItem: "act.apply.verify_requirement_item",
   verifyAi: "act.apply.verify_ai_requirement", confirm: "act.apply.confirm_conflict",
 };
-// 显示顺序：先门槛、再文书、最后课程；取得方式单独放在标题旁
-const ITEMS = ["min_requirements", "language_requirement", "ps_answer_mode", "ps_points", "ps_point_word_limit", "ps_word_limit",
-  "ps_char_limit", "ps_limit_certainty", "ps_submission", "ps_extra", "curriculum"];
+const PROGRAM = "obj.apply.program";
+const SCORE = "obj.apply.language_score_requirement";
+const DOCUMENT = "obj.apply.document_requirement";
+const SOURCE = "obj.apply.requirement_item_source";
+// 显示顺序：概况与费用；门槛、文书；写 PS 用的介绍。取得方式单独放在标题旁
+const OVERVIEW = ["study_mode", "teaching_language", "credits", "tuition_fee", "application_fee", "admission_deposit", "scholarships",
+  "non_local_limits", "contact_email"];
+const ITEMS = ["min_requirements", "language_need", "language_requirement", "language_exemption", "interview", "pre_entry_courses",
+  "ps_answer_mode", "ps_points", "ps_point_word_limit", "ps_word_limit", "ps_char_limit", "ps_limit_certainty", "ps_submission", "ps_extra"];
+const INTRODUCTION = ["programme_features", "career_prospects", "curriculum"];
+const DETAILS = new Set([...OVERVIEW, "language_need", "language_exemption", "interview", "pre_entry_courses", "programme_features", "career_prospects"]);
 const LIMITS = ["ps_word_limit", "ps_char_limit"];
 const NO_LIMIT = "没有限制"; // 网申系统没有限制时的修正值（Q-254）
 
 type Acts = Record<string, Availability>;
-type Round = { id: string; round_name: string; opens_on: string | null; closes_on: string | null; results_on: string | null; rolling: boolean | null };
+type Round = { id: string; round_name: string; opens_on: string | null; closes_on: string | null; results_on: string | null; rolling: boolean | null; applicant_scope?: string | null };
+type Material = { material: string; category: string; necessity?: string | null; copies?: number | null; note?: string | null };
+type Score = { exam: string; min_score: string; validity: string | null; not_accepted: string | null };
+type Doc = { document_name: string; necessity: string | null; points: string | null; length_limit: string | null; format: string | null; submission: string | null };
 type Pending = { id: string; item: string; reason: string; source_page: string | null; found_at: string; actions: Acts };
 type Conflict = { id: string; item: string; found_at: string; official_value: string; manual_value: string; sources_and_times: string; human_confirmation: string | null; actions: Acts };
 type Req = Record<string, unknown> & {
-  id: string; season: string; stream: string; obtained_by: string; materials: { material: string; category: string }[]; rounds: Round[];
-  min_conditions?: { score_item: string; min_value: number }[]; sources: { item: string; source_page: string; verified_at: string }[]; pending: Pending[]; conflicts: Conflict[];
+  id: string; season: string; stream: string; obtained_by: string; materials: Material[]; language_scores?: Score[]; documents?: Doc[]; rounds: Round[];
+  min_conditions?: { score_item: string; min_value: number }[]; sources: { item: string; source_page: string; source_scope?: string | null; verified_at: string }[]; pending: Pending[]; conflicts: Conflict[];
   manual_corrections: { id: string; corrected_item: string; corrected_value: string; source: string; corrected_at: string }[];
   changes: { item: string; old_value: string | null; new_value: string | null; synced_at: string }[]; actions: Acts;
 };
-type Detail = { id: string; program_name: string; program_name_en?: string; school_name: string; region: string; program_page: string[]; streams: string[]; requirements: Req[] };
+type Detail = { id: string; program_name: string; program_name_en?: string; programme_code?: string | null; offering_unit?: string | null; school_name: string; region: string; program_page: string[]; streams: string[]; requirements: Req[] };
 
 const show = (v: unknown) => (v == null || v === "" ? null : Array.isArray(v) ? v.join("、") : String(v));
 
 // 不在项目要求表上的要求项（同步按子对象比较），名称取子对象或成员的名称
 const SUB: Record<string, [string, string?]> = {
   rounds: [ROUND], min_conditions: ["obj.apply.min_condition_item"], materials: [REQ, "required_materials"],
+  language_scores: [SCORE], documents: [DOCUMENT], programme_code: [PROGRAM, "programme_code"], offering_unit: [PROGRAM, "offering_unit"],
 };
 
 /** 要求项的名称：项目要求的成员，或批次、最低申请条件项等子项。 */
 export function ItemName({ item }: { item: string }) {
+  const [base, sub_] = item.split(/:(.*)/s);
+  if (sub_) return <><ItemName item={base} />（{sub_}）</>;
   const m = useLabels().members[`${REQ}/${item}`];
   if (m) return <MemberLabel object={REQ} member={item} />;
   const sub = SUB[item];
@@ -95,7 +109,9 @@ export function ProgramDetail() {
       {!q ? <Empty description="还没有取得这个项目的要求" /> : (
         <Columns left={<>
           <Rounds q={q} />
+          <Overview d={d} q={q} />
           <Requirement q={q} />
+          <Card size="small" title="项目介绍"><Items q={q} items={INTRODUCTION} /></Card>
           <Changes q={q} />
         </>} right={<>
           {correcting && <Correction key={q.id} q={q} reload={load} onClose={() => setCorrecting(false)} />}
@@ -117,6 +133,8 @@ function Rounds({ q }: { q: Req }) {
     <Card size="small" title={<ElementName id={ROUND} />} extra={<Source q={q} item="rounds" />}>
       <Table<Round> size="small" rowKey="id" pagination={false} dataSource={q.rounds} locale={{ emptyText: "官网没写" }} columns={[
         { title: <MemberLabel object={ROUND} member="round_name" />, dataIndex: "round_name" },
+        ...(q.rounds.some((r) => r.applicant_scope) ? [{ title: <MemberLabel object={ROUND} member="applicant_scope" />, key: "a",
+          render: (_: unknown, r: Round) => <MemberValue object={ROUND} member="applicant_scope" value={r.applicant_scope} /> }] : []),
         { title: <MemberLabel object={ROUND} member="opens_on" />, dataIndex: "opens_on", render: day },
         { title: <MemberLabel object={ROUND} member="closes_on" />, key: "c", render: (_, r) => (r.rolling ? <>{day(r.closes_on)} <Tag>滚动录取</Tag></> : day(r.closes_on)) },
         { title: <MemberLabel object={ROUND} member="results_on" />, dataIndex: "results_on", render: day },
@@ -128,44 +146,97 @@ function Rounds({ q }: { q: Req }) {
 function Source({ q, item }: { q: Req; item: string }) {
   const src = q.sources.find((x) => x.item === item);
   return src ? <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-    <Typography.Link href={src.source_page} target="_blank" rel="noreferrer">出处</Typography.Link> · 核实 {day(src.verified_at)}</Typography.Text> : null;
+    <Typography.Link href={src.source_page} target="_blank" rel="noreferrer">出处</Typography.Link> · 核实 {day(src.verified_at)}
+    {src.source_scope === "school" && <> · <MemberValue object={SOURCE} member="source_scope" value="school" /></>}</Typography.Text> : null;
+}
+
+/** 官网原文可能很长：超过几行先收起。 */
+function Long({ children }: { children: string }) {
+  const [open, setOpen] = useState(false);
+  const long = children.length > 360 || children.split("\n").length > 6;
+  return <div><div className={long && !open ? "clamp-6" : undefined} style={{ whiteSpace: "pre-wrap" }}>{children}</div>
+    {long && <Typography.Link onClick={() => setOpen(!open)}>{open ? "收起" : "展开全文"}</Typography.Link>}</div>;
+}
+
+function Items({ q, items, children }: { q: Req; items: string[]; children?: ReactNode }) {
+  const pending = new Set(q.pending.map((p) => p.item));
+  const corrections = (item: string) => q.manual_corrections.filter((m) => m.corrected_item === item);
+  const known = (item: string) => q.sources.some((x) => x.item === item);
+  const rows = (children ? [children] : []).flat();
+  return (
+    <Descriptions column={1} size="small" bordered labelStyle={{ width: 150 }}>
+      {rows}
+      {items.map((item) => (
+        <Descriptions.Item key={item} label={<MemberLabel object={REQ} member={item} />}>
+          <Space direction="vertical" size={2} style={{ width: "100%" }}>
+            <div>
+              {show(q[item]) && !labelled(item) ? <Long>{show(q[item])!}</Long>
+                : !show(q[item]) && DETAILS.has(item) && !known(item) ? <span className="value-empty">还没取得</span>  // 没读到，不等于官网没写
+                  : <MemberValue object={REQ} member={item} value={show(q[item])} />}
+              {pending.has(item) && show(q[item]) && <Tag color="orange" style={{ marginLeft: 8 }}>本次未核实</Tag>}
+              {pending.has(item) && <Tag color="orange" style={{ marginLeft: 8 }}><ElementName id={PENDING} /></Tag>}
+            </div>
+            {corrections(item).map((m) => (
+              <span key={m.id}><Tag color="gold"><ElementName id={CORRECTION} /></Tag>{m.corrected_value}
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}> · <MemberValue object={CORRECTION} member="source" value={m.source} /> · {day(m.corrected_at)}</Typography.Text></span>
+            ))}
+            <Source q={q} item={item} />
+          </Space>
+        </Descriptions.Item>
+      ))}
+    </Descriptions>
+  );
+}
+
+/** 取值是编号、要换成名称显示的。 */
+const labelled = (item: string) => ["language_need", "ps_answer_mode", "ps_limit_certainty", "ps_submission"].includes(item);
+
+function Overview({ d, q }: { d: Detail; q: Req }) {
+  return (
+    <Card size="small" title="项目概况">
+      <Items q={q} items={OVERVIEW}>
+        {(["offering_unit", "programme_code"] as const).map((k) => (
+          <Descriptions.Item key={k} label={<MemberLabel object={PROGRAM} member={k} />}>
+            <MemberValue object={PROGRAM} member={k} value={d[k]} /> <Source q={q} item={k} /></Descriptions.Item>))}
+      </Items>
+    </Card>
+  );
 }
 
 function Requirement({ q }: { q: Req }) {
-  const pending = new Set(q.pending.map((p) => p.item));
-  const corrections = (item: string) => q.manual_corrections.filter((m) => m.corrected_item === item);
+  const scores = q.language_scores ?? [], documents = q.documents ?? [];
   return (
     <Card size="small" title={<ElementName id={REQ} />} extra={<Space><MemberLabel object={REQ} member="obtained_by" /><MemberValue object={REQ} member="obtained_by" value={q.obtained_by} tag /></Space>}>
-      <Descriptions column={1} size="small" bordered labelStyle={{ width: 150 }}>
-        {ITEMS.map((item) => (
-          <Descriptions.Item key={item} label={<MemberLabel object={REQ} member={item} />}>
-            <Space direction="vertical" size={2} style={{ width: "100%" }}>
-              <span style={{ whiteSpace: "pre-wrap" }}>
-                <MemberValue object={REQ} member={item} value={show(q[item])} />
-                {pending.has(item) && show(q[item]) && <Tag color="orange" style={{ marginLeft: 8 }}>本次未核实</Tag>}
-                {pending.has(item) && <Tag color="orange" style={{ marginLeft: 8 }}><ElementName id={PENDING} /></Tag>}
-              </span>
-              {corrections(item).map((m) => (
-                <span key={m.id}><Tag color="gold"><ElementName id={CORRECTION} /></Tag>{m.corrected_value}
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}> · <MemberValue object={CORRECTION} member="source" value={m.source} /> · {day(m.corrected_at)}</Typography.Text></span>
-              ))}
-              <Source q={q} item={item} />
-            </Space>
+      <Space direction="vertical" size={12} style={{ width: "100%" }}>
+        <Items q={q} items={ITEMS} />
+        {scores.length > 0 && (
+          <Table<Score> size="small" rowKey="exam" pagination={false} dataSource={scores} title={() => <><ElementName id={SCORE} /> <Source q={q} item="language_scores" /></>}
+            columns={(["exam", "min_score", "validity", "not_accepted"] as const).map((k) => ({ key: k, width: k === "exam" ? 80 : undefined,
+              title: <MemberLabel object={SCORE} member={k} />, render: (_, x) => <MemberValue object={SCORE} member={k} value={x[k]} /> }))} />)}
+        {documents.length > 0 && (
+          <Table<Doc> size="small" rowKey="document_name" pagination={false} dataSource={documents} title={() => <><ElementName id={DOCUMENT} /> <Source q={q} item="documents" /></>}
+            columns={(["document_name", "necessity", "length_limit", "format", "points"] as const).map((k) => ({ key: k, width: k === "points" ? "45%" : undefined,
+              title: <MemberLabel object={DOCUMENT} member={k} />, render: (_, x) => (k === "points" && x[k] ? <Long>{x[k]!}</Long> : <MemberValue object={DOCUMENT} member={k} value={x[k]} />) }))} />)}
+        <Descriptions column={1} size="small" bordered labelStyle={{ width: 150 }}>
+          {(q.min_conditions ?? []).length > 0 && (
+            <Descriptions.Item label={<ElementName id="obj.apply.min_condition_item" />}>
+              <div>{q.min_conditions!.map((x) => `${x.score_item} ≥ ${x.min_value}`).join("；")}</div>
+              <Source q={q} item="min_conditions" />
+            </Descriptions.Item>)}
+          <Descriptions.Item label={<MemberLabel object={REQ} member="required_materials" />}>
+            {q.materials.length
+              ? <Space direction="vertical" size={6}>{q.materials.map((m) => (
+                <div key={m.material}>
+                  {m.category === "ps" && <Tag color="blue">PS</Tag>}{m.category === "document" && <Tag color="purple"><ElementName id={DOCUMENT} /></Tag>}
+                  {m.material}{m.copies ? ` × ${m.copies}` : ""} {m.necessity && <Tag><MemberValue object={DOCUMENT} member="necessity" value={m.necessity} /></Tag>}
+                  {m.note && m.note !== m.material && <Typography.Paragraph type="secondary" ellipsis={{ rows: 2, expandable: true, symbol: "展开" }} style={{ fontSize: 12, margin: 0 }}>{m.note}</Typography.Paragraph>}
+                  <Source q={q} item={`materials:${m.material}`} />
+                </div>))}</Space>
+              : <MemberValue object={REQ} member="required_materials" value={null} />}
+            <div><Source q={q} item="materials" /></div>
           </Descriptions.Item>
-        ))}
-        {(q.min_conditions ?? []).length > 0 && (
-          <Descriptions.Item label={<ElementName id="obj.apply.min_condition_item" />}>
-            <div>{q.min_conditions!.map((x) => `${x.score_item} ≥ ${x.min_value}`).join("；")}</div>
-            <Source q={q} item="min_conditions" />
-          </Descriptions.Item>)}
-        <Descriptions.Item label={<MemberLabel object={REQ} member="required_materials" />}>
-          {q.materials.length
-            ? <Space direction="vertical" size={2}>{q.materials.map((m) => (
-              <span key={m.material}>{m.category === "ps" && <Tag color="blue">PS</Tag>}{m.material}</span>))}</Space>
-            : <MemberValue object={REQ} member="required_materials" value={null} />}
-          <div><Source q={q} item="materials" /></div>
-        </Descriptions.Item>
-      </Descriptions>
+        </Descriptions>
+      </Space>
     </Card>
   );
 }

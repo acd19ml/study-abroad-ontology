@@ -71,7 +71,8 @@ def allowed(cfg: dict, url: str) -> bool:
 
 def list_programs(cfg: dict, fetch, store=None) -> dict[str, str]:
     found = parser(cfg).list_programs(acquire(cfg, cfg["list_page"], fetch, store), cfg["list_page"])
-    return {name: url for name, url in found.items() if allowed(cfg, url)}
+    skipped = cfg.get("skip_names")  # 不在范围内的项目（如博士课程），由学校配置写明
+    return {name: url for name, url in found.items() if allowed(cfg, url) and not (skipped and re.search(skipped, name))}
 
 
 def entry_page(cfg: dict, name: str, known: str | None) -> str | None:
@@ -89,28 +90,39 @@ def pages(cfg: dict, name: str, entry: str | None) -> list[tuple[str, str]]:
     return entries + supplementary
 
 
+LISTS = ("rounds", "materials", "min_conditions", "streams", "language_scores", "documents")  # 按子对象存的要求项
+PROGRAMME, SCHOOL = "programme", "school"  # 来源范围（Q-266）
+SHARED = ("validity", "not_accepted")  # 项目自己定了分数、没写这些时，用全校的
+
+
 @dataclass
 class Parsed:
     entry: str | None = None
     season: str | None = None
-    values: dict = field(default_factory=dict)  # 项目要求的成员 -> 值
-    sources: dict = field(default_factory=dict)  # 要求项 -> 来源页面
+    values: dict = field(default_factory=dict)  # 项目要求（及申请项目）的成员 -> 值
+    sources: dict = field(default_factory=dict)  # 要求项（或“要求项:子项”）-> 来源页面
+    scopes: dict = field(default_factory=dict)  # 同上 -> 来源范围
     rounds: list = field(default_factory=list)
     rounds_by_season: dict[str, list[dict] | None] = field(default_factory=dict)
     streams: list = field(default_factory=lambda: [""])  # 没有分支的项目为一个空字符串分支（数据表约定）
     materials: list = field(default_factory=list)
     min_conditions: dict = field(default_factory=dict)
+    language_scores: list = field(default_factory=list)
+    documents: list = field(default_factory=list)
+    extras: list = field(default_factory=list)  # 项目在全校清单之外另要的材料：(材料, 页面)
     pending: dict = field(default_factory=dict)  # 要求项 -> (原因, 页面)
     page_items: set[str] | None = field(default=None, repr=False)
-    said: set[str] = field(default_factory=set, repr=False)  # 本页已给出结论的项
+    said: set[str] = field(default_factory=set, repr=False)  # 已给出结论的项
+    silent: set[str] = field(default_factory=set, repr=False)  # 其中结论为“官网没写”的
 
     def set(self, item: str, value, url: str):
         if self.page_items is not None and item not in self.page_items:
             return
         self.said.add(item)
+        self.silent.discard(item)
         if item == "season":
             self.season = value
-        elif item in ("rounds", "materials", "min_conditions", "streams"):
+        elif item in LISTS:
             setattr(self, item, value)
         else:
             self.values[item] = value
@@ -128,12 +140,79 @@ class Parsed:
 
     def none(self, item: str, url: str):
         """官网明确没有（已查全该页）：记空值和出处；空值的含义见模型的 when_empty。"""
-        self.set(item, None, url)
+        self.set(item, {} if item == "min_conditions" else [] if item in LISTS else None, url)
+        if item in self.said:
+            self.silent.add(item)
+
+    def set_or_none(self, item: str, value, url: str):
+        self.set(item, value, url) if value else self.none(item, url)
+
+    def extra(self, item: str, values: list, url: str):
+        """项目在全校清单之外另外要的（只用于材料要求）：并入清单，各自记出处。"""
+        self.extras += [(v, url) for v in values]
 
     def miss(self, item: str, reason: str, url: str | None):
         if self.page_items is None or item in self.page_items:
             self.said.add(item)
             self.pending.setdefault(item, (reason, url))
+
+    # ---------- 归并一页的结论 ----------
+    def _take(self, page: "Parsed", item: str, scope: str):
+        if item == "season":
+            self.season = page.season
+        elif item in LISTS:
+            setattr(self, item, getattr(page, item))
+        else:
+            self.values[item] = page.values[item]
+        self.sources[item], self.scopes[item] = page.sources[item], scope
+        (self.silent.add if item in page.silent else self.silent.discard)(item)
+
+    def merge(self, page: "Parsed", scope: str):
+        """项目级页面：后读的更具体，有值时取代先前的结论。全校页：只补项目没写的；项目没读到的不补（BR-42）。"""
+        for item in page.said:
+            own = item in self.sources and item not in self.silent
+            if scope == SCHOOL and (own or item in self.pending):
+                if item == "language_scores" and own and item in page.sources:
+                    self._fill_language(page)
+                continue
+            if item in page.pending:
+                self.pending[item] = page.pending[item]
+            elif item not in page.sources:  # 批次按季给出的，出处随申请季
+                continue
+            elif item in page.silent and (item in self.sources or item in self.pending):
+                continue
+            else:
+                self.pending.pop(item, None)
+                self._take(page, item, scope)
+        self.rounds_by_season = page.rounds_by_season or self.rounds_by_season
+        self.extras += page.extras
+        self.said |= page.said
+
+    def _fill_language(self, page: "Parsed"):
+        common = {x["exam"]: x for x in page.language_scores}
+        for key in SHARED:
+            if any(x.get(key) for x in self.language_scores):
+                continue
+            for x in self.language_scores:
+                if value := common.get(x["exam"], {}).get(key):
+                    x[key] = value
+                    self.sources[f"language_scores:{key}"] = page.sources["language_scores"]
+                    self.scopes[f"language_scores:{key}"] = SCHOOL
+
+    def add_extras(self):
+        """项目给了完整清单的，另要的已在其中；清单取自全校说明时并入。"""
+        if "materials" in self.pending or not self.extras:
+            return
+        if self.scopes.get("materials") == PROGRAMME and "materials" not in self.silent:
+            return
+        self.materials = list(self.materials)
+        for m, url in self.extras:
+            if any(m["material"] == x["material"] for x in self.materials):
+                continue
+            self.materials.append(m)
+            key = f"materials:{m['material']}" if self.scopes.get("materials") == SCHOOL else "materials"
+            self.sources[key], self.scopes[key] = url, PROGRAMME
+        self.silent.discard("materials")
 
 
 def render_pages(cfg: dict) -> set[str]:
@@ -147,10 +226,11 @@ _TURN: dict = defaultdict(threading.Lock)
 
 class Pages:
     """取页函数，加上本轮已取到的页面：一轮同步中同一页只取一次（公共页、列表发现与项目自己的同步都会用到）。
-    只留取成功的；过了时限或新一轮开始后重新取。"""
+    只留取成功的，以及被站点验证页挡住的网址（同一轮不反复请求）；过了时限或新一轮开始后重新取。"""
 
     def __init__(self, fetch, ttl: float = 1800):
         self.fetch, self.ttl, self._kept = fetch, ttl, {}
+        self._blocked: dict[str, float] = {}
 
     def __call__(self, url: str) -> str:
         return self.fetch(url)
@@ -162,8 +242,15 @@ class Pages:
     def keep(self, url: str, html: str) -> None:
         self._kept[url] = (time.monotonic(), html)
 
+    def blocked(self, url: str) -> bool:
+        return url in self._blocked and time.monotonic() - self._blocked[url] < self.ttl
+
+    def block(self, url: str) -> None:
+        self._blocked[url] = time.monotonic()
+
     def clear(self) -> None:
         self._kept.clear()
+        self._blocked.clear()
 
 
 def acquire(cfg: dict, url: str, fetch, store=None) -> str:
@@ -178,6 +265,8 @@ def acquire(cfg: dict, url: str, fetch, store=None) -> str:
     with _TURN[cfg.get("code", "")]:  # 多个任务同时执行时，同一所学校的页面仍依次取
         if isinstance(fetch, Pages) and (html := fetch.kept(url)) is not None:
             return html
+        if isinstance(fetch, Pages) and fetch.blocked(url):
+            raise FetchFailed(url, "verification")
         try:
             html = fetch(url)
         except FetchFailed as ex:
@@ -185,6 +274,8 @@ def acquire(cfg: dict, url: str, fetch, store=None) -> str:
             raise
         if any(marker in html for marker in cfg.get("verification_markers", ())):
             note("verification", html)
+            if isinstance(fetch, Pages):
+                fetch.block(url)
             raise FetchFailed(url, "verification")
         note("ok", html)
         if isinstance(fetch, Pages):
@@ -195,40 +286,22 @@ def acquire(cfg: dict, url: str, fetch, store=None) -> str:
 def parse_program(cfg: dict, name: str, entry: str | None, fetch, store=None) -> Parsed:
     """取页面并解析；对不上或取不到的项列为待核对，其余照常（2.2）。"""
     mod = parser(cfg)
-    out = Parsed(entry=entry, values=dict(cfg.get("defaults", {})))
+    defaults = cfg.get("defaults", {})
+    out = Parsed(entry=entry, values=dict(defaults))
     covered = set()
     preferred = cfg.get("item_sources", {})
     program = configured(cfg, name)
     options = {page["url"]: page["options"] for page in (program["pages"] if program else []) if "options" in page}
-    common = [(pg["parser"], pg["url"]) for pg in cfg.get("common_parsers", ())]
-    for kind, url in pages(cfg, name, entry) + common:
+    common = [(pg["parser"], pg["url"], pg.get("scope", SCHOOL)) for pg in cfg.get("common_parsers", ())]
+    for kind, url, scope in [(k, u, PROGRAMME) for k, u in pages(cfg, name, entry)] + common:
         items = {item for item in mod.ITEMS[kind] if preferred.get(item, kind) == kind}
         covered |= items
-        out.page_items = items
-        if not allowed(cfg, url):
-            for item in items:
-                out.miss(item, "页面不在该校配置允许的范围内", url)
-            continue
-        try:
-            html = acquire(cfg, url, fetch, store)
-        except FetchFailed as ex:  # 保留上次核实值，相关项按失败类别待核对
-            for item in items:
-                out.miss(item, FETCH_REASONS[ex.kind], url)
-            continue
-        except Exception as ex:  # 未分类的取页失败（如录下的页面里没有该网址）
-            for item in items:
-                out.miss(item, f"页面抓取失败（{type(ex).__name__}）", url)
-            continue
-        out.said = set()
-        try:
-            mod.PARSERS[kind](html, url, out, **options.get(url, {}))
-        except Exception as ex:  # 规则出错是代码问题，不转 AI（第 5 节）
-            for item in items:
-                out.miss(item, f"解析规则出错（{type(ex).__name__}）", url)
-            continue
-        for item in sorted(items - out.said - set(cfg.get("defaults", {}))):
-            out.miss(item, SILENT, url)
-    out.page_items = None
+        page = Parsed(entry=entry, page_items=items)
+        _read(cfg, mod, kind, url, page, fetch, store, options.get(url, {}))
+        for item in sorted(items - page.said - set(defaults)):
+            page.miss(item, SILENT, url)
+        out.merge(page, scope)
+    out.add_extras()
     for item in mod.REQUIRED:
         if item not in covered:
             out.miss(item, NO_PAGE, None)
@@ -236,6 +309,26 @@ def parse_program(cfg: dict, name: str, entry: str | None, fetch, store=None) ->
         out.values.pop(item, None)
         out.sources.pop(item, None)
     return out
+
+
+def _read(cfg, mod, kind, url, page, fetch, store, options) -> None:
+    """取一页并解析；页面取不到或规则出错时，该页负责的项都列待核对。"""
+    def all_missed(reason):
+        page.pending = {}
+        for item in page.page_items:
+            page.miss(item, reason, url)
+    if not allowed(cfg, url):
+        return all_missed("页面不在该校配置允许的范围内")
+    try:
+        html = acquire(cfg, url, fetch, store)
+    except FetchFailed as ex:  # 保留上次核实值，相关项按失败类别待核对
+        return all_missed(FETCH_REASONS[ex.kind])
+    except Exception as ex:  # 未分类的取页失败（如录下的页面里没有该网址）
+        return all_missed(f"页面抓取失败（{type(ex).__name__}）")
+    try:
+        mod.PARSERS[kind](html, url, page, **options)
+    except Exception as ex:  # 规则出错是代码问题，不转 AI（第 5 节）
+        all_missed(f"解析规则出错（{type(ex).__name__}）")
 
 
 # ---------- 扩展点实现（Q-236）：输入输出用模型的对象和成员名称 ----------
@@ -252,13 +345,21 @@ class SiteError(Explained):
     """无法定位要求所属的申请季或分支，任务按失败重试（第 5 节）。"""
 
 
-def _round_records(rounds):
-    return [{"批次名称": x["round_name"], "开放日期": x.get("opens_on"), "截止日期": x.get("closes_on")} for x in rounds]
 
 
 def extensions(projection, schools: dict, fetch, store=None) -> dict:
     req = projection.object("项目要求")
+    prog_spec = projection.object("申请项目")
     names = {m.column: m for m in req.members.values() if m.column and not m.list}
+    prog_names = {m.column: m for m in prog_spec.members.values() if m.column and not m.list}
+
+    def records(obj, columns, rows):
+        """解析结果（列名）-> 模型的成员名称；官网没给的为空。"""
+        members = {m.column: m for m in projection.object(obj).members.values()}
+        return [{members[c].name: members[c].name_of(x.get(c)) for c in columns} for x in rows]
+
+    def _round_records(rounds):
+        return records(REQUIREMENT_ROUNDS, ("round_name", "applicant_scope", "opens_on", "closes_on"), rounds)
 
     def school_cfg(inputs):
         return schools.get((inputs.get("学校") or {}).get("学校名称"))
@@ -285,7 +386,9 @@ def extensions(projection, schools: dict, fetch, store=None) -> dict:
         official_name = cfg.get("program_names", {}).get(urlsplit(entry or "").path.rsplit("/", 1)[-1], name)
         if "materials" in r.sources:
             values["材料要求"] = r.materials
-        sources = [{"要求项": k, "来源页面": u} for k, u in r.sources.items() if k not in SUB_ITEMS]
+        sources = records(REQUIREMENT_SOURCES, ("item", "source_page", "source_scope"),
+                          [{"item": k, "source_page": u, "source_scope": r.scopes.get(k)}
+                           for k, u in r.sources.items() if k not in SUB_ITEMS])
         pending = [{"要求项": k, "待核对原因": why, "来源页面": u}
                    for k, (why, u) in r.pending.items() if k not in SUB_ITEMS]
         requirements = []
@@ -296,7 +399,9 @@ def extensions(projection, schools: dict, fetch, store=None) -> dict:
                 shared = {REQUIREMENT_ROUNDS: _round_records(batches or []),
                           REQUIREMENT_SOURCES: sources, REQUIREMENT_PENDING: pending}
                 if batches:
-                    shared[REQUIREMENT_SOURCES] = sources + [{"要求项": "rounds", "来源页面": r.sources["season"]}]
+                    shared[REQUIREMENT_SOURCES] = sources + records(
+                        REQUIREMENT_SOURCES, ("item", "source_page", "source_scope"),
+                        [{"item": "rounds", "source_page": r.sources["season"], "source_scope": PROGRAMME}])
                 else:
                     shared[REQUIREMENT_PENDING] = pending + [{
                         "要求项": "rounds", "待核对原因": "本申请季未读出可核实的批次日期", "来源页面": r.sources["season"],
@@ -306,11 +411,15 @@ def extensions(projection, schools: dict, fetch, store=None) -> dict:
         return {
             "学校": {"学校名称": cfg["school_name"], "学校英文名称": cfg.get("school_en"), "国家或地区": cfg["region"]},
             "申请项目": {"项目名称": official_name, "项目英文名称": name,
-                        "官网页面集合": [u for _, u in pages(cfg, name, entry)]},
+                        "官网页面集合": [u for _, u in pages(cfg, name, entry)],
+                        **{prog_names[c].name: v for c, v in r.values.items() if c in prog_names}},
             "项目要求": requirements,
             "申请批次": _round_records(r.rounds if "rounds" in r.sources else []),
             "最低申请条件项": [{"成绩项": k, "最低值": v}
                         for k, v in (r.min_conditions.items() if "min_conditions" in r.sources else ())],
+            "语言成绩要求": records("语言成绩要求", ("exam", "min_score", *SHARED), r.language_scores if "language_scores" in r.sources else []),
+            "文书要求": records("文书要求", ("document_name", "necessity", "points", "length_limit", "format", "submission"),
+                            r.documents if "documents" in r.sources else []),
             "要求项出处": sources,
             "待核对项": pending,
         }
