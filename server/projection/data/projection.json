@@ -67,7 +67,19 @@
     "language_score_requirement": [
      "program_requirement_id"
     ],
+    "min_condition_item": [
+     "program_requirement_id"
+    ],
+    "pending_requirement_item": [
+     "program_requirement_id"
+    ],
+    "program": [
+     "school_id"
+    ],
     "program_requirement": [
+     "program_id"
+    ],
+    "program_stream": [
      "program_id"
     ],
     "requirement_item_source": [
@@ -75,6 +87,9 @@
     ],
     "requirement_material": [
      "program_requirement_id"
+    ],
+    "school_source_policy": [
+     "school_id"
     ]
    },
    "emits": [],
@@ -115,16 +130,35 @@
      "not_accepted",
      "validity"
     ],
+    "min_condition_item": [
+     "min_value",
+     "score_item"
+    ],
+    "pending_requirement_item": [
+     "found_at",
+     "item",
+     "reason",
+     "source_page"
+    ],
+    "program": [
+     "offering_unit",
+     "program_name",
+     "program_name_en",
+     "program_page",
+     "programme_code"
+    ],
     "program_requirement": [
      "admission_deposit",
      "application_fee",
      "career_prospects",
      "contact_email",
      "credits",
+     "curriculum",
      "interview",
      "language_exemption",
      "language_need",
      "language_requirement",
+     "min_requirements",
      "non_local_limits",
      "pre_entry_courses",
      "programme_features",
@@ -137,12 +171,18 @@
      "ps_submission",
      "ps_word_limit",
      "scholarships",
+     "season",
+     "stream",
      "study_mode",
      "teaching_language",
      "tuition_fee"
     ],
+    "program_stream": [
+     "stream"
+    ],
     "requirement_item_source": [
      "item",
+     "quote",
      "source_page",
      "source_scope",
      "verified_at"
@@ -153,6 +193,15 @@
      "material",
      "necessity",
      "note"
+    ],
+    "school": [
+     "region",
+     "school_en",
+     "school_name"
+    ],
+    "school_source_policy": [
+     "common_pages",
+     "priority"
     ]
    }
   },
@@ -691,6 +740,7 @@
     ],
     "requirement_item_source": [
      "item",
+     "quote",
      "source_page",
      "source_scope",
      "verified_at"
@@ -1757,6 +1807,9 @@
     "language_score_requirement": [
      "program_requirement_id"
     ],
+    "min_condition_item": [
+     "program_requirement_id"
+    ],
     "program_requirement": [
      "program_id"
     ],
@@ -1811,16 +1864,22 @@
      "not_accepted",
      "validity"
     ],
+    "min_condition_item": [
+     "min_value",
+     "score_item"
+    ],
     "program_requirement": [
      "admission_deposit",
      "application_fee",
      "career_prospects",
      "contact_email",
      "credits",
+     "curriculum",
      "interview",
      "language_exemption",
      "language_need",
      "language_requirement",
+     "min_requirements",
      "non_local_limits",
      "pre_entry_courses",
      "programme_features",
@@ -1976,6 +2035,7 @@
     ],
     "requirement_item_source": [
      "item",
+     "quote",
      "source_page",
      "source_scope",
      "verified_at"
@@ -2479,40 +2539,57 @@
   },
   "ext.apply.ai_extract_requirement": {
    "input": {
-    "官网页面": {
+    "学校": {
      "many": false,
-     "type": "文本"
+     "type": "学校"
+    },
+    "申请项目": {
+     "many": false,
+     "type": "申请项目"
     }
    },
    "name": "AI 抽取项目要求",
    "output": {
-    "出处页面": {
-     "many": true,
-     "type": "文本"
+    "学校": {
+     "many": false,
+     "type": "学校"
     },
-    "引文": {
+    "待核对项": {
      "many": true,
-     "type": "文本"
+     "type": "待核对项"
     },
     "文书要求": {
      "many": true,
      "type": "文书要求"
     },
+    "最低申请条件项": {
+     "many": true,
+     "type": "最低申请条件项"
+    },
     "申请批次": {
      "many": true,
      "type": "申请批次"
+    },
+    "申请项目": {
+     "many": false,
+     "type": "申请项目"
+    },
+    "要求项出处": {
+     "many": true,
+     "type": "要求项出处"
     },
     "语言成绩要求": {
      "many": true,
      "type": "语言成绩要求"
     },
     "项目要求": {
-     "many": false,
+     "many": true,
      "type": "项目要求"
     }
    },
    "serves": [
-    "act.apply.ai_extract_requirement"
+    "act.apply.ai_extract_requirement",
+    "act.apply.sync_official_site"
    ]
   },
   "ext.apply.count": {
@@ -5197,6 +5274,11 @@
     "meaning": "具体的要求，涉及批次等子项时同时指明是哪一项；与待核对项使用同一套要求项标识",
     "name": "要求项"
    },
+   "obj.apply.requirement_item_source/quote": {
+    "meaning": "AI 抽取这一项时依据的官网原文，由程序核对确实在来源页面中；顾问核对时与值并排看（Q-266、Q-270）",
+    "name": "引文",
+    "when_empty": "不是 AI 抽取的"
+   },
    "obj.apply.requirement_item_source/source_page": {
     "meaning": "学校官网的页面（项目页、院系网站各页、研究生院申请说明页）；要求只能来自学校官网；同一范围内说法不一时按学校来源策略取值，项目与全校不同时用项目的",
     "name": "来源页面"
@@ -6309,6 +6391,9 @@
     "要求项"
    ],
    "members": {
+    "引文": {
+     "column": "quote"
+    },
     "来源范围": {
      "column": "source_scope",
      "values": {
@@ -6839,6 +6924,13 @@
     "role",
     "执行角色",
     "role.apply.ai_assistant"
+   ],
+   [
+    "act.apply.ai_extract_requirement",
+    "输入输出",
+    "outputs",
+    "输出",
+    "obj.apply.pending_requirement_item"
    ],
    [
     "act.apply.ai_extract_requirement",
@@ -8701,6 +8793,13 @@
     "serves",
     "使用的扩展点",
     "act.apply.ai_extract_requirement"
+   ],
+   [
+    "ext.apply.ai_extract_requirement",
+    "引用",
+    "serves",
+    "使用的扩展点",
+    "act.apply.sync_official_site"
    ],
    [
     "ext.apply.count",
@@ -11374,7 +11473,8 @@
       "后台已指定的官网页面（该校还没有解析规则）"
      ],
      "outputs": [
-      "obj.apply.program_requirement"
+      "obj.apply.program_requirement",
+      "obj.apply.pending_requirement_item"
      ],
      "post": {
       "attributes": [
@@ -11423,9 +11523,31 @@
        "文书要求.篇幅",
        "文书要求.文件格式",
        "文书要求.提交方式",
-       "要求项出处.来源范围"
+       "要求项出处.来源范围",
+       "项目要求.最低申请条件",
+       "最低申请条件项.成绩项",
+       "最低申请条件项.最低值",
+       "项目要求.课程",
+       "要求项出处.引文",
+       "项目要求.申请季",
+       "项目要求.分支",
+       "待核对项.要求项",
+       "待核对项.待核对原因",
+       "待核对项.来源页面",
+       "待核对项.发现时间",
+       "学校.学校名称",
+       "学校.学校英文名称",
+       "学校.国家或地区",
+       "学校来源策略.学校公共页面",
+       "学校来源策略.来源优先规则",
+       "申请项目.项目名称",
+       "申请项目.项目英文名称",
+       "申请项目.官网页面集合",
+       "申请项目.分支选项",
+       "申请项目.项目代码",
+       "申请项目.开设学院"
       ],
-      "effect": "首次取得该项目要求时，由 AI 仅从后台已指定的页面抽取要求项，不自行搜索或发现项目，每项记出处页面和引文、由程序核对引文在原文中，标“AI 抽取待核对”；找不到的记“没找到限制”，不编造。之后为该校补写解析规则，补上后改由规则解析",
+      "effect": "首次取得该项目要求时，由 AI 仅从后台已指定的页面抽取要求项，不自行搜索或发现项目，每项记出处页面和引文、由程序核对引文在原文中，标“AI 抽取待核对”；引文对不上的不采用；截止日期、语言、材料、PS 要求没找到或引文对不上的列为待核对，不编造（Q-270）。之后为该校补写解析规则，补上后改由规则解析",
       "fixed": {
        "项目要求.取得方式": "AI 抽取待核对"
       }
@@ -11442,7 +11564,9 @@
      "BR-01",
      "BR-04",
      "Q-179",
-     "Q-214"
+     "Q-214",
+     "Q-266",
+     "Q-270"
     ]
    },
    "act.apply.assess_change_impact": {
@@ -12089,6 +12213,7 @@
        "项目要求.PS 词数上限",
        "项目要求.PS 字符数上限",
        "要求项出处.要求项",
+       "要求项出处.引文",
        "要求项出处.来源页面",
        "项目要求.取得方式",
        "项目要求.申请季",
@@ -13483,7 +13608,11 @@
        "文书要求.篇幅",
        "文书要求.文件格式",
        "文书要求.提交方式",
-       "要求项出处.来源范围"
+       "要求项出处.来源范围",
+       "项目要求.最低申请条件",
+       "最低申请条件项.成绩项",
+       "最低申请条件项.最低值",
+       "项目要求.课程"
       ],
       "effect": "顾问对照官网页面核对 AI 抽取的要求项，确认或改正后标为已核对",
       "emits": [
@@ -13536,6 +13665,7 @@
       "attributes": [
        "待核对项.要求项",
        "要求项出处.要求项",
+       "要求项出处.引文",
        "要求项出处.来源页面",
        "申请批次.批次名称",
        "申请批次.开放日期",
@@ -14233,31 +14363,40 @@
     "aliases": [],
     "fields": {
      "input": {
-      "官网页面": "文本"
+      "学校": "学校",
+      "申请项目": "申请项目"
      },
      "kind": "大模型调用",
      "meaning": "由大模型仅从后台已指定的官网页面抽取要求项，每项记出处页面和一小段引文，由程序核对引文确实在该页原文中，对不上的不采用；找不到的记“没找到限制”，不编造（Q-179、Q-266）",
      "on_failure": "重试后仍失败的，任务记为失败并在工作台列出，由顾问重新同步",
      "output": {
-      "出处页面": [
-       "文本"
-      ],
-      "引文": [
-       "文本"
+      "学校": "学校",
+      "待核对项": [
+       "待核对项"
       ],
       "文书要求": [
        "文书要求"
       ],
+      "最低申请条件项": [
+       "最低申请条件项"
+      ],
       "申请批次": [
        "申请批次"
+      ],
+      "申请项目": "申请项目",
+      "要求项出处": [
+       "要求项出处"
       ],
       "语言成绩要求": [
        "语言成绩要求"
       ],
-      "项目要求": "项目要求"
+      "项目要求": [
+       "项目要求"
+      ]
      },
      "serves": [
-      "act.apply.ai_extract_requirement"
+      "act.apply.ai_extract_requirement",
+      "act.apply.sync_official_site"
      ]
     },
     "kind": "扩展点",
@@ -18561,6 +18700,22 @@
     "owner": "obj.apply.requirement_item_source",
     "refs": []
    },
+   "obj.apply.requirement_item_source/quote": {
+    "aliases": [],
+    "fields": {
+     "key": "quote",
+     "meaning": "AI 抽取这一项时依据的官网原文，由程序核对确实在来源页面中；顾问核对时与值并排看（Q-266、Q-270）",
+     "type": "文本",
+     "when_empty": "不是 AI 抽取的"
+    },
+    "kind": "记录属性",
+    "name": "引文",
+    "owner": "obj.apply.requirement_item_source",
+    "refs": [
+     "Q-266",
+     "Q-270"
+    ]
+   },
    "obj.apply.requirement_item_source/source_page": {
     "aliases": [],
     "fields": {
@@ -22217,5 +22372,5 @@
    }
   }
  },
- "version": "model-v0+e2bb313+dirty"
+ "version": "model-v0+f8b471e+dirty"
 }

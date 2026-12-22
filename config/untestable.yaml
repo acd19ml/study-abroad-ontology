@@ -17,7 +17,6 @@ rule.apply.one_stream:  # 由接口算出的分支数和数据库唯一约束保
   tests: [tests/modules/test_application.py::test_one_program_and_season_takes_one_stream_and_one_application]
 
 # 发布 1 没有
-act.apply.ai_extract_requirement: {later: AI 抽取项目要求由工单 20 实现（Q-266）}
 act.apply.assess_change_impact: {later: 变化影响评估不在发布 1，要求变化只在工作台列出（Q-178）}
 act.apply.check_ps_content: {later: 内容检查在发布 2}
 act.apply.draft_ps: {later: AI 起草在发布 2}

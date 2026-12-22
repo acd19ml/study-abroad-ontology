@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from pathlib import Path
 
 from server import rules
 from server.activity import InputError, Registry, Row, Writes
@@ -18,7 +19,8 @@ CORRECT = "act.apply.record_manual_correction"
 CONFIRM = "act.apply.confirm_conflict"
 SYNC = "act.apply.sync_official_site"
 QUERY = "act.apply.query_requirement"
-ACTIVITIES = [RESYNC, VERIFY_AI, VERIFY_ITEM, CORRECT, CONFIRM, SYNC, QUERY]
+EXTRACT = "act.apply.ai_extract_requirement"
+ACTIVITIES = [RESYNC, VERIFY_AI, VERIFY_ITEM, CORRECT, CONFIRM, SYNC, QUERY, EXTRACT]
 
 CONFIRM_ORIGINAL, CORRECTED = "确认原值", "更正"
 KEEP_BOTH, UPDATE_CORRECTION = "保留冲突，暂不裁决", "核实后更新手动修正"
@@ -66,14 +68,18 @@ def _one(conn, sql, *args):
     return conn.execute(sql, args).fetchone()
 
 
-def register(reg: Registry, projection, fetch=None, clock=None, schools=None, snapshots=None) -> None:
+def register(reg: Registry, projection, fetch=None, clock=None, schools=None, snapshots=None, llm_client=None, data_dir=None) -> None:
     """fetch(url) -> html：默认联网抓取，测试换成录下的页面；clock() -> 带时区的当前时间。
-    snapshots（page_store.Store）：记下每次取页，页面落在数据盘（Q-251）；不给则不记。"""
+    snapshots（page_store.Store）：记下每次取页，页面落在数据盘（Q-251）；不给则不记。
+    llm_client、data_dir：没有解析规则的学校由 AI 抽取，答案存在数据盘，页面没变的不重复问。"""
     from server.program_knowledge import fetch as fetcher
-    from server.program_knowledge import site, sync
+    from server.program_knowledge import extracted, site, sync
     clock = clock or _now
     schools = site.load_schools() if schools is None else schools
     pages = site.Pages(fetch or fetcher.get)
+    from server.program_knowledge.extensions import ai_extract_requirement as ai
+    ask = ai.provider(llm_client, Path(data_dir or "var/data") / "ai-extract")
+    reg.provides(sync.AI_EXTRACT)(extracted.extension(projection, schools, lambda cfg, url: site.acquire(cfg, url, pages, snapshots), ask))
     sync.register(reg, sync.Deps(clock, schools, pages.clear))
     for ext_id, fn in site.extensions(projection, schools, pages, snapshots).items():
         reg.provides(ext_id)(fn)
@@ -135,6 +141,8 @@ def register(reg: Registry, projection, fetch=None, clock=None, schools=None, sn
                    rid, item)
         if mode == CORRECTED or (src and src[1] is not None):  # 确认原值只重新核实已核实过的出处
             vals = {"source_page": page, "verified_at": today(conn, "program_requirement", rid)}
+            if mode == CORRECTED:
+                vals["quote"] = None  # 引文是原值的，值改了就不再适用
             rows.append(Row("requirement_item_source", src[0], vals) if src else
                         Row("requirement_item_source", None, {"program_requirement_id": rid, "item": item, **vals}))
         pending = _one(conn, "SELECT id FROM pending_requirement_item WHERE program_requirement_id = %s AND item = %s", rid, item)

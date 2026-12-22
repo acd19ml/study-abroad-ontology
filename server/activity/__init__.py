@@ -144,7 +144,8 @@ class Registry:
         return r
 
     def splits(self, activity_id):
-        """装饰器：不带目标的任务的拆分函数 fn(conn, projection, inputs) -> [(目标或 None, 输入)] 或 None（照常执行）。
+        """装饰器：不带目标的任务的拆分函数 fn(conn, projection, inputs) -> [(目标或 None, 输入[, 业务活动])] 或 None（照常执行）。
+        子任务缺省执行同一业务活动；给出业务活动的转由它执行。
         拆分只登记子任务，不写业务表（Q-233）。"""
         def deco(fn):
             self._splitters[activity_id] = fn
@@ -237,10 +238,11 @@ def task_handler(p: Projection, registry: Registry):
         if children is not None:
             parent = params.get("event") or params.get("batch") or params.get("split") or ""
             ids = []
-            for t, inputs in children:
-                key = f"split:{params['activity_id']}:{parent}:{json.dumps([t, inputs], ensure_ascii=False, sort_keys=True, default=str)}"
+            for t, inputs, *other in children:
+                activity_id = other[0] if other else params["activity_id"]
+                key = f"split:{activity_id}:{parent}:{json.dumps([t, inputs], ensure_ascii=False, sort_keys=True, default=str)}"
                 obj = (p.object(t[0]).table, t[1]) if t else None
-                ids.append(tasks.enqueue(conn, "activity", {"activity_id": params["activity_id"], "target": list(t) if t else None,
+                ids.append(tasks.enqueue(conn, "activity", {"activity_id": activity_id, "target": list(t) if t else None,
                                                             "inputs": inputs, "split": parent}, key, obj=obj))
             return {"split": ids}
         r = invoke(p, registry, request(params), conn, gathered)

@@ -44,6 +44,8 @@ def recorded_programs():
     from .recorded import NotRecorded, fetcher
     out = []
     for name, cfg in site.load_schools().items():
+        if cfg.get("extract") == "ai":  # 没有解析规则，另见 test_ai_extraction
+            continue
         fetch = fetcher(cfg["code"])
         try:
             found = site.list_programs(cfg, fetch)

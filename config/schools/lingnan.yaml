@@ -1,0 +1,26 @@
+# 岭南大学：研究生院列表用规则读，各院系网站布局不同，要求由 AI 抽取（Q-266、工单 20）。
+code: lingnan
+school_name: 岭南大学
+school_en: Lingnan University
+region: 中国香港
+timezone: Asia/Hong_Kong
+parser: lingnan
+extract: ai
+seasons: ['2027-01', '2027-09']   # 收哪些入学年月；最后一个是缺省
+list_page: https://www.ln.edu.hk/sgs/programmes-on-offer
+chinese_list_page: https://www.ln.edu.hk/chs/sgs/programmes-on-offer
+skip_names: '^(?!Master |Executive Master )'   # 只收授课型硕士（Q-266）
+strip_slash: true   # 网址末尾带斜杠的会跳转到不带的
+moved:              # 列表上的旧网址 -> 现在的网址（2026-12-22 核实）
+  http://ln.edu.hk/acct/macc: https://www.ln.edu.hk/acct/macc
+  https://www.ln.edu.hk/sis/mls: https://www.ln.edu.hk/wjysis/mls
+  https://www.ln.edu.hk/scienceunit/sea: https://www.ln.edu.hk/dos/sea
+follow:
+  - '^https://www\.ln\.edu\.hk/'
+crawl:              # 从项目页和项目网站往下找子页；不读这些栏目
+  max_pages: 14
+  depth: 2
+  skip: '/(?:cht|chs|tc|sc)/|staff|faculty-members|people|team|gallery|photo|event|activit|news/|alumni|testimonial|sharing|sitemap|login|current-student|student-portal|undergrad'
+source_priority: 项目网站写明的以项目网站为准。研究生院项目列表给出申请起止日期和授课语言。都没写的取研究生院申请说明。
+common_pages:
+  - https://www.ln.edu.hk/sgs/for-prospective-students/taught-postgraduate-programmes/admission-information

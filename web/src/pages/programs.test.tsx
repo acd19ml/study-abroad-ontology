@@ -228,3 +228,17 @@ test("the side list keeps to programs of the same college", async () => {
   const card = (await screen.findByText("同一学院的其他项目")).closest<HTMLElement>(".ant-card")!;
   expect(within(card).getAllByRole("link").map((x) => x.textContent)).toEqual(["项目乙"]);
 });
+
+test("an AI-extracted requirement shows the quote beside the value and is verified as a whole", async () => {
+  const q = { ...DETAIL.requirements[0], obtained_by: "ai_unverified", ps_word_limit: 500, tuition_fee: null, pending: [],
+    sources: [{ item: "ps_word_limit", source_page: "/example/p", source_scope: "programme", quote: "at most 500 words", verified_at: null }],
+    actions: { "act.apply.record_manual_correction": { ok: true }, "act.apply.verify_ai_requirement": { ok: true } } };
+  serve((method, path) => (method === "POST" ? [200, {}] : [200, path === "/api/programs" ? LIST : { ...DETAIL, requirements: [q] }]));
+  page("/programs/p1");
+  expect(await screen.findByText("at most 500 words")).toBeTruthy();
+  expect(screen.getByText(/尚未核实/)).toBeTruthy();
+  expect(screen.getAllByText("AI 没找到，以官网为准").length).toBeGreaterThan(0);
+  expect(screen.queryByText("官网没写")).toBeNull();
+  await userEvent.setup().click(screen.getByRole("button", { name: "核对完成" }));
+  await waitFor(() => expect(calls.find((c) => c.method === "POST")).toMatchObject({ path: "/api/requirements/r1/verify", body: { fixes: {} } }));
+});

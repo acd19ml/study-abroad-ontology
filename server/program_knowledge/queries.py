@@ -52,7 +52,7 @@ CHILDREN = {  # 键：(表, 列, 排序)
     "rounds": ("application_round", ("id", "round_name", "applicant_scope", "opens_on", "closes_on", "results_on", "rolling"),
                "closes_on NULLS LAST, round_name"),
     "min_conditions": ("min_condition_item", ("score_item", "min_value"), "score_item"),
-    "sources": ("requirement_item_source", ("item", "source_page", "source_scope", "verified_at"), "item"),
+    "sources": ("requirement_item_source", ("item", "source_page", "source_scope", "quote", "verified_at"), "item"),
     "materials": ("requirement_material", ("material", "category", "necessity", "copies", "note"), "material"),
     "language_scores": ("language_score_requirement", ("exam", "min_score", "validity", "not_accepted"), "exam"),
     "documents": ("document_requirement", ("document_name", "necessity", "points", "length_limit", "format", "submission"), "document_name"),

@@ -1,0 +1,31 @@
+# 香港教育大学：研究生院总表用规则读，各院系网站布局不同，要求由 AI 抽取（Q-266、工单 20）。主站的 TLS 见 config/legacy-tls-hosts.txt（Q-269）。
+code: eduhk
+school_name: 香港教育大学
+school_en: The Education University of Hong Kong
+region: 中国香港
+timezone: Asia/Hong_Kong
+parser: eduhk
+extract: ai
+seasons: ['2027-09']
+list_page: https://gs.eduhk.hk/pg-programmes/
+moved:              # 总表上的旧网址 -> 现在的网址（2026-12-22 核实）
+  https://ses.eduhk.hk/tc/programmes/master-science-electronic-engineering-and-intelligent-systems: https://ses.eduhk.hk/tc/programmes/MScEEIS
+follow:
+  - '^https://(?:www|gs|aapsef|aedi|ses|hpe)\.eduhk\.hk/'
+crawl:
+  max_pages: 10
+  depth: 1
+  skip: 'staff|people|team|gallery|photo|event|activit|news/|alumni|testimonial|sharing|sitemap|login|current-student|undergrad'
+common_language_for: English   # 全校语言分数只适用于英语授课的项目，中文授课的看各项目
+source_priority: 项目网站写明的以项目网站为准。没写的取教务处申请排期、入学要求和常见问题。
+common_pages:
+  - https://www.eduhk.hk/acadprog/postgrad/schedule_index.html
+  - https://www.eduhk.hk/acadprog/zh-hant/EnReq(Pg)/index.html
+  - https://www.eduhk.hk/acadprog/zh-hant/FAQS/index.htm
+unit_names:   # 学院的官网中文名（Q-268）：https://www.eduhk.hk/zht/
+  Academy for Applied Policy Studies and Education Futures: 應用政策研究及教育未來學院
+  Academy for Educational Development and Innovation: 教育發展與創新學院
+  Faculty of Education and Human Development: 教育及人類發展學院
+  Faculty of Humanities: 人文學院
+  Faculty of Liberal Arts and Social Sciences: 博文及社會科學學院
+  Graduate School: 研究生院

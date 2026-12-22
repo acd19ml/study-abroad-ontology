@@ -45,3 +45,10 @@ emba.hkbu.edu.hk                  # 浸大高级工商管理课程页（工单 1
 dba.hkbu.edu.hk                   # 浸大工商管理博士课程页（工单 12）
 hkbulewi.wixsite.com               # 浸大教务处指定的全球社会研究项目网站（工单 12）
 www.eduhk.hk                      # 教大主站（工单 20，Q-269）
+www.ln.edu.hk                     # 岭南研究生院与院系项目网站（工单 20）
+ln.edu.hk                         # 岭南列表上的旧网址，只用于对应到新网址（工单 20）
+gs.eduhk.hk                       # 教大研究生院项目总表（工单 20）
+aapsef.eduhk.hk                   # 教大院系项目页（工单 20）
+aedi.eduhk.hk                     # 教大院系项目页（工单 20）
+ses.eduhk.hk                      # 教大院系项目页（工单 20）
+hpe.eduhk.hk                      # 教大院系项目页（工单 20）

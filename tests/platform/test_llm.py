@@ -85,6 +85,25 @@ def test_timeouts_and_server_errors_retry_twice_with_backoff_then_give_up(db):
         assert sorted(c.execute("SELECT outcome, retries FROM llm_call").fetchall()) == [("error", 2), ("ok", 2)]
 
 
+def test_rate_limits_wait_for_the_next_minute_and_retry(db):
+    calls, sleeps = [], []
+
+    def limited(req):
+        calls.append(1)
+        if len(calls) == 1:
+            return httpx.Response(429, headers={"retry-after": "7"})
+        return httpx.Response(429) if len(calls) < 5 else reply('{"ok": true}')
+
+    obj, usage = client(db, limited, sleeps).structured("extract_facts", [{"role": "user", "content": "x"}], {}, run_id=None)
+    assert obj == {"ok": True} and usage.retries == 4
+    assert sleeps[0] == 7 and sum(sleeps[1:]) >= 60  # 没给等待时间的，合计等过一分钟的限额窗口
+
+    calls.clear()
+    with pytest.raises(llm.LlmError):
+        client(db, lambda req: calls.append(1) or httpx.Response(429)).structured("extract_facts", [{"role": "user", "content": "x"}], {}, run_id=None)
+    assert len(calls) == 5  # 有上限，不无限等
+
+
 def test_client_errors_are_not_retried(db):
     calls = []
 

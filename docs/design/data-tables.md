@@ -95,6 +95,7 @@ erDiagram
     text item UK "要求项"
     text source_page "来源页面"
     text source_scope "来源范围 可空"
+    text quote "引文 可空"
     date verified_at "核实日期 可空"
     text verified_by "核实方式 可空"
   }
@@ -560,6 +561,7 @@ erDiagram
 | `item` | text | 否 |  | 要求项 |
 | `source_page` | text | 否 |  | 来源页面 |
 | `source_scope` | text | 是 | CHECK (source_scope IN ('programme', 'school')) | 来源范围 |
+| `quote` | text | 是 |  | 引文 |
 | `verified_at` | date | 是 |  | 核实日期 |
 | `verified_by` | text | 是 | CHECK (verified_by IN ('rule_parsed', 'consultant')) | 核实方式 |
 

@@ -103,6 +103,7 @@ class Parsed:
     values: dict = field(default_factory=dict)  # 项目要求（及申请项目）的成员 -> 值
     sources: dict = field(default_factory=dict)  # 要求项（或“要求项:子项”）-> 来源页面
     scopes: dict = field(default_factory=dict)  # 同上 -> 来源范围
+    quotes: dict = field(default_factory=dict)  # 同上 -> 引文（只有 AI 抽取的有）
     rounds: list = field(default_factory=list)
     rounds_by_season: dict[str, list[dict] | None] = field(default_factory=dict)
     streams: list = field(default_factory=lambda: [""])  # 没有分支的项目为一个空字符串分支（数据表约定）
@@ -112,6 +113,7 @@ class Parsed:
     documents: list = field(default_factory=list)
     extras: list = field(default_factory=list)  # 项目在全校清单之外另要的材料：(材料, 页面)
     pending: dict = field(default_factory=dict)  # 要求项 -> (原因, 页面)
+    partial: dict = field(default_factory=dict)  # 要求项 -> 页面：有值，但另有内容核对不上没采用（只有 AI 抽取的有）
     page_items: set[str] | None = field(default=None, repr=False)
     said: set[str] = field(default_factory=set, repr=False)  # 已给出结论的项
     silent: set[str] = field(default_factory=set, repr=False)  # 其中结论为“官网没写”的
@@ -166,6 +168,8 @@ class Parsed:
         else:
             self.values[item] = page.values[item]
         self.sources[item], self.scopes[item] = page.sources[item], scope
+        if item in page.quotes:
+            self.quotes[item] = page.quotes[item]
         (self.silent.add if item in page.silent else self.silent.discard)(item)
 
     def merge(self, page: "Parsed", scope: str):
@@ -187,6 +191,7 @@ class Parsed:
                 self._take(page, item, scope)
         self.rounds_by_season = page.rounds_by_season or self.rounds_by_season
         self.extras += page.extras
+        self.quotes |= {k: v for k, v in page.quotes.items() if ":" in k}
         self.said |= page.said
 
     def _fill_language(self, page: "Parsed"):
@@ -367,20 +372,66 @@ def unit_name(cfg: dict, unit: str | None) -> str | None:
     return _SIMPLIFIED.convert(cfg.get("unit_names", {}).get(unit, unit)) if unit else unit
 
 
+def _records(projection, obj, columns, rows):
+    """解析结果（列名）-> 模型的成员名称；官网没给的为空。"""
+    members = {m.column: m for m in projection.object(obj).members.values()}
+    return [{members[c].name: members[c].name_of(x.get(c)) for c in columns} for x in rows]
+
+
+def round_records(projection, rounds):
+    return _records(projection, REQUIREMENT_ROUNDS, ("round_name", "applicant_scope", "opens_on", "closes_on",
+                                                     *(c for c in ("results_on", "rolling") if any(r.get(c) for r in rounds))), rounds)
+
+
+def present(projection, cfg: dict, name: str, r: Parsed, urls: list[str], more: tuple = ()) -> dict:
+    """解析结果 -> 扩展点的输出（模型的对象和成员名称）。more：出处另带的列。"""
+    names = {m.column: m for m in projection.object("项目要求").members.values() if m.column and not m.list}
+    prog_names = {m.column: m for m in projection.object("申请项目").members.values() if m.column and not m.list}
+    columns = ("item", "source_page", "source_scope", *more)
+    values = {names[c].name: names[c].name_of(v) for c, v in r.values.items() if c in names}
+    if "materials" in r.sources:
+        values["材料要求"] = r.materials
+    sources = _records(projection, REQUIREMENT_SOURCES, columns,
+                      [{"item": k, "source_page": u, "source_scope": r.scopes.get(k), **({"quote": r.quotes[k]} if k in r.quotes else {})}
+                       for k, u in r.sources.items() if k not in SUB_ITEMS])
+    pending = [{"要求项": k, "待核对原因": why, "来源页面": u}
+               for k, (why, u) in r.pending.items() if k not in SUB_ITEMS]
+    requirements = []
+    for season in r.rounds_by_season or (r.season,):
+        season_values = values
+        if r.rounds_by_season:
+            batches = r.rounds_by_season[season or ""]
+            shared = {REQUIREMENT_ROUNDS: round_records(projection, batches or []),
+                      REQUIREMENT_SOURCES: sources, REQUIREMENT_PENDING: pending}
+            if batches:
+                shared[REQUIREMENT_SOURCES] = sources + _records(
+                    projection, REQUIREMENT_SOURCES, columns,
+                    [{"item": "rounds", "source_page": r.sources["season"], "source_scope": PROGRAMME}])
+            else:
+                shared[REQUIREMENT_PENDING] = pending + [{
+                    "要求项": "rounds", "待核对原因": "本申请季未读出可核实的批次日期", "来源页面": r.sources["season"],
+                }]
+            season_values = {**values, **shared}
+        requirements.extend({"申请季": season, "分支": stream, **season_values} for stream in r.streams)
+    return {
+        "学校": {"学校名称": cfg["school_name"], "学校英文名称": cfg.get("school_en"), "国家或地区": cfg["region"]},
+        "申请项目": {"项目名称": programme_name(cfg, r, name), "项目英文名称": name,
+                    "官网页面集合": urls,
+                    **{prog_names[c].name: v for c, v in r.values.items() if c in prog_names and c != "program_name"},
+                    **({prog_names["offering_unit"].name: unit_name(cfg, r.values["offering_unit"])} if "offering_unit" in r.values else {})},
+        "项目要求": requirements,
+        "申请批次": round_records(projection, r.rounds if "rounds" in r.sources else []),
+        "最低申请条件项": [{"成绩项": k, "最低值": v}
+                    for k, v in (r.min_conditions.items() if "min_conditions" in r.sources else ())],
+        "语言成绩要求": _records(projection, "语言成绩要求", ("exam", "min_score", *SHARED), r.language_scores if "language_scores" in r.sources else []),
+        "文书要求": _records(projection, "文书要求", ("document_name", "necessity", "points", "length_limit", "format", "submission"),
+                        r.documents if "documents" in r.sources else []),
+        "要求项出处": sources,
+        "待核对项": pending,
+    }
+
+
 def extensions(projection, schools: dict, fetch, store=None) -> dict:
-    req = projection.object("项目要求")
-    prog_spec = projection.object("申请项目")
-    names = {m.column: m for m in req.members.values() if m.column and not m.list}
-    prog_names = {m.column: m for m in prog_spec.members.values() if m.column and not m.list}
-
-    def records(obj, columns, rows):
-        """解析结果（列名）-> 模型的成员名称；官网没给的为空。"""
-        members = {m.column: m for m in projection.object(obj).members.values()}
-        return [{members[c].name: members[c].name_of(x.get(c)) for c in columns} for x in rows]
-
-    def _round_records(rounds):
-        return records(REQUIREMENT_ROUNDS, ("round_name", "applicant_scope", "opens_on", "closes_on"), rounds)
-
     def school_cfg(inputs):
         return schools.get((inputs.get("学校") or {}).get("学校名称"))
 
@@ -402,46 +453,6 @@ def extensions(projection, schools: dict, fetch, store=None) -> dict:
             raise SiteError(f"{name}：{r.pending.get('season', ('没读出申请季',))[0]}")
         if "streams" in r.pending:
             raise SiteError(f"{name}：{r.pending['streams'][0]}")
-        values = {names[c].name: names[c].name_of(v) for c, v in r.values.items() if c in names}
-        if "materials" in r.sources:
-            values["材料要求"] = r.materials
-        sources = records(REQUIREMENT_SOURCES, ("item", "source_page", "source_scope"),
-                          [{"item": k, "source_page": u, "source_scope": r.scopes.get(k)}
-                           for k, u in r.sources.items() if k not in SUB_ITEMS])
-        pending = [{"要求项": k, "待核对原因": why, "来源页面": u}
-                   for k, (why, u) in r.pending.items() if k not in SUB_ITEMS]
-        requirements = []
-        for season in r.rounds_by_season or (r.season,):
-            season_values = values
-            if r.rounds_by_season:
-                batches = r.rounds_by_season[season]
-                shared = {REQUIREMENT_ROUNDS: _round_records(batches or []),
-                          REQUIREMENT_SOURCES: sources, REQUIREMENT_PENDING: pending}
-                if batches:
-                    shared[REQUIREMENT_SOURCES] = sources + records(
-                        REQUIREMENT_SOURCES, ("item", "source_page", "source_scope"),
-                        [{"item": "rounds", "source_page": r.sources["season"], "source_scope": PROGRAMME}])
-                else:
-                    shared[REQUIREMENT_PENDING] = pending + [{
-                        "要求项": "rounds", "待核对原因": "本申请季未读出可核实的批次日期", "来源页面": r.sources["season"],
-                    }]
-                season_values = {**values, **shared}
-            requirements.extend({"申请季": season, "分支": stream, **season_values} for stream in r.streams)
-        return {
-            "学校": {"学校名称": cfg["school_name"], "学校英文名称": cfg.get("school_en"), "国家或地区": cfg["region"]},
-            "申请项目": {"项目名称": programme_name(cfg, r, name), "项目英文名称": name,
-                        "官网页面集合": [u for _, u in pages(cfg, name, entry)],
-                        **{prog_names[c].name: v for c, v in r.values.items() if c in prog_names and c != "program_name"},
-                        **({prog_names["offering_unit"].name: unit_name(cfg, r.values["offering_unit"])} if "offering_unit" in r.values else {})},
-            "项目要求": requirements,
-            "申请批次": _round_records(r.rounds if "rounds" in r.sources else []),
-            "最低申请条件项": [{"成绩项": k, "最低值": v}
-                        for k, v in (r.min_conditions.items() if "min_conditions" in r.sources else ())],
-            "语言成绩要求": records("语言成绩要求", ("exam", "min_score", *SHARED), r.language_scores if "language_scores" in r.sources else []),
-            "文书要求": records("文书要求", ("document_name", "necessity", "points", "length_limit", "format", "submission"),
-                            r.documents if "documents" in r.sources else []),
-            "要求项出处": sources,
-            "待核对项": pending,
-        }
+        return present(projection, cfg, name, r, [u for _, u in pages(cfg, name, entry)])
 
     return {SITE_LIST: site_list, SITE_PARSER: site_parser}

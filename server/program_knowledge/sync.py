@@ -14,11 +14,13 @@ from typing import Callable
 
 from server import rules
 from server.activity import Registry, Row, Writes
-from server.program_knowledge import site
+from server.program_knowledge import extracted, site
 from server.program_knowledge.site import REQUIREMENT_PENDING, REQUIREMENT_ROUNDS, REQUIREMENT_SOURCES, SITE_LIST, SITE_PARSER
 
 SYNC = "act.apply.sync_official_site"
 QUERY = "act.apply.query_requirement"
+EXTRACT = "act.apply.ai_extract_requirement"
+AI_EXTRACT = "ext.apply.ai_extract_requirement"
 PROGRAM, REQ = "申请项目", "项目要求"
 SOURCE = "学校官网"
 CHANGED, CONFLICT, FOUND = "evt.apply.requirement_changed", "evt.apply.conflict_found", "evt.apply.program_found"
@@ -31,6 +33,15 @@ class Deps:
     clock: Callable[[], datetime]
     schools: dict
     new_round: Callable[[], None] = lambda: None  # 一轮同步开始时调用（site.Pages.clear）
+
+
+def _ask(school, name, pages) -> dict:
+    """“取得项目要求”“AI 抽取项目要求”两个扩展点的输入。"""
+    return {"学校": {"学校名称": school}, "申请项目": {"项目名称": name, "官网页面集合": pages or []}}
+
+
+def _asked(inputs) -> dict:
+    return _ask(inputs.get("学校"), inputs.get("项目名称"), [inputs["入口页"]] if inputs.get("入口页") else [])
 
 
 def _id():
@@ -93,6 +104,10 @@ def register(reg: Registry, deps: Deps) -> None:
     def today(cfg_name):
         return site.local_date(deps.schools.get(cfg_name), deps.clock())
 
+    def by_ai(school):
+        return (deps.schools.get(school) or {}).get("extract") == "ai"
+
+
     # ---------- 拆分：全部学校 → 每校的已有项目与一次发现 ----------
     @reg.splits(SYNC)
     def split_sync(conn, p, inputs):
@@ -111,27 +126,33 @@ def register(reg: Registry, deps: Deps) -> None:
     def split_query(conn, p, inputs):
         if "项目" not in inputs:
             return None
-        return [(None, {"学校": inputs["学校"], "来源": inputs.get("来源"), **x}) for x in inputs["项目"]]
+        to = (EXTRACT,) if by_ai(inputs["学校"]) else ()  # 该校没有解析规则：转“AI 抽取项目要求”（Q-179）
+        return [(None, {"学校": inputs["学校"], "来源": inputs.get("来源"), **x}, *to) for x in inputs["项目"]]
 
     # ---------- 取官网页面：在事务外（tasks.run_one），抓取期间顾问照常能改 ----------
     @reg.gathers(SYNC)
     def fetch_sync(ctx):
         if ctx.request.target is not None:
             _, school, name, pages = _identity(ctx.conn, ctx.request.target[1])
-            return ctx.extension(SITE_PARSER)({"学校": {"学校名称": school}, "申请项目": {"项目名称": name, "官网页面集合": pages or []}})
-        return _find_new(ctx) if "学校" in ctx.request.inputs else None
+            if by_ai(school):
+                return ctx.extension(AI_EXTRACT)(_ask(school, name, pages))
+            return ctx.extension(SITE_PARSER)(_ask(school, name, pages))
+        return _find_new(ctx, deps.schools) if "学校" in ctx.request.inputs else None
+
+    @reg.gathers(EXTRACT)
+    def fetch_extract(ctx):
+        return ctx.extension(AI_EXTRACT)(_asked(ctx.request.inputs))
 
     @reg.gathers(QUERY)
     def fetch_query(ctx):
-        inputs = ctx.request.inputs
-        return ctx.extension(SITE_PARSER)({"学校": {"学校名称": inputs.get("学校")},
-                                           "申请项目": {"项目名称": inputs.get("项目名称"),
-                                                    "官网页面集合": [inputs["入口页"]] if inputs.get("入口页") else []}})
+        return ctx.extension(SITE_PARSER)(_asked(ctx.request.inputs))
 
     # ---------- 月度同步官网 ----------
     @reg.handles(SYNC)
     def sync(ctx):
         if ctx.request.target is not None:
+            if by_ai(ctx.gathered["学校"]["学校名称"]):
+                return _sync_extracted(ctx, deps.clock, deps.schools)
             return _sync_program(ctx, today, deps.clock, deps.schools)
         if "学校" in ctx.request.inputs:
             return _discover(ctx, deps.schools)
@@ -140,12 +161,20 @@ def register(reg: Registry, deps: Deps) -> None:
     # ---------- 查询项目要求：新项目或缺少的申请季 ----------
     @reg.handles(QUERY)
     def query(ctx):
+        return first_record(ctx, {"obtained_by": "rule_parsed"}, {"verified_at": today(ctx.gathered["学校"]["学校名称"])}, [CHANGED])
+
+    # ---------- AI 抽取项目要求：执行后复核，取得方式由模型固定为“AI 抽取待核对”，核实日期为空 ----------
+    @reg.handles(EXTRACT)
+    def extract(ctx):
+        return first_record(ctx, {}, {}, [])
+
+    def first_record(ctx, obtained, verified, events):
         conn, p, inputs = ctx.conn, ctx.projection, ctx.request.inputs
         out = ctx.gathered
         school, prog = out["学校"], out["申请项目"]
         # 同一学校的新项目可能同时入库：依次写，后来的看得到先建的学校和项目
         conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (school["学校名称"],))
-        day, now = today(school["学校名称"]), deps.clock()
+        now = deps.clock()
         rows = []
         found = conn.execute("SELECT id FROM school WHERE school_name = %s", (school["学校名称"],)).fetchone()
         school_id = found[0] if found else _id()
@@ -173,7 +202,7 @@ def register(reg: Registry, deps: Deps) -> None:
                 continue  # 重试或重复发现：已入库的不重复建
             rid = _id()
             rows.append(Row("program_requirement", None, {"ps_submission": "unspecified", **p.columns(REQ, q),
-                                                          "id": rid, "program_id": pid, "obtained_by": "rule_parsed"}))
+                                                          "id": rid, "program_id": pid, **obtained}))
             rows += [Row("requirement_material", None, {"program_requirement_id": rid, "material": m, **x})
                      for m, x in _materials(q).items()]
             rows += [Row(table, None, {"program_requirement_id": rid, **p.columns(obj, x)})
@@ -182,14 +211,13 @@ def register(reg: Registry, deps: Deps) -> None:
                      for r in q.get(REQUIREMENT_ROUNDS, out["申请批次"])]
             rows += [Row("min_condition_item", None, {"program_requirement_id": rid, **p.columns("最低申请条件项", c)})
                      for c in out["最低申请条件项"]]
-            rows += [Row("requirement_item_source", None, {"program_requirement_id": rid, "verified_at": day,
-                                                           **p.columns("要求项出处", s)})
+            rows += [Row("requirement_item_source", None, {"program_requirement_id": rid, **verified, **p.columns("要求项出处", s)})
                      for s in q.get(REQUIREMENT_SOURCES, out["要求项出处"])]
             rows += [Row("pending_requirement_item", None, {"program_requirement_id": rid, "found_at": now,
                                                             **p.columns("待核对项", x)})
                      for x in q.get(REQUIREMENT_PENDING, out["待核对项"])]
             created += 1
-        return Writes(rows=rows, events=[CHANGED] if created else [])
+        return Writes(rows=rows, events=events if created else [])
 
 
 def _identity(conn, pid):
@@ -198,7 +226,7 @@ def _identity(conn, pid):
         " FROM program p JOIN school s ON s.id = p.school_id WHERE p.id = %s", (pid,)).fetchone()
 
 
-def _find_new(ctx) -> list[dict]:
+def _find_new(ctx, schools) -> list[dict]:
     """读列表：库中没有的项目、已有项目缺少的申请季（2.1 第 2、3 步）。"""
     conn, name = ctx.conn, ctx.request.inputs["学校"]
     school = conn.execute("SELECT id FROM school WHERE school_name = %s", (name,)).fetchone()
@@ -209,6 +237,8 @@ def _find_new(ctx) -> list[dict]:
         if row is None:
             found.append({"项目名称": prog["项目名称"], "入口页": entry})
             continue
+        if (schools.get(name) or {}).get("extract") == "ai":
+            continue  # 已有项目由它自己的同步任务重新抽取，这里不另问大模型
         try:
             out = ctx.extension(SITE_PARSER)({"学校": {"学校名称": name}, "申请项目": prog})
         except site.SiteError:
@@ -364,6 +394,63 @@ def _sync_program(ctx, today, clock, schools):
                 rows.append(Row("pending_requirement_item", None, {"program_requirement_id": rid, "found_at": now, **vals},
                                 item=(owner, item)))
     return Writes(rows=rows, removes=removes, events=sorted(events))
+
+
+def _digest(x) -> str:
+    return "；".join(_text(v) for v in x.values() if v not in (None, ""))
+
+
+def _sync_extracted(ctx, clock, schools):
+    """没有解析规则的学校再次同步（Q-223）：与库中相同的不动；不同或新出现的列待核对，原值继续有效。"""
+    conn, p, out = ctx.conn, ctx.projection, ctx.gathered
+    pid = ctx.request.target[1]
+    school_id, school, *_ = _identity(conn, pid)
+    rows, removes, now = _source_policy_rows(conn, p, schools.get(school), school_id), [], clock()
+    writable = [c for c in p.activity(SYNC).writes["program_requirement"] if c not in ("season", "stream", "obtained_by")]
+    children = {ROUNDS: ("申请批次", "application_round", ("round_name", "applicant_scope", "opens_on", "closes_on")),
+                MATERIALS: (None, "requirement_material", ("material",)),
+                "language_scores": ("语言成绩要求", "language_score_requirement", ("exam", "min_score")),
+                "documents": ("文书要求", "document_requirement", ("document_name", "length_limit", "points"))}
+    for q in out["项目要求"]:
+        rec = conn.execute(f"SELECT id, {', '.join(writable)} FROM program_requirement WHERE program_id = %s AND season = %s AND stream = %s",
+                           (pid, q["申请季"], q["分支"])).fetchone()
+        if rec is None:
+            continue
+        rid, current = rec[0], dict(zip(writable, rec[1:]))
+        pages = {x["要求项"]: x["来源页面"] for x in out["要求项出处"]}
+        pending = {item: (i, why) for item, i, why in conn.execute(
+            "SELECT item, id, reason FROM pending_requirement_item WHERE program_requirement_id = %s", (rid,))}
+        unread = {x["要求项"]: x for x in out["待核对项"]}
+        new, old = {}, {}
+        for item, v in p.columns(REQ, q).items():
+            if item in writable and item in pages:
+                new[item], old[item] = _text(v), _text(current[item])
+        for item, (obj, table, cols) in children.items():
+            if item not in pages:
+                continue
+            fresh = list(_materials(q)) if obj is None else [p.columns(obj, x) for x in (q.get(obj) or out.get(obj) or [])]
+            fresh = [{"material": m} for m in fresh] if obj is None else fresh
+            have = [dict(zip(cols, r)) for r in conn.execute(f"SELECT {', '.join(cols)} FROM {table} WHERE program_requirement_id = %s", (rid,))]
+            new[item], old[item] = ("\n".join(sorted(_digest({c: x.get(c) for c in cols}) for x in xs)) for xs in (fresh, have))
+        for item in new:
+            if new[item] == old[item]:
+                if item in pending and pending[item][1].startswith(extracted.CHANGED):
+                    removes.append(("pending_requirement_item", pending[item][0]))  # 官网又与库中相同
+                continue
+            unread[item] = {"要求项": item, "待核对原因": extracted.CHANGED + new[item][:600], "来源页面": pages[item]}
+        for item, x in unread.items():
+            vals = p.columns("待核对项", x)
+            if item not in pending:
+                if new.get(item) != old.get(item) or not _known(conn, rid, item):  # 值没变而提示不全的，核对过就不再提
+                    rows.append(Row("pending_requirement_item", None, {"program_requirement_id": rid, "found_at": now, **vals}, item=((REQ, rid), item)))
+            elif pending[item][1] != vals["reason"]:
+                rows.append(Row("pending_requirement_item", pending[item][0], {k: v for k, v in vals.items() if k != "item"}, item=((REQ, rid), item)))
+    return Writes(rows=rows, removes=removes, events=[])
+
+
+def _known(conn, rid, item) -> bool:
+    """这一项已经有出处（以前取到过，或顾问核对过）：这次没找到不改变它。"""
+    return conn.execute("SELECT 1 FROM requirement_item_source WHERE program_requirement_id = %s AND item = %s", (rid, item)).fetchone() is not None
 
 
 def _sync_details(conn, rid, item, table, key, new, rows, removes, changed):

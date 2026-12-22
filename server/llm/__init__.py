@@ -26,6 +26,7 @@ from server.tasks import Explained
 log = logging.getLogger("server.llm")
 RETRIES = 2  # 超时或 5xx 重试 2 次（架构设计 9.4）
 BACKOFF = 2.0  # 第 n 次重试前等 BACKOFF ** n 秒
+LIMIT_RETRIES, LIMIT_WAIT = 4, 20.0  # 频率超限（429）按分钟计：每次等 20 秒或接口给的时间，最多 4 次
 
 
 _RUN: contextvars.ContextVar = contextvars.ContextVar("llm_run", default=None)
@@ -165,11 +166,16 @@ class Llm:
         model = self.config.model(task)
         body = {"model": model, "messages": messages} | ({"response_format": {"type": "json_object"}} if json_mode else {})
         headers = {"Authorization": f"Bearer {self.config.api_key}"}
-        started, retries, error = time.monotonic(), 0, None
+        started, retries, limited, error = time.monotonic(), 0, 0, None
         with self.slots, httpx.Client(transport=self.transport, timeout=self.config.timeout) as http:
             while True:
                 try:
                     r = http.post(f"{self.config.base_url}/chat/completions", json=body, headers=headers)
+                    if r.status_code == 429 and limited < LIMIT_RETRIES:
+                        limited += 1
+                        after = r.headers.get("retry-after", "")
+                        self.sleep(min(float(after), 60.0) if after.isdigit() else LIMIT_WAIT)
+                        continue
                     if r.status_code < 500:
                         break
                     error = f"HTTP {r.status_code}"
@@ -178,17 +184,17 @@ class Llm:
                 except httpx.TransportError as ex:  # 连不上、连接中断
                     error = f"连接失败：{type(ex).__name__}"
                 if retries == RETRIES:
-                    self._record(task, model, run_id, 0, 0, started, retries, error)
+                    self._record(task, model, run_id, 0, 0, started, retries + limited, error)
                     raise LlmError(error)
                 retries += 1
                 self.sleep(BACKOFF ** retries)
         if r.status_code >= 400:
-            self._record(task, model, run_id, 0, 0, started, retries, f"HTTP {r.status_code}")
+            self._record(task, model, run_id, 0, 0, started, retries + limited, f"HTTP {r.status_code}")
             log.warning("大模型接口返回 %s：%s", r.status_code, r.text[:300])  # 回应正文可能复述请求内容，不进任务错误
             raise LlmError(f"大模型接口返回 HTTP {r.status_code}")
         data = r.json()
         u = data.get("usage") or {}
-        usage = self._record(task, model, run_id, u.get("prompt_tokens", 0), u.get("completion_tokens", 0), started, retries, None)
+        usage = self._record(task, model, run_id, u.get("prompt_tokens", 0), u.get("completion_tokens", 0), started, retries + limited, None)
         return data["choices"][0]["message"]["content"], usage
 
     def _record(self, task, model, run_id, tin, tout, started, retries, error) -> Usage:

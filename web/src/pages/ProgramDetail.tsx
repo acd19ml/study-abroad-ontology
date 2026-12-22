@@ -43,7 +43,7 @@ type Pending = { id: string; item: string; reason: string; source_page: string |
 type Conflict = { id: string; item: string; found_at: string; official_value: string; manual_value: string; sources_and_times: string; human_confirmation: string | null; actions: Acts };
 type Req = Record<string, unknown> & {
   id: string; season: string; stream: string; obtained_by: string; materials: Material[]; language_scores?: Score[]; documents?: Doc[]; rounds: Round[];
-  min_conditions?: { score_item: string; min_value: number }[]; sources: { item: string; source_page: string; source_scope?: string | null; verified_at: string }[]; pending: Pending[]; conflicts: Conflict[];
+  min_conditions?: { score_item: string; min_value: number }[]; sources: { item: string; source_page: string; source_scope?: string | null; quote?: string | null; verified_at: string | null }[]; pending: Pending[]; conflicts: Conflict[];
   manual_corrections: { id: string; corrected_item: string; corrected_value: string; source: string; corrected_at: string }[];
   changes: { item: string; old_value: string | null; new_value: string | null; synced_at: string }[]; actions: Acts;
 };
@@ -106,7 +106,7 @@ export function ProgramDetail() {
       actions={<>
         {seasons.length > 0 && <Segmented options={seasons} value={s} onChange={(v) => setSeason(String(v))} />}
         {streams.length > 1 && <Segmented options={streams.map((x) => ({ label: x || "不分方向", value: x }))} value={st} onChange={(v) => setStream(String(v))} />}
-        {d.program_page.map((u) => <Typography.Link key={u} href={u} target="_blank" rel="noreferrer">官网页面</Typography.Link>)}
+        {(q && byAi(q) ? d.program_page.slice(0, 1) : d.program_page).map((u) => <Typography.Link key={u} href={u} target="_blank" rel="noreferrer">官网页面</Typography.Link>)}
         {q && <ActivityButton id={A.correct} actions={q.actions} type="primary" onClick={() => setCorrecting(true)} />}
       </>}>
       {!q ? <Empty description="还没有取得这个项目的要求" /> : (
@@ -118,6 +118,7 @@ export function ProgramDetail() {
           <Changes q={q} />
         </>} right={<>
           {correcting && <Correction key={q.id} q={q} reload={load} onClose={() => setCorrecting(false)} />}
+          {byAi(q) && <VerifyAi key={`ai-${q.id}`} q={q} reload={load} />}
           <PendingItems q={q} reload={load} />
           <Conflicts q={q} reload={load} />
           {others.length > 0 && (
@@ -130,9 +131,10 @@ export function ProgramDetail() {
 }
 
 function Rounds({ q }: { q: Req }) {
+  const quote = q.sources.find((x) => x.item === "rounds")?.quote;
   return (
-    <Card size="small" title={<ElementName id={ROUND} />} extra={<Source q={q} item="rounds" />}>
-      <Table<Round> size="small" rowKey="id" pagination={false} dataSource={q.rounds} locale={{ emptyText: "官网没写" }} columns={[
+    <Card size="small" title={<ElementName id={ROUND} />} extra={<Source q={q} item="rounds" quote={false} />}>
+      <Table<Round> size="small" rowKey="id" pagination={false} dataSource={q.rounds} locale={{ emptyText: byAi(q) ? "AI 没找到，以官网为准" : "官网没写" }} columns={[
         { title: <MemberLabel object={ROUND} member="round_name" />, dataIndex: "round_name" },
         ...(q.rounds.some((r) => r.applicant_scope) ? [{ title: <MemberLabel object={ROUND} member="applicant_scope" />, key: "a",
           render: (_: unknown, r: Round) => <MemberValue object={ROUND} member="applicant_scope" value={r.applicant_scope} /> }] : []),
@@ -140,16 +142,32 @@ function Rounds({ q }: { q: Req }) {
         { title: <MemberLabel object={ROUND} member="closes_on" />, key: "c", render: (_, r) => (r.rolling ? <>{day(r.closes_on)} <Tag>滚动录取</Tag></> : day(r.closes_on)) },
         { title: <MemberLabel object={ROUND} member="results_on" />, dataIndex: "results_on", render: day },
       ]} />
+      {quote && <Quote text={quote} />}
     </Card>
   );
 }
 
-function Source({ q, item }: { q: Req; item: string }) {
-  const src = q.sources.find((x) => x.item === item);
-  return src ? <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-    <Typography.Link href={src.source_page} target="_blank" rel="noreferrer">出处</Typography.Link> · 核实 {day(src.verified_at)}
-    {src.source_scope === "school" && <> · <MemberValue object={SOURCE} member="source_scope" value="school" /></>}</Typography.Text> : null;
+const plain = (s: string) => s.replace(/\s+/g, " ").trim();
+
+/** AI 抽取的依据：官网原文，与值并排。 */
+function Quote({ text }: { text: string }) {
+  return <div className="source-quote"><MemberLabel object={SOURCE} member="quote" /><Long>{text}</Long></div>;
 }
+
+function Source({ q, item, value, quote: withQuote = true }: { q: Req; item: string; value?: string | null; quote?: boolean }) {
+  const src = q.sources.find((x) => x.item === item);
+  if (!src) return null;
+  const quote = withQuote && src.quote && plain(src.quote) !== plain(value ?? show(q[item]) ?? "") ? src.quote : null;  // 原文照录的项，值就是引文，不重复
+  return <>
+    {quote && <Quote text={quote} />}
+    <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+      <Typography.Link href={src.source_page} target="_blank" rel="noreferrer">出处</Typography.Link> · {src.verified_at ? <>核实 {day(src.verified_at)}</> : "尚未核实"}
+      {src.source_scope === "school" && <> · <MemberValue object={SOURCE} member="source_scope" value="school" /></>}</Typography.Text>
+  </>;
+}
+
+/** 由 AI 抽取的：没有值只说明 AI 没找到，不等于官网没写。 */
+const byAi = (q: Req) => q.obtained_by.startsWith("ai_");
 
 /** 官网原文可能很长：超过几行先收起。 */
 function Long({ children }: { children: string }) {
@@ -172,8 +190,9 @@ function Items({ q, items, children }: { q: Req; items: string[]; children?: Rea
           <Space direction="vertical" size={2} style={{ width: "100%" }}>
             <div>
               {show(q[item]) && !labelled(item) ? <Long>{show(q[item])!}</Long>
-                : !show(q[item]) && (pending.has(item) || (DETAILS.has(item) && !known(item))) ? <span className="value-empty">还没取得</span>  // 没读到，不等于官网没写
-                  : <MemberValue object={REQ} member={item} value={show(q[item])} />}
+                : !show(q[item]) && (pending.has(item) || (DETAILS.has(item) && !known(item) && !byAi(q))) ? <span className="value-empty">还没取得</span>  // 没读到，不等于官网没写
+                  : !show(q[item]) && byAi(q) ? <span className="value-empty">AI 没找到，以官网为准</span>
+                    : <MemberValue object={REQ} member={item} value={show(q[item])} />}
               {pending.has(item) && show(q[item]) && <Tag color="orange" style={{ marginLeft: 8 }}>本次未核实</Tag>}
               {pending.has(item) && <Tag color="orange" style={{ marginLeft: 8 }}><ElementName id={PENDING} /></Tag>}
             </div>
@@ -198,7 +217,7 @@ function Overview({ d, q }: { d: Detail; q: Req }) {
       <Items q={q} items={OVERVIEW}>
         {(["program_name_en", "offering_unit", "programme_code"] as const).map((k) => (
           <Descriptions.Item key={k} label={<MemberLabel object={PROGRAM} member={k} />}>
-            <MemberValue object={PROGRAM} member={k} value={d[k]} /> <Source q={q} item={k} /></Descriptions.Item>))}
+            {!d[k] && byAi(q) ? <span className="value-empty">AI 没找到，以官网为准</span> : <MemberValue object={PROGRAM} member={k} value={d[k]} />} <Source q={q} item={k} value={d[k]} /></Descriptions.Item>))}
       </Items>
     </Card>
   );
@@ -233,7 +252,7 @@ function Requirement({ q }: { q: Req }) {
                   {m.note && m.note !== m.material && <Typography.Paragraph type="secondary" ellipsis={{ rows: 2, expandable: true, symbol: "展开" }} style={{ fontSize: 12, margin: 0 }}>{m.note}</Typography.Paragraph>}
                   <Source q={q} item={`materials:${m.material}`} />
                 </div>))}</Space>
-              : <MemberValue object={REQ} member="required_materials" value={null} />}
+              : byAi(q) ? <span className="value-empty">AI 没找到，以官网为准</span> : <MemberValue object={REQ} member="required_materials" value={null} />}
             <div><Source q={q} item="materials" /></div>
           </Descriptions.Item>
         </Descriptions>
@@ -284,6 +303,48 @@ function PendingItems({ q, reload }: { q: Req; reload: () => void }) {
         </Form>
         <RejectionNote r={err} />
       </Modal>
+    </Card>
+  );
+}
+
+/** 一次核对整个项目：左边逐项是值、引文和出处，这里填要改的项，其余视为核对无误。 */
+function VerifyAi({ q, reload }: { q: Req; reload: () => void }) {
+  const [err, setErr] = useState<Rejected | null>(null);
+  const [form] = Form.useForm();
+  const labels = useLabels();
+  const values = (item?: string) => (item ? labels.members[`${REQ}/${item}`]?.values : undefined);
+  const save = async () => {
+    const { fixes = [] } = await form.validateFields();
+    const r = await submit(`/api/requirements/${q.id}/verify`, { fixes: Object.fromEntries(fixes.map((x: { item: string; value?: string }) => [x.item, x.value || null])) });
+    setErr(r);
+    if (!r) { form.resetFields(); reload(); }
+  };
+  if (!q.actions[A.verifyAi]?.ok) return null;  // 已核对过
+  return (
+    <Card size="small" title={<ElementName id={A.verifyAi} />}>
+      <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
+        对照左边每一项的原文和出处。有错的在这里改，没列出的视为核对无误；待核对项仍在下面逐项处理。
+      </Typography.Paragraph>
+      <Form form={form} layout="vertical">
+        <Form.List name="fixes">{(rows, { add, remove }) => <>
+          {rows.map(({ key, name }) => (
+            <div key={key}>
+              <Form.Item name={[name, "item"]} label="要更正的项" rules={[{ required: true, message: "请选择要更正的项" }]}>
+                <Select showSearch optionFilterProp="label" onChange={(item) => form.setFieldValue(["fixes", name, "value"], show(q[item]) ?? undefined)}
+                  options={[...ITEMS, ...OVERVIEW, ...INTRODUCTION].map((x) => ({ value: x, label: labels.members[`${REQ}/${x}`]?.name ?? x }))} />
+              </Form.Item>
+              <Form.Item noStyle dependencies={[["fixes", name, "item"]]}>{() => {
+                const v = values(form.getFieldValue(["fixes", name, "item"]));
+                return <Form.Item name={[name, "value"]} label="更正为">
+                  {v ? <Select options={Object.entries(v).map(([value, label]) => ({ value, label }))} /> : <Input.TextArea autoSize={{ maxRows: 10 }} />}</Form.Item>;
+              }}</Form.Item>
+              <Button type="link" size="small" onClick={() => remove(name)}>不改这项</Button>
+            </div>))}
+          <Button size="small" onClick={() => add()} style={{ marginBottom: 12 }}>更正一项</Button>
+        </>}</Form.List>
+        <ActivityButton id={A.verifyAi} actions={q.actions} type="primary" onClick={save}>核对完成</ActivityButton>
+        <RejectionNote r={err} />
+      </Form>
     </Card>
   );
 }

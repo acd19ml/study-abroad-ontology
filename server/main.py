@@ -43,7 +43,7 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
         from server.page_store import Store
         registry = Registry()
         program_knowledge.register(registry, projection, fetch=fetch, clock=clock, schools=schools,
-                                   snapshots=Store(data_dir, db_url, clock))
+                                   snapshots=Store(data_dir, db_url, clock), llm_client=llm_client, data_dir=data_dir)
         student_profile.register(registry, projection, clock=clock, llm_client=llm_client, db_url=db_url)
         application.register(registry, projection, clock=clock)
         ps.register(registry, projection, clock=clock)

@@ -104,10 +104,10 @@ objects:
       name: AI 抽取项目要求
       status: active
       kind: 大模型调用
-      serves: [act.apply.ai_extract_requirement]
+      serves: [act.apply.ai_extract_requirement, act.apply.sync_official_site]
       meaning: 由大模型仅从后台已指定的官网页面抽取要求项，每项记出处页面和一小段引文，由程序核对引文确实在该页原文中，对不上的不采用；找不到的记“没找到限制”，不编造（Q-179、Q-266）
-      input: {官网页面: 文本}
-      output: {项目要求: 项目要求, 申请批次: [申请批次], 语言成绩要求: [语言成绩要求], 文书要求: [文书要求], 出处页面: [文本], 引文: [文本]}
+      input: {学校: 学校, 申请项目: 申请项目}
+      output: {学校: 学校, 申请项目: 申请项目, 项目要求: [项目要求], 申请批次: [申请批次], 最低申请条件项: [最低申请条件项], 语言成绩要求: [语言成绩要求], 文书要求: [文书要求], 要求项出处: [要求项出处], 待核对项: [待核对项]}
       on_failure: 重试后仍失败的，任务记为失败并在工作台列出，由顾问重新同步
       refs: [Q-179, Q-195, Q-211, Q-214]
   attributes:
@@ -479,6 +479,12 @@ objects:
       meaning: 值取自项目自己的页面（项目页、院系的项目网站、全校页中按项目分列的部分），还是全校统一的说明。项目写了的用项目的，没写的才用全校的，并标明（Q-266）
       when_empty: 还没标明（本成员加入之前取得的）
       refs: [US-0401-AC6, Q-266]
+    - key: quote
+      name: 引文
+      type: 文本
+      meaning: AI 抽取这一项时依据的官网原文，由程序核对确实在来源页面中；顾问核对时与值并排看（Q-266、Q-270）
+      when_empty: 不是 AI 抽取的
+      refs: [Q-266, Q-270]
     - key: verified_at
       name: 核实日期
       type: 日期

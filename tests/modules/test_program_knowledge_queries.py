@@ -108,7 +108,7 @@ def test_detail_shows_each_season_and_stream_with_sources_pending_corrections_co
     q = d["requirements"][0]
     assert q["ps_word_limit"] == 500 and [(m["material"], m["category"]) for m in q["materials"]] == [("PS", "ps")]
     assert [x["round_name"] for x in q["rounds"]] == ["第一轮", "第三轮", "第二轮"]  # 按截止日期
-    assert q["sources"] == [{"item": "ps_word_limit", "source_page": "https://x.test/p", "source_scope": None, "verified_at": "2026-12-01"}]
+    assert q["sources"] == [{"item": "ps_word_limit", "source_page": "https://x.test/p", "source_scope": None, "quote": None, "verified_at": "2026-12-01"}]
     assert [(p["item"], p["reason"]) for p in q["pending"]] == [("item0", "页面改版")]
     assert [(m["corrected_item"], m["corrected_value"]) for m in q["manual_corrections"]] == [("ps_word_limit", "450")]
     # 人工确认后仍保留（BA-L1 冲突记录），由界面区分未确认的
