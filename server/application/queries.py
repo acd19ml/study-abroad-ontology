@@ -58,6 +58,24 @@ def application_detail(conn, aid) -> dict | None:
     return out
 
 
+def active(conn, not_submitted) -> list[dict]:
+    """还没递交的申请（口径由调用方经 rules 给出：not_submitted(申请 ID)），供工作台：{id, title, link}。"""
+    return [{"id": a["id"], "title": f"{a['student_name']} · {a['school_name']} {a['program_name']}", "link": f"/applications/{a['id']}"}
+            for a in _rows(conn, APP_SQL + " ORDER BY a.created_at", (), APP_COLS) if not_submitted(a["id"])]
+
+
+def awaiting_client(conn, aid) -> tuple[str | None, list[str]]:
+    """(清单发出时间, 等客户确认的各项)。文书一项要等学生定稿后才轮到客户确认，在那之前不算。"""
+    rows = conn.execute("""
+        SELECT c.created_at, i.material FROM checklist_item i JOIN material_checklist c ON c.id = i.material_checklist_id
+        LEFT JOIN ps_version v ON v.id = i.final_version_id
+        WHERE c.application_id = %s AND i.confirmed_on IS NULL
+          AND (i.kind <> 'ps' OR v.status = 'student_final_confirmed' AND NOT EXISTS (
+               SELECT 1 FROM ps_version n WHERE n.ps_document_id = v.ps_document_id AND n.version_no > v.version_no))
+        ORDER BY CASE i.kind WHEN 'ps' THEN 0 WHEN 'other' THEN 1 ELSE 2 END, i.material""", (aid,)).fetchall()
+    return (rows[0][0].isoformat() if rows else None), [m for _, m in rows]
+
+
 def has_materials(conn, aid) -> bool:
     return conn.execute("SELECT 1 FROM requirement_material m JOIN application a ON a.program_requirement_id = m.program_requirement_id"
                         " WHERE a.id = %s", (aid,)).fetchone() is not None

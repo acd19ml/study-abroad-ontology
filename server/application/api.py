@@ -15,6 +15,7 @@ from server.application import (ABANDON, APP, CHANGE_ROUND, CONFIRM, CORRECT, IN
 ITEM = "清单项"
 APP_ACTIONS = (CHANGE_ROUND, MARK_FINAL, UNMARK_FINAL, SEND, CONFIRM, SUBMITTED, CORRECT, ABANDON, RESTORE)
 ITEM_ACTIONS = (UNDO_CONFIRM, REPLACE)
+NOT_SUBMITTED = "fact.apply.not_submitted"
 FACTS = {"round_window": "fact.apply.round_window", "ready_to_submit": "fact.apply.ready_to_submit",
          "materials_finalized": "fact.apply.materials_finalized"}
 
@@ -27,6 +28,20 @@ def mount(app) -> None:
 
     def facts(c, aid):
         return {k: rules.fact(p, f, (APP, str(aid)), c).value for k, f in FACTS.items()}
+
+    def todo(s, c):
+        """工作台：申请材料清单已发出、还有项没得到客户确认的。"""
+        for a in active(c):
+            at, waiting = queries.awaiting_client(c, a["id"])
+            if waiting:
+                yield {"source": "application", "category": "checklist_unconfirmed", "kind": CONFIRM, "record": a["id"], "at": at,
+                       "title": a["title"], "link": a["link"], "data": {"waiting": waiting}}
+
+    def active(c):
+        return queries.active(c, lambda aid: rules.fact(p, NOT_SUBMITTED, (APP, str(aid)), c).value == "是")
+
+    app.state.workbench_providers.append(("application", todo))
+    app.state.active_applications = active  # 文书模块按它列当前稿件的事项
 
     @api.get("/applications", operation_id="application_list")
     def application_list(student: UUID | None = None, status: str | None = None, s=Depends(subject), c=Depends(conn)):

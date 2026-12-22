@@ -1,0 +1,79 @@
+"""工作台事项（工单 14 第 1 段；画板“R1 工作台”）：只经接口操作和读取。"""
+from .test_chains import env  # noqa: F401
+from .test_ps import SIX_WORDS
+
+LIMIT = {"ps_limit_certainty": "found", "ps_word_limit": 500}
+
+
+def _items(env, category=None):
+    r = env.get("/workbench-items")
+    assert r["missing_sources"] == []
+    return [x for x in r["items"] if category in (None, x["category"])]
+
+
+def _final(env, aid, body=SIX_WORDS):
+    vid = env.draft(aid, body)
+    env.post(f"/ps-versions/{vid}/record-final-confirmation")
+    return vid
+
+
+def test_a_sent_checklist_is_listed_with_what_the_client_has_not_confirmed(env):  # noqa: F811
+    aid, _, _ = env.application(**LIMIT)
+    _final(env, aid)
+    env.post(f"/applications/{aid}/mark-other-materials-final")
+    assert _items(env, "checklist_unconfirmed") == []
+    env.post(f"/applications/{aid}/send-checklist")
+    [x] = _items(env, "checklist_unconfirmed")
+    assert (x["title"], x["link"], x["data"]) == ("虚构学生 · 香港浸会大学 虚构项目", f"/applications/{aid}", {"waiting": ["PS"]})
+    env.draft(aid)  # 出了新稿：清单里的 PS 要先等学生定稿，这时不是在等客户确认清单
+    assert _items(env, "checklist_unconfirmed") == []
+
+
+def test_the_current_draft_is_listed_as_failing_then_as_waiting_for_the_student_then_not_at_all(env):  # noqa: F811
+    aid, _, _ = env.application(**LIMIT | {"ps_word_limit": 3})
+    env.draft(aid)
+    [x] = _items(env, "check_failed")
+    assert x["link"] == f"/applications/{aid}/ps" and x["title"] == "虚构学生 · 香港浸会大学 虚构项目"
+    assert (x["data"]["version_no"], x["data"]["origin"], x["data"]["word_count"]) == (1, "manual_upload", 6)
+    assert x["data"]["basis"]["项目要求.PS 词数上限"] == 3
+    vid = env.draft(aid, "two words")
+    assert _items(env, "check_failed") == []
+    [x] = _items(env, "awaiting_final")
+    assert (x["data"]["version_no"], x["data"]["reviewed"]) == (2, False)
+    env.post(f"/ps-versions/{vid}/record-student-review")
+    assert _items(env, "awaiting_final")[0]["data"]["reviewed"] is True
+    env.post(f"/ps-versions/{vid}/record-final-confirmation")
+    assert _items(env, "awaiting_final") == []
+
+
+def test_a_final_confirmation_lost_to_a_lower_limit_is_told_apart_from_an_ordinary_failure(env):  # noqa: F811
+    aid, rid, _ = env.application(**LIMIT)
+    _final(env, aid)
+    env.correct(rid, 3)
+    assert [x["data"]["version_no"] for x in _items(env, "final_voided")] == [1] and _items(env, "check_failed") == []
+
+
+def test_a_draft_whose_confirmation_was_undone_by_hand_fails_as_an_ordinary_failure(env):  # noqa: F811
+    aid, rid, _ = env.application(**LIMIT)
+    vid = _final(env, aid)
+    env.post(f"/ps-versions/{vid}/undo-final-confirmation")
+    env.correct(rid, 3)
+    assert _items(env, "final_voided") == [] and len(_items(env, "check_failed")) == 1
+
+
+def test_an_abandoned_application_leaves_the_workbench(env):  # noqa: F811
+    aid, _, _ = env.application(**LIMIT | {"ps_word_limit": 3})
+    env.draft(aid)
+    env.post(f"/applications/{aid}/abandon")
+    assert _items(env) == []
+
+
+def test_a_pending_requirement_says_whether_to_look_in_the_application_system_or_on_the_site(env):  # noqa: F811
+    _, rid, _ = env.application(pending=["curriculum"])
+    from .test_ps import NOW, _ins
+    import psycopg
+    with psycopg.connect(env.db_url, autocommit=True) as db:
+        _ins(db, "pending_requirement_item", program_requirement_id=rid, item="ps_word_limit",
+             reason="教务处项目页没写，请在网申系统核实", found_at=NOW)
+    assert {x["item"]: x["data"]["where"] for x in _items(env, "requirement_pending")} == {
+        "curriculum": "site", "ps_word_limit": "portal"}

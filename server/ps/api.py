@@ -8,8 +8,8 @@ from server import web
 from datetime import date
 
 from server.activity import available
-from server.ps import (FINAL, OVER_LIMIT, REVIEW, UNDO_FINAL, UNDO_REVIEW, UPLOAD_MANUAL, UPLOAD_STUDENT,
-                       preview, queries)
+from server.ps import (EVT_VOIDED, FINAL, OVER_LIMIT, REVIEW, UNDO_FINAL, UNDO_REVIEW, UPLOAD_MANUAL, UPLOAD_STUDENT,
+                       VOIDED_BY_RECHECK, preview, queries)
 
 APP = "申请"
 VERSION = "PS 版本"
@@ -23,6 +23,20 @@ def mount(app) -> None:
     names = p.fact_by_id(OVER_LIMIT).values  # 取值编号 -> 名称
 
     run = web.command
+
+    def todo(s, c):
+        """工作台：还没递交的申请中，当前稿件检查不合格（其中最终确认因此作废的另列）、合格而等学生定稿的。"""
+        for a in app.state.active_applications(c):
+            v = queries.current_draft(c, a["id"], (EVT_VOIDED, VOIDED_BY_RECHECK))
+            if v is None or v["status"] not in ("check_failed", "check_passed"):
+                continue
+            category = "awaiting_final" if v["status"] == "check_passed" else "final_voided" if v["voided_at"] else "check_failed"
+            yield {"source": "ps", "category": category, "kind": p.object(VERSION).id, "record": str(v["id"]),
+                   "at": (v["voided_at"] if category == "final_voided" else v["created_at"]).isoformat(),
+                   "title": a["title"], "link": f"{a['link']}/ps",
+                   "data": {k: v[k] for k in ("version_no", "origin", "word_count", "char_count", "reviewed", "basis")}}
+
+    app.state.workbench_providers.append(("ps", todo))
 
     def upload(aid):
         def handler(request: Request, id: UUID = Path(title=APP), body: str = Body(embed=True, title="正文"),

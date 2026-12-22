@@ -22,6 +22,8 @@ def env(empty_db):
     school = _ins(db, "school", school_name="香港浸会大学", region="中国香港")
 
     class Env:
+        db_url = empty_db
+
         def post(self, path, body=None, ok=True):
             r = client.post(f"/api{path}", json=body or {})
             assert not ok or r.status_code == 200, r.text

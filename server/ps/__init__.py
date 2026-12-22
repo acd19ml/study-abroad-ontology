@@ -27,6 +27,7 @@ ACTIVITIES = [UPLOAD_STUDENT, UPLOAD_MANUAL, CHECK, RECHECK, REVIEW, UNDO_REVIEW
 OVER_LIMIT = "fact.apply.ps_over_limit"
 EVT_CHECKED = "evt.apply.ps_checked"
 EVT_VOIDED = "evt.apply.ps_final_confirmation_voided"
+VOIDED_BY_RECHECK = "重新检查超长"  # 与顾问自己撤销的区分开（事件内容的“原因”）
 
 
 def _now():
@@ -84,12 +85,13 @@ def register(reg: Registry, projection, clock=None) -> None:
         rows = [Row("fact_ps_over_limit", old[0], vals) if old else
                 Row("fact_ps_over_limit", None, {"ps_version_id": vid, **vals}),
                 Row("ps_version", vid, {})]
-        events = None
+        events, payload = None, {}
         if recheck:
             was = ctx.conn.execute("SELECT status FROM ps_version WHERE id = %s", (vid,)).fetchone()[0]
             voided = was == "student_final_confirmed" and fv.value == "yes"
             events = [EVT_CHECKED] + ([EVT_VOIDED] if voided else [])
-        return Writes(rows=rows, events=events)
+            payload = {"原因": VOIDED_BY_RECHECK} if voided else {}
+        return Writes(rows=rows, events=events, payload=payload)
 
     reg.handles(CHECK)(lambda ctx: check(ctx, False))
     reg.handles(RECHECK)(lambda ctx: check(ctx, True))

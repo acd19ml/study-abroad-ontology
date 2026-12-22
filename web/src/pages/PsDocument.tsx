@@ -161,7 +161,7 @@ function PreviewView({ pv }: { pv: Preview }) {
   );
 }
 
-function Basis({ basis }: { basis?: Record<string, unknown> }) {
+export function Basis({ basis }: { basis?: Record<string, unknown> }) {
   if (!basis || !Object.keys(basis).length) return null;
   return <Typography.Text type="secondary">依据：{Object.entries(basis).map(([k, v]) => `${k} ${v}`).join("；")}</Typography.Text>;
 }

@@ -75,6 +75,17 @@ def mount(app) -> None:
                 c.commit()
         return receipt
 
+    def todo(s, c):
+        """工作台：提取出来还没处理完的背景事实草稿（草稿不过期，一直列着）。"""
+        for x in control.pending(c, EXTRACT):
+            d, st = control.get(p, c, x["id"]), queries.student_detail(c, UUID(x["object_pk"]), categories)
+            if st is not None:
+                yield {"source": "student_profile", "category": "facts_draft", "kind": EXTRACT, "record": x["id"], "at": x["created_at"],
+                       "title": st["name"], "link": f"/students/{x['object_pk']}",
+                       "data": {"count": sum(i["status"] == "pending" for i in d["content"]["items"])}}
+
+    app.state.workbench_providers.append(("student_profile", todo))
+
     @api.get("/students", operation_id="student_list")
     def student_list(s=Depends(subject), c=Depends(conn)):
         return queries.student_list(c)

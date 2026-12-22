@@ -53,3 +53,14 @@ def diff(old: str, new: str) -> list[dict]:
         if op in ("insert", "replace") and j2 > j1:
             out.append({"op": "insert", "text": " ".join(b[j1:j2])})
     return out
+
+
+def current_draft(conn, application_id, voided: tuple[str, str]) -> dict | None:
+    """申请的当前稿件，供工作台。voided：(事件 ID, 原因)，据此看出最终确认是不是因重新检查而作废。"""
+    rows = _dicts(conn.execute("""
+        SELECT v.id, v.version_no, v.origin, v.status, v.word_count, v.char_count, v.student_reviewed_on IS NOT NULL AS reviewed,
+               v.created_at, f.basis, (SELECT max(e.occurred_at) FROM event e WHERE e.object_pk = v.id::text
+                                       AND e.event_id = %s AND e.payload->>'原因' = %s) AS voided_at
+        FROM ps_version v JOIN ps_document d ON d.id = v.ps_document_id LEFT JOIN fact_ps_over_limit f ON f.ps_version_id = v.id
+        WHERE d.application_id = %s ORDER BY v.version_no DESC LIMIT 1""", (*voided, application_id)))
+    return rows[0] if rows else None
