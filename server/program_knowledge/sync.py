@@ -30,6 +30,7 @@ GONE = "官网已无"
 class Deps:
     clock: Callable[[], datetime]
     schools: dict
+    new_round: Callable[[], None] = lambda: None  # 一轮同步开始时调用（site.Pages.clear）
 
 
 def _id():
@@ -90,6 +91,7 @@ def register(reg: Registry, deps: Deps) -> None:
     @reg.splits(SYNC)
     def split_sync(conn, p, inputs):
         if "学校" not in inputs:
+            deps.new_round()  # 新一轮：上一轮留着的页面不再用
             return [(None, {"学校": name}) for name in sorted(deps.schools)]
         if inputs.get("发现"):
             return None
@@ -315,6 +317,9 @@ def _sync_program(ctx, today, clock, schools):
                 elif _text(float(have[k][1])) != _text(float(v)):
                     rows.append(Row("min_condition_item", have[k][0], {"min_value": v}))
                     changed(f"{CONDITIONS}:{k}", have[k][1], v)
+            for k in have.keys() - {c["成绩项"] for c in out["最低申请条件项"]}:  # 官网不再列出
+                removes.append(("min_condition_item", have[k][0]))
+                changed(f"{CONDITIONS}:{k}", have[k][1], "")
             verified(CONDITIONS)
 
         for item, x in pending_out.items():  # 标上要求项：顾问核对过的项由入口按规则不再登记（Q-237）

@@ -192,3 +192,28 @@ def test_a_damaged_file_asks_for_pasted_text_instead_of_failing(make, name, ctyp
     assert f["task"]["status"] == "waiting_input"
     r = c.post(f"/api/tasks/{f['task']['id']}/pasted-text", json={"text": "顾问粘贴的正文"})
     assert r.status_code == 200 and c.get(f"/api/files/{f['id']}").json()["text"] == "顾问粘贴的正文"
+
+
+def test_text_inside_word_tables_is_read_in_document_order(make):
+    import docx as d
+    doc, buf = d.Document(), io.BytesIO()
+    doc.add_paragraph("教育经历")
+    t = doc.add_table(rows=2, cols=2)
+    for cell, text in zip([c for r in t.rows for c in r.cells], ["学校", "虚构大学", "专业", "金融"]):
+        cell.text = text
+    doc.add_paragraph("以上属实")
+    doc.save(buf)
+    c = make()
+    f = parsed(c, upload(c, buf.getvalue(), "cv.docx",
+                         "application/vnd.openxmlformats-officedocument.wordprocessingml.document").json()["id"])
+    assert f["text"] == "教育经历\n学校\t虚构大学\n专业\t金融\n以上属实"
+
+
+@pytest.mark.parametrize("data, name, ctype", [
+    ("做过一段实习。".encode(), "note.txt", "text/plain"),
+    (docx("做过一段实习。"), "note.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")])
+def test_a_short_text_or_word_file_is_taken_as_it_is(make, data, name, ctype):
+    """字数门槛用来识别扫描件；纯文本和没有图的 Word 本来就是文字，短也照收。"""
+    c = make()
+    f = parsed(c, upload(c, data, name, ctype).json()["id"])
+    assert (f["status"], f["text"]) == ("parsed", "做过一段实习。")

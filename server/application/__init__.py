@@ -9,6 +9,7 @@ from datetime import date, datetime, timezone
 
 from server import rules
 from server.activity import InputError, Registry, Row, Writes
+from server.calendar_day import local_day
 
 APP = "申请"
 INTENTION = "act.apply.record_intention"
@@ -120,7 +121,7 @@ def register(reg: Registry, projection, clock=None) -> None:
             chosen = [str(x) for (x,) in ctx.conn.execute(
                 "SELECT i.id FROM checklist_item i JOIN material_checklist c ON c.id = i.material_checklist_id"
                 " WHERE c.application_id = %s AND i.confirmed_on IS NULL", (aid,))]
-        on = i.get("确认日期") or clock().date()
+        on = i.get("确认日期") or local_day(clock())
         return Writes(rows=[Row("checklist_item", x, {"confirmed_on": on}) for x in chosen])
 
     @reg.handles(UNDO_CONFIRM)

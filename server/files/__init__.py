@@ -35,12 +35,12 @@ def max_garbled() -> float:
     return float(os.environ.get("FILES_MAX_GARBLED", 0.1))
 
 
-def usable(text: str | None) -> bool:
-    """文字层可用：非空白的字符个数达到阈值，且乱码比例低于阈值（控制字符、替换符、私用区、未映射的字形编号）。"""
+def usable(text: str | None, least: int | None = None) -> bool:
+    """文字层可用：非空白的字符个数达到阈值（least，缺省为配置的门槛），且乱码比例低于阈值（控制字符、替换符、私用区、未映射的字形编号）。"""
     if not text:
         return False
     chars = [ch for ch in text if not ch.isspace()]
-    if len(chars) < min_chars():
+    if len(chars) < (min_chars() if least is None else least):
         return False
     bad = sum(1 for ch in chars if ch == "\ufffd" or unicodedata.category(ch) in ("Cc", "Co", "Cs")) + text.count("(cid:") * 5
     return bad / len(chars) < max_garbled()
@@ -88,12 +88,31 @@ def discard(conn, data_dir: Path, file_ids) -> list[str]:
     return out
 
 
+def _docx_lines(part):
+    """段落与表格按文档中的顺序；表格一行一行读，单元格以制表符隔开，合并的单元格只读一次。"""
+    for block in part.iter_inner_content():
+        if hasattr(block, "rows"):
+            for row in block.rows:
+                cells = list({id(c._tc): c for c in row.cells}.values())
+                yield "\t".join(" ".join(x for x in _docx_lines(c) if x) for c in cells)
+        else:
+            yield block.text
+
+
+def _least_chars(kind, data) -> int | None:
+    """字数门槛用来识别扫描件。纯文本和没有图的 Word 本来就是文字，有字即可。"""
+    if kind == "docx":
+        import docx
+        return None if docx.Document(io.BytesIO(data)).inline_shapes else 1
+    return 1 if kind == "text" else None
+
+
 def _text_layer(kind, data):
     if kind == "text":
         return data.decode("utf-8", errors="replace")
     if kind == "docx":
         import docx
-        return "\n".join(p.text for p in docx.Document(io.BytesIO(data)).paragraphs)
+        return "\n".join(_docx_lines(docx.Document(io.BytesIO(data))))
     if kind == "pdf":
         import pypdf
         return "\n".join(page.extract_text() or "" for page in pypdf.PdfReader(io.BytesIO(data)).pages)
@@ -153,7 +172,8 @@ def handler(deps: Deps):
             return step, text, tried, started, rid
 
         text, broken = _readable(_text_layer, kind, data)
-        tried.append({"step": "text_layer", "ok": usable(text), "chars": len((text or "").strip()),
+        least = None if broken else _least_chars(kind, data)
+        tried.append({"step": "text_layer", "ok": usable(text, least), "chars": len((text or "").strip()),
                       **({"reason": f"unreadable: {broken}"} if broken else {})})
         if tried[-1]["ok"]:
             return done("text_layer", text)

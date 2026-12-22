@@ -9,6 +9,7 @@ from __future__ import annotations
 import importlib
 import re
 import threading
+import time
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -143,6 +144,27 @@ def render_pages(cfg: dict) -> set[str]:
 _TURN: dict = defaultdict(threading.Lock)
 
 
+class Pages:
+    """取页函数，加上本轮已取到的页面：一轮同步中同一页只取一次（公共页、列表发现与项目自己的同步都会用到）。
+    只留取成功的；过了时限或新一轮开始后重新取。"""
+
+    def __init__(self, fetch, ttl: float = 1800):
+        self.fetch, self.ttl, self._kept = fetch, ttl, {}
+
+    def __call__(self, url: str) -> str:
+        return self.fetch(url)
+
+    def kept(self, url: str) -> str | None:
+        at, html = self._kept.get(url, (0, None))
+        return html if html is not None and time.monotonic() - at < self.ttl else None
+
+    def keep(self, url: str, html: str) -> None:
+        self._kept[url] = (time.monotonic(), html)
+
+    def clear(self) -> None:
+        self._kept.clear()
+
+
 def acquire(cfg: dict, url: str, fetch, store=None) -> str:
     """取一页（第 ③ 步）：按配置跳过要渲染的页面，按配置的特征识别站点验证页。失败抛 FetchFailed。
     store（page_store.Store）记下每次取页的结果，页面落在数据盘。"""
@@ -152,30 +174,21 @@ def acquire(cfg: dict, url: str, fetch, store=None) -> str:
     if url in render_pages(cfg):
         note("render")
         raise FetchFailed(url, "render")
-    try:
-        with _TURN[cfg.get("code", "")]:  # 多个任务同时执行时，同一所学校的页面仍依次取
+    with _TURN[cfg.get("code", "")]:  # 多个任务同时执行时，同一所学校的页面仍依次取
+        if isinstance(fetch, Pages) and (html := fetch.kept(url)) is not None:
+            return html
+        try:
             html = fetch(url)
-    except FetchFailed as ex:
-        note(ex.kind, detail=ex.detail)
-        raise
-    if any(marker in html for marker in cfg.get("verification_markers", ())):
-        note("verification", html)
-        raise FetchFailed(url, "verification")
-    note("ok", html)
-    return html
-
-
-def entry_season(cfg: dict, name: str, entry: str | None, fetch) -> str | None:
-    """只读入口页的申请季（发现时判断已有项目是否缺少新的一季）。取不到时为 None。"""
-    first = pages(cfg, name, entry)[:1]
-    if not first or not allowed(cfg, first[0][1]):
-        return None
-    out = Parsed()
-    try:
-        parser(cfg).PARSERS[first[0][0]](fetch(first[0][1]), first[0][1], out)
-    except Exception:
-        return None
-    return out.season
+        except FetchFailed as ex:
+            note(ex.kind, detail=ex.detail)
+            raise
+        if any(marker in html for marker in cfg.get("verification_markers", ())):
+            note("verification", html)
+            raise FetchFailed(url, "verification")
+        note("ok", html)
+        if isinstance(fetch, Pages):
+            fetch.keep(url, html)
+        return html
 
 
 def parse_program(cfg: dict, name: str, entry: str | None, fetch, store=None) -> Parsed:

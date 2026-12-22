@@ -73,8 +73,9 @@ def register(reg: Registry, projection, fetch=None, clock=None, schools=None, sn
     from server.program_knowledge import site, sync
     clock = clock or _now
     schools = site.load_schools() if schools is None else schools
-    sync.register(reg, sync.Deps(clock, schools))
-    for ext_id, fn in site.extensions(projection, schools, fetch or fetcher.get, snapshots).items():
+    pages = site.Pages(fetch or fetcher.get)
+    sync.register(reg, sync.Deps(clock, schools, pages.clear))
+    for ext_id, fn in site.extensions(projection, schools, pages, snapshots).items():
         reg.provides(ext_id)(fn)
 
     def today(conn, table, pk):

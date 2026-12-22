@@ -11,6 +11,7 @@ from psycopg.types.json import Jsonb
 
 from server import rules
 from server.activity import InputError, Registry, Row, Writes
+from server.calendar_day import local_day
 from server.ps.extensions.count import count
 
 VERSION = "PS 版本"
@@ -96,7 +97,7 @@ def register(reg: Registry, projection, clock=None) -> None:
     @reg.handles(REVIEW)
     def record_review(ctx):
         """记录学生核对确认（模块设计 2.3）：日期默认为今天。"""
-        on = ctx.request.inputs.get("核对日期") or clock().date()
+        on = ctx.request.inputs.get("核对日期") or local_day(clock())
         return Writes(rows=[Row("ps_version", ctx.request.target[1], {"student_reviewed_on": on})])
 
     @reg.handles(UNDO_REVIEW)

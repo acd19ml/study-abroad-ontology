@@ -107,3 +107,15 @@ def test_a_value_outside_the_fixed_choices_is_refused_as_bad_input(env):
     r = env.post(f"/requirements/{rid}/pending-items/verify", {"item": "ps_limit_certainty", "mode": "更正", "value": "随便写的",
                                                                "page": "https://example.edu/a"}, ok=False)
     assert (r.status_code, r.json()["kind"]) == (422, "input")
+
+
+def test_dates_default_to_the_consultants_today_not_the_utc_day(env):
+    """北京时间 12 月 21 日凌晨 2 点（UTC 还是 20 日）记的，日期是 21 日。"""
+    aid, _, _ = env.application(ps_limit_certainty="found", ps_word_limit=500)
+    vid = env.draft(aid)
+    env.post(f"/ps-versions/{vid}/record-student-review")
+    assert env.get(f"/ps-versions/{vid}")["student_reviewed_on"] == "2026-12-21"
+    env.post(f"/ps-versions/{vid}/record-final-confirmation")
+    for step in ("mark-other-materials-final", "send-checklist", "checklist-confirmations"):
+        env.post(f"/applications/{aid}/{step}")
+    assert {i["confirmed_on"] for i in env.get(f"/applications/{aid}")["checklist"]} == {"2026-12-21"}

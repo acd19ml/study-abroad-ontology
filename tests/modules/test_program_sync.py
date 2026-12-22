@@ -278,21 +278,49 @@ def test_a_school_whose_list_page_cannot_be_read_is_reported_until_a_later_sync_
 def test_a_correction_made_while_pages_are_being_fetched_is_neither_blocked_nor_overwritten(env):
     env.resync()
     q = env.detail(R05)["requirements"][0]
-    page, pid, seen = env.detail(R05)["program_page"][0], env.programs()[R05]["id"], []
+    page, seen = env.detail(R05)["program_page"][0], []
 
     def edit(url, html):
-        if url == page:
+        with psycopg.connect(env.db) as c:  # 抓任何一页时都没有锁着项目
+            c.execute("SELECT 1 FROM program FOR UPDATE NOWAIT")
+        if url == page and not seen:
             seen.append(url)
-            with psycopg.connect(env.db) as c:  # 每次抓这个项目的页面时都没有锁着它
-                c.execute("SELECT 1 FROM program WHERE id = %s FOR UPDATE NOWAIT", (pid,))
-            if len(seen) == 1:
-                r = env.client.post(f"/api/requirements/{q['id']}/manual-corrections", json={"item": "ps_word_limit", "value": 450})
-                assert r.status_code == 200, r.text
+            r = env.client.post(f"/api/requirements/{q['id']}/manual-corrections", json={"item": "ps_word_limit", "value": 450})
+            assert r.status_code == 200, r.text
         return html
 
     env.page["edit"] = edit
     env.resync()
     after = env.detail(R05)["requirements"][0]
-    assert len(seen) >= 2 and after["ps_word_limit"] == 450
+    assert seen and after["ps_word_limit"] == 450
     assert after["pending"] == []  # 每次都取到了
     assert [(x["official_value"], x["manual_value"]) for x in after["conflicts"]] == [("500", "450")]
+
+
+def test_one_round_of_sync_fetches_each_page_once_and_the_next_round_fetches_again(env):
+    env.resync()
+    seen = []
+    env.page["edit"] = lambda url, html: seen.append(url) or html
+    env.resync()
+    first = list(seen)
+    assert first and len(first) == len(set(first))
+    env.resync()
+    assert sorted(seen[len(first):]) == sorted(first)
+
+
+def test_a_score_the_site_no_longer_asks_for_is_removed_and_recorded_once(env):
+    """解析规则读出的最低条件少了一项（浸大的规则两项分数一起读，页面上造不出来，在扩展点处去掉一项）。"""
+    from server.program_knowledge.site import SITE_PARSER
+    env.resync()
+    reg = env.client.app.state.registry
+    real = reg.extension(SITE_PARSER)
+
+    def fewer(inputs):
+        out = real(inputs)
+        return {**out, "最低申请条件项": [c for c in out["最低申请条件项"] if c["成绩项"] != "雅思总分"]}
+
+    reg.provides(SITE_PARSER)(fewer)
+    for _ in range(2):  # 第二次不再有变化：已经移除
+        env.resync()
+    changes = [(c["old_value"], c["new_value"]) for c in env.detail(R05)["requirements"][0]["changes"] if c["item"] == "min_conditions:雅思总分"]
+    assert len(changes) == 1 and changes[0][0] and not changes[0][1]

@@ -5,11 +5,10 @@
 """
 from __future__ import annotations
 
-import os
 from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
 
 from server.activity import Registry, Row, Writes
+from server.calendar_day import local_day
 from server.student_profile.extract import EXTRACT
 
 CREATE = "act.apply.create_student"
@@ -18,8 +17,6 @@ CORRECT = "act.apply.correct_background_fact"
 ACTIVITIES = [CREATE, RECORD, CORRECT, EXTRACT]
 FACT = "背景事实"
 SOURCE = "事实依据的原文"  # 背景事实出发的多对多引用关系（Q-239）
-# 建档日期按机构所在地（顾问在境内）；部署时可配置
-TZ = ZoneInfo(os.environ.get("APP_TIMEZONE", "Asia/Shanghai"))
 
 
 def _now():
@@ -39,7 +36,7 @@ def register(reg: Registry, projection, clock=None, llm_client=None, db_url=None
         i = ctx.request.inputs
         return Writes(rows=[Row("student", None, {
             "name": i["姓名"].strip(), "study_status": i["学业状态"],
-            "created_on": clock().astimezone(TZ).date(), "responsible_consultant_id": ctx.request.actor[0]})])
+            "created_on": local_day(clock()), "responsible_consultant_id": ctx.request.actor[0]})])
 
     def link(p, fact_pk, text_pk):
         """事实依据的原文（Q-239）：返回关联表和一行关联的两端。"""
