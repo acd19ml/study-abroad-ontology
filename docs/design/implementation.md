@@ -76,7 +76,7 @@
 
 ### 1.5 数据访问与迁移
 
-- 不用 ORM：表由模型推出，写入只经业务活动入口，用不到对象映射（Q-200）。Q-200 定的是 SQLAlchemy Core，实现中直接用 psycopg 写 SQL，这处偏离待用户确认（工单 13）。
+- 不用 ORM：表由模型推出，写入只经业务活动入口，用不到对象映射（Q-200）；直接用 psycopg 写 SQL（Q-259）。
 - 迁移按 `model/migrations/` 的迁移声明手写（第 3 节、ADR 0002），不用比对数据库自动生成迁移的工具。首次生成数据库结构时成员编号生效，此后改编号要写迁移声明。
 - 通用列的类型（工单 01，Q-230）：`created_at`、`updated_at` 为 `timestamptz` 非空；`updated_by` 为 `uuid` 可空，记执行者，系统执行时为空，不建外键（执行者也可能是 agent）；`row_version` 为 `integer` 非空，从 1 起；`model_version` 为 `text` 非空。事实表自带的 `model_version` 即此列。
 - 初始迁移 `migrations/0001_initial.sql` 由本节和 `data-tables.md` 转写；`tests/db/test_migrations.py` 在空库上执行迁移，与 `model/tables.py` 推出的明细逐项比对表、列、类型、可空、外键（含复合外键）和唯一约束。
@@ -213,7 +213,7 @@
 
 - 接口定义写成 OpenAPI，前端类型由它生成（ADR 0004）。
 - 后端只用 Python，规则表达式复用 `model/expr.py`，只有一套实现（ADR 0004）；原先的 Go 工具（oapi-codegen、sqlc、Go 规则实现与两边一致检查）随之作废（Q-197）。
-- 接口用 FastAPI（Q-198）；数据访问用 psycopg 直接写 SQL（与 Q-200 的偏离见 1.5）。
+- 接口用 FastAPI（Q-198）；数据访问用 psycopg 直接写 SQL（Q-259）。
 - 部署环境不设 `LANGSMITH_TRACING`、`LANGSMITH_GATEWAY`（ADR 0006；从架构设计移入，Q-197），由本地检查“外发地址”核对。
 
 这些工具从设计格式生成代码，属于工程选择，不是从模型生成代码（ADR 0003 第 2 节）。

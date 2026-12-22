@@ -73,4 +73,4 @@ Blocked by: 10
   - 类型检查用 pyright（基本级别），141 处全部改掉：多数是标注太宽；动态拼表名的 SQL 逐行忽略；两处解析规则在官网缺相邻内容时会抛异常，改为照没有这项内容处理。没有整体关闭规则。
   - `web/openapi.json` 不入库，改为核对入库的 `web/src/gen/api.d.ts`，核对时发现一处注释过期，已重新生成。
   - 设计文档与代码对齐。ADR 0003 的 Go 示例已由 ADR 0004 说明随之改为 Python，不改原文。
-  - 待用户确认的偏离：数据访问定的是 SQLAlchemy Core（Q-200），实现用 psycopg。
+  - 数据访问定的是 SQLAlchemy Core（Q-200），实现用 psycopg：用户定保持 psycopg，去掉依赖（Q-259）。
