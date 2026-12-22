@@ -52,6 +52,15 @@ def tools(empty_db):
     return call
 
 
+def named(db):
+    """给盒子、物品定了名称的同一组工具。"""
+    import json
+    data = json.loads(Path(__file__).with_name("fake_projection.json").read_text())
+    data["objects"]["盒子"]["label"] = ["颜色", "备注"]
+    data["objects"]["物品"]["label"] = ["盒子", "名称"]
+    return {t.name: t for t in T.build(Projection(data), Semantic({"nodes": {}, "edges": []}, "fake-1"), db)}
+
+
 def ids(ret):
     return [x["id"] for x in ret["实例"]]
 
@@ -75,6 +84,36 @@ def test_listing_rejects_what_the_model_does_not_have(tools):
     assert "错误" in tools("list_instances", 对象="箱子")
     assert "错误" in tools("list_instances", 对象="盒子", 条件={"重量": 3})
     assert "错误" in tools("list_instances", 对象="盒子", 条件={"颜色": "绿"})
+
+
+def test_listing_tells_the_real_total_when_it_shows_only_the_first_ones(tools, empty_db):
+    """只列前几十条时，“共”是真实总数，模型不用拆开逐段加总（Q-276）。"""
+    with psycopg.connect(empty_db, autocommit=True) as c:
+        c.execute("INSERT INTO item SELECT g, 3, 1, 'x' FROM generate_series(100, 169) g")
+    r = tools("list_instances", 对象="物品", 关联={"对象": "盒子", "id": "3"})
+    assert len(r["实例"]) == T.LIMIT and r["共"] == 70 and "70" in r["说明"]
+
+
+def test_listing_finds_instances_by_part_of_their_name(tools, empty_db):
+    """用户只说得出名称的一部分时也找得到：几个词都要出现在名称里，先后不限（Q-276）。"""
+    find = lambda **a: named(empty_db)["list_instances"].fn({"对象": "物品", **a}, Run())  # noqa: E731
+    assert ids(find(名称包含="红")) == ["11", "12"]
+    assert ids(find(名称包含="A 红")) == ["11"]
+    assert ids(find(名称包含="红", 条件={"名称": "b"})) == ["12"]
+    assert ids(find(名称包含="红", 关联={"对象": "盒子", "id": "2"})) == []
+    assert find(名称包含="没有这个")["共"] == 0
+    assert "错误" in tools("list_instances", 对象="盖子", 名称包含="红")  # 模型没给这类对象定名称
+
+
+@pytest.mark.parametrize("name, args", [
+    ("get_instance", {"对象": "盒子", "id": "1-抄错"}),
+    ("list_instances", {"对象": "物品", "关联": {"对象": "盒子", "id": "1-抄错"}}),
+    ("compute_fact", {"事实": "盒子.超重", "对象": {"类型": "盒子", "id": "1-抄错"}}),
+    ("check_action", {"活动": "act.t.seal", "对象": {"类型": "盒子", "id": "1-抄错"}}),
+    ("rank", {"规则": "rule.t.order", "实例": ["1-抄错"]})])
+def test_a_miscopied_id_is_returned_to_the_model_instead_of_ending_the_answer(tools, name, args):
+    """大模型偶尔抄错 id：格式不对时数据库会报错，要交回模型改正，不中断回答（Q-276）。"""
+    assert "id" in tools(name, **args)["错误"]
 
 
 def test_an_instance_shows_members_by_value_name_related_instances_and_facts(tools):
@@ -165,11 +204,7 @@ def test_the_system_prompt_carries_rules_version_boundaries_and_the_focused_type
 
 
 def test_instances_are_named_by_their_identity_following_relations(empty_db, tools):
-    import json
-    data = json.loads(Path(__file__).with_name("fake_projection.json").read_text())
-    data["objects"]["盒子"]["label"] = ["颜色", "备注"]
-    data["objects"]["物品"]["label"] = ["盒子", "名称"]
-    specs = {t.name: t for t in T.build(Projection(data), Semantic({"nodes": {}, "edges": []}, "fake-1"), empty_db)}
+    specs = named(empty_db)
     listed = specs["list_instances"].fn({"对象": "物品", "关联": {"对象": "盒子", "id": "2"}}, Run())
     assert listed["实例"] == [{"类型": "物品", "id": "21", "名称": "蓝 · 旧 · c"}]
     got = specs["get_instance"].fn({"对象": "物品", "id": "11"}, Run())

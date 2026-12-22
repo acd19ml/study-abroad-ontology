@@ -206,17 +206,27 @@ class Tools:
                 where.append("id = ANY(%s)")
                 params.append(pks)
             cond = (" WHERE " + " AND ".join(where)) if where else ""
-            cur = c.execute(f'SELECT * FROM "{o.table}"{cond} ORDER BY id LIMIT {LIMIT + 1}', params)  # pyright: ignore[reportArgumentType, reportCallIssue]
+            words = str(args.get("名称包含") or "").lower().split()
+            if words and not o.label:
+                raise Bad(f"对象“{o.name}”没有名称，不能按名称找；用“条件”或“关联”")
+            # 名称由标识和关联拼成，不是一列：按名称找时逐个生成再比较
+            cur = c.execute(f'SELECT * FROM "{o.table}"{cond} ORDER BY id{"" if words else f" LIMIT {LIMIT}"}', params)  # pyright: ignore[reportArgumentType, reportCallIssue]
             cols = [d.name for d in cur.description or ()]
             rows = [dict(zip(cols, r)) for r in cur.fetchall()]
-            out = {"实例": [self.brief(o, r, c) for r in rows[:LIMIT]], "共": len(rows[:LIMIT])}
+            if words:
+                rows = [r for r in rows if all(w in (self.name(c, o, r) or "").lower() for w in words)]
+                total = len(rows)
+            else:
+                total = c.execute(f'SELECT count(*) FROM "{o.table}"{cond}', params).fetchone()[0]  # pyright: ignore[reportArgumentType, reportCallIssue, reportOptionalSubscript]
+            rows = rows[:LIMIT]
+            out = {"实例": [self.brief(o, r, c) for r in rows], "共": total}
             facts = self.facts_of(o)
             if facts:  # 有的现状是算出来的，不在存储的状态里：与单个实例一样带上
                 run.touch([f.id for f in facts])
                 for x, r in zip(out["实例"], rows):
                     x["事实"] = {f.ref.partition(".")[2]: self.fact_value(f, o, r["id"], c) for f in facts}
-        if len(rows) > LIMIT:
-            out["说明"] = f"只列出前 {LIMIT} 条，加条件缩小范围"
+        if total > len(rows):
+            out["说明"] = f"共 {total} 条，只列出前 {LIMIT} 条；要看其余的，加条件缩小范围"
         return out
 
     def row(self, c, o, pk) -> dict:
@@ -495,6 +505,8 @@ def _guard(fn):
             return fn(args, run)
         except (Bad, ProjectionError) as ex:
             return {"错误": str(ex)}
+        except psycopg.DataError:  # 如抄错的 id：交回模型改正，不中断回答（Q-276）
+            return {"错误": "id 或取值的格式不对，可能是抄错了；从前面工具的返回中原样取 id 再试"}
     return call
 
 
@@ -521,9 +533,10 @@ def build(p: Projection, semantic: Semantic, db_url: str) -> list[ToolSpec]:
                  {"id": {"type": "string"}, "方向": {"type": "string", "enum": ["in", "out", "both"]},
                   "类别": {"type": "array", "items": {"type": "string"}, "description": "可选，只看这些关系类别"},
                   "深度": {"type": "integer", "description": "1 或 2，默认 1"}}, _guard(t.explore), required=["id"]),
-        ToolSpec("list_instances", "读业务数据：列出某类对象的实例（id、标识、枚举成员的取值，以及按模型口径算出的业务事实）。说现状时状态和业务事实一起看。可按成员取值过滤，"
-                 "或只列与某个实例经模型中的关系相连的实例。指代要落到具体实例时先用它找候选。",
-                 {"对象": OBJ, "条件": {"type": "object", "description": "可选：{成员名: 取值名称}，取值用模型中的名称"},
+        ToolSpec("list_instances", "读业务数据：列出某类对象的实例（id、标识、枚举成员的取值，以及按模型口径算出的业务事实）。说现状时状态和业务事实一起看。可按名称的一部分找，可按成员取值过滤，"
+                 "或只列与某个实例经模型中的关系相连的实例。指代要落到具体实例时先用它找候选。“共”是符合条件的总数。",
+                 {"对象": OBJ, "条件": {"type": "object", "description": "可选：{成员名: 取值名称}，取值用模型中的名称，须完全相同"},
+                  "名称包含": {"type": "string", "description": "可选：实例名称中的几个词，用空格分开，都出现才算；只记得部分名称时用"},
                   "关联": {"type": "object", "description": "可选：{\"对象\": 对象名称, \"id\": 实例 id}",
                          "properties": {"对象": {"type": "string"}, "id": {"type": "string"}}}},
                  _guard(t.list_instances), instances=True, required=["对象"]),
