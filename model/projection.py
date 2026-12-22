@@ -247,12 +247,13 @@ def build(version: str) -> dict:
 
     obj_name = {o["id"]: o["name"] for o in els.values() if o["id"].startswith("obj.")}
     constraints = [
-        {"id": r["id"], "applies_to": obj_name.get(r["applies_to"], r["applies_to"]), "result": r["result"], "check": member_keys(r["check"]),
+        {"id": r["id"], "applies_to": obj_name.get(to, to), "result": r["result"], "check": member_keys(r["check"]),
          **({"scope": "item", "param": next(k for k, v in r["params"].items() if v.get("by") == "调用方输入"),
              **({"protects": obj_name[r["protects"]]} if r.get("protects") else {})}
             if r.get("scope") == "逐项" else {})}
         for r in els.values()
         if r["id"].startswith("rule.") and r.get("use") == "constraint" and r.get("result") != "allow" and "check" in r
+        for to in (r["applies_to"] if isinstance(r["applies_to"], list) else [r["applies_to"]])  # 作用于几个活动的，每个一条
     ]
     policies = [
         {"id": x["id"], "trigger": x["trigger"] if isinstance(x["trigger"], list) else [x["trigger"]],

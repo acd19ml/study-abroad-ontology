@@ -195,6 +195,7 @@ def register(reg: Registry, deps: Deps) -> None:
             if q["分支"] not in have:
                 rows.append(Row("program_stream", None, {"program_id": pid, "stream": q["分支"]}))
                 have.add(q["分支"])
+        kept = {"item", *p.activity(ctx.request.activity_id).writes["requirement_item_source"]}  # 引文只有“AI 抽取项目要求”写（Q-270）
         created = 0
         for q in requirements:
             if conn.execute("SELECT 1 FROM program_requirement WHERE program_id = %s AND season = %s AND stream = %s",
@@ -211,7 +212,7 @@ def register(reg: Registry, deps: Deps) -> None:
                      for r in q.get(REQUIREMENT_ROUNDS, out["申请批次"])]
             rows += [Row("min_condition_item", None, {"program_requirement_id": rid, **p.columns("最低申请条件项", c)})
                      for c in out["最低申请条件项"]]
-            rows += [Row("requirement_item_source", None, {"program_requirement_id": rid, **verified, **p.columns("要求项出处", s)})
+            rows += [Row("requirement_item_source", None, {"program_requirement_id": rid, **verified, **{k: v for k, v in p.columns("要求项出处", s).items() if k in kept}})
                      for s in q.get(REQUIREMENT_SOURCES, out["要求项出处"])]
             rows += [Row("pending_requirement_item", None, {"program_requirement_id": rid, "found_at": now,
                                                             **p.columns("待核对项", x)})

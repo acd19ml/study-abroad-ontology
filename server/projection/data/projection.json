@@ -740,7 +740,6 @@
     ],
     "requirement_item_source": [
      "item",
-     "quote",
      "source_page",
      "source_scope",
      "verified_at"
@@ -1898,6 +1897,7 @@
     ],
     "requirement_item_source": [
      "item",
+     "quote",
      "source_page",
      "source_scope",
      "verified_at"
@@ -2173,6 +2173,20 @@
    "result": "flag"
   },
   {
+   "applies_to": "act.apply.ai_extract_requirement",
+   "check": {
+    "any": [
+     [
+      "参数.知识库和官网都找不到该要求",
+      "=",
+      "是"
+     ]
+    ]
+   },
+   "id": "rule.apply.no_fabrication",
+   "result": "flag"
+  },
+  {
    "applies_to": "申请",
    "check": {
     "all": [
@@ -2212,6 +2226,22 @@
   },
   {
    "applies_to": "act.apply.query_requirement",
+   "check": {
+    "any": [
+     [
+      "参数.来源",
+      "not in",
+      [
+       "学校官网"
+      ]
+     ]
+    ]
+   },
+   "id": "rule.apply.official_source_only",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.ai_extract_requirement",
    "check": {
     "any": [
      [
@@ -4201,6 +4231,10 @@
     "description": "同一学生还没递交的申请（已放弃的不算）",
     "name": "PS 准备顺序"
    },
+   "rule.apply.quote_required": {
+    "description": "只有这一项不写入，其他项照常写入",
+    "name": "引文与官网原文不符的要求项不采用"
+   },
    "rule.apply.reassess_only": {
     "description": "只提醒顾问重新评估，不自动重写或执行",
     "name": "变化只触发重新评估"
@@ -5275,9 +5309,9 @@
     "name": "要求项"
    },
    "obj.apply.requirement_item_source/quote": {
-    "meaning": "AI 抽取这一项时依据的官网原文，由程序核对确实在来源页面中；顾问核对时与值并排看（Q-266、Q-270）",
+    "meaning": "支持该项取值的官网原文。只说明官网当时这样写，不表示已经核实，是否核实看核实日期",
     "name": "引文",
-    "when_empty": "不是 AI 抽取的"
+    "when_empty": "没有留存原文"
    },
    "obj.apply.requirement_item_source/source_page": {
     "meaning": "学校官网的页面（项目页、院系网站各页、研究生院申请说明页）；要求只能来自学校官网；同一范围内说法不一时按学校来源策略取值，项目与全校不同时用项目的",
@@ -8790,6 +8824,13 @@
    [
     "ext.apply.ai_extract_requirement",
     "引用",
+    "implements",
+    "被引用",
+    "rule.apply.quote_required"
+   ],
+   [
+    "ext.apply.ai_extract_requirement",
+    "引用",
     "serves",
     "使用的扩展点",
     "act.apply.ai_extract_requirement"
@@ -10724,6 +10765,13 @@
     "约束",
     "applies_to",
     "约束",
+    "act.apply.ai_extract_requirement"
+   ],
+   [
+    "rule.apply.no_fabrication",
+    "约束",
+    "applies_to",
+    "约束",
     "act.apply.query_requirement"
    ],
    [
@@ -10746,6 +10794,13 @@
     "applies_to",
     "约束",
     "act.apply.draft_ps"
+   ],
+   [
+    "rule.apply.official_source_only",
+    "约束",
+    "applies_to",
+    "约束",
+    "act.apply.ai_extract_requirement"
    ],
    [
     "rule.apply.official_source_only",
@@ -10823,6 +10878,13 @@
     "applies_to",
     "约束",
     "obj.apply.application"
+   ],
+   [
+    "rule.apply.quote_required",
+    "约束",
+    "applies_to",
+    "约束",
+    "act.apply.ai_extract_requirement"
    ],
    [
     "rule.apply.reassess_only",
@@ -11547,7 +11609,7 @@
        "申请项目.项目代码",
        "申请项目.开设学院"
       ],
-      "effect": "首次取得该项目要求时，由 AI 仅从后台已指定的页面抽取要求项，不自行搜索或发现项目，每项记出处页面和引文、由程序核对引文在原文中，标“AI 抽取待核对”；引文对不上的不采用；截止日期、语言、材料、PS 要求没找到或引文对不上的列为待核对，不编造（Q-270）。之后为该校补写解析规则，补上后改由规则解析",
+      "effect": "首次取得该项目要求时，由 AI 仅从后台已指定的页面抽取要求项，不自行搜索或发现项目，每项记出处页面和引文，标“AI 抽取待核对”；截止日期、语言、材料、PS 要求没有取得的列为待核对（Q-270）。之后为该校补写解析规则，补上后改由规则解析",
       "fixed": {
        "项目要求.取得方式": "AI 抽取待核对"
       }
@@ -12213,7 +12275,6 @@
        "项目要求.PS 词数上限",
        "项目要求.PS 字符数上限",
        "要求项出处.要求项",
-       "要求项出处.引文",
        "要求项出处.来源页面",
        "项目要求.取得方式",
        "项目要求.申请季",
@@ -13580,6 +13641,7 @@
        "项目要求.PS 词数上限",
        "项目要求.PS 字符数上限",
        "要求项出处.要求项",
+       "要求项出处.引文",
        "要求项出处.来源页面",
        "项目要求.取得方式",
        "项目要求.学制与修读方式",
@@ -13614,7 +13676,7 @@
        "最低申请条件项.最低值",
        "项目要求.课程"
       ],
-      "effect": "顾问对照官网页面核对 AI 抽取的要求项，确认或改正后标为已核对",
+      "effect": "顾问对照官网页面核对 AI 抽取的要求项，确认或改正后标为已核对；更正了值的项，原来的引文清除",
       "emits": [
        "evt.apply.requirement_verified"
       ],
@@ -13721,7 +13783,7 @@
        "文书要求.提交方式",
        "要求项出处.来源范围"
       ],
-      "effect": "顾问对照官网确认原值或更正，更新该项的出处和核实日期，只解除选定项。没有已核实原值时必须提供核实结果。保护网申手动修正，冲突交人工确认。仅生效要求发生变化时发出变化事件",
+      "effect": "顾问对照官网确认原值或更正，更新该项的出处和核实日期，更正了值的清除原来的引文，只解除选定项。没有已核实原值时必须提供核实结果。保护网申手动修正，冲突交人工确认。仅生效要求发生变化时发出变化事件",
       "emits": [
        "evt.apply.requirement_changed",
        "evt.apply.conflict_found"
@@ -14362,12 +14424,13 @@
    "ext.apply.ai_extract_requirement": {
     "aliases": [],
     "fields": {
+     "implements": "rule.apply.quote_required",
      "input": {
       "学校": "学校",
       "申请项目": "申请项目"
      },
      "kind": "大模型调用",
-     "meaning": "由大模型仅从后台已指定的官网页面抽取要求项，每项记出处页面和一小段引文，由程序核对引文确实在该页原文中，对不上的不采用；找不到的记“没找到限制”，不编造（Q-179、Q-266）",
+     "meaning": "由大模型仅从后台已指定的官网页面抽取要求项，每项附来源页面和引文；找不到的不给值（Q-179、Q-266）",
      "on_failure": "重试后仍失败的，任务记为失败并在工作台列出，由顾问重新同步",
      "output": {
       "学校": "学校",
@@ -18704,9 +18767,9 @@
     "aliases": [],
     "fields": {
      "key": "quote",
-     "meaning": "AI 抽取这一项时依据的官网原文，由程序核对确实在来源页面中；顾问核对时与值并排看（Q-266、Q-270）",
+     "meaning": "支持该项取值的官网原文。只说明官网当时这样写，不表示已经核实，是否核实看核实日期",
      "type": "文本",
-     "when_empty": "不是 AI 抽取的"
+     "when_empty": "没有留存原文"
     },
     "kind": "记录属性",
     "name": "引文",
@@ -20610,7 +20673,10 @@
    "rule.apply.no_fabrication": {
     "aliases": [],
     "fields": {
-     "applies_to": "act.apply.query_requirement",
+     "applies_to": [
+      "act.apply.query_requirement",
+      "act.apply.ai_extract_requirement"
+     ],
      "check": {
       "any": [
        [
@@ -20745,7 +20811,10 @@
    "rule.apply.official_source_only": {
     "aliases": [],
     "fields": {
-     "applies_to": "act.apply.query_requirement",
+     "applies_to": [
+      "act.apply.query_requirement",
+      "act.apply.ai_extract_requirement"
+     ],
      "check": {
       "any": [
        [
@@ -20919,6 +20988,28 @@
      "Q-061",
      "Q-109",
      "Q-116"
+    ]
+   },
+   "rule.apply.quote_required": {
+    "aliases": [],
+    "fields": {
+     "applies_to": "act.apply.ai_extract_requirement",
+     "condition": "AI 给出的要求项没有引文，或引文不在来源页面的原文中",
+     "description": "只有这一项不写入，其他项照常写入",
+     "result": "deny",
+     "scope": "逐项",
+     "strength": "normative",
+     "untested": "开发集没有题目检验，发布验收前补题（工单 11）",
+     "use": "constraint"
+    },
+    "kind": "规则",
+    "name": "引文与官网原文不符的要求项不采用",
+    "owner": null,
+    "refs": [
+     "BR-43",
+     "US-0401-AC2",
+     "Q-266",
+     "Q-270"
     ]
    },
    "rule.apply.reassess_only": {
@@ -22372,5 +22463,5 @@
    }
   }
  },
- "version": "model-v0+f8b471e+dirty"
+ "version": "model-v0+03d7077+dirty"
 }

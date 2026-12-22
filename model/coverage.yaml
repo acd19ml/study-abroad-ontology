@@ -658,6 +658,9 @@ BR-41:
 BR-42:
   - {at: obj.apply.requirement_item_source/来源范围, p: 项目写了的用项目的，没写的才用全校的}
   - {at: obj.apply.program/官网页面集合, p: 用户补充的优先}
+BR-43:
+  - {at: rule.apply.quote_required, p: 引文不在来源页面的原文中}
+  - {at: obj.apply.requirement_item_source/引文, p: 不表示已经核实}
 BR-39:
   - {at: rule.apply.score_needs_file, p: 成绩类事实只能来自学生上传的成绩文件}
   - {at: rule.apply.score_needs_file, p: 获奖与技能仍可凭口述录入}

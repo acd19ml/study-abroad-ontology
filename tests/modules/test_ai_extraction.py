@@ -144,7 +144,7 @@ def env(empty_db, tmp_path):
         worker.drain(empty_db, app.state.projection, app.state.registry, lambda: later)
         rows = [p for g in client.get("/api/programs").json()["groups"] for s in g["schools"] for p in s["programs"]]
         return [client.get(f"/api/programs/{p['id']}").json() for p in rows]
-    return type("Env", (), {"resync": staticmethod(resync), "model": model, "html": html, "client": client, "db": empty_db})
+    return type("Env", (), {"resync": staticmethod(resync), "model": model, "html": html, "client": client, "db": empty_db, "projection": app.state.projection})
 
 
 def test_a_new_programme_is_extracted_from_its_pages_and_waits_for_checking(env):
@@ -200,6 +200,21 @@ def test_the_consultant_checks_the_whole_extraction(env):
     after = env.client.get(f"/api/programs/{d['id']}").json()["requirements"][0]
     assert after["obtained_by"] == "ai_verified" and after["min_requirements"] == "学士学位"
     assert {s["verified_at"] for s in after["sources"]} == {"2026-12-21"}
+
+
+def test_checking_the_whole_extraction_clears_the_quote_of_a_corrected_item_only(env):
+    [d] = env.resync()
+    r = d["requirements"][0]
+    env.client.post(f"/api/requirements/{r['id']}/verify", json={"fixes": {"tuition_fee": "HK$180,000", "ps_word_limit": 500}},
+                    headers={"If-Match": str(r["row_version"])}).raise_for_status()
+    quotes = {s["item"]: s["quote"] for s in env.client.get(f"/api/programs/{d['id']}").json()["requirements"][0]["sources"]}
+    assert quotes["tuition_fee"] is None and quotes["ps_word_limit"]  # 值没变的，引文照留
+
+
+def test_both_ways_of_obtaining_requirements_are_bound_by_the_same_rules(env):
+    bound = {(c["id"], c["applies_to"]) for c in env.projection.constraints()}
+    for rule in ("rule.apply.official_source_only", "rule.apply.no_fabrication"):
+        assert {(rule, "act.apply.query_requirement"), (rule, "act.apply.ai_extract_requirement")} <= bound
 
 
 def test_without_a_model_the_programme_task_fails_with_the_reason(empty_db, tmp_path):

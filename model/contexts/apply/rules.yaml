@@ -11,7 +11,7 @@ rules:
   status: active
   use: constraint
   strength: normative
-  applies_to: act.apply.query_requirement
+  applies_to: [act.apply.query_requirement, act.apply.ai_extract_requirement]
   condition: 要求的来源不是学校官网（论坛、中介、往届经验等）
   check: {"any": [["参数.来源", "not in", ["学校官网"]]]}
   params: {"来源": {"values": ["学校官网", "论坛", "中介", "往届经验", "其他"], "by": "AI 理解"}}
@@ -23,13 +23,27 @@ rules:
   status: active
   use: constraint
   strength: normative
-  applies_to: act.apply.query_requirement
+  applies_to: [act.apply.query_requirement, act.apply.ai_extract_requirement]
   condition: 知识库和官网都找不到某项要求
   check: {"any": [["参数.知识库和官网都找不到该要求", "=", "是"]]}
   params: {"知识库和官网都找不到该要求": {"values": ["是", "否"], "by": "AI 理解"}}
   result: flag
   description: 先做不受影响的部分，列出待核对的要求，由人工补充
   refs: [BR-03, BR-04, US-0402, B6, Q-054]
+
+- id: rule.apply.quote_required
+  name: 引文与官网原文不符的要求项不采用
+  status: active
+  untested: 开发集没有题目检验，发布验收前补题（工单 11）
+  use: constraint
+  strength: normative
+  scope: 逐项
+  applies_to: act.apply.ai_extract_requirement
+  condition: AI 给出的要求项没有引文，或引文不在来源页面的原文中
+  # 由扩展点 ext.apply.ai_extract_requirement 实现：页面原文只有它有，不设 check
+  result: deny
+  description: 只有这一项不写入，其他项照常写入
+  refs: [BR-43, US-0401-AC2, Q-266, Q-270]
 
 - id: rule.apply.sync_keeps_manual_correction
   name: 月度同步不覆盖手动修正

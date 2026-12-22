@@ -105,7 +105,8 @@ objects:
       status: active
       kind: 大模型调用
       serves: [act.apply.ai_extract_requirement, act.apply.sync_official_site]
-      meaning: 由大模型仅从后台已指定的官网页面抽取要求项，每项记出处页面和一小段引文，由程序核对引文确实在该页原文中，对不上的不采用；找不到的记“没找到限制”，不编造（Q-179、Q-266）
+      implements: rule.apply.quote_required
+      meaning: 由大模型仅从后台已指定的官网页面抽取要求项，每项附来源页面和引文；找不到的不给值（Q-179、Q-266）
       input: {学校: 学校, 申请项目: 申请项目}
       output: {学校: 学校, 申请项目: 申请项目, 项目要求: [项目要求], 申请批次: [申请批次], 最低申请条件项: [最低申请条件项], 语言成绩要求: [语言成绩要求], 文书要求: [文书要求], 要求项出处: [要求项出处], 待核对项: [待核对项]}
       on_failure: 重试后仍失败的，任务记为失败并在工作台列出，由顾问重新同步
@@ -482,8 +483,8 @@ objects:
     - key: quote
       name: 引文
       type: 文本
-      meaning: AI 抽取这一项时依据的官网原文，由程序核对确实在来源页面中；顾问核对时与值并排看（Q-266、Q-270）
-      when_empty: 不是 AI 抽取的
+      meaning: 支持该项取值的官网原文。只说明官网当时这样写，不表示已经核实，是否核实看核实日期
+      when_empty: 没有留存原文
       refs: [Q-266, Q-270]
     - key: verified_at
       name: 核实日期

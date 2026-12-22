@@ -215,7 +215,7 @@ def check_exprs(els):
         if e["_type"] != "rule" or e.get("use") != "constraint" or "check" not in e:
             continue
         moved = [f"{o['name']}.状态" for o in els.values() if o["_type"] == "object"
-                 for t in (o.get("states") or {}).get("transitions", []) if t["by"] == e.get("applies_to")]
+                 for t in (o.get("states") or {}).get("transitions", []) if t["by"] in ([a] if isinstance(a := e.get("applies_to"), str) else a or [])]
         try:
             hit = sorted(set(moved) & reads(e["check"], set()))
         except X.ExprError:
@@ -802,7 +802,7 @@ def main():
         if "scope" in r:  # 逐项约束（Q-232）：违反的项不写入，活动照常提交
             if use != "constraint" or r["scope"] != "逐项" or r.get("result") != "deny":
                 err("规则完整", f"{r['id']} 的 scope 只能是“逐项”，且只用于结果为 deny 的约束")
-            else:
+            elif "check" in r or r["id"] not in {x.get("implements") for x in els.values() if x["_type"] == "extension"}:  # 由扩展点实现的没有检查条件
                 given = [k for k, v in (r.get("params") or {}).items() if v.get("by") == "调用方输入"]
                 if len(given) != 1 or f"参数.{given[0]}" not in json.dumps(r.get("check"), ensure_ascii=False):
                     err("规则完整", f"{r['id']} 是逐项约束，须有且只有一个调用方输入的参数（项），并在检查条件中引用")
@@ -1032,8 +1032,9 @@ def main():
                     nxt |= {tool_of[t] for t in plan_tools.get(x, []) if t in tool_of}
                 for k in ("of", "flow", "capability", "role", "confirmed_by", "value_stream", "main_object", "scene", "from", "to", "applies_to", "chosen_by", "then", "result"):
                     v = e.get(k)
-                    if isinstance(v, str) and v.partition("/")[0] in els:
-                        nxt.add(v.partition("/")[0])
+                    for v in v if isinstance(v, list) else [v]:
+                        if isinstance(v, str) and v.partition("/")[0] in els:
+                            nxt.add(v.partition("/")[0])
             frontier = nxt - used
             used |= nxt
         unused = sorted(e for e in els if els[e]["_type"] not in ("term", "context") and e not in used)

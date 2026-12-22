@@ -106,8 +106,11 @@ def register(reg: Registry, projection, fetch=None, clock=None, schools=None, sn
         if bad:
             raise InputError(f"不能更正的项：{bad}")
         rows = [Row("program_requirement", rid, {k: _value(ctx.projection, k, v) for k, v in fixes.items()})]
-        for (sid,) in ctx.conn.execute("SELECT id FROM requirement_item_source WHERE program_requirement_id = %s", (rid,)):
-            rows.append(Row("requirement_item_source", sid, {"verified_at": today(ctx.conn, "program_requirement", rid)}))
+        old = _one(ctx.conn, f"SELECT {', '.join(fixes)} FROM program_requirement WHERE id = %s", rid) if fixes else ()
+        corrected = {k for k, v in zip(fixes, old) if _value(ctx.projection, k, fixes[k]) != v}
+        for sid, item in ctx.conn.execute("SELECT id, item FROM requirement_item_source WHERE program_requirement_id = %s", (rid,)):
+            rows.append(Row("requirement_item_source", sid, {"verified_at": today(ctx.conn, "program_requirement", rid),
+                                                             **({"quote": None} if item in corrected else {})}))  # 值改了，原引文不再适用
         return Writes(rows=rows)  # 待核对项不动（2.5：不得顺带清空规则解析产生的待核对项）
 
     @reg.handles(VERIFY_ITEM)

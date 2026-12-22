@@ -135,7 +135,10 @@ def untestable(results: dict, listed: dict, p: Projection, released: set[str], r
     out = []
     found = {k for k, v in results.items() if v["status"] == "untestable"}
     acts = p.activities()
-    leads_to = {x["id"]: x["then"] for x in p.policies()} | {c["id"]: c.get("applies_to") for c in p.constraints()}
+    leads_to = {x["id"]: x["then"] for x in p.policies()} 
+    for c in p.constraints():  # 作用于几个活动的：其中有一个已有处理函数就算
+        if leads_to.get(c["id"]) not in released:
+            leads_to[c["id"]] = c.get("applies_to")
     for k in sorted(found - listed.keys()):
         out.append(f"{k}：无法测试，没有交代由哪项测试覆盖")
     for k in sorted(listed.keys() - found):

@@ -354,7 +354,7 @@ class Tools:
         out = []
         for i, n in self.s.nodes.items():
             f = n["fields"]
-            if n["kind"] == "规则" and f.get("applies_to") == element_id and f.get("check") is None and f.get("result") != "allow":
+            if n["kind"] == "规则" and element_id in ([a] if isinstance(a := f.get("applies_to"), str) else a or []) and f.get("check") is None and f.get("result") != "allow":
                 out.append({"id": i, "名称": n["name"], "条件": f.get("condition"), "结果": f.get("result")})
         return out
 
