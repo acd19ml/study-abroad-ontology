@@ -3,11 +3,12 @@
 import { localDay as day } from "../model/time";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Card, Checkbox, Descriptions, Empty, Form, Input, InputNumber, List, Modal, Radio, Segmented, Select, Space, Spin, Table, Tag, Typography } from "antd";
+import { Button, Card, Checkbox, Descriptions, Empty, Form, Input, InputNumber, List, Modal, Radio, Segmented, Select, Space, Spin, Table, Tag, Typography } from "antd";
 import { api, post } from "../api";
 import { ElementName, MemberLabel, MemberValue, useLabels } from "../model/labels";
 import { ActivityButton, RejectionNote, type Availability, type Rejected } from "../model/actions";
 import { ProgramTable, type ListData } from "./ProgramList";
+import { Columns, PageFrame } from "./PageFrame";
 
 const REQ = "obj.apply.program_requirement";
 const ROUND = "obj.apply.application_round";
@@ -64,11 +65,12 @@ export function ProgramDetail() {
   const [d, setD] = useState<Detail | null | undefined>(undefined);
   const [season, setSeason] = useState<string>();
   const [stream, setStream] = useState<string>();
+  const [correcting, setCorrecting] = useState(false);
   const [siblings, setSiblings] = useState<ListData | null>(null);
   const load = () => api.GET("/api/programs/{id}", { params: { path: { id: id! } } }).then(({ data, response }) => {
     setD(response.ok ? (data as unknown as Detail) : null);
   });
-  useEffect(() => { load(); }, [id]);
+  useEffect(() => { setCorrecting(false); load(); }, [id]);
   useEffect(() => {
     if (d) api.GET("/api/programs", { params: { query: { school: d.school_name } } }).then(({ data }) => setSiblings(data as unknown as ListData));
   }, [d?.school_name]);
@@ -82,36 +84,31 @@ export function ProgramDetail() {
   const q = d.requirements.find((x) => x.season === s && x.stream === st);
 
   return (
-    <Space direction="vertical" style={{ width: "100%" }} size="middle">
-      <div>
-        <Typography.Text type="secondary"><Link to="/programs">项目知识库</Link> › {d.region}</Typography.Text>
-        <Typography.Title level={4} style={{ margin: "4px 0" }}>{d.school_name} · {d.program_name}</Typography.Title>
-        <Space wrap>
-          {seasons.length > 0 && <Segmented options={seasons} value={s} onChange={(v) => setSeason(String(v))} />}
-          {streams.length > 1 && <Segmented options={streams.map((x) => ({ label: x || "不分方向", value: x }))} value={st} onChange={(v) => setStream(String(v))} />}
-          {d.program_page.map((u) => <Typography.Link key={u} href={u} target="_blank" rel="noreferrer">官网页面</Typography.Link>)}
-        </Space>
-      </div>
+    <PageFrame title={`${d.school_name} · ${d.program_name}`}
+      subtitle={<><Link to="/programs">项目知识库</Link> › {d.region}{q && ` › ${q.season} · ${q.stream || "不分方向"} · ${q.rounds.length} 个批次`}</>}
+      actions={<>
+        {seasons.length > 0 && <Segmented options={seasons} value={s} onChange={(v) => setSeason(String(v))} />}
+        {streams.length > 1 && <Segmented options={streams.map((x) => ({ label: x || "不分方向", value: x }))} value={st} onChange={(v) => setStream(String(v))} />}
+        {d.program_page.map((u) => <Typography.Link key={u} href={u} target="_blank" rel="noreferrer">官网页面</Typography.Link>)}
+        {q && <ActivityButton id={A.correct} actions={q.actions} type="primary" onClick={() => setCorrecting(true)} />}
+      </>}>
       {!q ? <Empty description="还没有取得这个项目的要求" /> : (
-        <div style={{ display: "flex", gap: 16, flexWrap: "wrap", alignItems: "flex-start" }}>
-          <Space direction="vertical" style={{ flex: "1.5 1 520px", minWidth: 0 }} size="middle">
-            <Rounds q={q} />
-            <Requirement q={q} />
-            <Changes q={q} />
-          </Space>
-          <Space direction="vertical" style={{ flex: "1 1 340px", minWidth: 0 }} size="middle">
-            <PendingItems q={q} reload={load} />
-            <Conflicts q={q} reload={load} />
-            <Correction q={q} reload={load} />
-            {siblings && (
-              <Card size="small" title="同一学校的其他项目">
-                <ProgramTable rows={(siblings.groups ?? []).flatMap((g) => g.schools.flatMap((x) => x.programs)).filter((p) => p.id !== d.id)} />
-              </Card>
-            )}
-          </Space>
-        </div>
+        <Columns left={<>
+          <Rounds q={q} />
+          <Requirement q={q} />
+          <Changes q={q} />
+        </>} right={<>
+          {correcting && <Correction key={q.id} q={q} reload={load} onClose={() => setCorrecting(false)} />}
+          <PendingItems q={q} reload={load} />
+          <Conflicts q={q} reload={load} />
+          {siblings && (
+            <Card size="small" title="同一学校的其他项目">
+              <ProgramTable brief rows={(siblings.groups ?? []).flatMap((g) => g.schools.flatMap((x) => x.programs)).filter((p) => p.id !== d.id)} />
+            </Card>
+          )}
+        </>} />
       )}
-    </Space>
+    </PageFrame>
   );
 }
 
@@ -243,8 +240,8 @@ function Conflicts({ q, reload }: { q: Req; reload: () => void }) {
   );
 }
 
-function Correction({ q, reload }: { q: Req; reload: () => void }) {
-  const [open, setOpen] = useState(false);
+/** 依据网申系统修正或补充：由顶栏按钮打开，在右栏最上面。 */
+function Correction({ q, reload, onClose }: { q: Req; reload: () => void; onClose: () => void }) {
   const [err, setErr] = useState<Rejected | null>(null);
   const [form] = Form.useForm();
   const labels = useLabels();
@@ -252,25 +249,22 @@ function Correction({ q, reload }: { q: Req; reload: () => void }) {
     const v = form.getFieldsValue();
     const r = await submit(`/api/requirements/${q.id}/manual-corrections`, { item: v.item, value: v.none ? NO_LIMIT : v.value == null ? null : Number(v.value) });
     setErr(r);
-    if (!r) { setOpen(false); reload(); }
+    if (!r) { onClose(); reload(); }
   };
   return (
-    <Card size="small">
-      <ActivityButton id={A.correct} actions={q.actions} type="primary" onClick={() => { setErr(null); form.resetFields(); setOpen(true); }} />
-      <Typography.Paragraph type="secondary" style={{ fontSize: 12, margin: "8px 0 0" }}>
+    <Card size="small" title={<ElementName id={A.correct} />} extra={<Button type="link" size="small" onClick={onClose}>收起</Button>}>
+      <Typography.Paragraph type="secondary" style={{ fontSize: 12 }}>
         依据网申系统修正或补充长度上限；与官网值不同时记为冲突，同步不覆盖修正。
       </Typography.Paragraph>
-      {open && (
-        <Form form={form} layout="vertical" style={{ marginTop: 12 }} initialValues={{ item: LIMITS[0] }}>
-          <Form.Item name="item" label="要求项">
-            <Select options={LIMITS.map((x) => ({ value: x, label: labels.members[`${REQ}/${x}`]?.name ?? x }))} />
-          </Form.Item>
-          <Form.Item name="value" label="值" htmlFor="correction-value"><Input id="correction-value" inputMode="numeric" /></Form.Item>
-          <Form.Item name="none" valuePropName="checked"><Checkbox>网申系统没有限制</Checkbox></Form.Item>
-          <Space><ActivityButton id={A.correct} actions={q.actions} onClick={save} type="primary">保存</ActivityButton></Space>
-          <RejectionNote r={err} />
-        </Form>
-      )}
+      <Form form={form} layout="vertical" initialValues={{ item: LIMITS[0] }}>
+        <Form.Item name="item" label="要求项">
+          <Select options={LIMITS.map((x) => ({ value: x, label: labels.members[`${REQ}/${x}`]?.name ?? x }))} />
+        </Form.Item>
+        <Form.Item name="value" label="值" htmlFor="correction-value"><Input id="correction-value" inputMode="numeric" autoFocus /></Form.Item>
+        <Form.Item name="none" valuePropName="checked"><Checkbox>网申系统没有限制</Checkbox></Form.Item>
+        <ActivityButton id={A.correct} actions={q.actions} onClick={save} type="primary">保存</ActivityButton>
+        <RejectionNote r={err} />
+      </Form>
     </Card>
   );
 }

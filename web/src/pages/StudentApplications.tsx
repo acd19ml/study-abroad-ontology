@@ -2,7 +2,8 @@
 // 建立申请（记录选择意向，US-0504-AC5）；目标批次默认由系统取还没截止的最早一批，可以先选定。
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Button, Card, Empty, Select, Space, Table } from "antd";
+import { Button, Card, Empty, Select, Table, Typography } from "antd";
+import { Columns } from "./PageFrame";
 import { get, post } from "../api";
 import { ElementName, MemberLabel } from "../model/labels";
 import { RejectionNote, type Rejected } from "../model/actions";
@@ -18,8 +19,8 @@ export function StudentApplications({ studentId }: { studentId: string }) {
   const load = () => get<{ applications: Application[] }>(`/api/applications?student=${studentId}`).then((x) => setApps(x?.applications ?? []));
   useEffect(() => { load(); }, [studentId]);
   return (
-    <Card title={<ElementName id={APP} />}>
-      <Space direction="vertical" style={{ width: "100%" }}>
+    <Columns left={
+      <Card title={<ElementName id={APP} />}>
         {apps && apps.length === 0 ? <Empty description="还没有申请" /> : (
           <Table size="small" rowKey="id" pagination={false} dataSource={apps ?? []} columns={[
             { title: "项目", render: (_, a: Application) => <Link to={`/applications/${a.id}`}>{a.school_name} · {a.program_name}</Link> },
@@ -29,13 +30,12 @@ export function StudentApplications({ studentId }: { studentId: string }) {
             { title: <MemberLabel object={APP} member="target_round" />, render: (_, a: Application) => <RoundWindow round={a.target_round} window={a.round_window} /> },
           ]} />
         )}
-        <NewApplication studentId={studentId} onDone={load} />
-      </Space>
-    </Card>
+      </Card>} right={<NewApplication studentId={studentId} onDone={load} />} />
   );
 }
 
-function NewApplication({ studentId, onDone }: { studentId: string; onDone: () => void }) {
+/** 添加申请项目（记录选择意向）：学生的“申请”标签和申请详情的右栏共用；onDone 得到新申请的 ID。 */
+export function NewApplication({ studentId, onDone }: { studentId: string; onDone: (id?: string) => void }) {
   const [programs, setPrograms] = useState<{ value: string; label: string }[]>([]);
   const [program, setProgram] = useState<string | null>(null);
   const [reqs, setReqs] = useState<Requirement[]>([]);
@@ -54,25 +54,30 @@ function NewApplication({ studentId, onDone }: { studentId: string; onDone: () =
   const submit = async () => {
     if (!program || !chosen) return;
     setRejected(null);
-    const [ok, data] = await post<Rejected>(`/api/programs/${program}/applications`, {
+    const [ok, data] = await post<Rejected & { written?: { application?: string[] } }>(`/api/programs/${program}/applications`, {
       student: studentId, season: chosen.season, selected_stream: chosen.stream || null, target_round: round });
     if (!ok) return setRejected(data);
     setProgram(null);
-    onDone();
+    onDone(data.written?.application?.[0]);
   };
   return (
-    <div>
-      <Space wrap>
-        <Select showSearch optionFilterProp="label" style={{ width: 320 }} placeholder="选择项目" value={program} options={programs}
+    <Card title="添加申请项目">
+      <div className="form-grid">
+        <Typography.Text type="secondary">项目</Typography.Text>
+        <Select showSearch optionFilterProp="label" placeholder="选择项目" value={program} options={programs}
           onChange={setProgram} aria-label="项目" />
-        <Select style={{ width: 220 }} placeholder="申请季（分支）" value={req} disabled={!program} aria-label="申请季"
+        <Typography.Text type="secondary">申请季</Typography.Text>
+        <Select placeholder="申请季（分支）" value={req} disabled={!program} aria-label="申请季"
           options={reqs.map((r) => ({ value: r.id, label: r.stream ? `${r.season} · ${r.stream}` : r.season }))} onChange={setReq} />
-        <Select allowClear style={{ width: 220 }} placeholder="目标批次（默认最早未截止）" value={round} disabled={!chosen}
+        <Typography.Text type="secondary"><MemberLabel object={APP} member="target_round" /></Typography.Text>
+        <Select allowClear placeholder="目标批次（默认最早未截止）" aria-label="目标批次" value={round} disabled={!chosen}
           options={(chosen?.rounds ?? []).map((r) => ({ value: r.id, label: `${r.round_name}${r.closes_on ? ` · ${r.closes_on} 截止` : ""}` }))}
           onChange={(v) => setRound(v ?? null)} />
-        <Button type="primary" disabled={!chosen} onClick={submit}><ElementName id={INTENTION} /></Button>
-      </Space>
+      </div>
+      <Typography.Paragraph type="secondary" style={{ margin: "12px 0" }}>
+        客户在微信确定要申请后记下，只用于安排准备。库里没有的项目，到项目知识库重新同步官网。</Typography.Paragraph>
+      <div style={{ textAlign: "right" }}><Button type="primary" disabled={!chosen} onClick={submit}><ElementName id={INTENTION} /></Button></div>
       <RejectionNote r={rejected} />
-    </div>
+    </Card>
   );
 }

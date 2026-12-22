@@ -31,7 +31,7 @@ def test_report_counts_page_outcomes_item_verdicts_and_pending_reasons(empty_db,
     start = datetime.now(timezone.utc) - timedelta(seconds=1)
     app = create_app(empty_db, fetch=fetch, data_dir=tmp_path)
     login(TestClient(app), "consultant").post("/api/programs/resync").raise_for_status()
-    worker.drain(empty_db, app.state.projection, app.state.registry, lambda: datetime.now(timezone.utc))
+    worker.drain(empty_db, app.state.projection, app.state.registry, lambda: datetime.now(timezone.utc) + timedelta(minutes=1))  # 数据库时钟可能略快于本机
 
     r = coverage.report(empty_db, since=start)["香港浸会大学"]
     # 列表页、入口页；读不到的传播学入口页和它在配置中的项目网站页；声明要渲染的数学课程表

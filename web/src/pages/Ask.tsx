@@ -1,8 +1,8 @@
-// 问 AI（PRD F8；模块设计 ask_ai.md；回答协议 ask-ai-answer.md）。左侧会话列表，右侧问答。
+// 问 AI（PRD F8；模块设计 ask_ai.md；回答协议 ask-ai-answer.md）。三栏：会话列表、对话、推理侧栏（画板 8）。
 // 从对象页面进入时带 ?focus=对象编号:实例ID&name=名称，新建以它为焦点的会话。重试就是再发一次。
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, Card, Empty, Input, Layout, List, Popconfirm, Space, Tag, Typography } from "antd";
+import { Alert, Button, Card, Empty, Input, Popconfirm, Segmented, Space, Tag, Typography } from "antd";
 import { get, post } from "../api";
 import { Answer, ObjectRef, type Instance, type Part, type Step } from "../ask/Answer";
 import { Inspector, stepsOf, type Focus, type GraphData, type SavedStep } from "../ask/Inspector";
@@ -26,6 +26,7 @@ export function Ask() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [focus, setFocus] = useState<Instance[]>([]);
   const [question, setQuestion] = useState("");
+  const [find, setFind] = useState("");
   const [live, setLive] = useState<Message | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const liveRef = useRef<Message | null>(null);
@@ -34,6 +35,11 @@ export function Ask() {
   const sideRef = useRef<Side | null>(null);
   const closed = useRef(new Set<string>());  // 生成中被关掉侧栏的问，不再自动弹出（US-1803-AC7）
   const showSide = (v: Side | null) => { sideRef.current = v; setSide(v); };
+
+  // 打开会话和发问时滚到最下面；生成过程中不滚，不打断正在看的位置（conventions 2.2）
+  const thread = useRef<HTMLDivElement>(null);
+  const [toEnd, setToEnd] = useState(0);
+  useEffect(() => { if (thread.current) thread.current.scrollTop = thread.current.scrollHeight; }, [toEnd]);
 
   const names: Record<string, string> = Object.fromEntries(
     [...focus, ...messages.flatMap((m) => m.focus ?? [])].filter((f) => f.名称).map((f) => [f.id, f.名称!]));
@@ -52,7 +58,7 @@ export function Ask() {
       post<{ id: string }>("/api/conversations", { focus: [inst] }).then(([ok, d]) => ok && nav(`/ask/${d.id}`, { replace: true }));
     }
   }, []);
-  useEffect(() => { setLive(null); setNotice(null); showSide(null); if (cid) loadMessages(cid); else { setMessages([]); setFocus([]); } }, [cid]);
+  useEffect(() => { setLive(null); setNotice(null); showSide(null); if (cid) loadMessages(cid).then(() => setToEnd((n) => n + 1)); else { setMessages([]); setFocus([]); } }, [cid]);
 
   const saveFocus = async (f: Instance[]) => {
     setFocus(f);
@@ -99,6 +105,7 @@ export function Ask() {
     setNotice(null);
     liveRef.current = { id: "", question: q, status: "generating", parts: [], focus, steps: [] };
     setLive(liveRef.current);
+    setToEnd((n) => n + 1);
     setQuestion("");
     const r = await json("POST", `/api/conversations/${id}/messages`,
       { question: q, focus: focus.length ? focus : null, idempotency_key: crypto.randomUUID() });
@@ -129,62 +136,77 @@ export function Ask() {
   const hide = async (id: string) => { await json("DELETE", `/api/conversations/${id}`); loadConvs(); if (id === cid) nav("/ask"); };
   const generating = live?.status === "generating";
 
+  const title = convs.find((c) => c.id === cid)?.title ?? (cid ? "未提问的会话" : "新会话");
+  const all = [...messages, ...(live ? [live] : [])];
+
   return (
-    <Layout style={{ background: "transparent", gap: 16 }} hasSider>
-      <Layout.Sider width={240} theme="light" style={{ background: "transparent" }}>
-        <Button block type="dashed" onClick={() => nav("/ask")} style={{ marginBottom: 8 }}>新会话</Button>
-        <List size="small" dataSource={convs} locale={{ emptyText: "还没有会话" }} renderItem={(c) => (
-          <List.Item className={c.id === cid ? "ask-conv-active" : ""} actions={[
-            <Popconfirm key="h" title="删除这个会话？" okText="删除" cancelText="取消" onConfirm={() => hide(c.id)}>
-              <Button size="small" type="text">删除</Button></Popconfirm>]}>
-            <a onClick={() => nav(`/ask/${c.id}`)}>{c.title ?? "（未提问）"}</a>
-          </List.Item>
-        )} />
-      </Layout.Sider>
-      <Layout.Content>
-        <Space direction="vertical" size="large" style={{ width: "100%" }}>
-          {messages.length === 0 && !live && <Empty description="问规则、问某个学生或申请的现状" />}
-          {[...messages, ...(live ? [live] : [])].map((m, k) => (
-            <Card key={m.id || `live-${k}`} size="small">
-              <Space direction="vertical" style={{ width: "100%" }}>
-                <Space wrap>
-                  <strong className="ask-question">{m.question}</strong>
-                  {(m.focus ?? []).map((f) => <Tag key={f.id}><ObjectRef o={f} names={names} /></Tag>)}
-                </Space>
-                <Answer parts={m.parts} steps={stepsOf(m.steps)} progress={m.progress} status={m.status} failed={m.failed_step}
-                  names={names} onChoose={(i) => saveFocus([i])}
-                  onReason={() => openSide(keyOf(m), "reason", null)}
-                  onCite={(para, n) => openSide(keyOf(m), "basis", { para, n })} />
-                {m !== live && <AnswerFooter runId={m.run_id} status={m.status} marked={m.marked_wrong}
-                  onMarked={() => setMessages((ms) => ms.map((x) => (x.id === m.id ? { ...x, marked_wrong: true } : x)))} />}
-              </Space>
-            </Card>
-          ))}
+    <div className="ask">
+      <nav className="ask-list" aria-label="会话">
+        <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
+          <Input allowClear size="small" placeholder="搜索会话" value={find} onChange={(e) => setFind(e.target.value)} />
+          <Button size="small" aria-label="新会话" title="新会话" onClick={() => nav("/ask")}>＋</Button>
+        </div>
+        {convs.length === 0 && <Typography.Text type="secondary">还没有会话</Typography.Text>}
+        {periods(convs.filter((c) => (c.title ?? "").includes(find.trim()))).map(([name, list]) => (
+          <div key={name}>
+            <Typography.Text type="secondary" style={{ fontSize: 12, padding: "8px 8px 4px", display: "block" }}>{name}</Typography.Text>
+            {list.map((c) => (
+              <div key={c.id} className={`ask-item${c.id === cid ? " ask-conv-active" : ""}`}>
+                <a onClick={() => nav(`/ask/${c.id}`)}>{c.title ?? "（未提问）"}</a>
+                <Popconfirm title="删除这个会话？" okText="删除" cancelText="取消" onConfirm={() => hide(c.id)}>
+                  <Button size="small" type="text" aria-label={`删除 ${c.title ?? "未提问的会话"}`}>×</Button></Popconfirm>
+              </div>))}
+          </div>))}
+      </nav>
+      <div className="ask-main">
+        <header className="page-head"><Typography.Title level={5} ellipsis style={{ margin: 0 }}>{title}</Typography.Title></header>
+        <div className="ask-thread" ref={thread}>
+          {all.length === 0 && <Empty description="问规则、问某个学生或申请的现状" />}
+          {all.map((m, k) => [
+            <div key={`${m.id || k}-q`} className="ask-asked">
+              <strong className="ask-question">{m.question}</strong>
+              {(m.focus ?? []).length > 0 && <Space size={4} wrap>{m.focus!.map((f) => <Tag key={f.id}><ObjectRef o={f} names={names} /></Tag>)}</Space>}
+            </div>,
+            <Card key={`${m.id || k}-a`} size="small">
+              <Answer parts={m.parts} steps={stepsOf(m.steps)} progress={m.progress} status={m.status} failed={m.failed_step}
+                names={names} onChoose={(i) => saveFocus([i])}
+                onReason={() => openSide(keyOf(m), "reason", null)}
+                onCite={(para, n) => openSide(keyOf(m), "basis", { para, n })} />
+              {m !== live && <AnswerFooter runId={m.run_id} status={m.status} marked={m.marked_wrong}
+                onMarked={() => setMessages((ms) => ms.map((x) => (x.id === m.id ? { ...x, marked_wrong: true } : x)))} />}
+            </Card>])}
+        </div>
+        <div className="ask-input">
           {notice && <Alert type="warning" showIcon message={notice} />}
-          <Card size="small">
-            <Space direction="vertical" style={{ width: "100%" }}>
-              <Space wrap>
-                <span>焦点：</span>
-                {focus.length === 0 ? <Typography.Text type="secondary">无</Typography.Text> : focus.map((f) => (
-                  <Tag key={f.id} closable onClose={() => saveFocus(focus.filter((x) => x.id !== f.id))}><ObjectRef o={f} names={names} /></Tag>
-                ))}
-              </Space>
-              <Input.TextArea aria-label="问题" autoSize={{ minRows: 2, maxRows: 6 }} value={question}
-                onChange={(e) => setQuestion(e.target.value)} placeholder="输入问题" />
-              <Space>
-                <Button type="primary" disabled={!question.trim() || generating} onClick={() => send(question.trim())}>发送</Button>
-                {generating && <Button danger onClick={stop}>停止</Button>}
-              </Space>
-            </Space>
-          </Card>
-        </Space>
-      </Layout.Content>
+          <Space wrap size={4}>
+            <Typography.Text type="secondary">当前对象：</Typography.Text>
+            {focus.length === 0 ? <Typography.Text type="secondary">无</Typography.Text> : focus.map((f) => (
+              <Tag key={f.id} closable onClose={() => saveFocus(focus.filter((x) => x.id !== f.id))}><ObjectRef o={f} names={names} /></Tag>
+            ))}
+          </Space>
+          <div className="ask-send">
+            <Input.TextArea aria-label="问题" autoSize={{ minRows: 1, maxRows: 6 }} value={question}
+              onChange={(e) => setQuestion(e.target.value)} placeholder="问规则，或说出学生、申请…" />
+            {generating && <Button danger onClick={stop}>停止</Button>}
+            <Button type="primary" disabled={!question.trim() || generating} onClick={() => send(question.trim())}>发送</Button>
+          </div>
+        </div>
+      </div>
       {side && sideMsg && (
-        <Layout.Sider width={460} theme="light" style={{ background: "#fff", padding: 12, borderRadius: 8 }}>
+        <aside className="ask-side" aria-label="推理侧栏">
+          {all.length > 1 && <Segmented size="small" style={{ marginBottom: 8, maxWidth: "100%", overflowX: "auto" }} value={side.key}
+            onChange={(k) => openSide(String(k), side.tab, null)} options={all.map((m, k) => ({ value: keyOf(m), label: `第 ${k + 1} 问` }))} />}
           <Inspector key={side.key} parts={sideMsg.parts} steps={stepsOf(sideMsg.steps)} graph={sideMsg.graph ?? { nodes: [], edges: [] }}
             tab={side.tab} onTab={(t) => showSide({ ...side, tab: t })} focus={side.focus} onClose={closeSide} />
-        </Layout.Sider>
+        </aside>
       )}
-    </Layout>
+    </div>
   );
+}
+
+/** 会话按最近更新分成今天、最近七天、更早；接口已按时间倒序。 */
+function periods(convs: Conv[]): [string, Conv[]][] {
+  const today = new Date().setHours(0, 0, 0, 0);
+  const of = (c: Conv) => { const t = new Date(c.updated_at).getTime(); return t >= today ? "今天" : t >= today - 6 * 864e5 ? "最近七天" : "更早"; };
+  return ["今天", "最近七天", "更早"].map((n): [string, Conv[]] => [n, convs.filter((c) => of(c) === n)]).filter(([, l]) => l.length);
 }

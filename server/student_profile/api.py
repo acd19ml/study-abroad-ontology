@@ -81,7 +81,7 @@ def mount(app) -> None:
             d, st = control.get(p, c, x["id"]), queries.student_detail(c, UUID(x["object_pk"]), categories)
             if st is not None:
                 yield {"source": "student_profile", "category": "facts_draft", "kind": EXTRACT, "record": x["id"], "at": x["created_at"],
-                       "title": st["name"], "link": f"/students/{x['object_pk']}",
+                       "title": st["name"], "link": f"/students/{x['object_pk']}/background",
                        "data": {"count": sum(i["status"] == "pending" for i in d["content"]["items"])}}
 
     app.state.workbench_providers.append(("student_profile", todo))

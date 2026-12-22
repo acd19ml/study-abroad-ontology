@@ -11,7 +11,8 @@ import { StudentApplications } from "./StudentApplications";
 const labels: Labels = {
   elements: {
     "act.apply.send_checklist": { name: "发清单甲" }, "act.apply.record_checklist_confirmation": { name: "录确认甲" },
-    "act.apply.record_submitted": { name: "记递交甲" }, "act.apply.record_intention": { name: "记意向甲" },
+    "act.apply.record_submitted": { name: "记递交甲" }, "act.apply.correct_submitted": { name: "改正甲" },
+    "act.apply.abandon_application": { name: "放弃甲" }, "act.apply.restore_application": { name: "恢复甲" }, "act.apply.record_intention": { name: "记意向甲" },
     "act.apply.upload_student_edit": { name: "传自改稿甲" }, "act.apply.upload_manual_draft": { name: "手动上传甲" },
     "act.apply.record_final_confirmation": { name: "最终确认甲" }, "act.apply.record_student_review": { name: "核对甲" },
     "fact.apply.ps_over_limit": { name: "超长甲" }, "fact.apply.ready_to_submit": { name: "待递交甲" },
@@ -72,12 +73,12 @@ test("application shows the target round window from the API and asks to pick th
   expect(screen.getByRole("button", { name: "记递交甲" }).hasAttribute("disabled")).toBe(true);
 });
 
-test("checklist confirmations go for the ticked items only, or for all pending items when none is ticked", async () => {
+test("the client's confirmation is recorded for one item, or for all pending items at once", async () => {
   serve((m) => [200, m === "GET" ? APP : { written: {} }]);
   page("/applications/a1");
-  await userEvent.click(await screen.findByRole("button", { name: /录入全部 2 项/ }));
-  await userEvent.click(screen.getByLabelText("选择 CV"));
-  await userEvent.click(screen.getByRole("button", { name: /录入所选 1 项/ }));
+  await userEvent.click(await screen.findByRole("button", { name: "客户确认了全部" }));
+  await userEvent.click(screen.getByRole("button", { name: "客户已确认 CV" }));
+  expect(screen.getByText(/已确认 0 \/ 2/)).toBeTruthy();
   expect(posts()[0]).toMatchObject({ path: "/api/applications/a1/checklist-confirmations", body: { items: [] } });
   expect(posts()[1]).toMatchObject({ body: { items: ["i2"] } });
 });
@@ -89,7 +90,7 @@ test("the application page shows the current draft, its status and the next step
   await within(card).findByText(/第 2 稿/);
   expect(card.textContent).toMatch(/不合格甲.*下一步.*等学生压缩后上传/);
   expect(within(card).getByRole("link", { name: "打开稿件页" }).getAttribute("href")).toBe("/applications/a1/ps");
-  expect(screen.getByText("PS · 第 2 稿")).toBeTruthy(); // 与稿件页同一说法
+  expect(screen.getByRole("link", { name: "第 2 稿" }).getAttribute("href")).toBe("/applications/a1/ps"); // 清单里的最终版本
 });
 
 test("submission corrections show the local time", async () => {
@@ -102,8 +103,25 @@ test("submission corrections show the local time", async () => {
 test("a rejected command shows the rule that stopped it", async () => {
   serve((m) => (m === "GET" ? [200, APP] : [409, { kind: "precondition", rule_id: "rule.apply.x", message: "PS 当前版本还没最终确认" }]));
   page("/applications/a1");
-  await userEvent.click(await screen.findByRole("button", { name: /录入全部/ }));
+  await userEvent.click(await screen.findByRole("button", { name: "客户确认了全部" }));
   expect(await screen.findByText("PS 当前版本还没最终确认")).toBeTruthy();
+});
+
+test("less used commands are under more; abandoning asks first, and an abandoned application offers to restore", async () => {
+  const actions = { ...APP.actions, "act.apply.abandon_application": OK, "act.apply.unmark_other_materials_final": NO };
+  serve((m) => [200, m === "GET" ? { ...APP, actions } : { written: {} }]);
+  const { unmount } = page("/applications/a1");
+  await userEvent.click(await screen.findByRole("button", { name: /更多/ }));
+  expect((await screen.findByRole("menuitem", { name: /前置条件不满足/ })).getAttribute("aria-disabled")).toBe("true");
+  expect(screen.queryByRole("menuitem", { name: "改正甲" })).toBeNull(); // 只在已递交时出现
+  await userEvent.click(screen.getByRole("menuitem", { name: "放弃甲" }));
+  expect(posts()).toHaveLength(0);
+  await userEvent.click(screen.getByRole("button", { name: /确\s*定/ }));
+  expect(posts()[0].path).toBe("/api/applications/a1/abandon");
+  unmount();
+  serve(() => [200, { ...APP, status: "abandoned", actions: { "act.apply.restore_application": OK } }]);
+  page("/applications/a1");
+  expect(await screen.findByRole("button", { name: "恢复甲" })).toBeTruthy();
 });
 
 const OVERVIEW = { document: "d1", next: { step: "upload_shorter" } as { step: string; count?: number } | null, actions: { "act.apply.upload_student_edit": OK, "act.apply.upload_manual_draft": OK },

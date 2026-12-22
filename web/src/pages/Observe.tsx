@@ -1,8 +1,9 @@
 // 观测台：运行列表（US-1901-AC2；Q-246、Q-247）。视图、筛选、按费用排序；默认不显示是谁做的。
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Card, DatePicker, Select, Space, Switch, Table, Tabs, Tag, Typography } from "antd";
+import { Card, DatePicker, Select, Space, Statistic, Switch, Table, Tabs, Tag, Typography } from "antd";
 import { get } from "../api";
+import { PageFrame } from "./PageFrame";
 import { KIND, STATUS, when, yuan } from "./observe-labels";
 
 type Row = { id: string; kind: string; activity_id: string | null; actor: string | null; outcome: string; status: string | null;
@@ -29,13 +30,23 @@ export function Observe() {
     setRows(null);
     get<{ runs: Row[] }>(`/api/runs${q.size ? `?${q}` : ""}`).then((d) => setRows(d?.runs ?? []));
   }, [view, kind, range, byCost]);
+  const list = rows ?? [];
+  const cost = list.reduce((n, r) => n + r.cost, 0);
   return (
-    <Card title="观测台" extra={<Typography.Text type="secondary">答错的归因在线下进行，记在 evals/attribution/</Typography.Text>}>
+    <PageFrame title="观测台" subtitle="每次运行的评价、费用和轨迹；答错的归因在线下进行，记在 evals/attribution/"
+      actions={<DatePicker.RangePicker onChange={(_, s) => setRange(s[0] && s[1] ? [s[0], s[1]] : null)} />}>
+      <div className="kpis">
+        {[["运行", list.length, `问 AI ${list.filter((r) => r.kind === "ask").length}`], ["答错了", list.filter((r) => r.feedback).length, "顾问标出"],
+          ["越界", list.filter((r) => r.unsupported).length, "系统标出"], ["费用", yuan(cost), `平均每次 ${yuan(list.length ? cost / list.length : 0)}`]]
+          .map(([t, v, note]) => <Card key={t} size="small"><Statistic title={t} value={rows ? v : "—"} />
+            <Typography.Text type="secondary">{note}</Typography.Text></Card>)}
+      </div>
+      <Typography.Text type="secondary">以上按下面的筛选统计，最多取最近 200 次运行</Typography.Text>
+      <Card>
       <Tabs activeKey={view} onChange={setView} items={VIEWS.map((v) => ({ key: v.key, label: v.label }))} />
       <Space wrap style={{ marginBottom: 12 }}>
         <Select allowClear placeholder="类别" style={{ width: 140 }} value={kind} onChange={setKind}
           options={Object.entries(KIND).map(([value, label]) => ({ value, label }))} />
-        <DatePicker.RangePicker onChange={(_, s) => setRange(s[0] && s[1] ? [s[0], s[1]] : null)} />
         <span>按费用排序 <Switch size="small" checked={byCost} onChange={setByCost} /></span>
       </Space>
       <Table<Row> rowKey="id" size="small" loading={rows === null} dataSource={rows ?? []} pagination={{ pageSize: 50 }} columns={[
@@ -49,6 +60,7 @@ export function Observe() {
         { title: "反馈", dataIndex: "feedback", width: 60, render: (v) => (v ? <Tag color="orange">答错了 {v}</Tag> : null) },
         { title: "标记", width: 100, render: (_, r) => (r.hidden ? <Tag>已删除会话</Tag> : null) },
       ]} />
-    </Card>
+      </Card>
+    </PageFrame>
   );
 }

@@ -12,6 +12,7 @@ import { ActivityButton, RejectionNote, type Availability, type Rejected } from 
 import { RoundWindow, type Application } from "./ApplicationDetail";
 import { STATUS_COLOR, STEPS, type Next } from "./steps";
 import { localTime } from "../model/time";
+import { PageFrame } from "./PageFrame";
 
 const VERSION = "obj.apply.ps_version";
 const ANSWER = "obj.apply.ps_answer";
@@ -67,14 +68,11 @@ export function PsDocument() {
   if (o === null) return <Empty description="没有这个申请" />;
   const shown = o.versions.find((v) => v.id === open);
   return (
-    <Space direction="vertical" size="middle" style={{ width: "100%" }}>
-      <Space wrap>
-        <Link to={`/applications/${id}`}>← 申请详情</Link>
-        {app && <Typography.Text strong>{app.student_name} · {app.school_name} {app.program_name}</Typography.Text>}
-        {app && <Link to={`/programs/${app.program_id}`}>项目要求</Link>}
-        {app && <RoundWindow round={app.target_round} window={app.round_window} />}
-        <AskButton object="obj.apply.application" id={id!} />
-      </Space>
+    <PageFrame title="PS 稿件"
+      subtitle={app && <><span>{app.student_name} · {app.school_name} {app.program_name}</span> · {app.season} · <Link
+        to={`/applications/${id}`}>申请详情</Link> · <Link to={`/programs/${app.program_id}`}>项目要求</Link></>}
+      actions={<>{app && <RoundWindow round={app.target_round} window={app.round_window} />}
+        <AskButton object="obj.apply.application" id={id!} name={app ? `${app.student_name} · ${app.program_name}` : undefined} /></>}>
       <Card size="small">
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           {o.versions.length === 0 && <Typography.Text type="secondary">还没有稿件</Typography.Text>}
@@ -94,7 +92,7 @@ export function PsDocument() {
       {(uploading || o.versions.length === 0) && <UploadCard appId={id!} actions={o.actions} onUploaded={waitCheck}
         onClose={o.versions.length ? () => setUploading(false) : undefined} />}
       {shown && <VersionView key={shown.id} row={shown} versions={o.versions} />}
-    </Space>
+    </PageFrame>
   );
 }
 

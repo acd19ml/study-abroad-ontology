@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import threading
 import time
 import uuid
@@ -19,6 +20,8 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from server.ask_ai.cite import resolve
+
+log = logging.getLogger(__name__)
 
 # 回答规则（协议第 1、3 节）：与业务无关，业务定义由语义服务按能力组装（第 3 段）
 RULES = """你是只读的业务助手，只根据工具返回作答，不编造数据。
@@ -310,22 +313,33 @@ class Run:
         lines = [f"[[{k}]]：{json.dumps(v, ensure_ascii=False)}" for k, v in self.focus_map.items()]
         return self.question + "\n\n焦点对象（可用 [[fN]] 引用）：\n" + "\n".join(lines)
 
+    def _save(self, status: str, failed: str | None, parts: list, detail: dict) -> None:
+        # 工具返回带着业务表的原值（日期、UUID、小数），存之前都转成 JSON 能表示的
+        plain = lambda v: Jsonb(json.loads(json.dumps(v, ensure_ascii=False, default=str)))  # noqa: E731
+        detail = {**detail, "status": status, "failed_step": failed, "message": self.message_id,
+                  "question": self.question, "focus": self.focus}
+        with psycopg.connect(self.db_url) as c, c.transaction():
+            c.execute("UPDATE conversation_message SET status = %s, parts = %s, failed_step = %s, run_id = %s,"
+                      " finished_at = now() WHERE id = %s", (status, plain(parts), failed, self.run_id, self.message_id))
+            c.execute("INSERT INTO run (id, kind, actor, actor_id, via, request, outcome, detail, model_version, duration_ms)"
+                      " VALUES (%s, 'ask', %s, %s, 'page', %s, %s, %s, %s, %s)",
+                      (self.run_id, self.actor[1], self.actor[0], plain({"question": self.question, "focus": self.focus}),
+                       "error" if status == "failed" else "ok", plain(detail), self.version,
+                       int((time.monotonic() - self.started) * 1000)))
+
     def _finish(self, status: str, failed: str | None) -> None:
-        outcome = "error" if status == "failed" else "ok"
-        detail = {"status": status, "returns": self.returns, "citations": self.citations, "unsupported": self.unsupported,
-                  "steps": self.steps, "graph": self._graph(), "failed_step": failed, "message": self.message_id,
-                  "parts": self.parts, "question": self.question, "focus": self.focus,
-                  "history": [{"question": q, "answer": a} for q, a in self.history]}
-        with psycopg.connect(self.db_url) as c:
-            with c.transaction():
-                c.execute("UPDATE conversation_message SET status = %s, parts = %s, failed_step = %s, run_id = %s,"
-                          " finished_at = now() WHERE id = %s",
-                          (status, Jsonb(self.parts), failed, self.run_id, self.message_id))
-                c.execute("INSERT INTO run (id, kind, actor, actor_id, via, request, outcome, detail, model_version, duration_ms)"
-                          " VALUES (%s, 'ask', %s, %s, 'page', %s, %s, %s, %s, %s)",
-                          (self.run_id, self.actor[1], self.actor[0], Jsonb({"question": self.question, "focus": self.focus}), outcome,
-                           Jsonb(json.loads(json.dumps(detail, ensure_ascii=False, default=str))), self.version,
-                           int((time.monotonic() - self.started) * 1000)))
+        """保存并结束。存不下时记为失败、不带回答再存一次；无论如何都发结束事件，不让这一问停在“生成中”。"""
+        try:
+            self._save(status, failed, self.parts, {
+                "returns": self.returns, "citations": self.citations, "unsupported": self.unsupported, "steps": self.steps,
+                "graph": self._graph(), "parts": self.parts, "history": [{"question": q, "answer": a} for q, a in self.history]})
+        except Exception as ex:  # noqa: BLE001
+            log.exception("问 AI 的回答没有存下：%s", self.message_id)
+            status, failed = "failed", f"保存回答：{type(ex).__name__}"
+            try:
+                self._save(status, failed, [], {"steps": [], "parts": []})
+            except Exception:  # noqa: BLE001 —— 数据库连不上：消息留待重启时标为失败
+                log.exception("失败状态也没有存下：%s", self.message_id)
         end = {"run_id": self.run_id, "status": status}
         if failed:
             end["failed_step"] = failed

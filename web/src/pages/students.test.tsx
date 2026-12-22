@@ -40,7 +40,7 @@ const page = (path: string) =>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/students" element={<StudentList />} />
-          <Route path="/students/:id" element={<StudentDetail />} />
+          <Route path="/students/:id/:tab?" element={<StudentDetail />} />
         </Routes>
       </MemoryRouter>
     </LabelsProvider>,
@@ -104,7 +104,7 @@ test("list shows each student with the application count and creates a student w
 
 test("facts are grouped by category with the source text they rest on", async () => {
   serve(detailServer());
-  page("/students/s1");
+  page("/students/s1/background");
   const exp = await screen.findByTestId("category-experience");
   expect(within(exp).getByText("经历甲")).toBeTruthy();
   expect(within(exp).getByText("在报社实习两个月")).toBeTruthy();
@@ -113,7 +113,7 @@ test("facts are grouped by category with the source text they rest on", async ()
 
 test("a new draft item is recorded and a supplement corrects the linked fact, each carrying the draft and item", async () => {
   serve(detailServer(() => [200, { written: {} }]));
-  page("/students/s1");
+  page("/students/s1/background");
   const first = await screen.findByTestId("draft-item-0");
   await userEvent.click(within(first).getByRole("button", { name: /确\s*认/ }));
   const second = screen.getByTestId("draft-item-1");
@@ -127,7 +127,7 @@ test("a new draft item is recorded and a supplement corrects the linked fact, ea
 
 test("a grade draft shows the old score beside the new one, warns of a possibly wrong file, and is confirmed by recording", async () => {
   serve(detailServer(() => [200, { written: {} }]));
-  page("/students/s1");
+  page("/students/s1/background");
   const grade = await screen.findByTestId("draft-item-2");
   expect(within(grade).getByText(/可能传错了文件/)).toBeTruthy();
   const was = within(grade).getByText(/原来/);
@@ -139,7 +139,7 @@ test("a grade draft shows the old score beside the new one, warns of a possibly 
 
 test("follow-up questions, requests to the consultant and fabrication requests are listed apart from the facts", async () => {
   serve(detailServer());
-  page("/students/s1");
+  page("/students/s1/background");
   expect(await screen.findByText("剪辑用的什么软件？")).toBeTruthy();
   expect(screen.getByText("能不能帮我写得厉害一点")).toBeTruthy();
   const fab = screen.getByTestId("fabrication");
@@ -149,8 +149,35 @@ test("follow-up questions, requests to the consultant and fabrication requests a
 
 test("pasting text starts an extraction", async () => {
   serve(detailServer((method, path) => (path.endsWith("/fact-extractions") ? [200, { task: "k1" }] : [200, { id: "k1", status: "running" }])));
-  page("/students/s1");
+  page("/students/s1/background");
   await userEvent.type(await screen.findByPlaceholderText(/粘贴/), "学生说做过志愿活动");
   await userEvent.click(screen.getByRole("button", { name: "提取甲" }));
   expect(calls.find((c) => c.method === "POST")).toMatchObject({ path: "/api/students/s1/fact-extractions", body: { text: "学生说做过志愿活动" } });
+});
+
+test("the overview sums up the student, and each tab has its own address", async () => {
+  const app = { id: "a1", student_id: "s1", school_name: "某大学", program_name: "新闻学硕士", status: "preparing", ready_to_submit: "否", target_round: null, round_window: "未知" };
+  serve(detailServer((_, path) => path === "/api/applications" ? [200, { applications: [app] }]
+    : path === "/api/active-applications" ? [200, { applications: [
+      { ...app, link: "/applications/a1", program_id: "p1", days_left: 12, draft: null, next: { step: "upload_first" } },
+      { ...app, id: "b1", student_id: "s2", program_name: "别人的项目", link: "/applications/b1", program_id: "p1", days_left: 3, draft: null, next: { step: "upload_first" } }] }]
+    : path === "/api/applications/a1/ps" ? [200, { next: { step: "upload_shorter" }, versions: [{ version_no: 2, status: "check_failed" }] }] : [404, {}]));
+  page("/students/s1");
+  expect(await screen.findByText("12 天")).toBeTruthy();  // 只算这个学生的
+  expect(screen.queryByText(/别人的项目/)).toBeNull();
+  expect(screen.getByRole("link", { name: "1 份草稿待确认" }).getAttribute("href")).toBe("/students/s1/background");
+  await userEvent.click(screen.getByRole("tab", { name: "文书" }));
+  expect((await screen.findByRole("link", { name: "打开稿件" })).getAttribute("href")).toBe("/applications/a1/ps");
+  expect(screen.getByText(/第 2 稿/)).toBeTruthy();
+  await userEvent.click(screen.getByRole("tab", { name: "背景与资料" }));
+  expect(await screen.findByTestId("category-experience")).toBeTruthy();
+});
+
+test("background facts can be narrowed to one category", async () => {
+  serve(detailServer());
+  page("/students/s1/background");
+  await screen.findByTestId("category-experience");
+  await userEvent.click(screen.getByText("成绩甲 1"));
+  expect(screen.queryByTestId("category-experience")).toBeNull();
+  expect(screen.getByTestId("category-grade")).toBeTruthy();
 });

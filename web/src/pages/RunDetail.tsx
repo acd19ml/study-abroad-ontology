@@ -2,8 +2,9 @@
 // 按步回放；回答原文、前文、同一会话各问、反馈、模型调用。查看身份要写原因，留痕。
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Button, Card, Col, Collapse, Descriptions, Empty, Input, List, Modal, Row, Space, Table, Tag, Typography } from "antd";
+import { Button, Card, Collapse, Descriptions, Empty, Input, List, Modal, Space, Table, Tag, Typography } from "antd";
 import { get, post } from "../api";
+import { Columns, PageFrame } from "./PageFrame";
 import { Graph, type Selection } from "../ask/Graph";
 import { stepsOf, type GraphData, type SavedStep } from "../ask/Inspector";
 import { Answer, type Part } from "../ask/Answer";
@@ -38,13 +39,10 @@ export function RunDetail() {
     if (ok) { setWho(body); setAsking(false); setReason(""); }
   };
   return (
-    <Space direction="vertical" style={{ width: "100%" }}>
-      <Card size="small" title={<Space><Link to="/observe">观测台</Link><span>/</span><span>{d.question ?? d.activity_id ?? d.id}</span></Space>}
-        extra={<Button size="small" onClick={() => setAsking(true)}>查看身份</Button>}>
+    <PageFrame title={d.question ?? d.activity_id ?? d.id} subtitle={<><Link to="/observe">观测台</Link> › {KIND[d.kind] ?? d.kind} · {when(d.started_at)}</>}
+      actions={<><Tag color={sc}>{sn}</Tag><Button size="small" onClick={() => setAsking(true)}>查看身份</Button></>}>
+      <Card size="small">
         <Descriptions size="small" column={4} items={[
-          { key: "k", label: "类别", children: KIND[d.kind] ?? d.kind },
-          { key: "s", label: "状态", children: <Tag color={sc}>{sn}</Tag> },
-          { key: "t", label: "时间", children: when(d.started_at) },
           { key: "ms", label: "耗时", children: d.duration_ms == null ? "—" : `${d.duration_ms} ms` },
           { key: "c", label: "费用", children: yuan(d.cost) },
           { key: "v", label: "模型版本", children: d.model_version },
@@ -55,8 +53,12 @@ export function RunDetail() {
           ...(who ? [{ key: "w", label: "身份", children: `提问人：${who.actor ?? "未记录"}；反馈人：${who.feedback_by.join("、") || "无"}` }] : []),
         ]} />
       </Card>
-      <Row gutter={12}>
-        <Col span={14}>
+      <Columns left={<>
+            {d.question !== undefined && (
+              <Card size="small" title={`问：${d.question}`}>
+                <Answer parts={d.parts ?? []} status={d.status ?? "completed"} names={{}} />
+              </Card>
+            )}
           <Card size="small" title="推理与时间轴">
             {steps.length > 0 && (
               <Space wrap size={4} style={{ marginBottom: 8 }}>
@@ -73,14 +75,7 @@ export function RunDetail() {
                 showUnused={showUnused} onShowUnused={setShowUnused} upTo={upTo} height={420} />
             ) : <Empty description="这次运行没有记录步骤" />}
           </Card>
-        </Col>
-        <Col span={10}>
-          <Space direction="vertical" style={{ width: "100%" }}>
-            {d.question !== undefined && (
-              <Card size="small" title={`问：${d.question}`}>
-                <Answer parts={d.parts ?? []} status={d.status ?? "completed"} names={{}} />
-              </Card>
-            )}
+      </>} right={<>
             {d.feedback.length > 0 && (
               <Card size="small" title="反馈">
                 <List size="small" dataSource={d.feedback} renderItem={(f) => (
@@ -105,14 +100,12 @@ export function RunDetail() {
                 ]} />) },
               ...(d.kind !== "ask" ? [{ key: "req", label: "输入与结果", children: <pre className="run-json">{JSON.stringify({ request: d.request, transition: d.transition }, null, 2)}</pre> }] : []),
             ]} />
-          </Space>
-        </Col>
-      </Row>
+      </>} />
       <Modal title="查看是谁提问、谁反馈的" open={asking} okText="确定" cancelText="取消" okButtonProps={{ disabled: !reason.trim() }}
         onOk={reveal} onCancel={() => setAsking(false)}>
         <Typography.Paragraph type="secondary">每次查看都会记下查看人、时间和原因。</Typography.Paragraph>
         <Input.TextArea aria-label="查看原因" value={reason} onChange={(e) => setReason(e.target.value)} rows={2} placeholder="例如：联系核实答错的情况" />
       </Modal>
-    </Space>
+    </PageFrame>
   );
 }

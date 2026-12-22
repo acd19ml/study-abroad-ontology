@@ -60,14 +60,18 @@ const LIST = {
 test("list groups programs by region and school and links each to its detail", async () => {
   serve(() => [200, LIST]);
   page("/programs");
-  const school = await screen.findByText("学校甲");
-  expect(screen.getByText("地区甲")).toBeTruthy();
-  expect(screen.getByText("地区乙")).toBeTruthy();
+  const list = within(await screen.findByTestId("programs"));
+  const school = list.getByText("学校甲");
+  expect(list.getByText(/地区甲/)).toBeTruthy();
+  expect(list.getByText(/地区乙/)).toBeTruthy();
   expect(screen.getByRole("link", { name: "项目甲" }).getAttribute("href")).toBe("/programs/p1");
   const row = screen.getByRole("link", { name: "项目甲" }).closest("tr")!;
   expect(within(row).getByText("2")).toBeTruthy(); // 待核对项数
   expect(within(row).getByText("2027-01-15")).toBeTruthy();
   expect(school).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: /学校乙/ })); // 左栏按学校筛选
+  expect(screen.queryByRole("link", { name: "项目甲" })).toBeNull();
+  expect(screen.getByRole("link", { name: "项目丙" })).toBeTruthy();
 });
 
 const DETAIL = {

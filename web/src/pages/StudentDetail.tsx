@@ -1,9 +1,9 @@
-// P2 学生详情（page-map 第 3 节；工单 07）：背景事实按类别，每条附依据的原文与更正记录；提取背景事实（粘贴文本或上传文件），
+// P2 学生详情（画板“R1 学生背景与资料”；工单 07）：概览、背景与资料、申请、文书四个标签。背景与资料：背景事实按类别，每条附依据的原文与更正记录；提取背景事实（粘贴文本或上传文件），
 // AI 草稿逐条确认或丢弃（执行前确认，Q-142、Q-238）。名称、取值名称从模型标签取。
 import { localDay as day } from "../model/time";
 import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
-import { Alert, Button, Card, Collapse, Descriptions, Empty, Input, List, Select, Space, Spin, Tabs, Tag, Typography, Upload } from "antd";
+import { Link, useParams } from "react-router-dom";
+import { Alert, Button, Card, Collapse, Empty, Input, List, Segmented, Select, Space, Spin, Tabs, Tag, Typography, Upload } from "antd";
 import { api, post } from "../api";
 import { ElementName, MemberLabel, MemberValue, useLabels } from "../model/labels";
 import { AskButton } from "../ask/AskButton";
@@ -11,6 +11,9 @@ import { ActivityButton, RejectionNote, type Rejected } from "../model/actions";
 import { TaskProgress } from "./TaskProgress";
 import { STUDENT } from "./StudentList";
 import { StudentApplications } from "./StudentApplications";
+import { StudentDocuments, StudentOverview } from "./StudentOverview";
+import { StudentTabs, studentPath } from "./StudentTabs";
+import { Columns, PageFrame } from "./PageFrame";
 
 const FACT = "obj.apply.background_fact";
 const TEXT = "obj.apply.background_source_text";
@@ -47,48 +50,60 @@ async function submit(path: string, body: unknown, version?: number): Promise<Re
 }
 
 export function StudentDetail() {
-  const { id } = useParams();
+  const { id, tab = "" } = useParams();
   const [d, setD] = useState<Detail | null | undefined>(undefined);
   const load = () => api.GET("/api/students/{id}", { params: { path: { id: id! } } }).then(({ data, response }) =>
     setD(response.ok ? (data as unknown as Detail) : null));
   useEffect(() => { load(); }, [id]);
   if (d === undefined) return <Spin />;
   if (d === null) return <Empty description="没有这个学生" />;
-  const texts = Object.fromEntries(d.source_texts.map((t) => [t.id, t]));
-  const byNo = Object.fromEntries(d.facts.flatMap((g) => g.facts).map((f) => [f.fact_no, f]));
+  const go = (to: string, name: string) => <Link to={studentPath(d.id, to)}><Button tabIndex={-1}>{name}</Button></Link>;
 
   return (
-    <Space direction="vertical" size="large" style={{ width: "100%" }}>
-      <Card title={d.name} extra={<AskButton object="obj.apply.student" id={d.id} name={d.name} />}>
-        <Descriptions size="small" column={3} items={[
-          { key: "s", label: <MemberLabel object={STUDENT} member="study_status" />,
-            children: <MemberValue object={STUDENT} member="study_status" value={d.study_status} /> },
-          { key: "c", label: <MemberLabel object={STUDENT} member="created_on" />, children: d.created_on },
-          { key: "r", label: <MemberLabel object={STUDENT} member="responsible_consultant" />, children: d.responsible_consultant },
-        ]} />
-      </Card>
-      <StudentApplications studentId={d.id} />
-      <Extraction studentId={d.id} onDone={load} />
+    <PageFrame title={d.name} subtitle={<><MemberValue object={STUDENT} member="study_status" value={d.study_status} /> · <MemberLabel
+      object={STUDENT} member="created_on" /> {d.created_on} · <MemberLabel object={STUDENT} member="responsible_consultant" /> {d.responsible_consultant}</>}
+      actions={<><AskButton object="obj.apply.student" id={d.id} name={d.name} />
+        {tab !== "background" && go("background", "录入背景与成绩")}{tab !== "applications" && go("applications", "添加申请项目")}</>}
+      tabs={<StudentTabs studentId={d.id} active={tab} />}>
+      {tab === "applications" ? <StudentApplications studentId={d.id} />
+        : tab === "documents" ? <StudentDocuments studentId={d.id} />
+        : tab === "background" ? <Background d={d} load={load} />
+        : <StudentOverview studentId={d.id} facts={d.facts} drafts={d.drafts.length} />}
+    </PageFrame>
+  );
+}
+
+/** 背景与资料：左边待确认的草稿和已有的背景事实，右边录入和原文。 */
+function Background({ d, load }: { d: Detail; load: () => void }) {
+  const [only, setOnly] = useState("");
+  const texts = Object.fromEntries(d.source_texts.map((t) => [t.id, t]));
+  const byNo = Object.fromEntries(d.facts.flatMap((g) => g.facts).map((f) => [f.fact_no, f]));
+  const names = useLabels().members[`${FACT}/category`]?.values ?? {};
+  const groups = d.facts.filter((g) => g.facts.length);
+  const shown = groups.some((g) => g.category === only) ? groups.filter((g) => g.category === only) : groups;
+  return (
+    <Columns left={<>
       {d.drafts.map((x) => <DraftReview key={x.id} id={x.id} studentId={d.id} byNo={byNo} onChange={load} />)}
-      <Card title={<ElementName id={FACT} />}>
-        {d.facts.length === 0 ? <Empty description="还没有背景事实" /> : d.facts.map((g) => (
-          <div key={g.category} data-testid={`category-${g.category}`} style={{ marginBottom: 16 }}>
-            <Typography.Title level={5}><MemberValue object={FACT} member="category" value={g.category} /></Typography.Title>
-            <List size="small" dataSource={g.facts} renderItem={(f) => <FactRow f={f} texts={texts} />} />
-          </div>
-        ))}
-      </Card>
+      {groups.length > 0 && <Segmented style={{ alignSelf: "flex-start" }} value={shown === groups ? "" : only} onChange={(v) => setOnly(String(v))} options={[
+        { value: "", label: `全部 ${groups.reduce((n, g) => n + g.facts.length, 0)}` },
+        ...groups.map((g) => ({ value: g.category, label: `${names[g.category] ?? g.category} ${g.facts.length}` }))]} />}
+      {groups.length === 0 ? <Card title={<ElementName id={FACT} />}><Empty description="还没有背景事实" /></Card> : shown.map((g) => (
+        <Card key={g.category} data-testid={`category-${g.category}`} title={<MemberValue object={FACT} member="category" value={g.category} />}>
+          <List size="small" dataSource={g.facts} renderItem={(f) => <FactRow f={f} texts={texts} />} />
+        </Card>))}
+    </>} right={<>
+      <Extraction studentId={d.id} onDone={load} />
       <Card title={<ElementName id={TEXT} />}>
         {d.source_texts.length === 0 ? <Empty description="还没有原文" /> : (
           <Collapse size="small" items={d.source_texts.map((t) => ({
             key: t.id,
-            label: <Space>{minute(t.pasted_at)}<MemberValue object={TEXT} member="source" value={t.source} tag />
+            label: <Space wrap>{minute(t.pasted_at)}<MemberValue object={TEXT} member="source" value={t.source} tag />
               {t.file && <a href={`/api/files/${t.file}/content`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>原始文件</a>}</Space>,
             children: <Typography.Paragraph style={{ whiteSpace: "pre-wrap", marginBottom: 0 }}>{t.text}</Typography.Paragraph>,
           }))} />
         )}
       </Card>
-    </Space>
+    </>} />
   );
 }
 
@@ -96,7 +111,7 @@ function FactRow({ f, texts }: { f: Fact; texts: Record<string, SourceText> }) {
   const grade = f.category === GRADE;
   return (
     <List.Item>
-      <Space direction="vertical" size={2} style={{ width: "100%" }}>
+      <Space direction="vertical" size={2} className="fact-row" style={{ width: "100%", minWidth: 0 }}>
         <Space wrap>
           <Tag>{f.fact_no}</Tag>
           <span>{f.content}</span>
@@ -105,7 +120,7 @@ function FactRow({ f, texts }: { f: Fact; texts: Record<string, SourceText> }) {
         </Space>
         {f.provenance && <Typography.Text type="secondary">“{f.provenance}”</Typography.Text>}
         {f.source_texts.map((t) => texts[t] && (
-          <Typography.Text key={t} type="secondary" ellipsis style={{ maxWidth: 720 }}>
+          <Typography.Text key={t} type="secondary" ellipsis className="fact-basis">
             依据：{minute(texts[t].pasted_at)} {texts[t].text.slice(0, 60)}
           </Typography.Text>
         ))}

@@ -10,6 +10,7 @@ import { AppStatus, RoundWindow, type Application } from "./ApplicationDetail";
 import { ItemName } from "./ProgramDetail";
 import { Basis } from "./PsDocument";
 import { STATUS_COLOR, STEPS, type Next } from "./steps";
+import { PageFrame } from "./PageFrame";
 
 type Draft = { version_no: number; origin: string; word_count: number; char_count: number; reviewed: boolean; basis: Record<string, unknown> | null };
 type ItemData = Partial<Draft> & { waiting?: string[]; count?: number; reason?: string; where?: "portal" | "site";
@@ -74,6 +75,8 @@ export function Workbench() {
   const [data, setData] = useState<Data | null>(null);
   const [tab, setTab] = useState("全部");
   const [rejected, setRejected] = useState<Rejected | null>(null);
+  const [apps, setApps] = useState<Active[] | null>(null);
+  useEffect(() => { get<{ applications: Active[] }>("/api/active-applications").then((x) => setApps(x?.applications ?? [])); }, []);
   const load = () => get<Data>("/api/workbench-items").then((x) => setData(x ?? { items: [], missing_sources: ["工作台"] }));
   useEffect(() => { load(); }, []);
   // 记到页面上看到的最近一条：看的时候又同步出来的新变化不会被一并点掉（Q-260）
@@ -86,10 +89,10 @@ export function Workbench() {
   const all = groups(data.items);
   const shown = all.filter((g) => tab === "全部" || KINDS[g.category].tab === tab);
   return (
-    <>
-      <Typography.Title level={4} style={{ marginTop: 0 }}>工作台</Typography.Title>
+    <PageFrame title="工作台" subtitle={<>{new Date().toLocaleDateString("zh-CN", { month: "long", day: "numeric" })}
+      {apps && ` · ${new Set(apps.map((a) => a.student_id)).size} 位学生 · ${apps.length} 个进行中的申请`}</>}>
       {data.missing_sources.length > 0 && (
-        <Alert type="warning" showIcon message={`部分来源未取到：${data.missing_sources.join("、")}`} style={{ marginBottom: 16 }} />
+        <Alert type="warning" showIcon message={`部分来源未取到：${data.missing_sources.join("、")}`} />
       )}
       <Card title={`待我处理 · ${all.length}`} extra={<Segmented value={tab} onChange={(v) => setTab(String(v))} options={["全部", DRAFT, LIST, REQUIREMENT, FACTS]} />}>
         <Table<Group> size="small" rowKey={(g) => `${g.category}|${g.link}|${g.title}`} dataSource={shown} pagination={{ pageSize: 10, hideOnSinglePage: true }}
@@ -103,21 +106,18 @@ export function Workbench() {
           ]} />
         <RejectionNote r={rejected} />
       </Card>
-      <ActiveApplications />
-    </>
+      <ActiveApplications apps={apps} />
+    </PageFrame>
   );
 }
 
-type Active = Application & { title: string; link: string; days_left: number | null; draft: { version_no: number; status: string; reviewed: boolean } | null;
+export type Active = Application & { title: string; link: string; days_left: number | null; draft: { version_no: number; status: string; reviewed: boolean } | null;
   next_round: { round_name: string; closes_on: string } | null; next: Next };
 
-
 /** 进行中的申请：还没递交的，后端已按目标批次的截止日期排好。 */
-function ActiveApplications() {
-  const [apps, setApps] = useState<Active[] | null>(null);
-  useEffect(() => { get<{ applications: Active[] }>("/api/active-applications").then((x) => setApps(x?.applications ?? [])); }, []);
+function ActiveApplications({ apps }: { apps: Active[] | null }) {
   return (
-    <Card title="进行中的申请 · 按目标批次的截止日期" style={{ marginTop: 20 }}
+    <Card title="进行中的申请 · 按目标批次的截止日期"
       extra={<Typography.Text type="secondary">已放弃的不在这里，可在学生详情中恢复</Typography.Text>}>
       <Table<Active> size="small" rowKey="id" loading={!apps} dataSource={apps ?? []} pagination={{ pageSize: 20, hideOnSinglePage: true }}
         locale={{ emptyText: <Empty description="没有进行中的申请" /> }} columns={[

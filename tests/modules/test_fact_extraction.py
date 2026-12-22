@@ -97,7 +97,7 @@ def test_confirming_items_one_by_one_records_new_facts_and_corrects_linked_ones(
 
     def todo():
         return [(x["link"], x["data"]) for x in c.get("/api/workbench-items").json()["items"] if x["category"] == "facts_draft"]
-    assert todo() == [(f"/students/{sid}", {"count": 1})]  # 工作台：还有一条没处理
+    assert todo() == [(f"/students/{sid}/background", {"count": 1})]  # 工作台：还有一条没处理
     c.post(f"/api/fact-extractions/{d['id']}/discard", json={"item": 1})
     assert todo() == []
     d = c.get(f"/api/fact-extractions/{d['id']}").json()

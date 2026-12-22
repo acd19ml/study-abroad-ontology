@@ -1,7 +1,9 @@
 """问 AI 的协议测试（回答协议第 8 节；ask_ai.md 第 4 节）：假模型、假工具，经发问接口看事件顺序与保存的回答。
 工具与名称都是假的，不含业务内容。"""
+import datetime
 import json
 import threading
+import uuid
 
 import psycopg
 import pytest
@@ -36,6 +38,10 @@ INDEX = {"nodes": {
     "obj.t.other": {"kind": "业务对象", "name": "乙物", "aliases": [], "owner": None, "refs": [], "fields": {}}},
     "edges": [["act.t.close", "条件引用", "pre_check", "被引用于前置条件", "obj.t.order/status"]]}
 
+def dated(args, ctx):
+    return {"日期": datetime.date(2027, 1, 15), "编号": uuid.UUID(int=7)}
+
+
 def refuse(args, ctx):
     return {"错误": "给的对象类型不对"}
 
@@ -43,6 +49,7 @@ def refuse(args, ctx):
 TOOLS = [
     ToolSpec("refuse", "输入不对时返回错误的判定", {}, refuse, card="判定"),
     ToolSpec("lookup", "查一个定义", {}, lookup),
+    ToolSpec("dated", "返回日期和编号", {}, dated),
     ToolSpec("judge", "判定一张甲单能否关闭", {"对象": {"type": "string"}}, judge, card="判定"),
     ToolSpec("orders", "列出甲单", {}, orders, instances=True),
 ]
@@ -187,6 +194,35 @@ def test_messages_left_generating_by_a_restart_are_marked_failed(make, empty_db)
     with TestClient(create_app(empty_db, ask=Ask(model=ScriptedChat(script=[]), tools=TOOLS))):
         pass  # 进程启动
     assert client.get(f"/api/conversations/{cid}/messages").json()["messages"][0]["status"] == "failed"
+
+
+def ends_within(seconds, fn):
+    """在另一个线程里跑，超时算失败：流一直不结束时测试不跟着卡住。"""
+    out = []
+    t = threading.Thread(target=lambda: out.append(fn()), daemon=True)
+    t.start()
+    t.join(seconds)
+    assert out, "回答一直没有结束"
+    return out[0]
+
+
+def test_an_answer_that_cites_a_date_is_saved(make):
+    """工具读业务表返回日期、UUID，引用和卡片带着原值：保存时转成文字。"""
+    _, client, cid = make([{"tools": [("dated", {})]}, {"text": ["截止[[t1.日期]]，编号[[t1.编号]]。"]}])
+    evs = ends_within(5, lambda: ask(client, cid))
+    assert evs[-1][1]["status"] == "completed"
+    [m] = client.get(f"/api/conversations/{cid}/messages").json()["messages"]
+    assert m["status"] == "completed"
+    assert [r["value"] for p in m["parts"] if p["type"] == "text" for r in p["refs"]] == ["2027-01-15", str(uuid.UUID(int=7))]
+
+
+def test_an_answer_that_cannot_be_saved_ends_as_failed_instead_of_generating_forever(make):
+    _, client, cid = make([{"text": ["坏\x00字"]}, {"text": ["好了"]}])  # 数据库不收空字符
+    evs = ends_within(5, lambda: ask(client, cid))
+    assert evs[-1][1]["status"] == "failed" and "保存" in evs[-1][1]["failed_step"]
+    [m] = client.get(f"/api/conversations/{cid}/messages").json()["messages"]
+    assert m["status"] == "failed"
+    assert ends_within(5, lambda: ask(client, cid))[-1][1]["status"] == "completed"  # 可以接着问
 
 
 def test_an_old_run_that_only_counted_its_steps_still_opens(make, empty_db):

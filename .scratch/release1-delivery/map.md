@@ -26,3 +26,4 @@
 | [13](issues/13-model-gaps-reliability.md) | 模型缺口与可靠性 | resolved | 10 |
 | [14](issues/14-workbench-ps-page.md) | 补齐工作台和 PS 稿件页 | resolved | 13 |
 | [15](issues/15-deployment.md) | 部署与上线准备 | ready-for-agent | 13 |
+| [16](issues/16-page-layout.md) | 页面布局按原型调整 | ready-for-human | 14 |

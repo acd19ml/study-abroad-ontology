@@ -1,7 +1,7 @@
 """对接（模块设计 2.1、第 4 节）：同步经任务执行，用录下的浸大页面，结果只经接口读取。
 两种触发方式结果一致、重复同步不重复建项、发现新项目、缺页列待核对且下次成功时解除。
 差异、冲突等后置结果由基于模型的测试覆盖，不在这里手写。"""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import psycopg
 import pytest
@@ -138,7 +138,7 @@ def test_math_course_tables_that_need_a_browser_are_left_for_manual_check(empty_
 
     def sync():
         client.post("/api/programs/resync").raise_for_status()
-        worker.drain(empty_db, app.state.projection, app.state.registry, lambda: datetime.now(timezone.utc))
+        worker.drain(empty_db, app.state.projection, app.state.registry, lambda: datetime.now(timezone.utc) + timedelta(minutes=1))  # 数据库时钟可能略快于本机
         return {p["id"]: client.get(f"/api/programs/{p['id']}").json()
                 for g in client.get("/api/programs").json()["groups"] for s in g["schools"] for p in s["programs"]}
 

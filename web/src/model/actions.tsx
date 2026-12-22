@@ -16,6 +16,13 @@ export function ActivityButton({ id, actions, ...rest }: { id: string; actions?:
   return off ? <Tooltip title={WHY[a.kind ?? ""] ?? a.kind}>{btn}</Tooltip> : btn;
 }
 
+/** “更多”菜单里的业务活动：同按钮一样取活动名称，不能执行时置灰并写明原因。 */
+export function activityItem(id: string, actions: Record<string, Availability> | undefined, onClick: () => void, danger = false) {
+  const a = actions?.[id];
+  const off = a !== undefined && !a.ok;
+  return { key: id, disabled: off, danger, onClick, label: <><ElementName id={id} />{off && `（${WHY[a.kind ?? ""] ?? a.kind}）`}</> };
+}
+
 /** 提交被拦下：显示拦下的规则（或活动）名称和说明。 */
 export function RejectionNote({ r }: { r: Rejected | null }) {
   if (!r) return null;
