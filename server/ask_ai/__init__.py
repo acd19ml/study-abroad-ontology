@@ -79,7 +79,7 @@ def mount(app, ask: Ask | None) -> None:
     def messages(id: str, s=Depends(subject), c=Depends(conn)):
         (focus,) = own(c, id, s)
         rows = c.execute("SELECT m.id, m.question, m.focus, m.status, m.parts, m.run_id, m.failed_step, m.created_at,"
-                         " r.detail->'steps', r.detail->'graph',"
+                         " CASE jsonb_typeof(r.detail->'steps') WHEN 'array' THEN r.detail->'steps' END, r.detail->'graph',"  # 早期的运行只记了步数
                          " EXISTS (SELECT 1 FROM run_feedback f WHERE f.run_id = m.run_id AND f.user_id = %s)"
                          " FROM conversation_message m LEFT JOIN run r ON r.id = m.run_id"
                          " WHERE m.conversation_id = %s ORDER BY m.seq", (s.user_id, id))

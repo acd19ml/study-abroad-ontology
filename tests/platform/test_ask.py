@@ -189,6 +189,17 @@ def test_messages_left_generating_by_a_restart_are_marked_failed(make, empty_db)
     assert client.get(f"/api/conversations/{cid}/messages").json()["messages"][0]["status"] == "failed"
 
 
+def test_an_old_run_that_only_counted_its_steps_still_opens(make, empty_db):
+    """早期的运行记录里 steps 是个数，不是列表：照常打开，只是没有步骤可看。"""
+    _, client, cid = make([{"text": ["x"]}])
+    with client.stream("POST", f"/api/conversations/{cid}/messages", json={"question": "旧的"}) as r:
+        events(r)
+    with psycopg.connect(empty_db, autocommit=True) as c:
+        c.execute("UPDATE run SET detail = jsonb_set(detail, '{steps}', '3') WHERE kind = 'ask'")
+    [m] = client.get(f"/api/conversations/{cid}/messages").json()["messages"]
+    assert m["question"] == "旧的" and m["steps"] is None
+
+
 def test_conversations_belong_to_their_owner(make, empty_db):
     app, client, cid = make([{"text": ["x"]}])
     with psycopg.connect(empty_db, autocommit=True) as c:  # 另一位顾问
