@@ -242,3 +242,11 @@ test("an AI-extracted requirement shows the quote beside the value and is verifi
   await userEvent.setup().click(screen.getByRole("button", { name: "核对完成" }));
   await waitFor(() => expect(calls.find((c) => c.method === "POST")).toMatchObject({ path: "/api/requirements/r1/verify", body: { fixes: {} } }));
 });
+
+test("the courses to take before entry are shown right below the entrance requirements", async () => {
+  const q = { ...DETAIL.requirements[0], min_requirements: "非商科须修预备课", pre_entry_courses: "三门预备课" };
+  serve((_, path) => [200, path === "/api/programs" ? LIST : { ...DETAIL, requirements: [q] }]);
+  page("/programs/p1");
+  const row = (await screen.findByText("非商科须修预备课")).closest("tr")!;
+  expect(within(row.nextElementSibling as HTMLElement).getByText("三门预备课")).toBeTruthy();
+});

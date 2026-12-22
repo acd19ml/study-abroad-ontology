@@ -11,10 +11,14 @@ list_page: https://gs.eduhk.hk/pg-programmes/
 moved:              # 总表上的旧网址 -> 现在的网址（2026-12-22 核实）
   https://ses.eduhk.hk/tc/programmes/master-science-electronic-engineering-and-intelligent-systems: https://ses.eduhk.hk/tc/programmes/MScEEIS
 follow:
-  - '^https://(?:www|gs|aapsef|aedi|ses|hpe)\.eduhk\.hk/'
+  - '^https://(?:www|gs|aapsef|aedi|ses|hpe|mavaecp)\.eduhk\.hk/'
+extra_pages:        # 项目另有单独网站的：总表上的网址 -> 另读的页面
+  https://www.eduhk.hk/fhm/postgraduate-programme/master-of-arts-in-visual-arts-education-and-creative-practice-mavaecp:
+    - https://mavaecp.eduhk.hk/application_and_admission/interview_and_admission_schedule/
+    - https://mavaecp.eduhk.hk/application_and_admission/entrance_requirements_and_medium_of_instruction/
 crawl:
-  max_pages: 10
-  depth: 1
+  max_pages: 14
+  depth: 2
   skip: 'staff|people|team|gallery|photo|event|activit|news/|alumni|testimonial|sharing|sitemap|login|current-student|undergrad'
 common_language_for: English   # 全校语言分数只适用于英语授课的项目，中文授课的看各项目
 source_priority: 项目网站写明的以项目网站为准。没写的取教务处申请排期、入学要求和常见问题。

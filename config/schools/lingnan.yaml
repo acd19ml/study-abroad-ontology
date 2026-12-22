@@ -18,7 +18,7 @@ moved:              # 列表上的旧网址 -> 现在的网址（2026-12-22 核�
 follow:
   - '^https://www\.ln\.edu\.hk/'
 crawl:              # 从项目页和项目网站往下找子页；不读这些栏目
-  max_pages: 14
+  max_pages: 18
   depth: 2
   skip: '/(?:cht|chs|tc|sc)/|staff|faculty-members|people|team|gallery|photo|event|activit|news/|alumni|testimonial|sharing|sitemap|login|current-student|student-portal|undergrad'
 source_priority: 项目网站写明的以项目网站为准。研究生院项目列表给出申请起止日期和授课语言。都没写的取研究生院申请说明。

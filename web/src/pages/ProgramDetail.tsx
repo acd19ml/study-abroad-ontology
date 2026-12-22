@@ -27,7 +27,7 @@ const SOURCE = "obj.apply.requirement_item_source";
 // 显示顺序：概况与费用；门槛、文书；写 PS 用的介绍。取得方式单独放在标题旁
 const OVERVIEW = ["study_mode", "teaching_language", "credits", "tuition_fee", "application_fee", "admission_deposit", "scholarships",
   "non_local_limits", "contact_email"];
-const ITEMS = ["min_requirements", "language_need", "language_requirement", "language_exemption", "interview", "pre_entry_courses",
+const ITEMS = ["min_requirements", "pre_entry_courses", "language_need", "language_requirement", "language_exemption", "interview",
   "ps_answer_mode", "ps_points", "ps_point_word_limit", "ps_word_limit", "ps_char_limit", "ps_limit_certainty", "ps_submission", "ps_extra"];
 const INTRODUCTION = ["programme_features", "career_prospects", "curriculum"];
 const DETAILS = new Set([...OVERVIEW, "language_need", "language_exemption", "interview", "pre_entry_courses", "programme_features", "career_prospects"]);

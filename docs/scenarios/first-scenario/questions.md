@@ -3293,6 +3293,13 @@ Q-064：建议通用初稿是可复用中间产出，目标项目明确时允许
 - 遗留：引文还没有验收问题证明必要（白皮书 5.1），发布验收前补题（工单 11）。
 - 同步：BA-L1 `obj.apply.requirement_item_source`、`rule.apply.quote_required`、`rule.apply.official_source_only`、`rule.apply.no_fabrication`、`act.apply.ai_extract_requirement`、`act.apply.verify_ai_requirement`、`act.apply.verify_requirement_item`；PRD BR-43；`program_knowledge.md` 2.4、2.5。
 
+## Q-271：预修课是入学条件的重要细节，不能漏
+
+- 状态：已解决（2026-12-22，用户抽查岭南人力资源及组织管理学理学硕士后陈述：预修课“是重要的 Basic Entrance Requirements”，“细节不能漏”）
+- 发现：入学条件里的“preparatory course(s)”是链接，菜单里也有 Preparatory Courses 页。这一页已读取，内容记在“预修课”，但界面把它排在面试之后，与入学条件隔开，看入学条件时看不到。
+- 结论：预修课紧接入学条件显示。用脚本检查岭南、教大全部项目，找出没读到的入学相关子页，放宽读取的页数和层数，与申请有关的页先读。
+- 同步：PRD US-0401 AC10；`program_knowledge.md` 2.4；工单 20。
+
 - 状态使用：待讨论、待负责人确认、已解决、已撤销。
 - 只有确认结论与依据已记录，并同步到对应产出物后，才标为已解决。
 - 问题编号用于文档跟踪，不作为正式业务模型元素 ID。

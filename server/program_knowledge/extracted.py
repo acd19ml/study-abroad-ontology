@@ -38,7 +38,7 @@ MAX_PAGE, MAX_COMMON, MAX_TOTAL = 24_000, 40_000, 90_000  # 字符；单页或�
 # ---------- 收集页面 ----------
 
 BLOCKS = {"p", "li", "tr", "div", "h1", "h2", "h3", "h4", "h5", "h6", "table", "ul", "ol", "section", "article", "dt", "dd", "dl", "br", "summary", "button"}
-FIRST = re.compile(r"admission|appl(?:y|ication)|entrance|require|fee|tuition|deadline|入學|申請|學費", re.I)
+FIRST = re.compile(r"admission|appl(?:y|ication)|entrance|require|fee|tuition|deadline|faq|scholarship|preparatory|pre-?entry|interview|入學|申請|學費", re.I)
 FILE = re.compile(r"\.(?:pdf|docx?|xlsx?|pptx?|jpe?g|png|gif|mp4|zip)$", re.I)
 
 

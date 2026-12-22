@@ -361,3 +361,12 @@ def test_the_faculty_tables_give_the_chinese_name_the_site_and_the_application_p
     got = lingnan.about(cfg, "Master of Arts in A", pages.__getitem__)
     assert got["values"] == {"offering_unit": "文学院", "program_name": "甲文学硕士"} and got["sites"] == ["https://a.test/dept/ma-a"]
     assert "Application Period: 1 Sep 2026" in got["listed"][1]
+
+
+def test_pages_about_admission_are_read_before_the_others_when_pages_are_limited():
+    home = "https://a.test/ma"
+    links = [f"news-{i}" for i in range(5)] + ["scholarships", "faqs", "preparatory-course", "admission-requirements"]
+    pages = {home: "<body><p>Home</p>" + "".join(f'<a href="{home}/{x}">{x}</a>' for x in links) + "</body>",
+             **{f"{home}/{x}": f"<body><p>{x} text</p></body>" for x in links}}
+    got, _ = extracted.collect({"follow": ["^https://a\\.test/"], "crawl": {"max_pages": 5}}, [home], pages.__getitem__)
+    assert {u.rsplit("/", 1)[1] for u, _ in got[1:]} == {"scholarships", "faqs", "preparatory-course", "admission-requirements"}

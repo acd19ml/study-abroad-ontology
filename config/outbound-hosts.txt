@@ -52,3 +52,4 @@ aapsef.eduhk.hk                   # 教大院系项目页（工单 20）
 aedi.eduhk.hk                     # 教大院系项目页（工单 20）
 ses.eduhk.hk                      # 教大院系项目页（工单 20）
 hpe.eduhk.hk                      # 教大院系项目页（工单 20）
+mavaecp.eduhk.hk                  # 教大视觉艺术项目的单独网站（工单 20）
