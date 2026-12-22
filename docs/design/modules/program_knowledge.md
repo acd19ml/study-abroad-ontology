@@ -7,7 +7,7 @@
 
 ## 1. 职责
 
-学校、项目、项目要求（含分支、材料要求、申请批次、最低申请条件项）的取得与维护：按解析规则从官网确定性取得、月度同步与差异、AI 抽取与核对、手动修正与冲突。写入 `school`、`school_source_policy`、`program`、`program_stream`、`program_requirement`、`requirement_item_source`、`pending_requirement_item`、`requirement_material`、`application_round`、`min_condition_item`、`manual_correction`、`requirement_conflict`、`requirement_change`。
+学校、项目、项目要求（含分支、材料要求、申请批次、最低申请条件项、语言成绩要求、文书要求）的取得与维护：按解析规则从官网确定性取得、月度同步与差异、AI 抽取与核对、手动修正与冲突。写入 `school`、`school_source_policy`、`program`、`program_stream`、`program_requirement`、`requirement_item_source`、`pending_requirement_item`、`requirement_material`、`application_round`、`min_condition_item`、`language_score_requirement`、`document_requirement`、`manual_correction`、`requirement_conflict`、`requirement_change`。
 
 | 业务活动 | 发起 | 接口 |
 |---|---|---|
@@ -48,6 +48,19 @@
 - 待核对按原因类别分流（采集失败、规则失配、官网没写或含糊、模型表达不了），排在发布 1 上线前，涉及 BA-L1，改模型前另行确认。
 
 实施顺序：先做解析的完备性、归并的身份与取值分开、页面定位优先级（工单 12，先写失败的测试）；再做采集层、快照与覆盖报告（工单 12）；待核对分流排上线前；浏览器采集排上线后。发现不再单做“只读入口页申请季”：同一轮不重复抓页后，多出来的只有解析（工单 13）。
+
+### 2.0.1 补充信息与五校范围（Q-266，工单 19～20 实现）
+
+表和模型已就位，解析和界面随工单落地。
+
+- 找页面：列表 → 项目页 → 项目网站 → 菜单子页、标签、折叠区和文件。项目网站的链接有的只在列表上（岭南）。全校共用页每校配置一次；按项目分列要求的共用页（城大 Applicant Statement、理大附加文件）按项目代码或名称对应到项目，来源范围记“项目自己写的”。
+- 用户补充的网址写进学校配置，优先于发现的页面。
+- 取值：项目写了的用项目的，没写的用全校的，来源范围记在 `requirement_item_source.source_scope`。同一范围内不同页面仍按 `item_sources`。项目写明“不要求”也算写了，不能再用全校要求补上。
+- 结论：补充信息用现有的三种结论。页面读到了而没写的为“官网明确没有”这一类（界面写“官网没写”），不列待核对；页面没读到的仍列待核对，但工作台按 `fact.apply.pending_needs_consultant` 只列需要顾问核对的。
+- 写在新闻栏等处的要求也要读：不能因为栏目标题不相关就跳过含分数、日期或文书要求的段落（岭南中文“不要求英语成绩”只写在 News 栏）。
+- 布局统一的学校（浸大、理大、城大）写规则；岭南、教大用 AI 抽取（2.4），另加引文核对：每项附一小段引文，程序在该页原文中找不到的，不采用并列为待核对。
+
+依据：[六个项目的官网调查](../../sources/official-site-survey-six-programmes-2026-12-22.md)。
 
 ### 2.1 学校配置、任务与项目发现（Q-214）
 

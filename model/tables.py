@@ -27,7 +27,7 @@ INT_HINTS = ("count", "limit", "seq", "version_no")
 # 发布 1 建表的对象（Q-200），按 ER 图分组的顺序排列
 TABLES = [
     "school", "school_source_policy", "program", "program_requirement", "application_round",
-    "min_condition_item", "requirement_item_source", "pending_requirement_item", "manual_correction", "requirement_conflict", "requirement_change",
+    "min_condition_item", "language_score_requirement", "document_requirement", "requirement_item_source", "pending_requirement_item", "manual_correction", "requirement_conflict", "requirement_change",
     "student", "background_source_text", "background_fact",
     "application", "material_checklist", "checklist_item", "ps_document", "ps_version", "ps_answer",
 ]
@@ -53,6 +53,8 @@ FKS = {
     "program_requirement": [("program_id", "program", "id", False, "rel.apply.program_has_requirements", "CASCADE")],
     "application_round": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_rounds", "CASCADE")],
     "min_condition_item": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_min_conditions", "CASCADE")],
+    "language_score_requirement": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_language_scores", "CASCADE")],
+    "document_requirement": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_documents", "CASCADE")],
     "requirement_item_source": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_item_sources", "CASCADE")],
     "pending_requirement_item": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_pending_items", "CASCADE")],
     "manual_correction": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_corrections", "CASCADE")],
@@ -93,6 +95,8 @@ UNIQUE = {
     "program_requirement": [("program_id", "season", "stream"), ("id", "program_id", "season", "stream")],
     "application_round": [("program_requirement_id", "round_name"), ("id", "program_requirement_id")],
     "min_condition_item": [("program_requirement_id", "score_item")],
+    "language_score_requirement": [("program_requirement_id", "exam")],
+    "document_requirement": [("program_requirement_id", "document_name")],
     "requirement_item_source": [("program_requirement_id", "item")],
     "pending_requirement_item": [("program_requirement_id", "item")],  # 每项最多一条当前待核对（Q-215）
     "manual_correction": [("program_requirement_id", "corrected_item", "corrected_at")],
@@ -146,7 +150,10 @@ CHILD = {
         source="obj.apply.program_requirement 材料要求",
         cols=[("program_requirement_id", "uuid", False, "FK → program_requirement.id ON DELETE CASCADE", "项目要求"),
               ("material", "text", False, "", "材料，官网原文"),
-              ("category", "text", False, "CHECK (category IN ('ps', 'other'))", "类别：PS、其他；由该校解析规则标出（Q-241）")],
+              ("category", "text", False, "CHECK (category IN ('ps', 'document', 'other'))", "类别：PS、其他文书、其他；由该校解析规则标出（Q-241、Q-266）"),
+              ("copies", "integer", True, "", "份数；官网没写为空"),
+              ("necessity", "text", True, "CHECK (necessity IN ('required', 'optional'))", "是否必交；官网没写为空"),
+              ("note", "text", True, "", "说明，如开具时间、附带证明")],
         unique=[("program_requirement_id", "material")]),
     "background_fact_correction": dict(
         source="obj.apply.background_fact 更正记录",
@@ -184,7 +191,7 @@ COMMON = "`id uuid PK`、`created_at`、`updated_at`、`updated_by`、`row_versi
 GROUPS = [
     ("项目知识库", ["school", "school_source_policy", "program", "program_stream", "program_requirement",
                 "requirement_item_source", "pending_requirement_item", "requirement_material",
-                "application_round", "min_condition_item", "manual_correction",
+                "application_round", "min_condition_item", "language_score_requirement", "document_requirement", "manual_correction",
                 "requirement_conflict", "requirement_change", "app_user"]),
     ("学生与背景事实", ["app_user", "student", "background_source_text", "background_fact",
                    "background_fact_correction", "background_fact__background_source_text", "stored_file"]),

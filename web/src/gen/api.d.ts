@@ -1294,7 +1294,7 @@ export interface components {
              * 要求项
              * @enum {string}
              */
-            item: "curriculum" | "language_requirement" | "min_requirements" | "ps_answer_mode" | "ps_extra" | "ps_limit_certainty" | "ps_points" | "ps_submission" | "ps_char_limit" | "ps_point_word_limit" | "ps_word_limit";
+            item: "admission_deposit" | "application_fee" | "career_prospects" | "contact_email" | "credits" | "curriculum" | "interview" | "language_exemption" | "language_need" | "language_requirement" | "min_requirements" | "non_local_limits" | "pre_entry_courses" | "programme_features" | "ps_answer_mode" | "ps_extra" | "ps_limit_certainty" | "ps_points" | "ps_submission" | "scholarships" | "study_mode" | "teaching_language" | "tuition_fee" | "ps_char_limit" | "ps_point_word_limit" | "ps_word_limit";
             /**
              * 核对方式
              * @enum {string}

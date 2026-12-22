@@ -6,7 +6,7 @@ roles:
   name: 顾问
   status: active
   kind: human
-  description: 用户本人，系统唯一使用者；负责咨询、制作材料、录入学生和客户的确认、网申递交
+  description: 用户本人，系统唯一使用者；负责咨询、制作材料、录入学生和客户的确认、记录网申已递交
   refs: [B8, GLOSSARY]
 
 - id: role.apply.ai_assistant

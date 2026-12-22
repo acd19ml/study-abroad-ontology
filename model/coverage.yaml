@@ -67,6 +67,17 @@ US-0401-AC8:
 US-0401-AC9:
   - {at: obj.apply.application_round, p: 一个项目的申请往往分为多个批次}
   - {at: obj.apply.application_round/滚动录取, p: 官网写“额满即止”等、没有固定截止的为是}
+US-0401-AC10:
+  - {at: obj.apply.program/项目代码, p: 学校给项目的代码}
+  - {at: obj.apply.program_requirement/学费, p: 金额与计费方式}
+  - {at: obj.apply.program_requirement/语言成绩是否需要, p: 官网写明不要求语言成绩的如实记}
+  - {at: obj.apply.language_score_requirement, p: 每种考试一条}
+  - {at: obj.apply.document_requirement, p: 发布 1 只展示，并作为材料列入申请材料清单，不起草、不检查}
+  - {at: obj.apply.program_requirement/材料要求, p: 份数、是否必交和说明}
+  - {at: obj.apply.pending_requirement_item, p: 记为“官网没写”，不列为待核对}
+US-0401-AC11:
+  - {at: obj.apply.program/官网页面集合, p: 用户补充的优先}
+  - {at: obj.apply.school_source_policy/学校公共页面, p: 按项目分列要求的页面}
 US-0401-AC7:
   - {at: fact.apply.ps_over_limit, p: 任一 PS 回答.词数 超过 项目要求.每个回答的词数上限}
   - {at: obj.apply.ps_answer/词数, p: 由系统按“稿件计数算法”计算}
@@ -80,6 +91,7 @@ US-0402-AC3:
   - {at: act.apply.query_requirement, p: 无法确定的页面交后台维护人员补充}
   - {at: act.apply.query_requirement, p: “没找到限制”不得视为“官方明确没有限制”}
 US-0402-AC4:
+  - {at: fact.apply.pending_needs_consultant, p: 适用这条项目要求的申请中有还没递交的}
   - {at: obj.apply.pending_requirement_item, p: 已有核实值继续有效}
   - {at: act.apply.sync_official_site, p: 保留原值、出处和核实日期}
   - {at: obj.apply.pending_requirement_item/来源页面, p: 本次需要核对的官网页面}
@@ -399,7 +411,7 @@ US-0709-AC4:
   - {at: fact.apply.should_remind, p: 申请.状态 = 已放弃 时不提醒，恢复时补提醒}
   - {at: obj.apply.reminder/是否补提醒, p: 申请恢复时补提醒放弃期间发生的变化}
 US-0710-AC1:
-  - {at: act.apply.record_submitted, p: 顾问在网申系统手动递交后在系统中确认记录}
+  - {at: act.apply.record_submitted, p: 学生本人在网申系统递交后，顾问在系统中确认记录}
   - {at: role.apply.ai_assistant, p: 不操作网申}
 US-0710-AC2:
   - {at: act.apply.record_submitted, p: 之后不再提醒稿件和项目要求的变化，也不再修改该项目的稿件}
@@ -436,16 +448,16 @@ US-1101-AC9:
   - {at: act.apply.record_checklist_confirmation, p: 点“客户确认了全部”一次记下所有待确认项}
   - {at: act.apply.undo_checklist_confirmation, p: 记错时撤销，清空确认日期，留下撤销记录}
 US-1102-AC1:
-  - {at: cap.apply.submission, p: 递交由顾问手动完成后在系统中记录}
+  - {at: cap.apply.submission, p: 递交后由顾问在系统中记录}
 US-1102-AC2:
-  - {at: cap.apply.submission, p: 尚未定义：一般网申由谁实际操作}
+  - {at: cap.apply.submission, p: 网申由学生本人操作}
 US-1103-AC1:
   - {at: obj.apply.application, p: "values: [准备中, 已递交, 已放弃]"}
   - {at: act.apply.record_intention, p: 客户选择申请的项目建立申请，状态为准备中}
 US-1103-AC2:
   - {at: fact.apply.ready_to_submit, p: 申请材料清单的每一项都已确认}
 US-1103-AC3:
-  - {at: act.apply.record_submitted, p: 顾问在网申系统手动递交后在系统中确认记录}
+  - {at: act.apply.record_submitted, p: 学生本人在网申系统递交后，顾问在系统中确认记录}
   - {at: obj.apply.application, p: "from: 准备中, to: 已递交"}
 US-1103-AC4:
   - {at: fact.apply.ready_to_submit, p: 使确认失效后自然变回准备中}
@@ -643,6 +655,9 @@ BR-40:
 BR-41:
   - {at: obj.apply.application_round, p: 有自己的申请窗口}
   - {at: rule.apply.timeline_order, p: 按目标批次的截止日期排序}
+BR-42:
+  - {at: obj.apply.requirement_item_source/来源范围, p: 项目写了的用项目的，没写的才用全校的}
+  - {at: obj.apply.program/官网页面集合, p: 用户补充的优先}
 BR-39:
   - {at: rule.apply.score_needs_file, p: 成绩类事实只能来自学生上传的成绩文件}
   - {at: rule.apply.score_needs_file, p: 获奖与技能仍可凭口述录入}

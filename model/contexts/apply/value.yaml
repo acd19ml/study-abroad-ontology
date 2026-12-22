@@ -116,7 +116,7 @@ capabilities:
   name: 递交管理
   status: active
   description: 申请材料清单确认、申请状态、记录已递交、申请结果（E11）
-  boundary: 系统不操作学校网申系统、不代为递交，递交由顾问手动完成后在系统中记录；系统不自动更新申请结果。尚未定义：一般网申由谁实际操作（US-1102-AC2）
+  boundary: 系统不操作学校网申系统、不代为递交，网申由学生本人操作，递交后由顾问在系统中记录（Q-266）；系统不自动更新申请结果
   refs: [US-1101, US-1103, US-1104, US-1102-AC2, BR-28, B6, Q-078]
 
 - id: cap.apply.change_alert

@@ -24,6 +24,8 @@ erDiagram
   program_requirement ||--o{ requirement_material : "项目要求"
   program_requirement ||--o{ application_round : "要求的申请批次"
   program_requirement ||--o{ min_condition_item : "要求的最低申请条件项"
+  program_requirement ||--o{ language_score_requirement : "要求的语言成绩要求"
+  program_requirement ||--o{ document_requirement : "要求的文书要求"
   program_requirement ||--o{ manual_correction : "要求的手动修正"
   app_user ||--o{ manual_correction : "修正人"
   program_requirement ||--o{ requirement_conflict : "要求的冲突记录"
@@ -46,6 +48,8 @@ erDiagram
     text program_name UK "项目名称"
     text program_name_en "项目英文名称 可空"
     text[] program_page "官网页面集合"
+    text programme_code "项目代码 可空"
+    text offering_unit "开设学院 可空"
   }
   program_stream {
     uuid id PK
@@ -68,6 +72,21 @@ erDiagram
     integer ps_word_limit "PS 词数上限 可空"
     integer ps_char_limit "PS 字符数上限 可空"
     text ps_limit_certainty "PS 长度要求确定程度 可空"
+    text study_mode "学制与修读方式 可空"
+    text teaching_language "授课语言 可空"
+    text credits "学分 可空"
+    text tuition_fee "学费 可空"
+    text application_fee "申请费 可空"
+    text admission_deposit "留位费 可空"
+    text scholarships "奖学金 可空"
+    text interview "面试 可空"
+    text pre_entry_courses "预修课 可空"
+    text programme_features "项目特色与培养目标 可空"
+    text career_prospects "就业方向 可空"
+    text non_local_limits "非本地生限制 可空"
+    text contact_email "咨询邮箱 可空"
+    text language_need "语言成绩是否需要 可空"
+    text language_exemption "语言豁免条件 可空"
     text obtained_by "取得方式"
   }
   requirement_item_source {
@@ -75,6 +94,7 @@ erDiagram
     uuid program_requirement_id FK,UK "要求的要求项出处"
     text item UK "要求项"
     text source_page "来源页面"
+    text source_scope "来源范围 可空"
     date verified_at "核实日期 可空"
     text verified_by "核实方式 可空"
   }
@@ -90,12 +110,16 @@ erDiagram
     uuid id PK
     uuid program_requirement_id FK,UK "项目要求"
     text material UK "材料，官网原文"
-    text category "类别：PS、其他；由该校解析规则标出"
+    text category "类别：PS、其他文书、其他；由该校解析规则标出"
+    integer copies "份数；官网没写为空 可空"
+    text necessity "是否必交；官网没写为空 可空"
+    text note "说明，如开具时间、附带证明 可空"
   }
   application_round {
     uuid id PK
     uuid program_requirement_id FK,UK "要求的申请批次"
     text round_name UK "批次名称"
+    text applicant_scope "适用申请人 可空"
     date opens_on "开放日期 可空"
     date closes_on "截止日期 可空"
     date results_on "结果公布日期 可空"
@@ -106,6 +130,24 @@ erDiagram
     uuid program_requirement_id FK,UK "要求的最低申请条件项"
     text score_item UK "成绩项"
     numeric min_value "最低值"
+  }
+  language_score_requirement {
+    uuid id PK
+    uuid program_requirement_id FK,UK "要求的语言成绩要求"
+    text exam UK "考试"
+    text min_score "最低分"
+    text validity "成绩有效期 可空"
+    text not_accepted "不接受的形式 可空"
+  }
+  document_requirement {
+    uuid id PK
+    uuid program_requirement_id FK,UK "要求的文书要求"
+    text document_name UK "文书名称"
+    text necessity "是否必交 可空"
+    text points "写作要点 可空"
+    text length_limit "篇幅 可空"
+    text format "文件格式 可空"
+    text submission "提交方式 可空"
   }
   manual_correction {
     uuid id PK
@@ -247,18 +289,37 @@ erDiagram
     integer ps_word_limit "PS 词数上限 可空"
     integer ps_char_limit "PS 字符数上限 可空"
     text ps_limit_certainty "PS 长度要求确定程度 可空"
+    text study_mode "学制与修读方式 可空"
+    text teaching_language "授课语言 可空"
+    text credits "学分 可空"
+    text tuition_fee "学费 可空"
+    text application_fee "申请费 可空"
+    text admission_deposit "留位费 可空"
+    text scholarships "奖学金 可空"
+    text interview "面试 可空"
+    text pre_entry_courses "预修课 可空"
+    text programme_features "项目特色与培养目标 可空"
+    text career_prospects "就业方向 可空"
+    text non_local_limits "非本地生限制 可空"
+    text contact_email "咨询邮箱 可空"
+    text language_need "语言成绩是否需要 可空"
+    text language_exemption "语言豁免条件 可空"
     text obtained_by "取得方式"
   }
   requirement_material {
     uuid id PK
     uuid program_requirement_id FK,UK "项目要求"
     text material UK "材料，官网原文"
-    text category "类别：PS、其他；由该校解析规则标出"
+    text category "类别：PS、其他文书、其他；由该校解析规则标出"
+    integer copies "份数；官网没写为空 可空"
+    text necessity "是否必交；官网没写为空 可空"
+    text note "说明，如开具时间、附带证明 可空"
   }
   application_round {
     uuid id PK
     uuid program_requirement_id FK,UK "要求的申请批次"
     text round_name UK "批次名称"
+    text applicant_scope "适用申请人 可空"
     date opens_on "开放日期 可空"
     date closes_on "截止日期 可空"
     date results_on "结果公布日期 可空"
@@ -377,6 +438,8 @@ erDiagram
 | `program_name` | text | 否 |  | 项目名称 |
 | `program_name_en` | text | 是 |  | 项目英文名称 |
 | `program_page` | text[] | 否 |  | 官网页面集合 |
+| `programme_code` | text | 是 |  | 项目代码 |
+| `offering_unit` | text | 是 |  | 开设学院 |
 
 - 唯一：`(school_id, program_name)`
 
@@ -401,6 +464,21 @@ erDiagram
 | `ps_word_limit` | integer | 是 |  | PS 词数上限 |
 | `ps_char_limit` | integer | 是 |  | PS 字符数上限 |
 | `ps_limit_certainty` | text | 是 | CHECK (ps_limit_certainty IN ('found', 'not_found', 'officially_unlimited', 'not_queried')) | PS 长度要求确定程度 |
+| `study_mode` | text | 是 |  | 学制与修读方式 |
+| `teaching_language` | text | 是 |  | 授课语言 |
+| `credits` | text | 是 |  | 学分 |
+| `tuition_fee` | text | 是 |  | 学费 |
+| `application_fee` | text | 是 |  | 申请费 |
+| `admission_deposit` | text | 是 |  | 留位费 |
+| `scholarships` | text | 是 |  | 奖学金 |
+| `interview` | text | 是 |  | 面试 |
+| `pre_entry_courses` | text | 是 |  | 预修课 |
+| `programme_features` | text | 是 |  | 项目特色与培养目标 |
+| `career_prospects` | text | 是 |  | 就业方向 |
+| `non_local_limits` | text | 是 |  | 非本地生限制 |
+| `contact_email` | text | 是 |  | 咨询邮箱 |
+| `language_need` | text | 是 | CHECK (language_need IN ('required', 'not_required')) | 语言成绩是否需要 |
+| `language_exemption` | text | 是 |  | 语言豁免条件 |
 | `obtained_by` | text | 否 | CHECK (obtained_by IN ('rule_parsed', 'ai_unverified', 'ai_verified')) | 取得方式 |
 
 - 唯一：`(program_id, season, stream)`
@@ -417,6 +495,7 @@ erDiagram
 | `id` | uuid | 否 | PK |  |
 | `program_requirement_id` | uuid | 否 | FK → program_requirement.id ON DELETE CASCADE | rel.apply.requirement_has_rounds |
 | `round_name` | text | 否 |  | 批次名称 |
+| `applicant_scope` | text | 是 | CHECK (applicant_scope IN ('local', 'non_local')) | 适用申请人 |
 | `opens_on` | date | 是 |  | 开放日期 |
 | `closes_on` | date | 是 |  | 截止日期 |
 | `results_on` | date | 是 |  | 结果公布日期 |
@@ -438,6 +517,38 @@ erDiagram
 
 - 唯一：`(program_requirement_id, score_item)`
 
+### `language_score_requirement`
+
+对应：obj.apply.language_score_requirement
+
+| 列 | 类型 | 可空 | 约束 | 说明 |
+|---|---|---|---|---|
+| `id` | uuid | 否 | PK |  |
+| `program_requirement_id` | uuid | 否 | FK → program_requirement.id ON DELETE CASCADE | rel.apply.requirement_has_language_scores |
+| `exam` | text | 否 |  | 考试 |
+| `min_score` | text | 否 |  | 最低分 |
+| `validity` | text | 是 |  | 成绩有效期 |
+| `not_accepted` | text | 是 |  | 不接受的形式 |
+
+- 唯一：`(program_requirement_id, exam)`
+
+### `document_requirement`
+
+对应：obj.apply.document_requirement
+
+| 列 | 类型 | 可空 | 约束 | 说明 |
+|---|---|---|---|---|
+| `id` | uuid | 否 | PK |  |
+| `program_requirement_id` | uuid | 否 | FK → program_requirement.id ON DELETE CASCADE | rel.apply.requirement_has_documents |
+| `document_name` | text | 否 |  | 文书名称 |
+| `necessity` | text | 是 | CHECK (necessity IN ('required', 'optional')) | 是否必交 |
+| `points` | text | 是 |  | 写作要点 |
+| `length_limit` | text | 是 |  | 篇幅 |
+| `format` | text | 是 |  | 文件格式 |
+| `submission` | text | 是 |  | 提交方式 |
+
+- 唯一：`(program_requirement_id, document_name)`
+
 ### `requirement_item_source`
 
 对应：obj.apply.requirement_item_source
@@ -448,6 +559,7 @@ erDiagram
 | `program_requirement_id` | uuid | 否 | FK → program_requirement.id ON DELETE CASCADE | rel.apply.requirement_has_item_sources |
 | `item` | text | 否 |  | 要求项 |
 | `source_page` | text | 否 |  | 来源页面 |
+| `source_scope` | text | 是 | CHECK (source_scope IN ('programme', 'school')) | 来源范围 |
 | `verified_at` | date | 是 |  | 核实日期 |
 | `verified_by` | text | 是 | CHECK (verified_by IN ('rule_parsed', 'consultant')) | 核实方式 |
 
@@ -695,7 +807,10 @@ erDiagram
 | `id` | uuid | 否 | PK |  |
 | `program_requirement_id` | uuid | 否 | FK → program_requirement.id ON DELETE CASCADE | 项目要求 |
 | `material` | text | 否 |  | 材料，官网原文 |
-| `category` | text | 否 | CHECK (category IN ('ps', 'other')) | 类别：PS、其他；由该校解析规则标出（Q-241） |
+| `category` | text | 否 | CHECK (category IN ('ps', 'document', 'other')) | 类别：PS、其他文书、其他；由该校解析规则标出（Q-241、Q-266） |
+| `copies` | integer | 是 |  | 份数；官网没写为空 |
+| `necessity` | text | 是 | CHECK (necessity IN ('required', 'optional')) | 是否必交；官网没写为空 |
+| `note` | text | 是 |  | 说明，如开具时间、附带证明 |
 
 - 唯一：`(program_requirement_id, material)`
 

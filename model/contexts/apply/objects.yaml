@@ -31,7 +31,7 @@ objects:
       serves: [act.apply.query_requirement, act.apply.sync_official_site]
       meaning: 按该校配置找齐一个项目的官网页面（含沿预先指定的链接路径发现的页面），用该校规则解析要求并逐项保留出处。对不上或取不到的项列出原因和页面。按项目返回，每个申请季及分支一条项目要求。同页发布多个申请季时，各条项目要求附带该季的申请批次、出处和待核对项（Q-248）。不用大模型（Q-214、Q-236）
       input: {学校: 学校, 申请项目: 申请项目}
-      output: {学校: 学校, 申请项目: 申请项目, 项目要求: [项目要求], 申请批次: [申请批次], 最低申请条件项: [最低申请条件项], 要求项出处: [要求项出处], 待核对项: [待核对项]}
+      output: {学校: 学校, 申请项目: 申请项目, 项目要求: [项目要求], 申请批次: [申请批次], 最低申请条件项: [最低申请条件项], 语言成绩要求: [语言成绩要求], 文书要求: [文书要求], 要求项出处: [要求项出处], 待核对项: [待核对项]}
       on_failure: 无法确定的页面由后台维护人员补充，受影响的要求项列为待核对并提醒顾问；读不出申请季或分支（无法定位项目要求）时任务失败，取不到的值只列为待核对。规则失配不转 AI
       refs: [Q-179, Q-193, Q-211, Q-214, Q-236, Q-248, Q-251]
   attributes:
@@ -71,7 +71,7 @@ objects:
     - key: program_page
       name: 官网页面集合
       type: 列表
-      meaning: 该项目要求所在的官网页面，包括后台指定的页面和按该校规则发现的页面。顾问不在界面维护，AI 不自由搜索
+      meaning: 该项目要求所在的官网页面，包括后台指定的页面（含用户找到后补充的）和按该校规则发现的页面；用户补充的优先（Q-266）。顾问不在界面维护，AI 不自由搜索
       refs: [US-0401-AC2, Q-179, Q-180, Q-214]
     - key: streams
       name: 分支选项
@@ -79,6 +79,18 @@ objects:
       meaning: 没有分支的项目为空
       when_empty: 项目没有分支
       refs: [US-0401-AC4, BR-33, B12, Q-094]
+    - key: programme_code
+      name: 项目代码
+      type: 文本
+      meaning: 学校给项目的代码，按官网写法，如 P79、62037；全日制和兼读代码不同的都记
+      when_empty: 官网没写
+      refs: [US-0401-AC10, Q-266]
+    - key: offering_unit
+      name: 开设学院
+      type: 文本
+      meaning: 开设该项目的学院或学系，按官网写法；几个学院合办的都记
+      when_empty: 官网没写
+      refs: [US-0401-AC10, Q-266]
   retired_keys: [school, school_en]  # 移到“学校”对象，项目经“项目所属学校”关联（Q-176）
   refs: [US-0401, GLOSSARY]
 
@@ -93,9 +105,9 @@ objects:
       status: active
       kind: 大模型调用
       serves: [act.apply.ai_extract_requirement]
-      meaning: 由大模型仅从后台已指定的官网页面抽取要求项，每项记出处页面；找不到的记“没找到限制”，不编造（Q-179）
+      meaning: 由大模型仅从后台已指定的官网页面抽取要求项，每项记出处页面和一小段引文，由程序核对引文确实在该页原文中，对不上的不采用；找不到的记“没找到限制”，不编造（Q-179、Q-266）
       input: {官网页面: 文本}
-      output: {项目要求: 项目要求, 申请批次: [申请批次], 出处页面: [文本]}
+      output: {项目要求: 项目要求, 申请批次: [申请批次], 语言成绩要求: [语言成绩要求], 文书要求: [文书要求], 出处页面: [文本], 引文: [文本]}
       on_failure: 重试后仍失败的，任务记为失败并在工作台列出，由顾问重新同步
       refs: [Q-179, Q-195, Q-211, Q-214]
   attributes:
@@ -161,9 +173,9 @@ objects:
     - key: required_materials
       name: 材料要求
       type: 列表
-      meaning: 该项目要求递交的材料，如 PS、CV、推荐信、成绩单、语言成绩；每项记官网原文和类别（PS、其他），类别由该校解析规则标出。申请材料清单按它列出，类别为 PS 的由 PS 一项代替（Q-241）
+      meaning: 该项目要求递交的材料，如 PS、CV、推荐信、成绩单、语言成绩；每项记官网原文、类别（PS、其他文书、其他）、份数、是否必交和说明（如“学信网报告六个月内有效”），由该校解析规则标出。申请材料清单按它列出，类别为 PS 的由 PS 一项代替；其他文书的写作要求另见“文书要求”（Q-241、Q-266）
       when_empty: 还没取得材料要求
-      refs: [US-1101-AC6, Q-241]
+      refs: [US-1101-AC6, US-0401-AC10, Q-241, Q-266]
     - key: ps_word_limit
       name: PS 词数上限
       type: 数值
@@ -183,6 +195,97 @@ objects:
       meaning: 已查明：词数上限、字符数上限或每个回答的词数上限至少记录了一项；没找到限制：查了知识库和官网都没找到，不等于没有限制；官方明确没有限制：官网写明不限；只记官网的结论，录入手动修正不改它（Q-254）；暂无记录：还没查过
       when_empty: 暂无记录
       refs: [BR-03, BR-04, US-0402-AC1, B6, Q-054]
+    - key: study_mode
+      name: 学制与修读方式
+      type: 文本
+      meaning: 全日制、兼读各修读多久，按官网写法
+      when_empty: 官网没写
+      refs: [US-0401-AC10, Q-266]
+    - key: teaching_language
+      name: 授课语言
+      type: 文本
+      meaning: 按官网写法；项目没写、取自全校说明的，在要求项出处标明
+      when_empty: 官网没写
+      refs: [US-0401-AC10, Q-266]
+    - key: credits
+      name: 学分
+      type: 文本
+      meaning: 毕业所需学分，按官网写法
+      when_empty: 官网没写
+      refs: [US-0401-AC10, Q-266]
+    - key: tuition_fee
+      name: 学费
+      type: 文本
+      meaning: 金额与计费方式（全程、每学分），按官网写法；不同入学季的学费随申请季分开记
+      when_empty: 官网没写
+      refs: [US-0401-AC10, Q-266]
+    - key: application_fee
+      name: 申请费
+      type: 文本
+      meaning: 金额，按官网写法；本地与非本地不同的都记
+      when_empty: 官网没写
+      refs: [US-0401-AC10, Q-266]
+    - key: admission_deposit
+      name: 留位费
+      type: 文本
+      meaning: 接受录取时要交的费用，按官网写法；官网只说要交、没写金额的，照实记
+      when_empty: 官网没写
+      refs: [US-0401-AC10, Q-266]
+    - key: scholarships
+      name: 奖学金
+      type: 文本
+      meaning: 项目自己的奖学金及条件
+      when_empty: 官网没写
+      refs: [US-0401-AC10, Q-266]
+    - key: interview
+      name: 面试
+      type: 文本
+      meaning: 是否面试、怎样安排，按官网写法
+      when_empty: 官网没写
+      refs: [US-0401-AC10, Q-266]
+    - key: pre_entry_courses
+      name: 预修课
+      type: 文本
+      meaning: 入学前要补修的课程及适用对象、费用
+      when_empty: 官网没写
+      refs: [US-0401-AC10, Q-266]
+    - key: programme_features
+      name: 项目特色与培养目标
+      type: 文本
+      meaning: 官网写的特色、目标和学习成果，写 PS 时使用
+      when_empty: 官网没写
+      refs: [US-0401-AC10, Q-266]
+    - key: career_prospects
+      name: 就业方向
+      type: 文本
+      meaning: 官网写的就业方向，写 PS 时使用
+      when_empty: 官网没写
+      refs: [US-0401-AC10, Q-266]
+    - key: non_local_limits
+      name: 非本地生限制
+      type: 文本
+      meaning: 如只能读全日制
+      when_empty: 官网没写
+      refs: [US-0401-AC10, Q-266]
+    - key: contact_email
+      name: 咨询邮箱
+      type: 文本
+      meaning: 招生或课程咨询邮箱，用于向学校核实
+      when_empty: 官网没写
+      refs: [US-0401-AC10, Q-266]
+    - key: language_need
+      name: 语言成绩是否需要
+      type: 枚举
+      values: [{key: required, name: 需要语言成绩}, {key: not_required, name: 不要求语言成绩}]
+      meaning: 官网写明不要求语言成绩的如实记，如岭南中文文学硕士 2027-28 起。项目写了的优先于全校要求
+      when_empty: 官网没写；不能当作不要求
+      refs: [US-0401-AC10, Q-266]
+    - key: language_exemption
+      name: 语言豁免条件
+      type: 文本
+      meaning: 哪些申请人不必交语言成绩，如本科为英语授课
+      when_empty: 官网没写
+      refs: [US-0401-AC10, Q-266]
     - key: obtained_by
       name: 取得方式
       type: 枚举
@@ -207,7 +310,7 @@ objects:
     - key: common_pages
       name: 学校公共页面
       type: 列表
-      meaning: 该校各项目共用的官方页面链接（如研究生院申请说明页），每所学校在后台指定一次，不在顾问界面维护
+      meaning: 该校各项目共用的官方页面链接（如研究生院申请说明页，以及按项目分列要求的页面，如城大 Applicant Statement、理大附加文件页），每所学校在后台指定一次，不在顾问界面维护
       refs: [US-0401-AC2, Q-179, Q-180, Q-214]
   retired_keys: [school]  # 学校：文本成员改为关系“学校的来源策略”（Q-202）
   refs: [US-0401-AC6, B14, Q-153, Q-202, Q-240, GLOSSARY]
@@ -222,6 +325,13 @@ objects:
       name: 批次名称
       type: 文本
       meaning: 按官网写法，如 Round 1、第一轮；只按本地、非本地申请人区分截止日期的，记为两个批次，名称按官网写法，如 non-local、local（Q-235）
+    - key: applicant_scope
+      name: 适用申请人
+      type: 枚举
+      values: [{key: local, name: 本地申请人}, {key: non_local, name: 非本地申请人}]
+      meaning: 官网按本地、非本地申请人分别给截止日期的，标明这一批适用哪一类
+      when_empty: 不限，本地和非本地相同
+      refs: [US-0401-AC9, Q-266]
     - key: opens_on
       name: 开放日期
       type: 日期
@@ -257,6 +367,68 @@ objects:
       name: 最低值
       type: 数值
   refs: [BR-06, US-0505-AC1, Q-060, Q-107]
+
+- id: obj.apply.language_score_requirement
+  name: 语言成绩要求
+  status: active
+  description: 项目认可的一种语言考试及其要求，每种考试一条。官网原文仍保留在项目要求.语言要求；达标判断用的结构化最低值仍在最低申请条件项（Q-266）
+  identity: [项目要求, 考试]
+  attributes:
+    - key: exam
+      name: 考试
+      type: 文本
+      meaning: 如 IELTS、TOEFL iBT、CET-6，按官网写法
+    - key: min_score
+      name: 最低分
+      type: 文本
+      meaning: 按官网写法，含小分要求；同一考试新旧分制不同的一并写明适用的考试日期，如托福 2026-01-21 起改用新分制
+    - key: validity
+      name: 成绩有效期
+      type: 文本
+      meaning: 成绩多久内有效、从哪一天起算
+      when_empty: 官网没写
+    - key: not_accepted
+      name: 不接受的形式
+      type: 文本
+      meaning: 如家考版、单科重考、拼分
+      when_empty: 官网没写
+  refs: [US-0401-AC10, Q-266]
+
+- id: obj.apply.document_requirement
+  name: 文书要求
+  status: active
+  description: PS 以外的一份文书的官方要求，如意向书、方向选择说明、作品集说明。PS 的要求仍在项目要求中。发布 1 只展示，并作为材料列入申请材料清单，不起草、不检查（Q-266）
+  identity: [项目要求, 文书名称]
+  attributes:
+    - key: document_name
+      name: 文书名称
+      type: 文本
+      meaning: 按官网写法，与材料要求中对应的一项同名
+    - key: necessity
+      name: 是否必交
+      type: 枚举
+      values: [{key: required, name: 必交}, {key: optional, name: 选交}]
+      when_empty: 官网没写
+    - key: points
+      name: 写作要点
+      type: 文本
+      meaning: 官网要求写的内容，保留原文的顺序和条件
+      when_empty: 官网没写
+    - key: length_limit
+      name: 篇幅
+      type: 文本
+      meaning: 词数或页数，按官网写法，如“500 词”“一页”
+      when_empty: 官网没写
+    - key: format
+      name: 文件格式
+      type: 文本
+      meaning: 如 PDF、使用学校提供的表格（附表格链接）
+      when_empty: 官网没写
+    - key: submission
+      name: 提交方式
+      type: 文本
+      when_empty: 官网没写
+  refs: [US-0401-AC10, Q-266]
 
 - id: obj.apply.manual_correction
   name: 手动修正记录
@@ -299,7 +471,14 @@ objects:
     - key: source_page
       name: 来源页面
       type: 文本
-      meaning: 学校官网的页面（项目页、院系网站各页、研究生院申请说明页）；要求只能来自学校官网；说法不一时按学校来源策略取值
+      meaning: 学校官网的页面（项目页、院系网站各页、研究生院申请说明页）；要求只能来自学校官网；同一范围内说法不一时按学校来源策略取值，项目与全校不同时用项目的
+    - key: source_scope
+      name: 来源范围
+      type: 枚举
+      values: [{key: programme, name: 项目自己写的}, {key: school, name: 全校统一说明}]
+      meaning: 值取自项目自己的页面（项目页、院系的项目网站、全校页中按项目分列的部分），还是全校统一的说明。项目写了的用项目的，没写的才用全校的，并标明（Q-266）
+      when_empty: 还没标明（本成员加入之前取得的）
+      refs: [US-0401-AC6, Q-266]
     - key: verified_at
       name: 核实日期
       type: 日期
@@ -317,7 +496,7 @@ objects:
 - id: obj.apply.pending_requirement_item
   name: 待核对项
   status: active
-  description: 项目要求中本次未能核实的项。已有核实值继续有效，首次未知的项仍未知。同一项重复未核实只保留一条，核实后解除
+  description: 项目要求中本次未能核实的项。已有核实值继续有效，首次未知的项仍未知。同一项重复未核实只保留一条，核实后解除。相关页面都读到了而官网没写的补充信息（学费、面试、就业方向等，US-0401-AC10）记为“官网没写”，不列为待核对（Q-266）
   identity: [项目要求, 要求项]
   attributes:
     - key: item
@@ -1074,6 +1253,17 @@ facts:
   retained: false
   refs: [US-1101-AC7, Q-095, Q-180]
 
+- id: fact.apply.pending_needs_consultant
+  name: 需要顾问核对
+  status: active
+  of: obj.apply.pending_requirement_item
+  values: [是, 否]
+  rule: 待核对的是截止日期、语言要求、材料要求或 PS 写作要求，而且适用这条项目要求的申请中有还没递交的，为是，工作台列出；其余为否，只在项目详情中显示（Q-266）。要求项涉及批次等子项的，按它所属的成员判断
+  expr: {"cases": [{"when": {"all": [{"any": [["待核对项.要求项", "=", {"member": "项目要求.语言要求"}], ["待核对项.要求项", "=", {"member": "项目要求.语言成绩是否需要"}], ["待核对项.要求项", "=", {"member": "项目要求.材料要求"}], ["待核对项.要求项", "=", {"member": "项目要求.PS 写作要点"}], ["待核对项.要求项", "=", {"member": "项目要求.PS 作答方式"}], ["待核对项.要求项", "=", {"member": "项目要求.每个回答的词数上限"}], ["待核对项.要求项", "=", {"member": "项目要求.PS 词数上限"}], ["待核对项.要求项", "=", {"member": "项目要求.PS 长度要求确定程度"}], ["待核对项.要求项", "=", {"member": "项目要求.PS 提交方式"}], ["待核对项.要求项", "=", {"member": "项目要求.PS 附带要求"}], ["待核对项.要求项", "=", {"member": "申请批次.截止日期"}]]}, {"exists": "项目要求.申请", "where": ["申请.还没递交", "=", "是"]}]}, "value": "是"}], "else": "否"}
+  when_missing: 否
+  retained: false
+  refs: [US-0402-AC4, Q-266]
+
 - id: fact.apply.round_window
   name: 目标批次窗口
   status: active
@@ -1175,6 +1365,8 @@ relations:
 - { id: rel.apply.requirement_has_rounds, status: active, name: 要求的申请批次, from: obj.apply.program_requirement, to: obj.apply.application_round, kind: composition, cardinality: "1:n", refs: [BR-41, Q-181] }
 - { id: rel.apply.application_targets_round, status: active, name: 申请的目标批次, from: obj.apply.application, to: obj.apply.application_round, kind: reference, cardinality: "n:1", refs: [BR-41, Q-181] }
 - { id: rel.apply.requirement_has_min_conditions, status: active, name: 要求的最低申请条件项, from: obj.apply.program_requirement, to: obj.apply.min_condition_item, kind: composition, cardinality: "1:n", refs: [BR-06, Q-107] }
+- { id: rel.apply.requirement_has_language_scores, status: active, name: 要求的语言成绩要求, from: obj.apply.program_requirement, to: obj.apply.language_score_requirement, kind: composition, cardinality: "1:n", refs: [US-0401-AC10, Q-266] }
+- { id: rel.apply.requirement_has_documents, status: active, name: 要求的文书要求, from: obj.apply.program_requirement, to: obj.apply.document_requirement, kind: composition, cardinality: "1:n", refs: [US-0401-AC10, Q-266] }
 - { id: rel.apply.requirement_has_item_sources, status: active, name: 要求的要求项出处, from: obj.apply.program_requirement, to: obj.apply.requirement_item_source, kind: composition, cardinality: "1:n", refs: [US-0401-AC6, Q-223] }
 - { id: rel.apply.requirement_has_pending_items, status: active, name: 要求的待核对项, from: obj.apply.program_requirement, to: obj.apply.pending_requirement_item, kind: composition, cardinality: "1:n", refs: [US-0402-AC4, Q-215] }
 - { id: rel.apply.requirement_has_conflicts, status: active, name: 要求的冲突记录, from: obj.apply.program_requirement, to: obj.apply.requirement_conflict, kind: composition, cardinality: "1:n", refs: [BR-31] }

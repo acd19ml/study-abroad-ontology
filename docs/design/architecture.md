@@ -144,7 +144,7 @@ flowchart TB
 
 | 模块 | BA-L1 能力 | 写入的表 | 业务活动 | 扩展点 |
 |---|---|---|---|---|
-| `program_knowledge` 项目知识库 | `cap.apply.program_knowledge` | `school`、`school_source_policy`、`program`、`program_stream`、`program_requirement`、`requirement_item_source`、`pending_requirement_item`、`requirement_material`、`application_round`、`min_condition_item`、`manual_correction`、`requirement_conflict`、`requirement_change` | 查询项目要求、重新同步官网、AI 抽取项目要求、核对 AI 抽取的要求、核对单项要求、月度同步官网、录入手动修正、人工确认冲突 | 官网解析规则、AI 抽取项目要求 |
+| `program_knowledge` 项目知识库 | `cap.apply.program_knowledge` | `school`、`school_source_policy`、`program`、`program_stream`、`program_requirement`、`language_score_requirement`、`document_requirement`、`requirement_item_source`、`pending_requirement_item`、`requirement_material`、`application_round`、`min_condition_item`、`manual_correction`、`requirement_conflict`、`requirement_change` | 查询项目要求、重新同步官网、AI 抽取项目要求、核对 AI 抽取的要求、核对单项要求、月度同步官网、录入手动修正、人工确认冲突 | 官网解析规则、AI 抽取项目要求 |
 | `student_profile` 学生与背景事实 | `cap.apply.background_facts` | `student`、`background_source_text`、`background_fact`、`background_fact_correction`、`background_fact__background_source_text` | 建立学生、录入背景事实、提取背景事实、更正背景事实 | 成绩单模板解析、AI 提取背景事实 |
 | `application` 申请与递交 | `cap.apply.submission`、`cap.apply.school_planning`（记录选择意向、改选目标批次） | `application`、`application_submit_correction`、`material_checklist`、`checklist_item` | 记录选择意向、改选目标批次、标记 / 撤销其他材料已定稿、发出申请材料清单、记录 / 撤销清单项确认、更换清单项材料、更新清单中的 PS 项、记录已递交、改正递交记录、记录放弃、恢复申请 | — |
 | `ps` PS 稿件 | `cap.apply.writing` | `ps_document`、`ps_version`、`ps_answer`、`fact_ps_over_limit` | 上传学生自改稿、上传手动稿件、检查 PS、重新检查 PS、记录 / 撤销学生核对确认、记录 / 撤销学生最终确认 | 稿件计数、回答切分 |
@@ -424,7 +424,7 @@ flowchart TB
 
 ## 10. 与 BA-L1 的对应
 
-发布 1 实现 33 个业务活动；下表列 34 个，多出的“AI 抽取项目要求”（`act.apply.ai_extract_requirement`）不在发布 1（Q-256）（按 PRD 第 8 节发布 1 的故事和范围外条目逐个核对 `model/contexts/apply/activities.yaml`；含 Q-199 补充的活动和 Q-215 的核对单项要求）。“承载”指由哪个部件执行；顾问的业务活动都经页面 → 接口层 → 入口。
+发布 1 实现下表 34 个业务活动，其中“AI 抽取项目要求”（`act.apply.ai_extract_requirement`）放回发布 1，用于岭南、教大，由工单 20 实现（Q-266）（按 PRD 第 8 节发布 1 的故事和范围外条目逐个核对 `model/contexts/apply/activities.yaml`；含 Q-199 补充的活动和 Q-215 的核对单项要求）。“承载”指由哪个部件执行；顾问的业务活动都经页面 → 接口层 → 入口。
 
 | 业务活动 | 执行等级 | 承载 | 扩展点 |
 |---|---|---|---|

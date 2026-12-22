@@ -58,3 +58,6 @@ terms:
 - { id: term.apply.t56, name: 申请批次, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-181], maps_to: obj.apply.application_round, aliases: [批次, 轮次, Round] }
 - { id: term.apply.t57, name: 目标批次, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-181], maps_to: obj.apply.application/目标批次 }
 - { id: term.apply.t58, name: 待核对项, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-215], maps_to: obj.apply.pending_requirement_item }
+- { id: term.apply.t59, name: 语言成绩要求, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-266], maps_to: obj.apply.language_score_requirement }
+- { id: term.apply.t60, name: 文书要求, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-266], maps_to: obj.apply.document_requirement }
+- { id: term.apply.t61, name: 来源范围, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-266], maps_to: obj.apply.requirement_item_source/来源范围 }
