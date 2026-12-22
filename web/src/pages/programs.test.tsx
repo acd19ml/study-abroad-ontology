@@ -218,3 +218,13 @@ test("an item waiting to be checked never reads as if the site had no limit", as
   expect(row.textContent).toContain("还没取得");
   expect(row.textContent).not.toContain("没有上限甲");
 });
+
+test("the side list keeps to programs of the same college", async () => {
+  const [a, b] = LIST.groups[0].schools[0].programs;
+  const list = (own: string | null) => ({ ...LIST, groups: [{ region: "地区甲", schools: [{ school_name: "学校甲", programs: [
+    { ...a, college: own }, { ...b, college: own }, { ...a, id: "p9", program_name: "项目丁", college: "学院乙" }] }] }] });
+  serve((_, path) => [200, path === "/api/programs" ? list("学院甲") : DETAIL]);
+  page("/programs/p1");
+  const card = (await screen.findByText("同一学院的其他项目")).closest<HTMLElement>(".ant-card")!;
+  expect(within(card).getAllByRole("link").map((x) => x.textContent)).toEqual(["项目乙"]);
+});

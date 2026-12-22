@@ -96,6 +96,9 @@ export function ProgramDetail() {
   const streams = d.requirements.filter((q) => q.season === s).map((q) => q.stream);
   const st = stream !== undefined && streams.includes(stream) ? stream : streams[0];
   const q = d.requirements.find((x) => x.season === s && x.stream === st);
+  const school = (siblings?.groups ?? []).flatMap((g) => g.schools.flatMap((x) => x.programs));
+  const own = school.find((p) => p.id === d.id)?.college;
+  const others = own ? school.filter((p) => p.id !== d.id && p.college === own) : [];  // 没写学院的不列
 
   return (
     <PageFrame title={`${d.school_name} · ${d.program_name}`}
@@ -117,10 +120,8 @@ export function ProgramDetail() {
           {correcting && <Correction key={q.id} q={q} reload={load} onClose={() => setCorrecting(false)} />}
           <PendingItems q={q} reload={load} />
           <Conflicts q={q} reload={load} />
-          {siblings && (
-            <Card size="small" title="同一学校的其他项目">
-              <ProgramTable brief rows={(siblings.groups ?? []).flatMap((g) => g.schools.flatMap((x) => x.programs)).filter((p) => p.id !== d.id)} />
-            </Card>
+          {others.length > 0 && (
+            <Card size="small" title="同一学院的其他项目"><ProgramTable brief rows={others} /></Card>
           )}
         </>} />
       )}
