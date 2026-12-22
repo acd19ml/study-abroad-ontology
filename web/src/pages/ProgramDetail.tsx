@@ -1,5 +1,6 @@
 // P6 项目详情（设计稿“R1 · 项目详情”）：按申请季、分支显示要求，每项附出处；待核对项、冲突、手动修正、变化记录。
 // 名称、取值名称、为空时的说法都从模型标签取；按钮可不可用由接口的 actions 给出。
+import { localDay as day } from "../model/time";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Card, Checkbox, Descriptions, Empty, Form, Input, InputNumber, List, Modal, Radio, Segmented, Select, Space, Spin, Table, Tag, Typography } from "antd";
@@ -36,7 +37,6 @@ type Req = Record<string, unknown> & {
 };
 type Detail = { id: string; program_name: string; program_name_en?: string; school_name: string; region: string; program_page: string[]; streams: string[]; requirements: Req[] };
 
-const day = (t?: string | null) => (t ? t.slice(0, 10) : "—");
 const show = (v: unknown) => (v == null || v === "" ? null : Array.isArray(v) ? v.join("、") : String(v));
 
 // 不在项目要求表上的要求项（同步按子对象比较），名称取子对象或成员的名称

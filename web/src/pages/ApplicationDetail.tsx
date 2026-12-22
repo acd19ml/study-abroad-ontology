@@ -6,6 +6,8 @@ import { Alert, Button, Card, Checkbox, DatePicker, Descriptions, Empty, Input, 
 import { AskButton } from "../ask/AskButton";
 import { get, post } from "../api";
 import { ElementName, MemberLabel, MemberValue } from "../model/labels";
+import { STATUS_COLOR, STEPS, type Next } from "./steps";
+import { localTime } from "../model/time";
 import { ActivityButton, RejectionNote, type Availability, type Rejected } from "../model/actions";
 
 export const APP = "obj.apply.application";
@@ -91,6 +93,7 @@ export function ApplicationDetail() {
         ]} />
         <RejectionNote r={rejected} />
       </Card>
+      <PsSummary d={d} />
       <Checklist d={d} hint={hint} run={run} />
       <Submission d={d} run={run} />
     </Space>
@@ -131,7 +134,7 @@ function Checklist({ d, hint, run }: { d: Detail; hint: string | null; run: (pat
             onChange={(e) => setChosen(e.target.checked ? [...chosen, i.id] : chosen.filter((x) => x !== i.id))} /> },
         { title: <MemberLabel object={ITEM} member="kind" />, render: (_, i: Item) => <MemberValue object={ITEM} member="kind" value={i.kind} tag /> },
         { title: <MemberLabel object={ITEM} member="material" />, render: (_, i: Item) =>
-          <span>{i.material}{i.final_version_no ? ` · 第 ${i.final_version_no} 版` : ""}</span> },
+          <span>{i.material}{i.final_version_no ? ` · 第 ${i.final_version_no} 稿` : ""}</span> },
         { title: <MemberLabel object={ITEM} member="confirmed_on" />, render: (_, i: Item) =>
           <MemberValue object={ITEM} member="confirmed_on" value={i.confirmed_on} /> },
         { title: "", render: (_, i: Item) => i.confirmed_on && (
@@ -155,6 +158,21 @@ function Checklist({ d, hint, run }: { d: Detail; hint: string | null; run: (pat
 }
 
 /** 递交、改正、放弃、恢复；记错已递交时填原因改正（Q-180）。 */
+/** PS 部分只显示当前稿、状态和下一步，正文和操作在稿件页（US-0711-AC1）。 */
+function PsSummary({ d }: { d: Detail }) {
+  const [ps, setPs] = useState<{ next: Next | null; versions: { version_no: number; status: string }[] } | null>(null);
+  useEffect(() => { get<typeof ps>(`/api/applications/${d.id}/ps`).then(setPs); }, [d]);
+  const v = ps?.versions?.[0];
+  return (
+    <Card title="PS 稿件" data-testid="ps-summary" extra={<Link to={`/applications/${d.id}/ps`}>打开稿件页</Link>}>
+      {!ps ? <Spin /> : <Space wrap>
+        {v ? <Tag color={STATUS_COLOR[v.status]}>第 {v.version_no} 稿 · <MemberValue object="obj.apply.ps_version" member="status" value={v.status} /></Tag> : <Tag>还没有稿件</Tag>}
+        {ps.next && <Typography.Text type="secondary">下一步：{STEPS[ps.next.step][0](ps.next.count)}</Typography.Text>}
+      </Space>}
+    </Card>
+  );
+}
+
 function Submission({ d, run }: { d: Detail; run: (path: string, body?: unknown) => void }) {
   const [reason, setReason] = useState<string | null>(null);
   const base = `/api/applications/${d.id}`;
@@ -169,7 +187,7 @@ function Submission({ d, run }: { d: Detail; run: (path: string, body?: unknown)
       {d.submit_corrections.length > 0 && (
         <div style={{ marginTop: 12 }}>
           <MemberLabel object={APP} member="submit_corrections" />
-          <ul>{d.submit_corrections.map((c) => <li key={c.corrected_at}>{c.corrected_at.slice(0, 16).replace("T", " ")} {c.reason}</li>)}</ul>
+          <ul>{d.submit_corrections.map((c) => <li key={c.corrected_at}>{localTime(c.corrected_at)} {c.reason}</li>)}</ul>
         </div>
       )}
       <Modal open={reason !== null} title={<ElementName id={A.correct} />} okText="确定" cancelText="取消" okButtonProps={{ disabled: !reason?.trim() }}

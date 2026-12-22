@@ -82,6 +82,23 @@ test("checklist confirmations go for the ticked items only, or for all pending i
   expect(posts()[1]).toMatchObject({ body: { items: ["i2"] } });
 });
 
+test("the application page shows the current draft, its status and the next step", async () => {
+  serve((m, path) => (path === "/api/applications/a1/ps" ? [200, OVERVIEW] : [200, APP]));
+  page("/applications/a1");
+  const card = await screen.findByTestId("ps-summary"); // US-0711-AC1
+  await within(card).findByText(/第 2 稿/);
+  expect(card.textContent).toMatch(/不合格甲.*下一步.*等学生压缩后上传/);
+  expect(within(card).getByRole("link", { name: "打开稿件页" }).getAttribute("href")).toBe("/applications/a1/ps");
+  expect(screen.getByText("PS · 第 2 稿")).toBeTruthy(); // 与稿件页同一说法
+});
+
+test("submission corrections show the local time", async () => {
+  serve(() => [200, { ...APP, submit_corrections: [{ corrected_at: "2026-12-22T04:10:00+00:00", reason: "记错了" }] }]);
+  page("/applications/a1");
+  const li = (await screen.findByText(/记错了/)).textContent!;
+  expect(li).toContain(new Date("2026-12-22T04:10:00Z").toLocaleString("zh-CN", { dateStyle: "medium", timeStyle: "short" }));
+});
+
 test("a rejected command shows the rule that stopped it", async () => {
   serve((m) => (m === "GET" ? [200, APP] : [409, { kind: "precondition", rule_id: "rule.apply.x", message: "PS 当前版本还没最终确认" }]));
   page("/applications/a1");
@@ -120,7 +137,7 @@ function psServer(extra: Handler = () => [200, {}], overview: object = OVERVIEW)
 test("the current version shows the over-limit verdict and its basis, where it came from, and what changed since the last one", async () => {
   serve(psServer());
   page("/applications/a1/ps");
-  expect(await screen.findByText(/项目要求.PS 词数上限 800/)).toBeTruthy();
+  expect(await screen.findByText(/项目要求.PS 词数上限：800/)).toBeTruthy();
   const diff = await screen.findByTestId("diff"); // 默认与上一版比较（US-0711-AC3）
   expect(diff.querySelector("del")!.textContent).toContain("one");
   expect(diff.querySelector("ins")!.textContent).toContain("two");

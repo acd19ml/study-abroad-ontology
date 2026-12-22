@@ -10,7 +10,8 @@ import { get, post } from "../api";
 import { ElementName, MemberLabel, MemberValue } from "../model/labels";
 import { ActivityButton, RejectionNote, type Availability, type Rejected } from "../model/actions";
 import { RoundWindow, type Application } from "./ApplicationDetail";
-import { STEPS, type Next } from "./steps";
+import { STATUS_COLOR, STEPS, type Next } from "./steps";
+import { localTime } from "../model/time";
 
 const VERSION = "obj.apply.ps_version";
 const ANSWER = "obj.apply.ps_answer";
@@ -31,8 +32,6 @@ type Overview = { document: string | null; next: Next | null; versions: VersionR
 type Version = Omit<VersionRow, "is_current" | "actions"> & { body: string; answers: Answer[]; over_limit: OverLimit; file: { id: string; name: string } | null };
 type Preview = { language: string; word_count: number; char_count: number; answers: Answer[]; over_limit: OverLimit };
 type Change = { op: "equal" | "delete" | "insert"; text: string };
-
-const day = (t: string) => new Date(t).toLocaleString("zh-CN", { dateStyle: "medium", timeStyle: "short" });
 
 export function PsDocument() {
   const { id } = useParams();
@@ -80,7 +79,7 @@ export function PsDocument() {
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           {o.versions.length === 0 && <Typography.Text type="secondary">还没有稿件</Typography.Text>}
           {[...o.versions].reverse().map((v) => (
-            <Button key={v.id} type={v.id === open ? "primary" : "default"} ghost={v.id === open} style={{ height: "auto", textAlign: "left" }}
+            <Button key={v.id} type={v.id === open ? "primary" : "default"} ghost={v.id === open} style={{ height: "auto", display: "block", textAlign: "left" }}
               onClick={() => setOpen(v.id)} data-testid={`version-${v.version_no}`}>
               <div>第 {v.version_no} 稿{v.is_current && " · 当前"}</div>
               <div style={{ fontSize: 12 }}><MemberValue object={VERSION} member="origin" value={v.origin} /> · <MemberValue
@@ -219,7 +218,7 @@ function PreviewView({ pv }: { pv: Preview }) {
 
 export function Basis({ basis }: { basis?: Record<string, unknown> }) {
   if (!basis || !Object.keys(basis).length) return null;
-  return <Typography.Text type="secondary">依据：{Object.entries(basis).map(([k, v]) => `${k} ${v}`).join("；")}</Typography.Text>;
+  return <Typography.Text type="secondary">依据：{Object.entries(basis).map(([k, v]) => `${k}：${v}`).join("；")}</Typography.Text>;
 }
 
 function Answers({ answers }: { answers: Answer[] }) {
@@ -271,7 +270,7 @@ function VersionView({ row, versions }: { row: VersionRow; versions: VersionRow[
       <Space direction="vertical" size="middle" style={{ flex: "1 1 320px", minWidth: 0 }}>
         <Card size="small" title="长度检查">
           <Space direction="vertical">
-            <Space><MemberValue object={VERSION} member="status" value={v.status} tag />
+            <Space><Tag color={STATUS_COLOR[v.status]}><MemberValue object={VERSION} member="status" value={v.status} /></Tag>
               <span><ElementName id={OVER} />：{v.over_limit ? v.over_limit.value : "检查中…"}</span></Space>
             <Basis basis={v.over_limit?.basis} />
             {v.status === "pending_check" && v.over_limit?.value === "不判定" &&
@@ -289,7 +288,7 @@ function VersionView({ row, versions }: { row: VersionRow; versions: VersionRow[
           <Descriptions size="small" column={1} items={[
             { key: "o", label: <MemberLabel object={VERSION} member="origin" />, children: <MemberValue object={VERSION} member="origin" value={v.origin} /> },
             { key: "s", label: "原始文件", children: v.file ? <a href={`/api/files/${v.file.id}/content`}>{v.file.name}</a> : "没有原始文件（粘贴的正文）" },
-            { key: "t", label: "上传时间", children: day(v.created_at) },
+            { key: "t", label: "上传时间", children: localTime(v.created_at) },
           ]} />
         </Card>
       </Space>

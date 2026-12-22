@@ -32,7 +32,7 @@ test("每类事项写明发生了什么、接下来怎么做，并给出入口",
   const a = await row("/applications/a");
   expect((a).textContent).toContain("还有 2 项没确认：PS、推荐信");
   expect(within(a).getByRole("link", { name: "记录确认" }).getAttribute("href")).toBe("/applications/a");
-  expect((await row("/applications/b/ps")).textContent).toMatch(/检查不合格.*学生自改甲的第 3 稿.*712 词.*上限甲 650/);
+  expect((await row("/applications/b/ps")).textContent).toMatch(/检查不合格.*学生自改甲的第 3 稿.*712 词.*上限甲：650/);
   expect((await row("/applications/c/ps")).textContent).toMatch(/定稿作废.*第 2 稿.*最终确认作废/);
   expect((await row("/applications/d/ps")).textContent).toContain("学生已核对，等学生说定稿");
   expect((await row("/applications/e/ps")).textContent).toContain("等学生核对");
@@ -48,6 +48,15 @@ test("同一项目的待核对合成一行，按原因分开写去官网还是�
   expect((p).textContent).toContain("对照官网核对");
   expect((await row("/programs/q")).textContent).not.toContain("网申系统");
   screen.getByText("待我处理 · 2");
+});
+
+test("涉及进行中申请的变化排在只关项目的事项前面，待处理每页 10 行", async () => {
+  show([...Array(12)].map((_, i) => pending(`${i}`, `/programs/${i}`, "curriculum", "site")).concat(
+    [item("fetch_failed", "f", "/programs/f", { note: "读不出" }), item("requirement_changed", "app1", "/programs/c", { data: { changes: [] } })]));
+  await row("/programs/c");
+  const titles = screen.getAllByText(/^标题/).map((x) => x.textContent);
+  expect(titles.slice(0, 2)).toEqual(["标题/programs/c", "标题/programs/f"]);
+  expect(titles.length).toBe(10);
 });
 
 test("可以只看一类", async () => {

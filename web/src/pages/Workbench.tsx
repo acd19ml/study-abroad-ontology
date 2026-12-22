@@ -9,7 +9,7 @@ import { RejectionNote, type Rejected } from "../model/actions";
 import { AppStatus, RoundWindow, type Application } from "./ApplicationDetail";
 import { ItemName } from "./ProgramDetail";
 import { Basis } from "./PsDocument";
-import { STEPS, type Next } from "./steps";
+import { STATUS_COLOR, STEPS, type Next } from "./steps";
 
 type Draft = { version_no: number; origin: string; word_count: number; char_count: number; reviewed: boolean; basis: Record<string, unknown> | null };
 type ItemData = Partial<Draft> & { waiting?: string[]; count?: number; reason?: string; where?: "portal" | "site";
@@ -42,13 +42,13 @@ const KINDS: Record<string, Kind> = {
     next: ({ items: [x] }) => x.data!.reviewed ? "学生在微信说定稿后，点“学生已定稿”" : "发给学生核对，核对后点“学生已核对”" },
   facts_draft: { name: "草稿待确认", color: "orange", tab: FACTS, action: "去确认",
     what: ({ items }) => <>提取出的背景事实还有 {items.reduce((n, x) => n + (x.data!.count ?? 0), 0)} 条没处理</>, next: () => "逐条确认、修改或丢弃后才保存" },
+  requirement_changed: { name: "要求有变化", color: "orange", tab: REQUIREMENT, action: "查看项目",
+    what: ({ items: [x] }) => x.data!.changes!.map((c) => <div key={`${c.item}${c.synced_at}`}><ItemName item={c.item} />：{c.old_value || "—"} → {c.new_value || "—"}</div>),
+    next: () => "核对对稿件和清单有没有影响，看过后点“已知悉”" },
   requirement_conflict: { name: "要求有冲突", color: "orange", tab: REQUIREMENT, action: "去确认",
     what: (g) => <>官网与手动修正不一致：{names(g.items)}</>, next: () => "在网申系统核实后选定；确认前按手动修正" },
   fetch_failed: { name: "官网没取到", tab: REQUIREMENT, action: "查看", what: (g) => g.items.map((x) => x.note).join("；"),
     next: () => "原有的要求照常使用；以后同步成功即消失" },
-  requirement_changed: { name: "要求有变化", tab: REQUIREMENT, action: "查看项目",
-    what: ({ items: [x] }) => x.data!.changes!.map((c) => <div key={`${c.item}${c.synced_at}`}><ItemName item={c.item} />：{c.old_value || "—"} → {c.new_value || "—"}</div>),
-    next: () => "核对对稿件和清单有没有影响，看过后点“已知悉”" },
   requirement_pending: { name: "要求待核对", tab: REQUIREMENT, action: "去核对",
     what: (g) => (["portal", "site"] as const).filter((w) => at(g, w).length).map((w) => (
       <div key={w}>{names(at(g, w))}
@@ -92,7 +92,7 @@ export function Workbench() {
         <Alert type="warning" showIcon message={`部分来源未取到：${data.missing_sources.join("、")}`} style={{ marginBottom: 16 }} />
       )}
       <Card title={`待我处理 · ${all.length}`} extra={<Segmented value={tab} onChange={(v) => setTab(String(v))} options={["全部", DRAFT, LIST, REQUIREMENT, FACTS]} />}>
-        <Table<Group> size="small" rowKey={(g) => `${g.category}|${g.link}|${g.title}`} dataSource={shown} pagination={{ pageSize: 20, hideOnSinglePage: true }}
+        <Table<Group> size="small" rowKey={(g) => `${g.category}|${g.link}|${g.title}`} dataSource={shown} pagination={{ pageSize: 10, hideOnSinglePage: true }}
           locale={{ emptyText: <Empty description="暂无待处理事项" /> }} columns={[
             { title: "类别", width: 120, render: (_, g) => <Tag color={KINDS[g.category].color}>{KINDS[g.category].name}</Tag> },
             { title: "事项", render: (_, g) => <>{KINDS[g.category].what(g)}<div><Typography.Text type="secondary">{KINDS[g.category].next(g)}</Typography.Text></div></> },
@@ -111,7 +111,6 @@ export function Workbench() {
 type Active = Application & { title: string; link: string; days_left: number | null; draft: { version_no: number; status: string; reviewed: boolean } | null;
   next_round: { round_name: string; closes_on: string } | null; next: Next };
 
-const DRAFT_COLOR: Record<string, string> = { check_failed: "red", check_passed: "green", student_final_confirmed: "green" };
 
 /** 进行中的申请：还没递交的，后端已按目标批次的截止日期排好。 */
 function ActiveApplications() {
@@ -125,7 +124,7 @@ function ActiveApplications() {
           { title: "学生 · 项目", render: (_, a) => <Link to={a.link}>{a.title}</Link> },
           { title: "申请状态", width: 110, render: (_, a) => <AppStatus status={a.status} ready={a.ready_to_submit} /> },
           { title: "PS 当前版本", width: 220, render: (_, a) => !a.draft ? <Tag>还没有稿件</Tag> : (
-            <Tag color={DRAFT_COLOR[a.draft.status]}>第 {a.draft.version_no} 稿 · <MemberValue object="obj.apply.ps_version" member="status" value={a.draft.status} />
+            <Tag color={STATUS_COLOR[a.draft.status]}>第 {a.draft.version_no} 稿 · <MemberValue object="obj.apply.ps_version" member="status" value={a.draft.status} />
               {a.draft.status === "check_passed" && a.draft.reviewed && " · 已核对"}</Tag>) },
           { title: "下一步（只是建议）", render: (_, a) => <Link to={STEPS[a.next.step][1](a)}>{STEPS[a.next.step][0](a.next.count)}</Link> },
           { title: "目标批次（学校当地日期）", width: 320, render: (_, a) => <>

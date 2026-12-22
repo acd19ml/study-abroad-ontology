@@ -1,5 +1,6 @@
 // P2 学生详情（page-map 第 3 节；工单 07）：背景事实按类别，每条附依据的原文与更正记录；提取背景事实（粘贴文本或上传文件），
 // AI 草稿逐条确认或丢弃（执行前确认，Q-142、Q-238）。名称、取值名称从模型标签取。
+import { localDay as day } from "../model/time";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Alert, Button, Card, Collapse, Descriptions, Empty, Input, List, Select, Space, Spin, Tabs, Tag, Typography, Upload } from "antd";
@@ -32,7 +33,6 @@ type Item = {
 };
 type Draft = { id: string; status: string; content: { items: Item[]; 待追问: string[]; 给你的事项: string[]; 编造请求: string[]; 文件: string | null } };
 
-const day = (t?: string | null) => (t ? t.slice(0, 10) : "—");
 const two = (n: number) => String(n).padStart(2, "0");
 /** 本地时间到分钟（接口给的是带时区的时间）。 */
 const minute = (t: string) => {

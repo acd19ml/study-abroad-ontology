@@ -8,9 +8,12 @@ export const STEPS: Record<string, [(n?: number) => string, (a: { program_id: st
   wait_check: [() => "等系统检查", (a) => `${a.link}/ps`],
   upload_shorter: [() => "等学生压缩后上传", (a) => `${a.link}/ps`],
   record_review: [() => "请学生核对，核对后记下", (a) => `${a.link}/ps`],
-  record_final: [() => "点“学生已定稿”", (a) => `${a.link}/ps`],
+  record_final: [() => "学生说定稿后记下", (a) => `${a.link}/ps`],
   mark_other_materials: [() => "确认其他材料已定稿", (a) => a.link],
   send_checklist: [() => "发出申请材料清单", (a) => a.link],
   record_confirmations: [(n) => `记录客户确认（还差 ${n} 项）`, (a) => a.link],
   record_submitted: [() => "记录已递交", (a) => a.link],
 };
+
+/** 稿件状态的颜色，各页一致。 */
+export const STATUS_COLOR: Record<string, string> = { check_failed: "red", check_passed: "green", student_final_confirmed: "green" };
