@@ -76,6 +76,7 @@ US-0401-AC10:
   - {at: obj.apply.program_requirement/材料要求, p: 份数、是否必交和说明}
   - {at: obj.apply.pending_requirement_item, p: 记为“官网没写”，不列为待核对}
 US-0401-AC11:
+  - {at: obj.apply.program_requirement/全校一般入学要求, p: 与项目自己的最低申请条件同时适用}
   - {at: obj.apply.program/官网页面集合, p: 用户补充的优先}
   - {at: obj.apply.school_source_policy/学校公共页面, p: 按项目分列要求的页面}
 US-0401-AC7:

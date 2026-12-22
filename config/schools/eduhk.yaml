@@ -22,6 +22,12 @@ crawl:
   skip: 'staff|people|team|gallery|photo|event|activit|news/|alumni|testimonial|sharing|sitemap|login|current-student|undergrad'
 common_language_for: English   # 全校语言分数只适用于英语授课的项目，中文授课的看各项目
 source_priority: 项目网站写明的以项目网站为准。没写的取教务处申请排期、入学要求和常见问题。
+other_language:     # 中文授课的项目：全校页的说明（Q-272）
+  page: https://www.eduhk.hk/acadprog/EnReq(Pg)/index.html
+  note: 。全校页写明：中文授课的项目可能另有语言要求，要看项目网站或联系课程部门
+general_requirements: https://www.eduhk.hk/acadprog/EnReq(Pg)/index.html   # 这一页和下面两份 PDF 版式固定，按规则读（Q-272）
+supporting_documents: https://www.eduhk.hk/acadprog/downloads/Submission_of_Supporting_Documents.pdf
+additional_documents: "https://www.eduhk.hk/acadprog/downloads/Additional_Supporting_Documents_(For_Master's_degree_programmes).pdf"   # 按项目分列，各项目只取自己那一段
 common_pages:
   - https://www.eduhk.hk/acadprog/postgrad/schedule_index.html
   - https://www.eduhk.hk/acadprog/zh-hant/EnReq(Pg)/index.html

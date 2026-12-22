@@ -370,3 +370,10 @@ def test_pages_about_admission_are_read_before_the_others_when_pages_are_limited
              **{f"{home}/{x}": f"<body><p>{x} text</p></body>" for x in links}}
     got, _ = extracted.collect({"follow": ["^https://a\\.test/"], "crawl": {"max_pages": 5}}, [home], pages.__getitem__)
     assert {u.rsplit("/", 1)[1] for u, _ in got[1:]} == {"scholarships", "faqs", "preparatory-course", "admission-requirements"}
+
+
+def test_materials_mentioned_only_on_a_school_page_are_not_marked_as_the_programmes_own():
+    own, school = site.Parsed(), site.Parsed()
+    school.extra("materials", [{"material": "Transcript", "category": "other"}], COMMON)
+    out = extracted.combine(CFG, own, school, A)
+    assert out.scopes["materials"] == "school" and "materials" in out.pending

@@ -425,18 +425,22 @@ def combine(cfg: dict, own: Parsed, school: Parsed, entry: str) -> Parsed:
             school.sources.pop(item, None)
             school.pending.pop(item, None)
     out.merge(school, SCHOOL)
-    out.add_extras()
     partial = bool(out.extras) and "materials" not in out.sources and "materials" not in out.pending
+    if not partial:
+        out.add_extras()
     if partial:
-        out.materials = [m for m, _ in out.extras]
-        for m, url in out.extras:
-            out.sources[f"materials:{m['material']}"], out.scopes[f"materials:{m['material']}"] = url, PROGRAMME
-        out.sources["materials"], out.scopes["materials"] = out.extras[0][1], PROGRAMME
+        out.materials = [m for m, *_ in out.extras]
+        for m, url, scope in out.extras:
+            out.sources[f"materials:{m['material']}"], out.scopes[f"materials:{m['material']}"] = url, scope
+        out.sources["materials"], out.scopes["materials"] = out.extras[0][1:]
     if out.values.get("language_need") == "not_required" and out.scopes.get("language_need") == PROGRAMME:
         out.said.add("language_requirement")
     for item in CRITICAL:
         if item not in out.sources and item not in out.pending and item not in out.said:
-            out.pending[item] = (OTHER_LANGUAGE if other and item == "language_requirement" else NOT_FOUND, entry)
+            out.pending[item] = (NOT_FOUND, entry)
+            if other and item == "language_requirement":
+                where = cfg.get("other_language", {})
+                out.pending[item] = (OTHER_LANGUAGE + where.get("note", ""), where.get("page", entry))
     if "ps_limit_certainty" not in out.values:
         out.values["ps_limit_certainty"] = "not_found"
     out.values.setdefault("ps_submission", "unspecified")
@@ -471,10 +475,13 @@ def program(cfg: dict, name: str, entry: str | None, read, extract) -> tuple[Par
     common, lost = [], {}
     for url in cfg.get("common_pages", []):
         try:
-            common.append((url, "\n".join(page_lines(read(url)))[:MAX_COMMON]))
+            rows = page_lines(read(url))
+            common.append((url, "\n".join(rows)[:MAX_COMMON]))
         except FetchFailed as ex:
             lost[url] = site.FETCH_REASONS[ex.kind]
     school = check(ask(cfg["school_name"] + "全校统一说明（适用于各授课型硕士）", common), common, seasons, COMMON) if common else Parsed()
+    if hasattr(site.parser(cfg), "school_wide"):  # 版式固定的全校文件按规则读，取代大模型的结论
+        site.parser(cfg).school_wide(cfg, read, school)
     out = combine(cfg, own, school, first or cfg["list_page"])
     for url, why in {**failed, **lost}.items():  # 有页面没读到：没找到的项说明原因
         for item in CRITICAL:

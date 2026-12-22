@@ -27,7 +27,7 @@ const SOURCE = "obj.apply.requirement_item_source";
 // 显示顺序：概况与费用；门槛、文书；写 PS 用的介绍。取得方式单独放在标题旁
 const OVERVIEW = ["study_mode", "teaching_language", "credits", "tuition_fee", "application_fee", "admission_deposit", "scholarships",
   "non_local_limits", "contact_email"];
-const ITEMS = ["min_requirements", "pre_entry_courses", "language_need", "language_requirement", "language_exemption", "interview",
+const ITEMS = ["min_requirements", "general_requirements", "pre_entry_courses", "language_need", "language_requirement", "language_exemption", "interview",
   "ps_answer_mode", "ps_points", "ps_point_word_limit", "ps_word_limit", "ps_char_limit", "ps_limit_certainty", "ps_submission", "ps_extra"];
 const INTRODUCTION = ["programme_features", "career_prospects", "curriculum"];
 const DETAILS = new Set([...OVERVIEW, "language_need", "language_exemption", "interview", "pre_entry_courses", "programme_features", "career_prospects"]);
@@ -185,7 +185,7 @@ function Items({ q, items, children }: { q: Req; items: string[]; children?: Rea
   return (
     <Descriptions column={1} size="small" bordered labelStyle={{ width: 150 }}>
       {rows}
-      {items.map((item) => (
+      {items.filter((item) => item !== "general_requirements" || show(q[item]) || pending.has(item)).map((item) => (
         <Descriptions.Item key={item} label={<MemberLabel object={REQ} member={item} />}>
           <Space direction="vertical" size={2} style={{ width: "100%" }}>
             <div>

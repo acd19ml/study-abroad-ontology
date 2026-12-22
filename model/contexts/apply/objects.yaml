@@ -128,6 +128,12 @@ objects:
       meaning: 学校官网明确写出的申请条件（如均分、语言成绩）；往届录取案例和背景竞争力不算
       when_empty: 暂无记录，达标判断为未知
       refs: [BR-06, US-0505-AC1, B6, Q-060]
+    - key: general_requirements
+      name: 全校一般入学要求
+      type: 文本
+      meaning: 学校对所有授课型硕士统一写明的入学条件，与项目自己的最低申请条件同时适用
+      when_empty: 没有取得全校统一说明，或最低申请条件本身就取自全校说明
+      refs: [BR-42, US-0401-AC6, Q-272]
     - key: language_requirement
       name: 语言要求
       type: 文本
@@ -477,7 +483,7 @@ objects:
       name: 来源范围
       type: 枚举
       values: [{key: programme, name: 项目自己写的}, {key: school, name: 全校统一说明}]
-      meaning: 值取自项目自己的页面（项目页、院系的项目网站、全校页中按项目分列的部分），还是全校统一的说明。项目写了的用项目的，没写的才用全校的，并标明（Q-266）
+      meaning: 值取自项目自己的页面（项目页、院系的项目网站、全校页中按项目分列的部分），还是全校统一的说明。项目写了的用项目的，没写的才用全校的，并标明；入学条件例外，两层同时适用，分别记录（Q-266、Q-272）
       when_empty: 还没标明（本成员加入之前取得的）
       refs: [US-0401-AC6, Q-266]
     - key: quote

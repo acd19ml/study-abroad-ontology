@@ -42,7 +42,7 @@ def program_list(conn, now, timezones: dict, country=None, school=None) -> dict:
     return {"groups": groups}
 
 
-REQ_COLS = ("id", "season", "stream", "min_requirements", "language_requirement", "ps_points", "ps_answer_mode",
+REQ_COLS = ("id", "season", "stream", "min_requirements", "general_requirements", "language_requirement", "ps_points", "ps_answer_mode",
             "ps_point_word_limit", "ps_submission", "ps_extra", "curriculum", "ps_word_limit", "ps_char_limit",
             "ps_limit_certainty", "study_mode", "teaching_language", "credits", "tuition_fee", "application_fee", "admission_deposit",
             "scholarships", "interview", "pre_entry_courses", "programme_features", "career_prospects", "non_local_limits",

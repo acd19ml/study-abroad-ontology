@@ -62,6 +62,7 @@ erDiagram
     text season UK "申请季"
     text stream FK,UK "分支"
     text min_requirements "最低申请条件 可空"
+    text general_requirements "全校一般入学要求 可空"
     text language_requirement "语言要求 可空"
     text ps_points "PS 写作要点 可空"
     text ps_answer_mode "PS 作答方式 可空"
@@ -280,6 +281,7 @@ erDiagram
     text season UK "申请季"
     text stream FK,UK "分支"
     text min_requirements "最低申请条件 可空"
+    text general_requirements "全校一般入学要求 可空"
     text language_requirement "语言要求 可空"
     text ps_points "PS 写作要点 可空"
     text ps_answer_mode "PS 作答方式 可空"
@@ -455,6 +457,7 @@ erDiagram
 | `season` | text | 否 |  | 申请季 |
 | `stream` | text | 否 |  | 分支 |
 | `min_requirements` | text | 是 |  | 最低申请条件 |
+| `general_requirements` | text | 是 |  | 全校一般入学要求 |
 | `language_requirement` | text | 是 |  | 语言要求 |
 | `ps_points` | text | 是 |  | PS 写作要点 |
 | `ps_answer_mode` | text | 是 | CHECK (ps_answer_mode IN ('single', 'per_point')) | PS 作答方式 |

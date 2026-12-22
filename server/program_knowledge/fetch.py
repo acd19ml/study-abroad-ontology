@@ -6,12 +6,15 @@
   verification 返回站点验证页（运维；按学校配置的特征识别，见 site）
   render       页面要浏览器渲染，生产不取（人工核对；按学校配置声明，见 site）
 """
+import html
+import io
 import os
 import ssl
 from pathlib import Path
 from typing import Any
 
 import httpx
+import pypdf
 import truststore
 
 from server.tasks import Explained
@@ -50,6 +53,17 @@ def _verify(url: str):
     return context
 
 
+def _pdf(url: str, content: bytes) -> str:
+    """PDF 转成每行一段的网页，之后与网页同样处理。读不出文字的算取不到，不当作空页。"""
+    try:
+        rows = [t for p in pypdf.PdfReader(io.BytesIO(content)).pages for row in p.extract_text().split("\n") if (t := " ".join(row.split()))]
+    except Exception as ex:  # 坏文件的错误种类很多
+        raise FetchFailed(url, "gone", f"PDF 读不出：{type(ex).__name__}") from ex
+    if not rows:
+        raise FetchFailed(url, "gone", "PDF 里没有文字")
+    return "<html><body>" + "".join(f"<p>{html.escape(t)}</p>" for t in rows) + "</body></html>"
+
+
 def get(url: str, transport: httpx.BaseTransport | None = None) -> str:
     """取一页的文本；失败抛 FetchFailed。transport 供测试替换网络层。"""
     kw: dict[str, Any] = {"transport": transport} if transport else {"verify": _verify(url)}
@@ -68,5 +82,5 @@ def get(url: str, transport: httpx.BaseTransport | None = None) -> str:
                 continue
             if r.status_code >= 300:
                 raise FetchFailed(url, "gone", f"HTTP {r.status_code}")
-            return r.text
+            return _pdf(url, r.content) if r.content.startswith(b"%PDF") else r.text
     raise last

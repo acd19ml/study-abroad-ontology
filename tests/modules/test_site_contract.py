@@ -221,3 +221,16 @@ def test_the_extension_reports_the_new_details_with_model_names(monkeypatch):
     assert out["语言成绩要求"] == [{"考试": "IELTS", "最低分": "6.0", "成绩有效期": "两年", "不接受的形式": None}]
     assert out["文书要求"][0]["文书名称"] == "Letter" and out["文书要求"][0]["是否必交"] == "必交"
     assert {s["要求项"]: s["来源范围"] for s in out["要求项出处"]}["documents"] == "项目自己写的"
+
+
+def test_the_school_entrance_requirements_are_kept_beside_the_programmes_own(monkeypatch):
+    """入学条件两层同时适用：不因项目写了自己的就丢掉全校的（Q-272）。"""
+    r = two_level(monkeypatch, lambda o, u: o.set("min_requirements", "计算机学位", u), lambda o, u: o.set("min_requirements", "认可的学士学位", u),
+                  ["min_requirements"])
+    assert (r.values["min_requirements"], r.scopes["min_requirements"]) == ("计算机学位", "programme")
+    assert (r.values["general_requirements"], r.sources["general_requirements"], r.scopes["general_requirements"]) == ("认可的学士学位", ALL, "school")
+
+
+def test_a_programme_without_its_own_entrance_requirements_takes_the_school_ones_once(monkeypatch):
+    r = two_level(monkeypatch, lambda o, u: o.none("min_requirements", u), lambda o, u: o.set("min_requirements", "认可的学士学位", u), ["min_requirements"])
+    assert (r.values["min_requirements"], r.scopes["min_requirements"]) == ("认可的学士学位", "school") and "general_requirements" not in r.values

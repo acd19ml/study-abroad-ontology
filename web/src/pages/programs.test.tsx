@@ -250,3 +250,11 @@ test("the courses to take before entry are shown right below the entrance requir
   const row = (await screen.findByText("非商科须修预备课")).closest("tr")!;
   expect(within(row.nextElementSibling as HTMLElement).getByText("三门预备课")).toBeTruthy();
 });
+
+test("the school's general entrance requirements are shown below the programme's own, and only when there are any", async () => {
+  const q = { ...DETAIL.requirements[0], min_requirements: "计算机学位", general_requirements: "认可的学士学位" };
+  serve((_, path) => [200, path === "/api/programs" ? LIST : { ...DETAIL, requirements: [q] }]);
+  page("/programs/p1");
+  const row = (await screen.findByText("计算机学位")).closest("tr")!;
+  expect(within(row.nextElementSibling as HTMLElement).getByText("认可的学士学位")).toBeTruthy();
+});

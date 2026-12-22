@@ -152,7 +152,7 @@ class Parsed:
 
     def extra(self, item: str, values: list, url: str):
         """项目在全校清单之外另外要的（只用于材料要求）：并入清单，各自记出处。"""
-        self.extras += [(v, url) for v in values]
+        self.extras += [(v, url, PROGRAMME) for v in values]
 
     def miss(self, item: str, reason: str, url: str | None):
         if self.page_items is None or item in self.page_items:
@@ -173,12 +173,15 @@ class Parsed:
         (self.silent.add if item in page.silent else self.silent.discard)(item)
 
     def merge(self, page: "Parsed", scope: str):
-        """项目级页面：后读的更具体，有值时取代先前的结论。全校页：只补项目没写的；项目没读到的不补（BR-42）。"""
+        """项目级页面：后读的更具体，有值时取代先前的结论。全校页：只补项目没写的；项目没读到的不补（BR-42）。
+        入学条件例外：全校的与项目自己的同时适用，项目写了的，全校的另记一项。"""
         for item in page.said:
             own = item in self.sources and item not in self.silent
             if scope == SCHOOL and (own or item in self.pending):
                 if item == "language_scores" and own and item in page.sources:
                     self._fill_language(page)
+                if item == "min_requirements":
+                    self._keep_general(page)
                 continue
             if item in page.pending:
                 self.pending[item] = page.pending[item]
@@ -190,9 +193,18 @@ class Parsed:
                 self.pending.pop(item, None)
                 self._take(page, item, scope)
         self.rounds_by_season = page.rounds_by_season or self.rounds_by_season
-        self.extras += page.extras
+        self.extras += [(m, url, scope) for m, url, _ in page.extras]
         self.quotes |= {k: v for k, v in page.quotes.items() if ":" in k}
         self.said |= page.said
+
+    def _keep_general(self, page: "Parsed"):
+        if "min_requirements" in page.pending:
+            self.pending["general_requirements"] = page.pending["min_requirements"]
+        elif page.values.get("min_requirements"):
+            self.values["general_requirements"] = page.values["min_requirements"]
+            self.sources["general_requirements"], self.scopes["general_requirements"] = page.sources["min_requirements"], SCHOOL
+            if quote := page.quotes.get("min_requirements"):
+                self.quotes["general_requirements"] = quote
 
     def _fill_language(self, page: "Parsed"):
         common = {x["exam"]: x for x in page.language_scores}
@@ -212,12 +224,12 @@ class Parsed:
         if self.scopes.get("materials") == PROGRAMME and "materials" not in self.silent:
             return
         self.materials = list(self.materials)
-        for m, url in self.extras:
+        for m, url, scope in self.extras:
             if any(m["material"] == x["material"] for x in self.materials):
                 continue
             self.materials.append(m)
             key = f"materials:{m['material']}" if self.scopes.get("materials") == SCHOOL else "materials"
-            self.sources[key], self.scopes[key] = url, PROGRAMME
+            self.sources[key], self.scopes[key] = url, scope
         self.silent.discard("materials")
 
 

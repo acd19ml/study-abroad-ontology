@@ -16,7 +16,7 @@ ITEMS = {
     "applicant_statement": STATEMENT_ITEMS,
     "catalogue": ["offering_unit"],
     "apply_now": ["teaching_language", "application_fee", "admission_deposit", "materials"],
-    "entrance": LANGUAGE,
+    "entrance": ["min_requirements", *LANGUAGE],
 }
 REQUIRED = ["curriculum", "ps_points", "ps_word_limit"]
 TUITION = "https://www.cityu.edu.hk/sgs/files/fees/tpg/{}/index.htm"
@@ -215,6 +215,12 @@ def apply_now(html, url, out):
 
 def entrance(html, url, out):
     rows = lines(BeautifulSoup(html, "html.parser"))
+    start = next((i for i, r in enumerate(rows) if r.startswith("Applicants for admission to the Master")), None)
+    end = next((i for i, r in enumerate(rows) if start is not None and i > start and r.startswith("For programme specific")), None)
+    if start is None or end is None:
+        out.miss("min_requirements", "全校入学要求页没读出一般入学要求", url)
+    else:
+        out.set("min_requirements", "\n".join(rows[start:end]), url)
     scores = language_scores(rows)
     if scores:
         out.set("language_requirement", "\n".join(x["min_score"] for x in scores), url)
