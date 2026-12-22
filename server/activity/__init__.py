@@ -91,6 +91,10 @@ class Rejection(tasks.Blocked):
         return self.rule_id or self.activity_id
 
 
+class InputError(Exception):
+    """输入不完整或格式不对（表单校验，不是业务规则）：接口返回 422，运行记录记为拦下。"""
+
+
 class RegistryError(Exception):
     """启动核对不通过：程序错误。"""
 
@@ -186,7 +190,7 @@ def _record(conn, p, req, outcome, detail, started, rid):
     """运行记录：actor 存角色，actor_id 存用户 ID（Q-246 第 4 项）；运行 ID 在执行前分配，处理函数里的大模型调用据此关联。"""
     conn.execute(
         "INSERT INTO run (id, kind, activity_id, actor, actor_id, via, request, outcome, detail, model_version, parent_run_id,"
-        " duration_ms) VALUES (%s, 'activity', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+        " duration_ms) VALUES (%s, 'activity', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING",
         (rid, req.activity_id, req.actor[1], req.actor[0], req.via,
          json.dumps({"target": req.target and [req.target[0], str(req.target[1])], "inputs": req.inputs}, ensure_ascii=False,
                     default=str),
@@ -230,14 +234,20 @@ def invoke(p: Projection, registry: Registry, req: ActivityRequest, conn) -> Rec
                 return _invoke(p, registry, req, conn, started, rid)
             except (psycopg.errors.DeadlockDetected, psycopg.errors.SerializationFailure):
                 return _invoke(p, registry, req, conn, started, rid)  # 事务已回滚，重试 1 次，仍失败上抛
-    except Rejection as rej:
-        with conn.transaction():
-            _record(conn, p, req, "rejected", {"kind": rej.kind, "rule_id": rej.rule_id, "failed": rej.failed,
-                                               "missing": rej.missing}, started, rid)
-        raise
     except Exception as ex:
-        with conn.transaction():
-            _record(conn, p, req, "error", {"error": type(ex).__name__, "message": str(ex)[:500]}, started, rid)
+        if isinstance(ex, Rejection):
+            outcome, detail = "rejected", {"kind": ex.kind, "rule_id": ex.rule_id, "failed": ex.failed, "missing": ex.missing}
+        elif isinstance(ex, InputError):
+            outcome, detail = "rejected", {"kind": "input", "message": str(ex)[:500]}
+        else:
+            outcome, detail = "error", {"error": type(ex).__name__, "message": str(ex)[:500]}
+
+        def record(c):
+            """留下运行记录；可重复执行。调用方的外层事务若回滚，回滚后再调一次（任务、页面命令）。"""
+            with c.transaction():
+                _record(c, p, req, outcome, detail, started, rid)
+        ex.record = record
+        record(conn)
         raise
 
 

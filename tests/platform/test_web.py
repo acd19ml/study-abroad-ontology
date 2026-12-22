@@ -106,3 +106,38 @@ def test_task_status_can_be_polled_and_missing_tasks_are_not_found(client):
     assert r.status_code == 200
     assert r.json() == {"id": tid, "status": "pending", "attempts": 0, "error": None, "object": ["box", "1"], "run_id": None}
     assert c.get("/api/tasks/00000000-0000-0000-0000-000000000000").status_code == 404
+
+
+def test_a_task_that_split_reports_its_subtasks_and_is_done_only_when_they_are(client):
+    """拆分出子任务的任务，自己很快做完；页面要看到的是整批的结果。"""
+    import json
+    from server import tasks
+    c = login(client, "consultant")
+    with psycopg.connect(client.app.state.db_url, autocommit=True) as db:
+        kids = [tasks.enqueue(db, "x", {}, f"kid{i}") for i in range(2)]
+        mid = tasks.enqueue(db, "x", {}, "mid")
+        top = tasks.enqueue(db, "x", {}, "top")
+
+        def put(tid, status, split=None):
+            db.execute("UPDATE task SET status = %s, result = %s WHERE id = %s", (status, json.dumps({"split": split} if split else {}), tid))
+        put(top, "done", [mid])
+        put(mid, "done", kids)
+        put(kids[0], "done")
+        r = c.get(f"/api/tasks/{top}").json()
+        assert (r["status"], r["subtasks"]) == ("running", {"total": 2, "done": 1, "failed": 0})
+        put(kids[1], "failed")
+        r = c.get(f"/api/tasks/{top}").json()
+        assert (r["status"], r["subtasks"]) == ("failed", {"total": 2, "done": 1, "failed": 1})
+
+
+def test_a_failed_task_can_be_retried_by_hand_and_only_a_failed_one(client):
+    from server import tasks
+    c = login(client, "consultant")
+    with psycopg.connect(client.app.state.db_url, autocommit=True) as db:
+        tid = tasks.enqueue(db, "x", {}, "retry-1")
+        assert c.post(f"/api/tasks/{tid}/retry").status_code == 409
+        db.execute("UPDATE task SET status = 'failed', attempts = 3, error = 'RuntimeError' WHERE id = %s", (tid,))
+    assert c.post(f"/api/tasks/{tid}/retry").status_code == 200
+    r = c.get(f"/api/tasks/{tid}").json()
+    assert (r["status"], r["attempts"], r["error"]) == ("pending", 0, None)
+

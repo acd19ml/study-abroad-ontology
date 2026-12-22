@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 
 from server import rules
-from server.activity import Registry, Row, Writes
+from server.activity import InputError, Registry, Row, Writes
 
 APP = "申请"
 INTENTION = "act.apply.record_intention"
@@ -30,10 +30,6 @@ FINAL_CONFIRMED = "student_final_confirmed"  # PS 版本.状态：学生已最�
 TODAY = "今天"  # 系统参数：学校所在地的当天日期（rules.md 第 3 节）
 PS_MATERIAL = "PS"  # 清单 PS 一项的材料文字（Q-241）
 NO_MATERIALS_HINT = "知识库中没有该项目的其他材料要求，请按官网核对"
-
-
-class InputError(Exception):
-    """输入不成立（如项目要求还没取得、所选的批次不属于适用的要求）：接口返回 422。"""
 
 
 def _now():

@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from server import rules
-from server.activity import Registry, Row, Writes
+from server.activity import InputError, Registry, Row, Writes
 
 REQ = "项目要求"
 RESYNC = "act.apply.request_resync"
@@ -24,10 +24,6 @@ CONFIRM_ORIGINAL, CORRECTED = "确认原值", "更正"
 KEEP_BOTH, UPDATE_CORRECTION = "保留冲突，暂不裁决", "核实后更新手动修正"
 NO_LIMIT, CERTAINTY = "没有限制", "ps_limit_certainty"  # 网申系统没有限制时的修正值（Q-254）
 INT_ITEMS = {"ps_word_limit", "ps_char_limit", "ps_point_word_limit"}
-
-
-class InputError(ValueError):
-    """输入不完整或格式不对（表单校验，不是业务规则）。"""
 
 
 def item_keys(p) -> list[str]:

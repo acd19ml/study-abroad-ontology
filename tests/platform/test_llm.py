@@ -161,3 +161,13 @@ def test_calls_without_a_run_id_belong_to_the_current_run_scope(db):
     with psycopg.connect(db) as c:
         assert [r[0] for r in c.execute("SELECT run_id::text FROM llm_call ORDER BY at, id")] in ([rid, None], [None, rid])
         assert c.execute("SELECT count(*) FROM llm_call WHERE run_id::text = %s", (rid,)).fetchone()[0] == 1
+
+
+def test_an_unreachable_service_is_retried_recorded_and_reported_as_a_model_error(db):
+    def down(req):
+        raise httpx.ConnectError("no route")
+
+    with pytest.raises(llm.LlmError):
+        client(db, down).structured("extract_facts", [{"role": "user", "content": "x"}], {}, run_id=None)
+    with psycopg.connect(db) as c:
+        assert c.execute("SELECT outcome, retries FROM llm_call").fetchall() == [("error", 2)]

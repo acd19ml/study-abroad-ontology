@@ -470,3 +470,23 @@ def test_the_run_records_who_acted_and_model_calls_inside_belong_to_it(conn):
     with pytest.raises(Rejection):
         invoke(P, reg, ActivityRequest("act.t.seal", ("盒子", 1), {}, CONSULTANT, "page"), conn)  # 已封好
     assert one(conn, "SELECT actor_id::text FROM run WHERE outcome = 'rejected'") == (CONSULTANT[0],)
+
+
+@pytest.mark.parametrize("fault, outcome, status", [("rule", "rejected", "blocked"), ("bug", "error", "pending")])
+def test_a_background_activity_that_does_not_go_through_still_leaves_a_run_record(conn, fault, outcome, status):
+    """任务失败时整个事务回滚，运行记录要留下来，否则观测台看不到后台的失败。"""
+    from datetime import datetime, timezone
+    from server import tasks
+    from server.activity import task_handler
+    conn.execute("INSERT INTO item (id, box_id, weight) VALUES (12, 1, 9), (10, 1, 3)")
+    reg = Registry()
+
+    @reg.handles("act.t.label_item")
+    def label(ctx):
+        raise RuntimeError("坏了")
+
+    pk = "12" if fault == "rule" else "10"
+    tasks.enqueue(conn, "activity", {"activity_id": "act.t.label_item", "target": ["物品", pk]}, "k")
+    tasks.run_one(conn, {"activity": task_handler(P, reg)}, datetime(2027, 1, 1, tzinfo=timezone.utc))
+    assert one(conn, "SELECT status FROM task") == (status,)
+    assert conn.execute("SELECT activity_id, outcome FROM run").fetchall() == [("act.t.label_item", outcome)]

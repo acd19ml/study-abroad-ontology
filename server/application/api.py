@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse
 from server import rules, web
 from server.activity import available
 from server.application import (ABANDON, APP, CHANGE_ROUND, CONFIRM, CORRECT, INTENTION, MARK_FINAL, NO_MATERIALS_HINT, REPLACE,
-                                RESTORE, SEND, SUBMITTED, UNDO_CONFIRM, UNMARK_FINAL, InputError, queries)
+                                RESTORE, SEND, SUBMITTED, UNDO_CONFIRM, UNMARK_FINAL, queries)
 
 ITEM = "清单项"
 APP_ACTIONS = (CHANGE_ROUND, MARK_FINAL, UNMARK_FINAL, SEND, CONFIRM, SUBMITTED, CORRECT, ABANDON, RESTORE)
@@ -23,11 +23,7 @@ def mount(app) -> None:
     api, p = app.state.api, app.state.projection
     subject, conn = app.state.dep_subject, app.state.dep_conn
 
-    def run(request, aid, target, inputs):
-        try:
-            return web.command(request, aid, target, inputs)
-        except InputError as ex:
-            return JSONResponse({"kind": "input", "activity_id": aid, "detail": str(ex)}, status_code=422)
+    run = web.command
 
     def facts(c, aid):
         return {k: rules.fact(p, f, (APP, str(aid)), c).value for k, f in FACTS.items()}

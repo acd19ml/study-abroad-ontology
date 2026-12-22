@@ -243,3 +243,33 @@ def test_sync_adds_a_new_season_to_an_existing_program(env):
     assert set(reqs) == {"2027-01", "2027-09"}
     assert reqs["2027-09"]["id"] == first["id"]
     assert [r["closes_on"] for r in reqs["2027-01"]["rounds"]] == ["2026-09-30"]
+
+
+def test_a_school_whose_list_page_cannot_be_read_is_reported_until_a_later_sync_succeeds(env):
+    """官网列表页打不开时，顾问在工作台看到、模型负责人在观测台看到；以后同步成功即消失（Q-256）。"""
+    from datetime import timedelta
+
+    def give_up():
+        """重试的等待时间都已过：一直执行到这一批任务有结论。"""
+        app = env.client.app
+        for hours in range(1, 4):
+            at = max(NOW, datetime.now(timezone.utc)) + timedelta(hours=hours)
+            worker.drain(env.db, app.state.projection, app.state.registry, lambda: at)
+
+    def failures():
+        """录下的页面只有浸大的，另两校的列表页始终取不到，只看浸大。"""
+        return [(x["title"], x["link"]) for x in env.client.get("/api/workbench-items").json()["items"]
+                if x["kind"] == "act.apply.sync_official_site" and x["title"].startswith("香港浸会大学")]
+
+    env.page["edit"] = lambda url, html: (_ for _ in ()).throw(TimeoutError())
+    top = env.client.post("/api/programs/resync").json()["tasks"][0]
+    give_up()
+    assert failures() == [("香港浸会大学 · 项目列表", "/programs")]
+    assert env.client.get(f"/api/tasks/{top}").json()["status"] == "failed"
+    runs = login(TestClient(env.client.app), "operator").get("/api/runs", params={"view": "failed"}).json()["runs"]
+    assert {r["activity_id"] for r in runs} == {"act.apply.sync_official_site"}
+
+    env.page["edit"] = None
+    env.client.post("/api/programs/resync")
+    give_up()
+    assert failures() == []

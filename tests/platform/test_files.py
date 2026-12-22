@@ -182,3 +182,13 @@ def test_model_calls_while_parsing_belong_to_the_parse_run_even_when_finished_by
         runs = [str(r[0]) for r in conn.execute("SELECT id FROM run WHERE kind = 'file_parse'")]
     assert v.runs[0] is not None and runs == [v.runs[0]]
     assert c.get(f"/api/tasks/{f['task']['id']}").json()["run_id"] == runs[0]  # 后台结果可跳到对应的运行
+
+
+@pytest.mark.parametrize("name, ctype", [("a.pdf", "application/pdf"),
+                                         ("a.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")])
+def test_a_damaged_file_asks_for_pasted_text_instead_of_failing(make, name, ctype):
+    c = make()
+    f = parsed(c, upload(c, b"not really a document", name, ctype).json()["id"])
+    assert f["task"]["status"] == "waiting_input"
+    r = c.post(f"/api/tasks/{f['task']['id']}/pasted-text", json={"text": "顾问粘贴的正文"})
+    assert r.status_code == 200 and c.get(f"/api/files/{f['id']}").json()["text"] == "顾问粘贴的正文"

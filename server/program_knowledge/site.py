@@ -16,6 +16,8 @@ from zoneinfo import ZoneInfo
 
 import yaml
 
+from server.tasks import Explained
+
 from .fetch import FetchFailed
 
 SCHOOLS = Path(__file__).resolve().parents[2] / "config" / "schools"
@@ -226,7 +228,7 @@ REQUIREMENT_SOURCES = "要求项出处"
 REQUIREMENT_PENDING = "待核对项"
 
 
-class SiteError(RuntimeError):
+class SiteError(Explained):
     """无法定位要求所属的申请季或分支，任务按失败重试（第 5 节）。"""
 
 

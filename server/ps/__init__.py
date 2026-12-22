@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from psycopg.types.json import Jsonb
 
 from server import rules
-from server.activity import Registry, Row, Writes
+from server.activity import InputError, Registry, Row, Writes
 from server.ps.extensions.count import count
 
 VERSION = "PS 版本"
@@ -26,10 +26,6 @@ ACTIVITIES = [UPLOAD_STUDENT, UPLOAD_MANUAL, CHECK, RECHECK, REVIEW, UNDO_REVIEW
 OVER_LIMIT = "fact.apply.ps_over_limit"
 EVT_CHECKED = "evt.apply.ps_checked"
 EVT_VOIDED = "evt.apply.ps_final_confirmation_voided"
-
-
-class InputError(Exception):
-    """输入不成立（如正文为空）：接口返回 422。"""
 
 
 def _now():

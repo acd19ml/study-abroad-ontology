@@ -123,6 +123,14 @@ def _images(kind, content_type, data):
     return []
 
 
+def _readable(read, *args):
+    """读损坏或加密的文件会抛各种异常（解析库自己的、压缩包的）：一律视为读不了，走兜底链的下一步。"""
+    try:
+        return read(*args), None
+    except Exception as ex:
+        return None, type(ex).__name__
+
+
 def handler(deps: Deps):
     def parse(conn, params):
         from server import llm
@@ -140,11 +148,12 @@ def handler(deps: Deps):
             _finish(conn, deps.version, params["file"], step, text, tried, started, rid)
             return {"file": params["file"], "step": step, "run_id": rid}
 
-        text = _text_layer(kind, data)
-        tried.append({"step": "text_layer", "ok": usable(text), "chars": len((text or "").strip())})
+        text, broken = _readable(_text_layer, kind, data)
+        tried.append({"step": "text_layer", "ok": usable(text), "chars": len((text or "").strip()),
+                      **({"reason": f"unreadable: {broken}"} if broken else {})})
         if tried[-1]["ok"]:
             return done("text_layer", text)
-        images = _images(kind, row[1], data)
+        images = _readable(_images, kind, row[1], data)[0] or []
         if deps.ocr is None or not images:
             tried.append({"step": "ocr", "ok": False, "reason": "not_configured" if deps.ocr is None else "no_image"})
         else:

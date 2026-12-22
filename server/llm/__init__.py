@@ -19,6 +19,8 @@ from datetime import datetime, timezone
 import httpx
 import psycopg
 
+from server.tasks import Explained
+
 log = logging.getLogger("server.llm")
 RETRIES = 2  # 超时或 5xx 重试 2 次（架构设计 9.4）
 BACKOFF = 2.0  # 第 n 次重试前等 BACKOFF ** n 秒
@@ -41,7 +43,7 @@ def current_run():
     return _RUN.get()
 
 
-class LlmError(Exception):
+class LlmError(Explained):
     """重试后仍失败，或请求本身有误：由调用方决定转兜底链下一步、任务记为失败等。"""
 
 
@@ -166,6 +168,8 @@ class Llm:
                     error = f"HTTP {r.status_code}"
                 except httpx.TimeoutException as ex:
                     error = f"超时：{ex}"
+                except httpx.TransportError as ex:  # 连不上、连接中断
+                    error = f"连接失败：{type(ex).__name__}"
                 if retries == RETRIES:
                     self._record(task, model, run_id, 0, 0, started, retries, error)
                     raise LlmError(error)
@@ -173,7 +177,8 @@ class Llm:
                 self.sleep(BACKOFF ** retries)
         if r.status_code >= 400:
             self._record(task, model, run_id, 0, 0, started, retries, f"HTTP {r.status_code}")
-            raise LlmError(f"HTTP {r.status_code}：{r.text[:300]}")
+            log.warning("大模型接口返回 %s：%s", r.status_code, r.text[:300])  # 回应正文可能复述请求内容，不进任务错误
+            raise LlmError(f"大模型接口返回 HTTP {r.status_code}")
         data = r.json()
         u = data.get("usage") or {}
         usage = self._record(task, model, run_id, u.get("prompt_tokens", 0), u.get("completion_tokens", 0), started, retries, None)

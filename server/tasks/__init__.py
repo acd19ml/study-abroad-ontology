@@ -48,6 +48,10 @@ class NeedsInput(Exception):
         self.result = result or {}
 
 
+class Explained(Exception):
+    """说明写给人看、不含业务数据的失败（如页面打不开）：任务的错误照录说明；其他异常只记类型，详情在运行记录里。"""
+
+
 class NotWaiting(Exception):
     """任务不在“等待输入”状态。"""
 
@@ -98,13 +102,47 @@ def run_one(conn, handlers: dict, now: datetime) -> str | None:
     except Blocked as ex:
         conn.execute("UPDATE task SET status = 'blocked', rule_id = %s, lease_until = NULL, updated_at = now() WHERE id = %s",
                      (ex.blocked_by, t.id))
+        _keep_record(conn, ex)
     except Exception as ex:
         retry = t.attempts <= len(BACKOFF)
         conn.execute(
             "UPDATE task SET status = %s, run_after = %s, error = %s, lease_until = NULL, updated_at = now() WHERE id = %s",
             ("pending" if retry else "failed", now + BACKOFF[t.attempts - 1] if retry else now,
-             f"{type(ex).__name__}: {ex}"[:500], t.id))
+             str(ex)[:500] if isinstance(ex, Explained) else type(ex).__name__, t.id))
+        _keep_record(conn, ex)
     return t.id
+
+
+def retry(conn, task_id: str) -> bool:
+    """人工重试一个重试次数用完而失败的任务：重新计次、立即可领取。不在失败状态的返回 False。"""
+    return conn.execute("UPDATE task SET status = 'pending', attempts = 0, error = NULL, run_after = now(), updated_at = now()"
+                        " WHERE id = %s AND status = 'failed' RETURNING id", (task_id,)).fetchone() is not None
+
+
+def _keep_record(conn, ex):
+    """处理函数留下的运行记录随事务回滚了：回滚后补记（异常带 record(conn) 的，见 server.activity.invoke）。"""
+    record = getattr(ex, "record", None)
+    if record is not None:
+        record(conn)
+
+
+def subtasks(conn, task_id: str) -> dict | None:
+    """拆分出子任务的任务，整批的进展：{status, total, done, failed}；没有拆分的返回 None。
+    子任务再拆分的、完成后由事件登记的任务都算在内；只统计实际执行的，不数中间的拆分任务。"""
+    rows = conn.execute(
+        """WITH RECURSIVE batch AS (
+             SELECT id, status, result FROM task WHERE id = %s AND result ? 'split'
+             UNION
+             SELECT t.id, t.status, t.result FROM batch b
+             CROSS JOIN LATERAL jsonb_array_elements_text(coalesce(b.result->'split', '[]') || coalesce(b.result->'tasks', '[]')) k
+             JOIN task t ON t.id = k::uuid)
+           SELECT status, count(*) FROM batch WHERE NOT coalesce(result ? 'split', false) GROUP BY status""", (task_id,)).fetchall()
+    if not rows and conn.execute("SELECT 1 FROM task WHERE id = %s AND result ? 'split'", (task_id,)).fetchone() is None:
+        return None
+    n = dict(rows)
+    done, failed, total = n.get("done", 0), n.get("failed", 0) + n.get("blocked", 0), sum(n.values())
+    return {"status": "running" if done + failed < total else "failed" if failed else "done",
+            "total": total, "done": done, "failed": failed}
 
 
 SCHEDULE_AT = {"monthly": {"day": 1, "hour": 3, "minute": 0}}  # 具体时刻来自配置，此为默认（模块设计 tasks.md 第 4 节）

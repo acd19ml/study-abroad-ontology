@@ -13,7 +13,7 @@ import psycopg
 from fastapi import APIRouter, Body, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
-from server import auth
+from server import auth, tasks
 from server.activity import Registry
 from server.projection import Projection
 
@@ -100,14 +100,21 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
             row = None
         if row is None:
             raise NotVisible()
-        return {"id": str(row[0]), "status": row[1], "attempts": row[2], "error": row[3],
+        batch = tasks.subtasks(c, str(row[0])) if row[1] == "done" else None
+        return {"id": str(row[0]), "status": batch.pop("status") if batch else row[1], **({"subtasks": batch} if batch else {}), "attempts": row[2], "error": row[3],
                 "object": [row[4], row[5]] if row[4] else None, "run_id": row[6]}  # 执行它的运行（跳到观测台）
+
+    @api.post("/tasks/{task_id}/retry", operation_id="task_retry")
+    def task_retry(task_id: UUID, s: auth.Subject = Depends(subject), c=Depends(conn)):
+        """重试次数用完而失败的任务由人重试（tasks.md 第 3 节）。"""
+        if not tasks.retry(c, str(task_id)):
+            return JSONResponse({"kind": "not_failed", "detail": "这个任务不在失败状态"}, status_code=409)
+        return {"id": str(task_id)}
 
     @api.post("/tasks/{task_id}/pasted-text", operation_id="task_pasted_text")
     def task_pasted_text(task_id: UUID, text: str = Body(embed=True, min_length=1), s: auth.Subject = Depends(subject),
                          c=Depends(conn)):
         """等待输入的任务收到用户粘贴的文字，由续办函数完成（tasks.md 第 2 节）。"""
-        from server import tasks
         try:
             return {"result": tasks.provide_input(c, str(task_id), text, app.state.resumers)}
         except tasks.NotWaiting:
@@ -130,7 +137,7 @@ import hashlib  # noqa: E402
 import json  # noqa: E402
 from datetime import timedelta  # noqa: E402
 
-from server.activity import ActivityRequest, Rejection, invoke  # noqa: E402
+from server.activity import ActivityRequest, InputError, Rejection, invoke  # noqa: E402
 
 STATUS = {"permission": 403, "precondition": 409, "missing_info": 409, "constraint": 422}
 IDEMPOTENCY_TTL = timedelta(hours=24)
@@ -210,6 +217,14 @@ def command(request: Request, activity_id: str, target, inputs: dict):
             body = {"kind": ex.kind, "activity_id": ex.activity_id, "rule_id": ex.rule_id, "failed": ex.failed,
                     "missing": ex.missing, "message": _message(p, ex.rule_id or ex.activity_id)}
             return JSONResponse(body, status_code=STATUS[ex.kind])
+        except Exception as ex:  # 输入有误或程序错误：幂等记录回滚，运行记录补记
+            c.rollback()
+            if hasattr(ex, "record"):
+                ex.record(c)
+                c.commit()
+            if isinstance(ex, InputError):
+                return JSONResponse({"kind": "input", "activity_id": activity_id, "detail": str(ex)}, status_code=422)
+            raise
         receipt = _receipt(r)
         if key:
             c.execute("UPDATE idempotency_key SET status_code = 200, receipt = %s WHERE subject = %s AND method = %s"

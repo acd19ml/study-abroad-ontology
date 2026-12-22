@@ -12,12 +12,14 @@ import ssl
 import httpx
 import truststore
 
+from server.tasks import Explained
+
 UA = "Mozilla/5.0 (compatible; semantic-apply-sync/0.1)"
 TIMEOUT = 30
 RETRIES = 2
 
 
-class FetchFailed(Exception):
+class FetchFailed(Explained):
     def __init__(self, url: str, kind: str, detail: str = ""):
         super().__init__(f"{kind}: {url} {detail}".strip())
         self.url, self.kind, self.detail = url, kind, detail

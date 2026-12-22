@@ -4,13 +4,12 @@ from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import Body, Depends, Path, Request
-from fastapi.responses import JSONResponse
 
 from server import web
 from server.activity import available
 from server.program_knowledge import queries, site
-from server.program_knowledge import (CONFIRM, CONFIRM_ORIGINAL, CORRECT, CORRECTED, KEEP_BOTH, NO_LIMIT, REQ, RESYNC,
-                                      UPDATE_CORRECTION, VERIFY_AI, VERIFY_ITEM, InputError, item_keys)
+from server.program_knowledge import (CONFIRM, CONFIRM_ORIGINAL, CORRECT, CORRECTED, KEEP_BOTH, NO_LIMIT, QUERY, REQ, RESYNC,
+                                      SYNC, UPDATE_CORRECTION, VERIFY_AI, VERIFY_ITEM, item_keys)
 
 
 def mount(app) -> None:
@@ -22,13 +21,9 @@ def mount(app) -> None:
     Limit = Literal["ps_word_limit", "ps_char_limit"]
 
     # 路径参数的 title 写所指实例的对象名称（基于模型的测试据此准备目标，新建类活动为所属实例）
-    def run(request, aid, target, inputs):
-        try:
-            return web.command(request, aid, target, inputs)
-        except InputError as ex:
-            return JSONResponse({"kind": "input", "activity_id": aid, "detail": str(ex)}, status_code=422)
+    run = web.command
 
-    kinds = {"conflict": p.object("冲突记录").id, "pending": p.object("待核对项").id}
+    kinds = {"conflict": p.object("冲突记录").id, "pending": p.object("待核对项").id, SYNC: SYNC, QUERY: QUERY}
     app.state.workbench_providers.append(("program_knowledge", lambda s, c: queries.workbench_items(c, kinds)))
 
     timezones = {name: cfg["timezone"] for name, cfg in site.load_schools().items()}

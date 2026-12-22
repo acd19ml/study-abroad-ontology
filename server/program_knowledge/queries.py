@@ -99,8 +99,25 @@ ORDER BY 4 DESC
 """
 
 
+# 取官网的任务：同一项目，或同一学校、项目名称、申请季的最近一次，重试后仍失败的列出；以后成功即消失（Q-256）
+FAILED_FETCHES = """
+SELECT activity, id::text, updated_at, program_id, title, error FROM (
+  SELECT DISTINCT ON (activity, object_pk, school, program, season) t.*, p.id::text AS program_id,
+         coalesce(s.school_name, t.school) || ' · ' || coalesce(p.program_name, t.program, '项目列表') AS title
+  FROM (SELECT id, status, error, updated_at, created_at, object_pk, result, params->>'activity_id' AS activity,
+               params->'inputs'->>'学校' AS school, params->'inputs'->>'项目名称' AS program, params->'inputs'->>'申请季' AS season
+        FROM task WHERE params->>'activity_id' = ANY(%s) AND NOT coalesce(result ? 'split', false)) t
+  LEFT JOIN program p ON p.id::text = t.object_pk LEFT JOIN school s ON s.id = p.school_id
+  ORDER BY activity, object_pk, school, program, season, t.created_at DESC) x
+WHERE status = 'failed' ORDER BY updated_at DESC
+"""
+
+
 def workbench_items(conn, kinds: dict) -> list[dict]:
-    """工作台事项（web.md 第 3 节）：未确认的冲突、待核对项。kinds：'conflict'/'pending' -> 对象的元素 ID（界面据此取名称）。"""
+    """工作台事项（web.md 第 3 节）：未确认的冲突、待核对项、取官网失败的（活动的元素 ID 作类别）。kinds：'conflict'/'pending' -> 对象的元素 ID（界面据此取名称）。"""
     return [{"source": "program_knowledge", "kind": kinds[k], "record": rec, "item": item, "at": _json(at),
              "title": title, "link": f"/programs/{pid}"}
-            for k, rec, item, at, pid, title in conn.execute(WORKBENCH)]
+            for k, rec, item, at, pid, title in conn.execute(WORKBENCH)] + [
+        {"source": "program_knowledge", "kind": kinds[k], "record": rec, "item": None, "at": _json(at), "title": title,
+         "note": error, "link": f"/programs/{pid}" if pid else "/programs"}
+        for k, rec, at, pid, title, error in conn.execute(FAILED_FETCHES, ([k for k in kinds if k.startswith("act.")],))]

@@ -58,7 +58,7 @@ def test_runs_handler_and_waits_for_dependencies(conn):
 
 
 def boom(c, params):
-    raise RuntimeError("外部服务不可用")
+    raise tasks.Explained("外部服务不可用")
 
 
 def test_failure_retries_with_backoff_then_waits_for_a_person(conn):
@@ -133,3 +133,18 @@ def test_waiting_for_input_resumes_with_the_pasted_text_and_releases_dependents(
     assert conn.execute("SELECT status, result FROM task WHERE id = %s", (tid,)).fetchone() == (
         "done", {"text": "顾问粘贴的正文", "file": "f1", "tried": ["text_layer"]})
     assert tasks.run_one(conn, h, T0 + timedelta(hours=1)) == after and ran == ["use"]
+
+
+def test_the_error_kept_on_a_task_does_not_repeat_the_data_in_the_message(conn):
+    """任务错误会显示在页面上：只留错误类型；写明可以给人看的说明才照录。"""
+    def broken(c, params):
+        raise ValueError("学生甲的电话 13812345678")
+
+    def explained(c, params):
+        raise tasks.Explained("官网列表页打不开")
+
+    a, b = tasks.enqueue(conn, "a", {}, "a"), tasks.enqueue(conn, "b", {}, "b")
+    for _ in range(2):
+        tasks.run_one(conn, {"a": broken, "b": explained}, T0)
+    errors = dict(conn.execute("SELECT id::text, error FROM task").fetchall())
+    assert errors == {a: "ValueError", b: "官网列表页打不开"}

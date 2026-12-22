@@ -3,13 +3,12 @@ BA-L1 的成员或参数名称，基于模型的测试据此对应（implementat
 from uuid import UUID
 
 from fastapi import Body, Depends, Path, Request
-from fastapi.responses import JSONResponse
 
 from server import web
 from datetime import date
 
 from server.activity import available
-from server.ps import (FINAL, OVER_LIMIT, REVIEW, UNDO_FINAL, UNDO_REVIEW, UPLOAD_MANUAL, UPLOAD_STUDENT, InputError,
+from server.ps import (FINAL, OVER_LIMIT, REVIEW, UNDO_FINAL, UNDO_REVIEW, UPLOAD_MANUAL, UPLOAD_STUDENT,
                        preview, queries)
 
 APP = "申请"
@@ -23,11 +22,7 @@ def mount(app) -> None:
     subject, conn = app.state.dep_subject, app.state.dep_conn
     names = p.fact_by_id(OVER_LIMIT).values  # 取值编号 -> 名称
 
-    def run(request, aid, target, inputs):
-        try:
-            return web.command(request, aid, target, inputs)
-        except InputError as ex:
-            return JSONResponse({"kind": "input", "activity_id": aid, "detail": str(ex)}, status_code=422)
+    run = web.command
 
     def upload(aid):
         def handler(request: Request, id: UUID = Path(title=APP), body: str = Body(embed=True, title="正文"),
