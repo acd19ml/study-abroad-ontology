@@ -8,11 +8,12 @@ import { BaseEdge, Handle, MarkerType, Panel, Position, ReactFlow, useReactFlow,
 import "@xyflow/react/dist/style.css";
 import { Button, Empty, Space, Tag, Typography } from "antd";
 import { ACTOR_STYLE, kindColor, mainRelation, relationColor } from "../model/kinds";
+import { phrase, seconds, useNames } from "./steps";
 import { curve, group, H, layout, ownerId, SMALL, W, type Box, type Link, type XY } from "./layout";
 
 export type GNode = { id: string; kind?: string | null; name: string; step: number; used?: boolean };
 export type GEdge = [string, string, string, string, string];
-export type GStep = { step: number; actor: string; label: string; args?: unknown; ret?: string; nodeIds: string[]; ms?: number; cost?: number };
+export type GStep = { step: number; actor: string; label: string; args?: unknown; ret?: string; nodeIds: string[]; ms?: number; cost?: number; running?: boolean };
 export type Selection = { step?: number; node?: string };
 
 const GLIDE = 450;
@@ -79,10 +80,11 @@ function Fit({ target, on }: { target: Map<string, XY>; on: boolean }) {
   return null;
 }
 
-export function Graph({ nodes, edges, steps, selection, onSelect, showUnused, onShowUnused, upTo, height = 420 }: {
+export function Graph({ nodes, edges, steps, selection, onSelect, showUnused, onShowUnused, upTo, height = 420, detailed = false, instances }: {
   nodes: GNode[]; edges: GEdge[]; steps: GStep[]; selection: Selection; onSelect: (s: Selection) => void;
-  showUnused: boolean; onShowUnused?: (v: boolean) => void; upTo?: number; height?: number;
+  showUnused: boolean; onShowUnused?: (v: boolean) => void; upTo?: number; height?: number; instances?: Record<string, string>; detailed?: boolean;  // detailed：观测台看的，步骤带工具名、参数、耗时和费用
 }) {
+  const name = useNames(nodes, instances);
   const inRange = (n: GNode) => upTo === undefined || n.step <= upTo;
   const unused = nodes.filter((n) => n.used === false && inRange(n));
   const shown = nodes.filter((n) => inRange(n) && (showUnused || n.used !== false));
@@ -169,12 +171,12 @@ export function Graph({ nodes, edges, steps, selection, onSelect, showUnused, on
           const st = ACTOR_STYLE[s.actor] ?? ACTOR_STYLE["读取"];
           const hl = selection.step === s.step || nodeSteps.has(s.step);
           return (
-            <li key={`${s.step}-${s.label}`} data-testid={`gstep-${s.step}`} data-hl={String(hl)} className={hl ? "gstep gstep-hl" : "gstep"}
-              onClick={() => onSelect({ step: s.step })}>
-              <small className="gstep-no">第 {s.step} 步</small> <Tag color={st.color}>{st.label}</Tag>{s.label}
-              {s.args ? <code> {JSON.stringify(s.args)}</code> : null}
-              {s.ms !== undefined && <small> · {s.ms} ms</small>}
-              {s.cost !== undefined && <small> · ¥{s.cost.toFixed(4)}</small>}
+            <li key={s.step} data-testid={`gstep-${s.step}`} data-hl={String(hl)} title={st.label}
+              className={`gstep${hl ? " gstep-hl" : ""}${s.actor === "AI" ? " gstep-ai" : ""}${s.running ? " gstep-live" : ""}`} onClick={() => onSelect({ step: s.step })}>
+              <i style={{ background: st.color }} /><span>{phrase(s, name)}
+              {detailed ? <small>{s.actor !== "AI" && ` · ${s.label}`}{s.args ? <code> {JSON.stringify(s.args)}</code> : null}
+                {s.ms !== undefined && ` · ${s.ms} ms`}{s.cost !== undefined && ` · ¥${s.cost.toFixed(4)}`}</small>
+                : s.actor === "AI" && s.ms !== undefined && <small> {seconds(s.ms)}</small>}</span>
             </li>
           );
         })}

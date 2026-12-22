@@ -1,8 +1,9 @@
 // 推理侧栏（US-1803-AC7；Q-124、Q-134）：“推理”（图在上、步骤在下，联动）与“依据”（引用对应的来源）两个标签。
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Button, Card, Empty, Space, Tabs, Typography } from "antd";
 import { Graph, type GEdge, type GNode, type GStep, type Selection } from "./Graph";
-import type { Part, Ref, Step } from "./Answer";
+import { instancesIn, Value, type Part, type Ref, type Step } from "./Answer";
+import { phrase, useNames } from "./steps";
 
 export type GraphData = { nodes: GNode[]; edges: GEdge[] };
 export type SavedStep = { step: number; actor: string; tool: string | null; label?: string; args?: unknown; ret?: string | null;
@@ -17,8 +18,8 @@ export function stepsOf(steps: (Step | SavedStep)[] | undefined): GStep[] {
                         nodeIds: s.elements, ms: s.ms, cost: s.cost ?? undefined });
       continue;
     }
-    const g = out.get(s.step) ?? { step: s.step, actor: s.actor, label: s.node, args: s.args, nodeIds: [] };
-    if (s.status === "done") Object.assign(g, { label: s.node, ret: s.ret, ms: (s as any).ms ?? g.ms,
+    const g = out.get(s.step) ?? { step: s.step, actor: s.actor, label: s.node, args: s.args, nodeIds: [], running: true };
+    if (s.status === "done") Object.assign(g, { running: false, label: s.node, ret: s.ret, ms: (s as any).ms ?? g.ms,
       nodeIds: ((s as any).nodes ?? []).map((n: GNode) => n.id) });
     out.set(s.step, g);
   }
@@ -27,27 +28,29 @@ export function stepsOf(steps: (Step | SavedStep)[] | undefined): GStep[] {
 
 export type Focus = { para: number; n: number } | null;
 
-export function Inspector({ parts, steps, graph, tab, onTab, focus, onClose }: {
-  parts: Part[]; steps: GStep[]; graph: GraphData; tab: string; onTab: (t: string) => void; focus: Focus; onClose: () => void;
+export function Inspector({ parts, steps, graph, tab, onTab, focus, onClose, title }: {
+  parts: Part[]; steps: GStep[]; graph: GraphData; tab: string; onTab: (t: string) => void; focus: Focus; onClose: () => void; title: ReactNode;
 }) {
   const [selection, setSelection] = useState<Selection>({});
   const [showUnused, setShowUnused] = useState(false);
   const refs = parts.flatMap((p) => (p.type === "text" ? p.refs.map((r) => ({ para: p.para, r })) : []));
+  const instances = instancesIn(parts);
+  const name = useNames(graph.nodes, instances);
   const source = (r: Ref) => {
     const tid = r.ref.split(".")[0];
     const s = steps.find((x) => x.ret === tid);
-    return r.source === "focus" ? "焦点对象" : r.source === "element" ? "模型元素" : s ? `第 ${s.step} 步 ${s.label}` : tid;
+    return r.source === "focus" ? "焦点对象" : r.source === "element" ? "模型元素" : s ? phrase(s, name) : tid;
   };
   return (
     <div data-testid="inspector" className="inspector">
-      <Space style={{ width: "100%", justifyContent: "space-between" }}>
-        <Typography.Text strong>推理与依据</Typography.Text>
+      <header className="inspector-head">
+        <div>{title}</div>
         <Button size="small" type="text" aria-label="关闭侧栏" onClick={onClose}>×</Button>
-      </Space>
-      <Tabs activeKey={tab} onChange={onTab} items={[
+      </header>
+      <Tabs size="small" activeKey={tab} onChange={onTab} items={[
         { key: "reason", label: "推理", children: graph.nodes.length === 0 && steps.length === 0 ? <Empty description="这一问没有调用工具" /> : (
           <Graph nodes={graph.nodes} edges={graph.edges} steps={steps} selection={selection} onSelect={setSelection}
-            showUnused={showUnused} onShowUnused={setShowUnused} />
+            showUnused={showUnused} onShowUnused={setShowUnused} instances={instances} />
         ) },
         { key: "basis", label: "依据", children: refs.length === 0 ? <Empty description="回答中没有引用" /> : (
           <Space direction="vertical" style={{ width: "100%" }}>
@@ -56,9 +59,9 @@ export function Inspector({ parts, steps, graph, tab, onTab, focus, onClose }: {
               return (
                 <Card key={`${para}-${r.n}`} size="small" data-testid={`basis-${para}-${r.n}`} data-active={String(active)}
                   className={active ? "basis-active" : ""} ref={(el) => { if (active && el) el.scrollIntoView?.({ block: "nearest" }); }}>
-                  <Space direction="vertical" size={2}>
-                    <Typography.Text type={r.ok ? undefined : "danger"}>{r.ok ? JSON.stringify(r.value) : "无依据"}</Typography.Text>
-                    <Typography.Text type="secondary">引用 {r.ref} · 来源：{source(r)}</Typography.Text>
+                  <Space direction="vertical" size={2} style={{ width: "100%" }}>
+                    <Typography.Text type="secondary" title={r.ref} className="basis-source">{source(r)}</Typography.Text>
+                    {r.ok ? <Value v={r.value} /> : <Typography.Text type="danger">无依据</Typography.Text>}
                   </Space>
                 </Card>
               );

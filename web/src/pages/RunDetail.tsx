@@ -56,7 +56,7 @@ export function RunDetail() {
       <Columns left={<>
             {d.question !== undefined && (
               <Card size="small" title={`问：${d.question}`}>
-                <Answer parts={d.parts ?? []} status={d.status ?? "completed"} names={{}} />
+                <Answer parts={d.parts ?? []} steps={steps} nodes={d.graph?.nodes} status={d.status ?? "completed"} names={{}} />
               </Card>
             )}
           <Card size="small" title="推理与时间轴">
@@ -72,7 +72,7 @@ export function RunDetail() {
             )}
             {d.graph || steps.length ? (
               <Graph nodes={d.graph?.nodes ?? []} edges={d.graph?.edges ?? []} steps={steps} selection={sel} onSelect={setSel}
-                showUnused={showUnused} onShowUnused={setShowUnused} upTo={upTo} height={420} />
+                showUnused={showUnused} onShowUnused={setShowUnused} upTo={upTo} detailed />
             ) : <Empty description="这次运行没有记录步骤" />}
           </Card>
       </>} right={<>

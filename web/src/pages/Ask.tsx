@@ -2,7 +2,7 @@
 // 从对象页面进入时带 ?focus=对象编号:实例ID&name=名称，新建以它为焦点的会话。重试就是再发一次。
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Alert, Button, Card, Empty, Input, Popconfirm, Segmented, Space, Tag, Typography } from "antd";
+import { Alert, Button, Card, Empty, Input, Popconfirm, Select, Space, Tag, Typography } from "antd";
 import { get, post } from "../api";
 import { Answer, ObjectRef, type Instance, type Part, type Step } from "../ask/Answer";
 import { Inspector, stepsOf, type Focus, type GraphData, type SavedStep } from "../ask/Inspector";
@@ -167,15 +167,15 @@ export function Ask() {
               <strong className="ask-question">{m.question}</strong>
               {(m.focus ?? []).length > 0 && <Space size={4} wrap>{m.focus!.map((f) => <Tag key={f.id}><ObjectRef o={f} names={names} /></Tag>)}</Space>}
             </div>,
-            <Card key={`${m.id || k}-a`} size="small">
-              <Answer parts={m.parts} steps={stepsOf(m.steps)} progress={m.progress} status={m.status} failed={m.failed_step}
+            <div key={`${m.id || k}-a`} className="ask-answer">
+              <Answer parts={m.parts} steps={stepsOf(m.steps)} nodes={m.graph?.nodes} progress={m.progress} status={m.status} failed={m.failed_step}
                 names={names} chosen={focus.map((f) => f.id)}
                 onChoose={(i) => { saveFocus([i]); setQuestion((q) => q || m.question); }}
                 onReason={() => openSide(keyOf(m), "reason", null)}
                 onCite={(para, n) => openSide(keyOf(m), "basis", { para, n })} />
               {m !== live && <AnswerFooter runId={m.run_id} status={m.status} marked={m.marked_wrong}
                 onMarked={() => setMessages((ms) => ms.map((x) => (x.id === m.id ? { ...x, marked_wrong: true } : x)))} />}
-            </Card>])}
+            </div>])}
         </div>
         <div className="ask-input">
           {notice && <Alert type="warning" showIcon message={notice} />}
@@ -195,10 +195,12 @@ export function Ask() {
       </div>
       {side && sideMsg && (
         <aside className="ask-side" aria-label="推理侧栏">
-          {all.length > 1 && <Segmented size="small" style={{ marginBottom: 8, maxWidth: "100%", overflowX: "auto" }} value={side.key}
-            onChange={(k) => openSide(String(k), side.tab, null)} options={all.map((m, k) => ({ value: keyOf(m), label: `第 ${k + 1} 问` }))} />}
           <Inspector key={sideMsg.id || side.key} parts={sideMsg.parts} steps={stepsOf(sideMsg.steps)} graph={sideMsg.graph ?? { nodes: [], edges: [] }}
-            tab={side.tab} onTab={(t) => showSide({ ...side, tab: t })} focus={side.focus} onClose={closeSide} />
+            tab={side.tab} onTab={(t) => showSide({ ...side, tab: t })} focus={side.focus} onClose={closeSide}
+            title={all.length > 1
+              ? <Select variant="borderless" aria-label="看哪一问" value={side.key} onChange={(k) => openSide(k, side.tab, null)} popupMatchSelectWidth={false}
+                  options={all.map((m, k) => ({ value: keyOf(m), label: `第 ${k + 1} 问 · ${m.question}` }))} />
+              : <Typography.Text strong ellipsis>{sideMsg.question}</Typography.Text>} />
         </aside>
       )}
     </div>

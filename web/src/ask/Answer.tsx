@@ -1,10 +1,10 @@
 // 一问的回答（回答协议 docs/design/ask-ai-answer.md 第 2～4 节）：系统推送的卡片、比较表、点选组件，模型的文字段。
-// 文字中的 [[n]] 换成引用到的值（行内微组件），悬停看来源；解析不到的标“无依据”。不渲染模型给的 HTML。
-import { Button, Card, Collapse, Descriptions, Progress, Radio, Space, Table, Tag, Tooltip, Typography } from "antd";
+// 文字中的 [[n]] 换成引用到的值（行内微组件），长的换成写着来源的小标签，指上去看内容；解析不到的标“无依据”。不渲染模型给的 HTML。
+import { Card, Collapse, Descriptions, Popover, Progress, Radio, Space, Table, Tag, Typography } from "antd";
 import Markdown from "react-markdown";
 import { ElementName } from "../model/labels";
-import { ACTOR_STYLE } from "../model/kinds";
-import type { GStep } from "./Graph";
+import type { GNode, GStep } from "./Graph";
+import { phrase, seconds, sourceName, useNames, type NameOf } from "./steps";
 
 export type Ref = { n: number; ref: string; ok: boolean; source: string; value: unknown };
 export type Instance = { 类型: string; id: string; 名称?: string };
@@ -58,45 +58,96 @@ function TableView({ t, cards, names }: { t: Extract<Part, { type: "table" }>; c
   );
 }
 
-/** 引用处显示引用到的值：焦点和实例显示名称，元素显示名称，业务值显示取值；悬停看来源路径。 */
-function Cite({ r, onClick }: { r: Ref | undefined; onClick?: () => void }) {
+/** 依据的内容：对象按“项 值”逐行写，不显示成代码。 */
+export function Value({ v }: { v: unknown }) {
+  if (v && typeof v === "object" && !Array.isArray(v)) {
+    const o = v as Record<string, unknown>;
+    if (o["名称"]) return <span>{String(o["名称"])}</span>;
+    return <dl className="ask-value">{Object.entries(o).map(([k, x]) => <div key={k}><dt>{k}</dt><dd><Value v={x} /></dd></div>)}</dl>;
+  }
+  if (Array.isArray(v) && v.some((x) => x && typeof x === "object")) return <>{v.map((x, k) => <div key={k}><Value v={x} /></div>)}</>;
+  return <span>{show(v)}</span>;
+}
+
+const SHORT = 24;  // 不超过这么多字的值直接写在句子里，更长的和成组的只放一个小标签
+/** 引用写在句子里的样子：文字，或小标签（pill）。 */
+function inline(r: Ref): string | null {
+  const v = r.value;
+  if (v && typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    return !Array.isArray(v) && ("名称" in o || "id" in o) ? String(o["名称"] ?? o["id"]) : null;
+  }
+  const t = show(v);
+  return t.length <= SHORT ? t : null;
+}
+
+/** 本问中出现过的对象实例：编号 -> 名称（引用和点选里带着）。 */
+export function instancesIn(parts: Part[]): Record<string, string> {
+  const all = parts.flatMap((p): unknown[] => (p.type === "text" ? p.refs.map((r) => r.value) : p.type === "choices" ? p.instances : []));
+  return Object.fromEntries((all as (Partial<Instance> | null)[]).flatMap((v) => (v && typeof v === "object" && v.id && v.名称 ? [[v.id, v.名称]] : [])));
+}
+
+function Cite({ r, pill, source, onClick }: { r: Ref | undefined; pill: boolean; source: string; onClick?: () => void }) {
   if (!r || !r.ok) return <span data-testid={`cite-${r?.n ?? "x"}`} className="ask-cite ask-cite-bad" onClick={onClick}>无依据</span>;
-  const v = r.value as Record<string, unknown> | null;
-  const text = v && typeof v === "object" && !Array.isArray(v) && ("名称" in v || "id" in v)
-    ? String(v["名称"] ?? v["id"]) : show(r.value);
+  const text = pill ? null : inline(r);
   return (
-    <Tooltip title={`来源：${r.ref}`}>
-      <span data-testid={`cite-${r.n}`} className={`ask-cite ask-cite-${r.source}`} onClick={onClick}>{text}</span>
-    </Tooltip>
+    <Popover mouseEnterDelay={0.3} content={<div className="ask-pop"><Typography.Text type="secondary">{source}</Typography.Text><div><Value v={r.value} /></div></div>}>
+      <span data-testid={`cite-${r.n}`} className={text === null ? "ask-cite ask-pill" : "ask-cite"} onClick={onClick}>{text ?? source}</span>
+    </Popover>
   );
 }
 
-function TextView({ t, onCite }: { t: Extract<Part, { type: "text" }>; onCite?: (para: number, n: number) => void }) {
+/** 文字已经写出了引用的值，后面又跟着引用的，把引用并到那几个字上，不重复一遍。 */
+function merge(markdown: string, refs: Ref[]): string {
+  return refs.reduce((md, r) => {
+    const t = r.ok ? inline(r) : null, mark = `[[${r.n}]]`, at = md.indexOf(mark);
+    if (!t || at < 0) return md;
+    const before = md.slice(0, at), most = /[”"」』）)*\s]*$/.exec(before)![0].length;
+    for (let k = 0; k <= most; k++) for (const said of [t, t.split(" · ")[0]]) {
+      const body = before.slice(0, before.length - k);
+      if (body.endsWith(said)) return body.slice(0, -said.length) + mark + before.slice(before.length - k).trimEnd() + md.slice(at + mark.length);
+    }
+    return md;
+  }, markdown);
+}
+
+function TextView({ t, steps, name, onCite }: { t: Extract<Part, { type: "text" }>; steps: GStep[]; name: NameOf; onCite?: (para: number, n: number) => void }) {
   const refs = Object.fromEntries(t.refs.map((r) => [r.n, r]));
-  const md = t.markdown.replace(/\[\[(\d+)\]\]/g, "[$1](#cite-$1)");
+  const long = (n: string) => { const r = refs[Number(n)]; return r?.ok && (inline(r) ?? "x".repeat(SHORT + 1)).length > SHORT; };
+  const md = merge(t.markdown, t.refs)
+    .replace(/[（(]\s*\[\[(\d+)\]\]\s*[）)]/g, (all, n) => (long(n) ? `[${n}](#pill-${n})` : all))  // 括号里只有一个长引用：换成小标签
+    .replace(/\[\[(\d+)\]\]/g, "[$1](#cite-$1)");
+  const kind = (r: Ref) => { const v = r.value as Record<string, unknown> | null; return v && typeof v === "object" && v["名称"] && v["类型"] ? name(v["类型"]) ?? String(v["类型"]) : null; };
   return (
     <div className="ask-text">
       <Markdown skipHtml components={{
-        a: ({ href, children }) => href?.startsWith("#cite-") ? <Cite r={refs[Number(href.slice(6))]} onClick={() => onCite?.(t.para, Number(href.slice(6)))} /> : <span>{children}</span>,
+        a: ({ href, children }) => {
+          if (!/^#(cite|pill)-/.test(href ?? "")) return <span>{children}</span>;
+          const n = Number(href!.slice(6)), r = refs[n];
+          return <Cite r={r} pill={href!.startsWith("#pill")} source={r ? kind(r) ?? sourceName(r.ref, steps, name) : ""} onClick={() => onCite?.(t.para, n)} />;
+        },
       }}>{md}</Markdown>
     </div>
   );
 }
 
-export function Answer({ parts, steps, progress, status, failed, onChoose, chosen, names, onCite, onReason }: {
-  parts: Part[]; steps?: GStep[]; progress?: { done: number; total: number } | null; status: string; failed?: string | null;
+/** 过程只占一行：生成中写正在做什么，结束后写查了几项、用了多久；点开在侧栏看每一步。 */
+function Process({ steps, live, name, onOpen }: { steps: GStep[]; live: boolean; name: NameOf; onOpen: () => void }) {
+  const tools = steps.filter((s) => s.actor !== "AI").length, last = steps.at(-1)!;
+  const ms = steps.reduce((t, s) => t + (s.ms ?? 0), 0);
+  const text = live ? `正在${phrase(last, name)}` : `${tools ? `查了 ${tools} 项` : "直接回答"}${ms ? ` · 用时 ${seconds(ms)}` : ""}`;
+  return <button type="button" className={live ? "ask-process ask-process-live" : "ask-process"} onClick={onOpen}><span>{text}</span><i aria-hidden>›</i></button>;
+}
+
+export function Answer({ parts, steps, nodes, progress, status, failed, onChoose, chosen, names, onCite, onReason }: {
+  parts: Part[]; steps?: GStep[]; nodes?: GNode[]; progress?: { done: number; total: number } | null; status: string; failed?: string | null;
   onChoose?: (i: Instance) => void; chosen?: string[]; names: Record<string, string>; onCite?: (para: number, n: number) => void; onReason?: () => void;
 }) {
+  const name = useNames(nodes, { ...instancesIn(parts), ...names });
   const cards = Object.fromEntries(parts.filter((p) => p.type === "card").map((p) => [(p as { card: string }).card, p])) as Record<string, Extract<Part, { type: "card" }>>;
   return (
     <Space direction="vertical" style={{ width: "100%" }}>
-      {steps && steps.length > 0 && (
-        <Space size={4} wrap className="ask-steps">
-          <span>过程（{steps.length} 步）{status === "generating" ? " · 进行中" : ""}：</span>
-          {steps.map((s) => <Tag key={s.step} color={ACTOR_STYLE[s.actor]?.color}>{s.label}</Tag>)}
-          {onReason && <Button size="small" type="link" onClick={onReason}>推理</Button>}
-        </Space>
-      )}
+      {steps && steps.length > 0 && onReason && <Process steps={steps} live={status === "generating"} name={name} onOpen={onReason} />}
       {progress && progress.done < progress.total && <Progress percent={Math.round((progress.done / progress.total) * 100)} size="small" />}
       {parts.map((p, k) => {
         if (p.type === "card") return <CardView key={k} c={p} names={names} />;
@@ -110,7 +161,7 @@ export function Answer({ parts, steps, progress, status, failed, onChoose, chose
             {onChoose && <Typography.Text type="secondary">点选后成为当前对象，再点发送</Typography.Text>}
           </Card>
         );
-        return <TextView key={k} t={p} onCite={onCite} />;
+        return <TextView key={k} t={p} steps={steps ?? []} name={name} onCite={onCite} />;
       })}
       {status === "stopped" && <Typography.Text type="secondary">已停止</Typography.Text>}
       {status === "failed" && <Typography.Text type="danger">回答失败{failed ? `：${failed}` : ""}，可以重发</Typography.Text>}

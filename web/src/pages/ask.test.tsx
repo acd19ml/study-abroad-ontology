@@ -223,7 +223,7 @@ const SAVED_GRAPH = { id: "m1", question: "能关吗", status: "completed", focu
 test("a saved answer's graph hides unused elements until expanded, and steps and nodes highlight each other", async () => {
   serve(saved([SAVED_GRAPH]));
   page("/ask/c1");
-  await userEvent.click(await screen.findByRole("button", { name: "推理" }));
+  await userEvent.click(await screen.findByRole("button", { name: /^查了/ }));
   const side = await screen.findByTestId("inspector");
   expect(within(side).queryByTestId("gnode-obj.t.other")).toBeNull();
   await userEvent.click(within(side).getByText("另读了 1 个未用到的元素"));
@@ -250,4 +250,55 @@ test("clicking a citation opens the basis tab on that reference", async () => {
   const basis = within(side).getByTestId("basis-1-1");
   expect(basis.dataset.active).toBe("true");
   expect(basis.textContent).toContain("judge");  // 来源：第几步、哪个工具
+});
+
+const LONG = "这一段说明很长，讲的是什么时候可以关闭、谁来关闭、关闭以后还能不能再打开，不应该整段插进句子里。";
+test("the process is one line above the answer, in plain words; tool names never show", async () => {
+  serve(saved([{ ...SAVED_GRAPH, steps: [
+    { step: 1, actor: "AI", tool: null, label: "决定下一步", ret: null, elements: [], ms: 1500 },
+    { step: 2, actor: "读取", tool: "search", args: { 关键词: "关闭" }, ret: "t0", elements: [], ms: 4 },
+    { step: 3, actor: "读取", tool: "get", args: { id: "act.t.close" }, ret: "t1", elements: ["act.t.close"], ms: 2 },
+    { step: 4, actor: "AI", tool: null, label: "写回答", ret: null, elements: [], ms: 2600 }] }]));
+  page("/ask/c1");
+  const line = await screen.findByRole("button", { name: /^查了/ });
+  expect(line.textContent).toContain("查了 2 项");
+  expect(line.textContent).toContain("4 秒");
+  expect(screen.queryByText(/决定下一步/)).toBeNull();
+  await userEvent.click(line);
+  const side = await screen.findByTestId("inspector");
+  expect(within(side).getByTestId("gstep-2").textContent).toContain("查找“关闭”");
+  expect(within(side).getByTestId("gstep-3").textContent).toContain("读取“关闭甲”");
+  expect(side.textContent).not.toMatch(/search|\{"|act\.t/);
+});
+
+test("a long or structured citation is a short label named after its source; the full content opens on the side", async () => {
+  serve(saved([{ ...SAVED_GRAPH, parts: [{ type: "text", para: 1, markdown: "按规定办理[[1]]。现状[[2]]。可以“关闭甲”[[3]]。", refs: [
+    { n: 1, ref: "t1.effect", ok: true, source: "tool", value: LONG },
+    { n: 2, ref: "t2.事实", ok: true, source: "tool", value: { 可关闭: "是", 超重: "否" } },
+    { n: 3, ref: "t1.name", ok: true, source: "tool", value: "关闭甲" }] }],
+    steps: [{ step: 1, actor: "读取", tool: "get", args: { id: "act.t.close" }, ret: "t1", elements: ["act.t.close"] },
+            { step: 2, actor: "读取", tool: "get_instance", args: { 对象: "甲单", id: "o1" }, ret: "t2", elements: [] }] }]));
+  page("/ask/c1");
+  expect((await screen.findByTestId("cite-1")).textContent).toBe("关闭甲");
+  expect(screen.getByTestId("cite-2").textContent).toBe("事实");
+  expect(screen.getByTestId("cite-3").closest("p")!.textContent).toMatch(/可以“关闭甲”。$/);  // 文字已写出引用的值，不重复一遍
+  await userEvent.click(screen.getByTestId("cite-1"));
+  expect((await screen.findByTestId("basis-1-1")).textContent).toContain(LONG);
+  expect(screen.getByTestId("basis-1-2").textContent).toContain("可关闭");
+  expect(screen.getByTestId("basis-1-2").textContent).not.toContain("{");
+});
+
+test("object names are not said twice, and a long name in brackets becomes a label; steps say which object was read", async () => {
+  const S1 = { 类型: "学生甲", id: "s1", 名称: "小林（样本） · 2026-12-21" };
+  const A1 = { 类型: "甲单", id: "a1", 名称: "小林（样本） · 2026-12-21 · 某某大学 · 某个名字很长的专业 · 2027-09" };
+  serve(saved([{ ...SAVED_GRAPH, parts: [{ type: "text", para: 1, markdown: "小林（样本）[[1]]有一张单。\n\n第一张（[[2]]）还开着。\n\n[[3]]没有关。", refs: [
+    { n: 1, ref: "f1", ok: true, source: "focus", value: S1 }, { n: 2, ref: "t1.对象", ok: true, source: "tool", value: A1 },
+    { n: 3, ref: "t1.对象", ok: true, source: "tool", value: A1 }] }],
+    steps: [{ step: 1, actor: "读取", tool: "get_instance", args: { 对象: "甲单", id: "a1" }, ret: "t1", elements: [] }] }]));
+  page("/ask/c1");
+  expect((await screen.findByTestId("cite-1")).closest("p")!.textContent).toBe("小林（样本） · 2026-12-21有一张单。");
+  expect(screen.getByTestId("cite-2").closest("p")!.textContent).toBe("第一张甲单还开着。");
+  expect(screen.getByTestId("cite-3").textContent).toBe(A1.名称);  // 句子靠它才读得通的，写全名
+  await userEvent.click(screen.getByRole("button", { name: /^查了/ }));
+  expect((await screen.findByTestId("gstep-1")).textContent).toContain("某个名字很长的专业");
 });
