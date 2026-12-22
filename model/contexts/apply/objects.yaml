@@ -61,7 +61,7 @@ objects:
     - key: program_name
       name: 项目名称
       type: 文本
-      meaning: 项目的官方名称，按官网写法
+      meaning: 官网上的中文项目名，统一写成简体中文（Q-267）；官网没有中文名的写英文名，不翻译。同校中文名相同的，加项目代码区分
     - key: program_name_en
       name: 项目英文名称
       type: 文本

@@ -32,7 +32,7 @@ common_parsers:
   - {parser: catalogue, scope: programme, url: 'https://www.cb.cityu.edu.hk/en/pg/taught-postgraduate-programmes/list'}
   - {parser: apply_now, url: 'https://www.cb.cityu.edu.hk/en/pg/taught-postgraduate-programmes/apply-now'}
   - {parser: entrance, url: 'https://www.cb.cityu.edu.hk/en/pg/taught-postgraduate-programmes/entrance-requirements'}
-program_names:
-  p25: 文學碩士(傳播與新媒體)
-  p39: 文學碩士(整合營銷傳播)
-  p81: 文學碩士(創意媒體)
+program_names:   # 官网三个 EMBA 中文名相同，按项目代码区分（Q-267）；其余取项目页上的中文名
+  p01a: 行政人員工商管理碩士（P01A）
+  p01b: 行政人員工商管理碩士（P01B）
+  p12: 行政人員工商管理碩士（P12）

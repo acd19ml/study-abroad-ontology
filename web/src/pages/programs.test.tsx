@@ -57,6 +57,18 @@ const LIST = {
   actions: { "act.apply.request_resync": { ok: true } },
 };
 
+test("progress of a resync shows only while one is running, and programs can be searched by their English name", async () => {
+  const named = { ...LIST, groups: [{ region: "地区甲", schools: [{ school_name: "学校甲", programs: [
+    { ...LIST.groups[0].schools[0].programs[0], program_name_en: "Data Science" }, LIST.groups[0].schools[0].programs[1]] }] }] };
+  serve(() => [200, named]);
+  page("/programs");
+  await screen.findByRole("link", { name: "项目甲" });
+  expect(screen.queryByTestId("sync-progress")).toBeNull();
+  await userEvent.type(screen.getByPlaceholderText("搜索学校或项目"), "data");
+  expect(screen.getByRole("link", { name: "项目甲" })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "项目乙" })).toBeNull();
+});
+
 test("list groups programs by region and school and links each to its detail", async () => {
   serve(() => [200, LIST]);
   page("/programs");

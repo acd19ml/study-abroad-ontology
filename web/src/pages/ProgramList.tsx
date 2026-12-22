@@ -9,7 +9,7 @@ import { ActivityButton, RejectionNote, type Availability, type Rejected } from 
 import { TaskProgress } from "./TaskProgress";
 import { PageFrame, PageLoading } from "./PageFrame";
 
-export type ProgramRow = { id: string; program_name: string; season: string | null; next_deadline: string | null; all_closed: boolean; pending: number };
+export type ProgramRow = { id: string; program_name: string; program_name_en?: string | null; season: string | null; next_deadline: string | null; all_closed: boolean; pending: number };
 type School = { school_name: string; programs: ProgramRow[] };
 export type ListData = { groups: { region: string; schools: School[] }[]; actions: Record<string, Availability> };
 
@@ -44,7 +44,7 @@ export function ProgramList() {
 
   const groups = useMemo(() => (data?.groups ?? []).filter((g) => !at.region || g.region === at.region).map((g) => ({
     ...g,
-    schools: g.schools.filter((s) => !at.school || s.school_name === at.school).map((s) => ({ ...s, programs: s.programs.filter((p) => !q || `${s.school_name}${p.program_name}`.includes(q)) }))
+    schools: g.schools.filter((s) => !at.school || s.school_name === at.school).map((s) => ({ ...s, programs: s.programs.filter((p) => !q || `${s.school_name}${p.program_name}${p.program_name_en ?? ""}`.toLowerCase().includes(q.toLowerCase())) }))
       .filter((s) => s.programs.length > 0),
   })).filter((g) => g.schools.length > 0), [data, q, at]);
 
@@ -64,9 +64,15 @@ export function ProgramList() {
       className={`nav-row${school ? " nav-sub" : ""}${at.region === region && at.school === school ? " nav-on" : ""}`}>
       <span>{name}</span><Typography.Text type="secondary">{n}</Typography.Text></button>);
   return (
-    <PageFrame title="项目知识库" subtitle={`${count} 个项目 · ${data.groups.length} 个国家或地区 · ${schools.length} 所学校`}
+    <PageFrame title="项目知识库" subtitle={`${count} 个项目 · ${data.groups.length} 个国家或地区 · ${schools.length} 所学校 · 每月自动同步`}
       actions={<><Input.Search allowClear placeholder="搜索学校或项目" onChange={(e) => setQ(e.target.value)} style={{ width: 220 }} />
         <ActivityButton id={RESYNC} actions={data.actions} onClick={resync} /></>}>
+      {(rejected || tasks.length > 0) && (
+        <div data-testid="sync-progress" style={{ marginBottom: 16 }}>
+          <RejectionNote r={rejected} />
+          {tasks.map((t) => <TaskProgress key={t} id={t} onDone={load} />)}
+          {tasks.length > 0 && <Alert type="info" showIcon message="同步在后台按学校、按项目分批执行，可能要几分钟；稍后刷新本页查看结果。" />}
+        </div>)}
       <div className="programs">
         <nav className="programs-nav" aria-label="按国家或地区、学校">
           <Card size="small" title="国家或地区">
@@ -87,12 +93,6 @@ export function ProgramList() {
                 ))}
               </Card>))}</Space>)}
         </div>
-        <Card className="programs-sync" title="同步">
-          <Typography.Paragraph type="secondary">项目和官网页面在后台维护，每月自动同步。发现官网出了新项目时，点右上角重新同步，不用等。</Typography.Paragraph>
-          <RejectionNote r={rejected} />
-          {tasks.map((t) => <TaskProgress key={t} id={t} onDone={load} />)}
-          {tasks.length > 0 && <Alert type="info" showIcon message="同步在后台按学校、按项目分批执行，可能要几分钟；稍后刷新本页查看结果。" />}
-        </Card>
       </div>
     </PageFrame>
   );

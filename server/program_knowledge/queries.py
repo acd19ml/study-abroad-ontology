@@ -13,7 +13,7 @@ rounds AS (
   JOIN program_requirement q ON q.id = r.program_requirement_id
   JOIN latest l ON l.program_id = q.program_id AND l.season = q.season
   JOIN program pp ON pp.id = q.program_id JOIN local lo ON lo.school_id = pp.school_id)
-SELECT s.region, s.school_name, p.id::text, p.program_name, l.season,
+SELECT s.region, s.school_name, p.id::text, p.program_name, p.program_name_en, l.season,
   (SELECT min(closes_on) FROM rounds WHERE program_id = p.id AND closes_on >= today),
   EXISTS (SELECT 1 FROM rounds WHERE program_id = p.id)
     AND NOT EXISTS (SELECT 1 FROM rounds WHERE program_id = p.id AND (closes_on IS NULL OR closes_on >= today)),
@@ -29,14 +29,14 @@ def program_list(conn, now, timezones: dict, country=None, school=None) -> dict:
     """按国家或地区、学校分组；每项给最新申请季、该季最早一个还没截止的截止日期（都已截止时 all_closed）、待核对项数（Q-229）。
     “还没截止”按学校所在地的当天（timezones：学校名称 -> 时区，没有配置的按 UTC）。"""
     groups: list[dict] = []
-    for region, school_name, pid, name, season, deadline, closed, pending in conn.execute(
+    for region, school_name, pid, name, name_en, season, deadline, closed, pending in conn.execute(
             LIST, {"now": now, "tz": json.dumps(timezones), "country": country, "school": school}):
         if not groups or groups[-1]["region"] != region:
             groups.append({"region": region, "schools": []})
         schools = groups[-1]["schools"]
         if not schools or schools[-1]["school_name"] != school_name:
             schools.append({"school_name": school_name, "programs": []})
-        schools[-1]["programs"].append({"id": pid, "program_name": name, "season": season,
+        schools[-1]["programs"].append({"id": pid, "program_name": name, "program_name_en": name_en, "season": season,
                                         "next_deadline": deadline.isoformat() if deadline else None,
                                         "all_closed": closed, "pending": pending})
     return {"groups": groups}

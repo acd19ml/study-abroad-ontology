@@ -92,7 +92,7 @@
 - 文件：`site.py`（配置、允许的页面、按规则解析一个项目、两个扩展点的实现）、`sync.py`（同步与查询的处理函数和拆分函数）、`fetch.py`、`queries.py`、`api.py`（路由）、`__init__.py`（顾问侧处理函数与登记）；解析规则在 `extensions/site_parsers/<学校编号>.py`。模块按职责分文件，处理函数按来源（顾问、同步）分开，更容易找。
 - 后台任务进程：`uv run python -m server.worker`，每分钟登记到点的定时策略，4 个线程循环执行任务（见 [tasks](tasks.md)）。
 
-工单 12 补充：`program_names` 按官网入口的末段索引中文名称，首次发现时与英文名称一并入库。同步以英文名称复用旧项目，避免同一项目因采用中文名而重复入库。已有英文名称的项目保留原有标识。`common_pages` 声明学校公共页面，`common_parsers` 指定其中需要解析的页面。要求项可用 `item_sources` 限定来源页面类型，城大文书长度、写作要点、提交方式和附带要求以研究生院 Applicant Statement 页面为准。
+工单 12 补充：中文名称取自项目页，或由 `program_names` 按官网入口的末段写明（配置优先，用于页面上没有中文名的浸大和同校重名的项目）；由 `site.programme_name` 用 OpenCC（`hk2s`）转成简体，与英文名称一并入库（Q-267）。同步以英文名称复用旧项目，避免同一项目因采用中文名而重复入库。以前按英文名入库的，同步时改为简体中文名；没读到中文名时保留库中的。`common_pages` 声明学校公共页面，`common_parsers` 指定其中需要解析的页面。要求项可用 `item_sources` 限定来源页面类型，城大文书长度、写作要点、提交方式和附带要求以研究生院 Applicant Statement 页面为准。
 
 工单 12 实网验收可运行 [audit_official_sync.py](../../../scripts/audit_official_sync.py)：在一次性本地库上走生产同一条管线（只用 HTTP），用覆盖报告（`server/program_knowledge/coverage.py`，也可单独运行）判定，输出覆盖报告、待核对逐条和页面快照，放在 `local-private/` 下不入库；`--school` 限定学校，`--repeat` 再同步一次核对没有差异。
 

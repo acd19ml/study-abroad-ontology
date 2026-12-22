@@ -59,11 +59,11 @@ def test_list_groups_by_region_and_school_with_latest_season_deadline_and_pendin
     assert r.status_code == 200
     assert r.json()["groups"] == [
         {"region": "中国香港", "schools": [{"school_name": "香港浸会大学", "programs": [
-            {"id": ids["新闻"], "program_name": "新闻学硕士", "season": "2027-09", "next_deadline": None, "all_closed": True, "pending": 3},
-            {"id": ids["传理"], "program_name": "传理学硕士", "season": "2027-09", "next_deadline": "2027-01-15", "all_closed": False, "pending": 1},
+            {"id": ids["新闻"], "program_name": "新闻学硕士", "program_name_en": None, "season": "2027-09", "next_deadline": None, "all_closed": True, "pending": 3},
+            {"id": ids["传理"], "program_name": "传理学硕士", "program_name_en": None, "season": "2027-09", "next_deadline": "2027-01-15", "all_closed": False, "pending": 1},
         ]}]},
         {"region": "英国", "schools": [{"school_name": "伦敦大学学院", "programs": [
-            {"id": ids["教育"], "program_name": "教育学硕士", "season": "2027-09", "next_deadline": "2026-12-20", "all_closed": False, "pending": 0},
+            {"id": ids["教育"], "program_name": "教育学硕士", "program_name_en": None, "season": "2027-09", "next_deadline": "2026-12-20", "all_closed": False, "pending": 0},
         ]}]},
     ]
 

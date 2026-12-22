@@ -181,3 +181,14 @@ def test_a_page_blocked_by_site_verification_is_not_asked_for_again_in_the_same_
     with pytest.raises(FetchFailed):
         site.acquire(cfg, "https://example.test/a", pages)
     assert len(asked) == 2
+
+
+@pytest.mark.parametrize(("page", "expected"), [
+    (AIBD, "人工智能及大数据计算理学硕士学位"), (P79, None), (("cityu", "/p81"), "文学硕士（创意媒体）"), (AIDM, "人工智能与数码媒体理学硕士")])
+def test_the_programme_name_is_the_official_chinese_one_in_simplified_characters(page, expected):
+    from types import SimpleNamespace
+    r = parsed(*page)
+    cfg = next(c for c in site.load_schools().values() if c["code"] == page[0])
+    name = site.programme_name(cfg, r, "English name")
+    assert name == expected if expected else name.startswith("理学硕士（") and "學" not in name
+    assert site.programme_name({}, SimpleNamespace(entry=None, values={}), "English name") == "English name"  # 官网没有中文名

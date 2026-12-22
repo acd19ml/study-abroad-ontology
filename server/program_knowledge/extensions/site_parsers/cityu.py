@@ -11,7 +11,7 @@ STATEMENT_ITEMS = ["ps_points", "ps_word_limit", "ps_point_word_limit", "ps_answ
 LANGUAGE = ["language_requirement", "language_scores", "language_need", "language_exemption"]
 ITEMS = {
     "programme": ["season", "rounds", "min_requirements", "min_conditions", "curriculum", "materials", "documents", "streams", *LANGUAGE,
-                  "programme_code", "study_mode", "teaching_language", "credits", "tuition_fee", "scholarships", "interview",
+                  "program_name", "programme_code", "study_mode", "teaching_language", "credits", "tuition_fee", "scholarships", "interview",
                   "pre_entry_courses", "programme_features", "career_prospects", "non_local_limits", "contact_email"],
     "applicant_statement": STATEMENT_ITEMS,
     "catalogue": ["offering_unit"],
@@ -75,6 +75,11 @@ def programme(html, url, out):
     def about(pattern):
         return [x for k, node in outlines.items() if re.search(pattern, k, re.I) for x in lines(node)]
 
+    title = soup.select_one(".prog_title_chi")
+    if title:
+        out.set("program_name", clean(title.get_text(" ")), url)
+    else:
+        out.miss("program_name", "项目页没找到中文名称", url)
     code = soup.select_one(".prog_code")
     out.set("programme_code", clean(code.get_text()) if code else _code(url), url)
     period = facts.get("Normal Study Period")

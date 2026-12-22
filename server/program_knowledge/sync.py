@@ -245,6 +245,9 @@ def _sync_program(ctx, today, clock, schools):
     if fetched is not None and list(fetched) != list(pages or []):
         rows.append(Row("program", pid, {"program_page": list(fetched)}))
     facts = {k: v for k, v in p.columns(PROGRAM, out["申请项目"]).items() if k in ("programme_code", "offering_unit")}
+    names = out["申请项目"]
+    if names["项目名称"] != names["项目英文名称"]:  # 读到了中文名；没读到的保留库中的
+        facts |= p.columns(PROGRAM, {k: names[k] for k in ("项目名称", "项目英文名称")})
     if facts:
         now_have = conn.execute(f"SELECT {', '.join(facts)} FROM program WHERE id = %s", (pid,)).fetchone()
         if tuple(facts.values()) != tuple(now_have):

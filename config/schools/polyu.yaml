@@ -16,8 +16,6 @@ common_pages:
 common_parsers:
   - parser: admission
     url: https://www.polyu.edu.hk/study/pg/taught-postgraduate/admission-requirements-tpg
-program_names:
-  72017-bcf-bcp: 中英企業傳訊文學碩士學位
 programs:
   - name: Master of Arts in Bilingual Corporate Communication
     entry: https://www.polyu.edu.hk/study/pg/tpg/2027/72017-bcf-bcp

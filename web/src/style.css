@@ -43,7 +43,6 @@ li:nth-child(3n) .avatar { background: #f6e3c8; color: var(--amber); }
 .programs { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-start; }
 .programs-nav { flex: 0 1 220px; min-width: 180px; }
 .programs-list { flex: 3 1 560px; min-width: 0; }
-.programs-sync { flex: 1 1 260px; min-width: 0; }
 .nav-row { display: flex; width: 100%; justify-content: space-between; gap: 8px; padding: 6px 10px; border: 0; border-radius: 8px; background: none;
   font: inherit; text-align: left; cursor: pointer; }
 .nav-row.nav-sub { padding-left: 20px; }

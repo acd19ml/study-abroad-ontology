@@ -14,10 +14,10 @@ from server.main import create_app, login
 from .recorded import fetcher
 
 NOW = datetime(2026, 12, 20, 18, 0, tzinfo=timezone.utc)  # 香港已是 12 月 21 日
-R05 = "影視與新媒體製片管理文學碩士"
-R06 = "傳播學文學碩士"
-R07 = "傳媒管理社會科學碩士"
-CHINESE = "中國文學、語言及文化文學碩士"
+R05 = "影视与新媒体制片管理文学硕士"
+R06 = "传播学文学硕士"
+R07 = "传媒管理社会科学硕士"
+CHINESE = "中国文学、语言及文化文学硕士"
 
 
 @pytest.fixture
@@ -119,6 +119,17 @@ def test_discovered_program_uses_the_official_chinese_name_in_the_catalogue(env)
     assert english not in env.programs()
 
 
+def test_a_programme_recorded_under_its_english_name_gets_the_simplified_chinese_one(env):
+    """项目名称统一为简体中文（Q-267）：以前按英文名入库的，下次同步改过来，不另建一个，也不算官网有变化。"""
+    env.resync()
+    with psycopg.connect(env.db, autocommit=True) as c:
+        c.execute("UPDATE program SET program_name = program_name_en, program_name_en = NULL")
+    env.resync()
+    assert set(env.programs()) == {R05, R06, R07, CHINESE}
+    assert env.programs()[CHINESE]["program_name_en"] == "Master of Arts (MA) in Chinese Literature, Language and Culture"
+    assert env.detail(CHINESE)["requirements"][0]["changes"] == []
+
+
 def test_syncing_again_creates_nothing_new_and_records_no_differences(env):
     env.resync()
     first = env.programs()
@@ -195,7 +206,7 @@ def test_math_course_tables_that_need_a_browser_are_left_for_manual_check(empty_
 
 
 PSYCHOLOGY_URL = "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-social-sciences-msocsc-in-psychology"
-PSYCHOLOGY = "心理學社會科學碩士"
+PSYCHOLOGY = "心理学社会科学硕士"
 
 
 def _list_psychology(url, html):

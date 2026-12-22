@@ -8,7 +8,7 @@ from bs4 import BeautifulSoup
 
 from .wording import clean, copies, exemption, language_scores, length, lines, necessity, picked, word_limit
 
-DETAILS = ["programme_code", "offering_unit", "study_mode", "teaching_language", "credits", "tuition_fee", "scholarships",
+DETAILS = ["program_name", "programme_code", "offering_unit", "study_mode", "teaching_language", "credits", "tuition_fee", "scholarships",
            "interview", "pre_entry_courses", "programme_features", "career_prospects", "non_local_limits", "contact_email"]
 LANGUAGE = ["language_requirement", "language_scores", "language_need", "language_exemption"]
 PS = ["ps_points", "ps_word_limit", "ps_limit_certainty"]
@@ -94,6 +94,11 @@ def study_programme(html, url, out):
     else:
         out.miss("rounds", "项目页未找到明确且一致的申请批次截止日期", url)
 
+    title = soup.select_one(".title-chi")
+    if title:
+        out.set("program_name", clean(title.get_text(" ")), url)
+    else:
+        out.miss("program_name", "项目页没找到中文名称", url)
     code = facts.get("CODE") or (re.search(r"/(\d{5})(?:-|$)", url) or [None, None])[1]
     out.set_or_none("programme_code", code, url)
     unit = soup.find("a", string=re.compile(r"^\s*(?:Faculty|School|College) of "))

@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 import yaml
+from opencc import OpenCC
 
 from server.tasks import Explained
 
@@ -347,6 +348,20 @@ class SiteError(Explained):
 
 
 
+_SIMPLIFIED = OpenCC("hk2s")
+
+
+def programme_name(cfg: dict, parsed, english: str) -> str:
+    """项目名称统一为简体中文（Q-267）：官网的中文名（学校配置写明的优先，如同校重名的）转成简体，括号用全角；
+    官网没有中文名的用英文名，不翻译。"""
+    slug = urlsplit(parsed.entry or "").path.rsplit("/", 1)[-1]
+    official = cfg.get("program_names", {}).get(slug) or parsed.values.get("program_name")
+    if not official:
+        return english
+    name = _SIMPLIFIED.convert(official).replace("(", "（").replace(")", "）").strip(" *")
+    return re.sub(r"\s+(?=（)|(?<=）)\s+", "", name)
+
+
 def extensions(projection, schools: dict, fetch, store=None) -> dict:
     req = projection.object("项目要求")
     prog_spec = projection.object("申请项目")
@@ -383,7 +398,6 @@ def extensions(projection, schools: dict, fetch, store=None) -> dict:
         if "streams" in r.pending:
             raise SiteError(f"{name}：{r.pending['streams'][0]}")
         values = {names[c].name: names[c].name_of(v) for c, v in r.values.items() if c in names}
-        official_name = cfg.get("program_names", {}).get(urlsplit(entry or "").path.rsplit("/", 1)[-1], name)
         if "materials" in r.sources:
             values["材料要求"] = r.materials
         sources = records(REQUIREMENT_SOURCES, ("item", "source_page", "source_scope"),
@@ -410,9 +424,9 @@ def extensions(projection, schools: dict, fetch, store=None) -> dict:
             requirements.extend({"申请季": season, "分支": stream, **season_values} for stream in r.streams)
         return {
             "学校": {"学校名称": cfg["school_name"], "学校英文名称": cfg.get("school_en"), "国家或地区": cfg["region"]},
-            "申请项目": {"项目名称": official_name, "项目英文名称": name,
+            "申请项目": {"项目名称": programme_name(cfg, r, name), "项目英文名称": name,
                         "官网页面集合": [u for _, u in pages(cfg, name, entry)],
-                        **{prog_names[c].name: v for c, v in r.values.items() if c in prog_names}},
+                        **{prog_names[c].name: v for c, v in r.values.items() if c in prog_names and c != "program_name"}},
             "项目要求": requirements,
             "申请批次": _round_records(r.rounds if "rounds" in r.sources else []),
             "最低申请条件项": [{"成绩项": k, "最低值": v}
