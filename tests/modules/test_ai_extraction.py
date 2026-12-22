@@ -331,3 +331,18 @@ def test_an_answer_in_the_wrong_shape_is_asked_again_and_never_kept(tmp_path):
     answers[:] = [{"items": "坏"}] * 3
     with pytest.raises(LlmError):
         ask(asked)
+
+
+def test_the_faculty_tables_give_the_chinese_name_the_site_and_the_application_period():
+    from server.program_knowledge.extensions.site_parsers import lingnan
+
+    def table(unit, name, path):
+        return f"""<table class="filter-with-table-listing-table"><thead><tr><th>{unit}</th></tr></thead><tbody><tr>
+          <td><a href="{path}/programmes-on-offer/ma-a">{name}</a> Application Period: 1 Sep 2026</td>
+          <td><a href="/dept/ma-a">Visit Website</a></td></tr></tbody></table>"""
+    pages = {"https://a.test/list": table("Faculty of Arts", "Master of Arts in A", ""), "https://a.test/zh": table("文学院", "甲文学硕士", "/chs")}
+    cfg = {"list_page": "https://a.test/list", "chinese_list_page": "https://a.test/zh"}
+    assert lingnan.list_programs(pages["https://a.test/list"], "https://a.test/list") == {"Master of Arts in A": "https://a.test/programmes-on-offer/ma-a"}
+    got = lingnan.about(cfg, "Master of Arts in A", pages.__getitem__)
+    assert got["values"] == {"offering_unit": "文学院", "program_name": "甲文学硕士"} and got["sites"] == ["https://a.test/dept/ma-a"]
+    assert "Application Period: 1 Sep 2026" in got["listed"][1]
