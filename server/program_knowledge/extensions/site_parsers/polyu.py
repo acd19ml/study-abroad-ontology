@@ -101,8 +101,9 @@ def study_programme(html, url, out):
         out.miss("program_name", "项目页没找到中文名称", url)
     code = facts.get("CODE") or (re.search(r"/(\d{5})(?:-|$)", url) or [None, None])[1]
     out.set_or_none("programme_code", code, url)
-    unit = soup.find("a", string=re.compile(r"^\s*(?:Faculty|School|College) of "))
-    out.set_or_none("offering_unit", clean(unit.get_text()) if unit else None, url)
+    trail = [clean(x.get_text(" ")) for x in soup.select('nav[aria-labelledby="system-breadcrumb"] li')]  # …› Our Faculty and Schools › 学院 › 学系
+    at = trail.index("Our Faculty and Schools") + 1 if "Our Faculty and Schools" in trail else len(trail)
+    out.set_or_none("offering_unit", trail[at] if at < len(trail) else None, url)
     out.set_or_none("study_mode", "；".join(x for x in (facts.get("STUDY MODE"), facts.get("DURATION")) if x), url)
     out.set_or_none("credits", facts.get("CREDIT REQUIRED") or text("credit-req"), url)
 

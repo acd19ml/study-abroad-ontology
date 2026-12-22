@@ -27,9 +27,10 @@ common_pages:
   - https://www.cityu.edu.hk/sgs/files/master_admission/Applicant_Statement.html
   - https://www.cb.cityu.edu.hk/en/pg/taught-postgraduate-programmes/apply-now
   - https://www.cb.cityu.edu.hk/en/pg/taught-postgraduate-programmes/entrance-requirements
+  - https://www.cb.cityu.edu.hk/zh-hk/pg/taught-postgraduate-programmes/list
 common_parsers:
   - {parser: applicant_statement, scope: programme, url: 'https://www.cityu.edu.hk/sgs/files/master_admission/Applicant_Statement.html'}
-  - {parser: catalogue, scope: programme, url: 'https://www.cb.cityu.edu.hk/en/pg/taught-postgraduate-programmes/list'}
+  - {parser: catalogue, scope: programme, url: 'https://www.cb.cityu.edu.hk/zh-hk/pg/taught-postgraduate-programmes/list'}
   - {parser: apply_now, url: 'https://www.cb.cityu.edu.hk/en/pg/taught-postgraduate-programmes/apply-now'}
   - {parser: entrance, url: 'https://www.cb.cityu.edu.hk/en/pg/taught-postgraduate-programmes/entrance-requirements'}
 program_names:   # 官网三个 EMBA 中文名相同，按项目代码区分（Q-267）；其余取项目页上的中文名

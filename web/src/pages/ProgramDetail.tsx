@@ -195,7 +195,7 @@ function Overview({ d, q }: { d: Detail; q: Req }) {
   return (
     <Card size="small" title="项目概况">
       <Items q={q} items={OVERVIEW}>
-        {(["offering_unit", "programme_code"] as const).map((k) => (
+        {(["program_name_en", "offering_unit", "programme_code"] as const).map((k) => (
           <Descriptions.Item key={k} label={<MemberLabel object={PROGRAM} member={k} />}>
             <MemberValue object={PROGRAM} member={k} value={d[k]} /> <Source q={q} item={k} /></Descriptions.Item>))}
       </Items>

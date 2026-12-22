@@ -85,7 +85,7 @@ def test_details_are_recorded_with_the_level_of_their_source_and_with_scores_and
     env.resync()
     d = env.detail(CHINESE)
     q = d["requirements"][0]
-    assert d["offering_unit"] and q["study_mode"] and q["teaching_language"] and q["tuition_fee"].startswith("HK$")
+    assert d["offering_unit"] == "文学及社会科学院" and q["study_mode"] and q["teaching_language"] and q["tuition_fee"].startswith("HK$")
     scope = {s["item"]: s["source_scope"] for s in q["sources"]}
     assert (scope["tuition_fee"], scope["application_fee"], scope["language_requirement"]) == ("programme", "school", "school")
     assert {x["exam"] for x in q["language_scores"]} >= {"IELTS", "TOEFL"}

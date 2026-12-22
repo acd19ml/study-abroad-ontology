@@ -20,7 +20,6 @@ ITEMS = {
 }
 REQUIRED = ["curriculum", "ps_points", "ps_word_limit"]
 TUITION = "https://www.cityu.edu.hk/sgs/files/fees/tpg/{}/index.htm"
-COLLEGE = r"(?:College|School|Jockey Club College) of|Jockey Club College|CityUHK Academy"
 SUBMITTED = re.compile(r"portfolio|statement|survey|writing sample|proposal", re.I)
 
 
@@ -47,9 +46,10 @@ def catalogue(html, url, out):
         name = table.find("caption")
         if name and any(_code(str(a["href"])) == _code(out.entry) for a in table.select(".col-prog-title a[href]")):
             unit = clean(name.get_text())
-            college = next((h for h in table.find_all_previous(["h2", "h3", "h4"]) if re.match(COLLEGE, clean(h.get_text(" ")))), None)
-            parent = clean(college.get_text()) if college else unit
-            out.set("offering_unit", unit if parent == unit else f"{parent} · {unit}", url)
+            heading = table.find_previous(["h2", "h3", "h4"])
+            college = clean(heading.get_text(" ")) if heading else unit
+            translated = re.search(r"[\u4e00-\u9fff]", unit) or not re.search(r"[\u4e00-\u9fff]", college)  # 中文页上偶有没译的表头
+            out.set("offering_unit", college if unit == college or not translated else f"{college} · {unit}", url)
             return
     out.miss("offering_unit", "项目列表页没找到该项目所属的学院", url)
 

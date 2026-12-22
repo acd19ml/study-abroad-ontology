@@ -28,7 +28,7 @@ AIDM = ("hkbu", "/master-of-science-msc-in-ai-and-digital-media")
 
 @pytest.mark.parametrize(("page", "item", "expected", "scope"), [
     (AIBD, "programme_code", "62037", "programme"),
-    (AIBD, "offering_unit", "Faculty of Computer and Mathematical Sciences", "programme"),
+    (AIBD, "offering_unit", "计算机及数学科学学院", "programme"),
     (AIBD, "study_mode", "1 year (Full-time)", "programme"),
     (AIBD, "credits", "31", "programme"),
     (AIBD, "tuition_fee", "HK$13,500 per credit", "programme"),
@@ -36,7 +36,9 @@ AIDM = ("hkbu", "/master-of-science-msc-in-ai-and-digital-media")
     (AIBD, "contact_email", "dsai.tpg@polyu.edu.hk", "programme"),
     (AIBD, "language_requirement", "Overall Band score of 6.0", "school"),
     (P79, "programme_code", "P79", "programme"),
-    (P79, "offering_unit", "College of Computing", "programme"),
+    (P79, "offering_unit", "计算学院 · 数据科学系", "programme"),
+    (("cityu", "/p81"), "offering_unit", "创意媒体学院", "programme"),
+    (AIDM, "offering_unit", "传理学院", "programme"),
     (P79, "study_mode", "Full-time: 1 year", "programme"),
     (P79, "credits", "30", "programme"),
     (P79, "contact_email", "ds.go@cityu.edu.hk", "programme"),
@@ -55,7 +57,9 @@ AIDM = ("hkbu", "/master-of-science-msc-in-ai-and-digital-media")
 ])
 def test_details_come_with_the_level_of_the_page_that_states_them(page, item, expected, scope):
     r = parsed(*page)
-    assert expected in r.values[item] and r.scopes[item] == scope
+    cfg = next(c for c in site.load_schools().values() if c["code"] == page[0])
+    value = site.unit_name(cfg, r.values[item]) if item == "offering_unit" else r.values[item]
+    assert expected in value and r.scopes[item] == scope
 
 
 def test_what_the_site_does_not_state_is_recorded_as_such_and_not_listed_for_checking():
@@ -192,3 +196,12 @@ def test_the_programme_name_is_the_official_chinese_one_in_simplified_characters
     name = site.programme_name(cfg, r, "English name")
     assert name == expected if expected else name.startswith("理学硕士（") and "學" not in name
     assert site.programme_name({}, SimpleNamespace(entry=None, values={}), "English name") == "English name"  # 官网没有中文名
+
+
+def test_the_faculty_comes_from_the_breadcrumb_not_from_the_site_menu():
+    from server.program_knowledge.extensions.site_parsers import polyu
+    out = site.Parsed()
+    polyu.study_programme("""<a href="/cus">College of Undergraduate Studies (CUS)</a>
+      <nav aria-labelledby="system-breadcrumb"><ol><li>Programmes</li><li>Our Faculty and Schools</li><li>Graduate School</li></ol></nav>""",
+                          "https://www.polyu.edu.hk/x", out)
+    assert out.values["offering_unit"] == "Graduate School"

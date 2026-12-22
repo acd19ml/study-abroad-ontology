@@ -362,6 +362,11 @@ def programme_name(cfg: dict, parsed, english: str) -> str:
     return re.sub(r"\s+(?=（)|(?<=）)\s+", "", name)
 
 
+def unit_name(cfg: dict, unit: str | None) -> str | None:
+    """开设学院：官网中文名（页面只有英文的，由学校配置 unit_names 给出官网中文名）转成简体；配置没有的保留官网写法。"""
+    return _SIMPLIFIED.convert(cfg.get("unit_names", {}).get(unit, unit)) if unit else unit
+
+
 def extensions(projection, schools: dict, fetch, store=None) -> dict:
     req = projection.object("项目要求")
     prog_spec = projection.object("申请项目")
@@ -426,7 +431,8 @@ def extensions(projection, schools: dict, fetch, store=None) -> dict:
             "学校": {"学校名称": cfg["school_name"], "学校英文名称": cfg.get("school_en"), "国家或地区": cfg["region"]},
             "申请项目": {"项目名称": programme_name(cfg, r, name), "项目英文名称": name,
                         "官网页面集合": [u for _, u in pages(cfg, name, entry)],
-                        **{prog_names[c].name: v for c, v in r.values.items() if c in prog_names and c != "program_name"}},
+                        **{prog_names[c].name: v for c, v in r.values.items() if c in prog_names and c != "program_name"},
+                        **({prog_names["offering_unit"].name: unit_name(cfg, r.values["offering_unit"])} if "offering_unit" in r.values else {})},
             "项目要求": requirements,
             "申请批次": _round_records(r.rounds if "rounds" in r.sources else []),
             "最低申请条件项": [{"成绩项": k, "最低值": v}

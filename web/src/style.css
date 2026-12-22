@@ -46,6 +46,8 @@ li:nth-child(3n) .avatar { background: #f6e3c8; color: var(--amber); }
 .nav-row { display: flex; width: 100%; justify-content: space-between; gap: 8px; padding: 6px 10px; border: 0; border-radius: 8px; background: none;
   font: inherit; text-align: left; cursor: pointer; }
 .nav-row.nav-sub { padding-left: 20px; }
+.nav-row.nav-sub2 { padding-left: 32px; font-size: 13px; }
+.college-row > td { background: var(--subtle); font-weight: 600; }
 .nav-row.nav-on { background: var(--subtle); font-weight: 600; }
 .fact-basis { display: block; max-width: 100%; }
 .fact-row > .ant-space-item { min-width: 0; }

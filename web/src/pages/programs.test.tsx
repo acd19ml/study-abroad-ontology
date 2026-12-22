@@ -69,6 +69,25 @@ test("progress of a resync shows only while one is running, and programs can be 
   expect(screen.queryByRole("link", { name: "项目乙" })).toBeNull();
 });
 
+test("programs of a school are grouped by college, and a college can be picked on the left", async () => {
+  const [a, b] = LIST.groups[0].schools[0].programs;
+  serve(() => [200, { ...LIST, groups: [{ region: "地区甲", schools: [{ school_name: "学校甲", programs: [
+    { ...a, college: "学院甲" }, { ...b, college: "学院乙" }, { ...a, id: "p9", program_name: "项目丁", college: null }] }] }] }]);
+  page("/programs");
+  const list = within(await screen.findByTestId("programs"));
+  expect(list.getAllByRole("row").slice(1).map((r) => r.textContent!.slice(0, 3))).toEqual(["学院甲", "项目甲", "学院乙", "项目乙", "没写学", "项目丁"]);
+  await userEvent.click(screen.getByRole("button", { name: /学校甲/ }));
+  await userEvent.click(screen.getByRole("button", { name: /学院乙/ }));
+  expect(list.queryByRole("link", { name: "项目甲" })).toBeNull();
+  expect(list.getByRole("link", { name: "项目乙" })).toBeTruthy();
+});
+
+test("the overview of a program shows its English name", async () => {
+  serve((_, path) => [200, path === "/api/programs" ? LIST : { ...DETAIL, program_name_en: "Science of X" }]);
+  page("/programs/p1");
+  expect(await screen.findByText("Science of X")).toBeTruthy();
+});
+
 test("list groups programs by region and school and links each to its detail", async () => {
   serve(() => [200, LIST]);
   page("/programs");

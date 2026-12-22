@@ -88,7 +88,7 @@ objects:
     - key: offering_unit
       name: 开设学院
       type: 文本
-      meaning: 开设该项目的学院或学系，按官网写法；几个学院合办的都记
+      meaning: 开设该项目的学院，有学系的写在学院后面，用“ · ”隔开；用官网的中文名，统一为简体中文（Q-268）；几个学院合办的都记
       when_empty: 官网没写
       refs: [US-0401-AC10, Q-266]
   retired_keys: [school, school_en]  # 移到“学校”对象，项目经“项目所属学校”关联（Q-176）

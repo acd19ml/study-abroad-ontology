@@ -477,3 +477,10 @@ programs:
         options:
           selector: table:has(td:-soup-contains("Research Methods and Data Analysis"))
           marker: Research Methods and Data Analysis
+unit_names:   # 学院的官网中文名（Q-268）：https://www.hkbu.edu.hk/zh_hk.html
+  Faculty of Arts and Social Sciences: 文學及社會科學院
+  Faculty of Science and Technology: 科學與科技學院
+  School of Business: 工商管理學院
+  School of Chinese Medicine: 中醫藥學院
+  School of Communication: 傳理學院
+  School of Creative Arts: 創意藝術學院

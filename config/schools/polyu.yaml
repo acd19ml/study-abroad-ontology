@@ -22,3 +22,15 @@ programs:
     pages:
       - parser: bcc_curriculum
         url: https://www.polyu.edu.hk/lst/study/taught-postgraduate-programmes/ma-scheme-in-chinese-linguistics-and-translation/bilingual-corporate-communication/curriculum/
+unit_names:   # 学院的官网中文名（Q-268）：https://www.polyu.edu.hk/sc/education/faculties-schools-departments/
+  Faculty of Business: 工商管理学院
+  Faculty of Computer and Mathematical Sciences: 计算机及数学科学学院
+  Faculty of Construction and Environment: 建设及环境学院
+  Faculty of Engineering: 工程学院
+  Faculty of Health and Social Sciences: 医疗及社会科学院
+  Faculty of Humanities: 人文学院
+  Faculty of Science: 理学院
+  School of Design: 设计学院
+  School of Fashion and Textiles: 时装及纺织学院
+  School of Hotel and Tourism Management: 酒店及旅游业管理学院
+  Graduate School: 研究生院

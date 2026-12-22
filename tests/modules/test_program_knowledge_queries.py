@@ -59,13 +59,22 @@ def test_list_groups_by_region_and_school_with_latest_season_deadline_and_pendin
     assert r.status_code == 200
     assert r.json()["groups"] == [
         {"region": "中国香港", "schools": [{"school_name": "香港浸会大学", "programs": [
-            {"id": ids["新闻"], "program_name": "新闻学硕士", "program_name_en": None, "season": "2027-09", "next_deadline": None, "all_closed": True, "pending": 3},
-            {"id": ids["传理"], "program_name": "传理学硕士", "program_name_en": None, "season": "2027-09", "next_deadline": "2027-01-15", "all_closed": False, "pending": 1},
+            {"id": ids["新闻"], "program_name": "新闻学硕士", "program_name_en": None, "college": None, "season": "2027-09", "next_deadline": None, "all_closed": True, "pending": 3},
+            {"id": ids["传理"], "program_name": "传理学硕士", "program_name_en": None, "college": None, "season": "2027-09", "next_deadline": "2027-01-15", "all_closed": False, "pending": 1},
         ]}]},
         {"region": "英国", "schools": [{"school_name": "伦敦大学学院", "programs": [
-            {"id": ids["教育"], "program_name": "教育学硕士", "program_name_en": None, "season": "2027-09", "next_deadline": "2026-12-20", "all_closed": False, "pending": 0},
+            {"id": ids["教育"], "program_name": "教育学硕士", "program_name_en": None, "college": None, "season": "2027-09", "next_deadline": "2026-12-20", "all_closed": False, "pending": 0},
         ]}]},
     ]
+
+
+def test_list_gives_the_college_of_each_program_without_its_department(seeded, empty_db):
+    c, ids = seeded
+    with psycopg.connect(empty_db, autocommit=True) as db:
+        db.execute("UPDATE program SET offering_unit = '学院甲 · 学系乙' WHERE id = %s", (ids["新闻"],))
+        db.execute("UPDATE program SET offering_unit = '学院甲' WHERE id = %s", (ids["传理"],))
+    rows = [p for g in c.get("/api/programs", params={"school": "香港浸会大学"}).json()["groups"] for s in g["schools"] for p in s["programs"]]
+    assert [p["college"] for p in rows] == ["学院甲", "学院甲"]
 
 
 def test_list_filters_by_region_and_school(seeded):
