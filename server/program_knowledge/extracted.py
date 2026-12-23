@@ -72,8 +72,14 @@ def _tidy(cfg, url: str) -> str:
     return url.rstrip("/") if cfg.get("strip_slash") else url
 
 
+def _down(ex: FetchFailed) -> None:
+    """临时打不开的页面：任务失败后重试，不拿不全的页面去问大模型。已取到的页面留着，重试时只取没取到的。"""
+    if ex.kind == "network":
+        raise site.SiteError(f"官网页面暂时打不开：{ex.url}") from ex
+
+
 def collect(cfg: dict, starts: list[str], read) -> tuple[list[tuple[str, str]], dict[str, str]]:
-    """从起始页沿它下一级的链接找项目自己的页面：返回 [(网址, 文字)] 和取不到的 {网址: 原因}。
+    """从起始页沿它下一级的链接找项目自己的页面：返回 [(网址, 文字)] 和取不到的 {网址: 原因}；有页面临时打不开时抛 SiteError。
     只跟起始页路径之下、学校配置允许的网址；与申请有关的先取，数量和层数有上限。"""
     limits = cfg.get("crawl", {})
     skip = re.compile(limits["skip"], re.I) if limits.get("skip") else None
@@ -88,6 +94,7 @@ def collect(cfg: dict, starts: list[str], read) -> tuple[list[tuple[str, str]], 
         try:
             html = read(url)
         except FetchFailed as ex:
+            _down(ex)
             failed[url] = site.FETCH_REASONS[ex.kind]
             continue
         rows = page_lines(html)
@@ -478,6 +485,7 @@ def program(cfg: dict, name: str, entry: str | None, read, extract) -> tuple[Par
             rows = page_lines(read(url))
             common.append((url, "\n".join(rows)[:MAX_COMMON]))
         except FetchFailed as ex:
+            _down(ex)
             lost[url] = site.FETCH_REASONS[ex.kind]
     school = check(ask(cfg["school_name"] + "全校统一说明（适用于各授课型硕士）", common), common, seasons, COMMON) if common else Parsed()
     if hasattr(site.parser(cfg), "school_wide"):  # 版式固定的全校文件按规则读，取代大模型的结论

@@ -135,16 +135,24 @@ class FakeLlm:
 def env(empty_db, tmp_path):
     migrate(empty_db)
     model, html = FakeLlm(), dict(HTML)
-    app = create_app(empty_db, clock=lambda: NOW, fetch=lambda url: html[url], llm_client=model, data_dir=tmp_path, schools={"测试大学": CFG})
+    source = {"pages": html}
+    app = create_app(empty_db, clock=lambda: NOW, fetch=lambda url: source["pages"][url], llm_client=model, data_dir=tmp_path, schools={"测试大学": CFG})
     client = login(TestClient(app), "consultant")
+
+    def drain(minutes=0.5):
+        later = max(NOW, datetime.now(timezone.utc)) + timedelta(minutes=minutes)
+        worker.drain(empty_db, app.state.projection, app.state.registry, lambda: later)
 
     def resync():
         client.post("/api/programs/resync").raise_for_status()
-        later = max(NOW, datetime.now(timezone.utc)) + timedelta(minutes=1)
-        worker.drain(empty_db, app.state.projection, app.state.registry, lambda: later)
+        drain()
+        return programs()
+
+    def programs():
         rows = [p for g in client.get("/api/programs").json()["groups"] for s in g["schools"] for p in s["programs"]]
         return [client.get(f"/api/programs/{p['id']}").json() for p in rows]
-    return type("Env", (), {"resync": staticmethod(resync), "model": model, "html": html, "client": client, "db": empty_db, "projection": app.state.projection})
+    return type("Env", (), {"resync": staticmethod(resync), "drain": staticmethod(drain), "programs": staticmethod(programs),
+                            "use": staticmethod(lambda pages: source.update(pages=pages)), "model": model, "html": html, "client": client, "db": empty_db, "projection": app.state.projection})
 
 
 def test_a_new_programme_is_extracted_from_its_pages_and_waits_for_checking(env):
@@ -169,6 +177,30 @@ def test_syncing_again_without_changes_asks_the_model_nothing_and_changes_nothin
     assert len(env.model.calls) == n
     assert before["requirements"][0]["sources"] == after["requirements"][0]["sources"]
     assert before["requirements"][0]["pending"] == after["requirements"][0]["pending"] and after["requirements"][0]["changes"] == []
+
+
+@pytest.mark.parametrize("page", [SITE, SITE + "/admission", COMMON])
+def test_a_page_that_is_down_for_now_is_tried_again_instead_of_recording_half_a_programme(env, page):
+    from server.program_knowledge.fetch import FetchFailed
+    class Down(dict):
+        def __getitem__(self, url):
+            if url == page and self.get("down"):
+                raise FetchFailed(url, "network", "HTTP 500")
+            return super().__getitem__(url)
+    env.pages = Down(env.html, down="1")
+    env.html.clear()
+    env.use(env.pages)
+    assert env.resync() == []
+    sync = env.client.get("/api/programs/sync").json()
+    assert sync["running"] and [s["retrying"] for s in sync["schools"]] == [1]
+    env.drain(minutes=10)
+    env.drain(minutes=30)
+    [f] = env.client.get("/api/programs/sync").json()["failures"]
+    assert f["program_name"] == "Master of Arts in Testing" and page in f["reason"]  # 还没入库，是列表上的名称
+    env.pages["down"] = ""
+    env.client.post(f"/api/tasks/{f['task']}/retry").raise_for_status()
+    env.drain(minutes=31)
+    assert len(env.programs()) == 1 and env.programs()[0]["requirements"][0]["tuition_fee"]
 
 
 def test_a_change_on_the_site_waits_for_checking_while_the_recorded_value_stays(env):
