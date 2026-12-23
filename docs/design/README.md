@@ -9,8 +9,9 @@
 | 为什么做、为什么选这个方案 | [技术提案](technical-proposal-release1.md)；难回退的决定在 [ADR](../adr/) |
 | 系统整体由什么组成、怎样协作、怎样部署 | [总架构](architecture.md)，从“系统全景”看起 |
 | 业务语义模型的结构、构建和消费 | [语义模型架构](architecture/semantic-model.md)；字段和写法见[元模型标准](../../model/README.md) |
-| agent 怎样分层、怎样使用业务语义模型 | [agent 架构](architecture/agent.md) |
-| 前端、后端各自怎样分层 | 尚未写，见下 |
+| 使用大模型的功能怎样分层、编排和评测 | [agent 架构](architecture/agent.md) |
+| 后端怎样分层，读写经过哪些检查，模块怎样协作 | [后端架构](architecture/backend.md) |
+| 前端怎样分层 | 尚未写，见下 |
 | 接口、数据表、工程约定 | [实现设计](implementation.md) |
 | 某个模块的输入、输出、状态、出错处理 | [modules/](modules/) 下同名文件 |
 | 问 AI 的回答由谁产生、怎样引用 | [回答协议](modules/ask-ai-answer.md) |
@@ -21,9 +22,8 @@
 
 按此顺序写，每份经用户审阅再写下一份（工单 23）：
 
-1. `architecture/backend.md`：后端的分层与模块依赖，多数内容从总架构移入。
-2. `architecture/frontend.md`：前端的分层、组件与数据的关系。
-3. `modules/agent-tools.md`：工具和预定义查询的参数、返回和错误处理。
+1. `architecture/frontend.md`：前端的分层、组件与数据的关系。
+2. `modules/agent-tools.md`：工具和预定义查询的参数、返回和错误处理。
 
 ## 规则
 
