@@ -4,10 +4,14 @@
 # 节点 nodes
 #   name 名称；cell 所在的格（领域-环节）；source 来源：authored 人工编写 / collected 从代码或数据库采集
 #   id 编号的写法；when 同一编号前缀下用哪个字段区分类型；owner 不单独编号的成员所属的节点
-#   fields：type 见 types；required 是否必填；enum 取值
+#   说明：definition 定义；include_when 怎样判断是；exclude 不包括什么；example 例子
+#   fields：type 见 types；required 是否必填；required_when 何时必填 {字段: [取值]}，null 表示该字段未填，“关系.字段”表示所连节点的字段
+#     说明：meaning 含义；how 怎样写；not_here 不写在这里的内容及应写的位置；when_empty 不填代表什么；example 例子
+#     enum 取值：{取值: {name 名称, meaning 适用情况}}；取值本身就是名称的省略 name
+#   有 definition 的节点，说明必须写全（metamodel.py 检查）；其余节点暂用 note，逐批补写
 # 关系 relations
 #   from、to 起点和终点的节点类型；min、max 数量（max: n 为不限）；at 在 YAML 中写在起点的哪个键
-#   by 不手写的关系怎样得到；fields 关系自带的字段
+#   by 不手写的关系怎样得到；fields 关系自带的字段；说明同字段
 
 cells:
   BA-L1: 业务是什么
@@ -28,11 +32,40 @@ types:
   map: 名称到取值的对应
 
 common:   # BA 节点共有；按 owner 归属的成员没有 id
-  id: {type: key, required: true, note: 启用后不改、不复用}
-  name: {type: text, required: true}
-  status: {type: enum, required: true, enum: {draft: 草稿, active: 生效, deprecated: 停用}}
-  refs: {type: items, required: true, note: 出处：需求条目或业务陈述的编号}
-  description: {type: text, note: 其他字段不能表达的说明}
+  id:
+    type: key
+    required: true
+    meaning: 节点的稳定编号，数据、接口和运行记录都用它引用节点
+    how: 类型前缀.上下文.名称，小写英文和下划线；启用后不改，停用后不复用
+    example: act.apply.record_submitted
+  name:
+    type: text
+    required: true
+    meaning: 业务人员使用的名称，界面和 AI 都显示它
+    how: 与 GLOSSARY.md 一致；同类节点不重名。改名不改编号
+    example: 记录已递交
+  status:
+    type: enum
+    required: true
+    enum:
+      draft: {name: 草稿, meaning: 已写入模型，业务方还没有确认}
+      active: {name: 生效, meaning: 业务方已确认，系统按它执行}
+      deprecated: {name: 停用, meaning: 不再使用；保留节点，使历史记录仍能找到它}
+    meaning: 节点是否已经业务方确认、是否在用
+    not_here: 功能有没有上线不写在这里，由是否连到接口或处理函数得出
+    example: active
+  refs:
+    type: items
+    required: true
+    meaning: 出处，说明这项定义依据哪条需求或业务陈述
+    how: 写编号，不抄内容；至少一条
+    example: '[BR-34, US-1102, Q-180]'
+  description:
+    type: text
+    meaning: 帮助理解节点的补充说明
+    not_here: 已有专门字段的内容写在该字段；其他节点的定义不在这里重复
+    when_empty: 名称和其他字段已足够说明
+    example: 申请材料清单中的一项，对应一份材料的最终版本或所选分支
 
 nodes:
   # ---- BA-L1 范围
@@ -56,20 +89,73 @@ nodes:
     cell: BA-L1
     source: authored
     id: obj
+    definition: 业务上需要逐个区分、持续记录的事物
+    include_when: 能说出怎样区分两个实例，并且要记录它的多项信息，或者它有状态变化
+    exclude: 只有一个值的是记录属性；由其他数据算出的结论是业务事实；页面和报表不是业务对象
+    example: 学生、申请、PS 版本、清单项
     fields:
-      retired_keys: {type: items, note: 已停用、不得复用的成员编号}
-      maintained_by: {type: text, note: 不由业务活动写入时由谁维护}
+      retired_keys:
+        type: items
+        meaning: 已停用的属性编号，防止被重新用于别的含义
+        how: 停用属性时把它的编号移到这里，不删除
+        when_empty: 没有停用过属性
+        example: 'PS 版本：[check_notes]'
+      maintained_by:
+        type: text
+        meaning: 没有业务活动写入这个对象时，说明数据由谁、用什么方式维护
+        not_here: 有业务活动写入的不填，由活动的“写入”关系得出
+        when_empty: 由业务活动写入
+        example: 学校来源策略：学校配置
   attribute:
     name: 记录属性
     cell: BA-L1
     source: authored
     owner: object
+    definition: 业务对象上需要记录的一项信息，由人录入或由业务活动写入
+    include_when: 它是记录下来的，不能随时由其他数据算出
+    exclude: 随时能算出的结论是业务事实；指向另一个业务对象的是引用关系；对象的生命周期阶段是状态
+    example: PS 版本的“词数”，清单项的“确认日期”
     fields:
-      key: {type: key, required: true, note: 所属对象内唯一}
-      type: {type: enum, required: true, enum: {文本: 文本, 数值: 数值, 日期: 日期, 时间: 时间, 枚举: 枚举, 列表: 同类值的列表, 文件: 文件}, note: 业务类型，不是数据库类型；每项有多个字段的列表另建业务对象}
-      values: {type: values, note: 类型为枚举时必填}
-      meaning: {type: text, note: 名称不足以说明含义时填写}
-      when_empty: {type: text, note: 未录入时的含义}
+      key:
+        type: key
+        required: true
+        meaning: 属性在所属对象内的稳定编号
+        how: 小写英文和下划线，对象内唯一；启用后不改、不复用
+        example: word_count
+      type:
+        type: enum
+        required: true
+        enum:
+          文本: {meaning: 一段文字，不参与计算}
+          数值: {meaning: 用于比较或计算的数}
+          日期: {meaning: 只到某一天}
+          时间: {meaning: 需要精确到时刻}
+          枚举: {meaning: 只能从固定的几个取值中选}
+          列表: {meaning: 多个同类的简单值，每项只有一个值}
+          文件: {meaning: 上传的原始文件}
+        meaning: 业务上是哪一类值
+        not_here: 数据库类型和长度由表结构决定；每项有多个字段的列表另建业务对象，用组合关系连接
+        example: 确认日期的类型是“日期”
+      values:
+        type: values
+        required_when: {type: [枚举]}
+        meaning: 枚举允许的取值
+        how: 每项写编号和名称；取值要覆盖业务上的全部情况
+        when_empty: 类型不是枚举
+        example: '申请结果：{key: admitted, name: 录取}'
+      meaning:
+        type: text
+        meaning: 这项信息在业务上代表什么
+        how: 写清代表什么、由谁或怎样产生、容易误解的地方
+        not_here: 不填代表什么写在 when_empty；对它的限制写成约束规则；哪个活动写入由“写入”关系得出
+        when_empty: 名称已足够说明
+        example: 确认日期：客户确认这一项的日期
+      when_empty:
+        type: text
+        meaning: 某条数据没有这个值时，业务上代表什么
+        how: 区分“还没有做”“不适用”和“官网没写”，它们的后续处理不同
+        when_empty: 没有值时没有特别的业务含义
+        example: 确认日期：未确认；项目代码：官网没写
   state:
     name: 状态
     cell: BA-L1
@@ -95,13 +181,57 @@ nodes:
     cell: BA-L1
     source: authored
     id: act
+    definition: 某个角色为达到一个业务结果做的一件事，成功后业务数据或状态发生变化
+    include_when: 能说出谁做、做完改变了什么；要么整件做成，要么不做
+    exclude: 只查看、不改变数据的是查询类逻辑工具；页面上的一次点击或一步填写不单独算活动
+    example: 核对单项要求、记录清单项确认、记录已递交
     fields:
-      needs: {type: items, note: 所需信息：做这件事的人这次提供的信息。每项含 name、meaning，可有 values（业务取值）和 by（调用方输入、AI 理解、系统）；不写参数名和数据类型}
-      pre: {type: text, note: 前置条件的文字}
-      pre_check: {type: expr, note: 前置条件的表达式}
-      execution_level: {type: enum, enum: {自动执行: 自动执行, 执行后复核: 执行后复核, 执行前确认: 执行前确认, 仅人工: 仅人工}, note: AI 参与的程度；执行角色为系统时不填，其余必填}
-      post.effect: {type: text, required: true, note: 结果说明}
-      post.fixed: {type: map, note: 由系统写入的固定值}
+      needs:
+        type: items
+        meaning: 所需信息，做这件事时必须由执行者当场提供的信息
+        how: 每项写 name、meaning，可以加 values（业务取值）和 by（来源：调用方输入、AI 理解、系统）；用业务名称
+        not_here: 参数名、数据类型、是否必填属于接口；从已有数据能读到的写在“参考”；系统自动填的写在 post.fixed
+        when_empty: 除了选定作用的对象，不需要再提供信息
+        example: 核对单项要求：要求项、核对方式（确认原值、更正）、核实后的值、官网依据
+      pre:
+        type: text
+        meaning: 前置条件，开始做这件事之前必须满足的状态
+        how: 用“对象.成员 = 取值”写，与 pre_check 含义相同
+        not_here: 与提供的信息或写入后的结果有关的限制写成约束规则
+        when_empty: 任何时候都可以做
+        example: 申请.待递交 = 是
+      pre_check:
+        type: expr
+        meaning: 前置条件的表达式，系统执行前按它判断
+        how: pre 能写成表达式的必须写；写不成的，在 pre 中说明由谁判断
+        when_empty: 没有前置条件，或条件不能由系统判断
+        example: '["申请.待递交", "=", "是"]'
+      execution_level:
+        type: enum
+        required_when: {由…执行.kind: [human, agent]}
+        enum:
+          自动执行: {meaning: AI 直接完成，不逐次复核，只做抽查；用于出错代价小、容易更正的活动}
+          执行后复核: {meaning: AI 先完成，结果停在系统内，由人看过才往下走}
+          执行前确认: {meaning: AI 准备好内容，人确认后才写入}
+          仅人工: {meaning: AI 只提供信息，由人自己做；用于记录学生或客户在系统外的确认}
+        meaning: 这件事由 AI 做或代人做时，人在哪一步把关
+        how: 按两点决定：做错的代价多大；错误流到学生、客户或学校之前能不能被发现
+        not_here: 谁有权做由“由…执行”关系和登录权限决定
+        when_empty: 由系统按规则完成，不涉及 AI
+        example: 起草 PS：执行后复核
+      post.effect:
+        type: text
+        required: true
+        meaning: 活动成功后，业务上发生了什么变化
+        how: 一到三句，只写结果
+        not_here: 能不能做写在 pre 或约束规则；需要提供什么写在 needs；之后自动做的事写成策略；做法和界面操作不写
+        example: 核对单项要求：该项记为已核实，更新出处和核实日期，并从待核对中移除
+      post.fixed:
+        type: map
+        meaning: 由系统写入、执行者不能选择的固定值
+        how: 键写“对象.属性”，值写业务取值；该属性同时列在“写入”中
+        when_empty: 写入的值都来自执行者或计算
+        example: '上传手动稿件：{PS 版本.来源: 手动上传}'
   role:
     {name: 角色, cell: BA-L1, source: authored, id: role, fields: {kind: {type: enum, required: true, enum: {human: 人, agent: AI, system: 系统}}}}
   event:
@@ -134,12 +264,49 @@ nodes:
     source: authored
     id: rule
     when: {use: constraint}
+    definition: 对业务活动或业务对象的一条限制，写明在什么条件下拒绝、提示或转交人处理
+    include_when: 能写成“如果出现某种情况，就不允许、要提示或要转人工”
+    exclude: 规定怎样算的是计算规则；只给出判断结论、不限制任何事的是业务事实；几种做法都对、要由人选的是决策场景
+    example: 更正须给核实后的值、超过已查明长度限制的不得判为合格
     fields:
-      condition: {type: text, required: true, note: 条件的文字}
-      check: {type: expr, note: 条件的表达式}
-      params: {type: map, note: 条件中不在模型里的输入及其来源}
-      result: {type: enum, required: true, enum: {deny: 拒绝, flag: 提示, escalate: 转人工, allow: 允许}}
-      scope: {type: enum, enum: {整次: 拦截整次活动, 逐项: 只剔除违反的项}, note: 缺省为整次}
+      condition:
+        type: text
+        required: true
+        meaning: 触发这条规则的情况
+        how: 写违反时的情况，不写应该怎样；用“对象.成员”表示数据
+        not_here: 触发后的处理写在 result；判断口径写在业务事实，这里引用它
+        example: 顾问选更正，却没有给出核实后的值
+      check:
+        type: expr
+        meaning: 条件的表达式，成立即为触发
+        how: condition 能写成表达式的必须写；按活动写入后的数据判断；要看写入前的状态，写成活动的前置条件
+        when_empty: 由“由…执行检查”指向的活动前置条件判断，或条件不能由系统判断
+        example: '{"all": [["PS 版本.状态", "in", ["检查合格", "学生已最终确认"]], ["PS 版本.是否超长", "=", "是"]]}'
+      params:
+        type: map
+        meaning: 条件中用到、但业务数据里没有的输入
+        how: 名称对应 by（来源：调用方输入、AI 理解、系统）和 values（可选取值）；与活动的所需信息同名的，表示同一项信息
+        when_empty: 条件只用到已有的业务数据
+        example: '{核对方式: {by: 调用方输入, values: [确认原值, 更正]}}'
+      result:
+        type: enum
+        required: true
+        enum:
+          deny: {name: 拒绝, meaning: 不允许执行或写入，返回违反的规则}
+          flag: {name: 提示, meaning: 允许执行，把问题告诉执行者}
+          escalate: {name: 转人工, meaning: 允许执行，由顾问决定下一步}
+          allow: {name: 允许, meaning: 明确说明这种情况不受限制；只在容易被误认为有限制时使用}
+        meaning: 触发后怎样处理
+        example: 更正须给核实后的值：deny
+      scope:
+        type: enum
+        enum:
+          整次: {meaning: 整次活动都不执行}
+          逐项: {meaning: 活动逐项处理时，只去掉违反的项，其余照常写入}
+        meaning: 拒绝的范围
+        how: 只在 result 为 deny 时有意义
+        when_empty: 整次
+        example: 月度同步不覆盖手动修正：逐项
   calculation_rule:
     name: 计算规则
     cell: BA-L1
@@ -155,13 +322,48 @@ nodes:
     cell: BA-L1
     source: authored
     id: fact
+    definition: 按固定口径从已有数据得出的一个结论
+    include_when: 它的值由其他数据决定，而且规则、活动或人的判断要用到它
+    exclude: 由人录入或活动写入的信息是记录属性；带有允许或拒绝含义的是约束规则
+    example: 待递交、是否超长、达标判断
     fields:
-      values: {type: values, required: true, note: 可能的取值}
-      definition: {type: text, required: true, note: 口径的文字}
-      expr: {type: expr, required: true, note: 口径的表达式}
-      when_missing: {type: text, required: true, note: 缺数据时的取值}
-      retained: {type: bool, required: true, note: 业务上是否要保留当时的结论}
-      params: {type: map, note: 口径中不在模型里的输入及其来源}
+      values:
+        type: values
+        required: true
+        meaning: 可能的全部结论
+        how: 覆盖所有情况，包括判断不了的；retained 为是时每项写编号和名称，否则可以只写名称
+        example: 是否超长：是、否、不判定
+      definition:
+        type: text
+        required: true
+        meaning: 口径，说明根据哪些数据、怎样得出每个结论
+        how: 逐个说明取值在什么情况下成立，用“对象.成员”表示数据
+        not_here: 得出结论后怎样处理写成约束规则或策略；界面怎样显示不写
+        example: 待递交：申请处于准备中，材料已全部定稿，且申请材料清单的每一项都已确认，为“是”
+      expr:
+        type: expr
+        required: true
+        meaning: 口径的表达式，系统按它计算
+        how: 按顺序列出各取值的条件，取第一个成立的，最后写其余情况的取值；结果与 definition 一致
+        example: '全部确认：{"cases": [{"when": {"all": [{"exists": "申请材料清单.清单项"}, {"every": "申请材料清单.清单项", "then": ["清单项.确认日期", "已录入"]}]}, "value": "是"}], "else": "否"}'
+      when_missing:
+        type: text
+        required: true
+        meaning: 需要的数据不存在时取哪个结论
+        how: 从 values 中选；不能把“不知道”当成“没问题”
+        example: 达标判断：未知
+      retained:
+        type: bool
+        required: true
+        meaning: 是否保存得出的结论
+        how: 业务上要能查到当时的结论和依据时为“是”；否则为“否”，每次使用时重新计算
+        example: 达标判断：是；待递交：否
+      params:
+        type: map
+        meaning: 口径中用到、但业务数据里没有的输入
+        how: 名称对应 by（来源）
+        when_empty: 只用到已有的业务数据
+        example: '目标批次窗口：{今天: {by: 系统：学校所在地的当天日期}}'
   # ---- BA-L2
   scene:
     {name: 决策场景, cell: BA-L2, source: authored, id: scn, fields: {}}
@@ -249,31 +451,31 @@ relations:
   - {key: flows, name: 包含, from: [value_stream], to: [flow], min: 1, max: n, at: flows}
   - {key: activities, name: 包含, from: [flow], to: [activity], min: 1, max: n, at: activities, fields: {序号: 列表中的位置, kind: main 主要步骤；correction 更正操作}}
   - {key: main_object, name: 主对象, from: [flow], to: [object], min: 1, max: 1, at: main_object}
-  - {key: members, name: 包含, from: [object], to: [attribute, state, extension], min: 0, max: n, at: attributes、states、extension_points}
-  - {key: identity, name: 由…标识, from: [object], to: [attribute, object], min: 1, max: n, at: identity}
-  - {key: composition, name: 组合, from: [object], to: [object], min: 0, max: n, at: relations, fields: {id: 编号, name: 名称, cardinality: 基数}, note: 成员随所属对象存在}
-  - {key: reference, name: 引用, from: [object], to: [object], min: 0, max: n, at: relations, fields: {id: 编号, name: 名称, cardinality: 基数}, note: 指向独立存在的对象}
-  - {key: association, name: 关联, from: [object], to: [object], min: 0, max: n, at: relations, fields: {id: 编号, name: 名称, cardinality: 基数}, note: 两个独立对象之间的联系}
-  - {key: recorded_by, name: 由…录入, from: [attribute], to: [role], min: 0, max: 1, at: recorded_by, note: 只在没有业务活动写入时填写}
-  - {key: capability, name: 属于, from: [activity], to: [capability], min: 1, max: 1, at: capability}
-  - {key: role, name: 由…执行, from: [activity], to: [role], min: 1, max: 1, at: role}
-  - {key: confirmed_by, name: 由…确认, from: [activity], to: [role], min: 0, max: 1, at: confirmed_by}
-  - {key: acts_on, name: 作用于, from: [activity], to: [object], min: 1, max: 1, at: acts_on}
-  - {key: reads, name: 参考, from: [activity], to: [object, fact], min: 0, max: n, at: reads}
-  - {key: creates, name: 创建, from: [activity], to: [object], min: 0, max: n, at: post.creates}
-  - {key: writes, name: 写入, from: [activity], to: [attribute, fact, object], min: 0, max: n, at: post.writes, note: 指向业务对象时表示写入多对多引用}
-  - {key: removes, name: 删除, from: [activity], to: [object], min: 0, max: n, at: post.removes}
-  - {key: transitions, name: 转换, from: [activity], to: [state], min: 0, max: n, by: 状态的 transitions.by}
-  - {key: emits, name: 产生, from: [activity], to: [event], min: 0, max: n, at: post.emits}
+  - {key: members, name: 包含, from: [object], to: [attribute, state, extension], min: 0, max: n, at: attributes、states、extension_points, meaning: 对象由哪些属性、状态和扩展点组成, example: 申请 包含 所选分支、状态}
+  - {key: identity, name: 由…标识, from: [object], to: [attribute, object], min: 1, max: n, at: identity, meaning: 业务上靠哪几项唯一确定一个实例, not_here: 数据库主键不写在这里, example: PS 版本 由 PS 稿件、版本号 标识}
+  - {key: composition, name: 组合, from: [object], to: [object], min: 0, max: n, at: relations, fields: {id: 编号, name: 名称, cardinality: 基数}, meaning: 终点是起点的组成部分，不能离开它单独存在, not_here: 能独立存在、只是被指向的用“引用”, example: 申请材料清单 组合 清单项}
+  - {key: reference, name: 引用, from: [object], to: [object], min: 0, max: n, at: relations, fields: {id: 编号, name: 名称, cardinality: 基数}, meaning: 起点指向一个独立存在的对象，起点的定义依赖它, not_here: 随起点一起产生和消失的用“组合”；两边都不依赖对方的用“关联”, example: 申请 引用 学生}
+  - {key: association, name: 关联, from: [object], to: [object], min: 0, max: n, at: relations, fields: {id: 编号, name: 名称, cardinality: 基数}, meaning: 两个独立对象之间的联系，删除一方不影响另一方的定义, not_here: 其中一方必须指明另一方才成立的用“引用”, example: 学校 关联 申请项目}
+  - {key: recorded_by, name: 由…录入, from: [attribute], to: [role], min: 0, max: 1, at: recorded_by, meaning: 这项信息由哪个角色直接录入, not_here: 有业务活动写入的不填, example: PS 编写标准的“版本”由顾问录入}
+  - {key: capability, name: 属于, from: [activity], to: [capability], min: 1, max: 1, at: capability, meaning: 活动属于哪项业务能力, not_here: 活动在流程中的位置由业务流的“包含”表示, example: 记录已递交 属于 递交管理}
+  - {key: role, name: 由…执行, from: [activity], to: [role], min: 1, max: 1, at: role, meaning: 谁做这件事。确认发生在系统外、由顾问录入的，执行角色是顾问, not_here: 实际作出确认的人用“由…确认”, example: 记录清单项确认 由顾问执行}
+  - {key: confirmed_by, name: 由…确认, from: [activity], to: [role], min: 0, max: 1, at: confirmed_by, meaning: 活动记录的是谁在系统外作出的确认, not_here: 在系统中操作的人用“由…执行”, example: 记录清单项确认 由客户确认}
+  - {key: acts_on, name: 作用于, from: [activity], to: [object], min: 1, max: 1, at: acts_on, meaning: 活动针对哪个对象的实例，执行时先选定它；前置条件从它开始读取, not_here: 只是读取的用“参考”；新产生的用“创建”, example: 记录已递交 作用于 申请}
+  - {key: reads, name: 参考, from: [activity], to: [object, fact], min: 0, max: n, at: reads, meaning: 活动要用到、但不修改的已有数据, not_here: 被修改的用“写入”；要当场提供的写在 needs；只在前置条件中出现的由“条件引用”得出, example: 检查 PS 参考 项目要求}
+  - {key: creates, name: 创建, from: [activity], to: [object], min: 0, max: n, at: post.creates, meaning: 活动会新建哪些对象的实例, not_here: 只修改已有实例的用“写入”, example: 上传手动稿件 创建 PS 版本}
+  - {key: writes, name: 写入, from: [activity], to: [attribute, fact, object], min: 0, max: n, at: post.writes, meaning: 活动会改变哪些属性，或者写入哪个需要保存的业务事实；列出全部可能写入的, not_here: 状态的变化用“转换”；新建实例用“创建”, example: 记录清单项确认 写入 清单项.确认日期}
+  - {key: removes, name: 删除, from: [activity], to: [object], min: 0, max: n, at: post.removes, meaning: 活动可能删除哪些对象的实例, not_here: 停用、作废但仍保留记录的用“转换”, example: 录入手动修正 删除 待核对项}
+  - {key: transitions, name: 转换, from: [activity], to: [state], min: 0, max: n, by: 状态的 transitions.by, meaning: 活动使对象从哪个状态变为哪个状态；写在状态的转换中，活动不重复写, example: 记录已递交 使 申请 由准备中变为已递交}
+  - {key: emits, name: 产生, from: [activity], to: [event], min: 0, max: n, at: post.emits, meaning: 活动成功后产生什么事件，供策略接着处理, not_here: 事件引起的后续活动写成策略, example: 记录已递交 产生 申请已递交}
   - {key: trigger, name: 由…触发, from: [policy], to: [event], min: 0, max: n, at: trigger}
   - {key: then, name: 发起, from: [policy], to: [activity, scene], min: 1, max: 1, at: then}
-  - {key: constrains, name: 约束, from: [constraint_rule], to: [activity, object], min: 1, max: n, at: applies_to}
-  - {key: protects, name: 保护, from: [constraint_rule], to: [object], min: 0, max: 1, at: protects, note: 保护的对象与约束的对象不同时填写}
-  - {key: enforced_by, name: 由…执行检查, from: [constraint_rule], to: [activity], min: 0, max: 1, at: enforced_by, note: 条件与该活动的前置条件相同}
+  - {key: constrains, name: 约束, from: [constraint_rule], to: [activity, object], min: 1, max: n, at: applies_to, meaning: 规则限制哪些活动或对象。指向对象时，任何活动写入该对象都要检查, not_here: 条件中读取的对象由“条件引用”得出, example: 更正须给核实后的值 约束 核对单项要求}
+  - {key: protects, name: 保护, from: [constraint_rule], to: [object], min: 0, max: 1, at: protects, meaning: 规则不让哪个对象被改动，用于逐项检查时确定要剔除的行, not_here: 与约束的对象相同时不填, example: 月度同步不覆盖手动修正 保护 项目要求}
+  - {key: enforced_by, name: 由…执行检查, from: [constraint_rule], to: [activity], min: 0, max: 1, at: enforced_by, meaning: 这条规则由哪个活动的前置条件负责检查，规则本身不再重复判断, not_here: 规则自己有 check 的不填, example: 不是待递交不得记已递交 由“记录已递交”执行检查}
   - {key: calculates, name: 适用于, from: [calculation_rule], to: [object], min: 1, max: n, at: applies_to}
-  - {key: of, name: 属于, from: [fact], to: [object], min: 1, max: 1, at: of}
-  - {key: basis, name: 依据, from: [fact], to: [object, attribute], min: 0, max: n, at: basis, note: 保留结论时一并记录}
-  - {key: rejudge_on, name: 因…重新判定, from: [fact], to: [event], min: 0, max: n, at: rejudge_on}
+  - {key: of, name: 属于, from: [fact], to: [object], min: 1, max: 1, at: of, meaning: 结论说的是哪个对象, not_here: 计算时读取的其他对象由“条件引用”得出, example: 待递交 属于 申请}
+  - {key: basis, name: 依据, from: [fact], to: [object, attribute], min: 0, max: n, at: basis, meaning: 保存结论时，一并记下当时使用的数据, not_here: 不保存结论的不填, example: 达标判断 依据 背景事实、项目要求}
+  - {key: rejudge_on, name: 因…重新判定, from: [fact], to: [event], min: 0, max: n, at: rejudge_on, meaning: 发生什么事件后，已保存的结论要重新得出, not_here: 不保存结论的不填，它每次使用时都会重新计算, example: 达标判断 因 背景事实已补充或更正 重新判定}
   - {key: serves, name: 用于, from: [extension], to: [activity], min: 1, max: n, at: serves}
   - {key: implements_rule, name: 落实, from: [extension], to: [constraint_rule, calculation_rule, fact], min: 0, max: 1, at: implements}
   - {key: maps_to, name: 对应, from: [term], to: any_ba, min: 0, max: 1, at: maps_to}

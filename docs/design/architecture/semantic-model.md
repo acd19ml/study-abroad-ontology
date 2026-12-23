@@ -74,35 +74,86 @@ flowchart TB
 
 ### 2.3 关系
 
+以下四张图合起来是全部关系。箭头从填写关系的一端出发。
+
+**范围与结构**
+
 ```mermaid
 flowchart LR
-  subgraph L1[BA-L1]
-    FLOW[业务流] -->|包含| ACT[业务活动]
-    ACT -->|由…执行| ROLE[角色]
-    ACT -->|作用于、参考、写入| OBJ[业务对象]
-    FACT[业务事实] -->|属于| OBJ
-    RULE[约束规则] -->|约束| ACT
-    RULE -->|条件引用| FACT
-    ACT -->|产生| EVT[事件]
-    POL[策略] -->|由…触发| EVT
-  end
-  subgraph L2[BA-L2]
-    SCN[决策场景] -->|候选| PLAN[方案]
-  end
-  subgraph L3[BA-L3、AA-L3]
-    TOOL[逻辑工具] -->|绑定| PT[物理工具]
-  end
-  subgraph IMPL[AA-L1、IA-L1]
-    API[接口]
-    TBL[表]
-  end
-  ACT -->|推出| TOOL
-  TOOL -->|查询| OBJ
-  PLAN -->|办理| TOOL
-  PT -->|调用| API
-  ACT -->|实现| API
-  OBJ -->|实现| TBL
+  VS[价值流] -->|包含| FLOW[业务流]
+  FLOW -->|包含| ACT[业务活动]
+  FLOW -->|主对象| OBJ[业务对象]
+  ACT -->|属于| CAP[业务能力]
+  OBJ -->|组合、引用、关联| OBJ
+  OBJ -->|包含、由…标识| ATTR[记录属性]
+  OBJ -->|由…标识| OBJ
+  OBJ -->|包含| ST[状态]
+  OBJ -->|包含| EXT[扩展点]
+  ATTR -->|由…录入| ROLE[角色]
 ```
+
+**行为：谁做什么，引发什么**
+
+```mermaid
+flowchart LR
+  ACT[业务活动] -->|由…执行、由…确认| ROLE[角色]
+  ACT -->|作用于、参考、创建、写入、删除| OBJ[业务对象]
+  ACT -->|写入| ATTR[记录属性]
+  ACT -->|转换| ST[状态]
+  ACT -->|参考、写入| FACT[业务事实]
+  ACT -->|产生| EVT[事件]
+  POL[策略] -->|由…触发| EVT
+  POL -->|发起| ACT
+  POL -->|发起| SCN[决策场景]
+  EXT[扩展点] -->|用于| ACT
+  EXT -->|落实| CR[约束规则]
+  EXT -->|落实| CAL[计算规则]
+  EXT -->|落实| FACT
+```
+
+**判断：能不能做，由谁选**
+
+```mermaid
+flowchart LR
+  CR[约束规则] -->|约束、由…执行检查| ACT[业务活动]
+  CR -->|约束、保护| OBJ[业务对象]
+  CAL[计算规则] -->|适用于| OBJ
+  FACT[业务事实] -->|属于、依据| OBJ
+  FACT -->|依据| ATTR[记录属性]
+  FACT -->|因…重新判定| EVT[事件]
+  REC[场景识别规则] -->|识别| SCN[决策场景]
+  SCN -->|候选| PLAN[方案]
+  ENA[方案启用规则] -->|启用| PLAN
+  PLAN -->|由…选定| ROLE[角色]
+```
+
+**行动与实现：从业务到接口和表**
+
+```mermaid
+flowchart LR
+  PLAN[方案] -->|办理| TOOL[逻辑工具]
+  ACT[业务活动] -->|推出| TOOL
+  TOOL -->|查询| OBJ[业务对象]
+  TOOL -->|绑定| PT[物理工具]
+  PT -->|调用| API[接口]
+  ACT -->|实现| API
+  ACT -->|实现| HD[处理函数]
+  OBJ -->|实现| TBL[表]
+  OBJ -->|实现| COL[列]
+  ATTR[记录属性] -->|实现| COL
+  ST[状态] -->|实现| COL
+  FACT[业务事实] -->|实现| TBL
+  TBL -->|包含| COL
+  TBL -->|外键| TBL
+```
+
+另有三种关系连到很多种节点，没有画出：
+
+- **限界上下文 包含** 该上下文的全部业务节点；
+- **业务术语 对应** 任意一个业务节点；
+- **条件引用**：业务活动、策略、状态、业务事实和各类规则，指向其表达式用到的记录属性、状态、业务事实和业务对象。
+
+每种关系的含义、数量和填写位置见[元模型表格](../generated/metamodel.md)。
 
 | 关系的来源 | 示例 |
 |---|---|
