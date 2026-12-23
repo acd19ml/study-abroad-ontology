@@ -388,7 +388,8 @@ nodes:
         type: items
         required: true
         item:
-          name: {required: true, meaning: 业务名称}
+          name: {meaning: 业务名称；写了 attribute 时可省略}
+          attribute: {meaning: 对应的记录属性，名称、类型和取值沿用它}
           meaning: {meaning: 名称不足以说明时填写}
         meaning: 事件携带的数据，供策略判断条件和后续活动使用
         how: 只放后续处理要用、而事后查不到的内容，如变化前的值；与代码实际写入的一致
@@ -413,14 +414,14 @@ nodes:
       when:
         type: text
         meaning: 触发后还要满足的条件
-        how: 用“对象.成员 = 取值”写，与 when_check 含义相同
+        how: 用“对象.成员 = 取值”写；用到事件携带的数据写“事件.名称”；与 when_check 含义相同
         not_here: 发起决策场景的，条件写在场景识别规则，不在这里重复；后续活动本身能不能做写在活动的 pre
         when_empty: 每次触发都发起
         example: 申请.还没递交 = 是
       when_check:
         type: expr
         meaning: 条件的表达式
-        how: when 能写成表达式的必须写；对每个后续活动作用的实例分别判断
+        how: when 能写成表达式的必须写，两者的条件要一样多；对每个后续活动作用的实例分别判断
         when_empty: 没有条件，或条件不能由系统判断
         example: '["申请.还没递交", "=", "是"]'
   extension:
@@ -903,6 +904,7 @@ relations:
   - {key: refers, name: 条件引用, from: [activity, policy, state, constraint_rule, calculation_rule, fact, recognize_rule, enable_rule], to: [attribute, state, fact, object], min: 0, max: n, by: 表达式中引用的名称, meaning: 条件或口径用到哪些数据，用于分析改动影响, not_here: 不手写，由表达式得出, example: 不是待递交不得记已递交 引用 待递交}
   # ---- BA-L2 格内
   - {key: plans, name: 候选, from: [scene], to: [plan], min: 2, max: n, at: plans, meaning: 场景中有哪些可选做法，至少两个, not_here: 只有一种做法的不建场景, example: 未达标后是否仍申请 候选 仍申请、不申请}
+  - {key: about, name: 针对, from: [scene], to: [object], min: 1, max: 1, at: about, meaning: 为哪个对象的实例作选择；识别和启用条件从它开始读取, not_here: 条件中读取的其他对象由“条件引用”得出, example: 未达标后是否仍申请 针对 申请}
   - {key: recognizes, name: 识别, from: [recognize_rule], to: [scene], min: 1, max: 1, at: result, meaning: 条件成立时出现哪个场景, example: 申请未达标且客户未确认 识别 未达标后是否仍申请}
   - {key: enables, name: 启用, from: [enable_rule], to: [plan], min: 1, max: 1, at: result, meaning: 条件成立时哪个方案可选, example: 网申递交后仍能修改 启用 在网申系统补充成绩}
   - {key: chosen_by, name: 由…选定, from: [plan], to: [role], min: 0, max: 1, at: chosen_by, required_when: {selection: [human]}, meaning: 谁来选。选的人不使用系统时，由顾问询问后录入, example: 仍申请 由客户选定}
@@ -929,7 +931,7 @@ constraints:
   - BA 节点不写接口、表和页面的细节
   - 状态转换由业务活动引起，每个状态都能到达
   - 写入的属性和业务事实存在；每个属性有写入它的业务活动、录入角色或维护来源
-  - 条件只引用已有的属性、状态、业务事实和业务对象，或声明过的所需信息和输入
+  - 条件只引用已有的属性、状态、业务事实和业务对象，声明过的所需信息和输入，或触发事件携带的数据
   - 有文字条件的，能写成表达式的必须写；关键例子的计算结果与期望一致
   - 业务活动、业务对象、接口和表，没有对应的实现或业务定义时写明原因
   - 已上线的逻辑工具绑定到存在的接口，所需信息与接口参数能够对应

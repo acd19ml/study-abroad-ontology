@@ -124,6 +124,7 @@ flowchart LR
   FACT -->|因…重新判定| EVT[事件]
   REC[场景识别规则] -->|识别| SCN[决策场景]
   SCN -->|候选| PLAN[方案]
+  SCN -->|针对| OBJ
   ENA[方案启用规则] -->|启用| PLAN
   PLAN -->|由…选定| ROLE[角色]
 ```
