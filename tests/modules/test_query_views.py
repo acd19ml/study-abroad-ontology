@@ -62,6 +62,19 @@ def test_several_students_with_the_same_name_are_offered_instead_of_picking_one(
     assert out["状态"] == "多个候选" and len(out["候选"]) == 2 and all(x["类型"] == "学生" and x["名称"] for x in out["候选"])
 
 
+def test_students_of_the_same_name_are_told_apart_the_same_way_on_pages_and_in_answers(env, ask):  # noqa: F811
+    aid, _, _ = env.application()
+    first = env.get("/students")["students"][0]
+    env.post("/students", {"name": first["name"], "study_status": "graduated", "distinction": "浙大新闻"})
+    shown = f"{first['name']}（{first['created_on']} 建档）"
+    assert env.get(f"/applications/{aid}")["student_name"] == shown == env.get("/active-applications")["applications"][0]["student_name"]
+    out = ask("学生详情", 学生=first["name"])
+    assert out["状态"] == "多个候选" and {x["名称"] for x in out["候选"]} == {shown, f"{first['name']}（浙大新闻）"}
+    assert ask("学生详情", 学生=f"{first['name']}（浙大新闻）")["数据"]["学业状态"] == "已毕业"  # 照候选的名称再问，找到唯一的一位
+    [row] = ask("申请列表", 学生=shown)["数据"]["列表"]
+    assert row["学生"]["名称"] == shown and row["申请"]["名称"].startswith(shown)
+
+
 def test_a_wrong_filter_value_gives_the_choices_and_no_rows(env, ask):  # noqa: F811
     env.application()
     out = ask("申请列表", 状态="进行中")

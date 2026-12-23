@@ -18,16 +18,52 @@ def client(empty_db):
     return login(TestClient(create_app(empty_db, clock=lambda: NOW)), "consultant")
 
 
-def test_creating_a_student_records_today_and_the_consultant_and_rejects_the_same_name_on_the_same_day(client):
-    r = client.post("/api/students", json={"name": "林晓", "study_status": "undergraduate"})
+def _create(client, name, status="undergraduate", **more):
+    return client.post("/api/students", json={"name": name, "study_status": status, **more})
+
+
+def _id(r):
     assert r.status_code == 200, r.text
-    sid = r.json()["written"]["student"][0]
-    d = client.get(f"/api/students/{sid}").json()
-    assert (d["name"], d["created_on"], d["study_status"]) == ("林晓", "2026-12-20", "undergraduate")
+    return r.json()["written"]["student"][0]
+
+
+def test_creating_a_student_records_today_and_the_consultant(client):
+    d = client.get(f"/api/students/{_id(_create(client, '林晓'))}").json()
+    assert (d["name"], d["shown_name"], d["created_on"], d["study_status"]) == ("林晓", "林晓", "2026-12-20", "undergraduate")
     assert d["responsible_consultant"] == client.get("/api/me").json()["login"]
-    again = client.post("/api/students", json={"name": "林晓", "study_status": "graduated"})
-    assert again.status_code == 409
-    assert "姓名" in again.json()["detail"]
+
+
+def test_a_second_student_of_the_same_name_needs_a_distinction_whenever_the_first_was_created(client):
+    """基于模型的测试给不出“同名学生数”（接口算出），在这里覆盖（Q-294）。"""
+    first = _id(_create(client, "林晓"))
+    with psycopg.connect(client.app.state.db_url, autocommit=True) as db:
+        db.execute("UPDATE student SET created_on = '2026-11-01' WHERE id = %s", (first,))
+    refused = _create(client, " 林晓 ", distinction="  ")
+    assert (refused.status_code, refused.json()["kind"]) == (409, "duplicate")  # 两位都没有区分说明：唯一约束先拦下
+    second = _id(_create(client, "林晓", distinction=" 浙大新闻 "))
+    assert _create(client, "林晓", distinction="浙大新闻").json()["kind"] == "duplicate"
+    assert {s["id"]: s["shown_name"] for s in client.get("/api/students").json()["students"]} == {
+        first: "林晓（2026-11-01 建档）", second: "林晓（浙大新闻）"}
+    _id(_create(client, "周远", distinction="人大"))
+    refused = _create(client, "周远")
+    assert (refused.status_code, refused.json()["rule_id"]) == (422, "rule.apply.same_name_needs_distinction")
+
+
+def test_retrying_a_creation_with_the_same_key_returns_the_first_receipt(client):
+    key = {"Idempotency-Key": "k1"}
+    body = {"name": "林晓", "study_status": "undergraduate"}
+    first = client.post("/api/students", json=body, headers=key)
+    again = client.post("/api/students", json=body, headers=key)
+    assert (again.status_code, again.json()) == (200, first.json())
+
+
+def test_another_consultants_student_of_the_same_name_neither_blocks_nor_shows(client):
+    with psycopg.connect(client.app.state.db_url, autocommit=True) as db:
+        other = db.execute("INSERT INTO app_user (login, password_hash, role) VALUES ('other', 'x', 'consultant') RETURNING id").fetchone()[0]
+        db.execute("INSERT INTO student (name, distinction, created_on, study_status, responsible_consultant_id, model_version)"
+                   " VALUES ('林晓', '', '2026-12-20', 'undergraduate', %s, 't')", (other,))
+    sid = _id(_create(client, "林晓"))
+    assert [(s["id"], s["shown_name"]) for s in client.get("/api/students").json()["students"]] == [(sid, "林晓")]
 
 
 def test_student_list_shows_newest_first_with_status_consultant_and_application_count(client):

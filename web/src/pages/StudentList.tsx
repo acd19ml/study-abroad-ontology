@@ -1,8 +1,8 @@
-// P1 学生列表（page-map 第 3 节；工单 07）：新建的在前，显示申请数；建立学生（Q-199）。
+// P1 学生列表（page-map 第 3 节；工单 07）：新建的在前，显示申请数；建立学生（Q-199）；名下已有同名学生时先列出来，不是同一个人才填区分说明继续建（Q-294）。
 // 名称、取值名称从模型标签取。
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Card, Form, Input, Modal, Select, Space, Table } from "antd";
+import { Alert, Card, Form, Input, Modal, Select, Space, Table } from "antd";
 import { PageFrame } from "./PageFrame";
 import { post } from "../api";
 import { useGet } from "../data";
@@ -12,7 +12,7 @@ import { ActivityButton, RejectionNote, type Rejected } from "../model/actions";
 export const STUDENT = "obj.apply.student";
 const CREATE = "act.apply.create_student";
 
-type Row = { id: string; name: string; created_on: string; study_status: string; responsible_consultant: string; applications: number };
+type Row = { id: string; name: string; shown_name: string; created_on: string; study_status: string; responsible_consultant: string; applications: number };
 
 export function StudentList() {
   const data = useGet<{ students: Row[] }>("/api/students");
@@ -20,12 +20,15 @@ export function StudentList() {
   const [open, setOpen] = useState(false);
   const [rejected, setRejected] = useState<Rejected | null>(null);
   const [form] = Form.useForm();
+  const named = Form.useWatch<string | undefined>("name", form)?.trim();
+  const same = named ? (rows ?? []).filter((r) => r.name === named) : [];
   const statuses = useLabels().members[`${STUDENT}/study_status`]?.values ?? {};
 
   const create = async () => {
-    const v = await form.validateFields();
+    const v = await form.validateFields().catch(() => null); // 没填完的，表单自己标出
+    if (!v) return;
     setRejected(null);
-    const [ok, data] = await post<Rejected>("/api/students", { name: v.name, study_status: v.study_status });
+    const [ok, data] = await post<Rejected>("/api/students", { name: v.name, study_status: v.study_status, distinction: v.distinction ?? null });
     if (!ok) return setRejected(data);
     setOpen(false);
     form.resetFields();
@@ -34,7 +37,7 @@ export function StudentList() {
   return (
     <PageFrame title="学生" subtitle={rows && `${rows.length} 位学生`} actions={<ActivityButton id={CREATE} type="primary" onClick={() => setOpen(true)} />}>
       <Card><Table<Row> size="small" rowKey="id" loading={rows === null} pagination={false} dataSource={rows ?? []} columns={[
-        { title: <MemberLabel object={STUDENT} member="name" />, key: "name", render: (_, r) => <Link to={`/students/${r.id}`}>{r.name}</Link> },
+        { title: <MemberLabel object={STUDENT} member="name" />, key: "name", render: (_, r) => <Link to={`/students/${r.id}`}>{r.shown_name}</Link> },
         { title: <MemberLabel object={STUDENT} member="created_on" />, dataIndex: "created_on", width: 120 },
         { title: <MemberLabel object={STUDENT} member="study_status" />, key: "status", width: 140,
           render: (_, r) => <MemberValue object={STUDENT} member="study_status" value={r.study_status} /> },
@@ -47,6 +50,16 @@ export function StudentList() {
           <Form.Item name="name" label={<MemberLabel object={STUDENT} member="name" />} rules={[{ required: true, whitespace: true }]}>
             <Input />
           </Form.Item>
+          {same.length > 0 && <>
+            <Alert type="warning" showIcon style={{ marginBottom: 16 }} message="你名下已有同名学生" description={<>
+              {same.map((r) => <div key={r.id}><Link to={`/students/${r.id}`}>打开{r.shown_name}</Link> · {r.created_on} 建档 · <MemberValue
+                object={STUDENT} member="study_status" value={r.study_status} /> · {r.applications} 个申请</div>)}
+              <div>不是同一个人时，填写下面一项再继续。</div></>} />
+            <Form.Item name="distinction" label={<MemberLabel object={STUDENT} member="distinction" />} rules={[{ required: true, whitespace: true }]}
+              extra="如“浙大新闻”，不要写证件号">
+              <Input />
+            </Form.Item>
+          </>}
           <Form.Item name="study_status" label={<MemberLabel object={STUDENT} member="study_status" />} rules={[{ required: true }]}>
             <Select options={Object.entries(statuses).map(([value, label]) => ({ value, label }))} />
           </Form.Item>

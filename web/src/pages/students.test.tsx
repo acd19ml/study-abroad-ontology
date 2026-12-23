@@ -1,5 +1,5 @@
 // 学生与背景事实页面（工单 07 第 4 段）：给假的接口返回，看页面怎样显示、提交什么。名称用假标签，证明取自模型。
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { LabelsProvider, type Labels } from "../model/labels";
@@ -14,6 +14,7 @@ const labels: Labels = {
     [`${FACT}/content`]: { name: "内容甲" },
     [`${FACT}/score`]: { name: "分值甲" },
     [`${FACT}/test_date`]: { name: "考试日期甲" },
+    ["obj.apply.student/distinction"]: { name: "区分说明甲" },
     ["obj.apply.student/study_status"]: { name: "学业状态甲", values: { undergraduate: "在读本科甲", graduated: "已毕业甲" } },
     ["obj.apply.student/name"]: { name: "姓名" },
   },
@@ -87,7 +88,7 @@ function detailServer(extra: Handler = () => [200, {}]): Handler {
 test("list shows each student with the application count and creates a student with the model's study statuses", async () => {
   serve((method, path) => {
     if (method === "GET" && path === "/api/students")
-      return [200, { students: [{ id: "s1", name: "林晓", created_on: "2027-01-10", study_status: "graduated", responsible_consultant: "demo", applications: 2 }] }];
+      return [200, { students: [{ id: "s1", name: "林晓", shown_name: "林晓", created_on: "2027-01-10", study_status: "graduated", responsible_consultant: "demo", applications: 2 }] }];
     return [200, { written: { student: ["s2"] } }];
   });
   page("/students");
@@ -100,6 +101,25 @@ test("list shows each student with the application count and creates a student w
   await userEvent.click(await screen.findByTitle("在读本科甲"));
   await userEvent.click(screen.getByRole("button", { name: /确\s*定/ }));
   expect(calls.find((c) => c.method === "POST")).toMatchObject({ path: "/api/students", body: { name: "周远", study_status: "undergraduate" } });
+});
+
+test("a name already used lists the students who have it and asks for a distinction before creating another", async () => {
+  serve((method, path) => method === "GET" && path === "/api/students"
+    ? [200, { students: [{ id: "s1", name: "林晓", shown_name: "林晓（浙大）", created_on: "2027-01-10", study_status: "graduated", responsible_consultant: "demo", applications: 2 }] }]
+    : [200, { written: { student: ["s2"] } }]);
+  page("/students");
+  await userEvent.click(await screen.findByRole("button", { name: "建学生甲" }));
+  expect(screen.queryByLabelText("区分说明甲")).toBeNull();
+  await userEvent.type(screen.getByLabelText("姓名"), "林晓 ");
+  expect((await screen.findByRole("link", { name: "打开林晓（浙大）" })).getAttribute("href")).toBe("/students/s1");
+  await userEvent.click(screen.getByLabelText("学业状态甲"));
+  await userEvent.click(await screen.findByTitle("在读本科甲"));
+  await userEvent.click(screen.getByRole("button", { name: /确\s*定/ }));
+  await waitFor(() => expect(document.querySelector(".ant-form-item-explain-error")).toBeTruthy());
+  expect(calls.some((c) => c.method === "POST")).toBe(false);
+  await userEvent.type(screen.getByLabelText("区分说明甲"), "人大");
+  await userEvent.click(screen.getByRole("button", { name: /确\s*定/ }));
+  await waitFor(() => expect(calls.find((c) => c.method === "POST")).toMatchObject({ body: { distinction: "人大" } }));
 });
 
 test("facts are grouped by category with the source text they rest on", async () => {

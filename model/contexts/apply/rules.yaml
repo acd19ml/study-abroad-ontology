@@ -151,6 +151,18 @@ rules:
   description: 客户坚持申请时记录客户确认仍申请，与达标判断分别记录；AI 也不自动取消未达标的项目
   refs: [BR-07, US-0505-AC4, US-0506-AC2, B6, Q-062, Q-096]
 
+- id: rule.apply.same_name_needs_distinction
+  name: 同名学生要填区分说明
+  status: active
+  use: constraint
+  applies_to: obj.apply.student
+  condition: 参数.同名学生数 大于 0，且没有填写区分说明
+  check: {"all": [["参数.同名学生数", ">", 0], ["参数.区分说明", "未录入"]]}
+  params: {"同名学生数": {"by": "系统"}, "区分说明": {"by": "调用方输入"}}
+  result: deny
+  description: 该顾问名下已有同名学生的，填写区分说明才能建立；其他顾问的同名学生不计
+  refs: [BR-44, US-0607-AC1, US-0607-AC2, Q-294]
+
 - id: rule.apply.one_stream
   name: 一个项目只选一个分支
   status: active

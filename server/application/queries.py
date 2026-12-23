@@ -18,16 +18,16 @@ CONFIRM = "act.apply.record_checklist_confirmation"
 CHANGE = "obj.apply.requirement_change"
 APPLICATION, PROGRAM = "obj.apply.application", "obj.apply.program"
 
-APP_COLS = ("id", "student_id", "student_name", "program_id", "program_name", "school_name", "season", "selected_stream",
+APP_COLS = ("id", "student_id", "program_id", "program_name", "school_name", "season", "selected_stream",
             "status", "other_materials_final", "row_version")
 APP_SQL = """
-    SELECT a.id, a.student_id, st.name, a.program_id, p.program_name, s.school_name, a.season, a.selected_stream,
+    SELECT a.id, a.student_id, a.program_id, p.program_name, s.school_name, a.season, a.selected_stream,
            a.status, a.other_materials_final, a.row_version
-    FROM application a JOIN student st ON st.id = a.student_id JOIN program p ON p.id = a.program_id
+    FROM application a JOIN program p ON p.id = a.program_id
     JOIN school s ON s.id = p.school_id"""
 
 
-@reads("student", "program", "school")
+@reads("program", "school")
 def list_applications(conn, within: tuple[str, list], student=None, status: str | None = None) -> list[dict]:
     """within：范围条件（申请的别名为 a）。"""
     where, args = [within[0]], [*within[1]]
@@ -51,7 +51,7 @@ def target_round(conn, aid) -> dict | None:
     return r[0] if r else None
 
 
-@reads("student", "program", "school", "application_round", "ps_version")
+@reads("program", "school", "application_round", "ps_version")
 def application_detail(conn, aid) -> dict | None:
     head = _rows(conn, APP_SQL + " WHERE a.id = %s", (aid,), APP_COLS)
     if not head:
@@ -77,7 +77,7 @@ def application_detail(conn, aid) -> dict | None:
     return out
 
 
-@reads("student", "program", "school")
+@reads("program", "school")
 def one_application(conn, aid) -> dict:
     """已确认存在的一个申请，列与申请列表相同。"""
     return _rows(conn, APP_SQL + " WHERE a.id = %s", (aid,), APP_COLS)[0]
@@ -97,7 +97,9 @@ def today_of(p, target, conn) -> date | None:
     return date.fromisoformat(v) if v else None
 
 
-def titled(a: dict) -> dict:
+def titled(ctx, a: dict) -> dict:
+    """加上学生的名称（与别处写法相同，Q-294）、标题和链接。"""
+    a = {**a, "student_name": ctx.at.ref("学生", a["student_id"])["名称"]}
     return {**a, "title": f"{a['student_name']} · {a['school_name']} {a['program_name']}", "link": f"/applications/{a['id']}"}
 
 
@@ -261,7 +263,7 @@ def register(q) -> None:
 
     def card(ctx, a: dict) -> dict:
         """一份申请在列表、详情、工作台和对话中都有的内容：业务事实、当前稿件、下一步、离目标批次截止还有几天。"""
-        a = {**titled(a), **facts(ctx, a["id"]), "draft": ctx.query("current_draft", application=a["id"])}
+        a = {**titled(ctx, a), **facts(ctx, a["id"]), "draft": ctx.query("current_draft", application=a["id"])}
         a["next"] = step_of(ctx, a)
         today, closes = today_of(ctx.p, (APP, a["id"]), ctx.conn), (a["target_round"] or {}).get("closes_on")
         a["days_left"] = (date.fromisoformat(closes) - today).days if today and closes else None
@@ -282,7 +284,7 @@ def register(q) -> None:
     @q.query("unsubmitted_applications", Within(APP))
     def unsubmitted_applications(ctx):
         """还没递交的申请，供各模块的工作台事项。"""
-        return [titled(a) for a in list_applications(ctx.conn, ctx.within(APP, "a")) if not_submitted(ctx, a)]
+        return [titled(ctx, a) for a in list_applications(ctx.conn, ctx.within(APP, "a")) if not_submitted(ctx, a)]
 
     @q.query("active_applications", Within(APP))
     def active_applications(ctx):

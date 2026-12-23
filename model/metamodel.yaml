@@ -874,7 +874,7 @@ relations:
   - {key: activities, name: 包含, from: [flow], to: [activity], min: 1, max: n, at: activities, fields: {序号: 列表中的位置, kind: main 主要步骤；correction 更正操作}, meaning: 流程有哪些活动，按业务顺序排列, not_here: 按职能归类用“属于”业务能力, example: 单个项目的申请 包含 记录已递交；撤销清单项确认 是更正操作}
   - {key: main_object, name: 主对象, from: [flow], to: [object], min: 1, max: 1, at: main_object, meaning: 流程围绕哪个对象推进，起点和终点是它的状态, not_here: 流程中只用到的其他对象由活动的关系得出, example: PS 准备 的主对象是 PS 稿件}
   - {key: members, name: 包含, from: [object], to: [attribute, state, extension], min: 0, max: n, at: attributes、states、extension_points, meaning: 对象由哪些属性、状态和扩展点组成, example: 申请 包含 所选分支、状态}
-  - {key: identity, name: 由…标识, from: [object], to: [attribute, object], min: 1, max: n, at: identity, meaning: 业务上靠哪几项唯一确定一个实例, not_here: 数据库主键不写在这里, example: PS 版本 由 PS 稿件、版本号 标识}
+  - {key: identity, name: 由…标识, from: [object], to: [attribute, object, role], min: 1, max: n, at: identity, meaning: 业务上靠哪几项唯一确定一个实例；指向角色时，指该角色中具体的一个人, not_here: 数据库主键不写在这里, example: PS 版本 由 PS 稿件、版本号 标识}
   - {key: composition, name: 组合, from: [object], to: [object], min: 0, max: n, at: relations, fields: {id: 编号, name: 名称, cardinality: 基数}, meaning: 终点是起点的组成部分，不能离开它单独存在, not_here: 能独立存在、只是被指向的用“引用”, example: 申请材料清单 组合 清单项}
   - {key: reference, name: 引用, from: [object], to: [object, role], min: 0, max: n, at: relations, fields: {id: 编号, name: 名称, cardinality: 基数}, meaning: 起点指向一个独立存在的对象，起点的定义依赖它；指向角色时，指该角色中具体的一个人, not_here: 随起点一起产生和消失的用“组合”；两边都不依赖对方的用“关联”, example: 申请 引用 学生；学生 引用 顾问（负责顾问）}
   - {key: association, name: 关联, from: [object], to: [object], min: 0, max: n, at: relations, fields: {id: 编号, name: 名称, cardinality: 基数}, meaning: 两个独立对象之间的联系，删除一方不影响另一方的定义, not_here: 其中一方必须指明另一方才成立的用“引用”, example: 学校 关联 申请项目}

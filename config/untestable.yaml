@@ -15,6 +15,8 @@ pol.apply.monthly_sync:
   tests: [tests/modules/test_program_sync.py::test_sync_on_an_empty_knowledge_base_discovers_and_records_the_school_programs]
 rule.apply.one_stream:  # 由接口算出的分支数和数据库唯一约束保证
   tests: [tests/modules/test_application.py::test_one_program_and_season_takes_one_stream_and_one_application]
+rule.apply.same_name_needs_distinction:  # 同名学生数由接口算出
+  tests: [tests/modules/test_student_profile.py::test_a_second_student_of_the_same_name_needs_a_distinction_whenever_the_first_was_created]
 
 # 发布 1 没有
 act.apply.assess_change_impact: {later: 变化影响评估不在发布 1，要求变化只在工作台列出（Q-178）}

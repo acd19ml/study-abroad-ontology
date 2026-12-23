@@ -29,7 +29,7 @@ def env(empty_db, tmp_path):
     db = psycopg.connect(empty_db, autocommit=True)
     school = _ins(db, "school", school_name="香港浸会大学", region="中国香港")
     user = db.execute("SELECT id FROM app_user WHERE login = 'gate-consultant'").fetchone()[0]
-    student = _ins(db, "student", name="虚构学生", study_status="undergraduate", created_on="2026-12-01",
+    student = _ins(db, "student", name="虚构学生", distinction="", study_status="undergraduate", created_on="2026-12-01",
                    responsible_consultant_id=user)
 
     def application(**req):

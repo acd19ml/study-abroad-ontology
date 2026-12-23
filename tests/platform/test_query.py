@@ -45,6 +45,14 @@ def test_ownership_follows_the_relations_of_the_model(conn):
     assert everyone.shared("盒子") and everyone.visible(conn, "物品", 21)
 
 
+def test_a_module_may_decide_how_an_object_is_named_and_it_is_found_by_that_name(conn):
+    reg = Registry()
+    reg.belongs("盒子", "keeper")
+    reg.names("盒子", lambda c, row: f"盒子（{row['color']}）")
+    at = Queries(P, reg.with_extensions({}), lambda: datetime(2027, 1, 1, tzinfo=timezone.utc)).context(A, conn).at
+    assert at.ref("盒子", 1)["名称"] == "盒子（red）" and at.find("盒子", "盒子（red）") == [1]
+
+
 def test_one_object_is_checked_before_the_query_runs(conn, q):
     ran = []
 

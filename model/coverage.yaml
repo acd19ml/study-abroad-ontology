@@ -684,3 +684,15 @@ US-0701-AC6:
   - {at: act.apply.draft_ps, p: 不把已有经历改写成题目要的情形}
 US-0701-AC7:
   - nonmodel: 两个入口执行的都是业务活动“起草 PS”；先显示组件再点击属于界面（Q-282）
+US-0607-AC1:
+  - {at: rule.apply.same_name_needs_distinction, p: 填写区分说明才能建立}
+  - {at: obj.apply.student/区分说明, p: 不写证件号}
+US-0607-AC2:
+  - {at: rule.apply.same_name_needs_distinction, p: 其他顾问的同名学生不计}
+  - {at: act.apply.create_student, p: 该顾问名下姓名相同的学生有几位，不论何时建档}
+US-0607-AC3:
+  - {at: obj.apply.student/区分说明, p: 有同名而没有区分说明的（先建档的一位），显示为“姓名（某日建档）”}
+US-0607-AC4:
+  - nonmodel: 建档时列出同名学生供打开，属于界面
+BR-44:
+  - {at: rule.apply.same_name_needs_distinction, p: 该顾问名下已有同名学生的，填写区分说明才能建立}

@@ -1147,6 +1147,8 @@ export interface components {
              * @enum {string}
              */
             study_status: "graduated" | "undergraduate";
+            /** 区分说明 */
+            distinction?: string | null;
         };
         /** Body_discard_fact_extraction */
         Body_discard_fact_extraction: {
@@ -2352,6 +2354,8 @@ export interface operations {
                         id: string;
                         /** 姓名 */
                         name: string | null;
+                        /** 区分说明 */
+                        distinction: string | null;
                         /**
                          * 建档日期
                          * @description YYYY-MM-DD
@@ -2365,6 +2369,8 @@ export interface operations {
                         study_status: "graduated" | "undergraduate" | null;
                         /** 行版本，提交修改时带上 */
                         row_version: number;
+                        /** 显示的名称：有同名学生时带区分说明或建档日期 */
+                        shown_name: string;
                         /** 负责顾问的登录名 */
                         responsible_consultant: string;
                         /** 按类别分组的背景事实 */

@@ -425,3 +425,6 @@ cases:
 - {id: C-357, target: pol.apply.language_score_supplement, source: Q-281, given: {事件.成绩类型: 均分, 申请.状态: 已递交, 申请.申请结果: null}, expect: 不登记}
 - {id: C-358, target: pol.apply.remind_on_restore, source: Q-180, given: {事件.放弃期间有变化: 否}, expect: 不登记}
 - {id: C-359, target: pol.apply.remind_on_restore, source: Q-180, given: {事件.放弃期间有变化: 是}, expect: 登记}
+- {id: C-360, target: rule.apply.same_name_needs_distinction, source: Q-294, given: {参数.同名学生数: 0, 参数.区分说明: null}, expect: 不触发}
+- {id: C-361, target: rule.apply.same_name_needs_distinction, source: Q-294, given: {参数.同名学生数: 1, 参数.区分说明: null}, expect: deny}
+- {id: C-362, target: rule.apply.same_name_needs_distinction, source: Q-294, given: {参数.同名学生数: 1, 参数.区分说明: 浙大新闻}, expect: 不触发}

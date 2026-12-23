@@ -29,7 +29,7 @@ type Fact = Record<string, unknown> & {
 };
 type SourceText = { id: string; pasted_at: string; text: string; source: string; file: string | null };
 type Detail = {
-  id: string; name: string; created_on: string; study_status: string; responsible_consultant: string;
+  id: string; name: string; shown_name: string; created_on: string; study_status: string; responsible_consultant: string;
   facts: { category: string; facts: Fact[] }[]; source_texts: SourceText[]; drafts: { id: string; created_at: string }[];
 };
 type Item = {
@@ -59,9 +59,9 @@ export function StudentDetail() {
   const go = (to: string, name: string) => <Link to={studentPath(d.id, to)}><Button tabIndex={-1}>{name}</Button></Link>;
 
   return (
-    <PageFrame title={d.name} subtitle={<><MemberValue object={STUDENT} member="study_status" value={d.study_status} /> · <MemberLabel
+    <PageFrame title={d.shown_name} subtitle={<><MemberValue object={STUDENT} member="study_status" value={d.study_status} /> · <MemberLabel
       object={STUDENT} member="created_on" /> {d.created_on} · <ElementName id="rel.apply.student_responsible_consultant" /> {d.responsible_consultant}</>}
-      actions={<><AskButton object="obj.apply.student" id={d.id} name={d.name} />
+      actions={<><AskButton object="obj.apply.student" id={d.id} name={d.shown_name} />
         {tab !== "background" && go("background", "录入背景与成绩")}{tab !== "applications" && go("applications", "添加申请项目")}</>}
       tabs={<StudentTabs studentId={d.id} active={tab} />}>
       {tab === "applications" ? <StudentApplications studentId={d.id} />

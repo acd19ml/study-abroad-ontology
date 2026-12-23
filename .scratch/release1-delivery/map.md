@@ -21,7 +21,7 @@
 | [08](issues/08-f3-f7-ps-application.md) | F3～F7 PS 与申请 | resolved（工作台与 PS 页余项在 14） | 07 |
 | [09](issues/09-f8-ask-ai.md) | F8 问 AI | resolved（推理图侧栏在 10 第 2 段完成，Q-246） | 08 |
 | [10](issues/10-f9-observe.md) | F9 观测与反馈 | resolved | 09 |
-| [11](issues/11-release-acceptance.md) | 发布验收 | ready-for-agent | 10、12、13、14、15、18～29 |
+| [11](issues/11-release-acceptance.md) | 发布验收 | ready-for-agent | 10、12、13、14、15、18～30 |
 | [12](issues/12-school-page-config.md) | 扩充学校与页面配置 | resolved | 06 |
 | [13](issues/13-model-gaps-reliability.md) | 模型缺口与可靠性 | resolved | 10 |
 | [14](issues/14-workbench-ps-page.md) | 补齐工作台和 PS 稿件页 | resolved | 13 |
@@ -31,7 +31,7 @@
 | [18](issues/18-release1-gaps.md) | 发布 1 需求缺口与文档维护 | ready-for-human | 17 |
 | [19](issues/19-official-details-three-schools.md) | 官网信息补全：浸大、理大、城大 | resolved | 18 |
 | [20](issues/20-ai-extract-lingnan-eduhk.md) | 岭南、教大用 AI 抽取 | resolved | 19 |
-| [21](issues/21-empty-library-trial.md) | 空库端到端试用 | ready-for-human | 20、22 |
+| [21](issues/21-empty-library-trial.md) | 空库端到端试用 | ready-for-human | 20、22、30 |
 | [22](issues/22-choose-checklist-materials.md) | 发出申请材料清单前勾选适用的材料 | done | 20 |
 | [23](issues/23-implementation-design-gaps.md) | 整理架构文档，补全实现设计 | resolved | — |
 | [24](issues/24-data-scope.md) | 顾问只看自己负责的学生 | resolved | — |
@@ -40,3 +40,4 @@
 | [27](issues/27-parse-time-limit.md) | 文件解析的执行时限与子进程 | resolved | — |
 | [28](issues/28-model-migration.md) | 现有模型迁移到新的元模型 | resolved | — |
 | [29](issues/29-data-layer-redis.md) | 前端数据层与 Redis | resolved | 24 |
+| [30](issues/30-same-name-students.md) | 同名学生的区分 | resolved | 24 |

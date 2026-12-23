@@ -10,8 +10,8 @@ NAME_DEPTH = 6  # 起名称时最多沿几层关系
 
 
 class Instances:
-    def __init__(self, p: Projection, scope: Scope, conn):
-        self.p, self.scope, self.conn = p, scope, conn
+    def __init__(self, p: Projection, scope: Scope, conn, naming: dict | None = None):
+        self.p, self.scope, self.conn, self.naming = p, scope, conn, naming or {}
 
     def row(self, obj: str, pk) -> dict:
         """一行的全部列；不存在、不在范围内、编号格式不对的，都是 NotVisible。"""
@@ -35,7 +35,10 @@ class Instances:
     # ---------- 名称 ----------
 
     def name(self, obj: str, row: dict, depth: int = 0) -> str | None:
-        """按模型中的标识起名称：成员取值、到一关联的对方名称、“关联.成员”路径，依次用“ · ”连接。"""
+        """按模型中的标识起名称：成员取值、到一关联的对方名称、“关联.成员”路径，依次用“ · ”连接。
+        业务模块登记了名称写法的对象按登记的写。"""
+        if obj in self.naming:
+            return self.naming[obj](self.conn, row)
         return " · ".join(self._parts(self.p.object(obj), row, depth)) or None
 
     def _parts(self, o: ObjectSpec, row: dict, depth: int = 0) -> list[str]:
@@ -70,7 +73,7 @@ class Instances:
 
     def ref(self, obj: str, pk, row: dict | None = None) -> dict:
         """{类型, id, 名称}：给大模型和对话中的对象。没有标识的对象没有名称。"""
-        name = self.name(obj, row or self.row(obj, pk)) if self.p.object(obj).label else None
+        name = self.name(obj, row or self.row(obj, pk)) if self.p.object(obj).label or obj in self.naming else None
         return {"类型": obj, "id": str(pk), **({"名称": name} if name else {})}
 
     def ref_or_none(self, obj: str, pk) -> dict | None:
@@ -91,7 +94,8 @@ class Instances:
         """按 id 或名称找，返回主键：名称中有一段正好相同的优先，否则取各词都出现在名称里的。"""
         if self.scope.visible(self.conn, obj, text):
             return [text]
-        words, parts = text.lower().split(), {r["id"]: self._parts(self.p.object(obj), r) for r in self.all(obj)}
+        words, o = text.lower().split(), self.p.object(obj)
+        parts = {r["id"]: self._parts(o, r) + ([self.naming[obj](self.conn, r)] if obj in self.naming else []) for r in self.all(obj)}
         same = [pk for pk, xs in parts.items() if text in xs]
         return same or [pk for pk, xs in parts.items() if words and all(w in " ".join(xs).lower() for w in words)]
 

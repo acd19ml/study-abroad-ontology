@@ -470,6 +470,7 @@
    "writes": {
     "student": [
      "created_on",
+     "distinction",
      "name",
      "responsible_consultant_id",
      "study_status"
@@ -2430,6 +2431,24 @@
    "result": "deny"
   },
   {
+   "applies_to": "学生",
+   "check": {
+    "all": [
+     [
+      "参数.同名学生数",
+      ">",
+      0
+     ],
+     [
+      "参数.区分说明",
+      "未录入"
+     ]
+    ]
+   },
+   "id": "rule.apply.same_name_needs_distinction",
+   "result": "deny"
+  },
+  {
    "applies_to": "背景事实",
    "check": {
     "all": [
@@ -3581,7 +3600,7 @@
     "name": "改正递交记录"
    },
    "act.apply.create_student": {
-    "description": "只录入识别学生所需的最少信息。签约流程上线后，学生改由签约产生（Q-199）",
+    "description": "只录入识别学生所需的最少信息。该顾问名下已有同名学生时，先看是不是同一个人，是就用已有的（Q-294）。签约流程上线后，学生改由签约产生（Q-199）",
     "name": "建立学生"
    },
    "act.apply.draft_ps": {
@@ -4437,6 +4456,10 @@
    "rule.apply.remind_consultant_only": {
     "description": "提醒或待办的接收人不是顾问",
     "name": "提醒只发给顾问"
+   },
+   "rule.apply.same_name_needs_distinction": {
+    "description": "该顾问名下已有同名学生的，填写区分说明才能建立；其他顾问的同名学生不计",
+    "name": "同名学生要填区分说明"
    },
    "rule.apply.score_needs_file": {
     "description": "不变量：成绩类事实只能来自学生上传的成绩文件。口述的成绩不提取、不记录，不更新原有成绩；获奖与技能仍可凭口述录入",
@@ -5598,8 +5621,13 @@
     "meaning": "学生在系统中建档的日期，由系统记录",
     "name": "建档日期"
    },
+   "obj.apply.student/distinction": {
+    "meaning": "同一顾问名下有同名学生时，用来分清是哪一位的简短说明，如“浙大新闻”；不写证件号。显示为“姓名（区分说明）”；有同名而没有区分说明的（先建档的一位），显示为“姓名（某日建档）”",
+    "name": "区分说明",
+    "when_empty": "建档时该顾问名下没有同名学生"
+   },
    "obj.apply.student/name": {
-    "meaning": "以姓名识别学生；同名时以建档日期区分，列表和选择框中显示建档日期，不另加编号（Q-177）",
+    "meaning": "学生的姓名，同一顾问名下可以有同名的学生，靠区分说明分清（Q-294）",
     "name": "姓名"
    },
    "obj.apply.student/study_status": {
@@ -5982,13 +6010,17 @@
    "id": "obj.apply.student",
    "identity": [
     "姓名",
-    "建档日期"
+    "区分说明"
    ],
    "label": [
+    "负责顾问",
     "姓名",
-    "建档日期"
+    "区分说明"
    ],
    "members": {
+    "区分说明": {
+     "column": "distinction"
+    },
     "姓名": {
      "column": "name"
     },
@@ -8585,6 +8617,13 @@
     "writes",
     "写入它的活动",
     "obj.apply.student/created_on"
+   ],
+   [
+    "act.apply.create_student",
+    "写入",
+    "writes",
+    "写入它的活动",
+    "obj.apply.student/distinction"
    ],
    [
     "act.apply.create_student",
@@ -14660,6 +14699,13 @@
     "包含",
     "context_of",
     "所在的范围",
+    "rule.apply.same_name_needs_distinction"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
     "rule.apply.score_needs_file"
    ],
    [
@@ -18251,6 +18297,13 @@
     "包含",
     "members",
     "所属对象",
+    "obj.apply.student/distinction"
+   ],
+   [
+    "obj.apply.student",
+    "包含",
+    "members",
+    "所属对象",
     "obj.apply.student/name"
    ],
    [
@@ -18272,7 +18325,7 @@
     "由…标识",
     "identity",
     "用于标识",
-    "obj.apply.student/created_on"
+    "obj.apply.student/distinction"
    ],
    [
     "obj.apply.student",
@@ -18280,6 +18333,13 @@
     "identity",
     "用于标识",
     "obj.apply.student/name"
+   ],
+   [
+    "obj.apply.student",
+    "由…标识",
+    "identity",
+    "用于标识",
+    "role.apply.consultant"
    ],
    [
     "obj.apply.student",
@@ -19092,6 +19152,13 @@
     "constrains",
     "对它的约束",
     "act.apply.assess_change_impact"
+   ],
+   [
+    "rule.apply.same_name_needs_distinction",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "obj.apply.student"
    ],
    [
     "rule.apply.score_needs_file",
@@ -20217,7 +20284,7 @@
     "fields": {
      "acts_on": "obj.apply.student",
      "capability": "cap.apply.background_facts",
-     "description": "只录入识别学生所需的最少信息。签约流程上线后，学生改由签约产生（Q-199）",
+     "description": "只录入识别学生所需的最少信息。该顾问名下已有同名学生时，先看是不是同一个人，是就用已有的（Q-294）。签约流程上线后，学生改由签约产生（Q-199）",
      "execution_level": "仅人工",
      "needs": [
       {
@@ -20225,6 +20292,15 @@
       },
       {
        "attribute": "学生.学业状态"
+      },
+      {
+       "attribute": "学生.区分说明",
+       "meaning": "该顾问名下已有同名学生时必填"
+      },
+      {
+       "by": "系统",
+       "meaning": "该顾问名下姓名相同的学生有几位，不论何时建档",
+       "name": "同名学生数"
       }
      ],
      "post": {
@@ -20234,6 +20310,7 @@
       "effect": "学生建档，建档日期由系统记录，负责顾问为建档的顾问",
       "writes": [
        "学生.姓名",
+       "学生.区分说明",
        "学生.学业状态",
        "学生.建档日期",
        "学生.负责顾问"
@@ -20245,8 +20322,13 @@
     "name": "建立学生",
     "owner": null,
     "refs": [
+     "US-0607",
+     "US-0607-AC1",
+     "US-0607-AC2",
+     "BR-44",
      "Q-199",
-     "Q-177"
+     "Q-177",
+     "Q-294"
     ]
    },
    "act.apply.draft_ps": {
@@ -27613,8 +27695,9 @@
     "fields": {
      "description": "申请人，服务对象；不操作系统（GLOSSARY“申请人”）。",
      "identity": [
+      "负责顾问",
       "姓名",
-      "建档日期"
+      "区分说明"
      ]
     },
     "kind": "业务对象",
@@ -27635,20 +27718,42 @@
     "name": "建档日期",
     "owner": "obj.apply.student",
     "refs": [
-     "Q-177"
+     "Q-177",
+     "Q-294"
+    ]
+   },
+   "obj.apply.student/distinction": {
+    "aliases": [],
+    "fields": {
+     "key": "distinction",
+     "meaning": "同一顾问名下有同名学生时，用来分清是哪一位的简短说明，如“浙大新闻”；不写证件号。显示为“姓名（区分说明）”；有同名而没有区分说明的（先建档的一位），显示为“姓名（某日建档）”",
+     "type": "文本",
+     "when_empty": "建档时该顾问名下没有同名学生"
+    },
+    "kind": "记录属性",
+    "name": "区分说明",
+    "owner": "obj.apply.student",
+    "refs": [
+     "US-0607-AC1",
+     "US-0607-AC3",
+     "BR-44",
+     "Q-294"
     ]
    },
    "obj.apply.student/name": {
     "aliases": [],
     "fields": {
      "key": "name",
-     "meaning": "以姓名识别学生；同名时以建档日期区分，列表和选择框中显示建档日期，不另加编号（Q-177）",
+     "meaning": "学生的姓名，同一顾问名下可以有同名的学生，靠区分说明分清（Q-294）",
      "type": "文本"
     },
     "kind": "记录属性",
     "name": "姓名",
     "owner": "obj.apply.student",
-    "refs": []
+    "refs": [
+     "US-0607",
+     "Q-294"
+    ]
    },
    "obj.apply.student/study_status": {
     "aliases": [],
@@ -29789,6 +29894,46 @@
     "refs": [
      "BR-27",
      "BR-28"
+    ]
+   },
+   "rule.apply.same_name_needs_distinction": {
+    "aliases": [],
+    "fields": {
+     "applies_to": "obj.apply.student",
+     "check": {
+      "all": [
+       [
+        "参数.同名学生数",
+        ">",
+        0
+       ],
+       [
+        "参数.区分说明",
+        "未录入"
+       ]
+      ]
+     },
+     "condition": "参数.同名学生数 大于 0，且没有填写区分说明",
+     "description": "该顾问名下已有同名学生的，填写区分说明才能建立；其他顾问的同名学生不计",
+     "params": {
+      "区分说明": {
+       "by": "调用方输入"
+      },
+      "同名学生数": {
+       "by": "系统"
+      }
+     },
+     "result": "deny",
+     "use": "constraint"
+    },
+    "kind": "规则",
+    "name": "同名学生要填区分说明",
+    "owner": null,
+    "refs": [
+     "BR-44",
+     "US-0607-AC1",
+     "US-0607-AC2",
+     "Q-294"
     ]
    },
    "rule.apply.score_needs_file": {
@@ -31932,5 +32077,5 @@
    ]
   }
  ],
- "version": "model-v0+a2f206f+dirty"
+ "version": "model-v0+84e65c3+dirty"
 }

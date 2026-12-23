@@ -538,6 +538,8 @@ def check_identity(els):
         out = {}
         for r in rels:
             a, b = els.get(r["from"], {}), els.get(r["to"], {})
+            if a.get("id") == o["id"] and b.get("_type") == "role":
+                out[r["name"]] = b  # 该角色中具体的一个人
             if a.get("id") == o["id"] and b.get("_type") == "object":
                 out[b["name"]] = b
                 out[r["name"]] = b

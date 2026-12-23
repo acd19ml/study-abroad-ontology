@@ -95,11 +95,17 @@ def mount(app) -> None:
 
     @api.post("/students", operation_id="create_student")
     def create_student(request: Request, name: str = Body(embed=True, title="姓名", min_length=1),
-                       study_status: Status = Body(embed=True, title="学业状态")):
+                       study_status: Status = Body(embed=True, title="学业状态"),
+                       distinction: str | None = Body(None, embed=True, title="区分说明"), s=Depends(subject)):
+        name = name.strip()
+        inputs: dict = {"姓名": name, "学业状态": study_status, "区分说明": (distinction or "").strip() or None}
+
+        def count(c):  # 在核对幂等键之后算：同一请求重试时取原回执
+            inputs["同名学生数"] = queries.same_name(c, s.user_id, name)
         try:
-            return web.command(request, CREATE, None, {"姓名": name, "学业状态": study_status})
-        except psycopg.errors.UniqueViolation:  # 标识为姓名 + 建档日期（Q-177），数据库唯一约束
-            return JSONResponse({"kind": "duplicate", "detail": "今天已建过同姓名的学生：请在姓名后加区分，或确认是否重复建档"},
+            return web.command(request, CREATE, None, inputs, before=count)
+        except psycopg.errors.UniqueViolation:  # 标识为负责顾问、姓名、区分说明（Q-294），数据库唯一约束
+            return JSONResponse({"kind": "duplicate", "detail": "你名下已有同名学生：是同一个人就打开已有的，不是就填写与他们不同的区分说明"},
                                 status_code=409)
 
     # 新建类活动：路径参数指所属实例（学生）。draft、item：确认的是哪份草稿的哪一条

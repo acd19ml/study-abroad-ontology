@@ -204,9 +204,10 @@ erDiagram
   }
   student {
     uuid id PK
-    uuid responsible_consultant_id FK "负责顾问"
+    uuid responsible_consultant_id FK,UK "负责顾问"
     text name UK "姓名"
-    date created_on UK "建档日期"
+    text distinction UK "区分说明"
+    date created_on "建档日期"
     text study_status "学业状态"
   }
   background_source_text {
@@ -271,9 +272,10 @@ erDiagram
   ps_version ||--o| fact_ps_over_limit : "PS 版本"
   student {
     uuid id PK
-    uuid responsible_consultant_id FK "负责顾问"
+    uuid responsible_consultant_id FK,UK "负责顾问"
     text name UK "姓名"
-    date created_on UK "建档日期"
+    text distinction UK "区分说明"
+    date created_on "建档日期"
     text study_status "学业状态"
   }
   program_requirement {
@@ -661,11 +663,11 @@ erDiagram
 | `id` | uuid | 否 | PK |  |
 | `responsible_consultant_id` | uuid | 否 | FK → app_user.id ON DELETE RESTRICT | rel.apply.student_responsible_consultant |
 | `name` | text | 否 |  | 姓名 |
+| `distinction` | text | 否 |  | 区分说明 |
 | `created_on` | date | 否 |  | 建档日期 |
 | `study_status` | text | 否 | CHECK (study_status IN ('undergraduate', 'graduated')) | 学业状态 |
 
-- 唯一：`(name, created_on)`
-- 索引：`(responsible_consultant_id)`
+- 唯一：`(responsible_consultant_id, name, distinction)`
 
 ### `background_source_text`
 

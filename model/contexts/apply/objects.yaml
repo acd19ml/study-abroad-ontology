@@ -647,17 +647,24 @@ objects:
   name: 学生
   status: active
   description: 申请人，服务对象；不操作系统（GLOSSARY“申请人”）。
-  identity: [姓名, 建档日期]
+  identity: [负责顾问, 姓名, 区分说明]
   attributes:
     - key: name
       name: 姓名
       type: 文本
-      meaning: 以姓名识别学生；同名时以建档日期区分，列表和选择框中显示建档日期，不另加编号（Q-177）
+      meaning: 学生的姓名，同一顾问名下可以有同名的学生，靠区分说明分清（Q-294）
+      refs: [US-0607, Q-294]
+    - key: distinction
+      name: 区分说明
+      type: 文本
+      meaning: 同一顾问名下有同名学生时，用来分清是哪一位的简短说明，如“浙大新闻”；不写证件号。显示为“姓名（区分说明）”；有同名而没有区分说明的（先建档的一位），显示为“姓名（某日建档）”
+      when_empty: 建档时该顾问名下没有同名学生
+      refs: [US-0607-AC1, US-0607-AC3, BR-44, Q-294]
     - key: created_on
       name: 建档日期
       type: 日期
       meaning: 学生在系统中建档的日期，由系统记录
-      refs: [Q-177]
+      refs: [Q-177, Q-294]
     - key: study_status
       name: 学业状态
       type: 枚举

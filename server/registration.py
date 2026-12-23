@@ -79,10 +79,15 @@ class Registry:
         self._extensions: dict[str, Callable] = {}
         self._gatherers: dict[str, Callable] = {}
         self.anchor: tuple[str, str] | None = None  # (对象名称, 列)：数据归谁
+        self.naming: dict[str, Callable] = {}  # 对象名称 -> fn(连接, 行) -> 显示的名称
 
     def belongs(self, obj: str, column: str) -> None:
         """登记数据归属：obj 的 column 列是负责它的用户；能沿到一关系走到 obj 的对象随它归属，其余的共用（Q-278）。"""
         self.anchor = (obj, column)
+
+    def names(self, obj: str, fn: Callable) -> None:
+        """登记 obj 的实例怎样显示名称 fn(连接, 行)；没有登记的按模型中的标识起名称。"""
+        self.naming[obj] = fn
 
     def provides(self, ext_id, way: str):
         """装饰器：登记扩展点的实现 fn(输入) -> 输出（Q-236）。way：实现方式，决定怎样测试（implementation.md 第 5 节）。"""
@@ -105,7 +110,7 @@ class Registry:
         r = Registry()
         r._handlers, r._splitters = dict(self._handlers), dict(self._splitters)
         r._extensions, r._gatherers = {**self._extensions, **fakes}, dict(self._gatherers)
-        r.anchor = self.anchor
+        r.anchor, r.naming = self.anchor, dict(self.naming)
         return r
 
     def splits(self, activity_id):

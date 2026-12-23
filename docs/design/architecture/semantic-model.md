@@ -87,7 +87,7 @@ flowchart LR
   OBJ -->|组合、引用、关联| OBJ
   OBJ -->|包含、由…标识| ATTR[记录属性]
   OBJ -->|由…标识| OBJ
-  OBJ -->|引用| ROLE[角色]
+  OBJ -->|引用、由…标识| ROLE[角色]
   OBJ -->|包含| ST[状态]
   OBJ -->|包含| EXT[扩展点]
   ATTR -->|由…录入| ROLE

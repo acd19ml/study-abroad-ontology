@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 
 from server.calendar_day import local_day
 from server.registration import ADAPTER, MODEL, Registry, Row, Writes
+from server.student_profile import queries
 from server.student_profile.extract import EXTRACT
 
 CREATE = "act.apply.create_student"
@@ -27,6 +28,7 @@ def register(reg: Registry, projection, clock=None, llm_client=None, db_url=None
     from server.student_profile import extract
     clock = clock or _now
     reg.belongs("学生", "responsible_consultant_id")  # 每个顾问负责自己的学生（Q-278）
+    reg.names("学生", queries.shown_name)
     reg.gathers(EXTRACT)(extract.gather)
     reg.handles(EXTRACT)(extract.handler(clock))
     reg.provides(extract.TEMPLATE, ADAPTER)(extract.template_provider(db_url))
@@ -36,7 +38,7 @@ def register(reg: Registry, projection, clock=None, llm_client=None, db_url=None
     def create(ctx):
         i = ctx.request.inputs
         return Writes(rows=[Row("student", None, {
-            "name": i["姓名"].strip(), "study_status": i["学业状态"],
+            "name": i["姓名"], "distinction": i.get("区分说明") or "", "study_status": i["学业状态"],
             "created_on": local_day(clock()), "responsible_consultant_id": ctx.request.actor[0]})])
 
     def changed(p, values, old=None) -> dict:

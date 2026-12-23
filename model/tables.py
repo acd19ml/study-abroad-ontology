@@ -97,7 +97,7 @@ UNIQUE = {
     "manual_correction": [("program_requirement_id", "corrected_item", "corrected_at")],
     "requirement_conflict": [("program_requirement_id", "item", "found_at")],
     "requirement_change": [("program_requirement_id", "item", "synced_at")],
-    "student": [("name", "created_on")],
+    "student": [("responsible_consultant_id", "name", "distinction")],
     "background_source_text": [("student_id", "pasted_at")],
     "background_fact": [("student_id", "fact_no")],
     "background_fact_correction": [("background_fact_id", "corrected_at")],

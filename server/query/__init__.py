@@ -47,7 +47,7 @@ class Context:
     def __init__(self, entry: "Queries", subject, conn, scope: Scope):
         self.entry, self.subject, self.conn, self.scope = entry, subject, conn, scope
         self.p, self.applied = entry.p, False
-        self.at = Instances(entry.p, scope, conn)
+        self.at = Instances(entry.p, scope, conn, entry.registry.naming)
 
     def now(self):
         return self.entry.clock()

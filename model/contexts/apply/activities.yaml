@@ -475,7 +475,7 @@ activities:
 - id: act.apply.create_student
   name: 建立学生
   status: active
-  description: 只录入识别学生所需的最少信息。签约流程上线后，学生改由签约产生（Q-199）
+  description: 只录入识别学生所需的最少信息。该顾问名下已有同名学生时，先看是不是同一个人，是就用已有的（Q-294）。签约流程上线后，学生改由签约产生（Q-199）
   capability: cap.apply.background_facts
   role: role.apply.consultant
   acts_on: obj.apply.student
@@ -483,11 +483,13 @@ activities:
   needs:
     - {attribute: 学生.姓名}
     - {attribute: 学生.学业状态}
+    - {attribute: 学生.区分说明, meaning: 该顾问名下已有同名学生时必填}
+    - {name: 同名学生数, meaning: 该顾问名下姓名相同的学生有几位，不论何时建档, by: 系统}
   post:
     effect: 学生建档，建档日期由系统记录，负责顾问为建档的顾问
     creates: [obj.apply.student]
-    writes: [学生.姓名, 学生.学业状态, 学生.建档日期, 学生.负责顾问]
-  refs: [Q-199, Q-177]
+    writes: [学生.姓名, 学生.区分说明, 学生.学业状态, 学生.建档日期, 学生.负责顾问]
+  refs: [US-0607, US-0607-AC1, US-0607-AC2, BR-44, Q-199, Q-177, Q-294]
 
 - id: act.apply.record_background_fact
   name: 录入背景事实
