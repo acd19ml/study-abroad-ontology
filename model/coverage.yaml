@@ -676,3 +676,5 @@ BR-38:
 US-0701-AC6:
   - {at: act.apply.draft_ps, p: 支持不了的在正文中标“待补”并列进缺少的资料}
   - {at: act.apply.draft_ps, p: 不把已有经历改写成题目要的情形}
+US-0701-AC7:
+  - nonmodel: 两个入口执行的都是业务活动“起草 PS”；先显示组件再点击属于界面（Q-282）
