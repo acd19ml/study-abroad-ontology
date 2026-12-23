@@ -13,7 +13,7 @@ import psycopg
 from fastapi import APIRouter, Body, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
-from server import auth, tasks
+from server import auth, shapes, tasks
 from server.notify import Notifier
 from server.projection import Projection
 from server.query import Queries
@@ -24,6 +24,13 @@ from server.web import COOKIE, Forbidden, install_errors
 
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 
+
+WORKBENCH = shapes.fields("工作台事项", items=shapes.rows("各模块的事项", shapes.fields(
+    "一个事项", source=shapes.text("来自哪个模块"), category=shapes.text("类别编号"), name=shapes.text("类别"), about=shapes.maybe(shapes.rows("所属对象的类型和 id", shapes.text(""))),
+    note=shapes.maybe(shapes.text("发生了什么")), kind=shapes.text("来源记录的元素编号"), record=shapes.text("来源记录的 id"), item=shapes.maybe(shapes.text("哪一项")),
+    at=shapes.maybe(shapes.text("发生的时间")), title=shapes.text("标题"), link=shapes.text("页面地址"), data=shapes.mapping("页面显示用的数据"))),
+    missing_sources=shapes.rows("没有取到的来源", shapes.text("")))
+WORKBENCH["properties"]["items"]["items"]["required"].remove("item")  # 只有按要求项记的才有
 
 def _origins():
     raw = os.environ.get("APP_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173,http://testserver")
@@ -96,7 +103,7 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
     def labels(s: auth.Subject = Depends(subject)):
         return {"version": projection.version, **projection.labels()}
 
-    @api.get("/workbench-items", operation_id="workbench_items")
+    @api.get("/workbench-items", operation_id="workbench_items", responses=shapes.returns(WORKBENCH))
     def workbench(s: auth.Subject = Depends(subject), c=Depends(conn)):
         return q.workbench(s, c)
 

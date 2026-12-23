@@ -312,3 +312,38 @@ def value_of3(e, sit: Situation3, local=None):
         if v:
             return case["value"]
     return e["else"]
+
+
+# ---------- 说明 ----------
+
+def text(e) -> str:
+    """把条件写成一句话，给人和大模型看。"""
+    if isinstance(e, list):
+        return f"{e[0]} {e[1]}" if len(e) == 2 else f"{e[0]} {e[1]} {_text(e[2])}"
+    for key, word in (("all", "，且 "), ("any", " 或 ")):
+        if key in e:
+            return word.join(f"（{text(x)}）" if isinstance(x, dict) and ("any" in x or "all" in x) else text(x) for x in e[key])
+    if "not" in e:
+        return f"不满足（{text(e['not'])}）"
+    if "exists" in e:
+        return f"有 {e['exists']}" + (f" 满足（{text(e['where'])}）" if e.get("where") else "")
+    return f"每个 {e['every']} 都满足（{text(e['then'])}）"
+
+
+def _text(v) -> str:
+    if isinstance(v, dict):
+        return v.get("ref") or v.get("member") or f"最大的 {v['max'][1]}"
+    return "、".join(map(_text, v)) if isinstance(v, list) else str(v)
+
+
+def unmet(c, sit: Situation3, local: list[dict] | None = None) -> list[str]:
+    """不成立的条件逐条写出；条件要求某个业务事实取某值时，再写它的口径中不成立的条件。只在 holds3 为 False 时用。"""
+    if isinstance(c, dict) and "all" in c:
+        return [t for x in c["all"] if holds3(x, sit, local) is False for t in unmet(x, sit, local)]
+    out = [text(c)]
+    f = sit.facts.get(c[0]) if isinstance(c, list) and len(c) == 3 and c[1] == "=" else None
+    if f and f.get("expr"):
+        case = next((x for x in f["expr"]["cases"] if x["value"] == c[2]), None)
+        if case and holds3(case["when"], sit, local) is False:
+            out += unmet(case["when"], sit, local)
+    return out

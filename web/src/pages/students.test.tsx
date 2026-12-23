@@ -159,9 +159,9 @@ test("the overview sums up the student, and each tab has its own address", async
   const app = { id: "a1", student_id: "s1", school_name: "某大学", program_name: "新闻学硕士", status: "preparing", ready_to_submit: "否", target_round: null, round_window: "未知" };
   serve(detailServer((_, path) => path === "/api/applications" ? [200, { applications: [app] }]
     : path === "/api/active-applications" ? [200, { applications: [
-      { ...app, link: "/applications/a1", program_id: "p1", days_left: 12, draft: null, next: { step: "upload_first" } },
-      { ...app, id: "b1", student_id: "s2", program_name: "别人的项目", link: "/applications/b1", program_id: "p1", days_left: 3, draft: null, next: { step: "upload_first" } }] }]
-    : path === "/api/applications/a1/ps" ? [200, { next: { step: "upload_shorter" }, versions: [{ version_no: 2, status: "check_failed" }] }] : [404, {}]));
+      { ...app, link: "/applications/a1", program_id: "p1", days_left: 12, draft: null, next: { text: "上传第 1 稿", object: "obj.apply.application", id: "a1", part: "ps" } },
+      { ...app, id: "b1", student_id: "s2", program_name: "别人的项目", link: "/applications/b1", program_id: "p1", days_left: 3, draft: null, next: { text: "上传第 1 稿", object: "obj.apply.application", id: "a1", part: "ps" } }] }]
+    : path === "/api/applications/a1/ps" ? [200, { next: { text: "等学生压缩后上传", object: "obj.apply.application", id: "a1", part: "ps" }, versions: [{ version_no: 2, status: "check_failed" }] }] : [404, {}]));
   page("/students/s1");
   expect(await screen.findByText("12 天")).toBeTruthy();  // 只算这个学生的
   expect(screen.queryByText(/别人的项目/)).toBeNull();

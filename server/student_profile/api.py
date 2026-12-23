@@ -11,8 +11,8 @@ import psycopg
 from fastapi import Body, Depends, Path, Request
 from fastapi.responses import JSONResponse
 
-from server import control, files, notify, rules, tasks, web
-from server.student_profile import CORRECT, CREATE, FACT, RECORD, SOURCE, queries
+from server import control, files, notify, rules, shapes, tasks, web
+from server.student_profile import CORRECT, CREATE, FACT, RECORD, SOURCE, queries, returns, views
 from server.student_profile.extract import EXTRACT, FACT_FIELDS
 
 RUNS_AS_TASK = {"x-runs-as": "task"}  # 只登记任务，活动由任务入口以系统身份执行（Q-238）
@@ -24,6 +24,7 @@ def mount(app) -> None:
     subject, conn, q = app.state.dep_subject, app.state.dep_conn, app.state.query
     query = q.run
     queries.register(q, EXTRACT, list(app.state.projection.object("背景事实").members["类别"].values))
+    views.register(q)
 
     def keys(spec, member):
         return Literal[tuple(spec.members[member].values)]
@@ -88,7 +89,7 @@ def mount(app) -> None:
     def student_list(s=Depends(subject), c=Depends(conn)):
         return query("student_list", s, c)
 
-    @api.get("/students/{id}", operation_id="student_detail")
+    @api.get("/students/{id}", operation_id="student_detail", responses=shapes.returns(returns.student_detail(p, queries.FACT_COLS)))
     def student_detail(id: UUID, s=Depends(subject), c=Depends(conn)):
         return query("student_detail", s, c, id=id)
 

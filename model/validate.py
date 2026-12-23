@@ -34,7 +34,7 @@ ID_RE = re.compile(rf"^{PREFIX}\.[a-z0-9_]+(?:\.[a-z0-9_]+)?(?:/.+)?$")
 SECTIONS = {
     "contexts": "context", "value_streams": "value_stream", "flows": "flow", "capabilities": "capability",
     "activities": "activity", "events": "event", "roles": "role", "objects": "object", "facts": "fact",
-    "relations": "relation", "rules": "rule", "policies": "policy", "scenes": "scene", "terms": "term",
+    "relations": "relation", "rules": "rule", "policies": "policy", "scenes": "scene", "terms": "term", "queries": "query",
 }
 EDGE_SECTIONS = {"maps"}  # 边没有 ID，不作为元素加载（白皮书 v4.1，5.4）
 MAP_KINDS = ("intent_scene", "scene_default", "plan_tool")

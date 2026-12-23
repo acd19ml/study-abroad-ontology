@@ -1,5 +1,5 @@
 """语义服务（semantic.md；Q-245）：不含业务内容的假模型经投影生成（model/semantic_index.py）得到索引，
-再检验 locate、assemble、paths、describe 四个接口。名称都是假的，证明代码不认任何具体元素。"""
+再检验 locate、describe 两个接口和关系。名称都是假的，证明代码不认任何具体元素。"""
 import sys
 from pathlib import Path
 
@@ -78,17 +78,6 @@ def test_locate_with_another_model_version_returns_missing_not_the_current_versi
     assert r["candidates"] == [] and r["missing"]
 
 
-def test_paths_follow_relations_in_both_directions_with_cardinality(sem):
-    there = sem.paths("obj.t.order", "obj.t.item", version="v1")["paths"]
-    back = sem.paths("obj.t.item", "obj.t.order", version="v1")["paths"]
-    assert there == [{"steps": [{"relation": "rel.t.order_items", "direction": "正向", "cardinality": "1:n", "kind": "组合"}]}]
-    assert back[0]["steps"][0]["direction"] == "反向"
-
-
-def test_paths_say_there_is_none_rather_than_guessing(sem):
-    assert sem.paths("obj.t.order", "obj.t.other", version="v1")["paths"] == []
-
-
 def test_describe_gives_names_meanings_value_labels_sources_and_glossary_definitions(sem):
     r = sem.describe(["obj.t.order/kind", "obj.t.order/amount", "term.t.one", "obj.t.nope"], version="v1")
     kind, amount, term = (r["items"][i] for i in ("obj.t.order/kind", "obj.t.order/amount", "term.t.one"))
@@ -103,59 +92,14 @@ def test_describe_never_falls_back_to_the_loaded_version(sem):
     assert r["items"] == {} and r["missing"][0]["why"] == "版本不匹配"
 
 
-def test_assemble_rules_brings_every_constraint_and_the_full_definition_of_what_they_read(sem):
-    r = sem.assemble(["act.t.close"], "M4", version="v1")
-    assert {"rule.t.min", "obj.t.order/status", "obj.t.order/amount"} <= set(r["nodes"])
-    assert r["nodes"]["rule.t.min"]["condition"] == "甲单.金额 小于 1"
-    assert ["rule.t.min", "约束", "constrains", "对它的约束", "act.t.close"] in r["edges"]
+def test_relations_can_be_read_in_both_directions(sem):
+    assert ["obj.t.order", "组合", "rel.t.order_items", "甲单含乙项", "obj.t.item"] in sem.out["obj.t.order"]
+    assert ["rule.t.min", "约束", "constrains", "对它的约束", "act.t.close"] in sem.inc["act.t.close"]
+    assert "obj.t.order/amount" in sem.members["obj.t.order"]
 
 
-def test_assemble_rules_follows_a_fact_in_a_precondition_down_to_the_members_its_expression_reads(sem):
-    r = sem.assemble(["act.t.reopen"], "M4", version="v1")
-    assert {"fact.t.big", "obj.t.order/amount"} <= set(r["nodes"])
-
-
-def test_assemble_flow_places_an_activity_in_its_flow_with_roles_transitions_events_and_neighbours(sem):
-    r = sem.assemble(["act.t.close"], "M3", version="v1")
-    assert {"flow.t.main", "role.t.clerk", "obj.t.order/status", "evt.t.closed", "act.t.reopen"} <= set(r["nodes"])
-    assert r["nodes"]["flow.t.main"]["activities"][0] == "act.t.close"
-
-
-def test_assemble_marks_activities_outside_this_release(sem):
-    r = sem.assemble(["act.t.close"], "M3", version="v1")
-    assert r["nodes"]["act.t.close"]["released"] is True and r["nodes"]["act.t.reopen"]["released"] is False
-    assert {"id": "act.t.reopen", "why": "当前未上线"} in r["missing"]
-
-
-def test_assemble_tells_a_missing_entry_from_a_missing_dependency(sem):
-    assert sem.assemble(["obj.t.nope"], "M1", version="v1")["missing"] == [{"id": "obj.t.nope", "why": "找不到入口"}]
-    r = sem.assemble(["act.t.reopen"], "M3", version="v1")
-    assert {"id": "role.t.gone", "why": "必需依赖缺失", "from": "act.t.reopen", "field": "confirmed_by"} in r["missing"]
-
-
-def test_assemble_definition_of_a_term_reaches_the_element_its_members_facts_and_neighbours(sem):
-    r = sem.assemble(["term.t.one"], "M1", version="v1")
-    assert {"obj.t.order", "obj.t.order/amount", "obj.t.order/kind", "obj.t.order/status", "fact.t.big", "obj.t.item"} <= set(r["nodes"])
-    assert r["nodes"]["obj.t.order"]["identity"] == ["单号"]
-    assert ["obj.t.order", "组合", "rel.t.order_items", "甲单含乙项", "obj.t.item"] in r["edges"]
-
-
-def test_assemble_boundary_lists_capabilities_and_what_this_release_runs(sem):
-    r = sem.assemble(["cap.t.one"], "M8", version="v1")
-    assert r["nodes"]["cap.t.one"]["boundary"] == "不管乙项的价格"
-    assert r["released"] == ["act.t.close"]
-
-
-def test_assemble_keeps_required_definitions_beyond_the_budget_and_lists_the_rest_to_continue(sem):
-    r = sem.assemble(["term.t.one"], "M1", version="v1", budget=2)
-    assert {"term.t.one", "obj.t.order", "obj.t.order/amount", "fact.t.big"} <= set(r["nodes"])
-    assert "obj.t.item" in r["more"] and "obj.t.item" not in r["nodes"]
-
-
-def test_a_decision_scene_brings_its_recognition_rule_plans_and_the_activity_a_plan_runs(sem):
-    r = sem.assemble(["scn.t.one"], "M5", version="v1")
-    assert {"rule.t.spot", "plan.t.close", "act.t.close", "obj.t.order/amount"} <= set(r["nodes"])
-    assert ["plan.t.close", "办理", "handles", "办理时执行它的方案", "act.t.close"] in r["edges"]
+def test_a_reference_to_a_missing_element_is_kept_aside(sem):
+    assert ("act.t.reopen", "confirmed_by", "role.t.gone") in [tuple(x) for x in sem.dangling]
 
 
 def test_the_real_projection_numbers_elements_and_members_the_same_way_as_the_labels():

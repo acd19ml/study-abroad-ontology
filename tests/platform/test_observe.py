@@ -81,7 +81,7 @@ STATE = {"判定": "不能执行"}
 
 def judge(args, ctx):
     ctx.touch(["act.t.close"])
-    return {"指标": "act.t.close", "对象": {"类型": "甲单", "id": args["对象"]}, "判定": STATE["判定"]}
+    return {"状态": "正常", "数据": {"编号": "act.t.close", "结果类别": "判定", "对象类型": "甲单", "结果": STATE["判定"]}}
 
 
 def test_a_run_replays_from_what_was_recorded_then_even_after_the_data_changed(empty_db):
@@ -91,9 +91,9 @@ def test_a_run_replays_from_what_was_recorded_then_even_after_the_data_changed(e
     migrate(empty_db)
     index = {"nodes": {"act.t.close": {"kind": "业务活动", "name": "关闭", "aliases": [], "owner": None, "refs": [], "fields": {}}},
              "edges": []}
-    script = [{"text": ["先答一句。"]}, {"tools": [("judge", {"对象": "o1"})]}, {"text": ["结论[[t1.判定]]。"]}]
+    script = [{"text": ["先答一句。"]}, {"tools": [("judge", {"对象": "o1"})]}, {"text": ["结论[[t1.结果]]。"]}]
     app = create_app(empty_db, llm_client=None, ask=Ask(model=ScriptedChat(script=script), semantic=Semantic(index, "v"),
-                     tools=[ToolSpec("judge", "判定", {"对象": {"type": "string"}}, judge, card="判定")]))
+                     tools=[ToolSpec("judge", "判定", {"type": "object", "properties": {"对象": {"type": "string"}}}, judge, card=True)]))
     cons, op = login(TestClient(app), "consultant"), login(TestClient(app), "operator")
     cid = cons.post("/api/conversations", json={}).json()["id"]
     for q in ("第一问", "能关吗"):
@@ -111,7 +111,7 @@ def test_a_run_replays_from_what_was_recorded_then_even_after_the_data_changed(e
     d = op.get(f"/api/runs/{rid}").json()
     assert d["question"] == "能关吗" and d["history"] == [{"question": "第一问", "answer": "先答一句。"}]
     card = next(p for p in d["parts"] if p["type"] == "card")
-    assert card["value"] == "不能执行" and d["returns"]["t1"]["判定"] == "不能执行"
+    assert card["value"] == "不能执行" and d["returns"]["t1"]["数据"]["结果"] == "不能执行"
     assert [(x["actor"], x["label"], x.get("cost")) for x in d["steps"]] == [
         ("AI", "决定下一步", pytest.approx(0.01)), ("系统", "judge", None), ("AI", "写回答", pytest.approx(0.02))]
     assert d["cost"] == pytest.approx(0.03) and d["graph"]["nodes"][0]["used"] is True

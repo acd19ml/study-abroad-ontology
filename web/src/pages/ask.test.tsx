@@ -352,3 +352,23 @@ test("a comparison table filters by result and each cell opens its basis", async
   await userEvent.click(screen.getByRole("button", { name: /OK|确\s*定/ }));
   await waitFor(() => expect(table.getAllByRole("row")).toHaveLength(2));  // 表头 + 一行
 });
+
+test("a component in an answer is the one the pages use, with the data of that time and a link to the current page", async () => {
+  const at = "2026-12-20T02:00:00Z";
+  const a = { id: "a1", title: "学生甲 · 项目甲", link: "/applications/a1", program_id: "p1", season: "2027", selected_stream: null, status: "preparing", ready_to_submit: "否",
+    target_round: { id: "r1", round_name: "第 1 批", opens_on: null, closes_on: "2027-01-15", rolling: null }, round_window: "开放中", days_left: 26, next_round: null,
+    draft: null, next: { text: "上传第 1 稿", object: "obj.apply.application", id: "a1", part: "ps" } };
+  const programs = [{ id: "p1", program_name: "项目甲", college: "学院甲", school_name: "学校甲", region: "地区甲", season: "2027", next_deadline: null, all_closed: true, pending: 0 }];
+  serve(saved([{ id: "m1", question: "甲单能关吗", status: "completed", focus: null, run_id: "r1", parts: [
+    { type: "component", component: "application", name: "申请", data: a, at },
+    { type: "component", component: "programs", name: "项目列表", data: { programs, total: 60, filters: { school: "甲", closed: true } }, at },
+    { type: "component", component: "later", name: "以后的组件", data: {}, at }] }]));
+  page("/ask/c1");
+  const card = await screen.findByTestId("component-application");
+  expect(card.textContent).toMatch(/第 1 批.*开放中.*还剩 26 天.*上传第 1 稿/);
+  expect(within(card).getByRole("link", { name: "查看最新" }).getAttribute("href")).toBe("/applications/a1");
+  const list = screen.getByTestId("component-programs");
+  expect(list.textContent).toMatch(/项目甲.*已全部截止.*共 60 个，这里列出前 1 个/);
+  expect(decodeURIComponent(within(list).getByRole("link", { name: "查看最新" }).getAttribute("href")!)).toBe("/programs?region=地区甲&school=学校甲&closed=true");
+  expect(screen.getByTestId("component-later").textContent).toContain("不能显示");
+});

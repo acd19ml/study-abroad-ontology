@@ -4,13 +4,13 @@ from datetime import date, datetime
 from uuid import UUID
 
 import psycopg
-from fastapi import Body, Depends, Path, Request
+from fastapi import Body, Depends, Path, Query, Request
 from fastapi.responses import JSONResponse
 
-from server import web
+from server import shapes, web
 from server.activity import available
 from server.application import (ABANDON, ACK_CHANGES, APP, CHANGE_ROUND, CONFIRM, CORRECT, INTENTION, LEFT_OUT, MARK_FINAL, NO_MATERIALS_HINT, REPLACE,
-                                RESTORE, SEND, SUBMITTED, UNDO_CONFIRM, UNMARK_FINAL, queries)
+                                RESTORE, SEND, SUBMITTED, UNDO_CONFIRM, UNMARK_FINAL, queries, returns, views)
 
 ITEM = "清单项"
 APP_ACTIONS = (CHANGE_ROUND, MARK_FINAL, UNMARK_FINAL, SEND, CONFIRM, SUBMITTED, CORRECT, ABANDON, RESTORE)
@@ -22,6 +22,7 @@ def mount(app) -> None:
     subject, conn = app.state.dep_subject, app.state.dep_conn
 
     queries.register(app.state.query)
+    views.register(app.state.query)
     run, query = web.command, app.state.query.run
 
     @api.get("/active-applications", operation_id="active_applications")
@@ -33,11 +34,11 @@ def mount(app) -> None:
                                         seen_until: datetime = Body(embed=True, title="看到的最近一条变化")):
         return run(request, ACK_CHANGES, (APP, str(id)), {"看到的最近一条变化": seen_until.isoformat()})
 
-    @api.get("/applications", operation_id="application_list")
-    def application_list(student: UUID | None = None, status: str | None = None, s=Depends(subject), c=Depends(conn)):
+    @api.get("/applications", operation_id="application_list", responses=shapes.returns(returns.application_list(p)))
+    def application_list(student: UUID | None = Query(None, title="学生"), status: str | None = Query(None, title="状态"), s=Depends(subject), c=Depends(conn)):
         return query("application_list", s, c, student=student, status=status)
 
-    @api.get("/applications/{id}", operation_id="application_detail")
+    @api.get("/applications/{id}", operation_id="application_detail", responses=shapes.returns(returns.application_detail(p)))
     def application_detail(id: UUID, s=Depends(subject), c=Depends(conn)):
         d = query("application_detail", s, c, id=id)
         actor = (s.user_id, s.role)

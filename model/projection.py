@@ -76,7 +76,7 @@ def build(version: str) -> dict:
                 continue
             if a.get("type") in T.REF_TYPES:
                 continue  # 文件不参与求值
-            m = {"column": key}
+            m = {"column": key, **({"type": a["type"]} if a.get("type") in ("数值", "日期", "列表") else {})}  # 其余是文字
             if a.get("values"):
                 m["values"] = {v["key"]: v["name"] for v in a["values"]}
             members[a["name"]] = m
@@ -321,8 +321,25 @@ def build(version: str) -> dict:
             # 入口检查的跨表一致性中按条件必填的列（数据表明细）：{表, 列, 必填的条件}
             "entry_checks": [{"table": c.partition(".")[0], "column": c.partition(".")[2], "required_when": when}
                              for c, _, when in T.ENTRY_CHECKS],
+            "tools": query_tools(els),
             # 语义服务索引（Q-245）：节点与边，术语定义取自 GLOSSARY.md
             "semantic": semantic_index.build(els, (ROOT / "GLOSSARY.md").read_text(encoding="utf-8"), load_maps())}
+
+
+def query_tools(els: dict) -> list[dict]:
+    """查询类逻辑工具（Q-284）：用途、所需信息、返回内容，都用业务名称。"""
+    values = {}
+    for o in (e for e in els.values() if e["id"].startswith("obj.")):
+        for m in [*(o.get("attributes") or []), *([{"name": "状态", **o["states"]}] if o.get("states") else [])]:
+            if m.get("values"):
+                values[f"{o['name']}.{m['name']}"] = [v["name"] if isinstance(v, dict) else v for v in m["values"]]
+    out = []
+    for t in (e for e in els.values() if e["id"].startswith("tool.") and e.get("kind") == "query"):
+        needs = [{"name": n.get("name") or n["attribute"].partition(".")[2], "meaning": n.get("meaning"),
+                  "values": n.get("values") or values.get(n.get("attribute"))} for n in t.get("needs") or []]
+        out.append({"id": t["id"], "name": t["name"], "purpose": t["purpose"], "objects": [els[o]["name"] for o in t["queries"]],
+                    "needs": [{k: v for k, v in n.items() if v} for n in needs], "returns": t["returns"]})
+    return out
 
 
 def load_maps() -> list[dict]:

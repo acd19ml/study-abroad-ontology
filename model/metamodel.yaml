@@ -715,7 +715,7 @@ nodes:
         type: items
         item:
           name: {meaning: 业务名称；写了 attribute 时可省略}
-          attribute: {meaning: 对应的记录属性，名称、类型和取值沿用它}
+          attribute: {meaning: 对应的记录属性或状态，名称、类型和取值沿用它}
           meaning: {meaning: 名称不足以说明时填写}
           values: {meaning: 业务取值；写了 attribute 时不写}
           by: {meaning: 来源：调用方输入（缺省）、AI 理解、系统}
@@ -777,7 +777,7 @@ nodes:
       technical:
         type: text
         meaning: 不对应业务活动或查询的原因
-        how: 写在代码的接口登记处
+        how: 写在 config/technical.yaml
         when_empty: 有对应的业务活动或逻辑工具
         example: 登录
   handler:
@@ -837,7 +837,7 @@ nodes:
       technical:
         type: text
         meaning: 不对应业务对象的原因
-        how: 写在代码的表登记处
+        how: 写在 config/technical.yaml
         when_empty: 有对应的业务对象或业务事实
         example: 任务队列
   column:

@@ -1469,13 +1469,45 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description 工作台事项 */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        /** 各模块的事项 */
+                        items: {
+                            /** 来自哪个模块 */
+                            source: string;
+                            /** 类别编号 */
+                            category: string;
+                            /** 类别 */
+                            name: string;
+                            /** 所属对象的类型和 id */
+                            about: string[] | null;
+                            /** 发生了什么 */
+                            note: string | null;
+                            /** 来源记录的元素编号 */
+                            kind: string;
+                            /** 来源记录的 id */
+                            record: string;
+                            /** 哪一项 */
+                            item?: string | null;
+                            /** 发生的时间 */
+                            at: string | null;
+                            /** 标题 */
+                            title: string;
+                            /** 页面地址 */
+                            link: string;
+                            /** 页面显示用的数据 */
+                            data: {
+                                [key: string]: unknown;
+                            };
+                        }[];
+                        /** 没有取到的来源 */
+                        missing_sources: string[];
+                    };
                 };
             };
         };
@@ -1676,6 +1708,9 @@ export interface operations {
             query?: {
                 country?: string | null;
                 school?: string | null;
+                college?: string | null;
+                name?: string | null;
+                closed?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -1683,13 +1718,52 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description 项目列表 */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        /** 按国家或地区、学校分组 */
+                        groups: {
+                            /** 国家或地区 */
+                            region: string | null;
+                            /** 学校 */
+                            schools: {
+                                /** 学校名称 */
+                                school_name: string | null;
+                                /** 项目 */
+                                programs: {
+                                    /** id */
+                                    id: string;
+                                    /** 项目名称 */
+                                    program_name: string | null;
+                                    /** 项目英文名称 */
+                                    program_name_en: string | null;
+                                    /** 开设学院 */
+                                    college: string | null;
+                                    /** 最新申请季 */
+                                    season: string | null;
+                                    /** 最新一季最早一个还没截止的截止日期 */
+                                    next_deadline: string | null;
+                                    /** 最新一季有没有批次 */
+                                    has_rounds: boolean;
+                                    /** 最新一季各批次都已截止 */
+                                    all_closed: boolean;
+                                    /** 待核对项数 */
+                                    pending: number;
+                                }[];
+                            }[];
+                        }[];
+                        /** 可以做的操作：元素编号 -> 现在能不能做 */
+                        actions: {
+                            [key: string]: {
+                                /** 能不能做 */
+                                ok: boolean;
+                            };
+                        };
+                    };
                 };
             };
             /** @description Validation Error */
@@ -1714,13 +1788,322 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description 申请项目 */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        /** id */
+                        id: string;
+                        /** 项目名称 */
+                        program_name: string | null;
+                        /** 项目英文名称 */
+                        program_name_en: string | null;
+                        /** 官网页面集合 */
+                        program_page: string[];
+                        /** 项目代码 */
+                        programme_code: string | null;
+                        /** 开设学院 */
+                        offering_unit: string | null;
+                        /** 学校 id */
+                        school_id: string;
+                        /** 学校名称 */
+                        school_name: string | null;
+                        /** 学校英文名称 */
+                        school_en: string | null;
+                        /** 国家或地区 */
+                        region: string | null;
+                        /** 分支 */
+                        streams: string[];
+                        /** 各申请季、分支的要求，新的在前 */
+                        requirements: {
+                            /** id */
+                            id: string;
+                            /** 申请季 */
+                            season: string | null;
+                            /** 分支 */
+                            stream: string | null;
+                            /** 最低申请条件 */
+                            min_requirements: string | null;
+                            /** 全校一般入学要求 */
+                            general_requirements: string | null;
+                            /** 语言要求 */
+                            language_requirement: string | null;
+                            /** PS 写作要点 */
+                            ps_points: string | null;
+                            /**
+                             * PS 作答方式
+                             * @description per_point：按要点分别作答；single：一篇完整的 PS
+                             * @enum {string|null}
+                             */
+                            ps_answer_mode: "per_point" | "single" | null;
+                            /** 每个回答的词数上限 */
+                            ps_point_word_limit: number | null;
+                            /**
+                             * PS 提交方式
+                             * @description fill_in：填入网申系统；unspecified：官网未说明；upload：单独上传文档
+                             * @enum {string|null}
+                             */
+                            ps_submission: "fill_in" | "unspecified" | "upload" | null;
+                            /** PS 附带要求 */
+                            ps_extra: string | null;
+                            /** 课程 */
+                            curriculum: string | null;
+                            /** PS 词数上限 */
+                            ps_word_limit: number | null;
+                            /** PS 字符数上限 */
+                            ps_char_limit: number | null;
+                            /**
+                             * PS 长度要求确定程度
+                             * @description found：已查明；not_found：没找到限制；not_queried：暂无记录；officially_unlimited：官方明确没有限制
+                             * @enum {string|null}
+                             */
+                            ps_limit_certainty: "found" | "not_found" | "not_queried" | "officially_unlimited" | null;
+                            /** 学制与修读方式 */
+                            study_mode: string | null;
+                            /** 授课语言 */
+                            teaching_language: string | null;
+                            /** 学分 */
+                            credits: string | null;
+                            /** 学费 */
+                            tuition_fee: string | null;
+                            /** 申请费 */
+                            application_fee: string | null;
+                            /** 留位费 */
+                            admission_deposit: string | null;
+                            /** 奖学金 */
+                            scholarships: string | null;
+                            /** 面试 */
+                            interview: string | null;
+                            /** 预修课 */
+                            pre_entry_courses: string | null;
+                            /** 项目特色与培养目标 */
+                            programme_features: string | null;
+                            /** 就业方向 */
+                            career_prospects: string | null;
+                            /** 非本地生限制 */
+                            non_local_limits: string | null;
+                            /** 咨询邮箱 */
+                            contact_email: string | null;
+                            /**
+                             * 语言成绩是否需要
+                             * @description not_required：不要求语言成绩；required：需要语言成绩
+                             * @enum {string|null}
+                             */
+                            language_need: "not_required" | "required" | null;
+                            /** 语言豁免条件 */
+                            language_exemption: string | null;
+                            /**
+                             * 取得方式
+                             * @description ai_unverified：AI 抽取待核对；ai_verified：AI 抽取已核对；rule_parsed：规则解析
+                             * @enum {string|null}
+                             */
+                            obtained_by: "ai_unverified" | "ai_verified" | "rule_parsed" | null;
+                            /** 行版本，提交修改时带上 */
+                            row_version: number;
+                            /** 申请批次 */
+                            rounds: {
+                                /** id */
+                                id: string;
+                                /** 批次名称 */
+                                round_name: string | null;
+                                /**
+                                 * 适用申请人
+                                 * @description local：本地申请人；non_local：非本地申请人
+                                 * @enum {string|null}
+                                 */
+                                applicant_scope: "local" | "non_local" | null;
+                                /**
+                                 * 开放日期
+                                 * @description YYYY-MM-DD
+                                 */
+                                opens_on: string | null;
+                                /**
+                                 * 截止日期
+                                 * @description YYYY-MM-DD
+                                 */
+                                closes_on: string | null;
+                                /**
+                                 * 结果公布日期
+                                 * @description YYYY-MM-DD
+                                 */
+                                results_on: string | null;
+                                /**
+                                 * 滚动录取
+                                 * @description no：否；yes：是
+                                 * @enum {string|null}
+                                 */
+                                rolling: "no" | "yes" | null;
+                            }[];
+                            /** 最低申请条件项 */
+                            min_conditions: {
+                                /** 成绩项 */
+                                score_item: string | null;
+                                /** 最低值 */
+                                min_value: number | null;
+                            }[];
+                            /** 要求项出处 */
+                            sources: {
+                                /** 要求项 */
+                                item: string | null;
+                                /** 来源页面 */
+                                source_page: string | null;
+                                /**
+                                 * 来源范围
+                                 * @description programme：项目自己写的；school：全校统一说明
+                                 * @enum {string|null}
+                                 */
+                                source_scope: "programme" | "school" | null;
+                                /** 引文 */
+                                quote: string | null;
+                                /**
+                                 * 核实日期
+                                 * @description YYYY-MM-DD
+                                 */
+                                verified_at: string | null;
+                                /**
+                                 * 核实方式
+                                 * @description consultant：顾问核对；rule_parsed：规则解析
+                                 * @enum {string|null}
+                                 */
+                                verified_by: "consultant" | "rule_parsed" | null;
+                            }[];
+                            /** 材料要求 */
+                            materials: {
+                                /** 材料 */
+                                material: string | null;
+                                /**
+                                 * 类别
+                                 * @description document：其他文书；other：其他；ps：PS
+                                 * @enum {string|null}
+                                 */
+                                category: "document" | "other" | "ps" | null;
+                                /**
+                                 * 是否必交
+                                 * @description optional：选交；required：必交
+                                 * @enum {string|null}
+                                 */
+                                necessity: "optional" | "required" | null;
+                                /** 份数 */
+                                copies: number | null;
+                                /** 说明 */
+                                note: string | null;
+                            }[];
+                            /** 语言成绩要求 */
+                            language_scores: {
+                                /** 考试 */
+                                exam: string | null;
+                                /** 最低分 */
+                                min_score: string | null;
+                                /** 成绩有效期 */
+                                validity: string | null;
+                                /** 不接受的形式 */
+                                not_accepted: string | null;
+                            }[];
+                            /** 文书要求 */
+                            documents: {
+                                /** 文书名称 */
+                                document_name: string | null;
+                                /**
+                                 * 是否必交
+                                 * @description optional：选交；required：必交
+                                 * @enum {string|null}
+                                 */
+                                necessity: "optional" | "required" | null;
+                                /** 写作要点 */
+                                points: string | null;
+                                /** 篇幅 */
+                                length_limit: string | null;
+                                /** 文件格式 */
+                                format: string | null;
+                                /** 提交方式 */
+                                submission: string | null;
+                            }[];
+                            /** 待核对项 */
+                            pending: {
+                                /** id */
+                                id: string;
+                                /** 要求项 */
+                                item: string | null;
+                                /** 待核对原因 */
+                                reason: string | null;
+                                /** 来源页面 */
+                                source_page: string | null;
+                                /** 发现时间 */
+                                found_at: string | null;
+                                /** 可以做的操作：元素编号 -> 现在能不能做 */
+                                actions: {
+                                    [key: string]: {
+                                        /** 能不能做 */
+                                        ok: boolean;
+                                    };
+                                };
+                            }[];
+                            /** 手动修正记录 */
+                            manual_corrections: {
+                                /** id */
+                                id: string;
+                                /** 修正的要求项 */
+                                corrected_item: string | null;
+                                /** 修正值 */
+                                corrected_value: string | null;
+                                /**
+                                 * 来源
+                                 * @description online_application：网申系统
+                                 * @enum {string|null}
+                                 */
+                                source: "online_application" | null;
+                                /** 修正时间 */
+                                corrected_at: string | null;
+                            }[];
+                            /** 冲突记录 */
+                            conflicts: {
+                                /** id */
+                                id: string;
+                                /** 要求项 */
+                                item: string | null;
+                                /** 发现时间 */
+                                found_at: string | null;
+                                /** 官网值 */
+                                official_value: string | null;
+                                /** 手动修正值 */
+                                manual_value: string | null;
+                                /** 来源与时间 */
+                                sources_and_times: string | null;
+                                /** 人工确认 */
+                                human_confirmation: string | null;
+                                /** 行版本，提交修改时带上 */
+                                row_version: number;
+                                /** 可以做的操作：元素编号 -> 现在能不能做 */
+                                actions: {
+                                    [key: string]: {
+                                        /** 能不能做 */
+                                        ok: boolean;
+                                    };
+                                };
+                            }[];
+                            /** 差异记录 */
+                            changes: {
+                                /** 要求项 */
+                                item: string | null;
+                                /** 旧值 */
+                                old_value: string | null;
+                                /** 新值 */
+                                new_value: string | null;
+                                /** 同步时间 */
+                                synced_at: string | null;
+                            }[];
+                            /** 可以做的操作：元素编号 -> 现在能不能做 */
+                            actions: {
+                                [key: string]: {
+                                    /** 能不能做 */
+                                    ok: boolean;
+                                };
+                            };
+                        }[];
+                    };
                 };
             };
             /** @description Validation Error */
@@ -1958,13 +2341,127 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description 学生 */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        /** id */
+                        id: string;
+                        /** 姓名 */
+                        name: string | null;
+                        /**
+                         * 建档日期
+                         * @description YYYY-MM-DD
+                         */
+                        created_on: string | null;
+                        /**
+                         * 学业状态
+                         * @description graduated：已毕业；undergraduate：本科在读
+                         * @enum {string|null}
+                         */
+                        study_status: "graduated" | "undergraduate" | null;
+                        /** 行版本，提交修改时带上 */
+                        row_version: number;
+                        /** 负责顾问的登录名 */
+                        responsible_consultant: string;
+                        /** 按类别分组的背景事实 */
+                        facts: {
+                            /**
+                             * 类别
+                             * @description award_skill：获奖与技能；experience：经历；grade：成绩；interest_motivation：兴趣与动机
+                             * @enum {string|null}
+                             */
+                            category: "award_skill" | "experience" | "grade" | "interest_motivation" | null;
+                            /** 背景事实 */
+                            facts: {
+                                /** id */
+                                id: string;
+                                /** 编号 */
+                                fact_no: string | null;
+                                /**
+                                 * 类别
+                                 * @description award_skill：获奖与技能；experience：经历；grade：成绩；interest_motivation：兴趣与动机
+                                 * @enum {string|null}
+                                 */
+                                category: "award_skill" | "experience" | "grade" | "interest_motivation" | null;
+                                /**
+                                 * 成绩类型
+                                 * @description gpa：均分；language_score：语言成绩；standardized_test：标化考试
+                                 * @enum {string|null}
+                                 */
+                                score_type: "gpa" | "language_score" | "standardized_test" | null;
+                                /** 内容 */
+                                content: string | null;
+                                /** 成绩项 */
+                                score_item: string | null;
+                                /** 分值 */
+                                score: number | null;
+                                /**
+                                 * 考试日期
+                                 * @description YYYY-MM-DD
+                                 */
+                                test_date: string | null;
+                                /**
+                                 * 签发日期
+                                 * @description YYYY-MM-DD
+                                 */
+                                report_issue_date: string | null;
+                                /** 成绩单编号 */
+                                report_number: string | null;
+                                /**
+                                 * 考试类别
+                                 * @description academic：学术类；general_training：培训类
+                                 * @enum {string|null}
+                                 */
+                                test_module: "academic" | "general_training" | null;
+                                /**
+                                 * 来源
+                                 * @description student_file：学生上传的文件；student_verbal：学生口述
+                                 * @enum {string|null}
+                                 */
+                                source: "student_file" | "student_verbal" | null;
+                                /** 出处 */
+                                provenance: string | null;
+                                /** 行版本，提交修改时带上 */
+                                row_version: number;
+                                /** 更正记录 */
+                                corrections: {
+                                    /** 更正时间 */
+                                    corrected_at: string | null;
+                                    /** 旧内容 */
+                                    old_content: string | null;
+                                    /** 新内容 */
+                                    new_content: string | null;
+                                }[];
+                                /** 依据的原文 id */
+                                source_texts: string[];
+                            }[];
+                        }[];
+                        /** 背景原文 */
+                        source_texts: {
+                            /** id */
+                            id: string;
+                            /** 粘贴时间 */
+                            pasted_at: string | null;
+                            /** 原文 */
+                            text: string | null;
+                            /**
+                             * 来源
+                             * @description student_file：学生上传的文件；student_verbal：学生口述
+                             * @enum {string|null}
+                             */
+                            source: "student_file" | "student_verbal" | null;
+                            /** 上传文件的 id */
+                            file: string | null;
+                        }[];
+                        /** 还没确认的提取草稿 */
+                        drafts: {
+                            [key: string]: unknown;
+                        }[];
+                    };
                 };
             };
             /** @description Validation Error */
@@ -2216,13 +2713,140 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description 申请列表 */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        /** 申请 */
+                        applications: {
+                            /** id */
+                            id: string;
+                            /** 申请季 */
+                            season: string | null;
+                            /** 所选分支 */
+                            selected_stream: string | null;
+                            /**
+                             * 状态
+                             * @description abandoned：已放弃；preparing：准备中；submitted：已递交
+                             * @enum {string|null}
+                             */
+                            status: "abandoned" | "preparing" | "submitted" | null;
+                            /**
+                             * 其他材料已定稿
+                             * @description no：否；yes：是
+                             * @enum {string|null}
+                             */
+                            other_materials_final: "no" | "yes" | null;
+                            /** 行版本，提交修改时带上 */
+                            row_version: number;
+                            /** 学生 id */
+                            student_id: string;
+                            /** 学生姓名 */
+                            student_name: string;
+                            /** 项目 id */
+                            program_id: string;
+                            /** 项目名称 */
+                            program_name: string | null;
+                            /** 学校名称 */
+                            school_name: string | null;
+                            /** 目标批次 */
+                            target_round: {
+                                /** id */
+                                id: string;
+                                /** 批次名称 */
+                                round_name: string | null;
+                                /**
+                                 * 开放日期
+                                 * @description YYYY-MM-DD
+                                 */
+                                opens_on: string | null;
+                                /**
+                                 * 截止日期
+                                 * @description YYYY-MM-DD
+                                 */
+                                closes_on: string | null;
+                                /**
+                                 * 滚动录取
+                                 * @description no：否；yes：是
+                                 * @enum {string|null}
+                                 */
+                                rolling: "no" | "yes" | null;
+                            } | null;
+                            /** 学生和项目 */
+                            title: string;
+                            /** 页面地址 */
+                            link: string;
+                            /** 目标批次窗口 */
+                            round_window: string;
+                            /** 待递交 */
+                            ready_to_submit: string;
+                            /** 材料已全部定稿 */
+                            materials_finalized: string;
+                            /** 达标判断 */
+                            eligibility: string;
+                            /** 当前稿件 */
+                            draft: {
+                                /** id */
+                                id: string;
+                                /** 版本号 */
+                                version_no: number | null;
+                                /**
+                                 * 来源
+                                 * @description ai_draft：AI 起草；feedback_revision：依据反馈修改；manual_upload：手动上传；student_edit：学生自改
+                                 * @enum {string|null}
+                                 */
+                                origin: "ai_draft" | "feedback_revision" | "manual_upload" | "student_edit" | null;
+                                /**
+                                 * 状态
+                                 * @description check_failed：检查不合格；check_passed：检查合格；pending_check：待检查；student_final_confirmed：学生已最终确认
+                                 * @enum {string|null}
+                                 */
+                                status: "check_failed" | "check_passed" | "pending_check" | "student_final_confirmed" | null;
+                                /** 词数 */
+                                word_count: number | null;
+                                /** 字符数 */
+                                char_count: number | null;
+                                /** 建立时间 */
+                                created_at: string;
+                                /** 学生是否已核对 */
+                                reviewed: boolean;
+                                /** 超长判断的依据 */
+                                basis: {
+                                    [key: string]: unknown;
+                                } | null;
+                                /** 最终确认因重新检查而作废的时间 */
+                                voided_at: string | null;
+                            } | null;
+                            /** 下一步（只是建议） */
+                            next: {
+                                /** 要做什么 */
+                                text: string;
+                                /** 到哪个对象的页面 */
+                                object: string;
+                                /** 该对象的 id */
+                                id: string;
+                                /** 页面中的部分 */
+                                part: string | null;
+                            } | null;
+                            /** 离目标批次截止还有几天 */
+                            days_left: number | null;
+                            /** 目标批次已截止时可以改选的下一批 */
+                            next_round: {
+                                /** id */
+                                id: string;
+                                /** 批次名称 */
+                                round_name: string | null;
+                                /**
+                                 * 截止日期
+                                 * @description YYYY-MM-DD
+                                 */
+                                closes_on: string | null;
+                            } | null;
+                        }[];
+                    };
                 };
             };
             /** @description Validation Error */
@@ -2247,13 +2871,235 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description 申请 */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        /** id */
+                        id: string;
+                        /** 申请季 */
+                        season: string | null;
+                        /** 所选分支 */
+                        selected_stream: string | null;
+                        /**
+                         * 状态
+                         * @description abandoned：已放弃；preparing：准备中；submitted：已递交
+                         * @enum {string|null}
+                         */
+                        status: "abandoned" | "preparing" | "submitted" | null;
+                        /**
+                         * 其他材料已定稿
+                         * @description no：否；yes：是
+                         * @enum {string|null}
+                         */
+                        other_materials_final: "no" | "yes" | null;
+                        /** 行版本，提交修改时带上 */
+                        row_version: number;
+                        /** 学生 id */
+                        student_id: string;
+                        /** 学生姓名 */
+                        student_name: string;
+                        /** 项目 id */
+                        program_id: string;
+                        /** 项目名称 */
+                        program_name: string | null;
+                        /** 学校名称 */
+                        school_name: string | null;
+                        /** 目标批次 */
+                        target_round: {
+                            /** id */
+                            id: string;
+                            /** 批次名称 */
+                            round_name: string | null;
+                            /**
+                             * 开放日期
+                             * @description YYYY-MM-DD
+                             */
+                            opens_on: string | null;
+                            /**
+                             * 截止日期
+                             * @description YYYY-MM-DD
+                             */
+                            closes_on: string | null;
+                            /**
+                             * 滚动录取
+                             * @description no：否；yes：是
+                             * @enum {string|null}
+                             */
+                            rolling: "no" | "yes" | null;
+                        } | null;
+                        /** 学生和项目 */
+                        title: string;
+                        /** 页面地址 */
+                        link: string;
+                        /** 目标批次窗口 */
+                        round_window: string;
+                        /** 待递交 */
+                        ready_to_submit: string;
+                        /** 材料已全部定稿 */
+                        materials_finalized: string;
+                        /** 达标判断 */
+                        eligibility: string;
+                        /** 当前稿件 */
+                        draft: {
+                            /** id */
+                            id: string;
+                            /** 版本号 */
+                            version_no: number | null;
+                            /**
+                             * 来源
+                             * @description ai_draft：AI 起草；feedback_revision：依据反馈修改；manual_upload：手动上传；student_edit：学生自改
+                             * @enum {string|null}
+                             */
+                            origin: "ai_draft" | "feedback_revision" | "manual_upload" | "student_edit" | null;
+                            /**
+                             * 状态
+                             * @description check_failed：检查不合格；check_passed：检查合格；pending_check：待检查；student_final_confirmed：学生已最终确认
+                             * @enum {string|null}
+                             */
+                            status: "check_failed" | "check_passed" | "pending_check" | "student_final_confirmed" | null;
+                            /** 词数 */
+                            word_count: number | null;
+                            /** 字符数 */
+                            char_count: number | null;
+                            /** 建立时间 */
+                            created_at: string;
+                            /** 学生是否已核对 */
+                            reviewed: boolean;
+                            /** 超长判断的依据 */
+                            basis: {
+                                [key: string]: unknown;
+                            } | null;
+                            /** 最终确认因重新检查而作废的时间 */
+                            voided_at: string | null;
+                        } | null;
+                        /** 下一步（只是建议） */
+                        next: {
+                            /** 要做什么 */
+                            text: string;
+                            /** 到哪个对象的页面 */
+                            object: string;
+                            /** 该对象的 id */
+                            id: string;
+                            /** 页面中的部分 */
+                            part: string | null;
+                        } | null;
+                        /** 离目标批次截止还有几天 */
+                        days_left: number | null;
+                        /** 目标批次已截止时可以改选的下一批 */
+                        next_round: {
+                            /** id */
+                            id: string;
+                            /** 批次名称 */
+                            round_name: string | null;
+                            /**
+                             * 截止日期
+                             * @description YYYY-MM-DD
+                             */
+                            closes_on: string | null;
+                        } | null;
+                        /** 未达标原因 */
+                        ineligible_reason: string | null;
+                        /** 可选批次 */
+                        rounds: {
+                            /** id */
+                            id: string;
+                            /** 批次名称 */
+                            round_name: string | null;
+                            /**
+                             * 开放日期
+                             * @description YYYY-MM-DD
+                             */
+                            opens_on: string | null;
+                            /**
+                             * 截止日期
+                             * @description YYYY-MM-DD
+                             */
+                            closes_on: string | null;
+                            /**
+                             * 滚动录取
+                             * @description no：否；yes：是
+                             * @enum {string|null}
+                             */
+                            rolling: "no" | "yes" | null;
+                        }[];
+                        /** 清单各项 */
+                        checklist: {
+                            /** id */
+                            id: string;
+                            /**
+                             * 清单项类型
+                             * @description branch：所选分支；other：其他材料；ps：PS
+                             * @enum {string|null}
+                             */
+                            kind: "branch" | "other" | "ps" | null;
+                            /** 材料 */
+                            material: string | null;
+                            /**
+                             * 确认日期
+                             * @description YYYY-MM-DD
+                             */
+                            confirmed_on: string | null;
+                            /** 行版本，提交修改时带上 */
+                            row_version: number;
+                            /** 最终版本 id */
+                            final_version: string | null;
+                            /** 最终版本是第几稿 */
+                            final_version_no: number | null;
+                            /** 可以做的操作：元素编号 -> 现在能不能做 */
+                            actions: {
+                                [key: string]: {
+                                    /** 能不能做 */
+                                    ok: boolean;
+                                };
+                            };
+                        }[];
+                        /** 清单是否已发出 */
+                        checklist_sent: boolean;
+                        /** 递交改正记录 */
+                        submit_corrections: {
+                            /** 改正时间 */
+                            corrected_at: string | null;
+                            /** 原因 */
+                            reason: string | null;
+                        }[];
+                        /** 发出清单前可以选的材料 */
+                        materials: {
+                            /** 材料 */
+                            material: string | null;
+                            /**
+                             * 是否必交
+                             * @description optional：选交；required：必交
+                             * @enum {string|null}
+                             */
+                            necessity: "optional" | "required" | null;
+                            /** 说明 */
+                            note: string | null;
+                            /** 全校统一要求 */
+                            school_wide: boolean;
+                        }[];
+                        /** 还没知悉的要求变化 */
+                        requirement_changes: {
+                            /** 要求项 */
+                            item: string | null;
+                            /** 旧值 */
+                            old_value: string | null;
+                            /** 新值 */
+                            new_value: string | null;
+                            /** 同步时间 */
+                            synced_at: string | null;
+                        }[];
+                        /** 可以做的操作：元素编号 -> 现在能不能做 */
+                        actions: {
+                            [key: string]: {
+                                /** 能不能做 */
+                                ok: boolean;
+                            };
+                        };
+                    };
                 };
             };
             /** @description Validation Error */
@@ -2775,13 +3621,79 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description 申请的 PS */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        /** PS 文档 id */
+                        document: string | null;
+                        /** 各版本，新的在前 */
+                        versions: {
+                            /** id */
+                            id: string;
+                            /** 版本号 */
+                            version_no: number | null;
+                            /**
+                             * 来源
+                             * @description ai_draft：AI 起草；feedback_revision：依据反馈修改；manual_upload：手动上传；student_edit：学生自改
+                             * @enum {string|null}
+                             */
+                            origin: "ai_draft" | "feedback_revision" | "manual_upload" | "student_edit" | null;
+                            /**
+                             * 语言
+                             * @description en：英文；zh：中文
+                             * @enum {string|null}
+                             */
+                            language: "en" | "zh" | null;
+                            /**
+                             * 状态
+                             * @description check_failed：检查不合格；check_passed：检查合格；pending_check：待检查；student_final_confirmed：学生已最终确认
+                             * @enum {string|null}
+                             */
+                            status: "check_failed" | "check_passed" | "pending_check" | "student_final_confirmed" | null;
+                            /** 词数 */
+                            word_count: number | null;
+                            /** 字符数 */
+                            char_count: number | null;
+                            /**
+                             * 学生核对确认
+                             * @description YYYY-MM-DD
+                             */
+                            student_reviewed_on: string | null;
+                            /** 建立时间 */
+                            created_at: string;
+                            /** 是不是当前版本 */
+                            is_current: boolean;
+                            /** 可以做的操作：元素编号 -> 现在能不能做 */
+                            actions: {
+                                [key: string]: {
+                                    /** 能不能做 */
+                                    ok: boolean;
+                                };
+                            };
+                        }[];
+                        /** 下一步（只是建议） */
+                        next: {
+                            /** 要做什么 */
+                            text: string;
+                            /** 到哪个对象的页面 */
+                            object: string;
+                            /** 该对象的 id */
+                            id: string;
+                            /** 页面中的部分 */
+                            part: string | null;
+                        } | null;
+                        /** 可以做的操作：元素编号 -> 现在能不能做 */
+                        actions: {
+                            [key: string]: {
+                                /** 能不能做 */
+                                ok: boolean;
+                            };
+                        };
+                    };
                 };
             };
             /** @description Validation Error */
@@ -2806,13 +3718,80 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description PS 版本 */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": {
+                        /** id */
+                        id: string;
+                        /** 版本号 */
+                        version_no: number | null;
+                        /**
+                         * 来源
+                         * @description ai_draft：AI 起草；feedback_revision：依据反馈修改；manual_upload：手动上传；student_edit：学生自改
+                         * @enum {string|null}
+                         */
+                        origin: "ai_draft" | "feedback_revision" | "manual_upload" | "student_edit" | null;
+                        /**
+                         * 语言
+                         * @description en：英文；zh：中文
+                         * @enum {string|null}
+                         */
+                        language: "en" | "zh" | null;
+                        /**
+                         * 状态
+                         * @description check_failed：检查不合格；check_passed：检查合格；pending_check：待检查；student_final_confirmed：学生已最终确认
+                         * @enum {string|null}
+                         */
+                        status: "check_failed" | "check_passed" | "pending_check" | "student_final_confirmed" | null;
+                        /** 词数 */
+                        word_count: number | null;
+                        /** 字符数 */
+                        char_count: number | null;
+                        /**
+                         * 学生核对确认
+                         * @description YYYY-MM-DD
+                         */
+                        student_reviewed_on: string | null;
+                        /** 建立时间 */
+                        created_at: string;
+                        /** 正文 */
+                        body: string | null;
+                        /** PS 文档 id */
+                        ps_document_id: string;
+                        /** 申请 id */
+                        application_id: string;
+                        /** 各回答 */
+                        answers: {
+                            /** 序号 */
+                            seq: number | null;
+                            /** 回答正文 */
+                            answer_text: string | null;
+                            /** 词数 */
+                            word_count: number | null;
+                        }[];
+                        /** 来源文件 */
+                        file: {
+                            /** 文件 id */
+                            id: string;
+                            /** 文件名 */
+                            name: string;
+                        } | null;
+                        /** 是否超长 */
+                        over_limit: {
+                            /** 判断结果 */
+                            value: string;
+                            /** 判断依据 */
+                            basis: {
+                                [key: string]: unknown;
+                            };
+                            /** 判断时间 */
+                            computed_at: string;
+                        } | null;
+                    };
                 };
             };
             /** @description Validation Error */

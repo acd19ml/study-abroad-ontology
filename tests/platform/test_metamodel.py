@@ -119,3 +119,15 @@ def test_a_relation_with_too_few_or_too_many_targets_is_reported():
 
 def test_the_model_follows_the_metamodel():
     assert metamodel.violations(M, metamodel.load_model()) == []
+
+
+def test_a_query_declares_what_it_returns_and_what_it_returns_exists():
+    query = {"id": "tool.t.box", "name": "盒子详情", "kind": "query", "purpose": "看一个盒子", "queries": ["obj.t.box"],
+             "needs": [{"name": "盒子"}], "returns": [{"name": "颜色", "from": "盒子.颜色"}, {"name": "剩余容量", "meaning": "临时计算"}], **REF}
+
+    def with_query(**changes):
+        return lambda d: d.update(queries=[{k: v for k, v in {**query, **changes}.items() if v is not None}])
+    assert _violations(with_query()) == ""
+    assert "tool.t.box 缺少 returns" in _violations(with_query(returns=None))
+    assert "queries" in _violations(with_query(queries=None))
+    assert "盒子.不存在" in _violations(with_query(returns=[{"name": "颜色", "from": "盒子.不存在"}]))

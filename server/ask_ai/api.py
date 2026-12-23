@@ -15,7 +15,6 @@ from psycopg.types.json import Jsonb
 
 from server import web
 from server.ask_ai.runtime import Ask, Run, new_ids
-from server.ask_ai.tools import Tools
 from server.registration import OWN
 
 PER_MINUTE, PER_DAY = 5, 200  # 每人提问次数的上限（Q-290）
@@ -88,9 +87,10 @@ def mount(app, ask: Ask | None) -> None:
         return {"ok": True}
 
     @api.get("/instances/{object}/{id}/home", operation_id="locate_instance")
-    def locate(object: str, id: str, pages: str, s=Depends(subject)):
+    def locate(object: str, id: str, pages: str, s=Depends(subject), c=Depends(conn)):
         """对话中的对象在哪个页面看：pages 是有页面的对象编号（逗号分隔），返回自己或最近的一个。"""
-        found = Tools(p, app.state.semantic, app.state.db_url, q.scope(s)).home(object, id, set(pages.split(",")))
+        o = next((o for o in p.objects().values() if object in (o.name, o.id)), None)
+        found = o and q.context(s, c).at.home(o.name, id, set(pages.split(",")))
         if found is None:
             raise web.NotVisible()
         return found

@@ -18,16 +18,28 @@ from tests.platform.fake_chat import ScriptedChat
 
 def judge(args, ctx):
     ctx.touch(["act.t.close", "obj.t.order/status"])
-    return {"指标": "act.t.close", "对象": {"类型": "甲单", "id": args["对象"]}, "判定": "不能执行", "条件": ["甲单.状态 = 开着"]}
+    return ok(编号="act.t.close", 结果类别="判定", 对象类型="甲单", 结果="不能执行", 不满足的条件=["甲单.状态 = 开着"])
+
+
+def ok(**data):
+    return {"状态": "正常", "数据": data}
+
+
+def offer(args, ctx):
+    from server.views import Stop
+    try:
+        return ok(已显示=ctx.offer(args["对象"], args["选项"], args.get("说明")))
+    except Stop as s:
+        return s.result
 
 
 def orders(args, ctx):
-    return {"实例": [{"类型": "甲单", "id": "o1", "名称": "一号"}, {"类型": "甲单", "id": "o2"}]}
+    return ok(列表=[{"类型": "甲单", "id": "o1", "名称": "一号"}, {"类型": "甲单", "id": "o2"}])
 
 
 def lookup(args, ctx):
     ctx.touch(["obj.t.other"])
-    return {"定义": "无关的东西"}
+    return ok(定义="无关的东西")
 
 
 # 假的语义索引：推理图的节点名称与边从这里取
@@ -39,19 +51,21 @@ INDEX = {"nodes": {
     "edges": [["act.t.close", "条件引用", "pre_check", "被引用于前置条件", "obj.t.order/status"]]}
 
 def dated(args, ctx):
-    return {"日期": datetime.date(2027, 1, 15), "编号": uuid.UUID(int=7)}
+    return ok(日期=datetime.date(2027, 1, 15), 编号=uuid.UUID(int=7))
 
 
 def refuse(args, ctx):
-    return {"错误": "给的对象类型不对"}
+    return {"状态": "参数错误", "错误": [{"参数": "对象", "原因": "没有"}]}
 
 
+ONE = {"type": "object", "properties": {"对象": {"type": "string"}}}
 TOOLS = [
-    ToolSpec("refuse", "输入不对时返回错误的判定", {}, refuse, card="判定"),
+    ToolSpec("refuse", "输入不对时返回错误的判定", {}, refuse, card=True),
     ToolSpec("lookup", "查一个定义", {}, lookup),
     ToolSpec("dated", "返回日期和编号", {}, dated),
-    ToolSpec("judge", "判定一张甲单能否关闭", {"对象": {"type": "string"}}, judge, card="判定"),
-    ToolSpec("orders", "列出甲单", {}, orders, instances=True),
+    ToolSpec("judge", "判定一张甲单能否关闭", ONE, judge, card=True),
+    ToolSpec("orders", "列出甲单", {}, orders),
+    ToolSpec("offer_choices", "供点选", {}, offer),
 ]
 
 
@@ -91,11 +105,11 @@ def kinds(evs):
 
 def test_a_judgement_card_is_pushed_when_the_tool_returns_before_any_text(make):
     _, client, cid = make([{"tools": [("judge", {"对象": "o1"})]},
-                           {"text": ["结论：", "[[t1.判定]]。\n\n", "说明：状态不对。"]}])
+                           {"text": ["结论：", "[[t1.结果]]。\n\n", "说明：状态不对。"]}])
     evs = ask(client, cid)
     assert kinds(evs) == ["card", "text", "text", "end"]
     card = evs[[k for k, _ in evs].index("card")][1]
-    assert (card["category"], card["metric"], card["object"]["id"], card["value"]) == ("判定", "act.t.close", "o1", "不能执行")
+    assert (card["category"], card["metric"], card["object"], card["value"]) == ("判定", "act.t.close", {"类型": "甲单", "假设": True}, "不能执行")
     text = [d for k, d in evs if k == "text"][0]
     assert text["markdown"] == "结论：[[1]]。" and text["refs"][0]["value"] == "不能执行"
     assert evs[-1][1]["status"] == "completed" and evs[-1][1]["run_id"]
@@ -113,10 +127,10 @@ def test_the_second_result_of_the_same_judgement_makes_a_comparison_table_that_r
 
 
 def test_choices_only_offer_instances_a_data_tool_returned(make):
-    _, client, cid = make([{"tools": [("offer_choices", {"对象类型": "甲单", "实例": ["o1"], "说明": "选一张"})]},
+    _, client, cid = make([{"tools": [("offer_choices", {"对象": "甲单", "选项": ["o1"], "说明": "选一张"})]},
                            {"tools": [("orders", {})]},
-                           {"tools": [("offer_choices", {"对象类型": "甲单", "实例": ["o1", "o9"], "说明": "选一张"})]},
-                           {"tools": [("offer_choices", {"对象类型": "甲单", "实例": ["o2", "o1"], "说明": "选一张"})]},
+                           {"tools": [("offer_choices", {"对象": "甲单", "选项": ["o1", "o9"], "说明": "选一张"})]},
+                           {"tools": [("offer_choices", {"对象": "甲单", "选项": ["o2", "o1"], "说明": "选一张"})]},
                            {"text": ["选吧"]}])
     evs = ask(client, cid)
     choices = [d for k, d in evs if k == "choices"]
@@ -125,13 +139,13 @@ def test_choices_only_offer_instances_a_data_tool_returned(make):
 
 
 def test_unresolvable_citations_show_as_unsupported_and_are_counted_in_the_run(make):
-    app, client, cid = make([{"tools": [("judge", {"对象": "o1"})]}, {"text": ["是[[t1.判定]]，也是[[t1.编的]]。"]}])
+    app, client, cid = make([{"tools": [("judge", {"对象": "o1"})]}, {"text": ["是[[t1.结果]]，也是[[t1.编的]]。"]}])
     evs = ask(client, cid)
     text = [d for k, d in evs if k == "text"][0]
     assert [r["ok"] for r in text["refs"]] == [True, False]
     with psycopg.connect(app.state.db_url) as c:
         detail = c.execute("SELECT detail FROM run WHERE id = %s", (evs[-1][1]["run_id"],)).fetchone()[0]
-    assert detail["unsupported"] == 1 and detail["returns"]["t1"]["判定"] == "不能执行"
+    assert detail["unsupported"] == 1 and detail["returns"]["t1"]["数据"]["结果"] == "不能执行"
 
 
 def test_stopping_keeps_what_was_sent_and_drops_the_unfinished_paragraph(make):
@@ -269,7 +283,7 @@ def test_with_a_configured_model_the_app_asks_with_the_real_read_tools(empty_db)
 
         def chat_model(self, task, run_id):
             self.runs.append((task, run_id))
-            return ScriptedChat(script=[{"tools": [("browse", {})]}, {"text": ["见[[t1.业务能力]]"]}])
+            return ScriptedChat(script=[{"tools": [("read_definition", {})]}, {"text": ["见[[t1.业务能力]]"]}])
 
     llm = Llm()
     client = login(TestClient(create_app(empty_db, llm_client=llm)), "consultant")
@@ -280,7 +294,7 @@ def test_with_a_configured_model_the_app_asks_with_the_real_read_tools(empty_db)
 
 
 def test_the_run_keeps_each_step_and_a_reasoning_graph_marking_what_the_answer_used(make):
-    app, client, cid = make([{"tools": [("lookup", {}), ("judge", {"对象": "o1"})]}, {"text": ["是[[t2.判定]]。"]}])
+    app, client, cid = make([{"tools": [("lookup", {}), ("judge", {"对象": "o1"})]}, {"text": ["是[[t2.结果]]。"]}])
     evs = ask(client, cid)
     done = [d for k, d in evs if k == "step" and d["status"] == "done"]
     judge_done = next(d for d in done if d["node"] == "judge")
@@ -306,7 +320,7 @@ def test_graph_nodes_keep_their_element_kind_when_the_element_has_a_kind_field_o
 
 
 def test_saved_answers_come_back_with_their_reasoning_graph_and_steps(make):
-    _, client, cid = make([{"tools": [("lookup", {}), ("judge", {"对象": "o1"})]}, {"text": ["是[[t2.判定]]。"]}])
+    _, client, cid = make([{"tools": [("lookup", {}), ("judge", {"对象": "o1"})]}, {"text": ["是[[t2.结果]]。"]}])
     ask(client, cid)
     m = client.get(f"/api/conversations/{cid}/messages").json()["messages"][0]
     assert [(s["actor"], s["tool"]) for s in m["steps"] if s["tool"]] == [("读取", "lookup"), ("系统", "judge")]
@@ -314,7 +328,7 @@ def test_saved_answers_come_back_with_their_reasoning_graph_and_steps(make):
 
 
 def test_each_model_turn_is_an_ai_step_and_the_run_keeps_the_history_the_model_saw(make):
-    app, client, cid = make([{"text": ["第一问的回答。"]}, {"tools": [("judge", {"对象": "o1"})]}, {"text": ["是[[t1.判定]]。"]}])
+    app, client, cid = make([{"text": ["第一问的回答。"]}, {"tools": [("judge", {"对象": "o1"})]}, {"text": ["是[[t1.结果]]。"]}])
     ask(client, cid, question="先问一句")
     evs = ask(client, cid, question="那能关吗")
     ai = [(d["node"], d["status"]) for k, d in evs if k == "step" and d["actor"] == "AI"]
@@ -370,17 +384,17 @@ def test_the_same_call_twice_is_not_run_again_but_pointed_to_the_earlier_return(
 
     def count(args, ctx):
         ran.append(args)
-        return {"指标": "act.t.close", "对象": {"类型": "甲单", "id": args["对象"]}, "判定": "能"}
-    tool = ToolSpec("judge", "判定", {"对象": {"type": "string"}}, count, card="判定")
+        return ok(编号="act.t.close", 结果类别="判定", 对象类型="甲单", 结果="能")
+    tool = ToolSpec("judge", "判定", ONE, count, card=True)
     app, client, cid = make([{"tools": [("judge", {"对象": "o1"})]}, {"tools": [("judge", {"对象": "o1"})]}, {"text": ["好了"]}], tools=[tool])
     evs = ask(client, cid)
     assert len(ran) == 1 and kinds(evs) == ["card", "text", "end"]
-    assert "t1" in run_detail(app, evs)["returns"]["t2"]["错误"]
+    assert "t1" in run_detail(app, evs)["returns"]["t2"]["说明"]
 
 
 def test_a_call_that_failed_may_be_tried_again(make):
-    _, client, cid = make([{"tools": [("offer_choices", {"对象类型": "甲单", "实例": ["o1"]})]}, {"tools": [("orders", {})]},
-                           {"tools": [("offer_choices", {"对象类型": "甲单", "实例": ["o1"]})]}, {"text": ["选吧"]}])
+    _, client, cid = make([{"tools": [("offer_choices", {"对象": "甲单", "选项": ["o1"]})]}, {"tools": [("orders", {})]},
+                           {"tools": [("offer_choices", {"对象": "甲单", "选项": ["o1"]})]}, {"text": ["选吧"]}])
     assert "choices" in kinds(ask(client, cid))
 
 
@@ -392,15 +406,35 @@ def test_a_tool_that_does_not_return_in_time_is_reported_to_the_model_and_its_la
         ctx.touch(["obj.t.other"])
         ctx.emit("progress", {"done": 1, "total": 1})
         late.set()
-        return {"定义": "太晚了"}
+        return ok(定义="太晚了")
 
     def then(args, ctx):
         gate.set()
         assert late.wait(5)
-        return {"定义": "及时"}
+        return ok(定义="及时")
     app, client, cid = make([{"tools": [("slow", {})]}, {"tools": [("then", {})]}, {"text": ["没查到"]}],
                             tools=[ToolSpec("slow", "慢", {}, slow), ToolSpec("then", "快", {}, then)], tool_timeout=0.2)
     evs = ends_within(8, lambda: ask(client, cid))
     assert evs[-1][1]["status"] == "completed" and "progress" not in [k for k, _ in evs]
     detail = run_detail(app, evs)
-    assert "没有返回" in detail["returns"]["t1"]["错误"] and detail["graph"]["nodes"] == []
+    assert "没有返回" in detail["returns"]["t1"]["说明"] and detail["graph"]["nodes"] == []
+
+
+def test_a_tool_that_breaks_is_reported_as_a_failure_not_as_no_data(make):
+    def broken(args, ctx):
+        raise RuntimeError("连不上")
+    app, client, cid = make([{"tools": [("broken", {})]}, {"text": ["查询出了故障"]}], tools=[ToolSpec("broken", "坏的", {}, broken)])
+    evs = ask(client, cid)
+    assert evs[-1][1]["status"] == "completed" and run_detail(app, evs)["returns"]["t1"]["状态"] == "查询失败"
+
+
+def test_a_component_is_pushed_and_saved_with_the_content_of_that_moment(make):
+    def show(args, ctx):
+        ctx.show({"type": "component", "component": "thing", "name": "某组件", "args": {}, "data": {"n": 1}})
+        return ok(已显示="是", 摘要="一件")
+    _, client, cid = make([{"tools": [("show_component", {})]}, {"text": ["见上。"]}], tools=[ToolSpec("show_component", "显示", {}, show)])
+    evs = ask(client, cid)
+    [part] = [d for k, d in evs if k == "component"]
+    assert part["data"] == {"n": 1} and part["at"]
+    saved = client.get(f"/api/conversations/{cid}/messages").json()["messages"][0]["parts"][0]
+    assert saved == {k: v for k, v in part.items() if k != "message"}

@@ -1,0 +1,127 @@
+"""预定义查询给大模型的一面：用业务名称的参数和返回（agent-tools.md 第 4、5 节）。B 类。
+
+业务模块登记视图：把页面共用的查询结果换成业务名称、去掉只给页面用的内容。名称、用途、所需信息来自模型中的逻辑工具，
+参数结构和换算由登记给出，合入检查核对两边一致（server/gate/queries.py）。
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from typing import Any, Callable
+
+from server import schema
+from server.schema import error
+from server.scope import NotVisible
+
+__all__ = ["Component", "Listing", "Stop", "View", "absent", "answer", "choose", "error", "flag", "invalid", "params", "several", "text"]
+
+LIST_LIMIT = 20  # 列表一次给大模型的条数
+SIZE_LIMIT = 12000  # 一次返回的字数，超过时只给目录
+
+OK, NOT_FOUND, INVALID, SEVERAL, TOO_LONG = "正常", "没有找到", "参数错误", "多个候选", "内容过长"
+UNDEFINED, NOT_RELEASED, FAILED = "模型未定义", "功能未上线", "查询失败"
+
+
+class Stop(Exception):
+    """查不下去：带着要返回的结果结束。"""
+
+    def __init__(self, state: str, **fields):
+        self.result = {"状态": state, **{k: v for k, v in fields.items() if v}}
+
+
+def absent(conditions: dict | None = None, note: str | None = None) -> Stop:
+    return Stop(NOT_FOUND, 使用的条件=conditions, 说明=note)
+
+
+def invalid(errors: list[dict]) -> Stop:
+    return Stop(INVALID, 错误=errors, 说明="未执行查询")
+
+
+def several(refs: list[dict]) -> Stop:
+    more = len(refs) - LIST_LIMIT
+    return Stop(SEVERAL, 候选=refs[:LIST_LIMIT], 说明=f"另有 {more} 个没有列出，请缩小条件" if more > 0 else None)
+
+
+@dataclass
+class Listing:
+    """列表：rows 是全部结果，只有要列出的才经 make 换算。more：列表以外的字段。"""
+    rows: list
+    make: Callable[[Any], dict] = lambda r: r
+    more: dict = field(default_factory=dict)
+
+
+def text(description: str, options=None) -> dict:
+    return {"type": "string", "description": description, **({"enum": list(options)} if options else {})}
+
+
+def choose(description: str, options) -> dict:
+    return {"type": "array", "items": {"type": "string", "enum": list(options)}, "description": description}
+
+
+def flag(description: str) -> dict:
+    return {"type": "boolean", "description": description}
+
+
+def params(properties: dict | None = None, required: tuple = ()) -> dict:
+    return {"type": "object", "properties": properties or {}, "required": list(required), "additionalProperties": False}
+
+
+@dataclass(frozen=True)
+class View:
+    tool: dict  # 模型中的逻辑工具
+    operation: str  # 同名的查询接口
+    schema: dict
+    returns: tuple  # 返回的顶层字段；列表为每一条的字段
+    maps: dict  # 所需信息 -> 接口的参数名
+    own: tuple  # 接口没有、由这里处理的所需信息
+    fn: Callable
+    parts: Callable | None  # 内容过长时的目录：数据 -> {可以指定的内容: 数据}
+
+    @property
+    def name(self) -> str:
+        return self.tool["name"]
+
+
+@dataclass(frozen=True)
+class Component:
+    """对话中显示的业务组件。fn(ctx, 参数) -> (组件的数据, 摘要)。takes 是它用到的参数。"""
+    name: str
+    key: str  # 前端组件的代号
+    takes: dict  # 参数 -> 结构；id、内容、筛选
+    required: tuple
+    objects: tuple  # 显示的业务对象
+    fn: Callable
+
+
+def size(v) -> int:
+    return len(json.dumps(v, ensure_ascii=False, default=str))
+
+
+def answer(view: View, ctx, args: dict) -> dict:
+    """执行一个视图，按统一结构返回。NotVisible 与没有找到的结果相同，不透露对象存在。"""
+    args = schema.drop_empty(args)
+    if bad := schema.errors(view.schema, args):
+        return invalid(bad).result
+    try:
+        out = view.fn(ctx, args)
+    except Stop as s:
+        return s.result
+    except NotVisible:
+        return absent(args).result
+    if isinstance(out, Listing):
+        return listed(out, args, [k for k in view.schema["properties"] if k not in args])
+    if size(out) > SIZE_LIMIT and view.parts:
+        parts = {k: size(v) for k, v in view.parts(out).items()}
+        if len(parts) > 1:
+            return Stop(TOO_LONG, 目录=[{"内容": k, "字数": n} for k, n in parts.items()], 说明="指定需要的内容再查").result
+    return {"状态": OK, "数据": out}
+
+
+def listed(out: Listing, conditions: dict, filters: list[str]) -> dict:
+    if not out.rows:
+        return absent(conditions).result
+    shown = [out.make(r) for r in out.rows[:LIST_LIMIT]]
+    r = {"状态": OK, "数据": {**out.more, "列表": shown}, "共": len(out.rows), "已列出": len(shown)}
+    if len(shown) < len(out.rows):
+        r |= {"使用的条件": conditions, "可用的筛选": filters, "说明": "没有全部列出，请缩小条件或说明只列出一部分"}
+    return r

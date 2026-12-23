@@ -20,10 +20,10 @@ def platform_paths(server: Path) -> list[Path]:
 
 
 def web_platform_paths(src: Path) -> list[Path]:
-    """web/src 中的平台部分（微组件等，B 类）：除按设计编写的页面 pages/ 和生成的类型 gen/。"""
+    """web/src 中的平台部分（微组件等，B 类）：除按设计编写的页面 pages/、业务组件 components/ 和生成的类型 gen/。"""
     if not src.is_dir():
         return []
-    return sorted(p for p in src.iterdir() if p.name not in ("pages", "gen") and (p.is_dir() or p.suffix in (".ts", ".tsx")))
+    return sorted(p for p in src.iterdir() if p.name not in ("pages", "components", "gen") and (p.is_dir() or p.suffix in (".ts", ".tsx")))
 
 
 def business(paths) -> list[str]:

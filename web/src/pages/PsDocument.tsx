@@ -11,8 +11,8 @@ import { useUrl } from "../url";
 import { settled, type Task } from "./TaskProgress";
 import { ElementName, MemberLabel, MemberValue } from "../model/labels";
 import { ActivityButton, RejectionNote, type Availability, type Rejected } from "../model/actions";
-import { RoundWindow, type Application } from "./ApplicationDetail";
-import { STATUS_COLOR, STEPS, type Next } from "./steps";
+import { DraftStatus, nextPath, RoundWindow, type Application, type Next } from "../components/application";
+import { Basis } from "../components/draft";
 import { localTime } from "../model/time";
 import { PageFrame, PageLoading } from "./PageFrame";
 
@@ -73,7 +73,7 @@ export function PsDocument() {
                 object={VERSION} member="status" value={v.status} />{v.student_reviewed_on && " · 学生已核对"}</small>
             </Button>))}
           <span style={{ flex: 1 }} />
-          <NextStep next={o.next} appId={id!} app={app} current={o.versions[0]} upload={() => setUploading(true)} run={run} />
+          <NextStep next={o.next} app={app} current={o.versions[0]} upload={() => setUploading(true)} run={run} />
           <More shown={shown} actions={o.actions} upload={() => setUploading(true)} run={run} />
         </div>
         <RejectionNote r={rejected} />
@@ -87,23 +87,18 @@ export function PsDocument() {
 
 type Run = (vid: string, path: string) => void;
 
-/** 顶部唯一的下一步（US-0711-AC4）：由后端按状态给出，只是建议；去别的页面做的给链接。 */
-function NextStep({ next, appId, app, current, upload, run }: { next: Next | null; appId: string; app: Application | null;
-  current?: VersionRow; upload: () => void; run: Run }) {
+/** 顶部唯一的下一步（US-0711-AC4）：文字和到哪里做由后端给出，只是建议；在本页做的给按钮，去别的页面做的给链接。 */
+function NextStep({ next, app, current, upload, run }: { next: Next | null; app: Application | null; current?: VersionRow; upload: () => void; run: Run }) {
   if (!next || !app) return next ? null : <Typography.Text type="secondary">申请已递交或已放弃，没有下一步</Typography.Text>;
-  const hint = STEPS[next.step][0](next.count);
   const act = (aid: string, path: string, name: string) => (
     <ActivityButton id={aid} actions={current!.actions} type="primary" onClick={() => run(current!.id, path)}>{name}</ActivityButton>);
-  const go = (to: string, name: string) => <Link to={to}><Button type="primary" tabIndex={-1}>{name}</Button></Link>;
-  const button = {
-    upload_first: null, wait_check: null, // 上传表已经展开；检查由系统自动做
-    fix_limit: go(`/programs/${app.program_id}`, "去补充项目要求"),
-    upload_shorter: <Button type="primary" onClick={upload}>上传新稿</Button>,
-    record_review: current && act(A.review, "record-student-review", "学生已核对"),
-    record_final: current && act(A.final, "record-final-confirmation", "学生已定稿"),
-  }[next.step];
-  return <><Typography.Text type="secondary">下一步：{hint}</Typography.Text>
-    {button === undefined ? go(`/applications/${appId}`, "去申请材料清单") : button}</>;
+  const here = () => {
+    if (current?.status === "check_failed") return <Button type="primary" onClick={upload}>上传新稿</Button>;
+    if (current?.status !== "check_passed") return null; // 没有稿件时上传表已经展开；待检查的由系统自动检查
+    return current.student_reviewed_on ? act(A.final, "record-final-confirmation", "学生已定稿") : act(A.review, "record-student-review", "学生已核对");
+  };
+  return <><Typography.Text type="secondary">下一步：{next.text}</Typography.Text>
+    {next.part === "ps" ? here() : <Link to={nextPath(next)}><Button type="primary" tabIndex={-1}>{next.object === "obj.apply.program" ? "去补充项目要求" : "去申请材料清单"}</Button></Link>}</>;
 }
 
 /** 其余操作：对正在看的这一稿记录或撤销；能不能做由接口给出。 */
@@ -201,11 +196,6 @@ function PreviewView({ pv }: { pv: Preview }) {
   );
 }
 
-export function Basis({ basis }: { basis?: Record<string, unknown> }) {
-  if (!basis || !Object.keys(basis).length) return null;
-  return <Typography.Text type="secondary">依据：{Object.entries(basis).map(([k, v]) => `${k}：${v}`).join("；")}</Typography.Text>;
-}
-
 function Answers({ answers }: { answers: Answer[] }) {
   return (
     <List size="small" bordered dataSource={answers} renderItem={(a) => (
@@ -249,7 +239,7 @@ function VersionView({ row, versions }: { row: VersionRow; versions: VersionRow[
       <Space direction="vertical" size="middle" style={{ flex: "1 1 320px", minWidth: 0 }}>
         <Card size="small" title="长度检查">
           <Space direction="vertical">
-            <Space><Tag color={STATUS_COLOR[v.status]}><MemberValue object={VERSION} member="status" value={v.status} /></Tag>
+            <Space><DraftStatus status={v.status} />
               <span><ElementName id={OVER} />：{v.over_limit ? v.over_limit.value : "检查中…"}</span></Space>
             <Basis basis={v.over_limit?.basis} />
             {v.status === "pending_check" && v.over_limit?.value === "不判定" &&

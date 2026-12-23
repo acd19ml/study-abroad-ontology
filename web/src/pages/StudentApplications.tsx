@@ -8,7 +8,7 @@ import { post } from "../api";
 import { useGet } from "../data";
 import { ElementName, MemberLabel } from "../model/labels";
 import { RejectionNote, type Rejected } from "../model/actions";
-import { APP, AppStatus, RoundWindow, type Application } from "./ApplicationDetail";
+import { APP, AppStatus, RoundWindow, type Application } from "../components/application";
 
 const INTENTION = "act.apply.record_intention";
 

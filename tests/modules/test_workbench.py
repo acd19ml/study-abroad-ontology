@@ -133,24 +133,24 @@ def test_the_next_step_follows_the_application_from_first_draft_to_submission(en
     def step():
         a = _row(env, aid)
         assert env.get(f"/applications/{aid}/ps")["next"] == a["next"]  # 稿件页与工作台同一个下一步
-        return a["next"]["step"], (a["draft"] or {}).get("version_no")
-    assert step() == ("fix_limit", None)
+        return a["next"]["text"], (a["draft"] or {}).get("version_no")
+    assert step() == ("先补充项目要求", None)
     env.correct(rid, 5)
-    assert step() == ("upload_first", None)
+    assert step() == ("上传第 1 稿", None)
     env.draft(aid)
-    assert step() == ("upload_shorter", 1)
+    assert step() == ("等学生压缩后上传", 1)
     vid = env.draft(aid, "two words")
-    assert step() == ("record_review", 2)
+    assert step() == ("请学生核对，核对后记下", 2)
     env.post(f"/ps-versions/{vid}/record-student-review")
-    assert step() == ("record_final", 2)
+    assert step() == ("学生说定稿后记下", 2)
     env.post(f"/ps-versions/{vid}/record-final-confirmation")
-    assert step() == ("mark_other_materials", 2)
+    assert step() == ("确认其他材料已定稿", 2)
     env.post(f"/applications/{aid}/mark-other-materials-final")
-    assert step() == ("send_checklist", 2)
+    assert step() == ("发出申请材料清单", 2)
     env.post(f"/applications/{aid}/send-checklist")
-    assert _row(env, aid)["next"] == {"step": "record_confirmations", "count": 1}
+    assert _row(env, aid)["next"] == {"text": "记录客户确认（还差 1 项）", "object": "obj.apply.application", "id": aid, "part": None}
     env.post(f"/applications/{aid}/checklist-confirmations")
-    assert step() == ("record_submitted", 2)
+    assert step() == ("记录已递交", 2)
     env.post(f"/applications/{aid}/record-submitted")
     assert env.get("/active-applications")["applications"] == []
     assert env.get(f"/applications/{aid}/ps")["next"] is None

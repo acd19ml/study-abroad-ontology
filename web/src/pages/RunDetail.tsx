@@ -9,6 +9,7 @@ import { Columns, PageFrame } from "./PageFrame";
 import { Graph, type Selection } from "../ask/Graph";
 import { stepsOf, type GraphData, type SavedStep } from "../ask/Inspector";
 import { Answer, type Part } from "../ask/Answer";
+import { COMPONENTS } from "../components";
 import { KIND, STATUS, when, yuan } from "./observe-labels";
 
 type Detail = {
@@ -57,7 +58,7 @@ export function RunDetail() {
       <Columns left={<>
             {d.question !== undefined && (
               <Card size="small" title={`问：${d.question}`}>
-                <Answer parts={d.parts ?? []} steps={steps} nodes={d.graph?.nodes} status={d.status ?? "completed"} names={{}} />
+                <Answer components={COMPONENTS} parts={d.parts ?? []} steps={steps} nodes={d.graph?.nodes} status={d.status ?? "completed"} names={{}} />
               </Card>
             )}
           <Card size="small" title="推理与时间轴">

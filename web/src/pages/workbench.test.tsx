@@ -67,9 +67,10 @@ test("可以只看一类", async () => {
   screen.getByText("标题/applications/b/ps");
 });
 
+const next = (text: string, id: string, part: string | null = "ps") => ({ text, object: "obj.apply.application", id, part });
 const app = (id: string, more = {}) => ({ id, title: `学生${id} · 项目${id}`, link: `/applications/${id}`, program_id: `p${id}`, status: "preparing",
   ready_to_submit: "否", target_round: { id: "r1", round_name: "第 1 批", opens_on: null, closes_on: "2027-01-15", rolling: null },
-  round_window: "开放中", days_left: 28, next_round: null, draft: null, next: { step: "upload_first" }, ...more });
+  round_window: "开放中", days_left: 28, next_round: null, draft: null, next: next("上传第 1 稿", id), ...more });
 
 function serve(items: unknown[], applications: unknown[]) {
   const calls: { path: string; body: unknown }[] = [];
@@ -86,9 +87,9 @@ function serve(items: unknown[], applications: unknown[]) {
 test("进行中的申请写出当前稿件、下一步和目标批次", async () => {
   serve([], [
     app("a", { round_window: "已截止", days_left: -3, next_round: { id: "r2", round_name: "第 2 批", closes_on: "2027-01-31" },
-      draft: { version_no: 3, status: "check_failed", reviewed: false }, next: { step: "upload_shorter" } }),
-    app("b", { next: { step: "record_confirmations", count: 2 }, draft: { version_no: 2, status: "student_final_confirmed", reviewed: true } }),
-    app("c", { next: { step: "fix_limit" }, target_round: null, round_window: "未知", days_left: null }),
+      draft: { version_no: 3, status: "check_failed", reviewed: false }, next: next("等学生压缩后上传", "a") }),
+    app("b", { next: next("记录客户确认（还差 2 项）", "b", null), draft: { version_no: 2, status: "student_final_confirmed", reviewed: true } }),
+    app("c", { next: { text: "先补充项目要求", object: "obj.apply.program", id: "pc", part: null }, target_round: null, round_window: "未知", days_left: null }),
   ]);
   const a = (await screen.findByText("学生a · 项目a")).closest("tr")!;
   expect(a.textContent).toMatch(/第 3 稿.*压缩后上传.*第 1 批.*已截止.*第 2 批.*2027-01-31 截止.*改选/);

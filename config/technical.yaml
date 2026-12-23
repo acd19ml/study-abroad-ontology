@@ -1,0 +1,67 @@
+# 没有业务元素对应的接口、表、列及原因（门禁核对，server/gate 的 unexplained）。
+# 新增的先确认是不是业务模型缺了内容；确实只属于实现的，在这里写明原因。已有对应或代码中已没有的，门禁会要求删掉。
+
+interfaces:
+  # 登录和页面
+  me: 当前登录者，页面显示用
+  session_login: 登录
+  session_logout: 退出登录
+  changes: 数据变化通知，页面据此重新查询
+  projection_labels: 页面显示的业务名称和取值名称
+  locate_instance: 从对话打开对象所在的页面
+  # 汇总和辅助，内容来自已有的查询
+  active_applications: 工作台和学生概览的列表，与查询“申请列表”同一内容，只取进行中的
+  student_list: 学生页的列表；对话中按名称查用“学生详情”，按条件查用按条件列出对象的工具
+  ps_preview: 上传稿件前预览切分和计数，不写入
+  ps_version_diff: 两稿的文字差异，页面比较用
+  # 文件和后台任务
+  upload_file: 上传原始文件，之后由业务活动引用
+  file_detail: 文件的解析进度和读出的文字
+  file_content: 下载原始文件
+  task_status: 后台任务的进度
+  task_retry: 重试失败的后台任务
+  task_pasted_text: 官网页面取不到时粘贴页面内容，继续同一任务
+  fact_extraction: 背景事实提取的草稿，确认后才由业务活动写入
+  discard_fact_extraction: 丢弃提取的草稿
+  # 问 AI
+  list_conversations: 自己的会话列表
+  create_conversation: 新建会话
+  hide_conversation: 从列表中去掉会话
+  conversation_messages: 会话中的问答
+  save_focus: 保存会话的当前对象
+  ask: 提问
+  stop_answer: 停止正在生成的回答
+  # 观测台
+  list_runs: 运行记录列表
+  get_run: 一次运行的详情
+  mark_run_wrong: 标记“答错了”
+  reveal_run_actor: 查看顾问身份，留访问记录
+
+tables:
+  app_user: 登录账号
+  user_session: 登录会话
+  schema_migrations: 已执行的数据库迁移
+  idempotency_key: 命令接口的幂等键，重复提交时返回原来的回执
+  event: 业务事件的投递记录，触发策略用
+  task: 后台任务
+  control_draft: 等人确认的 AI 结果，确认后才写入业务表
+  stored_file: 上传文件的元数据，文件存在数据盘
+  site_snapshot: 抓取到的官网页面和抓取结果
+  run: 运行记录
+  run_feedback: “答错了”的标记
+  run_access: 查看顾问身份的访问记录
+  llm_call: 大模型调用的用量和费用
+  conversation: 问 AI 的会话
+  conversation_message: 会话中的问答
+  background_fact__background_source_text: 背景事实与依据材料多对多，用中间表存
+
+columns:
+  application.program_id: 项目要求所属的项目，用于“同一学生同一项目同一申请季只有一条申请”的唯一约束
+  background_source_text.file_id: 依据材料来自哪个上传文件
+  ps_version.source_file_id: 稿件来自哪个上传文件
+  manual_correction.corrected_by_id: 修正人的账号，页面显示名称
+  student.responsible_consultant_id: 负责顾问的账号，数据范围据此判断
+  fact_ps_over_limit.ps_version_id: 事实所属的稿件版本
+  fact_ps_over_limit.value: 事实的取值
+  fact_ps_over_limit.basis: 判断时的依据
+  fact_ps_over_limit.computed_at: 判断的时间

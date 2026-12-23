@@ -158,51 +158,63 @@ def test_a_command_on_ones_own_data_cannot_bring_in_another_consultants(two):
 
 
 def test_every_tool_of_the_assistant_reads_only_what_the_asker_may_see(two):
-    p, sem = two.p, two.app.state.semantic
-    specs = {t.name: t for t in T.build(p, sem, two.url, two.app.state.registry.anchor)}
+    p, q = two.p, two.app.state.query
+    specs = {t.name: t for t in T.build(q, two.app.state.semantic, two.url)}
 
     class Run:
         def __init__(self, user):
-            self.actor = (user, "consultant")
+            self.actor, self.shown = (user, "consultant"), []
 
         def touch(self, ids): ...
         def emit(self, kind, data): ...
+        def show(self, part): self.shown.append(part)
 
     me = two.mine.get("/api/me").json()["user_id"]
     owned = {o.table: o.name for o in p.objects().values()}
     ids = {i: owned[t] for i, t in two.private().items() if t in owned}
-    acts = {}
-    for a in p.activities().values() if isinstance(p.activities(), dict) else map(p.activity, p.activities()):
-        acts.setdefault(a.object, a.id)
-    ranks = [(i, n["fields"]["check"]["among"]) for i, n in sem.nodes.items()
-             if isinstance(n.get("fields", {}).get("check"), dict) and "among" in n["fields"]["check"]]
+    used = {"search_definition", "read_definition", "explore_relations", "evaluate_assumption", "offer_choices"}  # 只读模型，或只用本问返回过的对象
 
-    def calls(i, obj):
-        yield "get_instance", {"对象": obj, "id": i}
-        yield from (("compute_fact", {"事实": f.id, "对象": {"类型": obj, "id": i}}) for f in p.facts().values() if f.ref.partition(".")[0] == obj)
-        if obj in acts:
-            yield "check_action", {"活动": acts[obj], "对象": {"类型": obj, "id": i}}
-        yield from (("list_instances", {"对象": o, "关联": {"对象": obj, "id": i}}) for o in p.objects())
-        yield from (("rank", {"规则": r, "实例": [i]}) for r, among in ranks if among == obj)
+    def ask(user, name, args):
+        run = Run(user)
+        out = specs[name].fn(json.loads(json.dumps(args)), run)
+        return out["状态"], json.dumps([out, [{**x, "args": None} for x in run.shown]], ensure_ascii=False, default=str)
 
-    used, mine_seen = {"search", "browse", "get", "explore"}, 0  # 这几个只读模型
-    for i, obj in ids.items():
-        for name, args in calls(i, obj):
+    def calls(said):
+        """把一个 ID（或名称）填到每个工具、每种查询和组件能写自由文字的参数里。"""
+        for v in q.catalogue().values():
+            for name, s in v.schema["properties"].items():
+                if s["type"] == "string" and "enum" not in s and {*v.schema["required"]} <= {name}:
+                    yield "run_query", {"查询": v.name, "参数": {name: said}}
+        for c in q.components().values():
+            if "id" in c.takes:
+                yield "show_component", {"组件": c.name, "id": said}
+        for o in p.objects():
+            yield "filter_objects", {"对象": o, "条件": [{"字段": "id", "比较": T.EQ, "值": said}]}
+
+    mine_seen = set()
+    for said, unknown in [(i, ANY_ID) for i in ids] + [(NAME, "没有这个名字的人")]:
+        for name, args in calls(said):
             used.add(name)
-            got = json.dumps(specs[name].fn(args, Run(two.other_id)), ensure_ascii=False, default=str)
-            none = json.dumps(specs[name].fn(json.loads(json.dumps(args).replace(i, ANY_ID)), Run(two.other_id)), ensure_ascii=False, default=str)
-            assert got.replace(i, ANY_ID) == none and "错误" in none, (name, args, got)
-            mine_seen += "错误" not in specs[name].fn(args, Run(me))
-    assert mine_seen > len(ids)
+            state, got = ask(two.other_id, name, args)
+            _, none = ask(two.other_id, name, json.loads(json.dumps(args).replace(json.dumps(said)[1:-1], unknown)))
+            assert got.replace(said, unknown) == none and state != "正常", (name, args, got)
+            if ask(me, name, args)[0] == "正常":
+                mine_seen.add((name, args.get("查询") or args.get("组件") or args.get("对象")))
+    assert {o for n, o in mine_seen if n == "filter_objects"} >= set(ids.values())  # 本人都查得到，上面的比较才有意义
+    assert {("show_component", "申请"), ("run_query", "学生详情"), ("run_query", "申请详情"), ("run_query", "申请的 PS"), ("run_query", "PS 版本详情")} <= mine_seen
+
+    hidden = [*ids, NAME, TEXT]
+    for v in q.catalogue().values():  # 不带条件的列表
+        if not v.schema["required"]:
+            assert not [x for x in hidden if x in ask(two.other_id, "run_query", {"查询": v.name, "参数": {}})[1]], v.name
     for o in p.objects():
-        listed = json.dumps(specs["list_instances"].fn({"对象": o}, Run(two.other_id)), ensure_ascii=False, default=str)
-        assert not [i for i in ids if i in listed] and NAME not in listed
-    for i in (two.pid, two.rid):  # 共用的项目资料读得到，但看不出别人的学生在申请
-        obj = "申请项目" if i == two.pid else "项目要求"
-        seen = json.dumps(specs["get_instance"].fn({"对象": obj, "id": i}, Run(two.other_id)), ensure_ascii=False, default=str)
-        assert "错误" not in seen and NAME not in seen and not [x for x in ids if x in seen]
-    count = {"对象": "申请", "按": "状态"}
-    used.add("count")
-    assert two.aid and "1" in json.dumps(specs["count"].fn(count, Run(me)), ensure_ascii=False)
-    assert "1" not in json.dumps(specs["count"].fn(count, Run(two.other_id)), ensure_ascii=False)
+        assert not [x for x in hidden if x in ask(two.other_id, "filter_objects", {"对象": o})[1]], o
+    for i, obj in ((two.pid, "申请项目"), (two.rid, "项目要求")):  # 共用的项目资料读得到，但看不出别人的学生在申请
+        state, seen = ask(two.other_id, "filter_objects", {"对象": obj, "条件": [{"字段": "id", "比较": T.EQ, "值": i}]})
+        assert state == "正常" and not [x for x in hidden if x in seen]
+    for c in ("项目要求", "项目列表"):
+        state, seen = ask(two.other_id, "show_component", {"组件": c, **({"id": two.pid} if c == "项目要求" else {})})
+        assert state == "正常" and not [x for x in hidden if x in seen]
+    count = {"对象": "申请", "分组": "状态"}
+    assert '"数量": 1' in ask(me, "filter_objects", count)[1] and "数量" not in ask(two.other_id, "filter_objects", count)[1]
     assert used == set(specs)  # 新加的工具要在这里核对

@@ -61,7 +61,9 @@ def env(empty_db):
         def pending(self, pid):
             return sorted(x["item"] for q in self.get(f"/programs/{pid}")["requirements"] for x in q["pending"])
 
-    yield Env()
+    e = Env()
+    e.app = app
+    yield e
     db.close()
 
 

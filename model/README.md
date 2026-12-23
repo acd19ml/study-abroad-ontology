@@ -11,6 +11,7 @@
 | `contexts/apply/activities.yaml` | 业务活动、事件 |
 | `contexts/apply/rules.yaml` | 约束规则、计算规则、策略 |
 | `contexts/apply/scenes.yaml` | 决策场景与方案，场景识别规则、方案启用规则 |
+| `contexts/apply/queries.yaml` | 查询类逻辑工具 |
 | `contexts/apply/maps.yaml` | 方案到逻辑工具的对应 |
 | `contexts/apply/roles.yaml` | 角色 |
 | `contexts/apply/terms.yaml` | 业务术语与元素的对应；定义写在根目录 `GLOSSARY.md` |

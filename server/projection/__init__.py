@@ -19,6 +19,7 @@ class Member:
     column: str | None
     values: dict[str, str] = field(default_factory=dict)  # 取值编号 -> 名称
     list: dict | None = None  # 列表成员存在子表：{table, fk, column}
+    type: str = "文本"  # 数值、日期、列表；其余按文字
 
     def name_of(self, key):
         if key is None or not self.values:
@@ -148,7 +149,7 @@ class Projection:
             name: ObjectSpec(
                 name=name,
                 table=o["table"],
-                members={m: Member(m, s.get("column"), s.get("values") or {}, s.get("list")) for m, s in o.get("members", {}).items()},
+                members={m: Member(m, s.get("column"), s.get("values") or {}, s.get("list"), s.get("type", "文本")) for m, s in o.get("members", {}).items()},
                 relations={r: Relation(r, s["object"], s["many"], s["column"], s.get("inverse", False))
                            for r, s in o.get("relations", {}).items()},
                 transitions=tuple((o.get("states") or {}).get("transitions", ())),
@@ -174,6 +175,7 @@ class Projection:
         }
         self._associations = data.get("associations", {})
         self._semantic = data.get("semantic", {"nodes": {}, "edges": [], "dangling": []})
+        self._tools = tuple(data.get("tools", ()))
         self._activities = {
             aid: ActivitySpec(aid, a.get("pre"), a.get("pre_text"), a) for aid, a in data.get("activities", {}).items()
         }
@@ -199,6 +201,15 @@ class Projection:
     def semantic_index(self) -> dict:
         """语义服务索引（Q-245）：节点、边、指向索引外元素的引用。"""
         return self._semantic
+
+    def tools(self) -> tuple:
+        """查询类逻辑工具：{id, name, purpose, objects, needs[{name, meaning, values}], returns[{name, from, meaning}]}。"""
+        return self._tools
+
+    def orders(self) -> dict[str, tuple[str, dict]]:
+        """排序规则：名称 -> (编号, {among, include, order, undefined_when})。"""
+        return {n["name"]: (i, n["fields"]["check"]) for i, n in self._semantic["nodes"].items()
+                if isinstance(n["fields"].get("check"), dict) and "among" in n["fields"]["check"]}
 
     def labels(self) -> dict:
         """界面名称与口径：元素 ID / 成员编号 -> 名称、含义、取值名称（/projection/labels）。"""

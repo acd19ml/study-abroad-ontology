@@ -2,7 +2,8 @@
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Button, Menu, Typography } from "antd";
 import { useChanges, useGet } from "../data";
-import { countItems, Workbench, type Active, type Data } from "./Workbench";
+import type { Application } from "../components/application";
+import { countItems, Workbench, type Data } from "./Workbench";
 import { Avatar, NavIcon } from "./icons";
 import { ProgramList } from "./ProgramList";
 import { ProgramDetail } from "./ProgramDetail";
@@ -24,7 +25,7 @@ const items = (rows: string[][], counts: Record<string, number> = {}) => rows.ma
 
 /** 进行中的学生：有还没递交的申请的，按最近的截止日期排（接口已排好） */
 function ActiveStudents({ path }: { path: string }) {
-  const rows = useGet<{ applications: Active[] }>("/api/active-applications")?.applications ?? [];
+  const rows = useGet<{ applications: Application[] }>("/api/active-applications")?.applications ?? [];
   const students = [...new Map(rows.map((r) => [r.student_id, r.student_name]))];
   if (!students.length) return null;
   return <>

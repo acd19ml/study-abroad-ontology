@@ -72,8 +72,8 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
         from server.ask_ai import tools as ask_tools
         ask = None if llm_client is None else ask_ai.Ask(
             model_for=lambda run_id: llm_client.chat_model("ask_ai", run_id),
-            tools=ask_tools.build(projection, app.state.semantic, app.state.db_url, registry.anchor),
-            system_prompt=ask_tools.system_prompt(projection, app.state.semantic), semantic=app.state.semantic)
+            tools=ask_tools.build(app.state.query, app.state.semantic, app.state.db_url),
+            system_prompt=ask_tools.system_prompt(app.state.query, app.state.semantic), semantic=app.state.semantic)
     ask_api.mount(app, ask)
     from server.notify import api as notify_api
     from server.observe import api as observe_api

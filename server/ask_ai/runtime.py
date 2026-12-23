@@ -1,7 +1,7 @@
 """一问的执行（ask_ai.md 第 2 节；回答协议第 2～5 节）：LangChain create_agent 作为库（ADR 0006），外面是项目自己的运行时。
 
-- 工具经包装：返回登记为本问第 n 次返回 tn，开头列出可引用的顶层项；判定、事实、排序工具一返回即推送卡片，
-  同一问中同一项指标的第二个结果生成比较表（之后只追加新行）；offer_choices 只接受读数据工具返回过的实例。
+- 工具经包装：返回登记为本问第 n 次返回 tn，开头列出可引用的项；假设判断一返回即推送卡片，
+  同一问中同一项的第二个结果生成比较表（之后只追加新行）；offer_choices 只接受本问返回过的对象和焦点对象。
 - 模型文字按段（空行结束）收齐后解析引用再推送；解析不到的标“无依据”，计入越界。
 - 护栏：每问的步数上限、工具超时、相同调用不重复执行（架构设计第 6 节）。
 - 停止：设标记，在下一个文字分块或工具调用时生效；未收齐的段丢弃。
@@ -16,39 +16,40 @@ import threading
 import time
 import uuid
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from typing import Any, Callable
 
 import psycopg
 from psycopg.types.json import Jsonb
 
 from server.ask_ai.cite import resolve
+from server.views import Stop
 
 log = logging.getLogger(__name__)
 
 # 回答规则（协议第 1、3 节）：与业务无关，业务定义由语义服务按能力组装（第 3 段）
 RULES = """你是只读的业务助手，只根据工具返回作答，不编造数据。
 回答规则：
-1. 判定、事实取值、排序结果由系统以卡片显示，你只做文字解释；不要拼装表格、组件、HTML 或链接。
-2. 文字里出现业务值、判定、对象时，写行内引用标记：[[tN.键]]（本问第 N 次工具返回中的一项，可接更深的键名或从 1 起的位置）、[[fN]]（焦点对象）、[[元素编号]]（模型元素）。每次工具返回开头列出了可引用的项。
+1. 假设判断的结果由系统以卡片显示，组件由 show_component 显示，你只做文字解释；不要拼装表格、组件、HTML 或链接。
+2. 文字里出现业务值、判定、对象时，写行内引用标记：[[tN.键]]（本问第 N 次工具返回的“数据”中的一项，可接更深的键名或从 1 起的位置，例如 [[t2.列表.1.名称]]）、[[fN]]（焦点对象）、[[元素编号]]（模型元素）。引用标记显示为它的取值，不要再把取值写一遍。
 3. 只用段落、列表、加粗。段与段之间空一行。
-4. 需要用户从几个对象中选一个时，调用 offer_choices，只能列出工具返回过的实例。
+4. 需要用户从几个对象中选一个时，调用 offer_choices，只能列出工具返回过的对象。
    这时本次回答到此为止：最多用一句话说明要选什么，不列各个对象的内容，等用户选定再答。
 5. 问题里的“这个”“他”等指代，按焦点对象和工具读到的关系确定：只有一个时直接用，并写明“指的是”哪一个（写引用标记）；
    有几个候选时按第 4 条给出选项；没有时直说没有找到，不猜。
-6. 查过仍没有结果的，直说没有找到，不用常识补。工具返回“需要补充”的，写明缺什么、补上后才能判断。"""
+6. 工具返回开头的“状态”说明结果：没有找到，直说没有找到，不用常识补；功能未上线、模型未定义，按原因说明；查询失败是故障，不能说成没有数据；
+   参数错误，按可选值改正后再查；内容过长，指定需要的内容再查。返回“需要补充”的，写明缺什么、补上后才能判断。
+7. 列表没有全部列出时，说明共有多少条、只列出了一部分。能一次查到的不分几次查。"""
 
 
 @dataclass
 class ToolSpec:
-    """card：判定 / 事实 / 排序，返回即推送卡片（返回中的“指标”“对象”和“判定”或“取值”或“结果”）；
-    instances：读业务数据的工具，返回中的“实例”可供 offer_choices 点选。"""
+    """params：参数结构（JSON Schema），原样交给大模型。card：结果由系统计算，返回即推送卡片。"""
     name: str
     description: str
     params: dict
     fn: Callable[[dict, Any], dict]
-    card: str | None = None
-    instances: bool = False
-    required: list[str] | None = None
+    card: bool = False
 
 
 @dataclass
@@ -88,7 +89,8 @@ class Call:
             self._run.emit(kind, data)
 
 
-VALUE_KEYS = ("判定", "取值", "结果")
+OK, INVALID, FAILED = "正常", "参数错误", "查询失败"  # 返回中的“状态”（agent-tools.md 第 5 节）
+SHOWN = ("offer_choices", "show_component")  # 往回答中加一段的工具
 
 
 class Run:
@@ -106,6 +108,7 @@ class Run:
         self.returns: dict[str, dict] = {}
         self.instances: set[tuple[str, str]] = set()
         self.names: dict[tuple[str, str], str] = {}
+        self._collect(self.focus)
         self.by_metric: dict[tuple, list[str]] = {}
         self.tables: dict[tuple, dict] = {}
         self.buffer = ""
@@ -167,29 +170,28 @@ class Run:
                 return "已到这一问的步数上限，不能再调用工具。根据已有的返回作答，并说明哪些还没有查到。"
             t0, now = time.monotonic(), Call(self)
             self._step("系统" if spec.card else "读取", spec.name, "running", args=args)
+            ret: dict[str, Any]
             same = json.dumps([spec.name, args], ensure_ascii=False, sort_keys=True, default=str)
-            ret = {"错误": f"与 {self.called[same]} 的调用完全相同，没有重复执行；直接引用 {self.called[same]}"} if same in self.called \
+            ret = {"状态": INVALID, "说明": f"与 {self.called[same]} 的调用完全相同，没有重复执行；直接引用 {self.called[same]}"} if same in self.called \
                 else self._within(spec, args, now)
             tid = f"t{len(self.returns) + 1}"
             self.returns[tid] = ret
-            failed = isinstance(ret, dict) and "错误" in ret  # 输入不对、超时、重复：只把错误交回模型，不生成卡片、不提供点选
+            failed = ret.get("状态") != OK
             if not failed:
                 self.called[same] = tid
-            if spec.instances and not failed:
-                self._collect(ret)
+            self._collect([ret.get("数据"), ret.get("候选")])
             if spec.card and not failed:
-                self._card(spec.card, ret)
+                self._card(ret["数据"])
             elements = list(dict.fromkeys(now.elements))
             nodes, edges = self._grow(elements)
             self.steps.append({"step": self.step, "actor": "系统" if spec.card else "读取", "tool": spec.name, "args": args, "ret": tid,
                                "ms": int((time.monotonic() - t0) * 1000), "elements": elements})
             self._step("系统" if spec.card else "读取", spec.name, "done", ret=tid, nodes=nodes, edges=edges)
-            head = f"[{tid}] 可引用：" + "、".join(f"[[{tid}.{k}]]" for k in ret) if isinstance(ret, dict) else f"[{tid}]"
+            named = [*(ret.get("数据") or {}), *(k for k in ("共", "已列出") if k in ret)]
+            head = f"[{tid}]" + (" 可引用：" + "、".join(f"[[{tid}.{k}]]" for k in named) if named else "")
             return head + "\n" + json.dumps(ret, ensure_ascii=False, default=str)
 
-        schema = {"type": "object", "properties": spec.params,
-                  "required": spec.required if spec.required is not None else list(spec.params)}
-        return StructuredTool.from_function(func=call, name=spec.name, description=spec.description, args_schema=schema)
+        return StructuredTool.from_function(func=call, name=spec.name, description=spec.description, args_schema=spec.params)
 
     def _within(self, spec: ToolSpec, args: dict, call: Call) -> dict:
         """限时执行。线程停不下来，超时后它的结果和报告都不再采用；读库的由数据库的语句时限停下。"""
@@ -198,17 +200,16 @@ class Run:
         def work():
             try:
                 out.put((spec.fn(args, call), None))
-            except Exception as ex:  # noqa: BLE001 —— 交回调用方照原样抛出
+            except Exception as ex:  # noqa: BLE001 —— 一个工具出错不中断回答，如实告诉大模型
+                log.exception("工具 %s 出错：%s", spec.name, self.message_id)
                 out.put((None, ex))
         threading.Thread(target=work, daemon=True, name=f"tool-{spec.name}").start()
         try:
             ret, ex = out.get(timeout=self.ask.tool_timeout)
         except queue.Empty:
             call.live, call.elements = False, []
-            return {"错误": f"{spec.name} 超过 {self.ask.tool_timeout:g} 秒没有返回；缩小范围再试，或说明没有查到"}
-        if ex is not None:
-            raise ex
-        return ret
+            return {"状态": FAILED, "说明": f"{spec.name} 超过 {self.ask.tool_timeout:g} 秒没有返回；缩小范围再试，或说明这次没有查到"}
+        return ret if ex is None else {"状态": FAILED, "说明": f"{spec.name} 出现故障，没有查到"}
 
     def _turns(self):
         """每轮模型调用记为一个 AI 步骤（Q-247 第 2 项）：调用开始“思考”，结束时按有无工具调用定为“决定下一步”或“写回答”。
@@ -256,12 +257,12 @@ class Run:
         """用上的：返回被引用或生成了卡片、选择的步骤所涉及的元素，以及文字直接引用的元素（Q-130：读到没用上是归因线索）。"""
         cited = {c["ref"].split(".")[0] for c in self.citations if c["ok"]}
         cited |= {p["return"] for p in self.parts if p["type"] == "card"}
-        used = {e for st in self.steps if st["ret"] in cited or st["tool"] == "offer_choices" for e in st["elements"]}
+        used = {e for st in self.steps if st["ret"] in cited or st["tool"] in SHOWN for e in st["elements"]}
         used |= {c["ref"] for c in self.citations if c["ok"] and c["ref"] in self.graph_nodes}
         return {"nodes": [{**n, "used": n["id"] in used} for n in self.graph_nodes.values()], "edges": self.graph_edges}
 
     def _collect(self, v) -> None:
-        """读业务数据工具返回中出现的实例（含相连的实例）都可供点选。"""
+        """返回中出现的对象（含相连的）都可供点选。"""
         if isinstance(v, dict):
             if "类型" in v and "id" in v:
                 self.instances.add((v["类型"], str(v["id"])))
@@ -273,27 +274,29 @@ class Run:
             for x in v:
                 self._collect(x)
 
-    def _offer(self, args, _ctx) -> dict:
-        kind, ids = args.get("对象类型"), [str(x) for x in args.get("实例") or []]
-        bad = [i for i in ids if (kind, i) not in self.instances]
-        if bad or not ids:
-            return {"错误": f"只能列出本问中工具返回过的{kind}实例；没有返回过的：{bad or '（空）'}"}
-        part = {"type": "choices", "object_type": kind, "instances": [{"类型": kind, "id": i, **({"名称": self.names[(kind, i)]} if (kind, i) in self.names else {})}
-                                                         for i in ids],
-                "note": args.get("说明")}
-        self.parts.append(part)
-        self.emit("choices", part)
-        return {"已显示": len(ids)}
+    def offer(self, kind: str, ids: list[str], note: str) -> int:
+        """供点选的对象：只能是本问返回过的或焦点对象。"""
+        if bad := [i for i in ids if (kind, i) not in self.instances]:
+            raise Stop(INVALID, 错误=[{"参数": "选项", "原因": f"不是本次提问返回过的{kind}：{'、'.join(bad)}", "可选值": [i for k, i in self.instances if k == kind]}])
+        self.show({"type": "choices", "object_type": kind, "note": note, "instances": [
+            {"类型": kind, "id": i, **({"名称": self.names[(kind, i)]} if (kind, i) in self.names else {})} for i in ids]})
+        return len(ids)
 
-    def _card(self, category: str, ret: dict) -> None:
+    def show(self, part: dict) -> None:
+        """往回答中加一段并推送；随回答保存，以后看到的是当时的内容。"""
+        part = {**part, "at": datetime.now(timezone.utc).isoformat()}
+        self.parts.append(part)
+        self.emit(part["type"], part)
+
+    def _card(self, data: dict) -> None:
         cid = f"c{sum(p['type'] == 'card' for p in self.parts) + 1}"
-        value = next((ret[k] for k in VALUE_KEYS if k in ret), None)
-        card = {"type": "card", "card": cid, "category": category, "metric": ret.get("指标"), "object": ret.get("对象"),
-                "value": value, "basis": {k: v for k, v in ret.items() if k not in ("指标", "对象", *VALUE_KEYS)},
+        category, metric = data["结果类别"], data["编号"]
+        card = {"type": "card", "card": cid, "category": category, "metric": metric, "object": {"类型": data.get("对象类型"), "假设": True},
+                "value": data["结果"], "basis": {k: v for k, v in data.items() if k not in ("编号", "名称", "结果类别", "对象类型", "结果") and v not in (None, [], "")},
                 "return": f"t{len(self.returns)}"}
         self.parts.append(card)
         self.emit("card", card)
-        key = (category, ret.get("指标"))
+        key = (category, metric)
         same = self.by_metric.setdefault(key, [])
         same.append(cid)
         row = lambda c: {"card": c, "object": next(p["object"] for p in self.parts if p.get("card") == c)}  # noqa: E731
@@ -337,10 +340,7 @@ class Run:
 
         status, failed = "completed", None
         try:
-            offer = ToolSpec("offer_choices", "显示可点选的对象（只能是本问中工具返回过的实例）",
-                             {"对象类型": {"type": "string"}, "实例": {"type": "array", "items": {"type": "string"}},
-                              "说明": {"type": "string"}}, self._offer, required=["对象类型", "实例"])
-            tools = [self._wrap(t) for t in [*self.ask.tools, offer]]
+            tools = [self._wrap(t) for t in self.ask.tools]
             prompt = self.ask.system_prompt(self.focus) if self.ask.system_prompt else RULES
             model = self.ask.model_for(self.run_id) if self.ask.model_for else self.ask.model
             agent = create_agent(model, tools=tools, system_prompt=prompt)

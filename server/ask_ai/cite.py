@@ -1,6 +1,6 @@
 """行内引用的解析（回答协议第 3 节）：只做确定性检查——引用能否解析到本问的工具返回、焦点对象或模型元素。
 
-写法：[[tN.键.键…]]（本问第 N 次工具返回，按键名或从 1 起的位置逐级取值）、[[fN]]（焦点对象）、[[元素编号]]。
+写法：[[tN.键.键…]]（本问第 N 次工具返回，从“数据”内开始，按键名或从 1 起的位置逐级取值；“共”等说明字段也可引用）、[[fN]]（焦点对象）、[[元素编号]]。
 解析不到的原位标“无依据”，计入越界。Markdown 中的引用换成 [[n]]（n 为本段第几个引用），页面按 refs 渲染。
 """
 from __future__ import annotations
@@ -35,7 +35,10 @@ def resolve(text: str, returns: dict, focus: dict, describe) -> dict:
         head, *path = ref.split(".")
         item = {"n": len(refs) + 1, "ref": ref}
         if TOOL.fullmatch(head):
-            ok, value = _walk(returns[head], path) if head in returns else (False, None)
+            whole = returns.get(head)
+            ok, value = _walk(whole.get("数据"), path) if isinstance(whole, dict) and path else (False, None)
+            if not ok and whole is not None:
+                ok, value = _walk(whole, path)
             item.update(ok=ok, source="tool", **{"return": head}, value=value if ok else None)
         elif FOCUS.fullmatch(ref):
             ok = ref in focus

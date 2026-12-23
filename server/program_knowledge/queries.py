@@ -16,32 +16,48 @@ rounds AS (
   JOIN program_requirement q ON q.id = r.program_requirement_id
   JOIN latest l ON l.program_id = q.program_id AND l.season = q.season
   JOIN program pp ON pp.id = q.program_id JOIN local lo ON lo.school_id = pp.school_id)
-SELECT s.region, s.school_name, p.id::text, p.program_name, p.program_name_en, split_part(p.offering_unit, ' · ', 1), l.season,
+SELECT s.region, s.school_name, s.school_en, coalesce(s.short_names, '{}'), p.id::text, p.program_name, p.program_name_en, split_part(p.offering_unit, ' · ', 1), l.season,
   (SELECT min(closes_on) FROM rounds WHERE program_id = p.id AND closes_on >= today),
+  EXISTS (SELECT 1 FROM rounds WHERE program_id = p.id),
   EXISTS (SELECT 1 FROM rounds WHERE program_id = p.id)
     AND NOT EXISTS (SELECT 1 FROM rounds WHERE program_id = p.id AND (closes_on IS NULL OR closes_on >= today)),
   (SELECT count(*) FROM pending_requirement_item i JOIN program_requirement q ON q.id = i.program_requirement_id
    WHERE q.program_id = p.id) AS pending
 FROM program p JOIN school s ON s.id = p.school_id LEFT JOIN latest l ON l.program_id = p.id
-WHERE (%(country)s::text IS NULL OR s.region = %(country)s) AND (%(school)s::text IS NULL OR s.school_name = %(school)s)
+WHERE %(country)s::text IS NULL OR s.region = %(country)s
 ORDER BY s.region, s.school_name, pending DESC, p.program_name
 """
 
 
-def program_list(conn, now, timezones: dict, country=None, school=None) -> dict:
-    """按国家或地区、学校分组；每项给最新申请季、该季最早一个还没截止的截止日期（都已截止时 all_closed）、待核对项数（Q-229）。
+def _is_school(asked: str, names: list[str]) -> bool:
+    """全称、英文名或简称，不分大小写。"""
+    return asked.strip().lower() in (n.lower() for n in names)
+
+
+def _has_words(asked: str, names: list[str], short: list[str]) -> bool:
+    """每个词都出现在项目的中英文名称、学院或学校名称里；学校简称太短，须整词相同。"""
+    text, short = " ".join(names).lower(), [x.lower() for x in short]
+    return all(w in text or w in short for w in asked.lower().split())
+
+
+def program_list(conn, now, timezones: dict, country=None, school=None, college=None, name=None, closed=None) -> dict:
+    """页面和问 AI 共用的项目搜索（Q-289）。按国家或地区、学校分组；每项给最新申请季、该季最早一个还没截止的截止日期（都已截止时 all_closed）、待核对项数（Q-229）。
     “还没截止”按学校所在地的当天（timezones：学校名称 -> 时区，没有配置的按 UTC）。"""
     groups: list[dict] = []
-    for region, school_name, pid, name, name_en, college, season, deadline, closed, pending in conn.execute(
-            LIST, {"now": now, "tz": json.dumps(timezones), "country": country, "school": school}):
+    for region, school_name, school_en, short, pid, cn, en, unit, season, deadline, known, all_closed, pending in conn.execute(
+            LIST, {"now": now, "tz": json.dumps(timezones), "country": country}):
+        if (school and not _is_school(school, [school_name, school_en or "", *short]) or college and college.lower() not in (unit or "").lower()
+                or name and not _has_words(name, [cn, en or "", unit or "", school_name, school_en or ""], short)
+                or closed is not None and not (known and all_closed is closed)):
+            continue
         if not groups or groups[-1]["region"] != region:
             groups.append({"region": region, "schools": []})
         schools = groups[-1]["schools"]
         if not schools or schools[-1]["school_name"] != school_name:
             schools.append({"school_name": school_name, "programs": []})
-        schools[-1]["programs"].append({"id": pid, "program_name": name, "program_name_en": name_en, "college": college, "season": season,
+        schools[-1]["programs"].append({"id": pid, "program_name": cn, "program_name_en": en, "college": unit, "season": season,
                                         "next_deadline": deadline.isoformat() if deadline else None,
-                                        "all_closed": closed, "pending": pending})
+                                        "has_rounds": known, "all_closed": all_closed, "pending": pending})
     return {"groups": groups}
 
 
@@ -55,7 +71,7 @@ CHILDREN = {  # 键：(表, 列, 排序)
     "rounds": ("application_round", ("id", "round_name", "applicant_scope", "opens_on", "closes_on", "results_on", "rolling"),
                "closes_on NULLS LAST, round_name"),
     "min_conditions": ("min_condition_item", ("score_item", "min_value"), "score_item"),
-    "sources": ("requirement_item_source", ("item", "source_page", "source_scope", "quote", "verified_at"), "item"),
+    "sources": ("requirement_item_source", ("item", "source_page", "source_scope", "quote", "verified_at", "verified_by"), "item"),
     "materials": ("requirement_material", ("material", "category", "necessity", "copies", "note"), "material"),
     "language_scores": ("language_score_requirement", ("exam", "min_score", "validity", "not_accepted"), "exam"),
     "documents": ("document_requirement", ("document_name", "necessity", "points", "length_limit", "format", "submission"), "document_name"),
@@ -71,9 +87,9 @@ CHILDREN = {  # 键：(表, 列, 排序)
 def program_detail(conn, pid) -> dict | None:
     """各申请季（新的在前）、分支的要求，及材料要求、申请批次、出处、待核对项、手动修正、冲突（含已确认的）、最近的差异记录。
     窗口状态不在此现算：BA-L1 只定义了申请目标批次的窗口（fact.apply.round_window），界面按日期显示。"""
-    head = _rows(conn, "SELECT p.id, p.program_name, p.program_name_en, p.program_page, p.programme_code, p.offering_unit, s.school_name, s.school_en, s.region"
+    head = _rows(conn, "SELECT p.id, p.program_name, p.program_name_en, p.program_page, p.programme_code, p.offering_unit, s.id, s.school_name, s.school_en, s.region"
                        " FROM program p JOIN school s ON s.id = p.school_id WHERE p.id = %s", (pid,),
-                 ("id", "program_name", "program_name_en", "program_page", "programme_code", "offering_unit", "school_name", "school_en", "region"))
+                 ("id", "program_name", "program_name_en", "program_page", "programme_code", "offering_unit", "school_id", "school_name", "school_en", "region"))
     if not head:
         return None
     out = head[0]
@@ -100,6 +116,7 @@ SCHOOL_OF = {
 }
 
 
+NAMES = {"conflict": "要求有冲突", "pending": "要求待核对", "fetch_failed": "官网没取到"}  # 工作台事项的类别
 WORKBENCH = """
 SELECT 'conflict', x.id::text, x.item, x.found_at, p.id::text, s.school_name || ' · ' || p.program_name, NULL, NULL
 FROM requirement_conflict x JOIN program_requirement q ON q.id = x.program_requirement_id
@@ -129,6 +146,18 @@ WHERE status = 'failed' ORDER BY updated_at DESC
 
 NEEDS = "fact.apply.pending_needs_consultant"
 # 随所属要求项一起判断的
+ITEM_OBJECTS = {"rounds": "申请批次", "min_conditions": "最低申请条件项", "materials": "材料要求", "language_scores": "语言成绩要求",
+                "documents": "文书要求"}  # 不在项目要求表上、按子对象记的要求项
+
+
+def item_name(p, item: str) -> str:
+    """要求项的业务名称；指名子项的写成“材料要求（简历）”。"""
+    base, _, part = item.partition(":")
+    members = p.labels()["members"]
+    name = ITEM_OBJECTS.get(base) or next((members[k]["name"] for k in (f"{p.object(o).id}/{base}" for o in ("项目要求", "申请项目")) if k in members), base)
+    return f"{name}（{part}）" if part else name
+
+
 MEMBER_OF = {"documents": "materials", "language_scores": "language_requirement",
              "language_exemption": "language_requirement"}
 
@@ -145,12 +174,14 @@ def workbench_items(ctx, kinds: dict) -> list[dict]:
     kinds：'conflict'/'pending' -> 对象的元素 ID，或业务活动的元素 ID（界面据此取名称）。"""
     mine, args = ctx.within(APP, "a")
     found = ctx.conn.execute(WORKBENCH.format(mine=mine), args).fetchall()
-    return [{"source": "program_knowledge", "category": f"requirement_{k}", "kind": kinds[k], "record": rec, "item": item, "at": _json(at),
+    said = lambda k, item, reason: f"{item_name(ctx.p, item)}：{reason or '官网与手动修正不一致'}"  # noqa: E731
+    return [{"source": "program_knowledge", "category": f"requirement_{k}", "name": NAMES[k], "about": ["申请项目", pid], "note": said(k, item, reason),
+             "kind": kinds[k], "record": rec, "item": item, "at": _json(at),
              "title": title, "link": f"/programs/{pid}", "data": {} if reason is None else {
                  "reason": reason, "page": page, "where": "portal" if "网申系统" in reason else "site"}}  # 去网申系统核实，还是去官网核对（Q-252）
             for k, rec, item, at, pid, title, reason, page in found
             if k != "pending" or _needs_consultant(ctx, rec, item)] + [
-        {"source": "program_knowledge", "category": "fetch_failed", "kind": kinds[k], "record": rec, "item": None, "at": _json(at), "title": title,
+        {"source": "program_knowledge", "category": "fetch_failed", "name": NAMES["fetch_failed"], "about": ["申请项目", pid] if pid else None, "kind": kinds[k], "record": rec, "item": None, "at": _json(at), "title": title,
          "note": error, "link": f"/programs/{pid}" if pid else "/programs"}
         for k, rec, at, pid, title, error in ctx.conn.execute(FAILED_FETCHES, ([k for k in kinds if k.startswith("act.")],))]
 
@@ -172,8 +203,12 @@ def page_results(conn, since) -> list[tuple]:
 
 def register(q, timezones: dict, kinds: dict) -> None:
     @q.query("program_list", SHARED)
-    def programs(ctx, country=None, school=None):
-        return program_list(ctx.conn, ctx.now(), timezones, country, school)
+    def programs(ctx, country=None, school=None, college=None, name=None, closed=None):
+        return program_list(ctx.conn, ctx.now(), timezones, country, school, college, name, closed)
+
+    @q.query("requirement_item_names", SHARED)
+    def names(ctx, items):
+        return {x: item_name(ctx.p, x) for x in items}
 
     @q.query("program_detail", SHARED)
     def detail(ctx, id):

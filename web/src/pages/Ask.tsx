@@ -9,6 +9,7 @@ import { Answer, ObjectRef, type Instance, type Part, type Step } from "../ask/A
 import { Inspector, stepsOf, type Focus, type GraphData, type SavedStep } from "../ask/Inspector";
 import { readEvents } from "../ask/stream";
 import { AnswerFooter } from "../ask/Feedback";
+import { COMPONENTS } from "../components";
 
 type Conv = { id: string; title: string | null; updated_at: string };
 type Message = { id: string; question: string; status: string; parts: Part[]; focus: Instance[] | null; failed_step?: string | null;
@@ -91,7 +92,7 @@ export function Ask() {
       parts[at] = { ...old, rows: [...old.rows, ...d.rows] };  // 之后的结果只追加新行
       return { ...m, parts };
     });
-    else if (kind === "card" || kind === "choices" || kind === "text") update((m) => ({ ...m, id: d.message, parts: [...m.parts, d] }));
+    else if (kind === "card" || kind === "component" || kind === "choices" || kind === "text") update((m) => ({ ...m, id: d.message, parts: [...m.parts, d] }));
     else if (kind === "end") update((m) => ({ ...m, status: d.status, failed_step: d.failed_step ?? null }));
   };
 
@@ -168,7 +169,7 @@ export function Ask() {
               {(m.focus ?? []).length > 0 && <Space size={4} wrap>{m.focus!.map((f) => <Tag key={f.id}><ObjectRef o={f} names={names} /></Tag>)}</Space>}
             </div>,
             <div key={`${m.id || k}-a`} className="ask-answer">
-              <Answer parts={m.parts} steps={stepsOf(m.steps)} nodes={m.graph?.nodes} progress={m.progress} status={m.status} failed={m.failed_step}
+              <Answer components={COMPONENTS} parts={m.parts} steps={stepsOf(m.steps)} nodes={m.graph?.nodes} progress={m.progress} status={m.status} failed={m.failed_step}
                 names={names} chosen={focus.map((f) => f.id)}
                 onChoose={(i) => { saveFocus([i]); setQuestion((q) => q || m.question); }}
                 onReason={() => openSide(keyOf(m), "reason", null)}

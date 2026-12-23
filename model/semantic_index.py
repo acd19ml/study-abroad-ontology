@@ -21,11 +21,11 @@ METAMODEL = Path(__file__).resolve().parent / "metamodel.yaml"
 # 编号前缀 -> 类别
 KIND = {"ctx": "限界上下文", "vs": "价值流", "flow": "业务流", "cap": "业务能力", "obj": "业务对象", "fact": "业务事实",
         "rel": "对象关系", "act": "业务活动", "evt": "事件", "rule": "规则", "pol": "策略", "scn": "决策场景",
-        "plan": "方案", "role": "角色", "term": "业务术语", "ext": "扩展点"}
+        "plan": "方案", "role": "角色", "term": "业务术语", "ext": "扩展点", "tool": "逻辑工具"}
 # 编号前缀 -> 元模型的节点；规则按 use 分为四种
 NODE = {"ctx": "context", "vs": "value_stream", "flow": "flow", "cap": "capability", "obj": "object", "fact": "fact",
         "act": "activity", "evt": "event", "pol": "policy", "scn": "scene", "plan": "plan", "role": "role", "term": "term",
-        "ext": "extension"}
+        "ext": "extension", "tool": "logical_tool"}
 RULE_NODE = {"constraint": "constraint_rule", "calculation": "calculation_rule", "recognize": "recognize_rule", "enable": "enable_rule"}
 # 从终点看这条关系的说法：关系只写在起点，另一端由此展示
 INVERSE = {"context_of": "所在的范围", "flows": "所属价值流", "activities": "所在的业务流", "main_object": "以它为主对象的业务流",
@@ -36,7 +36,7 @@ INVERSE = {"context_of": "所在的范围", "flows": "所属价值流", "activit
            "enforced_by": "由它执行检查", "calculates": "对它的计算规则", "of": "它的业务事实", "basis": "以它为依据",
            "rejudge_on": "由它引起重新判定", "serves": "用到的扩展点", "implements_rule": "落实它的扩展点", "maps_to": "对应的术语",
            "refers": "被条件引用", "plans": "所属场景", "about": "针对它的场景", "recognizes": "识别它的规则", "enables": "启用它的规则",
-           "chosen_by": "由它选定", "handles": "办理时执行它的方案"}
+           "chosen_by": "由它选定", "handles": "办理时执行它的方案", "queries": "返回它的查询"}
 OBJECT_RELATIONS = ("composition", "reference", "association")
 # 关系列表中用键写明终点的
 TARGET_KEY = {"emits": "event", "activities": "activity"}

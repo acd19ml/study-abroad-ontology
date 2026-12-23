@@ -13,9 +13,10 @@ TODAY = "今天"  # 系统参数：学校所在地的当天日期（rules.md 第
 NOT_SUBMITTED = "fact.apply.not_submitted"
 LIMIT_USABLE = "fact.apply.ps_limit_usable"
 FACTS = {"round_window": "fact.apply.round_window", "ready_to_submit": "fact.apply.ready_to_submit",
-         "materials_finalized": "fact.apply.materials_finalized"}
+         "materials_finalized": "fact.apply.materials_finalized", "eligibility": "fact.apply.eligibility"}
 CONFIRM = "act.apply.record_checklist_confirmation"
 CHANGE = "obj.apply.requirement_change"
+APPLICATION, PROGRAM = "obj.apply.application", "obj.apply.program"
 
 APP_COLS = ("id", "student_id", "student_name", "program_id", "program_name", "school_name", "season", "selected_stream",
             "status", "other_materials_final", "row_version")
@@ -57,6 +58,7 @@ def application_detail(conn, aid) -> dict | None:
         return None
     out = head[0]
     out["target_round"] = target_round(conn, aid)
+    out["ineligible_reason"] = conn.execute("SELECT ineligible_reason FROM application WHERE id = %s", (aid,)).fetchone()[0]
     out["rounds"] = _rows(conn, "SELECT r.id, r.round_name, r.opens_on, r.closes_on, r.rolling FROM application a"
                                 " JOIN application_round r ON r.program_requirement_id = a.program_requirement_id"
                                 " WHERE a.id = %s ORDER BY r.closes_on NULLS LAST, r.round_name", (aid,),
@@ -90,13 +92,12 @@ def today_of(p, target, conn) -> date | None:
     return date.fromisoformat(v) if v else None
 
 
-def unsubmitted(ctx, a: dict) -> dict | None:
-    """还没递交的申请，加上工作台用的 title、link 和适用的要求 requirement_id；已递交、已放弃的为空。"""
-    if ctx.fact(NOT_SUBMITTED, (APP, a["id"])) != "是":
-        return None
-    rid = ctx.conn.execute("SELECT program_requirement_id FROM application WHERE id = %s", (a["id"],)).fetchone()[0]
-    return {**a, "requirement_id": str(rid), "title": f"{a['student_name']} · {a['school_name']} {a['program_name']}",
-            "link": f"/applications/{a['id']}"}
+def titled(a: dict) -> dict:
+    return {**a, "title": f"{a['student_name']} · {a['school_name']} {a['program_name']}", "link": f"/applications/{a['id']}"}
+
+
+def not_submitted(ctx, a: dict) -> bool:
+    return ctx.fact(NOT_SUBMITTED, (APP, a["id"])) == "是"
 
 
 @reads("requirement_change")
@@ -118,19 +119,20 @@ def next_round(conn, aid, today) -> dict | None:
 
 
 def next_step(a: dict, draft: dict | None, limit_usable: bool, sent: bool, waiting: int) -> dict:
-    """接下来做什么（只是建议，不拦任何操作；画板“进行中的申请”）。步骤的说法由页面写。"""
+    """接下来做什么（只是建议，不拦任何操作；画板“进行中的申请”）：文字和到哪里做。页面、对话中的组件和问 AI 都用这里的文字。"""
     status = draft and draft["status"]
-    if status in (None, "pending_check"):
-        return {"step": "fix_limit" if not limit_usable else "upload_first" if draft is None else "wait_check"}
-    if status == "check_failed":
-        return {"step": "upload_shorter"}
-    if status == "check_passed":
-        return {"step": "record_final" if draft and draft["reviewed"] else "record_review"}
-    if a["other_materials_final"] != "yes":
-        return {"step": "mark_other_materials"}
-    if not sent:
-        return {"step": "send_checklist"}
-    return {"step": "record_confirmations", "count": waiting} if waiting else {"step": "record_submitted"}
+    if status in (None, "pending_check") and not limit_usable:
+        return _step("先补充项目要求", PROGRAM, a["program_id"])
+    if a["other_materials_final"] == "yes" and status == "student_final_confirmed":
+        return _step("发出申请材料清单" if not sent else f"记录客户确认（还差 {waiting} 项）" if waiting else "记录已递交", APPLICATION, a["id"])
+    if status == "student_final_confirmed":
+        return _step("确认其他材料已定稿", APPLICATION, a["id"])
+    return _step({None: "上传第 1 稿", "pending_check": "等系统检查", "check_failed": "等学生压缩后上传"}.get(
+        status, "学生说定稿后记下" if draft and draft["reviewed"] else "请学生核对，核对后记下"), APPLICATION, a["id"], "ps")
+
+
+def _step(text: str, obj: str, pk: str, part: str | None = None) -> dict:
+    return {"text": text, "object": obj, "id": pk, "part": part}
 
 
 @reads("ps_version")
@@ -241,45 +243,46 @@ def changed_since_update(conn, aid) -> bool:
 def register(q) -> None:
     @q.query("application_list", Within(APP))
     def application_list(ctx, student=None, status=None):
-        out = list_applications(ctx.conn, ctx.within(APP, "a"), student, status)
-        for a in out:
-            a.update(facts(ctx, a["id"]))
-        return {"applications": out}
+        return {"applications": [card(ctx, a) for a in list_applications(ctx.conn, ctx.within(APP, "a"), student, status)]}
 
     @q.query("application_detail", Of(APP))
     def detail(ctx, id):
         d = application_detail(ctx.conn, id)
         assert d is not None  # 入口已确认存在
-        d.update(facts(ctx, id))
+        d = card(ctx, d)
         d["materials"] = [] if d["checklist_sent"] else offered_materials(ctx.conn, id)
+        d["requirement_changes"] = unseen_changes(ctx.conn, id)
         return d
 
-    def step_of(ctx, a, draft):
-        usable = ctx.fact(LIMIT_USABLE, ("项目要求", a["requirement_id"])) == "可用"
-        return next_step(a, draft, usable, checklist_sent(ctx.conn, a["id"]), len(awaiting_client(ctx.conn, a["id"])[1]))
+    def card(ctx, a: dict) -> dict:
+        """一份申请在列表、详情、工作台和对话中都有的内容：业务事实、当前稿件、下一步、离目标批次截止还有几天。"""
+        a = {**titled(a), **facts(ctx, a["id"]), "draft": ctx.query("current_draft", application=a["id"])}
+        a["next"] = step_of(ctx, a)
+        today, closes = today_of(ctx.p, (APP, a["id"]), ctx.conn), (a["target_round"] or {}).get("closes_on")
+        a["days_left"] = (date.fromisoformat(closes) - today).days if today and closes else None
+        a["next_round"] = next_round(ctx.conn, a["id"], today) if a["round_window"] == "已截止" else None
+        return a
+
+    def step_of(ctx, a: dict) -> dict | None:
+        """已递交、已放弃的没有下一步。"""
+        if not not_submitted(ctx, a):
+            return None
+        usable = ctx.fact(LIMIT_USABLE, ("项目要求", applies_to(ctx.conn, a["id"])[0])) == "可用"
+        return next_step(a, a["draft"], usable, checklist_sent(ctx.conn, a["id"]), len(awaiting_client(ctx.conn, a["id"])[1]))
+
+    @q.query("application_card", Of(APP))
+    def one(ctx, id):
+        return card(ctx, {**one_application(ctx.conn, id), "target_round": target_round(ctx.conn, id)})
 
     @q.query("unsubmitted_applications", Within(APP))
     def unsubmitted_applications(ctx):
         """还没递交的申请，供各模块的工作台事项。"""
-        return [x for a in list_applications(ctx.conn, ctx.within(APP, "a")) if (x := unsubmitted(ctx, a))]
-
-    @q.query("next_step", Of(APP))
-    def next_step_of(ctx, id):
-        """一个申请接下来做什么；已递交、已放弃的没有。稿件页顶部与工作台同一口径。"""
-        a = unsubmitted(ctx, one_application(ctx.conn, id))
-        return a and step_of(ctx, a, ctx.query("current_draft", application=id))
+        return [titled(a) for a in list_applications(ctx.conn, ctx.within(APP, "a")) if not_submitted(ctx, a)]
 
     @q.query("active_applications", Within(APP))
     def active_applications(ctx):
         """工作台“进行中的申请”：还没递交的，目标批次先截止的在前，没有截止日期的在后。"""
-        out = unsubmitted_applications(ctx)
-        for a in out:
-            a.update(facts(ctx, a["id"]))
-            a["draft"] = ctx.query("current_draft", application=a["id"])
-            a["next"] = step_of(ctx, a, a["draft"])
-            today, closes = today_of(ctx.p, (APP, a["id"]), ctx.conn), (a["target_round"] or {}).get("closes_on")
-            a["days_left"] = (date.fromisoformat(closes) - today).days if today and closes else None
-            a["next_round"] = next_round(ctx.conn, a["id"], today) if a["round_window"] == "已截止" else None
+        out = [card(ctx, a) for a in unsubmitted_applications(ctx)]
         return {"applications": sorted(out, key=lambda a: ((a["target_round"] or {}).get("closes_on") or "9999", a["title"]))}
 
     @q.query("application_items", Within(APP), workbench="application")
@@ -289,9 +292,13 @@ def register(q) -> None:
         for a in unsubmitted_applications(ctx):
             at, waiting = awaiting_client(ctx.conn, a["id"])
             if waiting:
-                out.append({"source": "application", "category": "checklist_unconfirmed", "kind": CONFIRM, "record": a["id"], "at": at,
+                out.append({"source": "application", "category": "checklist_unconfirmed", "name": "清单待确认", "about": [APP, a["id"]],
+                            "note": f"还有 {len(waiting)} 项没确认：{'、'.join(waiting)}", "kind": CONFIRM, "record": a["id"], "at": at,
                             "title": a["title"], "link": a["link"], "data": {"waiting": waiting}})
             if changes := unseen_changes(ctx.conn, a["id"]):
-                out.append({"source": "application", "category": "requirement_changed", "kind": CHANGE, "record": a["id"],
-                            "at": changes[0]["synced_at"], "title": a["title"], "link": f"/programs/{a['program_id']}", "data": {"changes": changes}})
+                said = ctx.query("requirement_item_names", items=[x["item"] for x in changes])
+                out.append({"source": "application", "category": "requirement_changed", "name": "要求有变化", "about": [APP, a["id"]],
+                            "note": "；".join(f"{said[x['item']]}：{x['old_value'] or '无'} → {x['new_value'] or '无'}" for x in changes),
+                            "kind": CHANGE, "record": a["id"], "at": changes[0]["synced_at"], "title": a["title"],
+                            "link": f"/programs/{a['program_id']}", "data": {"changes": changes}})
         return out

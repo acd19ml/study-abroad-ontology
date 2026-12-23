@@ -7,12 +7,26 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Callable
 
-from server import auth, files, rules
+from server import auth, files, rules, views
 from server.projection import Projection
+from server.query.instances import Instances
 from server.registration import OPERATOR, OWN, SHARED, By, Of, Registry, RegistryError, Within
 from server.scope import NotVisible, Scope
 
 __all__ = ["Context", "NotVisible", "Queries", "Query"]
+
+
+WORKBENCH = "workbench_items"  # 汇总工作台事项的接口
+
+
+def _workbench(ctx, args):
+    """同一类别的排在一起。"""
+    out = ctx.entry.workbench(ctx.subject, ctx.conn)
+    items = sorted(out["items"], key=lambda x: x["name"])
+    return views.Listing(items, lambda x: {
+        "类别": x["name"], "对象": x["about"] and ctx.at.ref_or_none(*x["about"]),
+        "说明": x["note"] if x["about"] else f"{x['title']}：{x['note']}", "发生时间": x["at"]},
+        {"没有取到的来源": out["missing_sources"]} if out["missing_sources"] else {})
 
 
 class ScopeNotApplied(Exception):
@@ -33,6 +47,7 @@ class Context:
     def __init__(self, entry: "Queries", subject, conn, scope: Scope):
         self.entry, self.subject, self.conn, self.scope = entry, subject, conn, scope
         self.p, self.applied = entry.p, False
+        self.at = Instances(entry.p, scope, conn)
 
     def now(self):
         return self.entry.clock()
@@ -57,7 +72,21 @@ class Context:
         obj = self.p.object_of_table(table)
         return obj is not None and self.scope.visible(self.conn, obj.name, pk)
 
-    def query(self, name: str, **params):
+    def one(self, obj: str, text: str) -> str:
+        """按 id 或名称找到唯一的一个；没有的、有几个的结束本次查询，给出原因。"""
+        return self.only(obj, self.at.find(obj, text), {obj: text})
+
+    def only(self, obj: str, pks: list, conditions: dict) -> str:
+        if not pks:
+            raise views.absent(conditions)
+        if len(pks) > 1:
+            raise views.several([self.at.ref(obj, pk) for pk in pks])
+        return str(pks[0])
+
+    def released(self, activity_id: str) -> bool:
+        return activity_id in self.entry.registry.ids()
+
+    def query(self, name: str, /, **params):
         """执行另一个已登记的查询（可以在别的模块），范围照样检查。"""
         self.applied = True
         return self.entry.run(name, self.subject, self.conn, **params)
@@ -67,6 +96,11 @@ class Queries:
     def __init__(self, p: Projection, registry: Registry, clock):
         self.p, self.registry, self.clock = p, registry, clock
         self._queries: dict[str, Query] = {}
+        self._views: dict[str, views.View] = {}
+        self._components: dict[str, views.Component] = {}
+        self._tools = {t["id"].rpartition(".")[2]: t for t in p.tools()}
+        if WORKBENCH in self._tools:  # 事项由各模块登记，汇总在这里，所以视图也在这里
+            self.view(WORKBENCH, views.params(), ("类别", "对象", "说明", "发生时间", "没有取到的来源"))(_workbench)
 
     def query(self, name: str, scope=None, workbench: str | None = None):
         """装饰器：登记查询 fn(ctx, **参数)。workbench：它给出工作台事项，值为来源名称。"""
@@ -79,6 +113,38 @@ class Queries:
             self._queries[name] = Query(name, scope, fn, workbench)
             return fn
         return deco
+
+    def view(self, operation: str, schema: dict, returns: tuple, *, maps: dict | None = None, own: tuple = (), parts=None):
+        """装饰器：登记预定义查询给大模型的一面 fn(ctx, 参数)。operation：同名的查询接口，也是逻辑工具编号的最后一段。"""
+        if operation not in self._tools:
+            raise RegistryError(f"模型中没有查询 {operation} 对应的逻辑工具")
+
+        def deco(fn):
+            v = views.View(self._tools[operation], operation, schema, returns, maps or {}, own, fn, parts)
+            self._views[v.name] = v
+            return fn
+        return deco
+
+    def choices(self, operation: str, need: str) -> list[str]:
+        """模型中这项所需信息的取值，按模型的次序。"""
+        return next(n["values"] for n in self._tools[operation]["needs"] if n["name"] == need)
+
+    def component(self, name: str, key: str, takes: dict, objects: tuple, required: tuple = ()):
+        """装饰器：登记对话中能显示的业务组件 fn(ctx, 参数) -> (组件的数据, 摘要)。"""
+        def deco(fn):
+            self._components[name] = views.Component(name, key, takes, required, objects, fn)
+            return fn
+        return deco
+
+    def catalogue(self) -> dict[str, views.View]:
+        return dict(self._views)
+
+    def components(self) -> dict[str, views.Component]:
+        return dict(self._components)
+
+    def answer(self, name: str, args: dict, subject, conn) -> dict:
+        """以业务名称执行一个预定义查询（agent-tools.md 第 5 节的统一结构）。范围由它用到的查询检查。"""
+        return views.answer(self._views[name], self.context(subject, conn), args)
 
     def all(self) -> dict[str, Query]:
         return dict(self._queries)
@@ -94,7 +160,7 @@ class Queries:
         if not self.scope(subject).visible(conn, obj, pk):
             raise NotVisible()
 
-    def run(self, name: str, subject, conn, **params):
+    def run(self, name: str, subject, conn, /, **params):
         q = self._queries[name]
         ctx = self.context(subject, conn)
         if q.scope == OPERATOR and subject.role != auth.OPERATOR:

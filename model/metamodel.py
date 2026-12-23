@@ -23,7 +23,7 @@ CONTEXTS = ROOT / "model/contexts"
 # 模型文件的分节 -> 节点；对象关系是边（relations、maps），规则的节点由 use 决定
 SECTIONS = {"contexts": "context", "value_streams": "value_stream", "flows": "flow", "capabilities": "capability",
             "activities": "activity", "events": "event", "roles": "role", "objects": "object", "facts": "fact",
-            "rules": "rule", "policies": "policy", "scenes": "scene", "terms": "term"}
+            "rules": "rule", "policies": "policy", "scenes": "scene", "terms": "term", "queries": "logical_tool"}
 NESTED = {"attributes": "attribute", "states": "state", "plans": "plan", "extension_points": "extension"}  # 写在所属节点里的节点
 # 关系的一项写成字典时，终点所在的键
 TARGET_KEY = {"emits": "event", "activities": "activity"}
@@ -170,8 +170,10 @@ def violations(m: dict, data: dict[str, list]) -> list[str]:
             out.extend(f"{i} 的 {where} 缺少 {k}" for k, d in spec.items() if d.get("required") and k not in x)
             if "attribute" in spec and "name" in spec and not (x.get("attribute") or x.get("name")):
                 out.append(f"{i} 的 {where} 每项要有 name 或 attribute")
-            if x.get("attribute") and members.get(x["attribute"]) not in ("attribute", "object"):
+            if x.get("attribute") and members.get(x["attribute"]) not in ("attribute", "object", *(["state"] if i.startswith("tool.") else [])):
                 out.append(f"{i} 的 {where} 指向的 {x['attribute']} 不是记录属性或引用关系")
+            if where == "returns" and x.get("from") and x["from"] not in kinds and x["from"] not in members:
+                out.append(f"{i} 的 {where} 来自的 {x['from']} 不存在")
             if x.get("when_check") is not None and not _typed("expr", x["when_check"], None):
                 out.append(f"{i} 的 {where}.when_check 不是受限表达式")
 

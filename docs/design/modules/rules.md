@@ -19,6 +19,7 @@ def check_pre(activity_id: str, target: ObjRef | None, inputs: dict, conn) -> Ve
 def check_constraints(activity_id: str, touched: list[ObjRef], conn) -> list[Violation]
 def fact(fact_id: str, target: ObjRef, conn) -> FactValue
 def predict(activity_id: str, target: ObjRef | None, inputs: dict, conn) -> Verdict  # 问 AI 预判，同 check_pre，只读事务
+def judge(activity_id: str, situation) -> dict  # judge.py：判定、不满足的条件、命中的规则、需要补充；situation 取自真实对象（real）或假设的情况（supposed），两者返回相同
 def holds(expr, target: ObjRef, inputs: dict, conn) -> bool | None  # 状态转换、策略条件共用（工单 03）
 def reach(start: ObjRef, target_object: str, conn) -> list  # 沿关联找策略目标活动作用的实例，取最近一层有实例的（工单 03；工单 08：相邻层没有实例时继续往远处找）
 def check_item(activity_id: str, owner: ObjRef, item, inputs: dict, conn) -> list[str]  # 逐项约束：写该项时违反的规则（Q-232）

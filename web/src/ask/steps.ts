@@ -15,8 +15,17 @@ export function phrase(s: GStep, name: NameOf): string {
   const q = (v: unknown) => (v ? `“${v}”` : "");
   const type = (v: unknown) => name(v) ?? (typeof v === "string" ? v : "");
   switch (s.label) {
+    case "search_definition": return `查找定义${q(a.关键词)}`;
+    case "read_definition": return `读取${q(name(a.id)) || "定义"}`;
+    case "explore_relations": return `查看${q(name(a.id))}的关联`;
+    case "run_query": return `查询${q(a.查询)}`;
+    case "filter_objects": return `${a.分组 ? "统计" : "列出"}${type(a.对象)}`;
+    case "evaluate_assumption": return `按假设判断${q(name(a.id))}`;
+    case "show_component": return `显示${q(a.组件)}`;
     case "思考": case "决定下一步": case "理解问题": return "思考";
     case "写回答": return "写回答";
+    case "offer_choices": return "列出可选的对象";
+    // 以下是以前的工具，历史回答中还有
     case "search": return `查找${q(a.关键词)}`;
     case "browse": return a.id ? `浏览${q(name(a.id))}` : "浏览业务目录";
     case "get": return `读取${q(name(a.id)) || "定义"}`;
@@ -27,7 +36,6 @@ export function phrase(s: GStep, name: NameOf): string {
     case "check_action": return `判定能否${q(name(a.活动)) || "办理"}`;
     case "compute_fact": return `计算${q(name(a.事实) ?? (typeof a.事实 === "string" ? a.事实.split(".").pop() : ""))}`;
     case "rank": return `按${q(name(a.规则)) || "规则"}排序`;
-    case "offer_choices": return "列出可选的对象";
     default: return s.label;
   }
 }

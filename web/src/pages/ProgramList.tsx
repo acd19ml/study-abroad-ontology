@@ -1,68 +1,36 @@
 // P5 项目知识库列表（设计稿“R1 · 项目知识库列表”；列与排序 Q-229）：按国家或地区、学校分组，按待核对项数排在前。
-import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { Alert, Card, Empty, Input, Space, Table, Tag, Typography } from "antd";
-import type { ColumnsType } from "antd/es/table";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Alert, Card, Empty, Input, Select, Space, Typography } from "antd";
 import { post } from "../api";
 import { useGet } from "../data";
 import { useUrl } from "../url";
-import { ElementName, MemberLabel } from "../model/labels";
-import { ActivityButton, RejectionNote, type Availability, type Rejected } from "../model/actions";
+import { ActivityButton, RejectionNote, type Rejected } from "../model/actions";
 import { TaskProgress } from "./TaskProgress";
 import { PageFrame, PageLoading } from "./PageFrame";
+import { byCollege, college, ProgramTable, type ListData, type School } from "../components/programs";
 
-export type ProgramRow = { id: string; program_name: string; program_name_en?: string | null; college?: string | null; season: string | null; next_deadline: string | null; all_closed: boolean; pending: number };
-type School = { school_name: string; programs: ProgramRow[] };
-export type ListData = { groups: { region: string; schools: School[] }[]; actions: Record<string, Availability> };
-
-const PROGRAM = "obj.apply.program";
-const REQ = "obj.apply.program_requirement";
-const ROUND = "obj.apply.application_round";
 const RESYNC = "act.apply.request_resync";
-
-const NONE = "没写学院";
-const college = (p: ProgramRow) => p.college || NONE;
-/** 按学院归组：名称按拼音排，没写学院的放最后；组内保持原来的顺序（待核对多的在前）。 */
-function byCollege(rows: ProgramRow[]): [string, ProgramRow[]][] {
-  const m = new Map<string, ProgramRow[]>();
-  for (const p of rows) m.set(college(p), [...(m.get(college(p)) ?? []), p]);
-  return [...m].sort(([a], [b]) => Number(a === NONE) - Number(b === NONE) || a.localeCompare(b, "zh-Hans-CN"));
-}
-type Line = ProgramRow & { heading?: number };  // heading：学院标题行，值为项目数
-
-/** brief：右栏里只列名称和待核对项数。 */
-export function ProgramTable({ rows, brief = false }: { rows: ProgramRow[]; brief?: boolean }) {
-  const groups = byCollege(rows);
-  const plain = brief || (groups.length === 1 && groups[0][0] === NONE);
-  const lines: Line[] = plain ? rows : groups.flatMap(([name, xs]) => [{ ...xs[0], id: `college/${name}`, program_name: name, heading: xs.length }, ...xs]);
-  const rest = (p: Line) => ({ colSpan: p.heading ? 0 : 1 });
-  return (
-    <Table<Line> size="small" rowKey="id" pagination={false} dataSource={lines} rowClassName={(p) => (p.heading ? "college-row" : "")} columns={([
-      { title: <MemberLabel object={PROGRAM} member="program_name" />, key: "name", onCell: (p) => ({ colSpan: p.heading && !brief ? 4 : 1 }),
-        render: (_, p) => (p.heading ? <>{p.program_name} <Typography.Text type="secondary">{p.heading}</Typography.Text></>
-          : <Link to={`/programs/${p.id}`}>{p.program_name}</Link>) },
-      { title: <MemberLabel object={REQ} member="season" />, dataIndex: "season", width: 110, onCell: rest, render: (v) => v ?? "—" },
-      { title: <MemberLabel object={ROUND} member="closes_on" />, key: "deadline", width: 140, onCell: rest,
-        render: (_, p) => p.next_deadline ?? (p.all_closed ? <Tag>已全部截止</Tag> : "—") },
-      { title: <ElementName id="obj.apply.pending_requirement_item" />, key: "pending", dataIndex: "pending", width: 100, onCell: rest,
-        render: (n: number) => (n > 0 ? <Tag color="orange">{n}</Tag> : <span>{n}</span>) },
-    ] as ColumnsType<Line>).filter((c) => !brief || c.key === "name" || c.key === "pending")} />
-  );
-}
 
 export function ProgramList() {
   const data = useGet<ListData>("/api/programs");
   const [url, setUrl] = useUrl();
-  const { q = "", region = "", school = "", college: unit = "" } = url;
+  const { name = "", closed = "", region = "", school = "", college: unit = "" } = url;
   const at = { region, school, college: unit };  // 左栏选中的国家或地区、学校、学院；空为全部
   const [tasks, setTasks] = useState<string[]>([]);
   const [rejected, setRejected] = useState<Rejected | null>(null);
 
-  const groups = useMemo(() => (data?.groups ?? []).filter((g) => !at.region || g.region === at.region).map((g) => ({
+  // 搜索由后端按与问 AI 相同的规则执行；左栏的数量总是全部项目
+  const asked = new URLSearchParams({ ...(name && { name }), ...(closed && { closed }) }).toString();
+  const matched = useGet<ListData>(asked ? `/api/programs?${asked}` : "/api/programs", { keep: true });
+  const typing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const search = (v: string) => { clearTimeout(typing.current); typing.current = setTimeout(() => setUrl({ name: v }), 250); };
+  useEffect(() => () => clearTimeout(typing.current), []);
+
+  const groups = useMemo(() => (matched?.groups ?? []).filter((g) => !at.region || g.region === at.region).map((g) => ({
     ...g,
-    schools: g.schools.filter((s) => !at.school || s.school_name === at.school).map((s) => ({ ...s, programs: s.programs.filter((p) => (!at.college || college(p) === at.college) && (!q || `${s.school_name}${p.program_name}${p.program_name_en ?? ""}${p.college ?? ""}`.toLowerCase().includes(q.toLowerCase()))) }))
-      .filter((s) => s.programs.length > 0),
-  })).filter((g) => g.schools.length > 0), [data, q, region, school, unit]);
+    schools: g.schools.filter((s) => !at.school || s.school_name === at.school)
+      .map((s) => ({ ...s, programs: s.programs.filter((p) => !at.college || college(p) === at.college) })).filter((s) => s.programs.length > 0),
+  })).filter((g) => g.schools.length > 0), [matched, region, school, unit]);
 
   const resync = async () => {
     setRejected(null);
@@ -85,7 +53,9 @@ export function ProgramList() {
   };
   return (
     <PageFrame title="项目知识库" subtitle={`${count} 个项目 · ${data.groups.length} 个国家或地区 · ${schools.length} 所学校 · 每月自动同步`}
-      actions={<><Input.Search allowClear placeholder="搜索学校或项目" defaultValue={q} onChange={(e) => setUrl({ q: e.target.value })} style={{ width: 220 }} />
+      actions={<><Input.Search allowClear placeholder="搜索学校或项目" defaultValue={name} onChange={(e) => search(e.target.value)} style={{ width: 220 }} />
+        <Select allowClear aria-label="批次" placeholder="全部批次" value={closed || undefined} onChange={(v) => setUrl({ closed: v ?? null })} style={{ width: 130 }}
+          options={[{ value: "false", label: "还没截止" }, { value: "true", label: "已全部截止" }]} />
         <ActivityButton id={RESYNC} actions={data.actions} onClick={resync} /></>}>
       {(rejected || tasks.length > 0) && (
         <div data-testid="sync-progress" style={{ marginBottom: 16 }}>

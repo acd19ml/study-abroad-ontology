@@ -5,11 +5,11 @@ from uuid import UUID
 
 from fastapi import Body, Depends, Path, Request
 
-from server import web
+from server import shapes, web
 
 from server.activity import available
 from server.ps import (EVT_VOIDED, FINAL, OVER_LIMIT, REVIEW, UNDO_FINAL, UNDO_REVIEW, UPLOAD_MANUAL, UPLOAD_STUDENT, VOIDED_BY_RECHECK,
-                       preview, queries)
+                       preview, queries, returns, views)
 
 APP = "申请"
 VERSION = "PS 版本"
@@ -21,6 +21,7 @@ def mount(app) -> None:
     api, p = app.state.api, app.state.projection
     subject, conn = app.state.dep_subject, app.state.dep_conn
     queries.register(app.state.query, OVER_LIMIT, (EVT_VOIDED, VOIDED_BY_RECHECK))
+    views.register(app.state.query)
     run, query = web.command, app.state.query.run
 
     def upload(aid):
@@ -40,7 +41,7 @@ def mount(app) -> None:
         app.state.query.visible(s, c, APP, id)
         return preview.preview(p, c, id, body, p.fact_by_id(OVER_LIMIT).values)
 
-    @api.get("/applications/{id}/ps", operation_id="ps_of_application")
+    @api.get("/applications/{id}/ps", operation_id="ps_of_application", responses=shapes.returns(returns.ps_of_application(p)))
     def ps_of_application(id: UUID, s=Depends(subject), c=Depends(conn)):
         out = query("ps_of_application", s, c, id=id)
         actor = (s.user_id, s.role)
@@ -49,7 +50,7 @@ def mount(app) -> None:
             v["actions"] = {aid: available(p, c, aid, (VERSION, str(v["id"])), actor) for aid in VERSION_ACTIONS}
         return out
 
-    @api.get("/ps-versions/{id}", operation_id="ps_version_detail")
+    @api.get("/ps-versions/{id}", operation_id="ps_version_detail", responses=shapes.returns(returns.ps_version_detail(p)))
     def ps_version_detail(id: UUID, s=Depends(subject), c=Depends(conn)):
         return query("ps_version_detail", s, c, id=id)
 

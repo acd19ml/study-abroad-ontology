@@ -107,7 +107,7 @@ test("undoing a confirmation or replacing a material sits under the row's more m
 });
 
 test("the application page shows the current draft, its status and the next step", async () => {
-  serve((m, path) => (path === "/api/applications/a1/ps" ? [200, OVERVIEW] : [200, APP]));
+  serve(() => [200, { ...APP, draft: { version_no: 2, status: "check_failed", reviewed: false }, next: OVERVIEW.next }]);
   page("/applications/a1");
   const card = await screen.findByTestId("ps-summary"); // US-0711-AC1
   await within(card).findByText(/第 2 稿/);
@@ -147,7 +147,7 @@ test("less used commands are under more; abandoning asks first, and an abandoned
   expect(await screen.findByRole("button", { name: "恢复甲" })).toBeTruthy();
 });
 
-const OVERVIEW = { document: "d1", next: { step: "upload_shorter" } as { step: string; count?: number } | null, actions: { "act.apply.upload_student_edit": OK, "act.apply.upload_manual_draft": OK },
+const OVERVIEW = { document: "d1", next: { text: "等学生压缩后上传", object: "obj.apply.application", id: "a1", part: "ps" } as object | null, actions: { "act.apply.upload_student_edit": OK, "act.apply.upload_manual_draft": OK },
   versions: [
     { id: "v2", version_no: 2, origin: "student_edit", language: "en", status: "check_failed", word_count: 820, char_count: 4900,
       student_reviewed_on: null, created_at: "2027-01-12T08:00:00+00:00", is_current: true,
@@ -203,7 +203,7 @@ test("any two versions can be compared, always from the older to the newer, or n
 });
 
 test("the top shows one next step for the current version; the rest is under more, following the API's availability", async () => {
-  serve(psServer(undefined, { ...OVERVIEW, next: { step: "record_review" } }));
+  serve(psServer(undefined, { ...OVERVIEW, versions: [{ ...OVERVIEW.versions[0], status: "check_passed" }, ...OVERVIEW.versions.slice(1)], next: { text: "请学生核对，核对后记下", object: "obj.apply.application", id: "a1", part: "ps" } }));
   page("/applications/a1/ps");
   await userEvent.click(await screen.findByRole("button", { name: "学生已核对" }));
   expect(posts().at(-1)!.path).toBe("/api/ps-versions/v2/record-student-review");
@@ -214,10 +214,10 @@ test("the top shows one next step for the current version; the rest is under mor
 });
 
 test.each([
-  ["fix_limit", "去补充项目要求", "/programs/p1"],
-  ["send_checklist", "去申请材料清单", "/applications/a1"],
-])("when the next step %s is on another page the button leads there", async (step, name, href) => {
-  serve(psServer(undefined, { ...OVERVIEW, next: { step } }));
+  ["先补充项目要求", "obj.apply.program", "p1", "去补充项目要求", "/programs/p1"],
+  ["发出申请材料清单", "obj.apply.application", "a1", "去申请材料清单", "/applications/a1"],
+])("when the next step %s is on another page the button leads there", async (text, object, id, name, href) => {
+  serve(psServer(undefined, { ...OVERVIEW, next: { text, object, id, part: null } }));
   page("/applications/a1/ps");
   expect((await screen.findByRole("link", { name })).getAttribute("href")).toBe(href);
 });
@@ -237,7 +237,7 @@ test("uploading needs a preview first, then sends the text with the answers as s
 });
 
 test("with no draft yet the upload form is already open", async () => {
-  serve(psServer(undefined, { ...OVERVIEW, document: null, versions: [], next: { step: "upload_first" } }));
+  serve(psServer(undefined, { ...OVERVIEW, document: null, versions: [], next: { text: "上传第 1 稿", object: "obj.apply.application", id: "a1", part: "ps" } }));
   page("/applications/a1/ps");
   expect(await screen.findByLabelText("正文")).toBeTruthy();
 });

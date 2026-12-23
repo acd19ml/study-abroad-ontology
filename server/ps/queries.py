@@ -9,6 +9,7 @@ from server.scope import NotVisible
 
 APP, VERSION = "申请", "PS 版本"
 
+NAMES = {"final_voided": "定稿作废", "check_failed": "检查不合格", "awaiting_final": "待学生确认"}  # 工作台事项的类别
 VERSION_COLS = ("id", "version_no", "origin", "language", "status", "word_count", "char_count", "student_reviewed_on",
                 "created_at")
 
@@ -38,6 +39,7 @@ def version(conn, vid) -> dict | None:
     v = rows[0]
     v["answers"] = _dicts(conn.execute(
         "SELECT seq, answer_text, word_count FROM ps_answer WHERE ps_version_id = %s ORDER BY seq", (vid,)))
+    v["application_id"] = str(conn.execute("SELECT application_id FROM ps_document WHERE id = %s", (v["ps_document_id"],)).fetchone()[0])
     src = conn.execute("SELECT s.id, s.file_name FROM ps_version v JOIN stored_file s ON s.id = v.source_file_id WHERE v.id = %s", (vid,)).fetchone()
     v["file"] = None if src is None else {"id": str(src[0]), "name": src[1]}
     f = conn.execute("SELECT value, basis, computed_at FROM fact_ps_over_limit WHERE ps_version_id = %s", (vid,)).fetchone()
@@ -105,7 +107,7 @@ def register(q, over_limit: str, voided: tuple[str, str]) -> None:
 
     @q.query("ps_of_application", Of(APP))
     def of_application(ctx, id):
-        return {**ps_of(ctx.conn, id), "next": ctx.query("next_step", id=id)}
+        return {**ps_of(ctx.conn, id), "next": ctx.query("application_card", id=id)["next"]}
 
     @q.query("current_draft", Of(APP, "application"))
     def draft(ctx, application):
@@ -141,7 +143,10 @@ def register(q, over_limit: str, voided: tuple[str, str]) -> None:
             if v is None or v["status"] not in ("check_failed", "check_passed"):
                 continue
             category = "awaiting_final" if v["status"] == "check_passed" else "final_voided" if v["voided_at"] else "check_failed"
-            out.append({"source": "ps", "category": category, "kind": ctx.p.object(VERSION).id, "record": str(v["id"]),
+            what = f"第 {v['version_no']} 稿" + {"awaiting_final": "检查合格，" + ("学生已核对，等学生说定稿" if v["reviewed"] else "等学生核对"),
+                                             "final_voided": f"重新检查超出上限，最终确认作废：{v['word_count']} 词",
+                                             "check_failed": f"超出上限：{v['word_count']} 词"}[category]
+            out.append({"source": "ps", "category": category, "name": NAMES[category], "about": [VERSION, str(v["id"])], "note": what, "kind": ctx.p.object(VERSION).id, "record": str(v["id"]),
                         "at": (v["voided_at"] if category == "final_voided" else v["created_at"]).isoformat(),
                         "title": a["title"], "link": f"{a['link']}/ps",
                         "data": {k: v[k] for k in ("version_no", "origin", "word_count", "char_count", "reviewed", "basis")}})

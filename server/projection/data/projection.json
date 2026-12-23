@@ -4713,6 +4713,30 @@
     "description": "GLOSSARY.md",
     "name": "来源范围"
    },
+   "tool.apply.application_detail": {
+    "name": "申请详情"
+   },
+   "tool.apply.application_list": {
+    "name": "申请列表"
+   },
+   "tool.apply.program_detail": {
+    "name": "项目详情"
+   },
+   "tool.apply.program_list": {
+    "name": "项目列表"
+   },
+   "tool.apply.ps_of_application": {
+    "name": "申请的 PS"
+   },
+   "tool.apply.ps_version_detail": {
+    "name": "PS 版本详情"
+   },
+   "tool.apply.student_detail": {
+    "name": "学生详情"
+   },
+   "tool.apply.workbench_items": {
+    "name": "工作台待办"
+   },
    "vs.apply.full_service": {
     "name": "留学申请全程服务"
    }
@@ -5603,10 +5627,12 @@
      "column": "answer_text"
     },
     "序号": {
-     "column": "seq"
+     "column": "seq",
+     "type": "数值"
     },
     "词数": {
-     "column": "word_count"
+     "column": "word_count",
+     "type": "数值"
     }
    },
    "owner": {
@@ -5640,10 +5666,12 @@
      "column": "submitted_for_review_at"
     },
     "字符数": {
-     "column": "char_count"
+     "column": "char_count",
+     "type": "数值"
     },
     "学生核对确认": {
-     "column": "student_reviewed_on"
+     "column": "student_reviewed_on",
+     "type": "日期"
     },
     "来源": {
      "column": "origin",
@@ -5658,7 +5686,8 @@
      "column": "body"
     },
     "版本号": {
-     "column": "version_no"
+     "column": "version_no",
+     "type": "数值"
     },
     "状态": {
      "column": "status",
@@ -5670,7 +5699,8 @@
      }
     },
     "词数": {
-     "column": "word_count"
+     "column": "word_count",
+     "type": "数值"
     },
     "语言": {
      "column": "language",
@@ -5896,7 +5926,8 @@
      "column": "school_name"
     },
     "学校简称": {
-     "column": "short_names"
+     "column": "short_names",
+     "type": "列表"
     },
     "学校英文名称": {
      "column": "school_en"
@@ -5926,7 +5957,8 @@
    ],
    "members": {
     "学校公共页面": {
-     "column": "common_pages"
+     "column": "common_pages",
+     "type": "列表"
     },
     "来源优先规则": {
      "column": "priority"
@@ -5968,7 +6000,8 @@
      }
     },
     "建档日期": {
-     "column": "created_on"
+     "column": "created_on",
+     "type": "日期"
     }
    },
    "relations": {
@@ -6204,7 +6237,8 @@
      "column": "score_item"
     },
     "最低值": {
-     "column": "min_value"
+     "column": "min_value",
+     "type": "数值"
     }
    },
    "owner": {
@@ -6232,7 +6266,8 @@
    ],
    "members": {
     "份数": {
-     "column": "copies"
+     "column": "copies",
+     "type": "数值"
     },
     "是否必交": {
      "column": "necessity",
@@ -6292,7 +6327,8 @@
      }
     },
     "确认日期": {
-     "column": "confirmed_on"
+     "column": "confirmed_on",
+     "type": "日期"
     }
    },
    "owner": {
@@ -6336,7 +6372,8 @@
      }
     },
     "客户确认仍申请": {
-     "column": "still_apply_confirmed_on"
+     "column": "still_apply_confirmed_on",
+     "type": "日期"
     },
     "所选分支": {
      "column": "selected_stream"
@@ -6452,10 +6489,12 @@
    ],
    "members": {
     "开放日期": {
-     "column": "opens_on"
+     "column": "opens_on",
+     "type": "日期"
     },
     "截止日期": {
-     "column": "closes_on"
+     "column": "closes_on",
+     "type": "日期"
     },
     "批次名称": {
      "column": "round_name"
@@ -6468,7 +6507,8 @@
      }
     },
     "结果公布日期": {
-     "column": "results_on"
+     "column": "results_on",
+     "type": "日期"
     },
     "适用申请人": {
      "column": "applicant_scope",
@@ -6541,7 +6581,8 @@
      }
     },
     "官网页面集合": {
-     "column": "program_page"
+     "column": "program_page",
+     "type": "列表"
     },
     "开设学院": {
      "column": "offering_unit"
@@ -6588,7 +6629,8 @@
      "column": "provenance"
     },
     "分值": {
-     "column": "score"
+     "column": "score",
+     "type": "数值"
     },
     "成绩单编号": {
      "column": "report_number"
@@ -6612,7 +6654,8 @@
      }
     },
     "签发日期": {
-     "column": "report_issue_date"
+     "column": "report_issue_date",
+     "type": "日期"
     },
     "类别": {
      "column": "category",
@@ -6627,7 +6670,8 @@
      "column": "fact_no"
     },
     "考试日期": {
-     "column": "test_date"
+     "column": "test_date",
+     "type": "日期"
     },
     "考试类别": {
      "column": "test_module",
@@ -6725,7 +6769,8 @@
      }
     },
     "核实日期": {
-     "column": "verified_at"
+     "column": "verified_at",
+     "type": "日期"
     },
     "要求项": {
      "column": "item"
@@ -6836,7 +6881,8 @@
      "column": "ps_points"
     },
     "PS 字符数上限": {
-     "column": "ps_char_limit"
+     "column": "ps_char_limit",
+     "type": "数值"
     },
     "PS 提交方式": {
      "column": "ps_submission",
@@ -6847,7 +6893,8 @@
      }
     },
     "PS 词数上限": {
-     "column": "ps_word_limit"
+     "column": "ps_word_limit",
+     "type": "数值"
     },
     "PS 长度要求确定程度": {
      "column": "ps_limit_certainty",
@@ -6900,7 +6947,8 @@
      "column": "min_requirements"
     },
     "每个回答的词数上限": {
-     "column": "ps_point_word_limit"
+     "column": "ps_point_word_limit",
+     "type": "数值"
     },
     "申请季": {
      "column": "season"
@@ -15095,6 +15143,62 @@
     "包含",
     "context_of",
     "所在的范围",
+    "tool.apply.application_detail"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
+    "tool.apply.application_list"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
+    "tool.apply.program_detail"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
+    "tool.apply.program_list"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
+    "tool.apply.ps_of_application"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
+    "tool.apply.ps_version_detail"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
+    "tool.apply.student_detail"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
+    "tool.apply.workbench_items"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
     "vs.apply.full_service"
    ],
    [
@@ -19436,6 +19540,83 @@
     "maps_to",
     "对应的术语",
     "obj.apply.document_requirement"
+   ],
+   [
+    "tool.apply.application_detail",
+    "查询",
+    "queries",
+    "返回它的查询",
+    "obj.apply.application"
+   ],
+   [
+    "tool.apply.application_list",
+    "查询",
+    "queries",
+    "返回它的查询",
+    "obj.apply.application"
+   ],
+   [
+    "tool.apply.program_detail",
+    "查询",
+    "queries",
+    "返回它的查询",
+    "obj.apply.program"
+   ],
+   [
+    "tool.apply.program_detail",
+    "查询",
+    "queries",
+    "返回它的查询",
+    "obj.apply.program_requirement"
+   ],
+   [
+    "tool.apply.program_list",
+    "查询",
+    "queries",
+    "返回它的查询",
+    "obj.apply.program"
+   ],
+   [
+    "tool.apply.ps_of_application",
+    "查询",
+    "queries",
+    "返回它的查询",
+    "obj.apply.ps_version"
+   ],
+   [
+    "tool.apply.ps_version_detail",
+    "查询",
+    "queries",
+    "返回它的查询",
+    "obj.apply.ps_version"
+   ],
+   [
+    "tool.apply.student_detail",
+    "查询",
+    "queries",
+    "返回它的查询",
+    "obj.apply.student"
+   ],
+   [
+    "tool.apply.workbench_items",
+    "查询",
+    "queries",
+    "返回它的查询",
+    "obj.apply.application"
+   ],
+   [
+    "tool.apply.workbench_items",
+    "查询",
+    "queries",
+    "返回它的查询",
+    "obj.apply.program"
+   ],
+   [
+    "tool.apply.workbench_items",
+    "查询",
+    "queries",
+    "返回它的查询",
+    "obj.apply.student"
    ],
    [
     "vs.apply.full_service",
@@ -30777,6 +30958,512 @@
      "Q-266"
     ]
    },
+   "tool.apply.application_detail": {
+    "aliases": [],
+    "fields": {
+     "kind": "query",
+     "needs": [
+      {
+       "meaning": "申请 id",
+       "name": "申请"
+      }
+     ],
+     "purpose": "查看一份申请的状态、材料确认情况、要求变化，以及现在能做什么、还差什么；问能不能递交、差什么时用",
+     "queries": [
+      "obj.apply.application"
+     ],
+     "returns": [
+      {
+       "from": "obj.apply.application",
+       "name": "申请"
+      },
+      {
+       "from": "obj.apply.student",
+       "name": "学生"
+      },
+      {
+       "from": "obj.apply.program",
+       "name": "项目"
+      },
+      {
+       "from": "申请.状态",
+       "name": "状态"
+      },
+      {
+       "from": "申请.目标批次",
+       "name": "目标批次"
+      },
+      {
+       "from": "申请.目标批次窗口",
+       "name": "目标批次窗口"
+      },
+      {
+       "meaning": "同“申请列表”",
+       "name": "剩余天数"
+      },
+      {
+       "from": "申请.达标判断",
+       "name": "达标判断"
+      },
+      {
+       "meaning": "同“申请列表”",
+       "name": "下一步"
+      },
+      {
+       "from": "申请.所选分支",
+       "name": "所选分支"
+      },
+      {
+       "from": "申请.未达标原因",
+       "name": "未达标原因"
+      },
+      {
+       "from": "obj.apply.application_round",
+       "name": "可选批次"
+      },
+      {
+       "from": "obj.apply.checklist_item",
+       "name": "材料清单"
+      },
+      {
+       "meaning": "申请材料清单是否已经发给客户",
+       "name": "清单是否已发出"
+      },
+      {
+       "from": "obj.apply.requirement_change",
+       "name": "要求变化"
+      },
+      {
+       "meaning": "每个作用于申请的活动现在能否执行、哪个条件不满足",
+       "name": "活动判断"
+      }
+     ]
+    },
+    "kind": "逻辑工具",
+    "name": "申请详情",
+    "owner": null,
+    "refs": [
+     "Q-282",
+     "Q-284",
+     "Q-289"
+    ]
+   },
+   "tool.apply.application_list": {
+    "aliases": [],
+    "fields": {
+     "kind": "query",
+     "needs": [
+      {
+       "meaning": "学生姓名或 id",
+       "name": "学生"
+      },
+      {
+       "attribute": "申请.状态",
+       "name": "状态"
+      },
+      {
+       "meaning": "按哪条排序规则排列，须同时给出学生",
+       "name": "排序"
+      }
+     ],
+     "purpose": "列出申请的状态、目标批次、剩余天数和下一步；问某个学生有哪些申请、先做哪个时用",
+     "queries": [
+      "obj.apply.application"
+     ],
+     "returns": [
+      {
+       "from": "obj.apply.application",
+       "name": "申请"
+      },
+      {
+       "from": "obj.apply.student",
+       "name": "学生"
+      },
+      {
+       "from": "obj.apply.program",
+       "name": "项目"
+      },
+      {
+       "from": "申请.状态",
+       "name": "状态"
+      },
+      {
+       "from": "申请.目标批次",
+       "name": "目标批次"
+      },
+      {
+       "from": "申请.目标批次窗口",
+       "name": "目标批次窗口"
+      },
+      {
+       "meaning": "到目标批次截止日期的天数，按学校当地日期，已截止为负数",
+       "name": "剩余天数"
+      },
+      {
+       "from": "申请.达标判断",
+       "name": "达标判断"
+      },
+      {
+       "meaning": "接下来建议做什么，与页面相同",
+       "name": "下一步"
+      },
+      {
+       "meaning": "按规则排序时，是否排出了先后；没有排出时附原因",
+       "name": "排序结果"
+      }
+     ]
+    },
+    "kind": "逻辑工具",
+    "name": "申请列表",
+    "owner": null,
+    "refs": [
+     "Q-284",
+     "Q-289"
+    ]
+   },
+   "tool.apply.program_detail": {
+    "aliases": [],
+    "fields": {
+     "kind": "query",
+     "needs": [
+      {
+       "meaning": "项目名称或 id",
+       "name": "项目"
+      },
+      {
+       "meaning": "几所学校有同名的项目时用",
+       "name": "学校"
+      },
+      {
+       "meaning": "不填时取最新一季",
+       "name": "申请季"
+      },
+      {
+       "meaning": "要哪几项要求",
+       "name": "内容",
+       "values": [
+        "入学条件",
+        "语言要求",
+        "材料",
+        "PS 要求",
+        "费用",
+        "申请批次",
+        "项目概况"
+       ]
+      }
+     ],
+     "purpose": "查看一个项目某个申请季的要求、批次和出处；问入学条件、语言要求、材料、PS 要求、费用时用",
+     "queries": [
+      "obj.apply.program",
+      "obj.apply.program_requirement"
+     ],
+     "returns": [
+      {
+       "from": "obj.apply.program",
+       "name": "项目"
+      },
+      {
+       "from": "obj.apply.school",
+       "name": "学校"
+      },
+      {
+       "from": "项目要求.申请季",
+       "name": "申请季"
+      },
+      {
+       "from": "obj.apply.application_round",
+       "name": "申请批次"
+      },
+      {
+       "meaning": "没有指定内容时，各项要求的名称、是否有内容、是否有待核对项",
+       "name": "目录"
+      },
+      {
+       "meaning": "每个分支所选的要求，附出处和待核对原因",
+       "name": "按分支"
+      }
+     ]
+    },
+    "kind": "逻辑工具",
+    "name": "项目详情",
+    "owner": null,
+    "refs": [
+     "Q-284",
+     "Q-289",
+     "US-0401"
+    ]
+   },
+   "tool.apply.program_list": {
+    "aliases": [],
+    "fields": {
+     "kind": "query",
+     "needs": [
+      {
+       "meaning": "全称、英文名或简称",
+       "name": "学校"
+      },
+      {
+       "meaning": "学院名称的一部分",
+       "name": "学院"
+      },
+      {
+       "meaning": "项目中文或英文名称中的词，都出现才算",
+       "name": "名称"
+      },
+      {
+       "meaning": "最新申请季的各批次是否都已截止",
+       "name": "批次已截止"
+      }
+     ],
+     "purpose": "按学校、学院、名称、批次是否截止列出申请项目；问有哪些项目、最近哪天截止时用",
+     "queries": [
+      "obj.apply.program"
+     ],
+     "returns": [
+      {
+       "from": "obj.apply.program",
+       "name": "项目"
+      },
+      {
+       "from": "申请项目.项目英文名称",
+       "name": "英文名称"
+      },
+      {
+       "from": "学校.学校名称",
+       "name": "学校"
+      },
+      {
+       "from": "申请项目.开设学院",
+       "name": "学院"
+      },
+      {
+       "meaning": "最新一季",
+       "name": "申请季"
+      },
+      {
+       "meaning": "最新一季中最早一个还没截止的批次的截止日期",
+       "name": "最近截止日期"
+      },
+      {
+       "meaning": "最新一季各批次都已截止",
+       "name": "批次已截止"
+      },
+      {
+       "meaning": "还没有核对的要求项的数量",
+       "name": "待核对项数"
+      }
+     ]
+    },
+    "kind": "逻辑工具",
+    "name": "项目列表",
+    "owner": null,
+    "refs": [
+     "Q-284",
+     "Q-289",
+     "US-0401-AC8"
+    ]
+   },
+   "tool.apply.ps_of_application": {
+    "aliases": [],
+    "fields": {
+     "kind": "query",
+     "needs": [
+      {
+       "meaning": "申请 id",
+       "name": "申请"
+      }
+     ],
+     "purpose": "列出一份申请的各个 PS 版本；问写到第几稿、检查是否合格时用",
+     "queries": [
+      "obj.apply.ps_version"
+     ],
+     "returns": [
+      {
+       "from": "obj.apply.application",
+       "name": "申请"
+      },
+      {
+       "from": "obj.apply.ps_version",
+       "name": "版本"
+      }
+     ]
+    },
+    "kind": "逻辑工具",
+    "name": "申请的 PS",
+    "owner": null,
+    "refs": [
+     "Q-284",
+     "Q-289"
+    ]
+   },
+   "tool.apply.ps_version_detail": {
+    "aliases": [],
+    "fields": {
+     "kind": "query",
+     "needs": [
+      {
+       "meaning": "PS 版本 id",
+       "name": "版本"
+      },
+      {
+       "meaning": "是否返回稿件原文",
+       "name": "含正文"
+      }
+     ],
+     "purpose": "查看一个 PS 版本的字数、是否超长和依据，可取正文；问某一稿为什么不合格、写了什么时用",
+     "queries": [
+      "obj.apply.ps_version"
+     ],
+     "returns": [
+      {
+       "from": "obj.apply.ps_version",
+       "name": "版本"
+      },
+      {
+       "from": "obj.apply.application",
+       "name": "申请"
+      },
+      {
+       "from": "PS 版本.版本号",
+       "name": "版本号"
+      },
+      {
+       "from": "PS 版本.来源",
+       "name": "来源"
+      },
+      {
+       "from": "PS 版本.语言",
+       "name": "语言"
+      },
+      {
+       "from": "PS 版本.状态",
+       "name": "状态"
+      },
+      {
+       "from": "PS 版本.词数",
+       "name": "词数"
+      },
+      {
+       "from": "PS 版本.字符数",
+       "name": "字符数"
+      },
+      {
+       "from": "PS 版本.是否超长",
+       "name": "是否超长"
+      },
+      {
+       "from": "obj.apply.ps_answer",
+       "name": "各回答"
+      },
+      {
+       "from": "PS 版本.正文",
+       "name": "正文"
+      }
+     ]
+    },
+    "kind": "逻辑工具",
+    "name": "PS 版本详情",
+    "owner": null,
+    "refs": [
+     "Q-284",
+     "Q-289"
+    ]
+   },
+   "tool.apply.student_detail": {
+    "aliases": [],
+    "fields": {
+     "kind": "query",
+     "needs": [
+      {
+       "meaning": "学生姓名或 id",
+       "name": "学生"
+      },
+      {
+       "attribute": "背景事实.类别",
+       "meaning": "要哪几类背景事实",
+       "name": "背景类别"
+      }
+     ],
+     "purpose": "查看一个学生的背景事实和申请；问学生的成绩、经历、申请了哪些项目时用",
+     "queries": [
+      "obj.apply.student"
+     ],
+     "returns": [
+      {
+       "from": "obj.apply.student",
+       "name": "学生"
+      },
+      {
+       "from": "学生.建档日期",
+       "name": "建档日期"
+      },
+      {
+       "from": "学生.学业状态",
+       "name": "学业状态"
+      },
+      {
+       "meaning": "负责这个学生的顾问的账号",
+       "name": "负责顾问"
+      },
+      {
+       "from": "obj.apply.background_fact",
+       "name": "背景事实"
+      },
+      {
+       "meaning": "每条的内容与“申请列表”相同",
+       "name": "申请"
+      }
+     ]
+    },
+    "kind": "逻辑工具",
+    "name": "学生详情",
+    "owner": null,
+    "refs": [
+     "Q-284",
+     "Q-289"
+    ]
+   },
+   "tool.apply.workbench_items": {
+    "aliases": [],
+    "fields": {
+     "kind": "query",
+     "purpose": "列出需要当前顾问处理的事项；问今天要做什么、有什么待处理时用",
+     "queries": [
+      "obj.apply.application",
+      "obj.apply.program",
+      "obj.apply.student"
+     ],
+     "returns": [
+      {
+       "meaning": "事项的种类",
+       "name": "类别"
+      },
+      {
+       "meaning": "事项所指的对象",
+       "name": "对象"
+      },
+      {
+       "meaning": "需要处理的内容",
+       "name": "说明"
+      },
+      {
+       "meaning": "事项出现的时间",
+       "name": "发生时间"
+      },
+      {
+       "meaning": "哪些来源的事项这次没有取到",
+       "name": "没有取到的来源"
+      }
+     ]
+    },
+    "kind": "逻辑工具",
+    "name": "工作台待办",
+    "owner": null,
+    "refs": [
+     "Q-284",
+     "Q-289"
+    ]
+   },
    "vs.apply.full_service": {
     "aliases": [],
     "fields": {
@@ -30802,5 +31489,448 @@
    }
   }
  },
- "version": "model-v0+bb64e81+dirty"
+ "tools": [
+  {
+   "id": "tool.apply.program_list",
+   "name": "项目列表",
+   "needs": [
+    {
+     "meaning": "全称、英文名或简称",
+     "name": "学校"
+    },
+    {
+     "meaning": "学院名称的一部分",
+     "name": "学院"
+    },
+    {
+     "meaning": "项目中文或英文名称中的词，都出现才算",
+     "name": "名称"
+    },
+    {
+     "meaning": "最新申请季的各批次是否都已截止",
+     "name": "批次已截止"
+    }
+   ],
+   "objects": [
+    "申请项目"
+   ],
+   "purpose": "按学校、学院、名称、批次是否截止列出申请项目；问有哪些项目、最近哪天截止时用",
+   "returns": [
+    {
+     "from": "obj.apply.program",
+     "name": "项目"
+    },
+    {
+     "from": "申请项目.项目英文名称",
+     "name": "英文名称"
+    },
+    {
+     "from": "学校.学校名称",
+     "name": "学校"
+    },
+    {
+     "from": "申请项目.开设学院",
+     "name": "学院"
+    },
+    {
+     "meaning": "最新一季",
+     "name": "申请季"
+    },
+    {
+     "meaning": "最新一季中最早一个还没截止的批次的截止日期",
+     "name": "最近截止日期"
+    },
+    {
+     "meaning": "最新一季各批次都已截止",
+     "name": "批次已截止"
+    },
+    {
+     "meaning": "还没有核对的要求项的数量",
+     "name": "待核对项数"
+    }
+   ]
+  },
+  {
+   "id": "tool.apply.program_detail",
+   "name": "项目详情",
+   "needs": [
+    {
+     "meaning": "项目名称或 id",
+     "name": "项目"
+    },
+    {
+     "meaning": "几所学校有同名的项目时用",
+     "name": "学校"
+    },
+    {
+     "meaning": "不填时取最新一季",
+     "name": "申请季"
+    },
+    {
+     "meaning": "要哪几项要求",
+     "name": "内容",
+     "values": [
+      "入学条件",
+      "语言要求",
+      "材料",
+      "PS 要求",
+      "费用",
+      "申请批次",
+      "项目概况"
+     ]
+    }
+   ],
+   "objects": [
+    "申请项目",
+    "项目要求"
+   ],
+   "purpose": "查看一个项目某个申请季的要求、批次和出处；问入学条件、语言要求、材料、PS 要求、费用时用",
+   "returns": [
+    {
+     "from": "obj.apply.program",
+     "name": "项目"
+    },
+    {
+     "from": "obj.apply.school",
+     "name": "学校"
+    },
+    {
+     "from": "项目要求.申请季",
+     "name": "申请季"
+    },
+    {
+     "from": "obj.apply.application_round",
+     "name": "申请批次"
+    },
+    {
+     "meaning": "没有指定内容时，各项要求的名称、是否有内容、是否有待核对项",
+     "name": "目录"
+    },
+    {
+     "meaning": "每个分支所选的要求，附出处和待核对原因",
+     "name": "按分支"
+    }
+   ]
+  },
+  {
+   "id": "tool.apply.student_detail",
+   "name": "学生详情",
+   "needs": [
+    {
+     "meaning": "学生姓名或 id",
+     "name": "学生"
+    },
+    {
+     "meaning": "要哪几类背景事实",
+     "name": "背景类别",
+     "values": [
+      "经历",
+      "成绩",
+      "获奖与技能",
+      "兴趣与动机"
+     ]
+    }
+   ],
+   "objects": [
+    "学生"
+   ],
+   "purpose": "查看一个学生的背景事实和申请；问学生的成绩、经历、申请了哪些项目时用",
+   "returns": [
+    {
+     "from": "obj.apply.student",
+     "name": "学生"
+    },
+    {
+     "from": "学生.建档日期",
+     "name": "建档日期"
+    },
+    {
+     "from": "学生.学业状态",
+     "name": "学业状态"
+    },
+    {
+     "meaning": "负责这个学生的顾问的账号",
+     "name": "负责顾问"
+    },
+    {
+     "from": "obj.apply.background_fact",
+     "name": "背景事实"
+    },
+    {
+     "meaning": "每条的内容与“申请列表”相同",
+     "name": "申请"
+    }
+   ]
+  },
+  {
+   "id": "tool.apply.application_list",
+   "name": "申请列表",
+   "needs": [
+    {
+     "meaning": "学生姓名或 id",
+     "name": "学生"
+    },
+    {
+     "name": "状态",
+     "values": [
+      "准备中",
+      "已递交",
+      "已放弃"
+     ]
+    },
+    {
+     "meaning": "按哪条排序规则排列，须同时给出学生",
+     "name": "排序"
+    }
+   ],
+   "objects": [
+    "申请"
+   ],
+   "purpose": "列出申请的状态、目标批次、剩余天数和下一步；问某个学生有哪些申请、先做哪个时用",
+   "returns": [
+    {
+     "from": "obj.apply.application",
+     "name": "申请"
+    },
+    {
+     "from": "obj.apply.student",
+     "name": "学生"
+    },
+    {
+     "from": "obj.apply.program",
+     "name": "项目"
+    },
+    {
+     "from": "申请.状态",
+     "name": "状态"
+    },
+    {
+     "from": "申请.目标批次",
+     "name": "目标批次"
+    },
+    {
+     "from": "申请.目标批次窗口",
+     "name": "目标批次窗口"
+    },
+    {
+     "meaning": "到目标批次截止日期的天数，按学校当地日期，已截止为负数",
+     "name": "剩余天数"
+    },
+    {
+     "from": "申请.达标判断",
+     "name": "达标判断"
+    },
+    {
+     "meaning": "接下来建议做什么，与页面相同",
+     "name": "下一步"
+    },
+    {
+     "meaning": "按规则排序时，是否排出了先后；没有排出时附原因",
+     "name": "排序结果"
+    }
+   ]
+  },
+  {
+   "id": "tool.apply.application_detail",
+   "name": "申请详情",
+   "needs": [
+    {
+     "meaning": "申请 id",
+     "name": "申请"
+    }
+   ],
+   "objects": [
+    "申请"
+   ],
+   "purpose": "查看一份申请的状态、材料确认情况、要求变化，以及现在能做什么、还差什么；问能不能递交、差什么时用",
+   "returns": [
+    {
+     "from": "obj.apply.application",
+     "name": "申请"
+    },
+    {
+     "from": "obj.apply.student",
+     "name": "学生"
+    },
+    {
+     "from": "obj.apply.program",
+     "name": "项目"
+    },
+    {
+     "from": "申请.状态",
+     "name": "状态"
+    },
+    {
+     "from": "申请.目标批次",
+     "name": "目标批次"
+    },
+    {
+     "from": "申请.目标批次窗口",
+     "name": "目标批次窗口"
+    },
+    {
+     "meaning": "同“申请列表”",
+     "name": "剩余天数"
+    },
+    {
+     "from": "申请.达标判断",
+     "name": "达标判断"
+    },
+    {
+     "meaning": "同“申请列表”",
+     "name": "下一步"
+    },
+    {
+     "from": "申请.所选分支",
+     "name": "所选分支"
+    },
+    {
+     "from": "申请.未达标原因",
+     "name": "未达标原因"
+    },
+    {
+     "from": "obj.apply.application_round",
+     "name": "可选批次"
+    },
+    {
+     "from": "obj.apply.checklist_item",
+     "name": "材料清单"
+    },
+    {
+     "meaning": "申请材料清单是否已经发给客户",
+     "name": "清单是否已发出"
+    },
+    {
+     "from": "obj.apply.requirement_change",
+     "name": "要求变化"
+    },
+    {
+     "meaning": "每个作用于申请的活动现在能否执行、哪个条件不满足",
+     "name": "活动判断"
+    }
+   ]
+  },
+  {
+   "id": "tool.apply.ps_of_application",
+   "name": "申请的 PS",
+   "needs": [
+    {
+     "meaning": "申请 id",
+     "name": "申请"
+    }
+   ],
+   "objects": [
+    "PS 版本"
+   ],
+   "purpose": "列出一份申请的各个 PS 版本；问写到第几稿、检查是否合格时用",
+   "returns": [
+    {
+     "from": "obj.apply.application",
+     "name": "申请"
+    },
+    {
+     "from": "obj.apply.ps_version",
+     "name": "版本"
+    }
+   ]
+  },
+  {
+   "id": "tool.apply.ps_version_detail",
+   "name": "PS 版本详情",
+   "needs": [
+    {
+     "meaning": "PS 版本 id",
+     "name": "版本"
+    },
+    {
+     "meaning": "是否返回稿件原文",
+     "name": "含正文"
+    }
+   ],
+   "objects": [
+    "PS 版本"
+   ],
+   "purpose": "查看一个 PS 版本的字数、是否超长和依据，可取正文；问某一稿为什么不合格、写了什么时用",
+   "returns": [
+    {
+     "from": "obj.apply.ps_version",
+     "name": "版本"
+    },
+    {
+     "from": "obj.apply.application",
+     "name": "申请"
+    },
+    {
+     "from": "PS 版本.版本号",
+     "name": "版本号"
+    },
+    {
+     "from": "PS 版本.来源",
+     "name": "来源"
+    },
+    {
+     "from": "PS 版本.语言",
+     "name": "语言"
+    },
+    {
+     "from": "PS 版本.状态",
+     "name": "状态"
+    },
+    {
+     "from": "PS 版本.词数",
+     "name": "词数"
+    },
+    {
+     "from": "PS 版本.字符数",
+     "name": "字符数"
+    },
+    {
+     "from": "PS 版本.是否超长",
+     "name": "是否超长"
+    },
+    {
+     "from": "obj.apply.ps_answer",
+     "name": "各回答"
+    },
+    {
+     "from": "PS 版本.正文",
+     "name": "正文"
+    }
+   ]
+  },
+  {
+   "id": "tool.apply.workbench_items",
+   "name": "工作台待办",
+   "needs": [],
+   "objects": [
+    "申请",
+    "申请项目",
+    "学生"
+   ],
+   "purpose": "列出需要当前顾问处理的事项；问今天要做什么、有什么待处理时用",
+   "returns": [
+    {
+     "meaning": "事项的种类",
+     "name": "类别"
+    },
+    {
+     "meaning": "事项所指的对象",
+     "name": "对象"
+    },
+    {
+     "meaning": "需要处理的内容",
+     "name": "说明"
+    },
+    {
+     "meaning": "事项出现的时间",
+     "name": "发生时间"
+    },
+    {
+     "meaning": "哪些来源的事项这次没有取到",
+     "name": "没有取到的来源"
+    }
+   ]
+  }
+ ],
+ "version": "model-v0+a2f206f+dirty"
 }

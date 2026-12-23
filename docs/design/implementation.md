@@ -65,7 +65,7 @@
 
 ### 1.3 模型之外的表
 
-这些表不对应 BA-L1 元素，用途如下（Q-200）。
+这些表不对应 BA-L1 元素，用途如下（Q-200）。没有业务元素对应的接口、表和列都登记在 `config/technical.yaml` 并写明原因，由合入检查核对。
 
 | 表 | 用途 | 主要列 |
 |---|---|---|
@@ -131,6 +131,7 @@
 - 权限点 `<角色>:<活动名称部分>`：顾问拥有发布 1 全部活动；运营只有观测台的查询（Q-196）。
 - 耗时操作（上传解析、提取、重新同步）返回任务 ID，完成后经变化通知刷新页面（[ADR 0008](../adr/0008-redis.md)），`GET /tasks/{id}` 供查询状态（Q-194、Q-287）。
 - 基于模型的测试依赖的约定（工单 04，`server/mbt`）：命令的 `operationId` 为活动 ID 的名称部分；拦截的返回体带 `kind`、`activity_id`、`failed`（前置条件时）、`rule_id`（约束时）；成功回执带 `flags`（提示、交人工的规则）；请求体中对应活动参数的字段，以 OpenAPI 的 `title` 写参数名称（如 `Body(title=…)`），执行器据此填入参数；参数的取值范围写成内联的 enum（带 `title`），执行器从中取值；路径参数的 `title` 写所指实例的对象名称（如指向“项目要求”），执行器据此准备目标（工单 06）。应用由 `server/main.py` 提供 `create_app(db_url)`（`app.state.projection`、`app.state.registry`）和测试登录 `login(client, role)`（工单 05）。
+- 模型中逻辑工具对应的 8 个查询接口声明返回结构（`server/shapes.py`、各模块的 `returns.py`）：字段的名称、类型和取值从投影取，只用于说明，不过滤返回；测试核对实际返回与说明一致。
 - 接口不按页面定制；接口版本随模型版本整体发布，不另设 v2。
 
 ### 2.2 登录
@@ -141,7 +142,7 @@
 
 | 接口 | BA-L1 |
 |---|---|
-| `GET /programs?country=&school=`；`GET /programs/{id}`（各申请季、分支的要求，手动修正、冲突、差异、逐项出处与待核对项） | `obj.apply.program`、`obj.apply.program_requirement` 等 |
+| `GET /programs?country=&school=&college=&name=&closed=`（页面搜索与问 AI 共用）；`GET /programs/{id}`（各申请季、分支的要求，手动修正、冲突、差异、逐项出处与待核对项） | `obj.apply.program`、`obj.apply.program_requirement` 等 |
 | `POST /programs/resync`（按每月同步范围发起，返回任务 ID，不传新项目或任意网址，Q-214） | `act.apply.request_resync` |
 | `POST /requirements/{id}/verify` | `act.apply.verify_ai_requirement` |
 | `POST /requirements/{id}/pending-items/verify`（请求体给要求项，确认原值或更正，附官网依据，Q-215；为何不按待核对行 ID 放路径见[项目知识库模块设计](modules/program_knowledge.md)第 1 节） | `act.apply.verify_requirement_item` |

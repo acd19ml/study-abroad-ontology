@@ -5,12 +5,12 @@
 from typing import Any, Literal
 from uuid import UUID
 
-from fastapi import Body, Depends, Path, Request
+from fastapi import Body, Depends, Path, Query, Request
 
-from server import web
+from server import shapes, web
 from server.activity import available
 from server.program_knowledge import (CONFIRM, CONFIRM_ORIGINAL, CORRECT, CORRECTED, NO_LIMIT, QUERY, REQ, RESYNC, SYNC, VERIFY_AI,
-                                      VERIFY_ITEM, item_keys, queries, site)
+                                      VERIFY_ITEM, item_keys, queries, returns, site, views)
 
 
 def mount(app) -> None:
@@ -23,16 +23,19 @@ def mount(app) -> None:
     # 路径参数的 title 写所指实例的对象名称（基于模型的测试据此准备目标，新建类活动为所属实例）
     queries.register(app.state.query, {name: cfg["timezone"] for name, cfg in site.load_schools().items()},
                      {"conflict": p.object("冲突记录").id, "pending": p.object("待核对项").id, SYNC: SYNC, QUERY: QUERY})
+    views.register(app.state.query)
     run, query = web.command, app.state.query.run
 
-    @api.get("/programs", operation_id="program_list")
-    def program_list(country: str | None = None, school: str | None = None, s=Depends(app.state.dep_subject),
-                     c=Depends(app.state.dep_conn)):
-        out = query("program_list", s, c, country=country, school=school)
+    @api.get("/programs", operation_id="program_list", responses=shapes.returns(returns.program_list(p)))
+    def program_list(country: str | None = Query(None, title="国家或地区"), school: str | None = Query(None, title="学校"),
+                     college: str | None = Query(None, title="学院"), name: str | None = Query(None, title="名称"),
+                     closed: bool | None = Query(None, title="批次已截止"),
+                     s=Depends(app.state.dep_subject), c=Depends(app.state.dep_conn)):
+        out = query("program_list", s, c, country=country, school=school, college=college, name=name, closed=closed)
         out["actions"] = {RESYNC: available(p, c, RESYNC, None, (s.user_id, s.role))}
         return out
 
-    @api.get("/programs/{id}", operation_id="program_detail")
+    @api.get("/programs/{id}", operation_id="program_detail", responses=shapes.returns(returns.program_detail(p, queries.REQ_COLS, queries.CHILDREN)))
     def program_detail(id: UUID, s=Depends(app.state.dep_subject), c=Depends(app.state.dep_conn)):
         d = query("program_detail", s, c, id=id)
         if d is None:

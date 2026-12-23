@@ -9,10 +9,9 @@ import { useUrl } from "../url";
 import { MemberValue } from "../model/labels";
 import { localDay as day } from "../model/time";
 import { RejectionNote, type Rejected } from "../model/actions";
-import { AppStatus, RoundWindow, type Application } from "./ApplicationDetail";
-import { ItemName } from "./ProgramDetail";
-import { Basis } from "./PsDocument";
-import { STATUS_COLOR, STEPS, type Next } from "./steps";
+import { AppStatus, DraftTag, NextStep, TargetRound, type Application } from "../components/application";
+import { Basis } from "../components/draft";
+import { ItemName } from "../components/requirement";
 import { PageFrame, PageLoading } from "./PageFrame";
 
 type Draft = { version_no: number; origin: string; word_count: number; char_count: number; reviewed: boolean; basis: Record<string, unknown> | null };
@@ -85,7 +84,7 @@ export function Workbench() {
   const found = useGet<Data>("/api/workbench-items");
   const [{ tab = "全部" }, setUrl] = useUrl();
   const [rejected, setRejected] = useState<Rejected | null>(null);
-  const active = useGet<{ applications: Active[] }>("/api/active-applications");
+  const active = useGet<{ applications: Application[] }>("/api/active-applications");
   const apps = active === undefined ? null : active?.applications ?? [];
   // 记到页面上看到的最近一条：看的时候又同步出来的新变化不会被一并点掉（Q-260）
   const acknowledge = async (g: Group) => {
@@ -119,27 +118,18 @@ export function Workbench() {
   );
 }
 
-export type Active = Application & { title: string; link: string; days_left: number | null; draft: { version_no: number; status: string; reviewed: boolean } | null;
-  next_round: { round_name: string; closes_on: string } | null; next: Next };
-
 /** 进行中的申请：还没递交的，后端已按目标批次的截止日期排好。 */
-function ActiveApplications({ apps }: { apps: Active[] | null }) {
+function ActiveApplications({ apps }: { apps: Application[] | null }) {
   return (
     <Card title="进行中的申请 · 按目标批次的截止日期"
       extra={<Typography.Text type="secondary">已放弃的不在这里，可在学生详情中恢复</Typography.Text>}>
-      <Table<Active> size="small" rowKey="id" loading={!apps} dataSource={apps ?? []} pagination={{ pageSize: 20, hideOnSinglePage: true }}
+      <Table<Application> size="small" rowKey="id" loading={!apps} dataSource={apps ?? []} pagination={{ pageSize: 20, hideOnSinglePage: true }}
         locale={{ emptyText: <Empty description="没有进行中的申请" /> }} columns={[
           { title: "学生 · 项目", render: (_, a) => <Link to={a.link}>{a.title}</Link> },
           { title: "申请状态", width: 110, render: (_, a) => <AppStatus status={a.status} ready={a.ready_to_submit} /> },
-          { title: "PS 当前版本", width: 220, render: (_, a) => !a.draft ? <Tag>还没有稿件</Tag> : (
-            <Tag color={STATUS_COLOR[a.draft.status]}>第 {a.draft.version_no} 稿 · <MemberValue object="obj.apply.ps_version" member="status" value={a.draft.status} />
-              {a.draft.status === "check_passed" && a.draft.reviewed && " · 已核对"}</Tag>) },
-          { title: "下一步（只是建议）", render: (_, a) => <Link to={STEPS[a.next.step][1](a)}>{STEPS[a.next.step][0](a.next.count)}</Link> },
-          { title: "目标批次（学校当地日期）", width: 320, render: (_, a) => <>
-            <RoundWindow round={a.target_round} window={a.round_window} />
-            {a.round_window === "开放中" && a.days_left != null && <div><Typography.Text type="secondary">还剩 {a.days_left} 天</Typography.Text></div>}
-            {a.next_round && <div><Typography.Text type="secondary">{a.next_round.round_name} · {a.next_round.closes_on} 截止 </Typography.Text><Link to={a.link}>改选</Link></div>}
-          </> },
+          { title: "PS 当前版本", width: 220, render: (_, a) => <DraftTag v={a.draft} /> },
+          { title: "下一步（只是建议）", render: (_, a) => <NextStep next={a.next} /> },
+          { title: "目标批次（学校当地日期）", width: 320, render: (_, a) => <TargetRound a={a} /> },
         ]} />
     </Card>
   );

@@ -123,7 +123,7 @@ test("the model owner sees the observatory only, the consultant sees the work pa
     <MemoryRouter initialEntries={["/x"]}><Shell me={me} logout={() => {}} /></MemoryRouter></LabelsProvider>);
   serve(() => [200, { items: [], missing_sources: [] }]);
   serve((_, p) => [200, p === "/api/active-applications" ? { applications: [1, 2].map((n) => ({ id: `a${n}`, student_id: "s1", student_name: "林晓", title: `申请${n}`,
-    link: `/applications/a${n}`, status: "preparing", ready_to_submit: "否", target_round: null, round_window: "未知", next: { step: "upload_first" } })) } : { items: [], missing_sources: [] }]);
+    link: `/applications/a${n}`, status: "preparing", ready_to_submit: "否", target_round: null, round_window: "未知", next: { text: "上传第 1 稿", object: "obj.apply.application", id: "a1", part: "ps" } })) } : { items: [], missing_sources: [] }]);
   const a = shell(CONS);
   expect((await screen.findByRole("link", { name: "林晓" })).getAttribute("href")).toBe("/students/s1"); // 侧边栏“进行中的学生”，一人一行
   expect(a.container.textContent).not.toContain("运营");

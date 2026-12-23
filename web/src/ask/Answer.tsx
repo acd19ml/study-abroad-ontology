@@ -1,8 +1,10 @@
 // 一问的回答（回答协议 docs/design/modules/ask-ai-answer.md 第 2～4 节）：系统推送的卡片、比较表、点选组件，模型的文字段。
 // 文字中的 [[n]] 换成引用到的值（行内微组件），长的换成写着来源的小标签，指上去看内容；解析不到的标“无依据”。不渲染模型给的 HTML。
+import type { ReactNode } from "react";
 import { Card, Collapse, Descriptions, Popover, Progress, Radio, Space, Table, Tag, Typography } from "antd";
 import Markdown from "react-markdown";
 import { ElementName } from "../model/labels";
+import { localTime } from "../model/time";
 import type { GNode, GStep } from "./Graph";
 import { OpenLink } from "./Open";
 import { phrase, seconds, sourceName, useNames, type NameOf } from "./steps";
@@ -13,6 +15,7 @@ export type Part =
   | { type: "card"; card: string; category: string; metric: string; object: Record<string, unknown> | null; value: unknown; basis: Record<string, unknown> }
   | { type: "table"; table: string; category: string; metric: string; rows: { card: string; object: Record<string, unknown> | null }[] }
   | { type: "choices"; object_type: string; instances: Instance[]; note?: string }
+  | { type: "component"; component: string; name: string; data: unknown; at: string }
   | { type: "text"; para: number; markdown: string; refs: Ref[] };
 export type Step = { step: number; actor: string; node: string; status: string; args?: unknown; ret?: string };
 
@@ -143,6 +146,18 @@ function TextView({ t, steps, name, onCite }: { t: Extract<Part, { type: "text" 
   );
 }
 
+/** 业务组件由页面给出（平台不认识业务内容）：显示的是回答当时的数据，要看现在的去页面。 */
+export type Components = Record<string, { view: (data: any) => ReactNode; path: (data: any) => string }>;
+function ComponentView({ p, components }: { p: Extract<Part, { type: "component" }>; components: Components }) {
+  const c = components[p.component];
+  return (
+    <section data-testid={`component-${p.component}`} aria-label={p.name} style={{ maxWidth: 760 }}>
+      {c ? c.view(p.data) : <Typography.Text type="secondary">这个版本不能显示“{p.name}”</Typography.Text>}
+      <Typography.Text type="secondary" style={{ fontSize: 12 }}>{localTime(p.at)}的数据{c && <> · <a href={c.path(p.data)} target="_blank" rel="noreferrer">查看最新</a></>}</Typography.Text>
+    </section>
+  );
+}
+
 /** 过程只占一行：生成中写正在做什么，结束后写查了几项、用了多久；点开在侧栏看每一步。 */
 function Process({ steps, live, name, onOpen }: { steps: GStep[]; live: boolean; name: NameOf; onOpen: () => void }) {
   const tools = steps.filter((s) => s.actor !== "AI").length, last = steps.at(-1)!;
@@ -151,9 +166,9 @@ function Process({ steps, live, name, onOpen }: { steps: GStep[]; live: boolean;
   return <button type="button" className={live ? "ask-process ask-process-live" : "ask-process"} onClick={onOpen}><span>{text}</span><i aria-hidden>›</i></button>;
 }
 
-export function Answer({ parts, steps, nodes, progress, status, failed, onChoose, chosen, names, onCite, onReason }: {
+export function Answer({ parts, steps, nodes, progress, status, failed, onChoose, chosen, names, onCite, onReason, components = {} }: {
   parts: Part[]; steps?: GStep[]; nodes?: GNode[]; progress?: { done: number; total: number } | null; status: string; failed?: string | null;
-  onChoose?: (i: Instance) => void; chosen?: string[]; names: Record<string, string>; onCite?: (para: number, n: number) => void; onReason?: () => void;
+  components?: Components; onChoose?: (i: Instance) => void; chosen?: string[]; names: Record<string, string>; onCite?: (para: number, n: number) => void; onReason?: () => void;
 }) {
   const name = useNames(nodes, { ...instancesIn(parts), ...names });
   const cards = Object.fromEntries(parts.filter((p) => p.type === "card").map((p) => [(p as { card: string }).card, p])) as Record<string, Extract<Part, { type: "card" }>>;
@@ -164,6 +179,7 @@ export function Answer({ parts, steps, nodes, progress, status, failed, onChoose
       {parts.map((p, k) => {
         if (p.type === "card") return <CardView key={k} c={p} names={names} />;
         if (p.type === "table") return <TableView key={k} t={p} cards={cards} names={names} />;
+        if (p.type === "component") return <ComponentView key={k} p={p} components={components} />;
         if (p.type === "choices") return (
           <Card key={k} size="small" data-testid="choices" title={p.note ?? "选一个"} className="ask-choices">
             <Radio.Group value={p.instances.find((i) => chosen?.includes(i.id))?.id ?? null} disabled={!onChoose}

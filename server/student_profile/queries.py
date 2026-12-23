@@ -87,7 +87,11 @@ def register(q, extract: str, categories: list[str]) -> None:
         """工作台：提取出来还没处理完的背景事实草稿（草稿不过期，一直列着）。"""
         cond, args = ctx.within(STUDENT, "s")
         names = {str(i): n for i, n in ctx.conn.execute(f"SELECT s.id, s.name FROM student s WHERE {cond}", args)}
-        return [{"source": "student_profile", "category": "facts_draft", "kind": extract, "record": x["id"], "at": x["created_at"],
-                 "title": names[x["object_pk"]], "link": f"/students/{x['object_pk']}/background",
-                 "data": {"count": sum(i["status"] == "pending" for i in control.get(ctx.p, ctx.conn, x["id"])["content"]["items"])}}
-                for x in control.pending(ctx.conn, extract) if x["object_pk"] in names]
+        out = []
+        for x in control.pending(ctx.conn, extract):
+            if x["object_pk"] in names:
+                left = sum(i["status"] == "pending" for i in control.get(ctx.p, ctx.conn, x["id"])["content"]["items"])
+                out.append({"source": "student_profile", "category": "facts_draft", "name": "草稿待确认", "about": [STUDENT, x["object_pk"]],
+                            "note": f"提取出的背景事实还有 {left} 条没处理", "kind": extract, "record": x["id"], "at": x["created_at"],
+                            "title": names[x["object_pk"]], "link": f"/students/{x['object_pk']}/background", "data": {"count": left}})
+        return out

@@ -2,19 +2,18 @@
 // 能否执行由接口给出的 actions 决定，名称、取值名称从模型标签取（界面约定 Q-138）。
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, Card, Checkbox, DatePicker, Descriptions, Dropdown, Empty, Input, Modal, Select, Skeleton, Space, Table, Tag, Typography } from "antd";
+import { Alert, Button, Card, Checkbox, DatePicker, Descriptions, Dropdown, Empty, Input, Modal, Select, Space, Table, Tag, Typography } from "antd";
 import { AskButton } from "../ask/AskButton";
 import { post } from "../api";
 import { useGet } from "../data";
 import { ElementName, MemberLabel, MemberValue } from "../model/labels";
-import { STATUS_COLOR, STEPS, type Next } from "./steps";
+import { APP, AppStatus, DraftTag, RoundWindow, type Application, type Round } from "../components/application";
 import { localTime } from "../model/time";
 import { ActivityButton, RejectionNote, activityItem, type Availability, type Rejected } from "../model/actions";
 import { Columns, PageFrame, PageLoading } from "./PageFrame";
 import { NewApplication } from "./StudentApplications";
 import { StudentTabs, studentPath } from "./StudentTabs";
 
-export const APP = "obj.apply.application";
 const ITEM = "obj.apply.checklist_item";
 const A = {
   change: "act.apply.change_target_round", mark: "act.apply.mark_other_materials_final", unmark: "act.apply.unmark_other_materials_final",
@@ -24,37 +23,11 @@ const A = {
 };
 const F = { window: "fact.apply.round_window", ready: "fact.apply.ready_to_submit", finalized: "fact.apply.materials_finalized" };
 
-type Round = { id: string; round_name: string; opens_on: string | null; closes_on: string | null; rolling: string | null };
 type Item = { id: string; kind: string; material: string; final_version: string | null; final_version_no: number | null;
   confirmed_on: string | null; actions: Record<string, Availability> };
-export type Application = {
-  id: string; student_id: string; student_name: string; program_id: string; program_name: string; school_name: string; season: string;
-  selected_stream: string | null; status: string; other_materials_final: string | null; target_round: Round | null;
-  round_window: string; ready_to_submit: string; materials_finalized?: string;
-};
 type Offered = { material: string; necessity: string | null; note: string | null; school_wide: boolean };
 type Detail = Application & { materials?: Offered[]; row_version: number; rounds: Round[]; checklist: Item[]; checklist_sent: boolean;
   submit_corrections: { corrected_at: string; reason: string }[]; actions: Record<string, Availability> };
-
-const WINDOW_COLOR: Record<string, string> = { 开放中: "green", 滚动录取: "blue", 未开放: "default", 已截止: "red", 本申请季已截止: "red" };
-
-/** 目标批次与窗口：已截止标红并提示改选下一批（US-0504-AC6）。日期是学校当地日期。 */
-export function RoundWindow({ round, window }: { round: Round | null; window: string }) {
-  return (
-    <Space wrap>
-      {round ? <span>{round.round_name}{round.closes_on ? ` · ${round.closes_on} 截止` : ""}</span>
-        : <span className="value-empty">还没有批次信息</span>}
-      <Tag color={WINDOW_COLOR[window] ?? "default"}>{window}</Tag>
-      {window === "已截止" && <Typography.Text type="danger">目标批次已截止，请改选下一批</Typography.Text>}
-    </Space>
-  );
-}
-
-/** 状态：准备中而“待递交 = 是”的显示为待递交（Q-180）。 */
-export function AppStatus({ status, ready }: { status: string; ready: string }) {
-  return status === "preparing" && ready === "是" ? <Tag color="green"><ElementName id={F.ready} /></Tag>
-    : <MemberValue object={APP} member="status" value={status} tag />;
-}
 
 export function ApplicationDetail() {
   const { id } = useParams();
@@ -223,14 +196,9 @@ function Checklist({ d, hint, run }: { d: Detail; hint: string | null; run: Run 
 
 /** PS 部分只显示当前稿、状态和下一步，正文和操作在稿件页（US-0711-AC1）。 */
 function PsSummary({ d }: { d: Detail }) {
-  const ps = useGet<{ next: Next | null; versions: { version_no: number; status: string }[] }>(`/api/applications/${d.id}/ps`);
-  const v = ps?.versions?.[0];
   return (
     <Card title="PS 稿件" data-testid="ps-summary" extra={<Link to={`/applications/${d.id}/ps`}>打开稿件页</Link>}>
-      {!ps ? <Skeleton active title={false} paragraph={{ rows: 1 }} /> : <Space wrap>
-        {v ? <Tag color={STATUS_COLOR[v.status]}>第 {v.version_no} 稿 · <MemberValue object="obj.apply.ps_version" member="status" value={v.status} /></Tag> : <Tag>还没有稿件</Tag>}
-        {ps.next && <Typography.Text type="secondary">下一步：{STEPS[ps.next.step][0](ps.next.count)}</Typography.Text>}
-      </Space>}
+      <Space wrap><DraftTag v={d.draft} />{d.next && <Typography.Text type="secondary">下一步：{d.next.text}</Typography.Text>}</Space>
     </Card>
   );
 }

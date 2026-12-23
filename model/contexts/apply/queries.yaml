@@ -1,0 +1,164 @@
+# 查询类逻辑工具（Q-284、Q-289）：页面和问 AI 共用的预定义查询。操作类由业务活动推出，不写在这里。
+# 编号的最后一段与查询接口的 operationId 相同；所需信息、返回内容与接口的对应由合入检查核对。
+
+queries:
+
+- id: tool.apply.program_list
+  name: 项目列表
+  status: active
+  refs: [Q-284, Q-289, US-0401-AC8]
+  kind: query
+  purpose: 按学校、学院、名称、批次是否截止列出申请项目；问有哪些项目、最近哪天截止时用
+  queries: [obj.apply.program]
+  needs:
+    - { name: 学校, meaning: 全称、英文名或简称 }
+    - { name: 学院, meaning: 学院名称的一部分 }
+    - { name: 名称, meaning: 项目中文或英文名称中的词，都出现才算 }
+    - { name: 批次已截止, meaning: 最新申请季的各批次是否都已截止 }
+  returns:
+    - { name: 项目, from: obj.apply.program }
+    - { name: 英文名称, from: 申请项目.项目英文名称 }
+    - { name: 学校, from: 学校.学校名称 }
+    - { name: 学院, from: 申请项目.开设学院 }
+    - { name: 申请季, meaning: 最新一季 }
+    - { name: 最近截止日期, meaning: 最新一季中最早一个还没截止的批次的截止日期 }
+    - { name: 批次已截止, meaning: 最新一季各批次都已截止 }
+    - { name: 待核对项数, meaning: 还没有核对的要求项的数量 }
+
+- id: tool.apply.program_detail
+  name: 项目详情
+  status: active
+  refs: [Q-284, Q-289, US-0401]
+  kind: query
+  purpose: 查看一个项目某个申请季的要求、批次和出处；问入学条件、语言要求、材料、PS 要求、费用时用
+  queries: [obj.apply.program, obj.apply.program_requirement]
+  needs:
+    - { name: 项目, meaning: 项目名称或 id }
+    - { name: 学校, meaning: 几所学校有同名的项目时用 }
+    - { name: 申请季, meaning: 不填时取最新一季 }
+    - { name: 内容, meaning: 要哪几项要求, values: [入学条件, 语言要求, 材料, PS 要求, 费用, 申请批次, 项目概况] }
+  returns:
+    - { name: 项目, from: obj.apply.program }
+    - { name: 学校, from: obj.apply.school }
+    - { name: 申请季, from: 项目要求.申请季 }
+    - { name: 申请批次, from: obj.apply.application_round }
+    - { name: 目录, meaning: 没有指定内容时，各项要求的名称、是否有内容、是否有待核对项 }
+    - { name: 按分支, meaning: 每个分支所选的要求，附出处和待核对原因 }
+
+- id: tool.apply.student_detail
+  name: 学生详情
+  status: active
+  refs: [Q-284, Q-289]
+  kind: query
+  purpose: 查看一个学生的背景事实和申请；问学生的成绩、经历、申请了哪些项目时用
+  queries: [obj.apply.student]
+  needs:
+    - { name: 学生, meaning: 学生姓名或 id }
+    - { name: 背景类别, attribute: 背景事实.类别, meaning: 要哪几类背景事实 }
+  returns:
+    - { name: 学生, from: obj.apply.student }
+    - { name: 建档日期, from: 学生.建档日期 }
+    - { name: 学业状态, from: 学生.学业状态 }
+    - { name: 负责顾问, meaning: 负责这个学生的顾问的账号 }
+    - { name: 背景事实, from: obj.apply.background_fact }
+    - { name: 申请, meaning: 每条的内容与“申请列表”相同 }
+
+- id: tool.apply.application_list
+  name: 申请列表
+  status: active
+  refs: [Q-284, Q-289]
+  kind: query
+  purpose: 列出申请的状态、目标批次、剩余天数和下一步；问某个学生有哪些申请、先做哪个时用
+  queries: [obj.apply.application]
+  needs:
+    - { name: 学生, meaning: 学生姓名或 id }
+    - { name: 状态, attribute: 申请.状态 }
+    - { name: 排序, meaning: 按哪条排序规则排列，须同时给出学生 }
+  returns:
+    - { name: 申请, from: obj.apply.application }
+    - { name: 学生, from: obj.apply.student }
+    - { name: 项目, from: obj.apply.program }
+    - { name: 状态, from: 申请.状态 }
+    - { name: 目标批次, from: 申请.目标批次 }
+    - { name: 目标批次窗口, from: 申请.目标批次窗口 }
+    - { name: 剩余天数, meaning: 到目标批次截止日期的天数，按学校当地日期，已截止为负数 }
+    - { name: 达标判断, from: 申请.达标判断 }
+    - { name: 下一步, meaning: 接下来建议做什么，与页面相同 }
+    - { name: 排序结果, meaning: 按规则排序时，是否排出了先后；没有排出时附原因 }
+
+- id: tool.apply.application_detail
+  name: 申请详情
+  status: active
+  refs: [Q-282, Q-284, Q-289]
+  kind: query
+  purpose: 查看一份申请的状态、材料确认情况、要求变化，以及现在能做什么、还差什么；问能不能递交、差什么时用
+  queries: [obj.apply.application]
+  needs:
+    - { name: 申请, meaning: 申请 id }
+  returns:
+    - { name: 申请, from: obj.apply.application }
+    - { name: 学生, from: obj.apply.student }
+    - { name: 项目, from: obj.apply.program }
+    - { name: 状态, from: 申请.状态 }
+    - { name: 目标批次, from: 申请.目标批次 }
+    - { name: 目标批次窗口, from: 申请.目标批次窗口 }
+    - { name: 剩余天数, meaning: 同“申请列表” }
+    - { name: 达标判断, from: 申请.达标判断 }
+    - { name: 下一步, meaning: 同“申请列表” }
+    - { name: 所选分支, from: 申请.所选分支 }
+    - { name: 未达标原因, from: 申请.未达标原因 }
+    - { name: 可选批次, from: obj.apply.application_round }
+    - { name: 材料清单, from: obj.apply.checklist_item }
+    - { name: 清单是否已发出, meaning: 申请材料清单是否已经发给客户 }
+    - { name: 要求变化, from: obj.apply.requirement_change }
+    - { name: 活动判断, meaning: 每个作用于申请的活动现在能否执行、哪个条件不满足 }
+
+- id: tool.apply.ps_of_application
+  name: 申请的 PS
+  status: active
+  refs: [Q-284, Q-289]
+  kind: query
+  purpose: 列出一份申请的各个 PS 版本；问写到第几稿、检查是否合格时用
+  queries: [obj.apply.ps_version]
+  needs:
+    - { name: 申请, meaning: 申请 id }
+  returns:
+    - { name: 申请, from: obj.apply.application }
+    - { name: 版本, from: obj.apply.ps_version }
+
+- id: tool.apply.ps_version_detail
+  name: PS 版本详情
+  status: active
+  refs: [Q-284, Q-289]
+  kind: query
+  purpose: 查看一个 PS 版本的字数、是否超长和依据，可取正文；问某一稿为什么不合格、写了什么时用
+  queries: [obj.apply.ps_version]
+  needs:
+    - { name: 版本, meaning: PS 版本 id }
+    - { name: 含正文, meaning: 是否返回稿件原文 }
+  returns:
+    - { name: 版本, from: obj.apply.ps_version }
+    - { name: 申请, from: obj.apply.application }
+    - { name: 版本号, from: PS 版本.版本号 }
+    - { name: 来源, from: PS 版本.来源 }
+    - { name: 语言, from: PS 版本.语言 }
+    - { name: 状态, from: PS 版本.状态 }
+    - { name: 词数, from: PS 版本.词数 }
+    - { name: 字符数, from: PS 版本.字符数 }
+    - { name: 是否超长, from: PS 版本.是否超长 }
+    - { name: 各回答, from: obj.apply.ps_answer }
+    - { name: 正文, from: PS 版本.正文 }
+
+- id: tool.apply.workbench_items
+  name: 工作台待办
+  status: active
+  refs: [Q-284, Q-289]
+  kind: query
+  purpose: 列出需要当前顾问处理的事项；问今天要做什么、有什么待处理时用
+  queries: [obj.apply.application, obj.apply.program, obj.apply.student]
+  returns:
+    - { name: 类别, meaning: 事项的种类 }
+    - { name: 对象, meaning: 事项所指的对象 }
+    - { name: 说明, meaning: 需要处理的内容 }
+    - { name: 发生时间, meaning: 事项出现的时间 }
+    - { name: 没有取到的来源, meaning: 哪些来源的事项这次没有取到 }
