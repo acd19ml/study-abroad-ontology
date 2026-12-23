@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import logging
 import threading
+from collections import Counter
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -105,8 +106,9 @@ def keep_lease(db_url: str, t: Task, clock, every: float = 60):
         th.join()
 
 
-def claim(conn, now: datetime, lease: timedelta = LEASE) -> Task | None:
+def claim(conn, now: datetime, lease: timedelta = LEASE, batch_limit: int | None = None) -> Task | None:
     """领取一个可执行的任务：待执行且已到点、依赖都已完成；或执行中而租约已过期（执行者卡住或重启）。
+    成批拆分出的子任务（params 带 split）排在单个任务之后，几批之间轮流；batch_limit：它们同时执行的上限，其余名额留给单个任务。
     次数用完仍没有结论的（每次都让执行者中断）记为失败，不再领取。"""
     with conn.transaction():
         conn.execute("UPDATE task SET status = 'failed', error = '执行中断', lease_until = NULL, updated_at = now()"
@@ -117,21 +119,25 @@ def claim(conn, now: datetime, lease: timedelta = LEASE) -> Task | None:
                  SELECT t.id FROM task t
                  WHERE ((t.status = 'pending' AND t.run_after <= %(now)s) OR (t.status = 'running' AND t.lease_until < %(now)s))
                    AND NOT EXISTS (SELECT 1 FROM task d WHERE d.id = ANY (t.after_tasks) AND d.status <> 'done')
-                 ORDER BY t.run_after, t.created_at
+                   AND (%(limit)s::int IS NULL OR NOT t.params ? 'split' OR %(limit)s::int >
+                        (SELECT count(*) FROM task r WHERE r.status = 'running' AND r.lease_until >= %(now)s AND r.params ? 'split'))
+                 ORDER BY t.params ? 'split',
+                          (SELECT count(*) FROM task r WHERE r.status = 'running' AND r.params->>'split' = t.params->>'split'),
+                          t.run_after, t.created_at
                  LIMIT 1 FOR UPDATE SKIP LOCKED)
                RETURNING id, kind, params, attempts""",
-            {"now": now, "lease": now + lease}).fetchone()
+            {"now": now, "lease": now + lease, "limit": batch_limit}).fetchone()
     return None if row is None else Task(str(row[0]), row[1], row[2], row[3])
 
 
 def run_one(conn, handlers: dict, now: datetime, lease=lambda t: nullcontext(), limit: timedelta | None = None, connect=None,
-            notifier: notify.Notifier | None = None) -> str | None:
+            notifier: notify.Notifier | None = None, batch_limit: int | None = None) -> str | None:
     """领取并执行一个任务，返回任务 ID；没有可执行的返回 None。lease(任务)：执行期间续约的上下文（keep_lease）。
     notifier：给出时，任务了结后发布它写入的变化和它自己的状态变化。
     limit：执行时限，到时记为失败并返回，不再等它；此时须给 connect()，任务在另一个线程中用自己的连接执行。
 
     处理函数带 gather(conn, params) 的先在事务外取数，再以 handler(conn, params, 取到的结果) 在事务内写入。"""
-    t = claim(conn, now)
+    t = claim(conn, now, batch_limit=batch_limit)
     if t is None:
         return None
     with lease(t):
@@ -225,20 +231,28 @@ def _keep_record(conn, ex):
         record(conn)
 
 
+BATCH = """WITH RECURSIVE batch AS (
+             SELECT * FROM task WHERE id = %s
+             UNION
+             SELECT t.* FROM batch b
+             CROSS JOIN LATERAL jsonb_array_elements_text(coalesce(b.result->'split', '[]') || coalesce(b.result->'tasks', '[]')) k
+             JOIN task t ON t.id = k::uuid)"""
+
+
+def batch(conn, task_id: str) -> list[dict]:
+    """一个任务和它带出的全部子任务（再拆分的、由事件登记的都算），不含只做拆分的。"""
+    cols = ("id", "status", "attempts", "params", "error", "updated_at")
+    return [dict(zip(cols, r)) for r in conn.execute(
+        BATCH + " SELECT id::text, status, attempts, params, coalesce(error, rule_id), updated_at FROM batch"
+                " WHERE NOT coalesce(result ? 'split', false) ORDER BY created_at, id", (task_id,)).fetchall()]
+
+
 def subtasks(conn, task_id: str) -> dict | None:
     """拆分出子任务的任务，整批的进展：{status, total, done, failed}；没有拆分的返回 None。
     子任务再拆分的、完成后由事件登记的任务都算在内；只统计实际执行的，不数中间的拆分任务。"""
-    rows = conn.execute(
-        """WITH RECURSIVE batch AS (
-             SELECT id, status, result FROM task WHERE id = %s AND result ? 'split'
-             UNION
-             SELECT t.id, t.status, t.result FROM batch b
-             CROSS JOIN LATERAL jsonb_array_elements_text(coalesce(b.result->'split', '[]') || coalesce(b.result->'tasks', '[]')) k
-             JOIN task t ON t.id = k::uuid)
-           SELECT status, count(*) FROM batch WHERE NOT coalesce(result ? 'split', false) GROUP BY status""", (task_id,)).fetchall()
-    if not rows and conn.execute("SELECT 1 FROM task WHERE id = %s AND result ? 'split'", (task_id,)).fetchone() is None:
+    if conn.execute("SELECT 1 FROM task WHERE id = %s AND result ? 'split'", (task_id,)).fetchone() is None:
         return None
-    n = dict(rows)
+    n = Counter(x["status"] for x in batch(conn, task_id))
     done, failed, total = n.get("done", 0), n.get("failed", 0) + n.get("blocked", 0), sum(n.values())
     return {"status": "running" if done + failed < total else "failed" if failed else "done",
             "total": total, "done": done, "failed": failed}
@@ -247,13 +261,19 @@ def subtasks(conn, task_id: str) -> dict | None:
 SCHEDULE_AT = {"monthly": {"day": 1, "hour": 3, "minute": 0}}  # 具体时刻来自配置，此为默认（模块设计 tasks.md 第 4 节）
 
 
-def schedule_due(conn, projection, now: datetime, at: dict = SCHEDULE_AT) -> list[str]:
-    """登记已到点的定时策略的本周期任务；幂等键为“策略 + 周期”，重复调用返回同一任务。"""
+def installed_at(conn) -> datetime:
+    """这个库建立的时间。"""
+    return conn.execute("SELECT min(applied_at) FROM schema_migrations").fetchone()[0]
+
+
+def schedule_due(conn, projection, now: datetime, at: dict = SCHEDULE_AT, since: datetime | None = None) -> list[str]:
+    """登记已到点的定时策略的本周期任务；幂等键为“策略 + 周期”，重复调用返回同一任务。
+    后台进程停过的，到点没登记的补上；since：在它之前到点的不补（新装的系统不补做装好以前的）。"""
     out = []
     for pol in projection.scheduled_policies():
         when = at[pol["schedule"]]
         due = now.replace(day=when["day"], hour=when["hour"], minute=when["minute"], second=0, microsecond=0)
-        if now < due:
+        if now < due or (since is not None and due < since):
             continue
         out.append(enqueue(conn, "activity", {"activity_id": pol["then"], "target": None, "policy": pol["id"],
                                              "batch": f"{now:%Y-%m}"},

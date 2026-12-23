@@ -16,6 +16,15 @@ def program_list(p) -> dict:
     return s.fields("项目列表", groups=s.rows("按国家或地区、学校分组", region), actions=s.ACTIONS)
 
 
+def sync_progress() -> dict:
+    school = s.fields("一所学校", school_name=s.text("学校名称"), listing=s.flag("正在读项目列表"), total=s.number("要取的项目数"),
+                      done=s.number("已取到的项目数"), failed=s.number("没有取到的项数"), retrying=s.number("这次没取到、几分钟后自动再试的项数"))
+    failure = s.fields("没有取到的一项", task=s.text("任务 id，可以重试"), school_name=s.text("学校名称"),
+                       program_name=s.maybe(s.text("项目名称；为空时是项目列表")), reason=s.maybe(s.text("原因")))
+    return s.maybe(s.fields("最近一次同步官网的进度；从没同步过的为空", started_at=s.text("开始时间"), finished_at=s.maybe(s.text("结束时间")),
+                            running=s.flag("还在进行"), seconds=s.number("已用秒数"), schools=s.rows("各学校", school), failures=s.rows("没有取到的", failure)))
+
+
 def program_detail(p, columns: tuple, children: dict) -> dict:
     """columns、children：查询取的列（queries.REQ_COLS、CHILDREN），说明随查询变化。"""
     x = s.Shapes(p)

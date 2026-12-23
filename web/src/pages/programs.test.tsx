@@ -61,18 +61,41 @@ test("progress of a resync shows only while one is running, and searching asks t
   const named = { ...LIST, groups: [{ region: "地区甲", schools: [{ school_name: "学校甲", programs: [
     { ...LIST.groups[0].schools[0].programs[0], program_name_en: "Data Science" }, LIST.groups[0].schools[0].programs[1]] }] }] };
   const found = { ...named, groups: [{ region: "地区甲", schools: [{ school_name: "学校甲", programs: named.groups[0].schools[0].programs.slice(0, 1) }] }] };
-  vi.stubGlobal("fetch", async (r: Request) => new Response(JSON.stringify(new URL(r.url).searchParams.get("name") === "data" ? found : named), { status: 200, headers: { "content-type": "application/json" } }));
+  vi.stubGlobal("fetch", async (r: Request) => new Response(JSON.stringify(r.url.includes("/sync") ? null : new URL(r.url).searchParams.get("name") === "data" ? found : named), { status: 200, headers: { "content-type": "application/json" } }));
   page("/programs");
   await screen.findByRole("link", { name: "项目甲" });
-  expect(screen.queryByTestId("sync-progress")).toBeNull();
+  expect(screen.queryByTestId("sync-running")).toBeNull();
   await userEvent.type(screen.getByPlaceholderText("搜索学校或项目"), "data");
   await waitFor(() => expect(screen.queryByRole("link", { name: "项目乙" })).toBeNull());
   expect(screen.getByRole("link", { name: "项目甲" })).toBeTruthy();
 });
 
+const SYNC = { started_at: "2027-01-10T03:00:00Z", finished_at: null, running: true, seconds: 150, failures: [],
+  schools: [{ school_name: "学校甲", listing: false, total: 4, done: 1, failed: 0, retrying: 1 }, { school_name: "学校乙", listing: true, total: 0, done: 0, failed: 0, retrying: 0 }] };
+
+test("a running sync shows each school's progress whoever started it, and cannot be started twice", async () => {
+  serve((_, path) => [200, path === "/api/programs/sync" ? SYNC : { ...LIST, groups: [] }]);
+  page("/programs");
+  const panel = await screen.findByTestId("sync-running");
+  expect(panel.textContent).toContain("已用 3 分钟");
+  expect(panel.textContent).toContain("1 / 4 个项目，1 个稍后自动再试");
+  expect(panel.textContent).toContain("学校乙正在读取项目列表");
+  const buttons = screen.getAllByRole("button").filter((b) => (b as HTMLButtonElement).disabled);
+  expect(buttons).toHaveLength(1);
+});
+
+test("what a finished sync could not get is named with its reason and can be retried", async () => {
+  serve((method, path) => [200, method === "GET" && path === "/api/programs/sync" ? { ...SYNC, running: false, finished_at: "2027-01-10T03:08:00Z",
+    failures: [{ task: "t1", school_name: "学校甲", program_name: "项目丙", reason: "官网打不开" }] } : LIST]);
+  page("/programs");
+  expect((await screen.findByTestId("sync-failed")).textContent).toContain("学校甲 · 项目丙：官网打不开");
+  await userEvent.click(screen.getByRole("button", { name: "重试这些" }));
+  await waitFor(() => expect(calls.some((c) => c.method === "POST" && c.path === "/api/tasks/t1/retry")).toBe(true));
+});
+
 test("programs of a school are grouped by college, and a college can be picked on the left", async () => {
   const [a, b] = LIST.groups[0].schools[0].programs;
-  serve(() => [200, { ...LIST, groups: [{ region: "地区甲", schools: [{ school_name: "学校甲", programs: [
+  serve((_, path) => [200, path === "/api/programs/sync" ? null : { ...LIST, groups: [{ region: "地区甲", schools: [{ school_name: "学校甲", programs: [
     { ...a, college: "学院甲" }, { ...b, college: "学院乙" }, { ...a, id: "p9", program_name: "项目丁", college: null }] }] }] }]);
   page("/programs");
   const list = within(await screen.findByTestId("programs"));
@@ -90,7 +113,7 @@ test("the overview of a program shows its English name", async () => {
 });
 
 test("list groups programs by region and school and links each to its detail", async () => {
-  serve(() => [200, LIST]);
+  serve((_, path) => [200, path === "/api/programs/sync" ? null : LIST]);
   page("/programs");
   const list = within(await screen.findByTestId("programs"));
   const school = list.getByText("学校甲");

@@ -6,6 +6,7 @@ from typing import Any, Literal
 from uuid import UUID
 
 from fastapi import Body, Depends, Path, Query, Request
+from fastapi.responses import JSONResponse
 
 from server import shapes, web
 from server.activity import available
@@ -22,7 +23,7 @@ def mount(app) -> None:
 
     # 路径参数的 title 写所指实例的对象名称（基于模型的测试据此准备目标，新建类活动为所属实例）
     queries.register(app.state.query, {name: cfg["timezone"] for name, cfg in site.load_schools().items()},
-                     {"conflict": p.object("冲突记录").id, "pending": p.object("待核对项").id, SYNC: SYNC, QUERY: QUERY})
+                     {"conflict": p.object("冲突记录").id, "pending": p.object("待核对项").id, SYNC: SYNC, QUERY: QUERY}, SYNC)
     views.register(app.state.query)
     run, query = web.command, app.state.query.run
 
@@ -34,6 +35,11 @@ def mount(app) -> None:
         out = query("program_list", s, c, country=country, school=school, college=college, name=name, closed=closed)
         out["actions"] = {RESYNC: available(p, c, RESYNC, None, (s.user_id, s.role))}
         return out
+
+    @api.get("/programs/sync", operation_id="sync_progress", responses=shapes.returns(returns.sync_progress()))
+    def sync_progress(s=Depends(app.state.dep_subject), c=Depends(app.state.dep_conn)):
+        """最近一次同步官网的进度；从没同步过的为空。"""
+        return query("sync_progress", s, c)
 
     @api.get("/programs/{id}", operation_id="program_detail", responses=shapes.returns(returns.program_detail(p, queries.REQ_COLS, queries.CHILDREN)))
     def program_detail(id: UUID, s=Depends(app.state.dep_subject), c=Depends(app.state.dep_conn)):
@@ -51,8 +57,12 @@ def mount(app) -> None:
         return d
 
     @api.post("/programs/resync", operation_id="request_resync")
-    def request_resync(request: Request):
-        return run(request, RESYNC, None, {})
+    def request_resync(request: Request, s=Depends(app.state.dep_subject)):
+        def one_at_a_time(c):  # 同时只跑一次：重复同步会重复抓取、重复花大模型费用
+            c.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (RESYNC,))
+            if (query("sync_progress", s, c) or {}).get("running"):
+                return JSONResponse({"kind": "running", "detail": "正在同步官网，完成后才能再次发起"}, status_code=409)
+        return run(request, RESYNC, None, {}, before=one_at_a_time)
 
     @api.post("/requirements/{id}/verify", operation_id="verify_ai_requirement")
     def verify_ai_requirement(request: Request, id: UUID = Path(title=REQ), fixes: dict[str, Any] = Body({}, embed=True, title="更正")):

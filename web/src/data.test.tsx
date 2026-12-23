@@ -98,6 +98,7 @@ test("a draft uploaded in another window shows up without losing the text being 
 test("filters are kept in the address", async () => {
   const p = (id: string, name: string) => ({ id, program_name: name, season: null, next_deadline: null, all_closed: false, pending: 0 });
   replies["/api/programs"] = [200, { actions: {}, groups: [{ region: "某地", schools: [{ school_name: "甲校", programs: [p("1", "一号")] }, { school_name: "乙校", programs: [p("2", "二号")] }] }] }];
+  replies["/api/programs/sync"] = [200, null];
   function Where() { return <output>{decodeURIComponent(useLocation().search)}</output>; }
   render(<LabelsProvider value={{ elements: {}, members: {} }}><MemoryRouter initialEntries={["/programs?school=甲校&region=某地"]}><ProgramList /><Where /></MemoryRouter></LabelsProvider>);
   await screen.findByText("一号");

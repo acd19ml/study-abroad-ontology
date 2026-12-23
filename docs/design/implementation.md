@@ -143,6 +143,7 @@
 | 接口 | BA-L1 |
 |---|---|
 | `GET /programs?country=&school=&college=&name=&closed=`（页面搜索与问 AI 共用）；`GET /programs/{id}`（各申请季、分支的要求，手动修正、冲突、差异、逐项出处与待核对项） | `obj.apply.program`、`obj.apply.program_requirement` 等 |
+| `GET /programs/sync`（最近一次同步的进度和没取到的项目） | — |
 | `POST /programs/resync`（按每月同步范围发起，返回任务 ID，不传新项目或任意网址，Q-214） | `act.apply.request_resync` |
 | `POST /requirements/{id}/verify` | `act.apply.verify_ai_requirement` |
 | `POST /requirements/{id}/pending-items/verify`（请求体给要求项，确认原值或更正，附官网依据，Q-215；为何不按待核对行 ID 放路径见[项目知识库模块设计](modules/program_knowledge.md)第 1 节） | `act.apply.verify_requirement_item` |

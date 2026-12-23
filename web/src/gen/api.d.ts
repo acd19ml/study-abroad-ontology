@@ -221,6 +221,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/programs/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sync Progress
+         * @description 最近一次同步官网的进度；从没同步过的为空。
+         */
+        get: operations["sync_progress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/programs/{id}": {
         parameters: {
             query?: never;
@@ -1775,6 +1795,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_progress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 最近一次同步官网的进度；从没同步过的为空 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** 开始时间 */
+                        started_at: string;
+                        /** 结束时间 */
+                        finished_at: string | null;
+                        /** 还在进行 */
+                        running: boolean;
+                        /** 已用秒数 */
+                        seconds: number;
+                        /** 各学校 */
+                        schools: {
+                            /** 学校名称 */
+                            school_name: string;
+                            /** 正在读项目列表 */
+                            listing: boolean;
+                            /** 要取的项目数 */
+                            total: number;
+                            /** 已取到的项目数 */
+                            done: number;
+                            /** 没有取到的项数 */
+                            failed: number;
+                            /** 这次没取到、几分钟后自动再试的项数 */
+                            retrying: number;
+                        }[];
+                        /** 没有取到的 */
+                        failures: {
+                            /** 任务 id，可以重试 */
+                            task: string;
+                            /** 学校名称 */
+                            school_name: string;
+                            /** 项目名称；为空时是项目列表 */
+                            program_name: string | null;
+                            /** 原因 */
+                            reason: string | null;
+                        }[];
+                    } | null;
                 };
             };
         };

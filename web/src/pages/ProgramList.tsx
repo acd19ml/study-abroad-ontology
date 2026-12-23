@@ -1,11 +1,11 @@
 // P5 项目知识库列表（设计稿“R1 · 项目知识库列表”；列与排序 Q-229）：按国家或地区、学校分组，按待核对项数排在前。
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Alert, Card, Empty, Input, Select, Space, Typography } from "antd";
+import { Card, Empty, Input, Select, Space, Typography } from "antd";
 import { post } from "../api";
 import { useGet } from "../data";
 import { useUrl } from "../url";
 import { ActivityButton, RejectionNote, type Rejected } from "../model/actions";
-import { TaskProgress } from "./TaskProgress";
+import { SyncStatus, syncedAt, useSync } from "./SyncStatus";
 import { PageFrame, PageLoading } from "./PageFrame";
 import { byCollege, college, ProgramTable, type ListData, type School } from "../components/programs";
 
@@ -16,7 +16,7 @@ export function ProgramList() {
   const [url, setUrl] = useUrl();
   const { name = "", closed = "", region = "", school = "", college: unit = "" } = url;
   const at = { region, school, college: unit };  // 左栏选中的国家或地区、学校、学院；空为全部
-  const [tasks, setTasks] = useState<string[]>([]);
+  const sync = useSync();
   const [rejected, setRejected] = useState<Rejected | null>(null);
 
   // 搜索由后端按与问 AI 相同的规则执行；左栏的数量总是全部项目
@@ -34,9 +34,8 @@ export function ProgramList() {
 
   const resync = async () => {
     setRejected(null);
-    const [ok, r] = await post<Rejected & { tasks?: string[] }>("/api/programs/resync");
+    const [ok, r] = await post<Rejected>("/api/programs/resync");
     if (!ok) setRejected(r);
-    else setTasks(r.tasks ?? []);
   };
 
   if (!data) return <PageLoading />;
@@ -52,17 +51,13 @@ export function ProgramList() {
         <span>{name}</span><Typography.Text type="secondary">{n}</Typography.Text></button>);
   };
   return (
-    <PageFrame title="项目知识库" subtitle={`${count} 个项目 · ${data.groups.length} 个国家或地区 · ${schools.length} 所学校 · 每月自动同步`}
+    <PageFrame title="项目知识库" subtitle={`${count} 个项目 · ${data.groups.length} 个国家或地区 · ${schools.length} 所学校 · 每月自动同步${syncedAt(sync)}`}
       actions={<><Input.Search allowClear placeholder="搜索学校或项目" defaultValue={name} onChange={(e) => search(e.target.value)} style={{ width: 220 }} />
         <Select allowClear aria-label="批次" placeholder="全部批次" value={closed || undefined} onChange={(v) => setUrl({ closed: v ?? null })} style={{ width: 130 }}
           options={[{ value: "false", label: "还没截止" }, { value: "true", label: "已全部截止" }]} />
-        <ActivityButton id={RESYNC} actions={data.actions} onClick={resync} /></>}>
-      {(rejected || tasks.length > 0) && (
-        <div data-testid="sync-progress" style={{ marginBottom: 16 }}>
-          <RejectionNote r={rejected} />
-          {tasks.map((t) => <TaskProgress key={t} id={t} />)}
-          {tasks.length > 0 && <Alert type="info" showIcon message="同步在后台按学校、按项目分批执行，可能要几分钟；完成后本页自动更新。" />}
-        </div>)}
+        <ActivityButton id={RESYNC} actions={data.actions} onClick={resync} disabled={sync?.running} /></>}>
+      {rejected && <div style={{ marginBottom: 16 }}><RejectionNote r={rejected} /></div>}
+      <SyncStatus s={sync} />
       <div className="programs">
         <nav className="programs-nav" aria-label="按国家或地区、学校">
           <Card size="small" title="国家或地区">
@@ -75,7 +70,8 @@ export function ProgramList() {
           </Card>
         </nav>
         <div className="programs-list" data-testid="programs">
-          {groups.length === 0 ? <Card><Empty description={count === 0 ? "还没有项目" : "没有匹配的项目"} /></Card> : (
+          {groups.length === 0 ? <Card><Empty description={count > 0 ? "没有匹配的项目" : sync?.running ? "正在从官网取，取到的项目会出现在这里" : "项目知识库还是空的，从各校官网取得项目和要求后才能给学生建立申请"}>
+            {count === 0 && !sync?.running && <ActivityButton id={RESYNC} type="primary" actions={data.actions} onClick={resync} />}</Empty></Card> : (
             <Space direction="vertical" size="middle" style={{ width: "100%" }}>{groups.map((g) => (
               <Card key={g.region} title={`${g.region} · ${size(g.schools)} 个项目`}>
                 {g.schools.map((x) => (

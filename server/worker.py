@@ -1,7 +1,7 @@
 """后台任务进程（模块设计 tasks.md）。B 类。
 
 运行：uv run python -m server.worker（DATABASE_URL 指向数据库）。主线程每分钟登记到点的定时策略，
-4 个执行线程循环领取并执行任务：一次同步要抓很久，不能让顾问的文件解析和提取排在它后面。
+4 个执行线程循环领取并执行任务：一次同步要抓很久，成批的子任务最多占 3 个，留一个给顾问的文件解析和提取。
 """
 from __future__ import annotations
 
@@ -37,8 +37,8 @@ def drain(db_url: str, projection, registry, now, limit: int = 10_000, extra: di
     return n
 
 
-def _loop(st, h) -> None:
-    """一个执行线程：循环领取并执行；连不上数据库等意外不让线程退出。"""
+def _loop(st, h, batch_limit: int) -> None:
+    """一个执行线程：循环领取并执行；连不上数据库等意外不让线程退出。batch_limit：成批的子任务最多同时执行几个。"""
     limit = timedelta(minutes=float(os.environ.get("TASK_MINUTES", TASK_MINUTES)))
 
     def connect():
@@ -47,7 +47,7 @@ def _loop(st, h) -> None:
         try:
             with connect() as c:
                 while tasks.run_one(c, h, st.clock(), lambda t: tasks.keep_lease(st.db_url, t, st.clock), limit, connect,
-                                    st.notifier) is not None:
+                                    st.notifier, batch_limit) is not None:
                     pass
         except Exception:
             log.exception("执行线程出错，稍后继续")
@@ -58,12 +58,13 @@ def main() -> None:
     from server.main import create_app
     st = create_app().state
     h = handlers(st.projection, st.registry, st.task_kinds)
-    for _ in range(int(os.environ.get("WORKER_THREADS", THREADS))):
-        threading.Thread(target=_loop, args=(st, h), daemon=True).start()
+    threads = int(os.environ.get("WORKER_THREADS", THREADS))
+    for _ in range(threads):
+        threading.Thread(target=_loop, args=(st, h, max(1, threads - 1)), daemon=True).start()
     while True:
         try:
             with psycopg.connect(st.db_url, autocommit=True) as c, c.transaction():
-                tasks.schedule_due(c, st.projection, st.clock())
+                tasks.schedule_due(c, st.projection, st.clock(), since=tasks.installed_at(c))
         except Exception:
             log.exception("登记定时任务出错，稍后继续")
         time.sleep(SCHEDULE_EVERY)

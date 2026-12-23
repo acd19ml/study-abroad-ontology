@@ -111,6 +111,33 @@ def test_monthly_schedule_registers_once_per_period(conn):
     assert keys == ["pol.t.monthly:2027-01", "pol.t.monthly:2027-02"]
 
 
+def test_a_new_installation_does_not_make_up_for_a_period_before_it_existed(conn):
+    from pathlib import Path
+    from server.projection import Projection
+    p = Projection.load(Path(__file__).with_name("fake_projection.json"), expect_version="fake-1")
+    built = datetime(2027, 1, 20, tzinfo=timezone.utc)
+    assert tasks.schedule_due(conn, p, built + timedelta(days=1), since=built) == []
+    assert len(tasks.schedule_due(conn, p, datetime(2027, 2, 3, tzinfo=timezone.utc), since=built)) == 1  # 装好以后错过的照补
+
+
+def test_a_single_task_goes_before_batches_and_batches_take_turns(conn):
+    for n in range(3):
+        tasks.enqueue(conn, "k", {"split": "甲"}, f"a{n}")
+    b = tasks.enqueue(conn, "k", {"split": "乙"}, "b")
+    one = tasks.enqueue(conn, "k", {}, "one")
+    assert tasks.claim(conn, T0).id == one
+    assert tasks.claim(conn, T0).params == {"split": "甲"} and tasks.claim(conn, T0).id == b
+
+
+def test_batches_leave_room_for_single_tasks(conn):
+    for n in range(3):
+        tasks.enqueue(conn, "k", {"split": "甲"}, f"a{n}")
+    assert tasks.claim(conn, T0, batch_limit=2) and tasks.claim(conn, T0, batch_limit=2)
+    assert tasks.claim(conn, T0, batch_limit=2) is None
+    one = tasks.enqueue(conn, "k", {}, "one")
+    assert tasks.claim(conn, T0, batch_limit=2).id == one
+
+
 def test_waiting_for_input_resumes_with_the_pasted_text_and_releases_dependents(conn):
     """解析兜底的最后一步（模块设计 tasks.md 第 2 节）：等人输入，不重领；输入后由续办函数完成，依赖它的任务再执行。"""
     def ask(c, params):

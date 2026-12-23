@@ -197,3 +197,6 @@ ins.diff-add { background: var(--green-soft); text-decoration: none !important; 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; }
   .ask-process-live span, .gstep-live span { color: var(--muted); background: none; } }
 .source-quote { margin: 6px 0; padding: 4px 10px; border-left: 3px solid rgba(0, 0, 0, 0.12); color: rgba(0, 0, 0, 0.6); font-size: 12px; }
+
+.sync-row { display: grid; grid-template-columns: 110px minmax(80px, 1fr) auto; gap: 12px; align-items: center; padding: 3px 0; }
+.sync-failures { max-height: 200px; overflow: auto; }

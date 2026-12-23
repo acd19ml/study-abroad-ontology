@@ -112,6 +112,8 @@ US-0403-AC7:
   - {at: act.apply.request_resync, p: 与每月同步共用同一流程}
   - {at: act.apply.sync_official_site, p: 从官网项目列表发现新项目}
   - {at: pol.apply.fetch_on_new_program, p: 'then": "act.apply.query_requirement'}
+US-0403-AC10:
+  - nonmodel: 同步进度的显示、失败项的重试和不重复发起，属于界面和任务执行（Q-295）
 US-0403-AC1:
   - {at: "GLOSSARY:每月同步官网", p: 每月一次}
   - {at: act.apply.sync_official_site, p: 覆盖库中全部项目、按申请季区分}

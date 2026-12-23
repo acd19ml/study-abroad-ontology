@@ -5,6 +5,7 @@ interfaces:
   # 登录和页面
   me: 当前登录者，页面显示用
   session_login: 登录
+  sync_progress: 最近一次同步的进度，由任务记录得出，页面显示用
   session_logout: 退出登录
   changes: 数据变化通知，页面据此重新查询
   projection_labels: 页面显示的业务名称和取值名称

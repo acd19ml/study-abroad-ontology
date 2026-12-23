@@ -29,11 +29,13 @@ def env(empty_db):
     app = create_app(empty_db, clock=lambda: page["now"], fetch=lambda url: page["edit"](url, base(url)) if page["edit"] else base(url))
     client = login(TestClient(app), "consultant")
 
-    def drain():
+    def drain(limit=10_000):
         # 任务登记时间取数据库的当前时间：取任务按真实时间，业务日期仍按 NOW（固定时钟早于今天时任务不到期）
-        return worker.drain(empty_db, app.state.projection, app.state.registry, lambda: max(page["now"], datetime.now(timezone.utc)))
+        return worker.drain(empty_db, app.state.projection, app.state.registry, lambda: max(page["now"], datetime.now(timezone.utc)), limit)
 
     def resync():
+        with psycopg.connect(empty_db, autocommit=True) as c:  # 没有录下网页的学校还在等自动重试：当作已经失败，上一次同步才算结束
+            c.execute("UPDATE task SET status = 'failed' WHERE status = 'pending'")
         assert client.post("/api/programs/resync").status_code == 200
         return drain()
 
@@ -48,7 +50,7 @@ def env(empty_db):
     def detail(name):
         return client.get(f"/api/programs/{programs()[name]['id']}").json()
 
-    return type("Env", (), {"resync": staticmethod(resync), "monthly": staticmethod(monthly), "programs": staticmethod(programs),
+    return type("Env", (), {"resync": staticmethod(resync), "drain": staticmethod(drain), "monthly": staticmethod(monthly), "programs": staticmethod(programs),
                             "detail": staticmethod(detail), "page": page, "client": client, "db": empty_db})
 
 
@@ -68,6 +70,23 @@ def test_sync_on_an_empty_knowledge_base_discovers_and_records_the_school_progra
     assert r05[0]["obtained_by"] == "rule_parsed" and r05[0]["ps_word_limit"] == 500
     assert [m["category"] for m in r05[0]["materials"] if m["material"].startswith("Personal statement")] == ["ps"]  # Q-241
     assert [q["stream"] for q in env.detail(R06)["requirements"]] == ["Interactive Media Concentration", "不选方向"]
+
+
+def test_progress_names_each_school_and_what_failed_and_a_second_sync_waits_for_the_first(env):
+    get = lambda: env.client.get("/api/programs/sync").json()  # noqa: E731
+    assert get() is None
+    assert env.client.post("/api/programs/resync").status_code == 200
+    assert get()["running"] and get()["schools"] == []
+    refused = env.client.post("/api/programs/resync")
+    assert (refused.status_code, refused.json()["kind"]) == (409, "running")
+    env.drain(3)  # 分到各校、浸大读完项目列表
+    [hkbu] = [s for s in get()["schools"] if s["school_name"] == "香港浸会大学"]
+    assert get()["running"] and hkbu["listing"] and hkbu["done"] == 0
+    env.drain()
+    done = get()
+    [hkbu] = [s for s in done["schools"] if s["school_name"] == "香港浸会大学"]
+    assert hkbu == {"school_name": "香港浸会大学", "listing": False, "total": 4, "done": 4, "failed": 0, "retrying": 0}
+    assert done["finished_at"] is not None or done["running"]
 
 
 def test_resync_corrects_the_category_of_a_material_recorded_before_categories(env):

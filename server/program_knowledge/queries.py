@@ -1,6 +1,7 @@
 """项目知识库的查询（模块设计第 3 节）。只读，不经业务活动入口。"""
 import json
 
+from server import tasks
 from server.db.rows import json_value as _json
 from server.db.rows import rows as _rows
 from server.registration import SHARED, Within, reads
@@ -201,7 +202,45 @@ def page_results(conn, since) -> list[tuple]:
                         " ORDER BY url, id DESC", (since,)).fetchall()
 
 
-def register(q, timezones: dict, kinds: dict) -> None:
+@reads("task")
+def sync_progress(conn, sync: str, now) -> dict | None:
+    """最近一次同步官网进行到哪里：各校取了几个项目，哪些没取到。从没同步过的为 None。"""
+    root = conn.execute("SELECT id, created_at FROM task WHERE params->>'activity_id' = %s AND object_pk IS NULL"
+                        " AND NOT params ? 'split' ORDER BY created_at DESC LIMIT 1", (sync,)).fetchone()
+    if root is None:
+        return None
+    rows = tasks.batch(conn, str(root[0]))
+    names = {i: (school, name) for i, school, name in conn.execute(
+        "SELECT p.id::text, s.school_name, p.program_name FROM program p JOIN school s ON s.id = p.school_id WHERE p.id::text = ANY(%s)",
+        ([x["params"]["target"][1] for x in rows if x["params"].get("target")],))}
+    schools, failures = {}, []
+    for x in rows:
+        inputs, target = x["params"].get("inputs", {}), x["params"].get("target")
+        school, program = names.get(target[1], (None, None)) if target else (inputs.get("学校"), inputs.get("项目名称"))
+        if school is None:
+            continue
+        s = schools.setdefault(school, {"school_name": school, "listing": False, "total": 0, "done": 0, "failed": 0, "retrying": 0})
+        waiting = x["status"] in ("pending", "running")
+        s["retrying"] += x["status"] == "pending" and x["attempts"] > 0
+        if program is None:
+            s["listing"] = s["listing"] or waiting
+        else:
+            s["total"] += 1
+            s["done"] += x["status"] == "done"
+        if not waiting and x["status"] != "done":
+            s["failed"] += 1
+            failures.append({"task": x["id"], "school_name": school, "program_name": program, "reason": x["error"]})
+    running = any(x["status"] in ("pending", "running") for x in rows)
+    ended = None if running else max((x["updated_at"] for x in rows), default=root[1])
+    return {"started_at": root[1], "finished_at": ended, "running": running, "seconds": max(0, int(((ended or now) - root[1]).total_seconds())),
+            "schools": sorted(schools.values(), key=lambda s: s["school_name"]), "failures": failures}
+
+
+def register(q, timezones: dict, kinds: dict, sync: str) -> None:
+    @q.query("sync_progress", SHARED)
+    def progress(ctx):
+        return sync_progress(ctx.conn, sync, ctx.now())
+
     @q.query("program_list", SHARED)
     def programs(ctx, country=None, school=None, college=None, name=None, closed=None):
         return program_list(ctx.conn, ctx.now(), timezones, country, school, college, name, closed)
