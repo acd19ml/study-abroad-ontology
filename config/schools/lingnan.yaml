@@ -7,7 +7,9 @@ region: 中国香港
 timezone: Asia/Hong_Kong
 parser: lingnan
 extract: ai
-seasons: ['2027-01', '2027-09']   # 收哪些入学年月；最后一个是缺省
+seasons: ['2027-01', '2027-09']   # 收哪些入学年月；没找到申请批次的项目记在最后一个下
+later_seasons:      # 页面这样写的项目，另收这一季（入学年月 -> 页面上的写法）
+  '2028-01': 'Term 2, ?2027/28|(?:Jan(?:uary)?|Spring)[ ,]*2028'
 list_page: https://www.ln.edu.hk/sgs/programmes-on-offer
 chinese_list_page: https://www.ln.edu.hk/chs/sgs/programmes-on-offer
 skip_names: '^(?!Master |Executive Master )'   # 只收授课型硕士（Q-266）

@@ -28,6 +28,7 @@ from .fetch import FetchFailed
 SCHOOLS = Path(__file__).resolve().parents[2] / "config" / "schools"
 NO_PAGE = "无法确定页面，待后台维护人员补充"
 SILENT = "解析规则没有给出结论"
+LATE = "官网写的截止日期晚于入学年月，可能是官网笔误，请核对"
 # 采集失败的待核对原因（fetch.FetchFailed.kind）；取不到不影响上次核实值（2.2 第 2 步）
 FETCH_REASONS = {
     "network": "官网页面暂时取不到（网络），请打开来源页面核对",
@@ -345,6 +346,9 @@ def parse_program(cfg: dict, name: str, entry: str | None, fetch, store=None) ->
     for item in list(out.pending):
         out.values.pop(item, None)
         out.sources.pop(item, None)
+    by_season = {**({out.season: out.rounds} if out.season else {}), **out.rounds_by_season}
+    if any(str(x.get("closes_on") or "") >= f"{s}-01" for s, rounds in by_season.items() for x in rounds or ()):
+        out.pending.setdefault("rounds", (LATE, out.sources.get("rounds") or entry))  # 照官网的写法入库，同时提示核对
     return out
 
 

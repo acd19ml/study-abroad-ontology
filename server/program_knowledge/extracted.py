@@ -26,6 +26,7 @@ PARTIAL = "AI 还给出了别的内容，在官网原文中核对不上，没有
 NOT_FOUND = "AI 在已读的官网页面中没找到，请对照官网核对"
 OTHER_LANGUAGE = "全校的语言要求只适用于英语授课的项目，项目页面没写自己的，请对照官网核对"
 CHANGED = "官网内容与库中的不同，原值继续有效，请核对。官网现在是："
+NO_INTAKE = "官网写了申请日期，但看不出是哪一季入学，没有采用，请对照官网核对"
 CUT = "官网页面太长，没有读完，请对照官网核对"
 # 没找到时要顾问核对的项（截止日期、学费、语言、材料、PS）；其余没找到的不列
 CRITICAL = ("rounds", "tuition_fee", "language_requirement", "materials", "ps_limit_certainty")
@@ -282,12 +283,34 @@ def check(raw: dict, pages: list[tuple[str, str]], seasons: list[str], items: se
     return out
 
 
+def seasons_of(cfg: dict, pages) -> list[str]:
+    """一个项目可能的入学年月：学校配置的各季，加上它的页面提到了的以后的季（later_seasons：入学年月 -> 页面上的写法）。
+    只在提到时才加：送给大模型的内容不变，其他项目就不必重新抽取。"""
+    later = [s for s, words in cfg.get("later_seasons", {}).items() if any(re.search(words, text, re.I) for _, text in pages)]
+    return sorted({*cfg["seasons"], *later})
+
+
+def _before(season: str, months: int) -> str:
+    n = int(season[:4]) * 12 + int(season[5:]) - 1 - months
+    return f"{n // 12}-{n % 12 + 1:02d}-01"
+
+
+def _intake(x: dict, dates: dict, seasons: list[str]) -> str | None:
+    """批次的入学年月：大模型标的与截止日期不矛盾就用；没标或矛盾的，日期只对得上一季时用那一季，否则为 None。
+    对得上：截止在入学前一年内，开放在入学前 14 个月内（学校常提前 13 个月开放）。"""
+    opens, closes = (str(dates.get(k) or "") for k in ("opens_on", "closes_on"))
+    fits = [s for s in seasons if not closes or _before(s, 12) <= closes < _before(s, 0)]
+    if x.get("intake") in fits:
+        return x["intake"]
+    fits = [s for s in fits if not opens or _before(s, 14) <= opens]
+    return fits[0] if len(fits) == 1 else None
+
+
 def _rounds(raw, ev, seasons, take, refuse):
-    rounds, quotes, source, bad = [], [], None, False
+    rounds, quotes, source, bad, unclear = [], [], None, False, False
     for x in _rows(raw, "rounds"):
-        intake = x.get("intake") if re.fullmatch(r"20\d\d-\d\d", str(x.get("intake"))) else seasons[-1]
-        if intake not in seasons:
-            continue
+        if re.fullmatch(r"20\d\d-\d\d", str(x.get("intake"))) and x["intake"] not in seasons:
+            continue  # 写明是不收的申请季
         url = ev.where(x)
         if url is None:
             bad = True
@@ -299,6 +322,9 @@ def _rounds(raw, ev, seasons, take, refuse):
             continue
         if not dates.get("closes_on") and not x.get("rolling"):
             continue  # 只有开放日期的不成一个批次
+        if (intake := _intake(x, dates, seasons)) is None:
+            unclear = True
+            continue
         who = x.get("applicant") if x.get("applicant") in ("local", "non_local") else None
         name = _word(x.get("name"))
         name = name if name and ev.has(name) else {"local": "Local", "non_local": "Non-local"}.get(who or "") or "Application Deadline"
@@ -314,6 +340,8 @@ def _rounds(raw, ev, seasons, take, refuse):
         take("rounds", rounds, source, quotes)
     if bad:
         refuse("rounds")
+    if unclear:
+        refuse("rounds", NO_INTAKE)
 
 
 def _scores(raw, ev, take, refuse):
@@ -479,15 +507,15 @@ def starts(cfg: dict, about: dict, entry: str | None) -> list[str]:
 def program(cfg: dict, name: str, entry: str | None, read, extract) -> tuple[Parsed, list[str]]:
     """取得一个项目的要求：(归并后的结论, 项目自己的页面)。extract 为扩展点的实现。"""
     about = site.parser(cfg).about(cfg, name, read)
-    seasons = list(cfg["seasons"])
     pages, failed = collect(cfg, starts(cfg, about, entry), read)
     first = _tidy(cfg, entry) if entry else (pages[0][0] if pages else None)
 
-    def ask(title, found):
-        return extract({"项目名称": title, "申请季": seasons, "官网页面": [{"网址": u, "文字": t} for u, t in found]}) if found else {}
+    def ask(title, found, asked):
+        return extract({"项目名称": title, "申请季": asked, "官网页面": [{"网址": u, "文字": t} for u, t in found]}) if found else {}
     if about.get("listed"):  # 列表上写明的（授课语言、申请起止日期）也算项目自己的页面
         pages = [*pages, about["listed"]]
-    own = check(ask(name, pages), pages, seasons) if pages else Parsed()
+    usual, seasons = list(cfg["seasons"]), seasons_of(cfg, pages)
+    own = check(ask(name, pages, seasons), pages, seasons) if pages else Parsed()
     for item, value in about["values"].items():
         own.set(item, value, cfg["list_page"])
     common, lost = [], {}
@@ -498,7 +526,7 @@ def program(cfg: dict, name: str, entry: str | None, read, extract) -> tuple[Par
         except FetchFailed as ex:
             _down(ex)
             lost[url] = site.FETCH_REASONS[ex.kind]
-    school = check(ask(cfg["school_name"] + "全校统一说明（适用于各授课型硕士）", common), common, seasons, COMMON) if common else Parsed()
+    school = check(ask(cfg["school_name"] + "全校统一说明（适用于各授课型硕士）", common, usual), common, usual, COMMON) if common else Parsed()
     if hasattr(site.parser(cfg), "school_wide"):  # 版式固定的全校文件按规则读，取代大模型的结论
         site.parser(cfg).school_wide(cfg, read, school)
     out = combine(cfg, own, school, first or cfg["list_page"])
@@ -506,7 +534,7 @@ def program(cfg: dict, name: str, entry: str | None, read, extract) -> tuple[Par
         for item in CRITICAL:
             if out.pending.get(item, ("",))[0] == NOT_FOUND:
                 out.pending[item] = (why, url)
-    out.season = seasons[-1]
+    out.season = usual[-1]
     return out, [u for u in dict.fromkeys([first, *(u for u, _ in pages)]) if u]
 
 

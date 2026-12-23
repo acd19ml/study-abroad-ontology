@@ -31,6 +31,16 @@ def test_every_item_a_page_is_responsible_for_gets_a_verdict(monkeypatch):
     assert r.pending["ps_submission"] == (SILENT, "https://a.test/p/one")
 
 
+def test_a_deadline_after_the_intake_begins_is_kept_as_written_and_waits_for_checking(monkeypatch):
+    def parse(html, url, out):
+        out.set("season", "2026-09", url)
+        out.set("rounds", [{"round_name": "local", "applicant_scope": "local", "opens_on": None, "closes_on": "2027-07-30"}], url)
+    fake_parser(monkeypatch, parse, ["season", "rounds"])
+    r = site.parse_program(CFG, "一号", "https://a.test/p/one", lambda url: "")
+    assert r.season == "2026-09" and r.rounds and r.sources["rounds"]
+    assert r.pending["rounds"] == (site.LATE, "https://a.test/p/one")
+
+
 def test_a_school_default_counts_as_the_verdict_when_the_page_is_silent(monkeypatch):
     def parse(html, url, out):
         out.set("season", "2027-09", url)

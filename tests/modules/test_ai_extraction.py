@@ -72,6 +72,31 @@ def test_malformed_answers_do_not_break_the_check():
     assert out.values == {} and out.rounds == []
 
 
+# ---------- 申请季 ----------
+
+@pytest.mark.parametrize("intake,opens,closes,season", [
+    ("2027-01", "2026-08-01", "2027-06-30", "2027-09"),  # 标的那季在截止之前就入学了：按日期只对得上 9 月
+    (None, "2026-08-01", "2027-06-30", "2027-09"),
+    (None, "2027-06-16", "2027-10-15", "2028-01"),
+    ("2027-01", "2026-06-16", "2026-10-31", "2027-01"),
+    (None, "2026-06-16", "2026-10-31", "2027-01"),
+    (None, "2026-09-01", "2026-11-30", None),  # 1 月、9 月都有可能
+    ("2027-09", "2027-06-16", "2028-03-01", None),  # 一季都对不上
+])
+def test_the_intake_of_a_round_agrees_with_its_dates_or_waits_for_checking(intake, opens, closes, season):
+    text = f"Application Period: {opens} to {closes}"
+    out = checked({"rounds": [{"name": None, "intake": intake, "opens_on": opens, "closes_on": closes, **q(text)}]}, [(A, text)],
+                  ("2027-01", "2027-09", "2028-01"))
+    assert [r["season"] for r in out.rounds] == ([season] if season else [])
+    assert ("rounds" in out.pending) == (season is None) and (season or out.pending["rounds"][0] == extracted.NO_INTAKE)
+
+
+def test_a_later_intake_is_asked_about_only_where_the_pages_mention_it():
+    cfg = {"seasons": ["2027-01", "2027-09"], "later_seasons": {"2028-01": "Term 2, 2027/28"}}
+    assert extracted.seasons_of(cfg, [(A, "1 Aug 2027 (Term 2, 2027/28 Intake)")]) == ["2027-01", "2027-09", "2028-01"]
+    assert extracted.seasons_of(cfg, [(A, "Term 1, 2027/28")]) == ["2027-01", "2027-09"]
+
+
 # ---------- 收集页面 ----------
 
 W = "https://www.ln.edu.hk/x"
