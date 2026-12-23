@@ -197,3 +197,16 @@ def test_undoing_the_final_confirmation_voids_the_ps_item_which_keeps_its_versio
     assert r.status_code == 200, r.text
     env.drain()
     assert _items(env, app_id) == {"ps": (v2, None), "other": (None, "2026-12-21")}
+
+
+@pytest.mark.parametrize("missed, change", [
+    ("否", None), ("是", "INSERT INTO requirement_change (program_requirement_id, item, old_value, new_value, synced_at, model_version) SELECT id, 'rounds', '', '2027-02-01', now(), 't' FROM program_requirement"),
+    ("是", "INSERT INTO background_fact (student_id, fact_no, category, content, source, model_version) SELECT id, '1', 'experience', '实习', 'student_verbal', 't' FROM student")])
+def test_restoring_an_application_tells_whether_anything_changed_while_it_was_abandoned(env, missed, change):
+    pid, _ = env.program("辛项目")
+    app_id = _created(env.apply(pid))
+    assert env.client.post(f"/api/applications/{app_id}/abandon").status_code == 200
+    if change:
+        env.db.execute(change)
+    assert env.client.post(f"/api/applications/{app_id}/restore").status_code == 200
+    assert env.db.execute("SELECT payload FROM event WHERE event_id = 'evt.apply.application_restored'").fetchone()[0] == {"放弃期间有变化": missed}

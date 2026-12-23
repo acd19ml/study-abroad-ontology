@@ -3,6 +3,7 @@
 code: hkbu
 school_name: 香港浸会大学
 school_en: Hong Kong Baptist University
+short_names: [浸大, HKBU]
 region: 中国香港
 timezone: Asia/Hong_Kong          # “今天”按学校所在地
 parser: hkbu                      # server/program_knowledge/extensions/site_parsers/hkbu.py

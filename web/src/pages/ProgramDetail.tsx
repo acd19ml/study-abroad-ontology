@@ -53,7 +53,7 @@ const show = (v: unknown) => (v == null || v === "" ? null : Array.isArray(v) ? 
 
 // 不在项目要求表上的要求项（同步按子对象比较），名称取子对象或成员的名称
 const SUB: Record<string, [string, string?]> = {
-  rounds: [ROUND], min_conditions: ["obj.apply.min_condition_item"], materials: [REQ, "required_materials"],
+  rounds: [ROUND], min_conditions: ["obj.apply.min_condition_item"], materials: ["obj.apply.requirement_material"],
   language_scores: [SCORE], documents: [DOCUMENT], programme_code: [PROGRAM, "programme_code"], offering_unit: [PROGRAM, "offering_unit"],
 };
 
@@ -243,7 +243,7 @@ function Requirement({ q }: { q: Req }) {
               <div>{q.min_conditions!.map((x) => `${x.score_item} ≥ ${x.min_value}`).join("；")}</div>
               <Source q={q} item="min_conditions" />
             </Descriptions.Item>)}
-          <Descriptions.Item label={<MemberLabel object={REQ} member="required_materials" />}>
+          <Descriptions.Item label={<ElementName id="obj.apply.requirement_material" />}>
             {q.materials.length
               ? <Space direction="vertical" size={6}>{q.materials.map((m) => (
                 <div key={m.material}>
@@ -252,7 +252,7 @@ function Requirement({ q }: { q: Req }) {
                   {m.note && m.note !== m.material && <Typography.Paragraph type="secondary" ellipsis={{ rows: 2, expandable: true, symbol: "展开" }} style={{ fontSize: 12, margin: 0 }}>{m.note}</Typography.Paragraph>}
                   <Source q={q} item={`materials:${m.material}`} />
                 </div>))}</Space>
-              : byAi(q) ? <span className="value-empty">AI 没找到，以官网为准</span> : <MemberValue object={REQ} member="required_materials" value={null} />}
+              : byAi(q) ? <span className="value-empty">AI 没找到，以官网为准</span> : <span className="value-empty">还没取得</span>}
             <div><Source q={q} item="materials" /></div>
           </Descriptions.Item>
         </Descriptions>

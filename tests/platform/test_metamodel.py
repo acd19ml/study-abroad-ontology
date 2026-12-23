@@ -47,3 +47,75 @@ def test_architecture_diagrams_show_every_relation():
     defined = {(name[a], r["name"], name[b]) for r in M["relations"] if r["to"] != "any_ba" and r["key"] != "refers"
                for a in r["from"] for b in r["to"]}
     assert drawn == defined
+
+
+# ---------- 模型内容按元模型检查：多写字段、类型不对、指向错误类型的节点、数量不对都报错 ----------
+
+REF = {"status": "active", "refs": ["Q-1"]}
+
+
+def _model() -> dict:
+    """一份符合元模型的最小模型，内容是假的。"""
+    return {
+        "capabilities": [{"id": "cap.t.one", "name": "管盒子", "boundary": "不管运输", **REF}],
+        "roles": [{"id": "role.t.clerk", "name": "办事员", "kind": "human", **REF}],
+        "objects": [{"id": "obj.t.box", "name": "盒子", "identity": ["编号"], **REF,
+                     "attributes": [{"key": "no", "name": "编号", "type": "文本"},
+                                    {"key": "color", "name": "颜色", "type": "枚举", "values": [{"key": "red", "name": "红"}]}],
+                     "states": {"key": "status", "values": [{"key": "open", "name": "开着"}, {"key": "shut", "name": "关了"}], "initial": "开着",
+                                "transitions": [{"from": "开着", "to": "关了", "by": "act.t.shut", "refs": ["Q-1"]}]}}],
+        "relations": [{"id": "rel.t.keeper", "name": "保管人", "from": "obj.t.box", "to": "role.t.clerk", "kind": "reference",
+                       "cardinality": "n:1", **REF}],
+        "activities": [{"id": "act.t.shut", "name": "关上盒子", "capability": "cap.t.one", "role": "role.t.clerk", "acts_on": "obj.t.box",
+                        "execution_level": "仅人工", "needs": [{"attribute": "盒子.颜色"}, {"name": "原因", "meaning": "为什么关"}],
+                        "post": {"effect": "盒子关了", "writes": ["盒子.颜色", "盒子.保管人"], "emits": [{"event": "evt.t.shut", "when": "颜色变了"}]},
+                        **REF}],
+        "events": [{"id": "evt.t.shut", "name": "盒子已关", "payload": [{"attribute": "盒子.颜色"}], **REF}],
+    }
+
+
+def _violations(change=None) -> str:
+    data = _model()
+    if change:
+        change(data)
+    return "\n".join(metamodel.violations(M, data))
+
+
+def test_content_that_follows_the_metamodel_has_no_violation():
+    assert _violations() == ""
+
+
+def test_a_field_the_metamodel_does_not_define_is_reported():
+    assert "act.t.shut" in (out := _violations(lambda d: d["activities"][0].update(inputs=["盒子"]))) and "inputs" in out
+    assert "post.outcome" in _violations(lambda d: d["activities"][0]["post"].update(outcome="x"))
+    assert "颜色" in (out := _violations(lambda d: d["objects"][0]["attributes"][1].update(note="x"))) and "note" in out
+    assert "required" in _violations(lambda d: d["activities"][0]["needs"][1].update(required=True))
+
+
+def test_a_value_of_the_wrong_type_is_reported():
+    assert "type" in _violations(lambda d: d["objects"][0]["attributes"][0].update(type="引用"))
+    assert "execution_level" in _violations(lambda d: d["activities"][0].update(execution_level="随便"))
+    assert "pre_check" in _violations(lambda d: d["activities"][0].update(pre="有颜色", pre_check="盒子.颜色 已录入"))
+    assert "needs" in _violations(lambda d: d["activities"][0].update(needs="颜色"))
+
+
+def test_a_missing_field_is_reported_also_when_it_is_only_required_under_a_condition():
+    assert "boundary" in _violations(lambda d: d["capabilities"][0].pop("boundary"))
+    assert "values" in _violations(lambda d: d["objects"][0]["attributes"][1].pop("values"))
+    assert "execution_level" in _violations(lambda d: d["activities"][0].pop("execution_level"))  # 由人执行时必填
+
+
+def test_a_relation_to_the_wrong_kind_of_node_is_reported():
+    assert "acts_on" in _violations(lambda d: d["activities"][0].update(acts_on="cap.t.one"))
+    assert "盒子.重量" in _violations(lambda d: d["activities"][0]["post"]["writes"].append("盒子.重量"))
+    assert "盒子.重量" in _violations(lambda d: d["activities"][0]["needs"].append({"attribute": "盒子.重量"}))
+    assert "rel.t.keeper" in _violations(lambda d: d["relations"][0].update(kind="composition"))  # 组合只能指向业务对象
+
+
+def test_a_relation_with_too_few_or_too_many_targets_is_reported():
+    assert "acts_on" in _violations(lambda d: d["activities"][0].pop("acts_on"))
+    assert "role" in _violations(lambda d: d["activities"][0].update(role=["role.t.clerk", "role.t.clerk"]))
+
+
+def test_the_model_follows_the_metamodel():
+    assert metamodel.violations(M, metamodel.load_model()) == []

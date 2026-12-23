@@ -13,7 +13,8 @@
 计算规则
   {among: 对象, include: 条件, order: [{key: 引用, rank: [值...]} | {key: 引用}], undefined_when: 条件}
 引用
-  对象.属性、对象.状态、对象.业务事实、对象.标识部分、参数.名称（在元素的 params 中声明）
+  对象.属性、对象.状态、对象.业务事实、对象.关系名称、对象.标识部分、参数.名称（规则的 params、活动的 needs）、
+  事件.名称（触发策略的事件携带的数据）
 """
 from __future__ import annotations
 
@@ -71,6 +72,8 @@ def refs_value(v, scope) -> list:
         return [(coll, scope), (attr, scope + (coll,))]
     if isinstance(v, dict) and "member" in v:
         return [(v["member"], scope)]
+    if isinstance(v, list):
+        return [r for x in v for r in refs_value(x, scope)]
     return []
 
 
@@ -106,6 +109,8 @@ def _val(v, sit: Situation, local):
         return max(vals) if vals else None
     if isinstance(v, dict) and "member" in v:
         return v["member"].partition(".")[2]
+    if isinstance(v, list):
+        return [_val(x, sit, local) for x in v]
     return v
 
 
@@ -240,6 +245,8 @@ def _val3(v, sit: Situation3, local):
         return max(vals) if vals else None
     if isinstance(v, dict) and "member" in v:
         return v["member"].partition(".")[2]
+    if isinstance(v, list):
+        return [_val3(x, sit, local) for x in v]
     return v
 
 

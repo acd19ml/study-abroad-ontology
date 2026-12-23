@@ -27,7 +27,7 @@ export function StudentApplications({ studentId }: { studentId: string }) {
             { title: "申请季", dataIndex: "season" },
             { title: <MemberLabel object={APP} member="selected_stream" />, render: (_, a: Application) => a.selected_stream || "—" },
             { title: <MemberLabel object={APP} member="status" />, render: (_, a: Application) => <AppStatus status={a.status} ready={a.ready_to_submit} /> },
-            { title: <MemberLabel object={APP} member="target_round" />, render: (_, a: Application) => <RoundWindow round={a.target_round} window={a.round_window} /> },
+            { title: <ElementName id="rel.apply.application_targets_round" />, render: (_, a: Application) => <RoundWindow round={a.target_round} window={a.round_window} /> },
           ]} />
         )}
       </Card>} right={<NewApplication studentId={studentId} onDone={load} />} />
@@ -69,7 +69,7 @@ export function NewApplication({ studentId, onDone }: { studentId: string; onDon
         <Typography.Text type="secondary">申请季</Typography.Text>
         <Select placeholder="申请季（分支）" value={req} disabled={!program} aria-label="申请季"
           options={reqs.map((r) => ({ value: r.id, label: r.stream ? `${r.season} · ${r.stream}` : r.season }))} onChange={setReq} />
-        <Typography.Text type="secondary"><MemberLabel object={APP} member="target_round" /></Typography.Text>
+        <Typography.Text type="secondary"><ElementName id="rel.apply.application_targets_round" /></Typography.Text>
         <Select allowClear placeholder="目标批次（默认最早未截止）" aria-label="目标批次" value={round} disabled={!chosen}
           options={(chosen?.rounds ?? []).map((r) => ({ value: r.id, label: `${r.round_name}${r.closes_on ? ` · ${r.closes_on} 截止` : ""}` }))}
           onChange={(v) => setRound(v ?? null)} />

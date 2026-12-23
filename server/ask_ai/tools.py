@@ -313,7 +313,7 @@ class Tools:
             return {"价值流": top("价值流"), "业务能力": top("业务能力")}
         if i not in self.s.nodes:
             raise Bad(f"模型中没有“{i}”")
-        kids = [e[4] for e in self.s.out.get(i, []) if e[1] == "包含"] + [e[0] for e in self.s.inc.get(i, []) if e[1] == "所属"]
+        kids = [e[4] for e in self.s.out.get(i, []) if e[1] == "包含"] + [e[0] for e in self.s.inc.get(i, []) if e[2] in ("capability", "of", "acts_on", "main_object")]
         out = {**self.label(i), "包含": [self.label(k) for k in dict.fromkeys(kids)]}
         run.touch([i, *kids])
         if i in self.s.members:

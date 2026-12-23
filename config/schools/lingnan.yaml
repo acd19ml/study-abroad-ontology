@@ -2,6 +2,7 @@
 code: lingnan
 school_name: 岭南大学
 school_en: Lingnan University
+short_names: [岭南, 岭大, LU]
 region: 中国香港
 timezone: Asia/Hong_Kong
 parser: lingnan

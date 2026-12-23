@@ -5,7 +5,7 @@ from pathlib import Path
 import psycopg
 import pytest
 
-from server.activity import ActivityRequest, Registry, Rejection, Writes, Row, invoke
+from server.activity import COMPUTE, ActivityRequest, Registry, Rejection, Writes, Row, invoke
 from server.db.migrate import migrate
 from server.projection import Projection
 
@@ -350,6 +350,12 @@ def test_deadlock_or_serialization_failure_is_retried_once(conn, failures, ok):
     assert len(calls) == 2
 
 
+def test_an_extension_is_registered_with_the_way_it_is_implemented():
+    from server.activity import RegistryError
+    with pytest.raises(RegistryError):
+        Registry().provides("ext.t.measure", "别的方式")
+
+
 def test_check_registry_finds_missing_handlers_and_unknown_activities():
     from server.activity import RegistryError, check_registry
     reg = Registry()
@@ -360,6 +366,33 @@ def test_check_registry_finds_missing_handlers_and_unknown_activities():
     reg.handles("act.t.renamed")(lambda ctx: Writes())
     with pytest.raises(RegistryError, match="act.t.renamed"):
         check_registry(P, reg, ["act.t.seal"])  # 处理函数挂在投影里没有的活动上
+
+
+def _with_events(when):
+    """封箱事件带“原因”；封箱时给每件物品贴标签的策略另看事件的内容。"""
+    import json
+    data = json.loads(Path(__file__).with_name("fake_projection.json").read_text(encoding="utf-8"))
+    data["events"] = {"evt.t.sealed": ["原因"]}
+    next(x for x in data["policies"] if x["id"] == "pol.t.label_on_seal")["when"] = when
+    return Projection(data)
+
+
+@pytest.mark.parametrize("payload,registered", [({"原因": "搬家"}, True), ({"原因": "丢弃"}, False), ({}, False)])
+def test_a_policy_condition_reads_the_data_the_event_carries(conn, payload, registered):
+    conn.execute("INSERT INTO item (id, box_id, weight) VALUES (10, 1, 5)")
+    reg = Registry()
+    reg.handles("act.t.seal")(lambda ctx: Writes(rows=[Row("box", 1, {"note": "x"})], payload=payload))
+    reg.handles("act.t.label_item")(lambda ctx: Writes())
+    r = invoke(_with_events(["事件.原因", "=", "搬家"]), reg, ActivityRequest("act.t.seal", ("盒子", 1), {}, CONSULTANT, "page"), conn)
+    assert bool(r.tasks) is registered
+
+
+def test_an_event_carries_only_the_data_the_model_declares(conn):
+    from server.activity import ScopeError
+    reg = Registry()
+    reg.handles("act.t.seal")(lambda ctx: Writes(rows=[Row("box", 1, {"note": "x"})], payload={"没登记的": 1}))
+    with pytest.raises(ScopeError, match="没登记的"):
+        invoke(_with_events(None), reg, ActivityRequest("act.t.seal", ("盒子", 1), {}, CONSULTANT, "page"), conn)
 
 
 def test_event_without_an_instance_registers_an_untargeted_task_with_the_event_payload(conn):
@@ -400,7 +433,7 @@ def test_handlers_call_extensions_through_the_entry_and_only_those_serving_the_a
     """扩展点经入口给的上下文调用（Q-236）：输出用模型名称，平台按投影换成列；没服务本活动的扩展点不能调。"""
     from server.activity import ScopeError
     reg = Registry()
-    reg.provides("ext.t.measure")(lambda inputs: {"盒子": {"容量": 42}})
+    reg.provides("ext.t.measure", COMPUTE)(lambda inputs: {"盒子": {"容量": 42}})
 
     @reg.handles("act.t.resize")
     def resize(ctx):
@@ -416,7 +449,7 @@ def test_handlers_call_extensions_through_the_entry_and_only_those_serving_the_a
 
 def test_extensions_can_be_replaced_for_testing():
     reg = Registry()
-    reg.provides("ext.t.measure")(lambda inputs: {"盒子": {"容量": 1}})
+    reg.provides("ext.t.measure", COMPUTE)(lambda inputs: {"盒子": {"容量": 1}})
     fake = reg.with_extensions({"ext.t.measure": lambda inputs: {"盒子": {"容量": 2}}})
     assert fake.extension("ext.t.measure")({})["盒子"]["容量"] == 2
     assert reg.extension("ext.t.measure")({})["盒子"]["容量"] == 1
@@ -425,7 +458,7 @@ def test_extensions_can_be_replaced_for_testing():
 def test_check_registry_finds_extensions_missing_from_the_projection():
     from server.activity import RegistryError, check_registry
     reg = Registry()
-    reg.provides("ext.t.gone")(lambda inputs: {})
+    reg.provides("ext.t.gone", COMPUTE)(lambda inputs: {})
     with pytest.raises(RegistryError, match="ext.t.gone"):
         check_registry(P, reg, [])
 

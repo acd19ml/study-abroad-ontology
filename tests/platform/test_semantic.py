@@ -25,14 +25,14 @@ ELEMENTS = [
      "cardinality": "1:n"},
     {"id": "role.t.clerk", "name": "办事员", "description": "办事的人"},
     {"id": "act.t.close", "name": "关闭甲单", "role": "role.t.clerk", "acts_on": "obj.t.order",
-     "pre": "甲单.状态 = 开着", "pre_check": ["甲单.状态", "=", "开着"], "post": {"effect": "甲单关了", "emits": "evt.t.closed"}},
+     "pre": "甲单.状态 = 开着", "pre_check": ["甲单.状态", "=", "开着"], "post": {"effect": "甲单关了", "emits": ["evt.t.closed"]}},
     {"id": "act.t.reopen", "name": "重开甲单", "role": "role.t.clerk", "acts_on": "obj.t.order", "confirmed_by": "role.t.gone",
      "pre": "甲单.是大额 = 是", "pre_check": ["甲单.是大额", "=", "是"]},
-    {"id": "flow.t.main", "name": "甲单流程", "activities": ["act.t.close", "act.t.reopen"], "main_object": "obj.t.order"},
+    {"id": "flow.t.main", "name": "甲单流程", "activities": ["act.t.close", {"activity": "act.t.reopen", "kind": "correction"}], "main_object": "obj.t.order"},
     {"id": "evt.t.closed", "name": "甲单已关闭"},
-    {"id": "fact.t.big", "name": "是大额", "of": "obj.t.order", "expr": ["甲单.金额", ">", 10], "rule": "金额超过 10",
+    {"id": "fact.t.big", "name": "是大额", "of": "obj.t.order", "expr": ["甲单.金额", ">", 10], "definition": "金额超过 10",
      "values": [{"key": "yes", "name": "是"}, {"key": "no", "name": "否"}]},
-    {"id": "rule.t.min", "name": "金额下限", "applies_to": "act.t.close", "check": ["甲单.金额", "<", 1],
+    {"id": "rule.t.min", "name": "金额下限", "use": "constraint", "applies_to": "act.t.close", "check": ["甲单.金额", "<", 1],
      "condition": "甲单.金额 小于 1", "result": "拦下"},
     {"id": "cap.t.one", "name": "管甲单", "description": "甲单的处理", "boundary": "不管乙项的价格"},
     {"id": "scn.t.one", "name": "要不要关", "description": "甲单金额太小时决定是否关闭",
@@ -107,7 +107,7 @@ def test_assemble_rules_brings_every_constraint_and_the_full_definition_of_what_
     r = sem.assemble(["act.t.close"], "M4", version="v1")
     assert {"rule.t.min", "obj.t.order/status", "obj.t.order/amount"} <= set(r["nodes"])
     assert r["nodes"]["rule.t.min"]["condition"] == "甲单.金额 小于 1"
-    assert ["rule.t.min", "约束", "applies_to", "约束", "act.t.close"] in r["edges"]
+    assert ["rule.t.min", "约束", "constrains", "对它的约束", "act.t.close"] in r["edges"]
 
 
 def test_assemble_rules_follows_a_fact_in_a_precondition_down_to_the_members_its_expression_reads(sem):
@@ -118,7 +118,7 @@ def test_assemble_rules_follows_a_fact_in_a_precondition_down_to_the_members_its
 def test_assemble_flow_places_an_activity_in_its_flow_with_roles_transitions_events_and_neighbours(sem):
     r = sem.assemble(["act.t.close"], "M3", version="v1")
     assert {"flow.t.main", "role.t.clerk", "obj.t.order/status", "evt.t.closed", "act.t.reopen"} <= set(r["nodes"])
-    assert r["nodes"]["flow.t.main"]["activities"] == ["act.t.close", "act.t.reopen"]
+    assert r["nodes"]["flow.t.main"]["activities"][0] == "act.t.close"
 
 
 def test_assemble_marks_activities_outside_this_release(sem):
@@ -155,7 +155,7 @@ def test_assemble_keeps_required_definitions_beyond_the_budget_and_lists_the_res
 def test_a_decision_scene_brings_its_recognition_rule_plans_and_the_activity_a_plan_runs(sem):
     r = sem.assemble(["scn.t.one"], "M5", version="v1")
     assert {"rule.t.spot", "plan.t.close", "act.t.close", "obj.t.order/amount"} <= set(r["nodes"])
-    assert ["plan.t.close", "触发", "via_tool", "选定后执行", "act.t.close"] in r["edges"]
+    assert ["plan.t.close", "办理", "handles", "办理时执行它的方案", "act.t.close"] in r["edges"]
 
 
 def test_the_real_projection_numbers_elements_and_members_the_same_way_as_the_labels():
@@ -176,5 +176,24 @@ def test_extension_points_are_nodes_of_their_object_linked_to_the_activities_the
     r = sem.describe(["ext.t.count"], version="v1")["items"]["ext.t.count"]
     assert (r["kind"], r["description"]) == ("扩展点", "按规则数乙项")
     assert sem.nodes["ext.t.count"]["owner"] == "obj.t.item"
-    assert ["ext.t.count", "引用", "serves", "使用的扩展点", "act.t.close"] in sem.edges
+    assert ["ext.t.count", "用于", "serves", "用到的扩展点", "act.t.close"] in sem.edges
     assert sem.dangling == [["act.t.reopen", "confirmed_by", "role.t.gone"]]
+
+
+def test_every_edge_is_a_relation_of_the_metamodel(sem):
+    names = {r["key"]: r["name"] for r in semantic_index.relations()}
+    for _src, kind, field, _inv, _dst in sem.edges:
+        assert kind == (names[field] if field in names else kind) and kind in names.values()
+
+
+def test_an_object_contains_its_attributes_and_an_activity_writes_them():
+    index = semantic_index.build({e["id"]: e for e in [
+        {"id": "ctx.t", "name": "范围"},
+        {"id": "obj.t.box", "name": "盒子", "identity": ["颜色"], "attributes": [{"key": "color", "name": "颜色"}]},
+        {"id": "act.t.paint", "name": "刷漆", "acts_on": "obj.t.box", "post": {"effect": "换了颜色", "writes": ["盒子.颜色"]}},
+        {"id": "scn.t.which", "name": "用哪种漆", "about": "obj.t.box", "plans": [{"id": "plan.t.a", "name": "甲", "chosen_by": "role.t.painter"}]},
+        {"id": "role.t.painter", "name": "漆工"}]})
+    got = {(a, kind, b) for a, kind, _f, _i, b in index["edges"]}
+    assert {("obj.t.box", "包含", "obj.t.box/color"), ("obj.t.box", "由…标识", "obj.t.box/color"), ("act.t.paint", "写入", "obj.t.box/color"),
+            ("act.t.paint", "作用于", "obj.t.box"), ("scn.t.which", "候选", "plan.t.a"), ("plan.t.a", "由…选定", "role.t.painter"),
+            ("ctx.t", "包含", "obj.t.box")} <= got

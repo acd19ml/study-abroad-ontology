@@ -42,7 +42,7 @@ export function RoundWindow({ round, window }: { round: Round | null; window: st
   return (
     <Space wrap>
       {round ? <span>{round.round_name}{round.closes_on ? ` · ${round.closes_on} 截止` : ""}</span>
-        : <MemberValue object={APP} member="target_round" value={null} />}
+        : <span className="value-empty">还没有批次信息</span>}
       <Tag color={WINDOW_COLOR[window] ?? "default"}>{window}</Tag>
       {window === "已截止" && <Typography.Text type="danger">目标批次已截止，请改选下一批</Typography.Text>}
     </Space>
@@ -77,8 +77,7 @@ export function ApplicationDetail() {
 
   return (
     <PageFrame title={`${d.student_name} · ${d.school_name} ${d.program_name}`}
-      subtitle={<Space size={4} wrap>{d.season} · <MemberValue object={APP} member="selected_stream" value={d.selected_stream} /> · <MemberLabel
-        object={APP} member="target_round" /> <RoundWindow round={d.target_round} window={d.round_window} /></Space>}
+      subtitle={<Space size={4} wrap>{d.season} · <MemberValue object={APP} member="selected_stream" value={d.selected_stream} /> · <ElementName id="rel.apply.application_targets_round" /> <RoundWindow round={d.target_round} window={d.round_window} /></Space>}
       actions={<><AppStatus status={d.status} ready={d.ready_to_submit} />
         <AskButton object="obj.apply.application" id={d.id} name={`${d.student_name} · ${d.program_name}`} />
         <More d={d} run={run} /></>}
@@ -100,7 +99,7 @@ export function ApplicationDetail() {
         </Card>
         <NewApplication studentId={d.student_id} onDone={(x) => nav(x ? `/applications/${x}` : studentPath(d.student_id, "applications"))} />
         {d.submit_corrections.length > 0 && (
-          <Card title={<MemberLabel object={APP} member="submit_corrections" />}>
+          <Card title={<ElementName id="obj.apply.application_submit_correction" />}>
             <ul style={{ margin: 0, paddingLeft: 20 }}>{d.submit_corrections.map((c) => <li key={c.corrected_at}>{localTime(c.corrected_at)} {c.reason}</li>)}</ul>
           </Card>)}
       </>} />

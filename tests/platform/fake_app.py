@@ -6,7 +6,7 @@ from fastapi import Body, FastAPI, Header
 from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse
 
-from server.activity import ActivityRequest, Registry, Rejection, Row, Writes, invoke
+from server.activity import COMPUTE, ActivityRequest, Registry, Rejection, Row, Writes, invoke
 from server.projection import Projection
 
 P = Projection.load(Path(__file__).with_name("fake_projection.json"), expect_version="fake-1")
@@ -32,7 +32,7 @@ def build(db_url: str) -> FastAPI:
                     "withheld": [list(w) for w in r.withheld]}
 
     # —— 由系统执行、经扩展点取数的（Q-236）：没有接口，执行器经任务处理函数执行 ——
-    reg.provides("ext.t.measure")(lambda inputs: {"盒子": {"容量": 1}})  # 真实实现；执行器换成按签名生成的假实现
+    reg.provides("ext.t.measure", COMPUTE)(lambda inputs: {"盒子": {"容量": 1}})  # 真实实现；执行器换成按签名生成的假实现
 
     @reg.handles("act.t.measure_sys")
     def measure(ctx):

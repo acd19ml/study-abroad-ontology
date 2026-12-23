@@ -26,7 +26,7 @@ terms:
 - { id: term.apply.t22, name: 求职服务, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }
 - { id: term.apply.t23, name: 公开投递路径指导, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }
 - { id: term.apply.t24, name: 个人资源引荐, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }
-- { id: term.apply.t25, name: 递交材料清单, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.program_requirement/材料要求 }
+- { id: term.apply.t25, name: 递交材料清单, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.requirement_material }
 - { id: term.apply.t26, name: 客户材料收集清单, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.client_material }
 - { id: term.apply.t27, name: 背景素材, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }  # 不对应背景事实：素材是证据材料（Q-108）
 - { id: term.apply.t28, name: 背景挖掘方案, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }
@@ -56,7 +56,7 @@ terms:
 - { id: term.apply.t53, name: 背景事实, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.background_fact }
 - { id: term.apply.t54, name: 背景原文, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-176], maps_to: obj.apply.background_source_text }
 - { id: term.apply.t56, name: 申请批次, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-181], maps_to: obj.apply.application_round, aliases: [批次, 轮次, Round] }
-- { id: term.apply.t57, name: 目标批次, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-181], maps_to: obj.apply.application/目标批次 }
+- { id: term.apply.t57, name: 目标批次, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-181], maps_to: obj.apply.application_round }
 - { id: term.apply.t58, name: 待核对项, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-215], maps_to: obj.apply.pending_requirement_item }
 - { id: term.apply.t59, name: 语言成绩要求, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-266], maps_to: obj.apply.language_score_requirement }
 - { id: term.apply.t60, name: 文书要求, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-266], maps_to: obj.apply.document_requirement }

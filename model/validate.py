@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""业务语义模型校验（白皮书 v4.1 第 5.8 节）与金标依据覆盖率。
+"""业务语义模型校验与金标依据覆盖率。
+
+字段、类型、关系的指向和数量按元模型核对（metamodel.violations）；本文件只写跨元素的检查。
 
 不调用大模型，没有费用。用法：
     python3 model/validate.py            # 校验模型；有依据链文件时一并统计覆盖率
@@ -15,6 +17,7 @@ import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import expr as X  # noqa: E402
+import metamodel  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MODEL = ROOT / "model" / "contexts"
@@ -22,6 +25,7 @@ PRD = ROOT / "docs" / "requirements" / "product-requirements-v0.1.md"
 QUESTIONS = ROOT / "docs" / "scenarios" / "first-scenario" / "questions.md"
 GOLDEN = ROOT / "evals" / "golden" / "dev-v0.3.yaml"
 EVIDENCE = ROOT / "evals" / "golden" / "evidence-dev-v0.3.yaml"
+METAMODEL = ROOT / "model" / "metamodel.yaml"
 CASES = ROOT / "model" / "cases.yaml"
 GLOSSARY = ROOT / "GLOSSARY.md"
 
@@ -34,27 +38,8 @@ SECTIONS = {
 }
 EDGE_SECTIONS = {"maps"}  # 边没有 ID，不作为元素加载（白皮书 v4.1，5.4）
 MAP_KINDS = ("intent_scene", "scene_default", "plan_tool")
-RULE_USES = ("constraint", "calculation", "recognize", "enable")
-SELECTIONS = ("default", "ai", "human")
 edges = []
-REQUIRED = {
-    "context": ["name", "scope"],
-    "value_stream": ["name", "outcome", "flows"],
-    "capability": ["name", "description", "boundary"],
-    "flow": ["name", "value_stream", "main_object", "activities"],
-    "activity": ["name", "capability", "inputs", "outputs", "pre", "post", "role"],
-    "role": ["name", "kind"],
-    "object": ["name", "identity"],
-    "relation": ["name", "from", "to", "kind", "cardinality"],
-    "fact": ["name", "of", "values", "rule", "when_missing", "retained"],
-    "rule": ["name", "use", "condition", "result"],  # 约束另要求 strength、applies_to（规则完整）
-    "policy": ["name", "trigger", "then"],
-    "event": ["name", "payload"],
-    "term": ["name", "definition"],
-    "scene": ["name", "plans"],
-    "plan": ["name", "tradeoff", "selection"],
-    "extension": ["name", "kind", "serves", "input", "output", "on_failure"],  # 扩展点（白皮书 7.2；Q-211）  # human 时 chosen_by、guidance 必填（角色覆盖）
-}
+PENDING = ROOT / "model" / "pending.yaml"
 
 errors, warnings = [], []
 
@@ -120,6 +105,26 @@ def load():
     return els
 
 
+def activity_ids(flow):
+    """业务流的活动，按顺序；更正操作写成 {activity, kind}。"""
+    return [x["activity"] if isinstance(x, dict) else x for x in flow["activities"]]
+
+
+def need_names(a) -> list[str]:
+    """执行活动时要提供的信息的名称；写在 needs 中，条件里写“参数.名称”。"""
+    return [n.get("name") or n["attribute"].partition(".")[2] for n in a.get("needs") or []]
+
+
+def emitted_by(a):
+    """活动产生的事件：[(事件编号, 条件文字, 条件表达式)]。"""
+    return [(x, None, None) if isinstance(x, str) else (x["event"], x.get("when"), x.get("when_check"))
+            for x in (a.get("post") or {}).get("emits") or []]
+
+
+def writes_of(a):
+    return (a.get("post") or {}).get("writes") or []
+
+
 def iter_ids(v):
     if isinstance(v, str):
         for tok in re.split(r"[\s,，;；]+", v):
@@ -162,7 +167,7 @@ def check_exprs(els):
     for r in (e for e in els.values() if e["_type"] == "relation"):
         a, b = els.get(r["from"], {}).get("name"), els.get(r["to"], {}).get("name")
         if a in vocab and b in vocab:
-            vocab[a].add(b)
+            vocab[a] |= {b, r["name"]}
             vocab[b].add(a)
     facts_by_ref = {}
     for f in (e for e in els.values() if e["_type"] == "fact"):
@@ -170,13 +175,15 @@ def check_exprs(els):
         if owner.get("_type") == "object":
             facts_by_ref[f"{owner['name']}.{f['name']}"] = f
 
-    def resolve(ref, params):
+    def resolve(ref, params, payload=()):
         head, _, tail = ref.partition(".")
+        if head == "事件":  # 策略的条件：触发它的事件携带的数据
+            return tail in payload
         if head == "参数":
             return tail in (params or {})
         return head in vocab and tail in vocab[head]
 
-    fields = [("rule", "check", "condition"), ("fact", "expr", "rule"), ("activity", "pre_check", "pre")]
+    fields = [("rule", "check", "condition"), ("fact", "expr", "definition"), ("activity", "pre_check", "pre")]
     text_only = []
     for e in els.values():
         for typ, f, txt in fields:
@@ -196,7 +203,7 @@ def check_exprs(els):
                 continue
             try:
                 for ref, _ in X.refs(e[f]):
-                    if not resolve(ref, e.get("params")):
+                    if not resolve(ref, {**(e.get("params") or {}), **dict.fromkeys(need_names(e))}):
                         err("受限表达式", f"{e['id']}.{f} 引用了模型中没有的概念 {ref}")
             except X.ExprError as ex:
                 err("受限表达式", f"{e['id']}.{f}：{ex}")
@@ -223,19 +230,18 @@ def check_exprs(els):
         if hit:
             err("受限表达式", f"{e['id']} 作用于 {e['applies_to']}，又读到它转换的 {hit[0]}：约束按写入后的数据求值，"
                 f"会恒违反或永不触发；条件与前置条件相同的改用 enforced_by（Q-244）")
-    # 状态转换与策略的条件（Q-231）：有文字条件必有 when_check；策略的 when_check 可为 null（只描述发生了什么变化）
-    conds = [(f"{e['id']} {t.get('from')}→{t.get('to')}", t, False)
+    # 状态转换与策略的条件（Q-231）：有文字条件必有 when_check
+    conds = [(f"{e['id']} {t.get('from')}→{t.get('to')}", t, ())
              for e in els.values() for t in (e.get("states") or {}).get("transitions", []) if t.get("when")]
-    conds += [(e["id"], e, True) for e in els.values() if e["_type"] == "policy" and e.get("when")]
-    for name, c, nullable in conds:
-        if "when_check" not in c or (c["when_check"] is None and not nullable):
+    conds += [(e["id"], e, {p.get("name") or p["attribute"].partition(".")[2] for t in e.get("trigger") or [] for p in els[t]["payload"]})
+              for e in els.values() if e["_type"] == "policy" and e.get("when")]
+    for name, c, payload in conds:
+        if c.get("when_check") is None:
             err("受限表达式", f"{name} 有条件 {c['when']}，没有 when_check")
-            continue
-        if c["when_check"] is None:
             continue
         try:
             for ref, _ in X.refs(c["when_check"]):
-                if not resolve(ref, c.get("params")):
+                if not resolve(ref, c.get("params"), payload):
                     err("受限表达式", f"{name}.when_check 引用了模型中没有的概念 {ref}")
         except X.ExprError as ex:
             err("受限表达式", f"{name}.when_check：{ex}")
@@ -270,10 +276,13 @@ def check_exprs(els):
             elif t["_type"] == "fact":
                 got = X.value_of(t["expr"], sit)
             elif t["_type"] == "activity" and "transition_from" in c:
-                # 状态转换（Q-231）：按（当前状态, 活动）取第一个条件成立的转换，都不成立为“状态不变”
+                # 状态转换（Q-231）：按（当前状态, 活动）取第一个条件成立的转换，都不成立为“状态不变”。
+                # 前置条件确定不成立的活动不能执行，状态同样不变；情景没给全、判断不了的不算
                 cands = [x for e in els.values() for x in (e.get("states") or {}).get("transitions", [])
                          if x["by"] == t["id"] and x["from"] == c["transition_from"]]
-                got = next((x["to"] for x in cands if x.get("when_check") is None or X.holds(x["when_check"], sit)), "状态不变")
+                barred = t.get("pre_check") is not None and X.holds3(t["pre_check"], X.Situation3(c.get("given") or {}, facts_by_ref)) is False
+                got = "状态不变" if barred else next(
+                    (x["to"] for x in cands if x.get("when_check") is None or X.holds(x["when_check"], sit)), "状态不变")
             elif t["_type"] == "activity":
                 got = "满足" if X.holds(t["pre_check"], sit) else "不满足"
             elif t["_type"] == "policy":
@@ -304,23 +313,13 @@ def check_exprs(els):
     return covered - failed - unconfirmed
 
 
-EXT_KINDS = ("计算钩子", "外部适配", "大模型调用")
-
-
 def check_extensions(els):
-    """扩展点（白皮书 7.2、7.4；Q-211）：类型、服务的活动、实现的规则、签名可解析；
+    """扩展点（Q-211）：签名可解析；
     有 implements 的扩展点必须说明它实现的规则，没有的必须有 meaning。"""
     objs = {e["name"]: e for e in els.values() if e["_type"] == "object"}
     types = {a["type"] for o in objs.values() for a in o.get("attributes", [])}
     for e in (x for x in els.values() if x["_type"] == "extension"):
-        if e.get("kind") not in EXT_KINDS:
-            err("扩展点", f"{e['id']} 的类型 {e.get('kind')} 不合法")
-        for a in e.get("serves") or []:
-            if els.get(a, {}).get("_type") != "activity":
-                err("扩展点", f"{e['id']} 服务的 {a} 不是业务活动")
         imp = e.get("implements")
-        if imp and els.get(imp, {}).get("_type") not in ("rule", "fact"):
-            err("扩展点", f"{e['id']} 实现的 {imp} 不是规则或业务事实")
         if not imp and not e.get("meaning"):
             err("扩展点", f"{e['id']} 没有 implements 时必须写 meaning")
         def check_sig(where, v):
@@ -346,28 +345,6 @@ def check_extensions(els):
         for side in ("input", "output"):
             for k, v in (e.get(side) or {}).items():
                 check_sig(f"{e['id']}.{side}.{k}", v)
-
-
-ARCH = ROOT / "docs" / "design" / "architecture.md"
-
-
-def check_extensions_in_design(els):
-    """架构设计第 10 节各业务活动的“扩展点”列，与 BA-L1 中 serves 列出该活动的扩展点一致（Q-211）。"""
-    if not ARCH.exists():
-        return
-    by_act = {}
-    for x in (e for e in els.values() if e["_type"] == "extension"):
-        for a in x.get("serves") or []:
-            by_act.setdefault(a, set()).add(x["name"])
-    for line in ARCH.read_text(encoding="utf-8").splitlines():
-        m = re.match(r"^\| `(act\.[a-z0-9_.]+)` [^|]*\|[^|]*\|[^|]*\|([^|]*)\|$", line)
-        if not m:
-            continue
-        cell = m.group(2).strip()
-        got = set() if cell in ("—", "") else {t.strip() for t in re.split(r"[；;]", cell)}
-        want = by_act.get(m.group(1), set())
-        if got != want:
-            err("扩展点", f"架构设计第 10 节 {m.group(1)} 的扩展点 {sorted(got)} 与 BA-L1 {sorted(want)} 不一致")
 
 
 def check_terms(els):
@@ -408,13 +385,13 @@ def check_terms(els):
 
 def check_single_source(els):
     """一个事实只写一处（Q-109）。
-    属性写入：写入关系只写在活动的 post.attributes；recorded_by 只用于没有已建模活动写入、由角色直接录入的属性。
+    属性写入：写入关系只写在活动的 post.writes；recorded_by 只用于没有已建模活动写入、由角色直接录入的属性。
     叙述重复：不同元素的说明、效果、含义、边界、口径、指引中相同或高度相似的子句，报警告，由人判断归属。"""
     import difflib
     import itertools
     writers = {}
     for a in (e for e in els.values() if e["_type"] == "activity"):
-        for x in (a.get("post") or {}).get("attributes") or []:
+        for x in writes_of(a):
             writers.setdefault(x, []).append(a["id"])
     for o in (e for e in els.values() if e["_type"] == "object"):
         for at in o.get("attributes") or []:
@@ -425,7 +402,7 @@ def check_single_source(els):
                 err("属性写入", f"{ref} 没有写入它的活动，也没有 recorded_by")
             elif rb and els.get(rb, {}).get("_type") != "role":
                 err("属性写入", f"{ref} 的 recorded_by 应为角色：{rb}")
-    fields = ("description", "effect", "meaning", "note", "boundary", "rule", "guidance")
+    fields = ("description", "effect", "meaning", "definition", "boundary", "guidance")
     items = []
 
     def walk(x, owner):
@@ -493,8 +470,8 @@ def anchor_text(els, gloss, at):
     return json.dumps({k: v for k, v in e.items() if not k.startswith("_")}, ensure_ascii=False)
 
 
-def check_undefined_in_boundary(els):
-    """需求尚未定义的事项写在所属业务能力的边界中，并写明所指的事项（白皮书 6.2 M8，Q-112）。"""
+def check_undefined(els):
+    """模型只写已经确定的业务内容：需求尚未定义的事项记入 PRD 的未决问题，不写在模型中（Q-285）。"""
     def walk(x, path):
         if isinstance(x, dict):
             for k, v in x.items():
@@ -502,12 +479,11 @@ def check_undefined_in_boundary(els):
         elif isinstance(x, list):
             for v in x:
                 yield from walk(v, path)
-        elif isinstance(x, str) and "未定义" in x:
+        elif isinstance(x, str) and ("未定义" in x or "未展开" in x):
             yield path
     for e in els.values():
         for path in walk({k: v for k, v in e.items() if not k.startswith("_")}, []):
-            if not (e["_type"] == "capability" and path == ["boundary"]):
-                err("未定义归属", f"{e['id']}.{'.'.join(path)} 写了“未定义”：写在所属业务能力的边界中，并写明所指的事项")
+            err("未定义归属", f"{e['id']}.{'.'.join(path)} 写了尚未定义的事项：记入 PRD 未决问题")
 
 
 def check_member_keys(els):
@@ -640,15 +616,28 @@ def check_prd_coverage(els, prd):
         warnings.append(f"PRD 陈述中模型尚未表达的部分（{len(gaps)}，见 coverage.yaml 的 gap）：" + "，".join(gaps))
 
 
+def pending():
+    """还没有完成的事（model/pending.yaml）：还没有题目检验的元素、推迟到以后发布的关系。"""
+    return yaml.safe_load(PENDING.read_text(encoding="utf-8")) or {}
+
+
+def check_pending(els):
+    data = pending()
+    for i in [*(data.get("deferred") or {}), *(x for xs in (data.get("untested") or {}).values() for x in xs)]:
+        if i not in els:
+            err("引用完整", f"pending.yaml 登记的 {i} 不存在或已停用")
+
+
 def closure_hints(els):
     """写入闭合（C80 ③，Q-239）：建表对象要有活动创建，记录属性、多对多引用关系要有活动写入；
-    写了 maintained_by（如由配置维护）的对象不查；写了 deferred_to 的关系单列为推迟（Q-240）。只作提示：组合成员随所属对象的活动或扩展点输出产生。"""
+    写了 maintained_by（如由配置维护）的对象不查；pending.yaml 登记为推迟的关系单列（Q-240）。只作提示：组合成员随所属对象的活动或扩展点输出产生。"""
     import tables as T
     objs = {e["id"]: e for e in els.values() if e["_type"] == "object" and e.get("status", "active") == "active"}
     acts = [e for e in els.values() if e["_type"] == "activity" and e.get("status", "active") == "active"]
     tabled = {i: o for i, o in objs.items() if i.rpartition(".")[2] in T.TABLES and not o.get("maintained_by")}
-    written = {x for a in acts for x in (a.get("post") or {}).get("attributes") or []}
-    created = {o for a in acts for o in a.get("outputs") or []}
+    written = {x for a in acts for x in writes_of(a)}
+    created = {o for a in acts for o in (a.get("post") or {}).get("creates") or []}
+    later = pending().get("deferred") or {}
     produced = set()  # 扩展点输出中出现的对象和“对象.成员”
     for o in objs.values():
         for x in o.get("extension_points") or []:
@@ -665,12 +654,12 @@ def closure_hints(els):
     for r in (e for e in els.values() if e["_type"] == "relation" and e.get("status", "active") == "active"):
         if r.get("cardinality") == "n:m" and r["from"] in tabled and r["to"] in tabled:
             if f"{objs[r['from']]['name']}.{r['name']}" not in written:
-                if r.get("deferred_to"):
-                    deferred.append(f"“{r['name']}”推迟到{r['deferred_to']}")
+                if r["id"] in later:
+                    deferred.append(f"“{r['name']}”推迟到{later[r['id']]}")
                 else:
                     out.append(f"多对多关系“{r['name']}”没有活动写入")
     if out:
-        warnings.append(f"写入闭合（{len(out)}，补活动、写进后置结果，或写明 maintained_by、deferred_to）：" + "；".join(out))
+        warnings.append(f"写入闭合（{len(out)}，补活动、写进后置结果，或写明 maintained_by、在 pending.yaml 登记推迟）：" + "；".join(out))
     if deferred:
         warnings.append(f"写入闭合推迟（{len(deferred)}，写入它们的活动在以后的发布）：" + "；".join(deferred))
 
@@ -686,16 +675,17 @@ def main():
     for o in objs.values():
         by_name[o["name"]] = member_names(o) | o.get("_facts", set())
     objs_by_name = {o["name"]: o for o in objs.values()}
-    nm_rels = {}  # 对象出发的多对多引用关系，可写在后置属性中（Q-239）
-    for r in (e for e in els.values() if e["_type"] == "relation"):
-        if r.get("cardinality") == "n:m" and r.get("kind") == "reference" and r.get("from") in objs:
-            nm_rels.setdefault(objs[r["from"]]["name"], set()).add(r["name"])
+    for r in (e for e in els.values() if e["_type"] == "relation"):  # 对象关系：起点可用关系名称，两端可用对方对象的名称
+        a, b = objs.get(r["from"], {}).get("name"), els.get(r["to"], {}).get("name")
+        if a in by_name:
+            by_name[a] |= {r["name"], b}
+        if b in by_name:
+            by_name[b].add(a)
 
     # 1 结构
+    for m in metamodel.violations(yaml.safe_load(METAMODEL.read_text(encoding="utf-8")), metamodel.load_model()):
+        err("元模型", m)
     for e in els.values():
-        for k in REQUIRED.get(e["_type"], []):
-            if k not in e or e[k] in ("", []):
-                err("结构", f"{e['id']} 缺少 {k}")
         if not ID_RE.match(e["id"]):
             err("结构", f"ID 格式不符：{e['id']}")
         if e.get("status") not in ("draft", "active", "deprecated"):
@@ -740,7 +730,7 @@ def main():
     # 活动所在的业务流只写在业务流的有序 activities 上（一处，C35），这里反推
     flow_of = {}
     for f in (e for e in els.values() if e["_type"] == "flow"):
-        for x in f["activities"]:
+        for x in activity_ids(f):
             if x in flow_of:
                 err("结构", f"{x} 同时列在 {flow_of[x]} 和 {f['id']} 中")
             flow_of[x] = f["id"]
@@ -749,8 +739,9 @@ def main():
         if not flow:
             err("结构", f"{a['id']} 不在任何业务流中")
             continue
-        for out in a["outputs"]:
-            if out in parent:
+        post = a.get("post") or {}
+        for out in sorted({*(post.get("creates") or []), *(post.get("removes") or [])}):
+            if out in parent and not els[out].get("maintained_by"):  # 由配置等维护的，活动只是照录
                 chain = ancestors(out)
                 if flow["main_object"] not in chain:
                     err("组合封装", f"{a['id']} 改变组合成员 {out}，但所在业务流的主对象 {flow['main_object']} 不是其所属对象 {chain}")
@@ -784,23 +775,8 @@ def main():
             err("状态闭合", f"{o['id']} 的状态 {s} 不可达")
 
     # 5 规则完整
-    for a in (e for e in els.values() if e["_type"] == "activity" and "acts_on" in e):  # 作用对象（Q-233）
-        if els.get(a["acts_on"], {}).get("_type") != "object":
-            err("引用完整", f"{a['id']} 的 acts_on 不是业务对象：{a['acts_on']}")
     for r in (e for e in els.values() if e["_type"] == "rule"):
         use = r.get("use")
-        if "kind" in r:
-            err("规则完整", f"{r['id']} 仍写 kind；白皮书 v4.1 改为 use（Q-165）")
-        if use not in RULE_USES:
-            err("规则完整", f"{r['id']} 用途不合法：{use}")
-        if use == "constraint":
-            for k in ("strength", "applies_to"):
-                if not r.get(k):
-                    err("规则完整", f"{r['id']} 是约束规则，缺少 {k}")
-        if "strength" in r and r["strength"] not in ("normative", "reference"):
-            err("规则完整", f"{r['id']} 约束强度不合法")
-        if use == "constraint" and r.get("strength") == "normative" and r["result"] not in ("allow", "deny", "escalate", "flag"):
-            err("规则完整", f"{r['id']} 规范性约束的结果不合法：{r['result']}")
         if "protects" in r and "scope" not in r:
             err("规则完整", f"{r['id']} 的 protects 只用于逐项约束")
         if "scope" in r:  # 逐项约束（Q-232）：违反的项不写入，活动照常提交
@@ -813,14 +789,7 @@ def main():
                 prot = r.get("protects")  # 保护的对象（Q-237）：只拦写这个对象的那一项；不写则拦该项的全部写入
                 if prot is not None and els.get(prot, {}).get("_type") != "object":
                     err("规则完整", f"{r['id']} 的 protects 不是对象：{prot}")
-        if use == "recognize" and els.get(r["result"], {}).get("_type") != "scene":
-            err("规则完整", f"{r['id']} 是场景识别规则，输出不是决策场景：{r['result']}")
-        if use == "enable" and els.get(r["result"], {}).get("_type") != "plan":
-            err("规则完整", f"{r['id']} 是方案启用规则，输出不是方案：{r['result']}")
-        if use in ("recognize", "enable") and r.get("applies_to"):
-            err("规则完整", f"{r['id']} 是 BA-L2 规则，不写作用对象")
-
-    # 决策场景完整（白皮书 v4.1，5.8；C62：方案可写明系统外办理）
+    # 决策场景完整
     tool_of = {}  # 逻辑工具由业务活动一对一推出：tool.<ctx>.x ↔ act.<ctx>.x
     for a in (e for e in els.values() if e["_type"] == "activity"):
         tool_of["tool." + a["id"].split(".", 1)[1]] = a["id"]
@@ -841,15 +810,10 @@ def main():
             plan_tools.setdefault(src, []).extend(dst)
     recognized = {r["result"] for r in els.values() if r["_type"] == "rule" and r.get("use") == "recognize"}
     recognized |= {ed.get("to") for ed in edges if ed.get("kind") == "intent_scene" and isinstance(ed.get("to"), str)}
-    defaults = {ed.get("from") for ed in edges if ed.get("kind") == "scene_default"}
     for sc in (e for e in els.values() if e["_type"] == "scene"):
         if sc["id"] not in recognized:
             err("决策场景完整", f"{sc['id']} 没有识别它的规则或映射边")
-        if len(sc.get("plans") or []) < 2 and sc["id"] not in defaults:
-            err("决策场景完整", f"{sc['id']} 少于两个方案，也没有默认方案")
     for p in (e for e in els.values() if e["_type"] == "plan"):
-        if p.get("selection") not in SELECTIONS:
-            err("决策场景完整", f"{p['id']} 的选定方式不合法：{p.get('selection')}")
         if p.get("selection") == "ai":
             for t in plan_tools.get(p["id"], []):
                 lv = els.get(tool_of.get(t), {}).get("execution_level")
@@ -859,9 +823,6 @@ def main():
             err("决策场景完整", f"{p['id']} 写明系统外办理，又有映射边")
         if not p.get("outside") and p["id"] not in plan_tools:
             err("决策场景完整", f"{p['id']} 没有到逻辑工具的映射边，也没有写明系统外办理")
-        for k in ("applies_when", "then"):
-            if k in p:
-                err("结构", f"{p['id']} 仍写 {k}；白皮书 v4.1 改为方案启用规则和映射边（Q-165）")
 
     # 6 概念引用、7 事实可判定：文本中的“对象名.成员名”
     names = sorted(by_name, key=len, reverse=True)
@@ -876,24 +837,14 @@ def main():
                 if not any(rest.startswith(x) for x in by_name[n]):
                     err("概念引用", f"{owner} 引用了 {n} 上不存在的成员：{n}.{rest[:12]}")
     for e in els.values():
-        for k in ("condition", "rule", "pre", "when"):
+        for k in ("condition", "definition", "pre", "when"):
             check_text(e["id"], e.get(k))
         for t in (e.get("states") or {}).get("transitions", []):
             check_text(e["id"], t.get("when"))
-        for x in (e.get("post") or {}).get("attributes", []) if e["_type"] == "activity" else []:
-            o, _, m = x.partition(".")
-            if o in by_name and m in nm_rels.get(o, set()):
-                continue  # 写该对象出发的多对多引用关系（Q-239）
-            if o not in by_name or m not in by_name[o]:
-                err("概念引用", f"{e['id']} 写入的 {x} 不存在")
-        # 删除：后置结果列出活动可能删除的对象（Q-239）
-        for x in (e.get("post") or {}).get("removes", []) if e["_type"] == "activity" else []:
-            if x not in objs:
-                err("引用完整", f"{e['id']} 删除的 {x} 不是业务对象")
         # 固定写入（Q-146）：活动总是写入同一个值，或按引用取值；不由执行者填写，界面不显示为输入项
         post = (e.get("post") or {}) if e["_type"] == "activity" else {}
         for x, v in (post.get("fixed") or {}).items():
-            if x not in (post.get("attributes") or []):
+            if x not in writes_of(e):
                 err("属性写入", f"{e['id']} 固定写入的 {x} 不在写入的属性中")
                 continue
             o, _, m = x.partition(".")
@@ -908,26 +859,13 @@ def main():
                     err("属性写入", f"{e['id']} 固定写入 {x} 的值 {v} 不是合法取值")
 
     # 8 角色覆盖
-    for a in (e for e in els.values() if e["_type"] == "activity"):
-        if a["role"] not in els or els[a["role"]]["_type"] != "role":
-            err("角色覆盖", f"{a['id']} 没有有效的执行角色")
-        if a.get("confirmed_by") and els.get(a["confirmed_by"], {}).get("_type") != "role":
-            err("角色覆盖", f"{a['id']} 的确认角色不是角色：{a['confirmed_by']}")
     # 执行等级（白皮书 6.3、6.9；Q-141、Q-142）
     # agent 执行的活动：由策略触发，或有执行等级（允许由负责的人委托），至少一项；
     # 系统执行的活动：由策略触发，不写执行等级；人执行的活动：执行等级可选，表示 AI 代办时的等级
-    LEVELS = ("自动执行", "执行后复核", "执行前确认", "仅人工")
     triggered = {p.get("then") for p in els.values() if p["_type"] == "policy"}
-    for r in (e for e in els.values() if e["_type"] == "role"):
-        if r.get("kind") not in ("human", "agent", "system"):
-            err("结构", f"{r['id']} 的类型不合法：{r.get('kind')}")
     for a in (e for e in els.values() if e["_type"] == "activity"):
         kind = els.get(a["role"], {}).get("kind")
         lv = a.get("execution_level")
-        if "initiated_by" in a:
-            err("结构", f"{a['id']} 仍有 initiated_by；发起由授权推出，改写执行等级（Q-141）")
-        if lv is not None and lv not in LEVELS:
-            err("角色覆盖", f"{a['id']} 的执行等级不合法：{lv}")
         if kind == "agent":
             if lv == "仅人工":
                 err("角色覆盖", f"{a['id']} 由 agent 执行，执行等级不能是仅人工")
@@ -939,28 +877,13 @@ def main():
             if a["id"] not in triggered:
                 err("角色覆盖", f"{a['id']} 由系统执行，但没有策略触发")
     # 事件由哪些活动产生只写在活动的 post.emits 上（一处，C35），这里反推
-    emitted = set()
-    for a in (e for e in els.values() if e["_type"] == "activity"):
-        x = (a.get("post") or {}).get("emits") or []
-        emitted |= {x} if isinstance(x, str) else set(x)
+    emitted = {ev for a in els.values() if a["_type"] == "activity" for ev, _, _ in emitted_by(a)}
     for ev in (e for e in els.values() if e["_type"] == "event"):
         if ev["id"] not in emitted:
             err("引用完整", f"{ev['id']} 没有产生它的业务活动")
-    for p in (e for e in els.values() if e["_type"] == "plan"):
-        if p.get("selection") != "human" and not p.get("chosen_by"):
-            continue
-        role = els.get(p.get("chosen_by"), {})
-        if p.get("selection") == "human" and not p.get("guidance"):
-            err("角色覆盖", f"{p['id']} 由人确认但没有判断指引")
-        if role.get("_type") != "role":
-            err("角色覆盖", f"{p['id']} 的选定角色不是角色：{p.get('chosen_by')}")
     for po in (e for e in els.values() if e["_type"] == "policy"):
-        on = po["trigger"] if isinstance(po["trigger"], list) else [po["trigger"]]
-        for x in on:
-            if not (x.startswith("定时") or els.get(x, {}).get("_type") == "event"):
-                err("结构", f"{po['id']} 的触发既不是事件也不是定时：{x}")
-        if els.get(po["then"], {}).get("_type") not in ("activity", "scene"):
-            err("结构", f"{po['id']} 要做的事不是业务活动或决策场景")
+        if not po.get("trigger") and not po.get("schedule"):
+            err("结构", f"{po['id']} 既没有触发它的事件，也没有写定时")
 
     # 出处存在
     prd = PRD.read_text(encoding="utf-8")
@@ -988,13 +911,12 @@ def main():
     verified = check_exprs(els)
     check_terms(els)
     check_extensions(els)
-    check_extensions_in_design(els)
     check_single_source(els)
     check_prd_coverage(els, prd)
     check_capability_scope(els)
     check_member_keys(els)
     check_identity(els)
-    check_undefined_in_boundary(els)
+    check_undefined(els)
 
     counts = {}
     for e in els.values():
@@ -1033,11 +955,13 @@ def main():
                 e = dict(els.get(x, {}))
                 if e.get("_type") == "activity":
                     e["flow"] = flow_of.get(x)
+                if e.get("_type") == "flow":
+                    nxt |= {v for v, y in els.items() if y["_type"] == "value_stream" and x in y["flows"]}
                 if e.get("_type") in ("scene", "plan"):  # 识别、启用它的规则，方案映射到的逻辑工具对应的业务活动（v4.1）
                     nxt |= {r for r, y in els.items() if y["_type"] == "rule" and y.get("result") == x}
                 if e.get("_type") == "plan":
                     nxt |= {tool_of[t] for t in plan_tools.get(x, []) if t in tool_of}
-                for k in ("of", "flow", "capability", "role", "confirmed_by", "value_stream", "main_object", "scene", "from", "to", "applies_to", "chosen_by", "then", "result"):
+                for k in ("of", "flow", "capability", "role", "confirmed_by", "main_object", "scene", "from", "to", "applies_to", "chosen_by", "then", "result"):
                     v = e.get(k)
                     for v in v if isinstance(v, list) else [v]:
                         if isinstance(v, str) and v.partition("/")[0] in els:
@@ -1100,6 +1024,7 @@ def main():
     else:
         print("依据链文件不存在，未统计覆盖率")
 
+    check_pending(els)
     closure_hints(els)
     for w in warnings:
         print("提示：" + w)

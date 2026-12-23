@@ -11,29 +11,37 @@ import re
 import sys
 from pathlib import Path
 
+import yaml
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import expr as X  # noqa: E402
 
-# 编号前缀 -> 元模型类别
+METAMODEL = Path(__file__).resolve().parent / "metamodel.yaml"
+
+# 编号前缀 -> 类别
 KIND = {"ctx": "限界上下文", "vs": "价值流", "flow": "业务流", "cap": "业务能力", "obj": "业务对象", "fact": "业务事实",
         "rel": "对象关系", "act": "业务活动", "evt": "事件", "rule": "规则", "pol": "策略", "scn": "决策场景",
         "plan": "方案", "role": "角色", "term": "业务术语", "ext": "扩展点"}
-REL_KIND = {"composition": "组合", "reference": "引用", "association": "关联"}
-# 字段 -> 关系类别（展开时按类别取边）
-FIELD_KIND = {"applies_to": "约束", "trigger": "触发", "then": "触发", "emits": "触发", "rejudge_on": "触发", "via_tool": "触发",
-              "of": "所属", "flow": "所属", "capability": "所属", "value_stream": "所属", "main_object": "所属", "acts_on": "所属",
-              "inputs": "输入输出", "outputs": "输入输出", "by": "状态转换", "maps_to": "术语",
-              "role": "角色", "confirmed_by": "角色", "chosen_by": "角色", "recorded_by": "角色", "initiated_by": "角色",
-              "plans": "包含", "activities": "包含", "flows": "包含", "start": "状态", "end": "状态"}
-# 被指向端看到的反向标签（白皮书 5.3，C35：关系只写一端，另一端由此展示）
-INVERSE = {"capability": "所属能力", "inputs": "输入", "outputs": "输出", "main_object": "主对象", "trigger": "触发条件",
-           "then": "执行", "rejudge_on": "据此重新判定", "applies_to": "约束", "recorded_by": "录入角色", "acts_on": "作用对象",
-           "chosen_by": "选定角色", "initiated_by": "发起角色", "maps_to": "对应术语", "of": "所属对象", "by": "引起状态转换",
-           "emits": "产生", "role": "执行角色", "confirmed_by": "确认角色", "activities": "包含", "flows": "包含",
-           "value_stream": "所属价值流", "flow": "所属业务流", "plans": "包含", "via_tool": "选定后执行",
-           "serves": "使用的扩展点", "条件": "被条件引用", "pre_check": "被前置条件引用", "check": "被规则引用", "expr": "被口径引用", "when_check": "被条件引用"}
+# 编号前缀 -> 元模型的节点；规则按 use 分为四种
+NODE = {"ctx": "context", "vs": "value_stream", "flow": "flow", "cap": "capability", "obj": "object", "fact": "fact",
+        "act": "activity", "evt": "event", "pol": "policy", "scn": "scene", "plan": "plan", "role": "role", "term": "term",
+        "ext": "extension"}
+RULE_NODE = {"constraint": "constraint_rule", "calculation": "calculation_rule", "recognize": "recognize_rule", "enable": "enable_rule"}
+# 从终点看这条关系的说法：关系只写在起点，另一端由此展示
+INVERSE = {"context_of": "所在的范围", "flows": "所属价值流", "activities": "所在的业务流", "main_object": "以它为主对象的业务流",
+           "members": "所属对象", "identity": "用于标识", "recorded_by": "由它录入", "capability": "包括的活动", "role": "由它执行",
+           "confirmed_by": "由它确认", "acts_on": "作用于它的活动", "reads": "参考它的活动", "creates": "创建它的活动",
+           "writes": "写入它的活动", "removes": "删除它的活动", "transitions": "引起转换的活动", "emits": "产生它的活动",
+           "trigger": "由它触发", "then": "发起它的策略", "constrains": "对它的约束", "protects": "保护它的规则",
+           "enforced_by": "由它执行检查", "calculates": "对它的计算规则", "of": "它的业务事实", "basis": "以它为依据",
+           "rejudge_on": "由它引起重新判定", "serves": "用到的扩展点", "implements_rule": "落实它的扩展点", "maps_to": "对应的术语",
+           "refers": "被条件引用", "plans": "所属场景", "about": "针对它的场景", "recognizes": "识别它的规则", "enables": "启用它的规则",
+           "chosen_by": "由它选定", "handles": "办理时执行它的方案"}
+OBJECT_RELATIONS = ("composition", "reference", "association")
+# 关系列表中用键写明终点的
+TARGET_KEY = {"emits": "event", "activities": "activity"}
 EXPR_FIELDS = ("check", "expr", "pre_check", "when_check")
-TEXT_FIELDS = ("description", "meaning", "condition", "result", "boundary", "rule", "pre", "when", "note", "scope", "effect")
+TEXT_FIELDS = ("condition", "definition", "pre", "when")  # 其中写“对象名.成员名”的也算条件引用
 # 不进“说明字段”的键：结构另有表示
 STRUCTURAL = {"id", "name", "status", "refs", "aliases", "attributes", "states", "plans", "values", "extension_points",
               "retired_keys", "_keys", "_type", "_file"}
@@ -65,26 +73,51 @@ def _node(e: dict, kind: str, owner: str | None = None) -> dict:
     return n
 
 
+def _at(e: dict, path: str) -> list:
+    """关系写在元素的哪个键（“post.writes”这类写作路径），取出终点列表。"""
+    v = e
+    for k in path.split("."):
+        v = v.get(k) if isinstance(v, dict) else None
+    return v if isinstance(v, list) else [] if v is None else [v]
+
+
+def relations() -> list[dict]:
+    return yaml.safe_load(METAMODEL.read_text(encoding="utf-8"))["relations"]
+
+
 def build(els: dict[str, dict], glossary_text: str = "", maps: list[dict] | None = None) -> dict:
-    """maps：BA-L2 → BA-L3 映射边（方案 → 逻辑工具）；逻辑工具由业务活动一对一推出（Q-165），换算成方案 → 业务活动。"""
+    """边按元模型的关系总表生成，类别取关系名称。maps：方案 → 逻辑工具；逻辑工具由业务活动一对一推出（Q-165），换算成方案 → 业务活动。"""
     defs = glossary(glossary_text)
+    rels = relations()
+    rel_name = {r["key"]: r["name"] for r in rels}
     nodes: dict[str, dict] = {}
+    node_of: dict[str, str] = {}  # 编号 -> 元模型的节点
+    todo: list[tuple[str, dict]] = []
     for i, e in els.items():
-        kind = KIND.get(i.split(".")[0], "其他")
+        head = i.split(".")[0]
+        kind = KIND.get(head, "其他")
         nodes[i] = _node(e, kind)
+        node_of[i] = RULE_NODE.get(e.get("use") or "constraint", "") if head == "rule" else NODE.get(head, "")
+        todo.append((i, e))
         if kind == "业务术语" and e.get("definition") == "GLOSSARY.md":
             nodes[i]["fields"]["definition"] = defs.get(e["name"], "")
         for a in e.get("attributes") or []:
-            nodes[f"{i}/{a['key']}"] = _node(a, "记录属性", owner=i)
+            m = f"{i}/{a['key']}"
+            nodes[m], node_of[m] = _node(a, "记录属性", owner=i), "attribute"
+            todo.append((m, a))
         st = e.get("states")
         if st:
-            s = _node({"name": "状态", **{k: v for k, v in st.items() if k != "key"}}, "状态", owner=i)
-            nodes[f"{i}/{st.get('key', 'status')}"] = s
+            m = f"{i}/{st.get('key', 'status')}"
+            nodes[m] = _node({"name": "状态", **{k: v for k, v in st.items() if k != "key"}}, "状态", owner=i)
+            node_of[m] = "state"
+            todo.append((m, st))
         for p in e.get("plans") or []:
-            nodes[p["id"]] = _node(p, "方案", owner=i)
+            nodes[p["id"]], node_of[p["id"]] = _node(p, "方案", owner=i), "plan"
+            todo.append((p["id"], p))
         for x in e.get("extension_points") or []:  # 扩展点：所属对象的成员节点，编号是自己的 ext.*
             if x.get("status", "active") == "active":
-                nodes[x["id"]] = _node(x, "扩展点", owner=i)
+                nodes[x["id"]], node_of[x["id"]] = _node(x, "扩展点", owner=i), "extension"
+                todo.append((x["id"], x))
     # 别名：术语自己的别名；术语对应的元素以术语名和术语的别名为别名
     for i, e in els.items():
         if nodes[i]["kind"] != "业务术语":
@@ -96,70 +129,65 @@ def build(els: dict[str, dict], glossary_text: str = "", maps: list[dict] | None
                 if a not in nodes[target]["aliases"]:
                     nodes[target]["aliases"].append(a)
     edges: list[list] = []
-
-    def add(src, kind, field, inverse, dst):
-        e = [src, kind, field, inverse, dst]
-        if dst in nodes and src in nodes and e not in edges:
-            edges.append(e)
-
+    seen: set[tuple] = set()
     dangling: list[list] = []
-    ids = set(nodes)
+
+    def add(src, key, dst, field=None, inverse=None):
+        e = (src, rel_name[key], field or key, inverse or INVERSE[key], dst)
+        if dst in nodes and src in nodes and src != dst and e not in seen:
+            seen.add(e)
+            edges.append(list(e))
+
     members = _member_names(els, nodes)
-
-    def walk(src, v, field):
-        if isinstance(v, str):
-            if v in ids:
-                if v != src:
-                    add(src, FIELD_KIND.get(field, "引用"), field, INVERSE.get(field, "被引用"), v)
-            elif re.fullmatch(r"[a-z]+\.[a-z_]+\.[a-z0-9_]+", v) and [src, field, v] not in dangling:
-                dangling.append([src, field, v])  # 指向不在索引中的元素（已弃用或删除）
-        elif isinstance(v, list):
-            for x in v:
-                walk(src, x, field)
-        elif isinstance(v, dict):
-            for k, x in v.items():
-                walk(src, x, k)
-
     names = sorted({o for o, _ in members}, key=len, reverse=True)
     mention = re.compile("(" + "|".join(map(re.escape, names)) + r")\.([^\s，。；、=（）()<>]+)") if names else None
-    for i, e in els.items():
-        kind = nodes[i]["kind"]
-        if kind == "对象关系":  # 关系：起点对象 -> 终点对象，字段为关系编号
-            add(e["from"], REL_KIND.get(e.get("kind"), "关联"), i, e["name"], e["to"])
-            continue
-        for k, v in e.items():
-            if k not in ("id", "refs", "attributes", "plans", "states", "extension_points") and k not in EXPR_FIELDS:
-                walk(i, v, k)
-        for p in e.get("plans") or []:
-            add(i, "包含", "plans", INVERSE["plans"], p["id"])
-        for x in e.get("extension_points") or []:
-            if x["id"] in nodes:
-                for k, v in x.items():
-                    if k not in ("id", "refs"):
-                        walk(x["id"], v, k)
-        for t in (e.get("states") or {}).get("transitions") or []:  # 状态转换：引起转换的活动 -> 状态
-            st = f"{i}/{e['states'].get('key', 'status')}"
-            if t.get("by") in ids:
-                add(t["by"], "状态转换", "by", INVERSE["by"], st)
-            for ref, _ in X.refs(t.get("when_check")) if t.get("when_check") else []:
-                if members.get(_split(ref)):
-                    add(st, "条件引用", "when_check", INVERSE["when_check"], members[_split(ref)])
-        for f in EXPR_FIELDS:  # 受限表达式中引用的成员与事实
-            if e.get(f) is not None:
-                for ref, _ in X.refs(e[f]):
-                    target = members.get(_split(ref))
-                    if target and target != i:
-                        add(i, "条件引用", f, INVERSE[f], target)
-        if mention:  # 条件、口径文字中的“对象名.成员名”
+
+    def refer(src, e):
+        """条件和口径引用的数据：取受限表达式中的引用，没有表达式的取文字中的“对象名.成员名”。"""
+        found = [members.get(_split(ref)) for f in EXPR_FIELDS if e.get(f) is not None for ref, _ in X.refs(e[f])]
+        if mention:
             text = " ".join(str(e[k]) for k in TEXT_FIELDS if isinstance(e.get(k), str))
-            for m in mention.finditer(text):
-                target = members.get((m.group(1), m.group(2)))
-                if target and target != i and not any(x[0] == i and x[1] == "条件引用" and x[4] == target for x in edges):
-                    add(i, "条件引用", "条件", INVERSE["条件"], target)
+            found += [members.get((m.group(1), m.group(2))) for m in mention.finditer(text)]
+        for t in found:
+            if t:
+                add(src, "refers", t)
+
+    contexts = {i.split(".")[1]: i for i in els if i.startswith("ctx.")}
+    for i, e in todo:
+        kind, owner = node_of[i], nodes[i]["owner"]
+        for r in rels:
+            at = r.get("at")
+            if at is None or kind not in r["from"] or r["key"] in (*OBJECT_RELATIONS, "members", "handles"):
+                continue
+            for t in _at(e, at):
+                if isinstance(t, dict):
+                    t = t.get(TARGET_KEY.get(r["key"], "id"))
+                if not isinstance(t, str):
+                    continue
+                dst = t if t in nodes else members.get(_split(t)) if "." in t else members.get((nodes[i]["name"], t))
+                if dst is None and "/" in t:  # 对象编号/状态名称
+                    dst = members.get((nodes.get(t.partition("/")[0], {}).get("name", ""), "状态"))
+                if dst:
+                    add(i, r["key"], dst)
+                elif re.fullmatch(r"[a-z]+\.[a-z_]+\.[a-z0-9_]+", t) and [i, at, t] not in dangling:
+                    dangling.append([i, at, t])  # 指向不在索引中的元素（已弃用或删除）
+        if owner and kind in ("attribute", "state", "extension"):
+            add(owner, "members", i)
+        if kind == "state":
+            for t in e.get("transitions") or []:
+                add(t["by"], "transitions", i)
+        if kind and kind != "attribute":
+            refer(i, e)
+        for t in _at(e, "post.emits") + _at(e, "transitions"):  # 产生事件的条件、状态转换的条件
+            if isinstance(t, dict):
+                refer(i, t)
+        if nodes[i]["kind"] == "对象关系":  # 起点对象 -> 终点对象，字段为关系编号
+            add(e["from"], e.get("kind") if e.get("kind") in OBJECT_RELATIONS else "association", e["to"], i, e["name"])
+        if not owner and i.count(".") == 2 and (c := contexts.get(i.split(".")[1])):
+            add(c, "context_of", i)
     for m in maps or []:
-        if m.get("kind") == "plan_tool":
-            for t in m["to"] if isinstance(m["to"], list) else [m["to"]]:
-                add(m["from"], FIELD_KIND["via_tool"], "via_tool", INVERSE["via_tool"], "act." + t.split(".", 1)[1])
+        for t in m["to"] if isinstance(m["to"], list) else [m["to"]]:
+            add(m["from"], "handles", "act." + t.split(".", 1)[1])
     return {"nodes": dict(sorted(nodes.items())), "edges": sorted(edges), "dangling": sorted(dangling)}
 
 
@@ -177,15 +205,10 @@ def _member_names(els, nodes) -> dict[tuple[str, str], str]:
     for i, e in els.items():
         if nodes[i]["kind"] == "业务事实" and e.get("of") in nodes:
             owner = nodes[e["of"]]
-            if owner["kind"] == "业务对象":
-                out[(owner["name"], e["name"])] = i
-            else:  # 关系上的事实：挂到关系两端
-                for end in ("from", "to"):
-                    o = els[e["of"]].get(end)
-                    if o in nodes:
-                        out.setdefault((nodes[o]["name"], e["name"]), i)
+            out[(owner["name"], e["name"])] = i
         if nodes[i]["kind"] == "对象关系" and e.get("from") in nodes and e.get("to") in nodes:
             a, b = nodes[e["from"]]["name"], nodes[e["to"]]["name"]
-            out.setdefault((a, b), i)
-            out.setdefault((b, a), i)
+            out.setdefault((a, b), e["to"])
+            out.setdefault((b, a), e["from"])
+            out.setdefault((a, e["name"]), e["to"])
     return out

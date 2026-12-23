@@ -51,8 +51,8 @@ def render(objs, acts):
             out.append(f"| {t['from'] or '（新建）'} | {t['to']} | `{t['by']}` {a['name']} | {t.get('when', '—')} | "
                        f"{', '.join(t.get('refs', []))} | {NOT_R1.get(t['by'], '1')} |")
         out.append("")
-        if st.get("note"):
-            out += [f"说明：{st['note']}", ""]
+        if st.get("description"):
+            out += [f"说明：{st['description']}", ""]
     return "\n".join(out)
 
 

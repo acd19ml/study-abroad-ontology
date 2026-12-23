@@ -28,7 +28,7 @@ from server.projection import Projection
 
 HTTP_ROLES = ("consultant", "operator")
 COMMON = {"id", "created_at", "updated_at", "updated_by", "row_version", "model_version"}
-PARAM = rules.PARAM
+PARAM, EVENT = rules.PARAM, rules.EVENT
 
 
 # ---------- 情景求解：给出满足 / 不满足某条件的情景 ----------
@@ -396,7 +396,7 @@ class Builder:
         queue, linked = list(given.items()), set()
         while queue:
             ref, v = queue.pop(0)
-            if ref.startswith(PARAM):
+            if ref.startswith((PARAM, EVENT)):
                 continue
             head, _, tail = ref.partition(".")
             if ref in facts and facts[ref].retained:
@@ -870,6 +870,7 @@ def _activity(p, a, edge, conn, schema, tables, dom, call, report):
             item = solve(pol["when"], True, dom, _facts_for_expr(p))[0] if pol.get("when") else {}
             inner = {k: v for k, v in item.items() if k.startswith(rel.name + ".")}
             outer = {k: v for k, v in item.items() if not k.startswith(rel.name + ".")}
+            outer = {k: v for k, v in outer.items() if not k.startswith(EVENT)}  # 事件的内容由活动写，不能预先给
             g = _merge({**positives[0], f"{a.object}.{rel.name}": [inner]}, outer)
             if g is None:
                 continue

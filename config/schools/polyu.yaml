@@ -2,6 +2,7 @@
 code: polyu
 school_name: 香港理工大学
 school_en: The Hong Kong Polytechnic University
+short_names: [理大, PolyU]
 region: 中国香港
 timezone: Asia/Hong_Kong
 parser: polyu

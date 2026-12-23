@@ -1,5 +1,5 @@
 # 规则与策略
-# BA-L1 规则：用途（use）分约束（结果 allow / deny / escalate / flag）与计算（输出一个值）；BA-L2 的场景识别、方案启用规则在 scenes.yaml。按条件判定结论的“推导”写成业务事实口径，不在这里（白皮书 5.6）。
+# use 为 constraint 的是约束规则，为 calculation 的是计算规则；场景识别规则、方案启用规则在 scenes.yaml。按条件得出结论的写成业务事实，不在这里。
 # 条件中的“对象名.属性名”引用 objects.yaml 中的名称；作用于对象的约束即不变量。
 
 rules:
@@ -10,7 +10,6 @@ rules:
   name: 项目要求只能来自学校官网
   status: active
   use: constraint
-  strength: normative
   applies_to: [act.apply.query_requirement, act.apply.ai_extract_requirement]
   condition: 要求的来源不是学校官网（论坛、中介、往届经验等）
   check: {"any": [["参数.来源", "not in", ["学校官网"]]]}
@@ -22,7 +21,6 @@ rules:
   name: 查不到的要求不得编造
   status: active
   use: constraint
-  strength: normative
   applies_to: [act.apply.query_requirement, act.apply.ai_extract_requirement]
   condition: 知识库和官网都找不到某项要求
   check: {"any": [["参数.知识库和官网都找不到该要求", "=", "是"]]}
@@ -34,13 +32,10 @@ rules:
 - id: rule.apply.quote_required
   name: 引文与官网原文不符的要求项不采用
   status: active
-  untested: 开发集没有题目检验，发布验收前补题（工单 11）
   use: constraint
-  strength: normative
   scope: 逐项
   applies_to: act.apply.ai_extract_requirement
   condition: AI 给出的要求项没有引文，或引文不在来源页面的原文中
-  # 由扩展点 ext.apply.ai_extract_requirement 实现：页面原文只有它有，不设 check
   result: deny
   description: 只有这一项不写入，其他项照常写入
   refs: [BR-43, US-0401-AC2, Q-266, Q-270]
@@ -49,7 +44,6 @@ rules:
   name: 月度同步不覆盖手动修正
   status: active
   use: constraint
-  strength: normative
   applies_to: act.apply.sync_official_site
   condition: 该要求项有手动修正记录
   check: {"exists": "项目要求.手动修正记录", "where": ["手动修正记录.修正的要求项", "=", {"ref": "参数.要求项"}]}
@@ -64,7 +58,6 @@ rules:
   name: 同步不重列顾问核对过的项
   status: active
   use: constraint
-  strength: normative
   applies_to: act.apply.sync_official_site
   condition: 该要求项已由顾问核对，或已有手动修正记录；有长度上限的手动修正记录时，PS 长度要求确定程度也不再登记（Q-254）
   check: {"any": [{"exists": "项目要求.要求项出处", "where": {"all": [["要求项出处.要求项", "=", {"ref": "参数.要求项"}], ["要求项出处.核实方式", "=", "顾问核对"]]}}, {"exists": "项目要求.手动修正记录", "where": {"any": [["手动修正记录.修正的要求项", "=", {"ref": "参数.要求项"}], ["参数.要求项", "=", {"member": "项目要求.PS 长度要求确定程度"}]]}}]}
@@ -72,14 +65,13 @@ rules:
   result: deny
   scope: 逐项
   protects: obj.apply.pending_requirement_item
-  description: 拒绝的是再次登记待核对；页面取到了值照常写入，与核对值不同写差异记录
+  description: 拒绝的是再次登记待核对；官网取到了值照常写入，与核对值不同写差异记录
   refs: [Q-237, US-0404-AC4, Q-254]
 
 - id: rule.apply.verify_keeps_manual_correction
   name: 核对单项不覆盖手动修正
   status: active
   use: constraint
-  strength: normative
   applies_to: act.apply.verify_requirement_item
   condition: 该要求项有手动修正记录
   check: {"exists": "项目要求.手动修正记录", "where": ["手动修正记录.修正的要求项", "=", {"ref": "参数.要求项"}]}
@@ -93,7 +85,6 @@ rules:
   name: 没有核实过的原值不能确认原值
   status: active
   use: constraint
-  strength: normative
   applies_to: act.apply.verify_requirement_item
   condition: 顾问选确认原值，而该项没有核实过的出处
   check: {"all": [["参数.核对方式", "=", "确认原值"], {"not": {"exists": "项目要求.要求项出处", "where": {"all": [["要求项出处.要求项", "=", {"ref": "参数.要求项"}], ["要求项出处.核实日期", "已录入"]]}}}]}
@@ -106,7 +97,6 @@ rules:
   name: 更正须给核实后的值
   status: active
   use: constraint
-  strength: normative
   applies_to: act.apply.verify_requirement_item
   condition: 顾问选更正，却没有给出核实后的值
   check: {"all": [["参数.核对方式", "=", "更正"], ["参数.核实后的值", "未录入"]]}
@@ -119,7 +109,6 @@ rules:
   name: 确认冲突须给网申系统中核实的值
   status: active
   use: constraint
-  strength: normative
   applies_to: act.apply.confirm_conflict
   condition: 没有给出网申系统中核实的值
   check: ["参数.网申系统中核实的值", "未录入"]
@@ -132,7 +121,6 @@ rules:
   name: 最低申请条件只来自官网
   status: active
   use: constraint
-  strength: normative
   applies_to: act.apply.judge_eligibility
   condition: 判断依据用了往届录取案例或背景竞争力
   check: {"any": [["参数.判断依据", "含任一", ["往届录取案例", "背景竞争力"]]]}
@@ -146,7 +134,6 @@ rules:
   name: 没有往届案例不影响建议和投递
   status: active
   use: constraint
-  strength: normative
   applies_to: act.apply.recommend_programs
   condition: 项目没有可比较的往届录取案例
   result: allow
@@ -156,7 +143,6 @@ rules:
   name: 未达标不得改记为达标
   status: active
   use: constraint
-  strength: normative
   applies_to: obj.apply.application
   condition: 申请.达标判断 由 未达标 改为 已达标，且不是 AI 依据变化后的重新判断
   check: {"all": [["申请.达标判断", "=", "未达标"], ["参数.新达标判断", "=", "已达标"], ["参数.修改方式", "!=", "AI 依据变化重新判断"]]}
@@ -168,9 +154,7 @@ rules:
 - id: rule.apply.one_stream
   name: 一个项目只选一个分支
   status: active
-  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   use: constraint
-  strength: normative
   applies_to: obj.apply.application
   condition: 项目有分支而 申请.所选分支 为空，或选了多于一个分支
   check: {"any": [{"all": [["申请项目.分支选项", "已录入"], ["申请.所选分支", "未录入"]]}, ["参数.所选分支数", ">", 1]]}
@@ -183,7 +167,6 @@ rules:
   name: PS 准备顺序
   status: active
   use: calculation
-  strength: normative
   applies_to: obj.apply.application
   condition: 同一学生还没递交的申请（已放弃的不算）
   check: {"among": "申请", "include": ["申请.还没递交", "=", "是"], "order": [{"key": "申请.达标判断", "rank": ["已达标", "未达标"]}, {"key": "申请批次.截止日期"}], "undefined_when": ["申请.达标判断", "=", "未知"]}
@@ -194,7 +177,6 @@ rules:
   name: 申请时间表顺序
   status: active
   use: calculation
-  strength: normative
   applies_to: obj.apply.program_recommendation
   condition: 给客户的申请时间表
   check: {"among": "申请", "include": ["申请.还没递交", "=", "是"], "order": [{"key": "申请批次.截止日期"}]}
@@ -205,10 +187,9 @@ rules:
   name: 不是待递交不得记已递交
   status: active
   use: constraint
-  strength: normative
   applies_to: act.apply.record_submitted
   condition: 申请.待递交 不为 是（清单没有全部确认，或 PS 当前版本没有学生最终确认）
-  enforced_by: act.apply.record_submitted  # 条件即该活动的前置条件；约束按写入后的数据求值，记已递交后“待递交”已为否，不另设 check（Q-243）
+  enforced_by: act.apply.record_submitted
   result: deny
   description: 客户的选择意向、对修改稿的超期未回复，都不能替代申请材料清单的逐项确认
   refs: [BR-09, BR-24, BR-34, US-1101-AC2, US-0710-AC3, B13, Q-095, Q-180, Q-243]
@@ -217,10 +198,9 @@ rules:
   name: 只能在递交前放弃
   status: active
   use: constraint
-  strength: normative
   applies_to: act.apply.abandon_application
   condition: 申请.状态 = 已递交
-  enforced_by: act.apply.abandon_application  # 条件即该活动的前置条件（还没递交 = 是）；记放弃后状态已变，写入后求值永不触发（Q-244）
+  enforced_by: act.apply.abandon_application
   result: deny
   description: 业务上不存在递交后客户不再申请的情形
   refs: [BR-20, US-0709-AC1, US-1103-AC6, Q-109, Q-244]
@@ -231,7 +211,6 @@ rules:
   name: 录入的背景事实即为已确认
   status: active
   use: constraint
-  strength: normative
   applies_to: act.apply.draft_ps
   condition: 使用顾问录入的本学生背景事实
   result: allow
@@ -242,7 +221,6 @@ rules:
   name: 不得使用其他学生的经历和成稿
   status: active
   use: constraint
-  strength: normative
   applies_to: act.apply.draft_ps
   condition: 输入中有其他学生的个人经历或成稿
   check: {"any": [["参数.输入含其他学生的经历或成稿", "=", "是"]]}
@@ -255,7 +233,6 @@ rules:
   name: 资料矛盾解释不了交顾问
   status: active
   use: constraint
-  strength: normative
   applies_to: act.apply.resolve_material_conflict
   condition: 检查时间、版本和含义后仍解释不了
   check: {"any": [["参数.核对时间版本和含义后仍解释不了", "=", "是"]]}
@@ -270,7 +247,6 @@ rules:
   name: 中文确认不是生成英文的前提
   status: active
   use: constraint
-  strength: normative
   applies_to: act.apply.draft_ps
   condition: 中文稿还没经学生确认，或没有中文稿
   result: allow
@@ -281,7 +257,6 @@ rules:
   name: 超过已查明长度限制的不得判为合格
   status: active
   use: constraint
-  strength: normative
   applies_to: obj.apply.ps_version
   condition: PS 版本.状态 为 检查合格 或 学生已最终确认，且 PS 版本.是否超长 = 是
   check: {"all": [["PS 版本.状态", "in", ["检查合格", "学生已最终确认"]], ["PS 版本.是否超长", "=", "是"]]}
@@ -292,9 +267,7 @@ rules:
 - id: rule.apply.score_needs_file
   name: 成绩以成绩文件为准
   status: active
-  untested: 金标 EX-001 检验，尚未运行
   use: constraint
-  strength: normative
   applies_to: obj.apply.background_fact
   condition: 背景事实.类别 = 成绩，且 背景事实.来源 = 学生口述
   check: {"all": [["背景事实.类别", "=", "成绩"], ["背景事实.来源", "=", "学生口述"]]}
@@ -306,7 +279,6 @@ rules:
   name: 稿件计数算法
   status: active
   use: calculation
-  strength: normative
   applies_to: obj.apply.ps_version
   condition: 新版本上传、正文解析完成后
   result: >-
@@ -319,9 +291,7 @@ rules:
 - id: rule.apply.unverified_detail
   name: 背景事实中没有的经历细节要标出
   status: active
-  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   use: constraint
-  strength: normative
   applies_to: act.apply.check_ps_content
   condition: 稿件用了背景事实中没有的经历细节
   check: {"any": [["参数.用了背景事实中没有的经历细节", "=", "是"]]}
@@ -332,9 +302,7 @@ rules:
 - id: rule.apply.student_edit_content_hint
   name: 学生自改稿的内容问题只提示
   status: active
-  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   use: constraint
-  strength: normative
   applies_to: act.apply.check_ps_content
   condition: PS 版本.来源 = 学生自改，内容检查发现问题（如用了背景事实中没有的经历、与项目不匹配）
   check: {"all": [["PS 版本.来源", "=", "学生自改"], ["参数.内容检查发现问题", "=", "是"]]}
@@ -347,10 +315,9 @@ rules:
   name: 最终确认只能对已检查合格的当前版本
   status: active
   use: constraint
-  strength: normative
   applies_to: act.apply.record_final_confirmation
   condition: PS 版本.状态 不是 检查合格，或 PS 版本.是当前版本 = 否，或 申请.还没递交 = 否
-  enforced_by: act.apply.record_final_confirmation  # 条件即该活动的前置条件；记最终确认后状态已变，写入后求值恒违反（Q-244）
+  enforced_by: act.apply.record_final_confirmation
   result: deny
   description: 没有越过的例外
   refs: [BR-16, BR-18, US-0705-AC2, US-0708-AC2, US-0708-AC3, Q-077, Q-244]
@@ -359,7 +326,6 @@ rules:
   name: 已递交的申请不再修改稿件
   status: active
   use: constraint
-  strength: normative
   applies_to: act.apply.revise_ps
   condition: 申请.状态 = 已递交
   check: {"any": [["申请.状态", "=", "已递交"]]}
@@ -372,7 +338,6 @@ rules:
   name: 变化只触发重新评估
   status: active
   use: constraint
-  strength: normative
   applies_to: act.apply.assess_change_impact
   condition: 评估发现稿件或材料可能要改
   check: {"any": [["参数.评估发现稿件或材料可能要改", "=", "是"]]}
@@ -384,9 +349,7 @@ rules:
 - id: rule.apply.remind_consultant_only
   name: 提醒只发给顾问
   status: active
-  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
   use: constraint
-  strength: normative
   applies_to: act.apply.assess_change_impact
   condition: 提醒或待办的接收人不是顾问
   check: {"any": [["参数.接收人", "!=", "顾问"]]}
@@ -401,36 +364,32 @@ policies:
 - id: pol.apply.sync_on_request
   name: 按顾问要求同步
   status: active
-  untested: 开发集没有题目检验
-  trigger: evt.apply.resync_requested
+  trigger: [evt.apply.resync_requested]
   then: act.apply.sync_official_site
   refs: [US-0401-AC2, US-0403-AC7, Q-180, Q-214]
 
 - id: pol.apply.recheck_on_limit_change
   name: 长度要求变化即重新检查
   status: active
-  untested: 开发集没有题目检验
   trigger: [evt.apply.requirement_changed, evt.apply.requirement_verified, evt.apply.application_restored, evt.apply.submission_corrected]
-  when: 生效的 PS 长度上限改变、长度要求从不可用变为可用，申请恢复，或递交记录改正；申请.还没递交 = 是
-  when_check: ["申请.还没递交", "=", "是"]  # Q-231：“发生了什么变化”不在策略上判断，由重新检查的幂等保证
+  when: 申请.还没递交 = 是；由项目要求变化触发的，事件.要求项 中要有长度要求（生效的 PS 长度上限改变，或长度要求变为可用）
+  when_check: {"all": [["申请.还没递交", "=", "是"], {"any": [["事件.要求项", "未录入"], ["事件.要求项", "含任一", [{"member": "项目要求.PS 词数上限"}, {"member": "项目要求.PS 字符数上限"}, {"member": "项目要求.每个回答的词数上限"}, {"member": "项目要求.PS 长度要求确定程度"}]]]}]}
   then: act.apply.recheck_ps
   refs: [BR-17, US-0706-AC9, US-1103-AC6, Q-180, Q-215, Q-255]
 
 - id: pol.apply.refresh_checklist_on_ps_change
   name: PS 版本变化即更新清单
   status: active
-  untested: 开发集没有题目检验
   trigger: [evt.apply.ps_version_created, evt.apply.ps_final_confirmed, evt.apply.ps_final_confirmation_voided]
   when: 已发出申请材料清单，申请.还没递交 = 是
-  when_check: {"all": [["申请.申请材料清单", "已录入"], ["申请.还没递交", "=", "是"]]}  # Q-231
+  when_check: {"all": [["申请.申请材料清单", "已录入"], ["申请.还没递交", "=", "是"]]}
   then: act.apply.refresh_checklist_ps
   refs: [BR-35, US-1103-AC4, Q-180]
 
 - id: pol.apply.fetch_on_new_program
   name: 发现新项目即查官网
   status: active
-  untested: 开发集没有题目检验
-  trigger: evt.apply.program_found
+  trigger: [evt.apply.program_found]
   then: act.apply.query_requirement
   description: 将新项目、申请季和发现的项目入口页交给查询项目要求
   refs: [US-0401-AC2, US-0403-AC7, Q-178, Q-179, Q-180, Q-214]
@@ -438,8 +397,7 @@ policies:
 - id: pol.apply.monthly_sync
   name: 每月同步官网
   status: active
-  trigger: 定时：每月一次
-  schedule: monthly  # 定时策略的周期；具体时刻在部署配置（tasks.md 第 4 节，默认每月 1 日 03:00）
+  schedule: monthly
   then: act.apply.sync_official_site
   refs: [BR-05, US-0403-AC1]
 
@@ -454,59 +412,55 @@ policies:
   name: 依据变化时重新判断达标
   status: active
   trigger: [evt.apply.background_fact_changed, evt.apply.requirement_changed]
-  when: 变化涉及成绩或最低申请条件，且 申请.还没递交 = 是
-  when_check: ["申请.还没递交", "=", "是"]  # Q-231：变化是否涉及成绩或最低条件由重新判断活动处理
+  when: 申请.还没递交 = 是，且 事件.类别 = 成绩，或 事件.要求项 中有最低申请条件
+  when_check: {"all": [["申请.还没递交", "=", "是"], {"any": [["事件.类别", "=", "成绩"], ["事件.要求项", "含任一", [{"member": "项目要求.最低申请条件"}, {"member": "最低申请条件项.最低值"}]]]}]}
   then: act.apply.judge_eligibility
   refs: [BR-06, US-0505-AC4, Q-096]
 
 - id: pol.apply.language_score_supplement
   name: 已递交项目补充语言成绩
   status: active
-  trigger: evt.apply.background_fact_changed
-  when: 背景事实.成绩类型 = 语言成绩，申请.状态 = 已递交，且 申请.申请结果 未录入（等待结果）
-  when_check: {"all": [["申请.状态", "=", "已递交"], ["申请.申请结果", "未录入"]]}  # Q-231：成绩类型描述触发的变化，由目标处理
+  trigger: [evt.apply.background_fact_changed]
+  when: 事件.成绩类型 = 语言成绩，申请.状态 = 已递交，且 申请.申请结果 未录入（等待结果）
+  when_check: {"all": [["事件.成绩类型", "=", "语言成绩"], ["申请.状态", "=", "已递交"], ["申请.申请结果", "未录入"]]}
   then: act.apply.draft_school_email
   refs: [BR-32, US-1703, B12, Q-094, Q-281]
 
 - id: pol.apply.remind_on_restore
   name: 恢复时补提醒
   status: active
-  trigger: evt.apply.application_restored
-  when: 放弃期间有变化
-  when_check: null  # Q-231：只描述发生了什么变化，照样登记，由目标活动判断
+  trigger: [evt.apply.application_restored]
+  when: 事件.放弃期间有变化 = 是
+  when_check: ["事件.放弃期间有变化", "=", "是"]
   then: act.apply.assess_change_impact
   refs: [BR-22, US-0709-AC4, B12, Q-094]
 
 - id: pol.apply.check_on_counts
   name: 计数即检查
   status: active
-  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
-  trigger: evt.apply.ps_counts_recorded
+  trigger: [evt.apply.ps_counts_recorded]
   then: act.apply.check_ps
   refs: [US-0706-AC5, Q-126, Q-178]
 
 - id: pol.apply.check_content_on_new_version
   name: 新版本即检查内容
   status: active
-  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
-  trigger: evt.apply.ps_version_created
+  trigger: [evt.apply.ps_version_created]
   then: act.apply.check_ps_content
   refs: [US-0706-AC5, Q-126]
 
 - id: pol.apply.review_after_content_check
   name: 内容检查完成即交顾问确认
   status: active
-  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
-  trigger: evt.apply.ps_content_checked
+  trigger: [evt.apply.ps_content_checked]
   then: act.apply.submit_for_review
   refs: [US-0707-AC2, Q-126]
 
 - id: pol.apply.unfinished_ps_for_failed_student_edit
   name: 学生自改稿未通过规则检查
   status: active
-  untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
-  trigger: evt.apply.ps_checked
+  trigger: [evt.apply.ps_checked]
   when: PS 版本.来源 = 学生自改，且 PS 版本.状态 = 检查不合格
-  when_check: {"all": [["PS 版本.来源", "=", "学生自改"], ["PS 版本.状态", "=", "检查不合格"]]}  # Q-231
+  when_check: {"all": [["PS 版本.来源", "=", "学生自改"], ["PS 版本.状态", "=", "检查不合格"]]}
   then: scn.apply.student_edit_failed
   refs: [US-0705-AC7, Q-095]

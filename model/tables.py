@@ -20,30 +20,21 @@ OUT = ROOT / "docs/design/generated/data-tables.md"
 
 # ---------- 类型映射（实现设计第 1 节） ----------
 SCALAR = {"文本": "text", "日期": "date", "时间": "timestamptz", "枚举": "text"}
-REF_TYPES = {"引用", "角色", "文件"}
-INT_HINTS = ("count", "limit", "seq", "version_no")
+REF_TYPES = {"文件"}
+INT_HINTS = ("count", "limit", "seq", "version_no", "copies")
 
 # ---------- 表设计决定 ----------
 # 发布 1 建表的对象（Q-200），按 ER 图分组的顺序排列
 TABLES = [
     "school", "school_source_policy", "program", "program_requirement", "application_round",
-    "min_condition_item", "language_score_requirement", "document_requirement", "requirement_item_source", "pending_requirement_item", "manual_correction", "requirement_conflict", "requirement_change",
-    "student", "background_source_text", "background_fact",
-    "application", "material_checklist", "checklist_item", "ps_document", "ps_version", "ps_answer",
+    "min_condition_item", "language_score_requirement", "document_requirement", "requirement_material", "requirement_item_source", "pending_requirement_item", "manual_correction", "requirement_conflict", "requirement_change",
+    "student", "background_source_text", "background_fact", "background_fact_correction",
+    "application", "application_submit_correction", "material_checklist", "checklist_item", "ps_document", "ps_version", "ps_answer",
 ]
 
 # 由子表承载、不在本表建列的成员（第一范式，Q-204）
 SPLIT = {
     ("program", "streams"): "program_stream",
-    ("program_requirement", "required_materials"): "requirement_material",
-    ("background_fact", "corrections"): "background_fact_correction",
-    ("application", "submit_corrections"): "application_submit_correction",
-}
-# 发布 1 不建列的成员（所属功能不在发布 1）
-SKIP = {("application", "progress"): "申请进展属后续发布"}
-# 改由外键表达的成员（Q-202、Q-204）
-REPLACED = {
-    ("school_source_policy", "school"): "school_id",
 }
 
 # 外键：表 -> [(列, 目标表, 目标列, 可空, 关系或说明, 删除时)]
@@ -55,36 +46,39 @@ FKS = {
     "min_condition_item": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_min_conditions", "CASCADE")],
     "language_score_requirement": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_language_scores", "CASCADE")],
     "document_requirement": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_documents", "CASCADE")],
+    "requirement_material": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_materials", "CASCADE")],
     "requirement_item_source": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_item_sources", "CASCADE")],
     "pending_requirement_item": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_pending_items", "CASCADE")],
-    "manual_correction": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_corrections", "CASCADE")],
+    "manual_correction": [
+        ("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_corrections", "CASCADE"),
+        ("corrected_by_id", "app_user", "id", False, "rel.apply.correction_made_by", "RESTRICT"),
+    ],
     "requirement_conflict": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_conflicts", "CASCADE")],
     "requirement_change": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_changes", "CASCADE")],
+    "student": [("responsible_consultant_id", "app_user", "id", False, "rel.apply.student_responsible_consultant", "RESTRICT")],
     "background_source_text": [("student_id", "student", "id", False, "rel.apply.student_has_source_texts", "CASCADE")],
     "background_fact": [("student_id", "student", "id", False, "rel.apply.student_has_facts", "CASCADE")],
+    "background_fact_correction": [("background_fact_id", "background_fact", "id", False, "rel.apply.fact_has_corrections", "CASCADE")],
     "application": [
         ("student_id", "student", "id", False, "rel.apply.application_of_student", "RESTRICT"),
         ("program_id", "program", "id", False, "申请项目（申请的身份，Q-202）", "RESTRICT"),
         ("program_requirement_id", "program_requirement", "id", False, "rel.apply.application_uses_requirement", "RESTRICT"),
+        ("target_round_id", "application_round", "id", True, "rel.apply.application_targets_round", "RESTRICT"),
     ],
+    "application_submit_correction": [("application_id", "application", "id", False, "rel.apply.application_has_submit_corrections", "CASCADE")],
     "material_checklist": [("application_id", "application", "id", False, "rel.apply.application_has_checklist", "CASCADE")],
-    "checklist_item": [("material_checklist_id", "material_checklist", "id", False, "rel.apply.checklist_has_items", "CASCADE")],
+    "checklist_item": [
+        ("material_checklist_id", "material_checklist", "id", False, "rel.apply.checklist_has_items", "CASCADE"),
+        ("final_version_id", "ps_version", "id", True, "rel.apply.item_refers_version", "RESTRICT"),
+    ],
     "ps_document": [("application_id", "application", "id", False, "rel.apply.application_has_ps", "RESTRICT")],
     "ps_version": [("ps_document_id", "ps_document", "id", False, "rel.apply.document_has_versions", "CASCADE")],
     "ps_answer": [("ps_version_id", "ps_version", "id", False, "rel.apply.version_has_answers", "CASCADE")],
 }
-# 引用、角色、文件类型成员的外键目标
+# 文件类型成员的外键目标
 REF_TARGET = {
-    ("manual_correction", "corrected_by"): ("app_user", "RESTRICT"),
-    ("student", "responsible_consultant"): ("app_user", "RESTRICT"),
     ("background_source_text", "file"): ("stored_file", "RESTRICT"),
-    ("application", "target_round"): ("application_round", "RESTRICT"),
-    ("checklist_item", "final_version"): ("ps_version", "RESTRICT"),
     ("ps_version", "source_file"): ("stored_file", "RESTRICT"),
-}
-REF_REL = {
-    ("application", "target_round"): "rel.apply.application_targets_round",
-    ("checklist_item", "final_version"): "rel.apply.item_refers_version",
 }
 
 # 唯一约束：模型身份，或身份的物理表达
@@ -97,6 +91,7 @@ UNIQUE = {
     "min_condition_item": [("program_requirement_id", "score_item")],
     "language_score_requirement": [("program_requirement_id", "exam")],
     "document_requirement": [("program_requirement_id", "document_name")],
+    "requirement_material": [("program_requirement_id", "material")],
     "requirement_item_source": [("program_requirement_id", "item")],
     "pending_requirement_item": [("program_requirement_id", "item")],  # 每项最多一条当前待核对（Q-215）
     "manual_correction": [("program_requirement_id", "corrected_item", "corrected_at")],
@@ -105,7 +100,9 @@ UNIQUE = {
     "student": [("name", "created_on")],
     "background_source_text": [("student_id", "pasted_at")],
     "background_fact": [("student_id", "fact_no")],
+    "background_fact_correction": [("background_fact_id", "corrected_at")],
     "application": [("student_id", "program_id", "season")],
+    "application_submit_correction": [("application_id", "corrected_at")],
     "material_checklist": [("application_id",)],
     "checklist_item": [("material_checklist_id", "material")],
     "ps_document": [("application_id",)],
@@ -146,28 +143,6 @@ CHILD = {
         cols=[("program_id", "uuid", False, "FK → program.id ON DELETE CASCADE", "申请项目"),
               ("stream", "text", False, "", "分支；没有分支的项目记一行空字符串，作为唯一的默认分支")],
         unique=[("program_id", "stream")]),
-    "requirement_material": dict(
-        source="obj.apply.program_requirement 材料要求",
-        cols=[("program_requirement_id", "uuid", False, "FK → program_requirement.id ON DELETE CASCADE", "项目要求"),
-              ("material", "text", False, "", "材料，官网原文"),
-              ("category", "text", False, "CHECK (category IN ('ps', 'document', 'other'))", "类别：PS、其他文书、其他；由该校解析规则标出（Q-241、Q-266）"),
-              ("copies", "integer", True, "", "份数；官网没写为空"),
-              ("necessity", "text", True, "CHECK (necessity IN ('required', 'optional'))", "是否必交；官网没写为空"),
-              ("note", "text", True, "", "说明，如开具时间、附带证明")],
-        unique=[("program_requirement_id", "material")]),
-    "background_fact_correction": dict(
-        source="obj.apply.background_fact 更正记录",
-        cols=[("background_fact_id", "uuid", False, "FK → background_fact.id ON DELETE CASCADE", "背景事实"),
-              ("corrected_at", "timestamptz", False, "", "更正时间"),
-              ("old_content", "text", True, "", "旧内容（补充时为空）"),
-              ("new_content", "text", False, "", "新内容；学生对真实性的说明按原话记")],
-        unique=[("background_fact_id", "corrected_at")]),
-    "application_submit_correction": dict(
-        source="obj.apply.application 递交记录改正",
-        cols=[("application_id", "uuid", False, "FK → application.id ON DELETE CASCADE", "申请"),
-              ("corrected_at", "timestamptz", False, "", "改正时间"),
-              ("reason", "text", False, "", "原因（必填）")],
-        unique=[("application_id", "corrected_at")]),
 }
 ASSOC = {
     "background_fact__background_source_text": dict(
@@ -202,6 +177,8 @@ GROUPS = [
 
 
 REL_NAMES: dict[str, str] = {}
+CARDINALITY: dict[str, str] = {}  # 关系编号 -> 基数
+REFERENCE_COLS = ("responsible_consultant_id", "corrected_by_id", "target_round_id", "final_version_id")  # 从起点指向终点的外键，可空由基数决定
 FACTS: dict[str, dict] = {}
 FACT_OF = {"fact_ps_over_limit": "fact.apply.ps_over_limit"}
 
@@ -209,6 +186,7 @@ FACT_OF = {"fact_ps_over_limit": "fact.apply.ps_over_limit"}
 def load():
     data = yaml.safe_load(OBJECTS.read_text())
     REL_NAMES.update({r["id"]: r["name"] for r in data["relations"]})
+    CARDINALITY.update({r["id"]: r.get("cardinality", "") for r in data["relations"]})
     FACTS.update({f["id"]: f for f in data["facts"]})
     return {o["id"].split(".")[-1]: o for o in data["objects"]}
 
@@ -239,29 +217,20 @@ def build(objs):
         o = objs[name]
         identity = set(o.get("identity") or [])
         cols = [("id", "uuid", False, "PK", "")]
-        fk_list = []
         for c, tgt, tcol, nullable, why, on_del in FKS.get(name, []):
             cols.append((c, "uuid", nullable, f"FK → {tgt}.{tcol} ON DELETE {on_del}", why))
-            fk_list.append(c)
+            if (many := CARDINALITY.get(why, "").rpartition(":")[2]) and c in REFERENCE_COLS and nullable != many.startswith("0"):
+                raise ValueError(f"{name}.{c} 可空与关系 {why} 的基数不一致")
         for c, t, nullable, why in EXTRA_COLS.get(name, []):
             cols.append((c, t, nullable, "", why))
         for a in o.get("attributes", []):
             key = a["key"]
-            if (name, key) in SPLIT or (name, key) in SKIP:
+            if (name, key) in SPLIT:
                 continue
             nullable = ("when_empty" in a) and (a["name"] not in identity)
-            if (name, key) in REPLACED:
-                col = REPLACED[(name, key)]
-                if col in fk_list:
-                    continue
-                tgt = "requirement_material" if col == "requirement_material_id" else "school"
-                cols.append((col, "uuid", False, f"FK → {tgt}.id ON DELETE RESTRICT", f"{a['name']}（改由外键表达）"))
-                continue
             if a.get("type") in REF_TYPES:
                 tgt, on_del = REF_TARGET[(name, key)]
-                rel = REF_REL.get((name, key), "")
-                cols.append((key + "_id", "uuid", nullable, f"FK → {tgt}.id ON DELETE {on_del}",
-                             a["name"] + (f"（{rel}）" if rel else "")))
+                cols.append((key + "_id", "uuid", nullable, f"FK → {tgt}.id ON DELETE {on_del}", a["name"]))
                 continue
             cons = ""
             if a.get("values"):
@@ -338,11 +307,11 @@ def mermaid(tables, group):
     return "\n".join(lines)
 
 
-def render(tables):
+def render(tables, objs):
     out = ["# 数据表明细（发布 1）", "",
            "> 本文件由 `python3 model/tables.py` 从 BA-L1 生成，不手改。映射规则、模型之外的表、偏离与待确认见[实现设计](../implementation.md)第 1 节。", "",
            f"- 每张业务表另有通用列：{COMMON}；子表、事实表同样带通用列，关联表只有两侧外键。",
-           "- 可空：身份成员和外键不可空；模型写了“为空时”的成员可空；其余不可空（Q-204）。",
+           "- 可空：身份成员不可空；外键按关系基数，终点为 0..1 的可空；模型写了“为空时”的成员可空；其余不可空（Q-204）。",
            "- 枚举列和状态列带 CHECK 约束，取值为模型的取值编号。",
            "- 索引：外键列都建索引，已是主键或唯一约束首列的不重复建；另按查询需要建的在各表末尾列出。", ""]
     out += ["## ER 图", "",
@@ -367,14 +336,15 @@ def render(tables):
         out.append("")
     out += ["## 入口检查的跨表一致性", "", "复合外键做不到的，由业务活动入口检查：", ""]
     out += [f"- `{c}`：{why}" for c, why, _ in ENTRY_CHECKS]
-    out += ["", "## 发布 1 不建列的成员", ""]
-    out += [f"- `{t}.{k}`：{why}" for (t, k), why in SKIP.items()]
+    out += ["", "## 发布 1 不建表的对象", "", "所属功能不在发布 1："]
+    out += [f"- {o['name']}（`{o['id']}`）" for o in objs.values() if o.get("status") == "active" and o["id"].split(".")[-1] not in TABLES]
     out.append("")
     return "\n".join(out)
 
 
 def main():
-    text = render(build(load()))
+    objs = load()
+    text = render(build(objs), objs)
     if "--check" in sys.argv:
         if not OUT.exists() or OUT.read_text() != text:
             print(f"{OUT.relative_to(ROOT)} 与模型不一致，请运行 python3 model/tables.py")

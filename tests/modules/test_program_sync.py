@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from server import tasks, worker
+from server.activity import ADAPTER
 from server.db.migrate import migrate
 from server.main import create_app, login
 
@@ -390,8 +391,28 @@ def test_a_score_the_site_no_longer_asks_for_is_removed_and_recorded_once(env):
         out = real(inputs)
         return {**out, "最低申请条件项": [c for c in out["最低申请条件项"] if c["成绩项"] != "雅思总分"]}
 
-    reg.provides(SITE_PARSER)(fewer)
+    reg.provides(SITE_PARSER, ADAPTER)(fewer)
     for _ in range(2):  # 第二次不再有变化：已经移除
         env.resync()
     changes = [(c["old_value"], c["new_value"]) for c in env.detail(R05)["requirements"][0]["changes"] if c["item"] == "min_conditions:雅思总分"]
     assert len(changes) == 1 and changes[0][0] and not changes[0][1]
+
+
+def test_a_change_tells_which_requirements_changed_and_the_first_record_tells_none(env):
+    env.resync()
+    env.page["edit"] = lambda url, html: html.replace("HK$", "HKD ") if "on-offer" in url else html
+    env.resync()
+    with psycopg.connect(env.db) as c:
+        payloads = [r[0] for r in c.execute("SELECT payload FROM event WHERE event_id = 'evt.apply.requirement_changed'")]
+    assert {} in payloads and [x for x in payloads if x and x != {"要求项": ["tuition_fee"]}] == []
+    assert {"要求项": ["tuition_fee"]} in payloads
+
+
+def test_school_short_names_come_from_the_school_configuration_and_follow_it(env):
+    env.resync()
+    with psycopg.connect(env.db, autocommit=True) as c:
+        names = "SELECT short_names FROM school"
+        assert c.execute(names).fetchone()[0] == ["浸大", "HKBU"]
+        c.execute("UPDATE school SET short_names = NULL")
+        env.resync()
+        assert c.execute(names).fetchone()[0] == ["浸大", "HKBU"]

@@ -12,7 +12,7 @@ stateDiagram-v2
   state "已递交" as submitted
   state "已放弃" as abandoned
   [*] --> preparing : 记录选择意向
-  preparing --> submitted : 记录已递交 [申请.待递交 = 是]
+  preparing --> submitted : 记录已递交
   preparing --> abandoned : 记录放弃
   abandoned --> preparing : 恢复申请
   submitted --> preparing : 改正递交记录
@@ -21,12 +21,12 @@ stateDiagram-v2
 | 从 | 到 | 业务活动 | 条件 | 出处 | 发布 |
 |---|---|---|---|---|---|
 | （新建） | 准备中 | `act.apply.record_intention` 记录选择意向 | — | US-1103-AC1 | 1 |
-| 准备中 | 已递交 | `act.apply.record_submitted` 记录已递交 | 申请.待递交 = 是 | BR-34, US-1103-AC3, US-0710-AC3 | 1 |
+| 准备中 | 已递交 | `act.apply.record_submitted` 记录已递交 | — | BR-34, US-1103-AC3, US-0710-AC3 | 1 |
 | 准备中 | 已放弃 | `act.apply.abandon_application` 记录放弃 | — | BR-20, US-1103-AC5 | 1 |
 | 已放弃 | 准备中 | `act.apply.restore_application` 恢复申请 | — | BR-20, US-1103-AC5 | 1 |
 | 已递交 | 准备中 | `act.apply.correct_submitted` 改正递交记录 | — | US-1103-AC6, Q-180 | 1 |
 
-说明：只存准备中、已递交、已放弃三个状态；界面上的“待递交”由业务事实“待递交”算出，出新版本、上限变化后自然正确，不需要退回类的转换（Q-180）。已递交在业务上没有撤回或递交后放弃，只有记错时的改正（US-1103-AC6）。
+说明：待递交不是状态，由业务事实“待递交”得出，出新版本、上限变化后随之改变，不需要退回类的转换（Q-180）。已递交在业务上没有撤回或递交后放弃，只有记错时的改正（US-1103-AC6）。
 
 ## PS 版本（`obj.apply.ps_version`）
 
@@ -44,7 +44,7 @@ stateDiagram-v2
   [*] --> pending_check : 上传手动稿件
   pending_check --> check_passed : 检查 PS [PS 版本.是否超长 = 否]
   pending_check --> check_failed : 检查 PS [PS 版本.是否超长 = 是]
-  check_passed --> student_final_confirmed : 记录学生最终确认 [PS 版本.是当前版本 = 是]
+  check_passed --> student_final_confirmed : 记录学生最终确认
   student_final_confirmed --> check_passed : 撤销学生最终确认
   pending_check --> check_passed : 重新检查 PS [PS 版本.是否超长 = 否]
   pending_check --> check_failed : 重新检查 PS [PS 版本.是否超长 = 是]
@@ -61,7 +61,7 @@ stateDiagram-v2
 | （新建） | 待检查 | `act.apply.upload_manual_draft` 上传手动稿件 | — | BR-16, US-0705-AC5, Q-176 | 1 |
 | 待检查 | 检查合格 | `act.apply.check_ps` 检查 PS | PS 版本.是否超长 = 否 | US-0706 | 1 |
 | 待检查 | 检查不合格 | `act.apply.check_ps` 检查 PS | PS 版本.是否超长 = 是 | BR-17, US-0706-AC2 | 1 |
-| 检查合格 | 学生已最终确认 | `act.apply.record_final_confirmation` 记录学生最终确认 | PS 版本.是当前版本 = 是 | BR-18, US-0708-AC3 | 1 |
+| 检查合格 | 学生已最终确认 | `act.apply.record_final_confirmation` 记录学生最终确认 | — | BR-18, US-0708-AC3 | 1 |
 | 学生已最终确认 | 检查合格 | `act.apply.undo_final_confirmation` 撤销学生最终确认 | — | Q-180 | 1 |
 | 待检查 | 检查合格 | `act.apply.recheck_ps` 重新检查 PS | PS 版本.是否超长 = 否 | Q-180 | 1 |
 | 待检查 | 检查不合格 | `act.apply.recheck_ps` 重新检查 PS | PS 版本.是否超长 = 是 | BR-17, Q-180 | 1 |

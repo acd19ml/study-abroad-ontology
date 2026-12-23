@@ -53,10 +53,10 @@ def test_every_mapped_table_and_column_exists(empty_db):
 
 def test_every_post_attribute_of_a_stored_object_is_in_the_write_scope():
     acts = {a["id"]: a for a in yaml.safe_load((ROOT / "model/contexts/apply/activities.yaml").read_text(encoding="utf-8"))["activities"]}
-    lost = []
+    lost, checked = [], 0
     for aid, a in PROJ["activities"].items():
         post = acts[aid].get("post") or {}
-        for x in post.get("attributes", []):
+        for x in post.get("writes", []):
             obj, _, member = x.partition(".")
             o = PROJ["objects"].get(obj)
             if o is None or member not in o["members"]:
@@ -65,12 +65,14 @@ def test_every_post_attribute_of_a_stored_object_is_in_the_write_scope():
             table, col = (spec["list"]["table"], spec["list"]["column"]) if "list" in spec else (o["table"], spec["column"])
             if col not in a.get("writes", {}).get(table, []) + list(a.get("fixed", {}).get(table, {})):
                 lost.append(f"{aid}: {x}")
+            checked += 1
     assert lost == []
+    assert checked > 50
 
 
 def test_transitions_and_policies_carry_their_conditions():
     with_when = [t for o in PROJ["objects"].values() for t in (o.get("states") or {}).get("transitions", []) if t.get("when")]
-    assert len(with_when) == 9  # 含 Q-261 的“不再超长即恢复合格”
+    assert len(with_when) == 7  # 与活动的前置条件相同的不重复写（Q-284）
     assert all(t["to"] in PROJ["objects"][n]["members"]["状态"]["values"]
                for n, o in PROJ["objects"].items() for t in (o.get("states") or {}).get("transitions", []))
-    assert sum(1 for p in PROJ["policies"] if p.get("when")) == 5
+    assert sum(1 for p in PROJ["policies"] if p.get("when")) == 6

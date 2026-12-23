@@ -27,12 +27,13 @@ US-0103-AC7:
 US-0103-AC8:
   - gap: 签约前初步匹配在后续发布，轮到该发布时深入建模（Q-174，OQ-31）
 US-0403-AC6:
-  - {at: act.apply.acknowledge_requirement_changes, p: 这些变化不再列在工作台}
-  - {at: obj.apply.application/要求变化已知悉到, p: 工作台只列在它之后}
+  - {at: act.apply.acknowledge_requirement_changes, p: 这些变化不再列为待办}
+  - nonmodel: 待办列在工作台，属于界面
+  - {at: obj.apply.application/要求变化已知悉到, p: 只有在它之后}
 US-0504-AC5:
   - {at: act.apply.record_intention, p: 发布 1 从项目知识库直接选}
 US-0504-AC6:
-  - {at: obj.apply.application/目标批次, p: 建立申请时默认为还没截止的最早一批，顾问可以改选}
+  - {at: rel.apply.application_targets_round, p: 建立申请时默认为还没截止的最早一批，顾问可以改选}
   - {at: fact.apply.round_window, p: 所有批次都已截止时为本申请季已截止}
   - {at: act.apply.change_target_round, p: 改选同一项目同一申请季的另一批次}
 US-0401-AC1:
@@ -64,7 +65,7 @@ US-0401-AC6:
 US-0401-AC8:
   - {at: obj.apply.school/国家或地区, p: 项目知识库列表按它分组}
   - nonmodel: 列表页的分组、显示哪些列和排序属于界面（Q-229）
-  - gap: 学校没有“学校简称”属性，工单 28 补（Q-289）
+  - {at: obj.apply.school/学校简称, p: 按简称查找学校时用}
 US-0401-AC9:
   - {at: obj.apply.application_round, p: 一个项目的申请往往分为多个批次}
   - {at: obj.apply.application_round/滚动录取, p: 官网写“额满即止”等、没有固定截止的为是}
@@ -74,7 +75,9 @@ US-0401-AC10:
   - {at: obj.apply.program_requirement/语言成绩是否需要, p: 官网写明不要求语言成绩的如实记}
   - {at: obj.apply.language_score_requirement, p: 每种考试一条}
   - {at: obj.apply.document_requirement, p: 发布 1 只展示，并作为材料列入申请材料清单，不起草、不检查}
-  - {at: obj.apply.program_requirement/材料要求, p: 份数、是否必交和说明}
+  - {at: obj.apply.requirement_material/份数, p: 要求递交的份数}
+  - {at: obj.apply.requirement_material/是否必交, p: 选交}
+  - {at: obj.apply.requirement_material/说明, p: 对这份材料的说明}
   - {at: obj.apply.pending_requirement_item, p: 记为“官网没写”，不列为待核对}
 US-0401-AC11:
   - {at: obj.apply.program_requirement/全校一般入学要求, p: 与项目自己的最低申请条件同时适用}
@@ -157,7 +160,7 @@ US-0502-AC2:
 US-0503-AC2:
   - {at: obj.apply.program_recommendation, p: 供客户选择是否申请}
 US-0503-AC3:
-  - {at: cap.apply.school_planning, p: 尚未定义：申请时间表遇到多轮截止或截止未知时如何显示}
+  - gap: 截止未知时时间表怎样显示未定（OQ-10）；多轮截止按目标批次（Q-181）
 US-0504-AC1:
   - {at: obj.apply.program_recommendation/是否申请, p: 不等于递交授权}
   - {at: rule.apply.checklist_before_submit, p: 不能替代申请材料清单的逐项确认}
@@ -195,7 +198,7 @@ US-0507-AC1:
 US-0507-AC2:
   - {at: rule.apply.timeline_order, p: 与 PS 准备顺序是两回事}
 US-0507-AC3:
-  - {at: cap.apply.school_planning, p: PS 准备顺序中截止相同或达标未知时如何排}
+  - gap: PS 准备顺序中截止相同或达标未知时怎样排未定（OQ-10）
 US-0508-AC1:
   - {at: cap.apply.school_planning, p: 客户换方向或换项目不重新协商、不加费}
 US-0601-AC1:
@@ -208,7 +211,7 @@ US-0601-AC3:
 US-0601-AC4:
   - {at: obj.apply.client_material, p: 不要求材料收齐才开始服务}
 US-0601-AC5:
-  - {at: cap.apply.background_facts, p: 尚未定义：没有获奖、没有四六级、语言成绩未出等情况下客户材料的状态怎么记}
+  - gap: 没有获奖、没有四六级、语言成绩未出等情况下客户材料的状态未定（OQ-11）
 US-0602-AC2:
   - {at: cap.apply.background_facts, p: 系统不读取微信、不自动给客户发消息，沟通内容由顾问录入}
 US-0603-AC1:
@@ -223,7 +226,7 @@ US-0603-AC4:
   - {at: act.apply.extract_background_facts, p: 草稿经顾问逐条确认后}
   - {at: obj.apply.background_source_text/原文, p: 从上传文件读出的全文，不改写}
 US-0603-AC5:
-  - {at: obj.apply.background_fact/更正记录, p: 学生对真实性的说明（如“采访其实没做”）按原话记为更正或限定}
+  - {at: obj.apply.background_fact_correction, p: 学生对真实性的说明（如“采访其实没做”）按原话记为更正或限定}
 US-0603-AC6:
   - {at: act.apply.extract_background_facts, p: 编造请求单列给顾问并提示 PS 不能写背景事实中没有的经历}
 US-0603-AC7:
@@ -337,7 +340,8 @@ US-0705-AC9:
 US-0711-AC1:
   - nonmodel: 页面结构，属于界面设计（设计稿），不是业务语义
 US-0711-AC2:
-  - {at: obj.apply.check_comment/所指原文, p: 界面据此在正文中高亮}
+  - {at: obj.apply.check_comment/所指原文, p: 据此能在正文中找到所指的位置}
+  - nonmodel: 在正文中高亮属于界面
 US-0711-AC3:
   - nonmodel: 版本对比是界面功能，依据 PS 版本的正文
 US-0711-AC4:
@@ -381,7 +385,7 @@ US-0707-AC4:
   - {at: obj.apply.check_comment, p: AI 判断得对不对的评价记在平台的观测记录中}
   - {at: act.apply.revise_ps, p: 这一版顾问认同的检查意见}
 US-0707-AC5:
-  - {at: obj.apply.check_comment/意见类别, p: 检查单按类别分组显示}
+  - {at: obj.apply.check_comment/意见类别, p: 检查意见按类别分组交给顾问}
   - {at: obj.apply.check_comment/意见类别, p: 底线问题没处理完也不拦记录学生最终确认}
 US-0707-AC6:
   - {at: obj.apply.ps_version/交顾问确认时间, p: 交给顾问的时间}
@@ -391,7 +395,7 @@ US-0707-AC3:
 US-0707-AC1:
   - {at: obj.apply.ps_version/交付说明, p: 采用的关键要求及出处、使用的背景依据、检查结果、需要顾问决定的问题}
 US-0708-AC1:
-  - {at: act.apply.record_final_confirmation, p: 学生在微信中最终确认，顾问点“学生已定稿”记下，不需要附依据}
+  - {at: act.apply.record_final_confirmation, p: 学生在微信中最终确认后由顾问记下，不需要附依据}
   - {at: cap.apply.writing, p: 系统建成后由学生在系统中确认}
 US-0708-AC2:
   - {at: rule.apply.final_confirm_checked_current, p: 没有越过的例外}
@@ -402,7 +406,7 @@ US-0708-AC4:
   - {at: fact.apply.reviewed_ps, p: PS 版本.状态 为 学生已最终确认}
 US-0708-AC5:
   - {at: act.apply.undo_final_confirmation, p: 记错时撤销，版本回到检查合格，留下撤销记录}
-  - {at: act.apply.recheck_ps, p: 原已最终确认的最终确认作废、工作台列出}
+  - {at: act.apply.recheck_ps, p: 原已最终确认的最终确认作废，提醒顾问}
 US-0709-AC1:
   - {at: act.apply.abandon_application, p: 递交前任何时候都可以放弃，不记原因}
 US-0709-AC2:
@@ -435,19 +439,19 @@ US-1101-AC3:
 US-1101-AC4:
   - {at: obj.apply.checklist_item, p: 或所选分支}
 US-1101-AC5:
-  - {at: act.apply.record_checklist_confirmation, p: 顾问点“客户已确认”逐项记下}
+  - {at: act.apply.record_checklist_confirmation, p: 由顾问逐项记下}
   - {at: act.apply.record_checklist_confirmation, p: 改为客户在系统中自己确认}
 US-1101-AC6:
   - {at: obj.apply.checklist_item/材料, p: 如 PS、CV、推荐信、成绩单、语言成绩、所选分支}
 US-1101-AC7:
   - {at: act.apply.send_checklist, p: "申请.材料已全部定稿 = 是"}
-  - {at: obj.apply.checklist_item/最终版本, p: 这一项对应的最终版本}
+  - {at: rel.apply.item_refers_version, p: 这一项对应的最终版本}
 US-1101-AC8:
   - {at: act.apply.replace_checklist_material, p: 这一项确认失效、要重新确认}
   - {at: act.apply.replace_checklist_material, p: 其他项的确认保留}
   - {at: act.apply.refresh_checklist_ps, p: 清空清单中 PS 项的确认日期}
 US-1101-AC9:
-  - {at: act.apply.record_checklist_confirmation, p: 点“客户确认了全部”一次记下所有待确认项}
+  - {at: act.apply.record_checklist_confirmation, p: 也可以一次记下所有待确认项}
   - {at: act.apply.undo_checklist_confirmation, p: 记错时撤销，清空确认日期，留下撤销记录}
 US-1102-AC1:
   - {at: cap.apply.submission, p: 递交后由顾问在系统中记录}
@@ -477,7 +481,7 @@ US-1104-AC2:
   - {at: act.apply.record_result, p: 记录申请结果或申请进展}
   - {at: "GLOSSARY:申请结果", p: 未录入时为等待结果}
 US-1104-AC3:
-  - {at: obj.apply.application/申请进展, p: 候补、面试邀请等过程记录，不算申请结果}
+  - {at: obj.apply.application_progress, p: 候补、面试邀请等，不算申请结果}
 US-1501-AC1:
   - {at: cap.apply.post_offer, p: 只包括留位费提醒和补交材料}
 US-1501-AC2:
@@ -497,7 +501,7 @@ US-1601-AC4:
 US-1602-AC1:
   - {at: cap.apply.career_service, p: 实习方向建议、投递渠道}
 US-1602-AC2:
-  - {at: cap.apply.career_service, p: 尚未定义：申请期实习辅导各项的完成条件}
+  - gap: 申请期实习辅导各项的完成条件未定（OQ-14）
 US-1701-AC1:
   - {at: act.apply.assess_change_impact, p: 新经历影响该学生的背景、素材、相关判断与建议}
 US-1701-AC2:
@@ -651,7 +655,7 @@ BR-36:
 BR-37:
   - {at: "GLOSSARY:申请状态", p: 录取（含有条件录取）、被拒、等待结果}
   - {at: act.apply.record_result, p: 记录申请结果或申请进展}
-  - {at: obj.apply.application/申请进展, p: 不算申请结果}
+  - {at: obj.apply.application_progress, p: 不算申请结果}
 BR-40:
   - {at: rule.apply.count_algorithm, p: 连续的非空白字符算一个词}
   - {at: rule.apply.count_algorithm, p: 首尾空白不计}
@@ -674,7 +678,7 @@ BR-38:
   - {at: act.apply.revise_ps, p: 'execution_level": "执行后复核'}
   - {at: act.apply.resolve_material_conflict, p: 'execution_level": "执行后复核'}
   - {at: act.apply.draft_school_email, p: 'execution_level": "执行后复核'}
-  - {at: obj.apply.student/负责顾问, p: 顾问凭负责关系查看和处理这个学生及其申请、稿件}
+  - {at: rel.apply.student_responsible_consultant, p: 顾问凭负责关系查看和处理这个学生及其申请、稿件}
 US-0701-AC6:
   - {at: act.apply.draft_ps, p: 支持不了的在正文中标“待补”并列进缺少的资料}
   - {at: act.apply.draft_ps, p: 不把已有经历改写成题目要的情形}

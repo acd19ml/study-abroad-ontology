@@ -6,8 +6,8 @@ roles:
   name: 顾问
   status: active
   kind: human
-  description: 用户本人，系统唯一使用者；负责咨询、制作材料、录入学生和客户的确认、记录网申已递交
-  refs: [B8, GLOSSARY]
+  description: 机构中的顾问，有多位，各自负责自己的学生；负责咨询、制作材料、录入学生和客户的确认、记录网申已递交
+  refs: [B8, GLOSSARY, Q-278]
 
 - id: role.apply.ai_assistant
   name: AI 助手
@@ -20,7 +20,7 @@ roles:
   name: 系统
   status: active
   kind: system
-  description: 按规则和策略确定性地完成的工作，如字数检查、交顾问确认；不调用大模型，结果可重复，不需要执行等级
+  description: 按规则和策略确定性地完成的工作，如字数检查、交顾问确认；同样的数据每次结果相同，不需要执行等级
   refs: [Q-129, Q-142]
 
 - id: role.apply.student

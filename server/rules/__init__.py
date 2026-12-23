@@ -164,6 +164,8 @@ class _Given(dict):
             return True
         if not isinstance(ref, str):
             return False
+        if ref.startswith(EVENT):
+            return True
         reachable, row = self._row_for(ref)
         if row is None:
             return reachable and self._is_member(ref)
@@ -178,6 +180,8 @@ class _Given(dict):
         self._system(ref)
         if ref in self.inputs:
             return self.inputs[ref]
+        if ref.startswith(EVENT):
+            return None
         reachable, row = self._row_for(ref)
         if row is None:
             if reachable and self._is_member(ref):
@@ -189,6 +193,7 @@ class _Given(dict):
 
 
 PARAM = "参数."  # 表达式语言的保留前缀：活动的输入参数（受限表达式约定，非业务术语）
+EVENT = "事件."  # 保留前缀：触发策略的事件携带的数据；事件没有带的按未录入
 _SYSTEM_PARAMS: dict = {}
 
 
@@ -207,9 +212,9 @@ def system_param(name: str, p: Projection, target: ObjRef, conn):
     return fn(p, target, conn) if fn else None
 
 
-def _situation(p: Projection, target: ObjRef, inputs: dict, conn) -> X.Situation3:
+def _situation(p: Projection, target: ObjRef, inputs: dict, conn, event: dict | None = None) -> X.Situation3:
     ctx = _Ctx(p, conn)
-    given = _Given(ctx, ctx.row(*target), {PARAM + k: v for k, v in (inputs or {}).items()})
+    given = _Given(ctx, ctx.row(*target), {PARAM + k: v for k, v in (inputs or {}).items()} | {EVENT + k: v for k, v in (event or {}).items()})
     facts = {ref: {"expr": f.expr} for ref, f in ctx.facts.items() if f.expr is not None and not f.retained}
     return X.Situation3(given, facts)
 
@@ -244,7 +249,7 @@ def reach(p: Projection, start: ObjRef, target_obj: str, conn) -> list:
         if found:
             return list(dict.fromkeys(x.pk for x in found))
         seen |= objs
-        frontier = nxt
+        frontier = list({(x.obj, x.pk): x for x in nxt}.values())
     return []
 
 
@@ -260,9 +265,9 @@ def read(p: Projection, refs: list[str], target: ObjRef, conn) -> dict:
     return out
 
 
-def holds(p: Projection, expr, target: ObjRef, inputs: dict, conn) -> bool | None:
-    """对目标实例求一个条件（状态转换、策略、约束共用）。None 表示信息不足。"""
-    return X.holds3(expr, _situation(p, target, inputs, conn))
+def holds(p: Projection, expr, target: ObjRef, inputs: dict, conn, event: dict | None = None) -> bool | None:
+    """对目标实例求一个条件（状态转换、策略、约束共用）。event：策略的条件另给触发它的事件携带的数据。None 表示信息不足。"""
+    return X.holds3(expr, _situation(p, target, inputs, conn, event))
 
 
 def check_constraints(p: Projection, activity_id: str, subjects: list[ObjRef], inputs: dict, conn) -> list[tuple[str, str]]:

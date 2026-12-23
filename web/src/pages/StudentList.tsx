@@ -39,7 +39,7 @@ export function StudentList() {
         { title: <MemberLabel object={STUDENT} member="created_on" />, dataIndex: "created_on", width: 120 },
         { title: <MemberLabel object={STUDENT} member="study_status" />, key: "status", width: 140,
           render: (_, r) => <MemberValue object={STUDENT} member="study_status" value={r.study_status} /> },
-        { title: <MemberLabel object={STUDENT} member="responsible_consultant" />, dataIndex: "responsible_consultant", width: 140 },
+        { title: <ElementName id="rel.apply.student_responsible_consultant" />, dataIndex: "responsible_consultant", width: 140 },
         { title: "申请数", dataIndex: "applications", width: 90 },
       ]} /></Card>
       <Modal open={open} title={<ElementName id={CREATE} />} okText="确定" cancelText="取消"

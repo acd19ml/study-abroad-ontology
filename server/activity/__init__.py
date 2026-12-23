@@ -116,6 +116,9 @@ class ScopeError(Exception):
     """处理函数写了活动后置结果以外的列：程序错误，不是业务拦截。"""
 
 
+COMPUTE, ADAPTER, MODEL = "计算", "外部适配", "大模型调用"  # 扩展点的实现方式
+
+
 class Registry:
     def __init__(self):
         self._handlers: dict[str, Callable] = {}
@@ -123,8 +126,11 @@ class Registry:
         self._extensions: dict[str, Callable] = {}
         self._gatherers: dict[str, Callable] = {}
 
-    def provides(self, ext_id):
-        """装饰器：登记扩展点的实现 fn(输入) -> 输出（Q-236）。"""
+    def provides(self, ext_id, way: str):
+        """装饰器：登记扩展点的实现 fn(输入) -> 输出（Q-236）。way：实现方式，决定怎样测试（implementation.md 第 5 节）。"""
+        if way not in (COMPUTE, ADAPTER, MODEL):
+            raise RegistryError(f"{ext_id} 的实现方式不合法：{way}")
+
         def deco(fn):
             self._extensions[ext_id] = fn
             return fn
@@ -481,11 +487,17 @@ def _invoke(p, registry, req, conn, g: Gathered) -> Receipt:
         flags = [rid for rid, result in violated if result != "deny"]
         events = a.emits if writes.events is None else writes.events
         task_ids, disabled = [], []
+        declared = [p.event_payload(e) for e in events]
+        extra = set() if None in declared or not events else set(writes.payload) - {k for names in declared for k in names or ()}
+        if extra:
+            raise ScopeError(f"{a.id} 写了事件没有登记的数据 {sorted(extra)}")
         for e in events:
+            names = p.event_payload(e)
+            payload = {k: v for k, v in writes.payload.items() if names is None or k in names}
             eid = conn.execute(
                 "INSERT INTO event (event_id, object_table, object_pk, payload, model_version) VALUES (%s, %s, %s, %s, %s) RETURNING id",
                 (e, obj.table if obj and subject is not None else None, str(subject) if subject is not None else None,
-                 json.dumps(writes.payload, ensure_ascii=False, default=str), p.version)).fetchone()[0]
+                 json.dumps(payload, ensure_ascii=False, default=str), p.version)).fetchone()[0]
             for pol in p.policies_for(e):
                 if pol["then"] not in registry:
                     disabled.append(pol["id"])  # 目标活动不在本发布：只记“策略未启用”
@@ -493,12 +505,12 @@ def _invoke(p, registry, req, conn, g: Gathered) -> Receipt:
                 if subject is None or obj is None:
                     # 事件没有所属实例：登记不带目标的任务，事件内容作为输入；由目标活动的拆分函数或入口处理（Q-233）
                     task_ids.append(tasks.enqueue(
-                        conn, "activity", {"activity_id": pol["then"], "target": None, "inputs": writes.payload,
+                        conn, "activity", {"activity_id": pol["then"], "target": None, "inputs": payload,
                                            "policy": pol["id"], "event": str(eid)}, f"{pol['id']}:{eid}"))
                     continue
                 then_obj = p.object(p.activity(pol["then"]).object)
                 for pk in rules.reach(p, (obj.name, subject), then_obj.name, conn):
-                    if pol.get("when") is not None and rules.holds(p, pol["when"], (then_obj.name, pk), {}, conn) is False:
+                    if pol.get("when") is not None and rules.holds(p, pol["when"], (then_obj.name, pk), {}, conn, event=payload) is False:
                         continue  # 条件不成立；信息不足的照样登记，由目标活动入口拦截
                     task_ids.append(tasks.enqueue(
                         conn, "activity", {"activity_id": pol["then"], "target": [then_obj.name, pk], "policy": pol["id"],

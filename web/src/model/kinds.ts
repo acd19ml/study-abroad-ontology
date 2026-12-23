@@ -28,10 +28,14 @@ export const columnOf = (kind?: string | null) => (kind ? COLUMN[kind] : undefin
 const OLD_KIND: Record<string, string> = { composition: "对象关系", reference: "对象关系", association: "对象关系", human: "角色", agent: "角色", system: "角色" };
 export const normalKind = (kind?: string | null) => (kind ? OLD_KIND[kind] ?? kind : kind);
 
-// 关系的颜色：归属类最淡，触发、判断、读写较醒目
+// 关系的颜色（元模型的关系名称）：归属类最淡，触发、判断、读写较醒目；末两行是早先保存的运行用的名称
 export const RELATION_COLOR: Record<string, string> = {
-  触发: "#b0568a", 条件引用: "#e08a1e", 约束: "#d7342a", 输入输出: "#0a64d6", 状态转换: "#2aa198", 角色: "#7a9a2e",
-  引用: "#8e9bb8", 组合: "#8e9bb8", 关联: "#8e9bb8", 术语: "#c7c7cc", 所属: "#c7c7cc", 包含: "#c7c7cc",
+  "由…触发": "#b0568a", 发起: "#b0568a", 产生: "#b0568a", 办理: "#b0568a", 条件引用: "#e08a1e", 约束: "#d7342a", 保护: "#d7342a", "由…执行检查": "#d7342a",
+  创建: "#0a64d6", 写入: "#0a64d6", 删除: "#0a64d6", 作用于: "#0a64d6", 参考: "#0a64d6", 转换: "#2aa198",
+  "由…执行": "#7a9a2e", "由…确认": "#7a9a2e", "由…选定": "#7a9a2e", 引用: "#8e9bb8", 组合: "#8e9bb8", 关联: "#8e9bb8",
+  对应: "#c7c7cc", 属于: "#c7c7cc", 包含: "#c7c7cc", "由…标识": "#c7c7cc",
+  触发: "#b0568a", 输入输出: "#0a64d6", 状态转换: "#2aa198", 角色: "#7a9a2e",
+  术语: "#c7c7cc", 所属: "#c7c7cc",
 };
 const RELATION_ORDER = Object.keys(RELATION_COLOR);
 /** 一条线有几种关系时，按最醒目的一种着色。 */

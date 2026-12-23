@@ -15,6 +15,10 @@ ACTIVITY = "业务活动"
 EXPAND = {"M1": "definition", "M2": "definition", "M3": "flow", "M4": "rules", "M5": "rules", "M8": "boundary",
           "I1": "instance", "I2": "instance", "I3": "instance", "I4": "instance", "I6": "instance"}
 MEMBER_KINDS = ("记录属性", "状态")
+# 展开时沿哪些关系取（元模型的关系编号，边的第 3 项）
+BELONGS = ("maps_to", "of", "capability", "main_object", "acts_on", "about")
+FLOW_OUT = ("role", "confirmed_by", "transitions", "emits", "trigger", "then", "capability", "acts_on", "main_object")
+RULES_ON = ("constrains", "enforced_by", "recognizes", "enables")
 # 检索时去掉的通用问句用词（沿用原型的一份，按金标消费效果选定）
 STOP = ["能不能", "是不是", "可不可以", "什么", "怎么", "怎样", "如何", "可以", "这个", "那个", "一下", "哪些", "哪个",
         "需要", "现在", "已经", "还是", "还没", "吗", "呢", "吧", "啊", "我", "你", "他", "她", "的", "了", "要", "会",
@@ -202,24 +206,24 @@ class Semantic:
     def _rules(self, seed, required, optional):
         """规则、前置条件、约束，及其所引用成员和事实的完整口径（经事实再往下取到底）。"""
         required.append(seed)
-        required += [e[0] for e in self.inc.get(seed, []) if e[1] == "约束" or e[2] == "result"]  # 约束；识别、启用规则
+        required += [e[0] for e in self.inc.get(seed, []) if e[2] in RULES_ON]  # 约束；识别、启用规则
         for _s, kind, field, _i, plan in self.out.get(seed, []):  # 决策场景的方案及选定后执行的活动
             if field == "plans":
                 required.append(plan)
-                required += [d for _a, _k, f, _b, d in self.out.get(plan, []) if f == "via_tool"]
+                required += [d for _a, _k, f, _b, d in self.out.get(plan, []) if f == "handles"]
         self._follow(list(required), ("条件引用",), required)
         optional += [self.nodes[i]["owner"] for i in required if self.nodes[i]["owner"]]
 
     def _definition(self, seed, required, optional):
         """定义、所属、标识与成员、事实；术语带上对应的元素；组合、引用、关联到的对象为可选。"""
         required.append(seed)
-        heads = [seed] + [d for _s, k, _f, _i, d in self.out.get(seed, []) if k in ("术语", "所属")]
+        heads = [seed] + [d for _s, k, _f, _i, d in self.out.get(seed, []) if _f in BELONGS]
         if self.nodes[seed]["owner"]:
             heads.append(self.nodes[seed]["owner"])
         for h in heads:
             required.append(h)
             required += self.members.get(h, [])
-            required += [src for src, k, f, _i, _d in self.inc.get(h, []) if k == "所属" and self.nodes[src]["kind"] == "业务事实"]
+            required += [src for src, k, f, _i, _d in self.inc.get(h, []) if f == "of"]
             optional += [src for src, *_x in self.inc.get(h, []) if self.nodes[src]["kind"] == TERM]
             for src, k, _f, _i, dst in self.out.get(h, []) + self.inc.get(h, []):
                 if k in ("组合", "引用", "关联"):
@@ -228,21 +232,21 @@ class Semantic:
     def _flow(self, seed, required, optional):
         """流程位置（所在业务流及前后活动）、执行与确认角色、状态转换、产生的事件及由事件触发的策略。"""
         required.append(seed)
-        for src, kind, field, _inv, _dst in self.inc.get(seed, []):
-            if kind == "包含":  # 所在业务流：按其活动顺序取前后活动
+        for src, _kind, field, _inv, _dst in self.inc.get(seed, []):
+            if field == "activities":  # 所在业务流：按其活动顺序取前后活动
                 required.append(src)
-                order = list(self.nodes[src]["fields"].get(field) or [])
+                order = [a["activity"] if isinstance(a, dict) else a for a in self.nodes[src]["fields"].get(field) or []]
                 if seed in order:
                     k = order.index(seed)
                     required += [a for a in order[max(k - 1, 0):k + 2] if a != seed and a in self.nodes]
-        for _s, kind, _f, _inv, dst in self.out.get(seed, []):
-            if kind in ("角色", "状态转换", "触发", "所属"):
+        for _s, _kind, field, _inv, dst in self.out.get(seed, []):
+            if field in FLOW_OUT:
                 required.append(dst)
-                if kind == "触发":  # 事件 -> 由它触发的策略 -> 策略执行的活动
-                    for pol, k2, _f2, _i2, _d2 in self.inc.get(dst, []):
-                        if k2 == "触发" and pol != seed:
+                if field in ("emits", "trigger"):  # 事件 -> 由它触发的策略 -> 策略执行的活动
+                    for pol, _k2, f2, _i2, _d2 in self.inc.get(dst, []):
+                        if f2 == "trigger" and pol != seed:
                             optional.append(pol)
-                            optional += [d for _a, k3, _b, _c, d in self.out.get(pol, []) if k3 == "触发" and d != dst]
+                            optional += [d for _a, _k3, f3, _c, d in self.out.get(pol, []) if f3 == "then"]
 
     def _boundary(self, seed, required, optional):
         """能力边界：各业务能力的范围与边界；本次发布可用的业务活动另列 released。"""

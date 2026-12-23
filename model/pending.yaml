@@ -1,0 +1,67 @@
+# 还没有完成的事，按元素编号登记；不属于业务内容，所以不写在 contexts/ 中。完成后删去对应的行。
+
+# 写入它们的业务活动在以后的发布（Q-240）
+deferred:
+  rel.apply.version_cites_facts: 发布 2
+  rel.apply.version_refers_reviewed_ps: 发布 2
+
+# 还没有金标题目检验的元素：原因 -> 编号
+untested:
+  开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）:
+    - cap.apply.presales
+    - cap.apply.contract
+    - cap.apply.career_exploration
+    - cap.apply.cv
+    - cap.apply.recommendation_letter
+    - cap.apply.mailbox
+    - cap.apply.school_mail
+    - cap.apply.interview
+    - cap.apply.ai_assistant
+    - act.apply.confirm_conflict
+    - act.apply.record_intention
+    - act.apply.record_result
+    - act.apply.upload_student_edit
+    - act.apply.check_ps_content
+    - act.apply.handle_check_comments
+    - rule.apply.one_stream
+    - rule.apply.unverified_detail
+    - rule.apply.student_edit_content_hint
+    - rule.apply.remind_consultant_only
+    - pol.apply.check_on_counts
+    - pol.apply.check_content_on_new_version
+    - pol.apply.review_after_content_check
+    - pol.apply.unfinished_ps_for_failed_student_edit
+    - scn.apply.student_edit_failed
+    - fact.apply.materials_finalized
+  开发集没有题目检验:
+    - act.apply.request_resync
+    - act.apply.verify_ai_requirement
+    - act.apply.change_target_round
+    - act.apply.acknowledge_requirement_changes
+    - act.apply.mark_other_materials_final
+    - act.apply.unmark_other_materials_final
+    - act.apply.undo_checklist_confirmation
+    - act.apply.refresh_checklist_ps
+    - act.apply.correct_submitted
+    - act.apply.create_student
+    - act.apply.undo_student_review
+    - act.apply.undo_final_confirmation
+    - act.apply.recheck_ps
+    - pol.apply.sync_on_request
+    - pol.apply.recheck_on_limit_change
+    - pol.apply.refresh_checklist_on_ps_change
+    - pol.apply.fetch_on_new_program
+  查官网金标待编写（Q-178）:
+    - act.apply.ai_extract_requirement
+  开发集 v0.2 未覆盖逐项核对（Q-215）:
+    - act.apply.verify_requirement_item
+  金标 EX-001 检验，尚未运行（Q-173）:
+    - act.apply.extract_background_facts
+  开发集 v0.1 没有题目检验（Q-150）:
+    - act.apply.generate_followup_list
+  开发集 v0.1 没有题目检验:
+    - act.apply.upload_manual_draft
+  开发集没有题目检验，发布验收前补题（工单 11）:
+    - rule.apply.quote_required
+  金标 EX-001 检验，尚未运行:
+    - rule.apply.score_needs_file

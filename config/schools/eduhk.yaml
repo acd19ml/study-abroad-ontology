@@ -2,6 +2,7 @@
 code: eduhk
 school_name: 香港教育大学
 school_en: The Education University of Hong Kong
+short_names: [教大, EdUHK]
 region: 中国香港
 timezone: Asia/Hong_Kong
 parser: eduhk

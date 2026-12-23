@@ -372,6 +372,7 @@ def _read(cfg, mod, kind, url, page, fetch, store, options) -> None:
 
 SITE_LIST = "ext.apply.site_list"
 SITE_PARSER = "ext.apply.site_parser"
+MATERIAL_DETAILS = ("copies", "necessity", "note")
 SUB_ITEMS = ("season", "streams")  # 定位要求用，不是要求项
 REQUIREMENT_ROUNDS = "申请批次"
 REQUIREMENT_SOURCES = "要求项出处"
@@ -420,8 +421,6 @@ def present(projection, cfg: dict, name: str, r: Parsed, urls: list[str], more: 
     prog_names = {m.column: m for m in projection.object("申请项目").members.values() if m.column and not m.list}
     columns = ("item", "source_page", "source_scope", *more)
     values = {names[c].name: names[c].name_of(v) for c, v in r.values.items() if c in names}
-    if "materials" in r.sources:
-        values["材料要求"] = r.materials
     sources = _records(projection, REQUIREMENT_SOURCES, columns,
                       [{"item": k, "source_page": u, "source_scope": r.scopes.get(k), **({"quote": r.quotes[k]} if k in r.quotes else {})}
                        for k, u in r.sources.items() if k not in SUB_ITEMS])
@@ -445,7 +444,7 @@ def present(projection, cfg: dict, name: str, r: Parsed, urls: list[str], more: 
             season_values = {**values, **shared}
         requirements.extend({"申请季": season, "分支": stream, **season_values} for stream in r.streams)
     return {
-        "学校": {"学校名称": cfg["school_name"], "学校英文名称": cfg.get("school_en"), "国家或地区": cfg["region"]},
+        "学校": {"学校名称": cfg["school_name"], "学校英文名称": cfg.get("school_en"), "学校简称": cfg.get("short_names"), "国家或地区": cfg["region"]},
         "申请项目": {"项目名称": programme_name(cfg, r, name), "项目英文名称": name,
                     "官网页面集合": urls,
                     **{prog_names[c].name: v for c, v in r.values.items() if c in prog_names and c != "program_name"},
@@ -457,6 +456,9 @@ def present(projection, cfg: dict, name: str, r: Parsed, urls: list[str], more: 
         "语言成绩要求": _records(projection, "语言成绩要求", ("exam", "min_score", *SHARED), r.language_scores if "language_scores" in r.sources else []),
         "文书要求": _records(projection, "文书要求", ("document_name", "necessity", "points", "length_limit", "format", "submission"),
                         r.documents if "documents" in r.sources else []),
+        "材料要求": _records(projection, "材料要求", ("material", "category", *MATERIAL_DETAILS),
+                        [{"category": "other", **(m if isinstance(m, dict) else {"material": m})} for m in r.materials]
+                        if "materials" in r.sources else []),
         "要求项出处": sources,
         "待核对项": pending,
     }

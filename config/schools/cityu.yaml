@@ -2,6 +2,7 @@
 code: cityu
 school_name: 香港城市大学
 school_en: City University of Hong Kong
+short_names: [城大, CityU]
 region: 中国香港
 timezone: Asia/Hong_Kong
 parser: cityu

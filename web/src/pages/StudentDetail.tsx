@@ -61,7 +61,7 @@ export function StudentDetail() {
 
   return (
     <PageFrame title={d.name} subtitle={<><MemberValue object={STUDENT} member="study_status" value={d.study_status} /> · <MemberLabel
-      object={STUDENT} member="created_on" /> {d.created_on} · <MemberLabel object={STUDENT} member="responsible_consultant" /> {d.responsible_consultant}</>}
+      object={STUDENT} member="created_on" /> {d.created_on} · <ElementName id="rel.apply.student_responsible_consultant" /> {d.responsible_consultant}</>}
       actions={<><AskButton object="obj.apply.student" id={d.id} name={d.name} />
         {tab !== "background" && go("background", "录入背景与成绩")}{tab !== "applications" && go("applications", "添加申请项目")}</>}
       tabs={<StudentTabs studentId={d.id} active={tab} />}>

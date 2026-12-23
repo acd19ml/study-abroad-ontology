@@ -89,13 +89,18 @@ class ActivitySpec:
     raw: dict
 
     @property
+    def target(self) -> str | None:
+        """作用对象：执行时先选定它的一个实例。"""
+        return self.raw.get("target", self.raw.get("object"))
+
+    @property
     def object(self) -> str | None:
-        """活动作用的对象（新建类活动为输出对象）。"""
+        """主体：事件与约束所属的对象。改变作用对象的活动即作用对象，只新建别的对象的为新建的对象。"""
         return self.raw.get("object")
 
     @property
     def targeted(self) -> bool:
-        """执行时要给出所作用的已有实例（有前置条件或写了作用对象）；否则为新建或不带目标。"""
+        """主体就是作用对象的已有实例；否则主体是新建的。"""
         return bool(self.raw.get("targeted"))
 
     @property
@@ -104,7 +109,7 @@ class ActivitySpec:
 
     @property
     def writes(self) -> dict[str, list[str]]:
-        """允许写入的表和列（后置结果的成员、输出对象的外键、留存事实表、列表子表）。"""
+        """允许写入的表和列（后置结果的属性、引用、要保存的事实、列表子表）。"""
         return self.raw.get("writes", {})
 
     @property
@@ -162,6 +167,7 @@ class Projection:
         self._entry_checks = tuple(data.get("entry_checks", ()))
         self._labels = data.get("labels", {"elements": {}, "members": {}})
         self._policies = tuple(data.get("policies", ()))
+        self._events: dict[str, list[str]] | None = data.get("events")
         self._extensions = {
             xid: ExtensionSpec(xid, x["name"], tuple(x.get("serves", ())), x.get("input", {}), x.get("output", {}))
             for xid, x in data.get("extensions", {}).items()
@@ -250,6 +256,10 @@ class Projection:
     def policies_for(self, event_id) -> list[dict]:
         """事件触发的策略：{id, trigger, when（受限表达式或 None）, then（目标活动 ID）}。"""
         return [x for x in self._policies if event_id in (x.get("trigger") or ())]
+
+    def event_payload(self, event_id) -> list[str] | None:
+        """事件携带的数据的名称；投影没有登记事件时为 None。"""
+        return None if self._events is None else self._events.get(event_id, [])
 
     def scheduled_policies(self) -> list[dict]:
         return [x for x in self._policies if x.get("schedule")]

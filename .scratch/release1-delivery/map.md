@@ -38,5 +38,5 @@
 | [25](issues/25-shared-queries-components.md) | 页面和问 AI 共用查询，业务组件 | ready-for-agent | 23、24、28、29 |
 | [26](issues/26-two-scenes-become-rules.md) | 冲突核实与补充语言成绩改为规则 | resolved | — |
 | [27](issues/27-parse-time-limit.md) | 文件解析的执行时限与子进程 | ready-for-agent | — |
-| [28](issues/28-model-migration.md) | 现有模型迁移到新的元模型 | ready-for-agent | 26 |
+| [28](issues/28-model-migration.md) | 现有模型迁移到新的元模型 | resolved | — |
 | [29](issues/29-data-layer-redis.md) | 前端数据层与 Redis | ready-for-agent | 24 |

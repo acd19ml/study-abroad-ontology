@@ -3,7 +3,7 @@
 > 本文件由 `python3 model/tables.py` 从 BA-L1 生成，不手改。映射规则、模型之外的表、偏离与待确认见[实现设计](../implementation.md)第 1 节。
 
 - 每张业务表另有通用列：`id uuid PK`、`created_at`、`updated_at`、`updated_by`、`row_version`（乐观锁）、`model_version`；子表、事实表同样带通用列，关联表只有两侧外键。
-- 可空：身份成员和外键不可空；模型写了“为空时”的成员可空；其余不可空（Q-204）。
+- 可空：身份成员不可空；外键按关系基数，终点为 0..1 的可空；模型写了“为空时”的成员可空；其余不可空（Q-204）。
 - 枚举列和状态列带 CHECK 约束，取值为模型的取值编号。
 - 索引：外键列都建索引，已是主键或唯一约束首列的不重复建；另按查询需要建的在各表末尾列出。
 
@@ -21,7 +21,7 @@ erDiagram
   program ||--o{ program_requirement : "项目有各申请季的要求"
   program_requirement ||--o{ requirement_item_source : "要求的要求项出处"
   program_requirement ||--o{ pending_requirement_item : "要求的待核对项"
-  program_requirement ||--o{ requirement_material : "项目要求"
+  program_requirement ||--o{ requirement_material : "要求的材料要求"
   program_requirement ||--o{ application_round : "要求的申请批次"
   program_requirement ||--o{ min_condition_item : "要求的最低申请条件项"
   program_requirement ||--o{ language_score_requirement : "要求的语言成绩要求"
@@ -34,6 +34,7 @@ erDiagram
     uuid id PK
     text school_name UK "学校名称"
     text school_en "学校英文名称 可空"
+    text[] short_names "学校简称 可空"
     text region "国家或地区"
   }
   school_source_policy {
@@ -110,12 +111,12 @@ erDiagram
   }
   requirement_material {
     uuid id PK
-    uuid program_requirement_id FK,UK "项目要求"
-    text material UK "材料，官网原文"
-    text category "类别：PS、其他文书、其他；由该校解析规则标出"
-    integer copies "份数；官网没写为空 可空"
-    text necessity "是否必交；官网没写为空 可空"
-    text note "说明，如开具时间、附带证明 可空"
+    uuid program_requirement_id FK,UK "要求的材料要求"
+    text material UK "材料"
+    text category "类别"
+    integer copies "份数 可空"
+    text necessity "是否必交 可空"
+    text note "说明 可空"
   }
   application_round {
     uuid id PK
@@ -154,10 +155,10 @@ erDiagram
   manual_correction {
     uuid id PK
     uuid program_requirement_id FK,UK "要求的手动修正"
+    uuid corrected_by_id FK "修正人"
     text corrected_item UK "修正的要求项"
     text corrected_value "修正值"
     text source "来源"
-    uuid corrected_by_id FK "修正人"
     timestamptz corrected_at UK "修正时间"
   }
   requirement_conflict {
@@ -193,7 +194,7 @@ erDiagram
   student ||--o{ background_source_text : "学生的背景原文"
   stored_file |o--o{ background_source_text : "原始文件"
   student ||--o{ background_fact : "学生的背景事实"
-  background_fact ||--o{ background_fact_correction : "背景事实"
+  background_fact ||--o{ background_fact_correction : "事实的更正记录"
   background_fact ||--o{ background_fact__background_source_text : "背景事实"
   background_source_text ||--o{ background_fact__background_source_text : "背景原文"
   app_user {
@@ -203,10 +204,10 @@ erDiagram
   }
   student {
     uuid id PK
+    uuid responsible_consultant_id FK "负责顾问"
     text name UK "姓名"
     date created_on UK "建档日期"
     text study_status "学业状态"
-    uuid responsible_consultant_id FK "负责顾问"
   }
   background_source_text {
     uuid id PK
@@ -234,10 +235,10 @@ erDiagram
   }
   background_fact_correction {
     uuid id PK
-    uuid background_fact_id FK,UK "背景事实"
+    uuid background_fact_id FK,UK "事实的更正记录"
     timestamptz corrected_at UK "更正时间"
     text old_content "旧内容 可空"
-    text new_content "新内容；学生对真实性的说明按原话记"
+    text new_content "新内容"
   }
   background_fact__background_source_text {
     uuid background_fact_id PK,FK "背景事实"
@@ -254,15 +255,15 @@ erDiagram
 
 ```mermaid
 erDiagram
-  program_requirement ||--o{ requirement_material : "项目要求"
+  program_requirement ||--o{ requirement_material : "要求的材料要求"
   program_requirement ||--o{ application_round : "要求的申请批次"
   student ||--o{ application : "申请属于学生"
   program_requirement ||--o{ application : "申请适用的要求"
-  application_round |o--o{ application : "申请的目标批次"
-  application ||--o{ application_submit_correction : "申请"
+  application_round |o--o{ application : "目标批次"
+  application ||--o{ application_submit_correction : "申请的递交记录改正"
   application ||--o| material_checklist : "申请材料清单"
   material_checklist ||--o{ checklist_item : "清单的各项"
-  ps_version |o--o{ checklist_item : "清单项对应的最终版本"
+  ps_version |o--o{ checklist_item : "最终版本"
   application ||--o| ps_document : "申请的项目最终稿"
   ps_document ||--o{ ps_version : "稿件的版本"
   stored_file |o--o{ ps_version : "原始文件"
@@ -270,10 +271,10 @@ erDiagram
   ps_version ||--o| fact_ps_over_limit : "PS 版本"
   student {
     uuid id PK
+    uuid responsible_consultant_id FK "负责顾问"
     text name UK "姓名"
     date created_on UK "建档日期"
     text study_status "学业状态"
-    uuid responsible_consultant_id FK "负责顾问"
   }
   program_requirement {
     uuid id PK
@@ -311,12 +312,12 @@ erDiagram
   }
   requirement_material {
     uuid id PK
-    uuid program_requirement_id FK,UK "项目要求"
-    text material UK "材料，官网原文"
-    text category "类别：PS、其他文书、其他；由该校解析规则标出"
-    integer copies "份数；官网没写为空 可空"
-    text necessity "是否必交；官网没写为空 可空"
-    text note "说明，如开具时间、附带证明 可空"
+    uuid program_requirement_id FK,UK "要求的材料要求"
+    text material UK "材料"
+    text category "类别"
+    integer copies "份数 可空"
+    text necessity "是否必交 可空"
+    text note "说明 可空"
   }
   application_round {
     uuid id PK
@@ -333,19 +334,19 @@ erDiagram
     uuid student_id FK,UK "申请属于学生"
     uuid program_id FK,UK "申请项目"
     uuid program_requirement_id FK "申请适用的要求"
+    uuid target_round_id FK "目标批次 可空"
     text season FK,UK "申请季"
     text selected_stream FK "所选分支 可空"
     date still_apply_confirmed_on "客户确认仍申请 可空"
     text ineligible_reason "未达标原因 可空"
     text other_materials_final "其他材料已定稿 可空"
-    uuid target_round_id FK "申请的目标批次 可空"
     timestamptz changes_seen_until "要求变化已知悉到 可空"
     text result "申请结果 可空"
     text status "状态"
   }
   application_submit_correction {
     uuid id PK
-    uuid application_id FK,UK "申请"
+    uuid application_id FK,UK "申请的递交记录改正"
     timestamptz corrected_at UK "改正时间"
     text reason "原因"
   }
@@ -356,9 +357,9 @@ erDiagram
   checklist_item {
     uuid id PK
     uuid material_checklist_id FK,UK "清单的各项"
+    uuid final_version_id FK "最终版本 可空"
     text material UK "材料"
     text kind "清单项类型"
-    uuid final_version_id FK "清单项对应的最终版本 可空"
     date confirmed_on "确认日期 可空"
   }
   ps_document {
@@ -413,6 +414,7 @@ erDiagram
 | `id` | uuid | 否 | PK |  |
 | `school_name` | text | 否 |  | 学校名称 |
 | `school_en` | text | 是 |  | 学校英文名称 |
+| `short_names` | text[] | 是 |  | 学校简称 |
 | `region` | text | 否 |  | 国家或地区 |
 
 - 唯一：`(school_name)`
@@ -553,6 +555,22 @@ erDiagram
 
 - 唯一：`(program_requirement_id, document_name)`
 
+### `requirement_material`
+
+对应：obj.apply.requirement_material
+
+| 列 | 类型 | 可空 | 约束 | 说明 |
+|---|---|---|---|---|
+| `id` | uuid | 否 | PK |  |
+| `program_requirement_id` | uuid | 否 | FK → program_requirement.id ON DELETE CASCADE | rel.apply.requirement_has_materials |
+| `material` | text | 否 |  | 材料 |
+| `category` | text | 否 | CHECK (category IN ('ps', 'document', 'other')) | 类别 |
+| `copies` | integer | 是 |  | 份数 |
+| `necessity` | text | 是 | CHECK (necessity IN ('required', 'optional')) | 是否必交 |
+| `note` | text | 是 |  | 说明 |
+
+- 唯一：`(program_requirement_id, material)`
+
 ### `requirement_item_source`
 
 对应：obj.apply.requirement_item_source
@@ -593,10 +611,10 @@ erDiagram
 |---|---|---|---|---|
 | `id` | uuid | 否 | PK |  |
 | `program_requirement_id` | uuid | 否 | FK → program_requirement.id ON DELETE CASCADE | rel.apply.requirement_has_corrections |
+| `corrected_by_id` | uuid | 否 | FK → app_user.id ON DELETE RESTRICT | rel.apply.correction_made_by |
 | `corrected_item` | text | 否 |  | 修正的要求项 |
 | `corrected_value` | text | 否 |  | 修正值 |
 | `source` | text | 否 | CHECK (source IN ('online_application')) | 来源 |
-| `corrected_by_id` | uuid | 否 | FK → app_user.id ON DELETE RESTRICT | 修正人 |
 | `corrected_at` | timestamptz | 否 |  | 修正时间 |
 
 - 唯一：`(program_requirement_id, corrected_item, corrected_at)`
@@ -641,10 +659,10 @@ erDiagram
 | 列 | 类型 | 可空 | 约束 | 说明 |
 |---|---|---|---|---|
 | `id` | uuid | 否 | PK |  |
+| `responsible_consultant_id` | uuid | 否 | FK → app_user.id ON DELETE RESTRICT | rel.apply.student_responsible_consultant |
 | `name` | text | 否 |  | 姓名 |
 | `created_on` | date | 否 |  | 建档日期 |
 | `study_status` | text | 否 | CHECK (study_status IN ('undergraduate', 'graduated')) | 学业状态 |
-| `responsible_consultant_id` | uuid | 否 | FK → app_user.id ON DELETE RESTRICT | 负责顾问 |
 
 - 唯一：`(name, created_on)`
 - 索引：`(responsible_consultant_id)`
@@ -688,6 +706,20 @@ erDiagram
 
 - 唯一：`(student_id, fact_no)`
 
+### `background_fact_correction`
+
+对应：obj.apply.background_fact_correction
+
+| 列 | 类型 | 可空 | 约束 | 说明 |
+|---|---|---|---|---|
+| `id` | uuid | 否 | PK |  |
+| `background_fact_id` | uuid | 否 | FK → background_fact.id ON DELETE CASCADE | rel.apply.fact_has_corrections |
+| `corrected_at` | timestamptz | 否 |  | 更正时间 |
+| `old_content` | text | 是 |  | 旧内容 |
+| `new_content` | text | 否 |  | 新内容 |
+
+- 唯一：`(background_fact_id, corrected_at)`
+
 ### `application`
 
 对应：obj.apply.application
@@ -698,12 +730,12 @@ erDiagram
 | `student_id` | uuid | 否 | FK → student.id ON DELETE RESTRICT | rel.apply.application_of_student |
 | `program_id` | uuid | 否 | FK → program.id ON DELETE RESTRICT | 申请项目（申请的身份，Q-202） |
 | `program_requirement_id` | uuid | 否 | FK → program_requirement.id ON DELETE RESTRICT | rel.apply.application_uses_requirement |
+| `target_round_id` | uuid | 是 | FK → application_round.id ON DELETE RESTRICT | rel.apply.application_targets_round |
 | `season` | text | 否 |  | 申请季（申请的身份，Q-202） |
 | `selected_stream` | text | 是 |  | 所选分支 |
 | `still_apply_confirmed_on` | date | 是 |  | 客户确认仍申请 |
 | `ineligible_reason` | text | 是 |  | 未达标原因 |
 | `other_materials_final` | text | 是 | CHECK (other_materials_final IN ('yes', 'no')) | 其他材料已定稿 |
-| `target_round_id` | uuid | 是 | FK → application_round.id ON DELETE RESTRICT | 目标批次（rel.apply.application_targets_round） |
 | `changes_seen_until` | timestamptz | 是 |  | 要求变化已知悉到 |
 | `result` | text | 是 | CHECK (result IN ('admitted', 'rejected')) | 申请结果 |
 | `status` | text | 否 | CHECK (status IN ('preparing', 'submitted', 'abandoned')) | 状态 |
@@ -715,6 +747,19 @@ erDiagram
 - 索引：`(program_requirement_id)`
 - 索引：`(target_round_id)`
 - 索引：`(status)`
+
+### `application_submit_correction`
+
+对应：obj.apply.application_submit_correction
+
+| 列 | 类型 | 可空 | 约束 | 说明 |
+|---|---|---|---|---|
+| `id` | uuid | 否 | PK |  |
+| `application_id` | uuid | 否 | FK → application.id ON DELETE CASCADE | rel.apply.application_has_submit_corrections |
+| `corrected_at` | timestamptz | 否 |  | 改正时间 |
+| `reason` | text | 否 |  | 原因 |
+
+- 唯一：`(application_id, corrected_at)`
 
 ### `material_checklist`
 
@@ -735,9 +780,9 @@ erDiagram
 |---|---|---|---|---|
 | `id` | uuid | 否 | PK |  |
 | `material_checklist_id` | uuid | 否 | FK → material_checklist.id ON DELETE CASCADE | rel.apply.checklist_has_items |
+| `final_version_id` | uuid | 是 | FK → ps_version.id ON DELETE RESTRICT | rel.apply.item_refers_version |
 | `material` | text | 否 |  | 材料 |
 | `kind` | text | 否 | CHECK (kind IN ('ps', 'branch', 'other')) | 清单项类型 |
-| `final_version_id` | uuid | 是 | FK → ps_version.id ON DELETE RESTRICT | 最终版本（rel.apply.item_refers_version） |
 | `confirmed_on` | date | 是 |  | 确认日期 |
 
 - 唯一：`(material_checklist_id, material)`
@@ -803,49 +848,6 @@ erDiagram
 
 - 唯一：`(program_id, stream)`
 
-### `requirement_material`
-
-对应：obj.apply.program_requirement 材料要求
-
-| 列 | 类型 | 可空 | 约束 | 说明 |
-|---|---|---|---|---|
-| `id` | uuid | 否 | PK |  |
-| `program_requirement_id` | uuid | 否 | FK → program_requirement.id ON DELETE CASCADE | 项目要求 |
-| `material` | text | 否 |  | 材料，官网原文 |
-| `category` | text | 否 | CHECK (category IN ('ps', 'document', 'other')) | 类别：PS、其他文书、其他；由该校解析规则标出（Q-241、Q-266） |
-| `copies` | integer | 是 |  | 份数；官网没写为空 |
-| `necessity` | text | 是 | CHECK (necessity IN ('required', 'optional')) | 是否必交；官网没写为空 |
-| `note` | text | 是 |  | 说明，如开具时间、附带证明 |
-
-- 唯一：`(program_requirement_id, material)`
-
-### `background_fact_correction`
-
-对应：obj.apply.background_fact 更正记录
-
-| 列 | 类型 | 可空 | 约束 | 说明 |
-|---|---|---|---|---|
-| `id` | uuid | 否 | PK |  |
-| `background_fact_id` | uuid | 否 | FK → background_fact.id ON DELETE CASCADE | 背景事实 |
-| `corrected_at` | timestamptz | 否 |  | 更正时间 |
-| `old_content` | text | 是 |  | 旧内容（补充时为空） |
-| `new_content` | text | 否 |  | 新内容；学生对真实性的说明按原话记 |
-
-- 唯一：`(background_fact_id, corrected_at)`
-
-### `application_submit_correction`
-
-对应：obj.apply.application 递交记录改正
-
-| 列 | 类型 | 可空 | 约束 | 说明 |
-|---|---|---|---|---|
-| `id` | uuid | 否 | PK |  |
-| `application_id` | uuid | 否 | FK → application.id ON DELETE CASCADE | 申请 |
-| `corrected_at` | timestamptz | 否 |  | 改正时间 |
-| `reason` | text | 否 |  | 原因（必填） |
-
-- 唯一：`(application_id, corrected_at)`
-
 ### `fact_ps_over_limit`
 
 对应：fact.apply.ps_over_limit（留存）
@@ -879,6 +881,16 @@ erDiagram
 
 - `checklist_item.final_version_id`：PS 一项必须有最终版本，且属于同一申请的 PS 稿件（跨申请材料清单、申请、PS 稿件三张表，Q-241）
 
-## 发布 1 不建列的成员
+## 发布 1 不建表的对象
 
-- `application.progress`：申请进展属后续发布
+所属功能不在发布 1：
+- PS 编写标准（`obj.apply.ps_writing_standard`）
+- 追问清单（`obj.apply.followup_list`）
+- 客户材料（`obj.apply.client_material`）
+- 项目建议（`obj.apply.program_recommendation`）
+- 申请进展（`obj.apply.application_progress`）
+- 检查意见（`obj.apply.check_comment`）
+- 其他文书（`obj.apply.other_document`）
+- 语言准备跟进（`obj.apply.language_followup`）
+- 变化（`obj.apply.change`）
+- 提醒（`obj.apply.reminder`）

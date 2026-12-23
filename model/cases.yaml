@@ -377,7 +377,7 @@ cases:
 - {id: C-311, target: pol.apply.recheck_on_limit_change, source: Q-231, given: {申请.还没递交: 否}, expect: 不登记}
 - {id: C-312, target: pol.apply.unfinished_ps_for_failed_student_edit, source: Q-231, given: {PS 版本.来源: 学生自改, PS 版本.状态: 检查不合格}, expect: 登记}
 - {id: C-313, target: pol.apply.unfinished_ps_for_failed_student_edit, source: Q-231, given: {PS 版本.来源: AI 起草, PS 版本.状态: 检查不合格}, expect: 不登记}
-- {id: C-314, target: pol.apply.language_score_supplement, source: Q-231, given: {申请.状态: 已递交, 申请.申请结果: null}, expect: 登记}
+- {id: C-314, target: pol.apply.language_score_supplement, source: Q-231, given: {事件.成绩类型: 语言成绩, 申请.状态: 已递交, 申请.申请结果: null}, expect: 登记}
 - {id: C-315, target: rule.apply.verify_keeps_manual_correction, source: Q-233, given: {参数.要求项: PS 字符数上限, 项目要求.手动修正记录: [{手动修正记录.修正的要求项: PS 字符数上限}]}, expect: deny}
 - {id: C-316, target: rule.apply.verify_keeps_manual_correction, source: Q-233, given: {参数.要求项: PS 词数上限, 项目要求.手动修正记录: [{手动修正记录.修正的要求项: PS 字符数上限}]}, expect: 不触发}
 - {id: C-317, target: rule.apply.confirm_needs_verified_value, source: Q-234, given: {参数.核对方式: 确认原值, 参数.要求项: PS 词数上限, 项目要求.要求项出处: []}, expect: deny}
@@ -413,3 +413,15 @@ cases:
 - {id: C-348, target: fact.apply.pending_needs_consultant, source: Q-266, given: {待核对项.要求项: 课程, 项目要求.申请: [{申请.状态: 准备中}]}, expect: 否}
 - {id: C-349, target: fact.apply.pending_needs_consultant, source: Q-266, given: {待核对项.要求项: 截止日期, 项目要求.申请: [{申请.状态: 已递交}]}, expect: 否}
 - {id: C-350, target: pol.apply.language_score_supplement, source: Q-281, given: {申请.状态: 准备中, 申请.申请结果: null}, expect: 不登记}
+
+# ---------- 策略按事件携带的数据判断（Q-290） ----------
+
+- {id: C-351, target: pol.apply.recheck_on_limit_change, source: Q-180, given: {申请.还没递交: 是, 事件.要求项: [语言要求]}, expect: 不登记}
+- {id: C-352, target: pol.apply.recheck_on_limit_change, source: Q-180, given: {申请.还没递交: 是, 事件.要求项: [语言要求, PS 字符数上限]}, expect: 登记}
+- {id: C-353, target: pol.apply.recheck_on_limit_change, source: Q-180, given: {申请.还没递交: 是, 事件.要求项: null}, expect: 登记}
+- {id: C-354, target: pol.apply.rejudge_eligibility, source: Q-180, given: {申请.还没递交: 是, 事件.类别: 成绩}, expect: 登记}
+- {id: C-355, target: pol.apply.rejudge_eligibility, source: Q-180, given: {申请.还没递交: 是, 事件.类别: 实习}, expect: 不登记}
+- {id: C-356, target: pol.apply.rejudge_eligibility, source: Q-180, given: {申请.还没递交: 是, 事件.要求项: [最低申请条件]}, expect: 登记}
+- {id: C-357, target: pol.apply.language_score_supplement, source: Q-281, given: {事件.成绩类型: 均分, 申请.状态: 已递交, 申请.申请结果: null}, expect: 不登记}
+- {id: C-358, target: pol.apply.remind_on_restore, source: Q-180, given: {事件.放弃期间有变化: 否}, expect: 不登记}
+- {id: C-359, target: pol.apply.remind_on_restore, source: Q-180, given: {事件.放弃期间有变化: 是}, expect: 登记}

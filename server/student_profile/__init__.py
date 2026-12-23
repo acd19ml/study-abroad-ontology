@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from server.activity import Registry, Row, Writes
+from server.activity import ADAPTER, MODEL, Registry, Row, Writes
 from server.calendar_day import local_day
 from server.student_profile.extract import EXTRACT
 
@@ -28,8 +28,8 @@ def register(reg: Registry, projection, clock=None, llm_client=None, db_url=None
     clock = clock or _now
     reg.gathers(EXTRACT)(extract.gather)
     reg.handles(EXTRACT)(extract.handler(clock))
-    reg.provides(extract.TEMPLATE)(extract.template_provider(db_url))
-    reg.provides(extract.AI)(extract.ai_provider(llm_client))
+    reg.provides(extract.TEMPLATE, ADAPTER)(extract.template_provider(db_url))
+    reg.provides(extract.AI, MODEL)(extract.ai_provider(llm_client))
 
     @reg.handles(CREATE)
     def create(ctx):
@@ -37,6 +37,12 @@ def register(reg: Registry, projection, clock=None, llm_client=None, db_url=None
         return Writes(rows=[Row("student", None, {
             "name": i["姓名"].strip(), "study_status": i["学业状态"],
             "created_on": local_day(clock()), "responsible_consultant_id": ctx.request.actor[0]})])
+
+    def changed(p, values, old=None) -> dict:
+        """“背景事实已补充或更正”携带的数据：类别；成绩另有成绩类型。取值写名称。"""
+        members = {m.column: m for m in p.object(FACT).members.values()}
+        now = {**(old or {}), **values}
+        return {members[c].name: members[c].name_of(now[c]) for c in ("category", "score_type") if now.get(c)}
 
     def link(p, fact_pk, text_pk):
         """事实依据的原文（Q-239）：返回关联表和一行关联的两端。"""
@@ -62,7 +68,7 @@ def register(reg: Registry, projection, clock=None, llm_client=None, db_url=None
                                     (sid, values["score_item"])).fetchone()
             if same:
                 cols = [c for c in ctx.projection.activity(RECORD).writes["background_fact"] if c != "fact_no"]
-                w = Writes(rows=[Row("background_fact", same[0], {c: values.get(c) for c in cols})])
+                w = Writes(rows=[Row("background_fact", same[0], {c: values.get(c) for c in cols})], payload=changed(ctx.projection, values))
                 if text_pk is not None:
                     w.rows.append(link_row(ctx.projection, same[0], text_pk))
                     w.removes += _release_old_texts(ctx, same[0], text_pk)
@@ -70,11 +76,12 @@ def register(reg: Registry, projection, clock=None, llm_client=None, db_url=None
         n = ctx.conn.execute("SELECT coalesce(max(fact_no::int), 0) + 1 FROM background_fact WHERE student_id = %s"
                              " AND fact_no ~ '^[0-9]+$'", (sid,)).fetchone()[0]
         if text_pk is None:
-            return Writes(rows=[Row("background_fact", None, {"student_id": sid, "fact_no": str(n), **values})])
+            return Writes(rows=[Row("background_fact", None, {"student_id": sid, "fact_no": str(n), **values})],
+                          payload=changed(ctx.projection, values))
         # 关联要新事实的主键：先定主键再插入，两行一起交给入口
         fid = ctx.conn.execute("SELECT gen_random_uuid()").fetchone()[0]
         return Writes(rows=[Row("background_fact", None, {"id": fid, "student_id": sid, "fact_no": str(n), **values}),
-                            link_row(ctx.projection, fid, text_pk)])
+                            link_row(ctx.projection, fid, text_pk)], payload=changed(ctx.projection, values))
 
     def _release_old_texts(ctx, fact_pk, keep_pk):
         """覆盖成绩：解除旧原文的关联；旧原文没有别的事实依据时删除（Q-239）。"""
@@ -95,11 +102,11 @@ def register(reg: Registry, projection, clock=None, llm_client=None, db_url=None
         fid = ctx.request.target[1]
         inputs = dict(ctx.request.inputs)
         text_pk = inputs.pop(SOURCE, None)
-        old = ctx.conn.execute("SELECT content FROM background_fact WHERE id = %s", (fid,)).fetchone()[0]
+        old, category, grade = ctx.conn.execute("SELECT content, category, score_type FROM background_fact WHERE id = %s", (fid,)).fetchone()
         values = ctx.projection.columns(FACT, {k: v for k, v in inputs.items() if v is not None})
         rows = [Row("background_fact", fid, values),
                 Row("background_fact_correction", None, {"background_fact_id": fid, "corrected_at": clock(),
                                                          "old_content": old, "new_content": values.get("content", old)})]
         if text_pk is not None:
             rows.append(link_row(ctx.projection, fid, text_pk))
-        return Writes(rows=rows)
+        return Writes(rows=rows, payload=changed(ctx.projection, values, {"category": category, "score_type": grade}))

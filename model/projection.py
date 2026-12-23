@@ -48,7 +48,7 @@ def load_elements():
 
 
 # 按子对象存的要求项在出处、待核对项、差异记录中用的标识
-ITEM_GROUPS = {"application_round": "rounds", "requirement_material": "materials"}
+ITEM_GROUPS = {"application_round": "rounds", "requirement_material": "materials", "min_condition_item": "min_conditions"}
 
 
 def build(version: str) -> dict:
@@ -74,12 +74,8 @@ def build(version: str) -> dict:
                 value_col = [c for c, _, _, cons, _ in spec["cols"] if c != "id" and not cons.startswith("FK")][0]
                 members[a["name"]] = {"list": {"table": child, "fk": fk_column(child, k), "column": value_col}}
                 continue
-            if (k, key) in T.SKIP:
-                continue
-            if (k, key) in T.REPLACED:
-                continue
             if a.get("type") in T.REF_TYPES:
-                continue  # 引用写成关联（下文）；角色、文件引用不参与求值
+                continue  # 文件不参与求值
             m = {"column": key}
             if a.get("values"):
                 m["values"] = {v["key"]: v["name"] for v in a["values"]}
@@ -98,16 +94,15 @@ def build(version: str) -> dict:
                               "identity": [n for n in o.get("identity") or [] if n in members],  # 标识中的成员（不含所属对象）
                               "label": list(o.get("identity") or [])}  # 完整的标识（含关联和路径），用于给实例起名称
 
-    # 引用类型的成员：到一的关联，名称取成员名称
-    for (k, key), (tgt, _) in T.REF_TARGET.items():
-        if k in in_db and tgt in in_db:
-            a = next(a for a in in_db[k]["attributes"] if a["key"] == key)
-            objects[name_of[k]]["relations"][a["name"]] = {"object": name_of[tgt], "many": False, "column": key + "_id"}
+    # 关系的外键列：关系编号 -> (表, 列)
+    fk_of = {why: (t, col) for t, fks in T.FKS.items() for col, _, _, _, why, _ in fks if why.startswith("rel.")}
 
-    # 对象关系：两端都建表的，按对方对象名称各登记一个关联。基数写作“起点:终点”，n、m 为多
+    # 对象关系：两端都建表的，按对方对象名称各登记一个关联；活动要改变的引用另按关系名称登记（如“申请.目标批次”）。
+    # 基数写作“起点:终点”，n、m 为多
     def many(side):
         return side.strip() in ("n", "m")
 
+    written = {w for e in els.values() for w in (e.get("post") or {}).get("writes", [])}
     for r in (e for e in els.values() if e["id"].startswith("rel.")):
         a, b = key_of_id.get(r["from"]), key_of_id.get(r["to"])
         if not a or not b:
@@ -122,14 +117,21 @@ def build(version: str) -> dict:
                                           **({} if many(right) else {"inverse": True})})
             rel_b.setdefault(name_of[a], {"object": name_of[a], "many": False, "column": col})
         elif (col := fk_column(a, b)):  # 外键在起点表
+            if f"{name_of[a]}.{r['name']}" in written:
+                rel_a[r["name"]] = {"object": name_of[b], "many": False, "column": col}
             rel_a.setdefault(name_of[b], {"object": name_of[b], "many": False, "column": col})
             rel_b.setdefault(name_of[a], {"object": name_of[a], "many": many(left), "column": col,
                                           **({} if many(left) else {"inverse": True})})
 
     by_name = {o["name"]: (k, o) for k, o in in_db.items()}
 
+    fk_refs = {f"{els[r]['from'] in els and els[els[r]['from']]['name']}.{els[r]['name']}": v for r, v in fk_of.items()
+               if r in els and v[0] == els[r]["from"].rpartition(".")[2]}
+
     def column_of(ref):
         """后置结果中的“对象.成员” -> (表, 列)；不建表或不存储的返回 None。"""
+        if ref in fk_refs:  # 改变引用关系的指向：写外键列
+            return fk_refs[ref]
         obj, _, member = ref.partition(".")
         if obj not in by_name:
             return None
@@ -140,10 +142,6 @@ def build(version: str) -> dict:
         if (k, a["key"]) in T.SPLIT:
             spec = objects[obj]["members"][member]["list"]
             return spec["table"], spec["column"]
-        if (k, a["key"]) in T.REPLACED:
-            return k, T.REPLACED[(k, a["key"])]
-        if (k, a["key"]) in T.SKIP:
-            return None
         if a.get("type") in T.REF_TYPES:
             return k, a["key"] + "_id"
         return k, a["key"]
@@ -151,6 +149,10 @@ def build(version: str) -> dict:
     def member_keys(x):
         """{member: 对象.属性} 换成库中的要求项标识：列名（Q-254）；批次、材料按子对象存，整组一个标识。"""
         if isinstance(x, dict) and set(x) == {"member"}:
+            head, _, tail = x["member"].partition(".")
+            if tail in by_name and tail in objects.get(head, {}).get("relations", {}):  # 指名整组子对象
+                table = by_name[tail][0]
+                return ITEM_GROUPS.get(table, table)
             table, column = column_of(x["member"])
             return ITEM_GROUPS.get(table, column)
         if isinstance(x, dict):
@@ -172,10 +174,10 @@ def build(version: str) -> dict:
         if f.get("expr") is not None:
             spec["expr"] = member_keys(f["expr"])
         elif "retained" not in spec:
-            spec["text"] = f.get("rule")
+            spec["text"] = f.get("definition")
         facts[f"{owner['name']}.{f['name']}"] = spec
 
-    retained_by_ref = {ref: f["retained"] for ref, f in facts.items() if "retained" in f}
+    facts_by_id = {f["id"]: ref for ref, f in facts.items()}
 
     def value_key(ref, name):
         obj, _, member = ref.partition(".")
@@ -193,9 +195,13 @@ def build(version: str) -> dict:
     for a in (e for e in els.values() if e["id"].startswith("act.")):
         pre_text = str(a.get("pre", "")).strip()
         post = a.get("post") or {}
-        outputs = [els[x]["name"] for x in a.get("outputs", []) if x in els and els[x].get("name") in objects]
+        made = [els[x]["name"] for x in post.get("creates", []) if x in els and els[x].get("name") in objects]
         writes, fixed = {}, {}
-        for ref in post.get("attributes", []):
+        for ref in post.get("writes", []):
+            if ref in facts_by_id:  # 要保存的业务事实：写事实表
+                if r := facts[facts_by_id[ref]].get("retained"):
+                    writes.setdefault(r["table"], set()).update({r["column"], "value", "basis", "computed_at", "model_version"})
+                continue
             if ref in assoc_of:  # 多对多引用关系：写关联表的两端（Q-239）
                 t = assoc_of[ref]
                 writes.setdefault(t, set()).update(c for c, *_ in T.ASSOC[t]["cols"])
@@ -213,36 +219,36 @@ def build(version: str) -> dict:
                 fixed.setdefault(tc[0], {})[tc[1]] = value_key(ref, post["fixed"][ref])
             else:
                 writes.setdefault(tc[0], set()).add(tc[1])
+        # 使对象状态转换的：写它的表（状态列由入口更新）
+        for n, o in objects.items():
+            if any(t["by"] == a["id"] for t in (o["states"] or {}).get("transitions", [])):
+                writes.setdefault(o["table"], set())
         # 所属实例的外键与为身份加的列：只在插入时可写（输出对象和本活动写到的表；列表子表的外键）
         creates = {}
-        for t in {objects[n]["table"] for n in outputs} | set(writes):
+        for t in {objects[n]["table"] for n in made} | set(writes):
             cols = [col for col, *_ in T.FKS.get(t, [])]
             cols += [fk_column(child, owner) for (owner, _), child in T.SPLIT.items() if child == t]
             cols += [c for c, *_ in T.EXTRA_COLS.get(t, [])]  # 为身份加的列（如申请季），插入时给出
             if cols:
                 creates[t] = sorted(set(cols))
-        # 状态转换条件引用的留存事实：本活动写事实表（如检查时写“是否超长”）
-        for name in outputs:
-            for tr in objects[name]["states"].get("transitions", []) if objects[name]["states"] else []:
-                if tr["by"] != a["id"] or not tr["when"]:
-                    continue
-                for ref, _ in expr_refs(tr["when"]):
-                    if ref in retained_by_ref:
-                        r = retained_by_ref[ref]
-                        writes.setdefault(r["table"], set()).update({r["column"], "value", "basis", "computed_at", "model_version"})
+        target = els[a["acts_on"]]["name"]
+        changes = any(r.startswith(target + ".") for r in post.get("writes", [])) or any(
+            t["by"] == a["id"] for t in (els[a["acts_on"]].get("states") or {}).get("transitions", []))
+        # 主体：事件与约束所属的实例。改变作用对象的是它自己；只创建别的对象的是新建的那一个
+        subject = made[0] if made and (not changes or target in made) else target
         activities[a["id"]] = {
             "pre": a.get("pre_check"),
             "pre_text": None if pre_text in ("—", "", "None") else pre_text,
-            # 作用对象：BA-L1 写了 acts_on 的用它（Q-233），否则取第一个建表的输出
-            "object": els[a["acts_on"]]["name"] if a.get("acts_on") else (outputs[0] if outputs else None),
-            "targeted": bool(a.get("acts_on")) or (a.get("pre") not in (None, "—")),  # 执行时要给出所作用的已有实例
+            "target": target,  # 作用对象：执行时先选定它的一个实例
+            "object": subject if subject in objects else None,
+            "targeted": subject == target and target not in made,
             "roles": roles_for(a),
             "execution_level": a.get("execution_level"),
             "writes": {t: sorted(c) for t, c in sorted(writes.items())},
             "creates": creates,
             "removes": sorted(key_of_id[x] for x in post.get("removes", []) if x in key_of_id),  # 可能删除的对象所在表（Q-239）
             "fixed": fixed,
-            "emits": post.get("emits", []),
+            "emits": [e if isinstance(e, str) else e["event"] for e in post.get("emits", [])],
         }
 
     obj_name = {o["id"]: o["name"] for o in els.values() if o["id"].startswith("obj.")}
@@ -256,8 +262,8 @@ def build(version: str) -> dict:
         for to in (r["applies_to"] if isinstance(r["applies_to"], list) else [r["applies_to"]])  # 作用于几个活动的，每个一条
     ]
     policies = [
-        {"id": x["id"], "trigger": x["trigger"] if isinstance(x["trigger"], list) else [x["trigger"]],
-         "when": x.get("when_check"), "then": x["then"], **({"schedule": x["schedule"]} if x.get("schedule") else {})}
+        {"id": x["id"], "trigger": x.get("trigger") or [],
+         "when": member_keys(x.get("when_check")), "then": x["then"], **({"schedule": x["schedule"]} if x.get("schedule") else {})}
         for x in els.values() if x["id"].startswith("pol.")
     ]
 
@@ -267,7 +273,7 @@ def build(version: str) -> dict:
     labels = {"elements": {}, "members": {}}
     for e in els.values():
         labels["elements"][e["id"]] = {k: v for k, v in {
-            "name": e.get("name"), "description": e.get("description") or e.get("definition") or e.get("condition") or e.get("rule"),
+            "name": e.get("name"), "description": e.get("description") or e.get("definition") or e.get("condition"),
             "values": vals(e.get("values")) if e["id"].startswith("fact.") else None}.items() if v}
         for a in e.get("attributes") or []:
             labels["members"][f"{e['id']}/{a['key']}"] = {k: v for k, v in {
@@ -309,6 +315,9 @@ def build(version: str) -> dict:
     return {"version": version, "labels": labels, "objects": objects, "facts": facts, "activities": activities,
             "extensions": extensions, "associations": associations,
             "constraints": sorted(constraints, key=lambda c: c["id"]), "policies": sorted(policies, key=lambda p: p["id"]),
+            # 事件携带的数据的名称：入口只写登记过的，策略的条件写“事件.名称”
+            "events": {e["id"]: [x.get("name") or x["attribute"].partition(".")[2] for x in e.get("payload") or []]
+                       for e in els.values() if e["id"].startswith("evt.")},
             # 入口检查的跨表一致性中按条件必填的列（数据表明细）：{表, 列, 必填的条件}
             "entry_checks": [{"table": c.partition(".")[0], "column": c.partition(".")[2], "required_when": when}
                              for c, _, when in T.ENTRY_CHECKS],

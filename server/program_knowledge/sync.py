@@ -15,7 +15,7 @@ from typing import Callable
 from server import rules
 from server.activity import Registry, Row, Writes
 from server.program_knowledge import extracted, site
-from server.program_knowledge.site import REQUIREMENT_PENDING, REQUIREMENT_ROUNDS, REQUIREMENT_SOURCES, SITE_LIST, SITE_PARSER
+from server.program_knowledge.site import MATERIAL_DETAILS, REQUIREMENT_PENDING, REQUIREMENT_ROUNDS, REQUIREMENT_SOURCES, SITE_LIST, SITE_PARSER
 
 SYNC = "act.apply.sync_official_site"
 QUERY = "act.apply.query_requirement"
@@ -63,6 +63,15 @@ def _program_id(conn, school_id, name, english_name):
     ).fetchone()
 
 
+def _school_rows(conn, cfg, school_id):
+    """学校简称由学校配置给出；配置改了，同步时更新已有的学校。"""
+    names = (cfg or {}).get("short_names")
+    # 各项目的同步任务并行：锁住学校再比较
+    if not names or (conn.execute("SELECT short_names FROM school WHERE id = %s FOR NO KEY UPDATE", (school_id,)).fetchone() or (names,))[0] == names:
+        return []
+    return [Row("school", school_id, {"short_names": names})]
+
+
 def _source_policy_rows(conn, projection, cfg, school_id, *, school_exists=True):
     if not cfg or "source_priority" not in cfg:
         return []
@@ -83,16 +92,10 @@ def _source_policy_rows(conn, projection, cfg, school_id, *, school_exists=True)
     return [Row("school_source_policy", current[0], attrs)]
 
 
-MATERIAL_DETAILS = ("copies", "necessity", "note")
-
-
-def _materials(q) -> dict:
-    """材料要求 -> {官网原文: 类别和份数等}。解析规则给出类别（Q-241）；只给文字的（如 AI 抽取）记为“其他”。"""
-    out = {}
-    for m in q.get("材料要求") or []:
-        m = m if isinstance(m, dict) else {"material": m}
-        out[m["material"]] = {"category": m.get("category") or "other", **{k: m.get(k) for k in MATERIAL_DETAILS}}
-    return out
+def _materials(p, out) -> dict:
+    """材料要求 -> {官网原文: 类别和份数等}。没有给出类别的记为“其他”（Q-241）。"""
+    rows = (p.columns("材料要求", m) for m in out.get("材料要求") or [])
+    return {m["material"]: {"category": m.get("category") or "other", **{k: m.get(k) for k in MATERIAL_DETAILS}} for m in rows}
 
 
 # 按子对象存、逐条比较的要求项（Q-266）：要求项 -> (对象, 表, 定位的列)
@@ -180,6 +183,8 @@ def register(reg: Registry, deps: Deps) -> None:
         school_id = found[0] if found else _id()
         if not found:
             rows.append(Row("school", None, {"id": school_id, **p.columns("学校", school)}))
+        else:
+            rows += _school_rows(conn, deps.schools.get(school["学校名称"]), school_id)
         rows += _source_policy_rows(conn, p, deps.schools.get(school["学校名称"]), school_id, school_exists=bool(found))
         found = _program_id(conn, school_id, prog["项目名称"], prog["项目英文名称"])
         pid = found[0] if found else _id()
@@ -205,7 +210,7 @@ def register(reg: Registry, deps: Deps) -> None:
             rows.append(Row("program_requirement", None, {"ps_submission": "unspecified", **p.columns(REQ, q),
                                                           "id": rid, "program_id": pid, **obtained}))
             rows += [Row("requirement_material", None, {"program_requirement_id": rid, "material": m, **x})
-                     for m, x in _materials(q).items()]
+                     for m, x in _materials(p, out).items()]
             rows += [Row(table, None, {"program_requirement_id": rid, **p.columns(obj, x)})
                      for obj, table, _ in DETAILS.values() for x in out.get(obj) or []]
             rows += [Row("application_round", None, {"program_requirement_id": rid, **p.columns("申请批次", r)})
@@ -255,7 +260,7 @@ def _discover(ctx, schools):
     """列表中发现的经“发现新项目”交给查询；查询对已入库的不重复建。"""
     conn, name, found = ctx.conn, ctx.request.inputs["学校"], ctx.gathered
     school = conn.execute("SELECT id FROM school WHERE school_name = %s", (name,)).fetchone()
-    rows = _source_policy_rows(conn, ctx.projection, schools.get(name), school[0]) if school else []
+    rows = _source_policy_rows(conn, ctx.projection, schools.get(name), school[0]) + _school_rows(conn, schools.get(name), school[0]) if school else []
     if not found:
         return Writes(rows=rows, events=[])
     return Writes(rows=rows, events=[FOUND], payload={"学校": name, "项目": found, "来源": SOURCE})
@@ -270,7 +275,8 @@ def _sync_program(ctx, today, clock, schools):
     day, now = today(school), clock()
     writable = set(p.activity(SYNC).writes["program_requirement"])
     rows = _source_policy_rows(conn, p, schools.get(school), school_id)
-    removes, events = [], set()
+    rows += _school_rows(conn, schools.get(school), school_id)
+    removes, events, items = [], set(), set()
     fetched = out["申请项目"].get("官网页面集合")
     if fetched is not None and list(fetched) != list(pages or []):
         rows.append(Row("program", pid, {"program_page": list(fetched)}))
@@ -312,6 +318,7 @@ def _sync_program(ctx, today, clock, schools):
             rows.append(Row("requirement_change", None, {"program_requirement_id": rid, "item": item, "old_value": _text(old),
                                                          "new_value": _text(new), "synced_at": now}))
             events.add(CHANGED)
+            items.add(item.partition(":")[0])
 
         for item, new in p.columns(REQ, q).items():
             if item not in writable or item in pending_out:
@@ -346,7 +353,7 @@ def _sync_program(ctx, today, clock, schools):
             cols = ("category", *MATERIAL_DETAILS)
             have = {m: (mid, dict(zip(cols, x))) for m, mid, *x in conn.execute(
                 f"SELECT material, id, {', '.join(cols)} FROM requirement_material WHERE program_requirement_id = %s", (rid,))}
-            new_list = _materials(q)
+            new_list = _materials(p, out)
             for m, x in new_list.items():
                 if m not in have:
                     rows.append(Row("requirement_material", None, {"program_requirement_id": rid, "material": m, **x}))
@@ -393,7 +400,7 @@ def _sync_program(ctx, today, clock, schools):
             else:
                 rows.append(Row("pending_requirement_item", None, {"program_requirement_id": rid, "found_at": now, **vals},
                                 item=(owner, item)))
-    return Writes(rows=rows, removes=removes, events=sorted(events))
+    return Writes(rows=rows, removes=removes, events=sorted(events), payload={"要求项": sorted(items)} if CHANGED in events else {})
 
 
 def _digest(x) -> str:
@@ -428,7 +435,7 @@ def _sync_extracted(ctx, clock, schools):
         for item, (obj, table, cols) in children.items():
             if item not in pages:
                 continue
-            fresh = list(_materials(q)) if obj is None else [p.columns(obj, x) for x in (q.get(obj) or out.get(obj) or [])]
+            fresh = list(_materials(p, out)) if obj is None else [p.columns(obj, x) for x in (q.get(obj) or out.get(obj) or [])]
             fresh = [{"material": m} for m in fresh] if obj is None else fresh
             have = [dict(zip(cols, r)) for r in conn.execute(f"SELECT {', '.join(cols)} FROM {table} WHERE program_requirement_id = %s", (rid,))]
             new[item], old[item] = ("\n".join(sorted(_digest({c: x.get(c) for c in cols}) for x in xs)) for xs in (fresh, have))

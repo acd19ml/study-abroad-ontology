@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from server import rules
-from server.activity import InputError, Registry, Row, Writes
+from server.activity import ADAPTER, MODEL, InputError, Registry, Row, Writes
 
 REQ = "项目要求"
 RESYNC = "act.apply.request_resync"
@@ -78,10 +78,10 @@ def register(reg: Registry, projection, fetch=None, clock=None, schools=None, sn
     pages = site.Pages(fetch or fetcher.get)
     from server.program_knowledge.extensions import ai_extract_requirement as ai
     ask = ai.provider(llm_client, Path(data_dir or "var/data") / "ai-extract")
-    reg.provides(sync.AI_EXTRACT)(extracted.extension(projection, schools, lambda cfg, url: site.acquire(cfg, url, pages, snapshots), ask))
+    reg.provides(sync.AI_EXTRACT, MODEL)(extracted.extension(projection, schools, lambda cfg, url: site.acquire(cfg, url, pages, snapshots), ask))
     sync.register(reg, sync.Deps(clock, schools, pages.clear))
     for ext_id, fn in site.extensions(projection, schools, pages, snapshots).items():
-        reg.provides(ext_id)(fn)
+        reg.provides(ext_id, ADAPTER)(fn)
 
     def today(conn, table, pk):
         sql = SCHOOL_OF.get(table)
@@ -94,7 +94,7 @@ def register(reg: Registry, projection, fetch=None, clock=None, schools=None, sn
         row = conn.execute(SCHOOL_OF[table], (target[1],)).fetchone() if table in SCHOOL_OF else None
         return site.local_date(schools[row[0]], clock()).isoformat() if row and row[0] in schools else None
     rules.register_system_param("今天", today_param)
-    reg.handles(RESYNC)(lambda ctx: Writes(payload={}))  # 只发出请求；同步由策略登记的任务执行（2.5）
+    reg.handles(RESYNC)(lambda ctx: Writes())  # 只发出请求；同步由策略登记的任务执行（2.5）
 
     @reg.handles(VERIFY_AI)
     def verify_ai(ctx):
@@ -148,16 +148,17 @@ def register(reg: Registry, projection, fetch=None, clock=None, schools=None, sn
             rows.append(Row("requirement_item_source", src[0], vals) if src else
                         Row("requirement_item_source", None, {"program_requirement_id": rid, "item": item, **vals}))
         pending = _one(conn, "SELECT id FROM pending_requirement_item WHERE program_requirement_id = %s AND item = %s", rid, item)
-        return Writes(rows=rows, removes=[("pending_requirement_item", pending[0])] if pending else [], events=events)
+        return Writes(rows=rows, removes=[("pending_requirement_item", pending[0])] if pending else [], events=events,
+                      payload={"要求项": [item]} if "evt.apply.requirement_changed" in events else {})
 
-    def correction(ctx, rid, item, raw, **fixed):
+    def correction(ctx, rid, item, raw):
         """一条手动修正及其影响：(要写的行, 事件)。没有限制的，修正值记文字、该项上限为空（Q-254）。
         首次修正会让长度要求变为可用，即使上限的值没变也要发出事件。"""
         value = None if raw == NO_LIMIT else _value(ctx.projection, item, raw)
         old, first = _one(ctx.conn, f'SELECT "{item}", NOT EXISTS (SELECT 1 FROM manual_correction WHERE program_requirement_id = q.id)'
                                     " FROM program_requirement q WHERE id = %s", rid)
         rows = [Row("manual_correction", None, {"program_requirement_id": rid, "corrected_item": item, "corrected_value": str(raw),
-                                                "corrected_by_id": ctx.request.actor[0], "corrected_at": clock(), **fixed}),
+                                                "corrected_by_id": ctx.request.actor[0], "corrected_at": clock()}),
                 Row("program_requirement", rid, {item: value})]
         return rows, ["evt.apply.requirement_changed"] if first or value != old else []
 
@@ -167,7 +168,8 @@ def register(reg: Registry, projection, fetch=None, clock=None, schools=None, sn
         rows, events = correction(ctx, rid, item, ctx.request.inputs["修正值"])
         settled = ctx.conn.execute("SELECT id FROM pending_requirement_item WHERE program_requirement_id = %s AND item = ANY(%s)",
                                    (rid, [item, CERTAINTY])).fetchall()
-        return Writes(rows=rows, removes=[("pending_requirement_item", x) for (x,) in settled], events=events)
+        return Writes(rows=rows, removes=[("pending_requirement_item", x) for (x,) in settled], events=events,
+                      payload={"要求项": [item]} if events else {})
 
     @reg.handles(CONFIRM)
     def confirm(ctx):
@@ -179,6 +181,7 @@ def register(reg: Registry, projection, fetch=None, clock=None, schools=None, sn
         now = _one(conn, "SELECT corrected_value FROM manual_correction WHERE program_requirement_id = %s AND corrected_item = %s"
                    " ORDER BY corrected_at DESC LIMIT 1", rid, item)
         if now and now[0] == value:
-            return Writes(rows=[Row("requirement_conflict", cid, {"human_confirmation": f"确认原值 {value}"})])
-        rows, events = correction(ctx, rid, item, inputs["网申系统中核实的值"], source="online_application")
-        return Writes(rows=[Row("requirement_conflict", cid, {"human_confirmation": f"更新为 {value}"}), *rows], events=events)
+            return Writes(rows=[Row("requirement_conflict", cid, {"human_confirmation": f"确认原值 {value}"})], events=[])
+        rows, events = correction(ctx, rid, item, inputs["网申系统中核实的值"])
+        return Writes(rows=[Row("requirement_conflict", cid, {"human_confirmation": f"更新为 {value}"}), *rows], events=events,
+                      payload={"要求项": [item]} if events else {})

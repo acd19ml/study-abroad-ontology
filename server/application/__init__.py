@@ -182,7 +182,18 @@ def register(reg: Registry, projection, clock=None) -> None:
             "application_id": aid, "corrected_at": clock(), "reason": ctx.request.inputs["原因"]}),
             Row("application", aid, {})])  # 申请行本身：入口按它做状态转换
 
-    for aid in (SUBMITTED, ABANDON, RESTORE):  # 只有状态转换和事件（模块设计 2.3）；写申请行本身，入口按它做状态转换
+    @reg.handles(RESTORE)
+    def restore(ctx):
+        """恢复申请：事件带上放弃期间适用的项目要求或学生的背景事实是否变过。放弃期间申请不写别的内容，它的更新时间就是放弃的时间。"""
+        aid = ctx.request.target[1]
+        missed = ctx.conn.execute(
+            "SELECT EXISTS (SELECT 1 FROM requirement_change c WHERE c.program_requirement_id = a.program_requirement_id AND c.synced_at > a.updated_at)"
+            " OR EXISTS (SELECT 1 FROM manual_correction m WHERE m.program_requirement_id = a.program_requirement_id AND m.corrected_at > a.updated_at)"
+            " OR EXISTS (SELECT 1 FROM background_fact f WHERE f.student_id = a.student_id AND f.updated_at > a.updated_at)"
+            " FROM application a WHERE a.id = %s", (aid,)).fetchone()[0]
+        return Writes(rows=[Row("application", aid, {})], payload={"放弃期间有变化": "是" if missed else "否"})
+
+    for aid in (SUBMITTED, ABANDON):  # 只有状态转换和事件（模块设计 2.3）；写申请行本身，入口按它做状态转换
         reg.handles(aid)(lambda ctx: Writes(rows=[Row("application", ctx.request.target[1], {})]))
 
 
