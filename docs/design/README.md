@@ -8,6 +8,7 @@
 |---|---|
 | 为什么做、为什么选这个方案 | [技术提案](technical-proposal-release1.md)；难回退的决定在 [ADR](../adr/) |
 | 系统整体由什么组成、怎样协作、怎样部署 | [总架构](architecture.md)，从“系统全景”看起 |
+| 业务语义模型的结构、构建和消费 | [语义模型架构](architecture/semantic-model.md)；字段和写法见[元模型标准](../../model/README.md) |
 | agent 怎样分层、怎样使用业务语义模型 | [agent 架构](architecture/agent.md) |
 | 前端、后端各自怎样分层 | 尚未写，见下 |
 | 接口、数据表、工程约定 | [实现设计](implementation.md) |
