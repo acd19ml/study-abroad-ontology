@@ -119,8 +119,8 @@ def failing(kind):
 
 
 @pytest.mark.parametrize(("kind", "reason"), [
-    ("network", "官网页面暂时取不到（网络），沿用上次核实值"),
-    ("certificate", "官网页面证书校验失败，沿用上次核实值"),
+    ("network", "官网页面暂时取不到（网络），请打开来源页面核对"),
+    ("certificate", "官网页面证书校验失败，请打开来源页面核对"),
     ("gone", "官网页面不存在或已跳转，待后台维护人员补充"),
 ])
 def test_acquisition_failures_flag_the_page_items_by_category(monkeypatch, kind, reason):
@@ -133,7 +133,7 @@ def test_a_site_verification_page_is_recognised_by_the_configured_markers(monkey
     fake_parser(monkeypatch, lambda html, url, out: out.set("ps_points", "x", url), ["ps_points"])
     cfg = {**CFG, "verification_markers": ["/_guard_resource"]}
     r = site.parse_program(cfg, "一号", "https://a.test/p/one", lambda url: '<script src="/_guard_resource"></script>')
-    assert r.pending == {"ps_points": ("官网返回站点验证页，沿用上次核实值", "https://a.test/p/one")}
+    assert r.pending == {"ps_points": ("官网要求浏览器验证，系统读不到，请打开来源页面核对", "https://a.test/p/one")}
 
 
 def test_pages_declared_as_needing_a_browser_are_not_fetched(monkeypatch):

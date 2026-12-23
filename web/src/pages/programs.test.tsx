@@ -189,12 +189,22 @@ test("an item with fixed values is verified by choosing one of them, not by typi
     .toEqual({ item: "ps_limit_certainty", mode: "更正", value: "found", page: "官网页面甲" }));
 });
 
+test("items waiting for the same reason on the same page say so once and are still checked one by one", async () => {
+  const req = DETAIL.requirements[0];
+  const same = { ...req.pending[0], reason: "页面打不开", source_page: "/example/ps", actions: { "act.apply.verify_requirement_item": { ok: true } } };
+  const pending = [{ ...same, id: "x1", item: "ps_word_limit" }, { ...same, id: "x2", item: "ps_char_limit" }, { ...same, id: "x3", item: "ps_limit_certainty", reason: "没写" }];
+  serve((_, path) => [200, path === "/api/programs" ? LIST : { ...DETAIL, requirements: [{ ...req, pending }] }]);
+  page("/programs/p1");
+  expect(await screen.findAllByText("页面打不开")).toHaveLength(1);
+  expect(screen.getAllByRole("button", { name: "核对甲" })).toHaveLength(3);
+});
+
 test("pending items show when they were found and their source page; a kept value says it was not verified this time", async () => {
   const req = DETAIL.requirements[0];
   const pending = [{ ...req.pending[0], item: "ps_word_limit", source_page: "/example/p" }];
   serve((_, path) => [200, path === "/api/programs" ? LIST : { ...DETAIL, requirements: [{ ...req, pending }] }]);
   page("/programs/p1");
-  const item = within((await screen.findByText(/页面改版/)).closest("li")!);
+  const item = within((await screen.findByText(/页面改版/)).closest(".pending-group") as HTMLElement);
   expect(item.getByText(/2026-12-20/)).toBeTruthy();
   expect(item.getByRole("link", { name: "来源页面" }).getAttribute("href")).toBe("/example/p");
   expect(screen.getAllByText("本次未核实")).toHaveLength(1);

@@ -200,3 +200,6 @@ ins.diff-add { background: var(--green-soft); text-decoration: none !important; 
 
 .sync-row { display: grid; grid-template-columns: 110px minmax(80px, 1fr) auto; gap: 12px; align-items: center; padding: 3px 0; }
 .sync-failures { max-height: 200px; overflow: auto; }
+.pending-group { padding: 10px 0; }
+.pending-group + .pending-group { border-top: 1px solid var(--line, #eee); }
+.pending-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 4px 0; }

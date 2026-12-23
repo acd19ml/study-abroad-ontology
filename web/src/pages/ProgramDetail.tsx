@@ -86,6 +86,16 @@ function Changes({ q }: { q: Req }) {
   );
 }
 
+/** 原因、页面和发现日期都相同的放在一起：一个页面取不到，由它给出的各项同时待核对。 */
+function together(items: Pending[]): Pending[][] {
+  const groups = new Map<string, Pending[]>();
+  for (const x of items) {
+    const key = JSON.stringify([x.reason, x.source_page, day(x.found_at)]);
+    groups.set(key, [...(groups.get(key) ?? []), x]);
+  }
+  return [...groups.values()];
+}
+
 function PendingItems({ q }: { q: Req }) {
   const [open, setOpen] = useState<Pending | null>(null);
   const [err, setErr] = useState<Rejected | null>(null);
@@ -100,13 +110,16 @@ function PendingItems({ q }: { q: Req }) {
   };
   return (
     <Card size="small" title={<ElementName id={PENDING} />}>
-      <List size="small" dataSource={q.pending} locale={{ emptyText: "没有待核对项" }} renderItem={(p) => (
-        <List.Item actions={[<ActivityButton key="v" id={A.verifyItem} actions={p.actions} size="small"
-          onClick={() => { setErr(null); form.resetFields(); form.setFieldsValue({ page: p.source_page ?? "" }); setOpen(p); }} />]}>
-          <List.Item.Meta title={<ItemName item={p.item} />} description={<>{p.reason}<div>发现于 {day(p.found_at)}{p.source_page && <> · <Typography.Link
-            href={p.source_page} target="_blank" rel="noreferrer">来源页面</Typography.Link></>}</div></>} />
-        </List.Item>
-      )} />
+      {q.pending.length === 0 && <Typography.Text type="secondary">没有待核对项</Typography.Text>}
+      {together(q.pending).map(([p, ...more]) => (
+        <div key={p.id} className="pending-group">
+          <Typography.Text type="secondary">{p.reason}<div>发现于 {day(p.found_at)}{p.source_page && <> · <Typography.Link
+            href={p.source_page} target="_blank" rel="noreferrer">来源页面</Typography.Link></>}</div></Typography.Text>
+          {[p, ...more].map((x) => (
+            <div key={x.id} className="pending-item"><Typography.Text strong><ItemName item={x.item} /></Typography.Text>
+              <ActivityButton id={A.verifyItem} actions={x.actions} size="small"
+                onClick={() => { setErr(null); form.resetFields(); form.setFieldsValue({ page: x.source_page ?? "" }); setOpen(x); }} /></div>))}
+        </div>))}
       <Modal open={!!open} title={open && <><ElementName id={A.verifyItem} />：<ItemName item={open.item} /></>} onOk={save} onCancel={() => setOpen(null)} okText="保存" cancelText="取消">
         <Form form={form} layout="vertical" initialValues={{ mode: "确认原值" }}>
           <Form.Item name="mode" label="核对方式"><Radio.Group options={["确认原值", "更正"]} /></Form.Item>
