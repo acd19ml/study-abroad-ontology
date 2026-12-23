@@ -1,8 +1,13 @@
-"""PS 稿件的查询（模块设计 ps.md 第 3 节）。只读。"""
+"""PS 稿件的查询（模块设计 ps.md 第 3 节）。只读；读取其他模块的表都写在本文件，并用 reads 登记。"""
 from __future__ import annotations
 
 import difflib
 import re
+
+from server.registration import Of, Within, reads
+from server.scope import NotVisible
+
+APP, VERSION = "申请", "PS 版本"
 
 VERSION_COLS = ("id", "version_no", "origin", "language", "status", "word_count", "char_count", "student_reviewed_on",
                 "created_at")
@@ -24,6 +29,7 @@ def ps_of(conn, application_id) -> dict:
     return {"document": str(doc[0]), "versions": versions}
 
 
+@reads("stored_file")
 def version(conn, vid) -> dict | None:
     rows = _dicts(conn.execute(
         f"SELECT {', '.join(VERSION_COLS)}, body, ps_document_id FROM ps_version WHERE id = %s", (vid,)))
@@ -67,6 +73,7 @@ def diff(old: str, new: str) -> list[dict]:
     return out
 
 
+@reads("event")
 def current_draft(conn, application_id, voided: tuple[str, str]) -> dict | None:
     """申请的当前稿件，供工作台。voided：(事件 ID, 原因)，据此看出最终确认是不是因重新检查而作废。"""
     rows = _dicts(conn.execute("""
@@ -76,3 +83,66 @@ def current_draft(conn, application_id, voided: tuple[str, str]) -> dict | None:
         FROM ps_version v JOIN ps_document d ON d.id = v.ps_document_id LEFT JOIN fact_ps_over_limit f ON f.ps_version_id = v.id
         WHERE d.application_id = %s ORDER BY v.version_no DESC LIMIT 1""", (*voided, application_id)))
     return rows[0] if rows else None
+
+
+@reads("application", "program_requirement")
+def answer_format(conn, application_id) -> tuple:
+    """适用的要求规定的作答方式、写作要点。"""
+    return conn.execute(
+        "SELECT r.ps_answer_mode, r.ps_points FROM application a JOIN program_requirement r ON r.id = a.program_requirement_id"
+        " WHERE a.id = %s", (application_id,)).fetchone()
+
+
+@reads("application")
+def lock_application(conn, application_id) -> None:
+    conn.execute("SELECT 1 FROM application WHERE id = %s FOR UPDATE", (application_id,))
+
+
+# ---------- 登记 ----------
+
+def register(q, over_limit: str, voided: tuple[str, str]) -> None:
+    names = q.p.fact_by_id(over_limit).values  # 取值编号 -> 名称
+
+    @q.query("ps_of_application", Of(APP))
+    def of_application(ctx, id):
+        return {**ps_of(ctx.conn, id), "next": ctx.query("next_step", id=id)}
+
+    @q.query("current_draft", Of(APP, "application"))
+    def draft(ctx, application):
+        return current_draft(ctx.conn, application, voided)
+
+    @q.query("ps_version_detail", Of(VERSION))
+    def detail(ctx, id):
+        v = version(ctx.conn, id)
+        assert v is not None  # 入口已确认存在
+        if v["over_limit"]:
+            v["over_limit"]["value"] = names.get(v["over_limit"]["value"], v["over_limit"]["value"])
+        return v
+
+    @q.query("ps_version_diff", Of(VERSION))
+    def compare(ctx, id, against=None):
+        """与另一版本的差异，按词比较；默认与上一版比。"""
+        v = version(ctx.conn, id)
+        assert v is not None  # 入口已确认存在
+        other = against or previous_version(ctx.conn, id)
+        if other is None:
+            return {"against": None, "changes": []}
+        o = version(ctx.conn, other)
+        if o is None or o["ps_document_id"] != v["ps_document_id"]:
+            raise NotVisible()
+        return {"against": str(other), "changes": diff(o["body"], v["body"])}
+
+    @q.query("ps_items", Within(APP), workbench="ps")
+    def items(ctx):
+        """工作台：还没递交的申请中，当前稿件检查不合格（其中最终确认因此作废的另列）、合格而等学生定稿的。"""
+        out = []
+        for a in ctx.query("unsubmitted_applications"):
+            v = draft(ctx, a["id"])
+            if v is None or v["status"] not in ("check_failed", "check_passed"):
+                continue
+            category = "awaiting_final" if v["status"] == "check_passed" else "final_voided" if v["voided_at"] else "check_failed"
+            out.append({"source": "ps", "category": category, "kind": ctx.p.object(VERSION).id, "record": str(v["id"]),
+                        "at": (v["voided_at"] if category == "final_voided" else v["created_at"]).isoformat(),
+                        "title": a["title"], "link": f"{a['link']}/ps",
+                        "data": {k: v[k] for k in ("version_no", "origin", "word_count", "char_count", "reviewed", "basis")}})
+        return out

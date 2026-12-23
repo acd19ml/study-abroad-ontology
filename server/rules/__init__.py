@@ -80,8 +80,8 @@ _NO = object()
 
 
 class _Ctx:
-    def __init__(self, p: Projection, conn):
-        self.p, self.conn = p, conn
+    def __init__(self, p: Projection, conn, scope=None):
+        self.p, self.conn, self.scope = p, conn, scope
         self.cache: dict = {}
         self.rows: dict = {}
         self.facts = p.facts()
@@ -99,8 +99,10 @@ class _Ctx:
         return r[0]
 
     def children(self, obj, fk_column, pk):
+        """指向 pk 的 obj 实例。给了数据范围（查询）时只取范围内的；执行业务活动时不限，规则按全部数据判断。"""
         table = self.p.object(obj).table
-        return [r[0] for r in self.conn.execute(f'SELECT id FROM "{table}" WHERE "{fk_column}" = %s ORDER BY id', (pk,))]
+        cond, args = self.scope.where(obj, "x") if self.scope else ("true", [])
+        return [r[0] for r in self.conn.execute(f'SELECT x.id FROM "{table}" x WHERE x."{fk_column}" = %s AND {cond} ORDER BY x.id', (pk, *args))]
 
     def list_values(self, spec, pk):
         sql = f'SELECT "{spec["column"]}" FROM "{spec["table"]}" WHERE "{spec["fk"]}" = %s ORDER BY 1'
@@ -212,8 +214,8 @@ def system_param(name: str, p: Projection, target: ObjRef, conn):
     return fn(p, target, conn) if fn else None
 
 
-def _situation(p: Projection, target: ObjRef, inputs: dict, conn, event: dict | None = None) -> X.Situation3:
-    ctx = _Ctx(p, conn)
+def _situation(p: Projection, target: ObjRef, inputs: dict, conn, event: dict | None = None, scope=None) -> X.Situation3:
+    ctx = _Ctx(p, conn, scope)
     given = _Given(ctx, ctx.row(*target), {PARAM + k: v for k, v in (inputs or {}).items()} | {EVENT + k: v for k, v in (event or {}).items()})
     facts = {ref: {"expr": f.expr} for ref, f in ctx.facts.items() if f.expr is not None and not f.retained}
     return X.Situation3(given, facts)
@@ -228,9 +230,9 @@ def _first_failed(c, sit):
     return c
 
 
-def reach(p: Projection, start: ObjRef, target_obj: str, conn) -> list:
+def reach(p: Projection, start: ObjRef, target_obj: str, conn, scope=None) -> list:
     """沿关联（双向，含一对多）从起点找目标对象的实例，取最近一层有实例的全部主键。"""
-    ctx = _Ctx(p, conn)
+    ctx = _Ctx(p, conn, scope)
     if start[0] == target_obj:
         return [start[1]]
     seen, frontier = {start[0]}, [ctx.row(*start)]
@@ -253,9 +255,9 @@ def reach(p: Projection, start: ObjRef, target_obj: str, conn) -> list:
     return []
 
 
-def read(p: Projection, refs: list[str], target: ObjRef, conn) -> dict:
+def read(p: Projection, refs: list[str], target: ObjRef, conn, scope=None) -> dict:
     """在目标实例上读一组“对象.成员”（含经“到一”关联可达的、业务事实），读不到的不列（问 AI 的排序取数）。"""
-    sit = _situation(p, target, {}, conn)
+    sit = _situation(p, target, {}, conn, scope=scope)
     out = {}
     for ref in refs:
         try:
@@ -265,9 +267,9 @@ def read(p: Projection, refs: list[str], target: ObjRef, conn) -> dict:
     return out
 
 
-def holds(p: Projection, expr, target: ObjRef, inputs: dict, conn, event: dict | None = None) -> bool | None:
+def holds(p: Projection, expr, target: ObjRef, inputs: dict, conn, event: dict | None = None, scope=None) -> bool | None:
     """对目标实例求一个条件（状态转换、策略、约束共用）。event：策略的条件另给触发它的事件携带的数据。None 表示信息不足。"""
-    return X.holds3(expr, _situation(p, target, inputs, conn, event))
+    return X.holds3(expr, _situation(p, target, inputs, conn, event, scope))
 
 
 def check_constraints(p: Projection, activity_id: str, subjects: list[ObjRef], inputs: dict, conn) -> list[tuple[str, str]]:
@@ -298,11 +300,11 @@ def check_item(p: Projection, activity_id: str, owner: ObjRef, item, inputs: dic
             and holds(p, c["check"], owner, {**inputs, c["param"]: item}, conn) is True]
 
 
-def check_pre(p: Projection, activity_id: str, target: ObjRef, inputs: dict, conn) -> Verdict:
+def check_pre(p: Projection, activity_id: str, target: ObjRef, inputs: dict, conn, scope=None) -> Verdict:
     a = p.activity(activity_id)
     if a.pre is None:
         return Verdict("yes", unformalized=bool(a.pre_text), model_version=p.version)
-    sit = _situation(p, target, inputs, conn)
+    sit = _situation(p, target, inputs, conn, scope=scope)
     v = X.holds3(a.pre, sit)
     if v is None:
         return Verdict("missing", missing=sorted(sit.missing), model_version=p.version)
@@ -311,16 +313,16 @@ def check_pre(p: Projection, activity_id: str, target: ObjRef, inputs: dict, con
     return Verdict("no", failed=_first_failed(a.pre, sit), model_version=p.version)
 
 
-def predict(p: Projection, activity_id: str, target: ObjRef, inputs: dict, conn) -> Verdict:
+def predict(p: Projection, activity_id: str, target: ObjRef, inputs: dict, conn, scope=None) -> Verdict:
     """问 AI 的预判：与入口拦截同一组函数，只读。"""
-    return check_pre(p, activity_id, target, inputs, conn)
+    return check_pre(p, activity_id, target, inputs, conn, scope)
 
 
-def compute(p: Projection, fact_id: str, target: ObjRef, conn, given: dict | None = None) -> tuple[FactValue, dict]:
+def compute(p: Projection, fact_id: str, target: ObjRef, conn, given: dict | None = None, scope=None) -> tuple[FactValue, dict]:
     """按口径现算事实（留存的事实也现算，供写事实表的活动用），返回 (取值, 依据)。依据是口径中的引用在目标实例上
     读到的值（量词元素自身的成员、未录入的、集合不列）。given：另给的“对象.成员”取值，优先于库中的数据（如上传前预览时还没有的版本）。"""
     f = p.fact_by_id(fact_id)
-    ctx = _Ctx(p, conn)
+    ctx = _Ctx(p, conn, scope)
     sit = X.Situation3(_Given(ctx, ctx.row(*target), dict(given or {})),
                        {ref: {"expr": x.expr} for ref, x in ctx.facts.items() if x.expr is not None and not x.retained})
     name = X.value_of3(f.expr, sit)
@@ -337,9 +339,9 @@ def compute(p: Projection, fact_id: str, target: ObjRef, conn, given: dict | Non
     return FactValue(fact_id, None if name is None else f.key_of(name), sorted(sit.missing), p.version), basis
 
 
-def fact(p: Projection, fact_id: str, target: ObjRef, conn) -> FactValue:
+def fact(p: Projection, fact_id: str, target: ObjRef, conn, scope=None) -> FactValue:
     f = p.fact_by_id(fact_id)
-    sit = _situation(p, target, {}, conn)
+    sit = _situation(p, target, {}, conn, scope=scope)
     if f.retained:
         try:
             name = sit.get3(f.ref, [])

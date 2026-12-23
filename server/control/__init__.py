@@ -52,6 +52,12 @@ def get(p, conn, draft_id, lock=False) -> dict:
             "run_id": str(r[8]) if r[8] else None, "created_at": r[9].isoformat()}
 
 
+def record_of(conn, draft_id) -> tuple[str | None, str | None]:
+    """草稿所属的记录：(表, 主键)。"""
+    r = _row(conn, draft_id)
+    return r[2], r[3]
+
+
 def _target(p, table, pk):
     if table is None:
         return None

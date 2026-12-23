@@ -10,9 +10,10 @@ from datetime import datetime, timezone
 from psycopg.types.json import Jsonb
 
 from server import rules
-from server.activity import InputError, Registry, Row, Writes
 from server.calendar_day import local_day
+from server.ps import queries
 from server.ps.extensions.count import count
+from server.registration import InputError, Registry, Row, Writes
 
 VERSION = "PS 版本"
 UPLOAD_STUDENT = "act.apply.upload_student_edit"
@@ -52,7 +53,7 @@ def register(reg: Registry, projection, clock=None) -> None:
         if not body:
             raise InputError("正文为空：请先核对解析出的正文")
         answers = [a.strip() for a in i.get("回答") or []]
-        ctx.conn.execute("SELECT 1 FROM application WHERE id = %s FOR UPDATE", (aid,))  # 先锁申请、再锁稿件（2.4）
+        queries.lock_application(ctx.conn, aid)  # 先锁申请、再锁稿件（2.4）
         doc = ctx.conn.execute("SELECT id FROM ps_document WHERE application_id = %s FOR UPDATE", (aid,)).fetchone()
         if doc is None:
             did = ctx.conn.execute("SELECT gen_random_uuid()").fetchone()[0]

@@ -5,11 +5,11 @@
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 
-from server import rules
-from server.activity import InputError, Registry, Row, Writes
+from server.application import queries
 from server.calendar_day import local_day
+from server.registration import InputError, Registry, Row, Writes
 
 APP = "申请"
 INTENTION = "act.apply.record_intention"
@@ -29,7 +29,6 @@ REFRESH_PS = "act.apply.refresh_checklist_ps"
 ACTIVITIES = [INTENTION, CHANGE_ROUND, ACK_CHANGES, MARK_FINAL, UNMARK_FINAL, SEND, CONFIRM, UNDO_CONFIRM, REPLACE, SUBMITTED, CORRECT,
               ABANDON, RESTORE, REFRESH_PS]
 FINAL_CONFIRMED = "student_final_confirmed"  # PS 版本.状态：学生已最终确认（取值编号）
-TODAY = "今天"  # 系统参数：学校所在地的当天日期（rules.md 第 3 节）
 LEFT_OUT = "不列入的材料"  # 发出清单的输入：只记去掉的，页面打开后新同步到的材料仍会列入（Q-274）
 PS_MATERIAL = "PS"  # 清单 PS 一项的材料文字（Q-241）
 NO_MATERIALS_HINT = "知识库中没有该项目的其他材料要求，请按官网核对"
@@ -48,22 +47,14 @@ def register(reg: Registry, projection, clock=None) -> None:
         没有时取滚动录取中开放最早的（Q-258）。"""
         pid, i = ctx.request.target[1], ctx.request.inputs
         stream = i.get("所选分支") or ""
-        req = ctx.conn.execute("SELECT id FROM program_requirement WHERE program_id = %s AND season = %s AND stream = %s",
-                               (pid, i["申请季"], stream)).fetchone()
-        if req is None:
+        rid = queries.requirement_id(ctx.conn, pid, i["申请季"], stream)
+        if rid is None:
             raise InputError("这个项目在该申请季（和所选分支）的要求还没取得")
-        rid = req[0]
         target = i.get("目标批次")
         if target is None:
-            today = rules.system_param(TODAY, ctx.projection, ctx.request.target, ctx.conn)
-            row = ctx.conn.execute(
-                "SELECT id FROM application_round WHERE program_requirement_id = %s"
-                " AND (rolling = 'yes' OR closes_on >= %s)"
-                " ORDER BY rolling IS NOT DISTINCT FROM 'yes', CASE WHEN rolling = 'yes' THEN NULL ELSE closes_on END,"
-                " opens_on NULLS FIRST, round_name LIMIT 1", (rid, today)).fetchone() if today else None
-            target = row[0] if row else None
-        elif not ctx.conn.execute("SELECT 1 FROM application_round WHERE id = %s AND program_requirement_id = %s",
-                                  (target, rid)).fetchone():
+            today = queries.today_of(ctx.projection, ctx.request.target, ctx.conn)
+            target = queries.default_round(ctx.conn, rid, today) if today else None
+        elif not queries.is_round_of(ctx.conn, target, rid):
             raise InputError("所选的批次不属于这个项目该申请季的要求")
         return Writes(rows=[Row("application", None, {
             "student_id": i["学生"], "program_id": pid, "season": i["申请季"], "program_requirement_id": rid,
@@ -72,8 +63,7 @@ def register(reg: Registry, projection, clock=None) -> None:
     @reg.handles(CHANGE_ROUND)
     def change_round(ctx):
         aid, target = ctx.request.target[1], ctx.request.inputs["目标批次"]
-        if not ctx.conn.execute("SELECT 1 FROM application_round r JOIN application a ON a.program_requirement_id = r.program_requirement_id"
-                                " WHERE r.id = %s AND a.id = %s", (target, aid)).fetchone():
+        if not queries.is_round_of(ctx.conn, target, queries.applies_to(ctx.conn, aid)[0]):
             raise InputError("所选的批次不属于这个申请适用的要求")
         return Writes(rows=[Row("application", aid, {"target_round_id": target})])
 
@@ -81,9 +71,7 @@ def register(reg: Registry, projection, clock=None) -> None:
     def acknowledge_changes(ctx):
         """知悉要求变化（Q-260）：记到看到的最近一条为止；看的时候又同步出来的不算看过。只前移，不后退。"""
         aid = ctx.request.target[1]
-        seen = ctx.conn.execute("SELECT greatest(a.changes_seen_until, (SELECT max(x.synced_at) FROM requirement_change x"
-                                " WHERE x.program_requirement_id = a.program_requirement_id AND x.synced_at <= %s))"
-                                " FROM application a WHERE a.id = %s", (ctx.request.inputs["看到的最近一条变化"], aid)).fetchone()[0]
+        seen = queries.seen_until(ctx.conn, aid, ctx.request.inputs["看到的最近一条变化"])
         return Writes(rows=[Row("application", aid, {"changes_seen_until": seen} if seen else {})])
 
     @reg.handles(MARK_FINAL)
@@ -99,15 +87,11 @@ def register(reg: Registry, projection, clock=None) -> None:
         """发出申请材料清单（模块设计 2.2，Q-241）：PS 一项指向当前版本；其他材料照录官网原文（类别为 PS 的由 PS 一项代替）；
         有分支的加所选分支一项。顾问在发出前去掉的（不适用于这个学生的，Q-274）不列。没有取得材料要求时的提示由接口加在回执上。"""
         aid = ctx.request.target[1]
-        rid, stream = ctx.conn.execute("SELECT program_requirement_id, selected_stream FROM application WHERE id = %s",
-                                       (aid,)).fetchone()
-        current = ctx.conn.execute(
-            "SELECT v.id FROM ps_version v JOIN ps_document d ON d.id = v.ps_document_id WHERE d.application_id = %s"
-            " ORDER BY v.version_no DESC LIMIT 1", (aid,)).fetchone()
+        rid, stream = queries.applies_to(ctx.conn, aid)
+        current = queries.current_version(ctx.conn, aid)
         if current is None:  # 前置条件“材料已全部定稿”保证有当前版本；走到这里是程序错误
             raise RuntimeError(f"申请 {aid} 没有 PS 当前版本，不应能发出清单")
-        materials = ctx.conn.execute("SELECT material, category FROM requirement_material WHERE program_requirement_id = %s"
-                                     " ORDER BY material", (rid,)).fetchall()
+        materials = queries.materials(ctx.conn, rid)
         cid = ctx.conn.execute("SELECT gen_random_uuid()").fetchone()[0]
         others, left_out = [m for m, k in materials if k != "ps"], set(ctx.request.inputs.get(LEFT_OUT) or [])
         if left_out - set(others):
@@ -162,12 +146,8 @@ def register(reg: Registry, projection, clock=None) -> None:
             " JOIN material_checklist c ON c.id = i.material_checklist_id WHERE i.id = %s", (iid,)).fetchone()
         if kind != "ps":
             return Writes(events=[])
-        current = ctx.conn.execute(
-            "SELECT v.id, v.status FROM ps_version v JOIN ps_document d ON d.id = v.ps_document_id"
-            " WHERE d.application_id = %s ORDER BY v.version_no DESC LIMIT 1", (aid,)).fetchone()
-        mine = ctx.conn.execute("SELECT 1 FROM ps_version v JOIN ps_document d ON d.id = v.ps_document_id"
-                                " WHERE v.id = %s AND d.application_id = %s", (version, aid)).fetchone()
-        if current is None or mine is None:  # 跨表一致性：PS 一项必须指向本申请的 PS 版本（数据表明细）
+        current = queries.current_version(ctx.conn, aid)
+        if current is None or not queries.owns_version(ctx.conn, aid, version):  # 跨表一致性：PS 一项必须指向本申请的 PS 版本（数据表明细）
             raise RuntimeError(f"清单项 {iid} 的最终版本不属于申请 {aid} 的 PS 稿件")
         if current[1] == FINAL_CONFIRMED and current[0] != version:
             return Writes(rows=[Row("checklist_item", iid, {"final_version_id": current[0], "confirmed_on": None})])
@@ -186,17 +166,8 @@ def register(reg: Registry, projection, clock=None) -> None:
     def restore(ctx):
         """恢复申请：事件带上放弃期间适用的项目要求或学生的背景事实是否变过。放弃期间申请不写别的内容，它的更新时间就是放弃的时间。"""
         aid = ctx.request.target[1]
-        missed = ctx.conn.execute(
-            "SELECT EXISTS (SELECT 1 FROM requirement_change c WHERE c.program_requirement_id = a.program_requirement_id AND c.synced_at > a.updated_at)"
-            " OR EXISTS (SELECT 1 FROM manual_correction m WHERE m.program_requirement_id = a.program_requirement_id AND m.corrected_at > a.updated_at)"
-            " OR EXISTS (SELECT 1 FROM background_fact f WHERE f.student_id = a.student_id AND f.updated_at > a.updated_at)"
-            " FROM application a WHERE a.id = %s", (aid,)).fetchone()[0]
+        missed = queries.changed_since_update(ctx.conn, aid)
         return Writes(rows=[Row("application", aid, {})], payload={"放弃期间有变化": "是" if missed else "否"})
 
     for aid in (SUBMITTED, ABANDON):  # 只有状态转换和事件（模块设计 2.3）；写申请行本身，入口按它做状态转换
         reg.handles(aid)(lambda ctx: Writes(rows=[Row("application", ctx.request.target[1], {})]))
-
-
-def today_of(p, target, conn) -> date | None:
-    v = rules.system_param(TODAY, p, target, conn)
-    return date.fromisoformat(v) if v else None

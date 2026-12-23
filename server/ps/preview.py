@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 from server import rules
-from server.ps import OVER_LIMIT, counts
+from server.ps import OVER_LIMIT, counts, queries
 from server.ps.extensions.split_answers import split_answers
 
 PER_POINT = "per_point"  # 项目要求.PS 作答方式：按要点分别作答（取值编号）
@@ -19,9 +19,7 @@ def language(body: str) -> str:
 
 
 def preview(p, conn, application_id, body: str, names: dict) -> dict:
-    mode, points = conn.execute(
-        "SELECT r.ps_answer_mode, r.ps_points FROM application a JOIN program_requirement r ON r.id = a.program_requirement_id"
-        " WHERE a.id = %s", (application_id,)).fetchone()
+    mode, points = queries.answer_format(conn, application_id)
     answers = split_answers(body, points) if mode == PER_POINT else []
     (words, chars), per = counts(body, answers)
     given = {"PS 版本.词数": words, "PS 版本.字符数": chars,

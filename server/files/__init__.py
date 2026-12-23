@@ -71,6 +71,27 @@ def store(conn, data_dir: Path, data: bytes, name: str, content_type: str, user_
     return fid, tid
 
 
+def links(conn) -> list[tuple[str, str]]:
+    """引用文件的业务表和列（从外键读出）。"""
+    return conn.execute("""SELECT cl.relname, a.attname FROM pg_constraint k JOIN pg_class cl ON cl.oid = k.conrelid
+        JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = k.conkey[1]
+        WHERE k.contype = 'f' AND k.confrelid = 'stored_file'::regclass ORDER BY 1, 2""").fetchall()
+
+
+def visible(conn, scope, file_id) -> bool:
+    """能否看到这个文件（第 4 节）：关联到业务数据后随该数据的范围，关联之前只有上传人。"""
+    linked = False
+    for table, col in links(conn):
+        obj = scope.p.object_of_table(table)
+        pks = [r[0] for r in conn.execute(f'SELECT id FROM "{table}" WHERE "{col}" = %s', (file_id,))]
+        linked = linked or bool(pks)
+        if obj and any(scope.visible(conn, obj.name, pk) for pk in pks):
+            return True
+    if linked:
+        return False
+    return conn.execute("SELECT 1 FROM stored_file WHERE id = %s AND uploaded_by = %s", (file_id, scope.user_id)).fetchone() is not None
+
+
 def discard(conn, data_dir: Path, file_ids) -> list[str]:
     """删除不再使用的文件：库中仍被引用的保留（外键拒绝即保留）；同一内容（同一路径）没有别的记录时删磁盘文件。
     返回删掉的文件 ID。调用方在业务数据删除后调用（Q-239）。"""

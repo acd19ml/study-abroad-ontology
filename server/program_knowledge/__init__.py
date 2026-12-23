@@ -9,7 +9,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from server import rules
-from server.activity import ADAPTER, MODEL, InputError, Registry, Row, Writes
+from server.program_knowledge import queries
+from server.registration import ADAPTER, MODEL, InputError, Registry, Row, Writes
 
 REQ = "项目要求"
 RESYNC = "act.apply.request_resync"
@@ -47,18 +48,6 @@ def _value(p, item, raw):
     return str(raw)
 
 
-# 各对象所属学校的名称（“今天”按学校所在地，Q-209）
-SCHOOL_OF = {
-    "program": "SELECT s.school_name FROM program p JOIN school s ON s.id = p.school_id WHERE p.id = %s",
-    "program_requirement": "SELECT s.school_name FROM program_requirement q JOIN program p ON p.id = q.program_id"
-                           " JOIN school s ON s.id = p.school_id WHERE q.id = %s",
-    "application": "SELECT s.school_name FROM application a JOIN program p ON p.id = a.program_id"
-                   " JOIN school s ON s.id = p.school_id WHERE a.id = %s",
-    "application_round": "SELECT s.school_name FROM application_round r JOIN program_requirement q ON q.id = r.program_requirement_id"
-                         " JOIN program p ON p.id = q.program_id JOIN school s ON s.id = p.school_id WHERE r.id = %s",
-}
-
-
 def _now():
     return datetime.now(timezone.utc)
 
@@ -84,15 +73,12 @@ def register(reg: Registry, projection, fetch=None, clock=None, schools=None, sn
         reg.provides(ext_id, ADAPTER)(fn)
 
     def today(conn, table, pk):
-        sql = SCHOOL_OF.get(table)
-        row = conn.execute(sql, (pk,)).fetchone() if sql else None
-        return site.local_date(schools.get(row[0]) if row else None, clock())
+        return site.local_date(schools.get(queries.school_of(conn, table, pk) or ""), clock())
 
     def today_param(p, target, conn):
         """系统参数“今天”：目标所属学校所在地的当天日期；找不到学校时为未录入。"""
-        table = p.object(target[0]).table
-        row = conn.execute(SCHOOL_OF[table], (target[1],)).fetchone() if table in SCHOOL_OF else None
-        return site.local_date(schools[row[0]], clock()).isoformat() if row and row[0] in schools else None
+        name = queries.school_of(conn, p.object(target[0]).table, target[1]) or ""
+        return site.local_date(schools[name], clock()).isoformat() if name in schools else None
     rules.register_system_param("今天", today_param)
     reg.handles(RESYNC)(lambda ctx: Writes())  # 只发出请求；同步由策略登记的任务执行（2.5）
 

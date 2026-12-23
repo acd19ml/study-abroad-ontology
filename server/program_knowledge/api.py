@@ -9,9 +9,8 @@ from fastapi import Body, Depends, Path, Request
 
 from server import web
 from server.activity import available
-from server.program_knowledge import queries, site
-from server.program_knowledge import (CONFIRM, CONFIRM_ORIGINAL, CORRECT, CORRECTED, NO_LIMIT, QUERY, REQ, RESYNC,
-                                      SYNC, VERIFY_AI, VERIFY_ITEM, item_keys)
+from server.program_knowledge import (CONFIRM, CONFIRM_ORIGINAL, CORRECT, CORRECTED, NO_LIMIT, QUERY, REQ, RESYNC, SYNC, VERIFY_AI,
+                                      VERIFY_ITEM, item_keys, queries, site)
 
 
 def mount(app) -> None:
@@ -22,23 +21,20 @@ def mount(app) -> None:
     Limit = Literal["ps_word_limit", "ps_char_limit"]
 
     # 路径参数的 title 写所指实例的对象名称（基于模型的测试据此准备目标，新建类活动为所属实例）
-    run = web.command
-
-    kinds = {"conflict": p.object("冲突记录").id, "pending": p.object("待核对项").id, SYNC: SYNC, QUERY: QUERY}
-    app.state.workbench_providers.append(("program_knowledge", lambda s, c: queries.workbench_items(c, p, kinds)))
-
-    timezones = {name: cfg["timezone"] for name, cfg in site.load_schools().items()}
+    queries.register(app.state.query, {name: cfg["timezone"] for name, cfg in site.load_schools().items()},
+                     {"conflict": p.object("冲突记录").id, "pending": p.object("待核对项").id, SYNC: SYNC, QUERY: QUERY})
+    run, query = web.command, app.state.query.run
 
     @api.get("/programs", operation_id="program_list")
     def program_list(country: str | None = None, school: str | None = None, s=Depends(app.state.dep_subject),
                      c=Depends(app.state.dep_conn)):
-        out = queries.program_list(c, app.state.clock(), timezones, country, school)
+        out = query("program_list", s, c, country=country, school=school)
         out["actions"] = {RESYNC: available(p, c, RESYNC, None, (s.user_id, s.role))}
         return out
 
     @api.get("/programs/{id}", operation_id="program_detail")
     def program_detail(id: UUID, s=Depends(app.state.dep_subject), c=Depends(app.state.dep_conn)):
-        d = queries.program_detail(c, id)
+        d = query("program_detail", s, c, id=id)
         if d is None:
             raise web.NotVisible()
         actor = (s.user_id, s.role)

@@ -13,9 +13,9 @@ from datetime import date, datetime
 from typing import Callable
 
 from server import rules
-from server.activity import Registry, Row, Writes
 from server.program_knowledge import extracted, site
 from server.program_knowledge.site import MATERIAL_DETAILS, REQUIREMENT_PENDING, REQUIREMENT_ROUNDS, REQUIREMENT_SOURCES, SITE_LIST, SITE_PARSER
+from server.registration import Registry, Row, Writes
 
 SYNC = "act.apply.sync_official_site"
 QUERY = "act.apply.query_requirement"

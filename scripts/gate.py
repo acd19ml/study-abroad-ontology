@@ -65,6 +65,11 @@ def main():
     report("平台代码无业务内容", not hits, "\n".join(hits))
     hits = text.bypass(text.business_paths(ROOT / "server"))
     report("业务模块无旁路写入", not hits, "\n".join(hits))
+    from server.gate import structure
+    from server.main import PROJECTION
+    from server.projection import Projection
+    hits = structure.check(ROOT / "server", Projection.load(PROJECTION, expect_version=json.loads(PROJECTION.read_text(encoding="utf-8"))["version"]))
+    report("分层依赖与跨模块读取", not hits, "\n".join(hits))
     targets = [ROOT / "server", ROOT / "docker-compose.yml"] + [ROOT / p for p in ("web/src", "deploy") if (ROOT / p).exists()]
     hits = text.outbound(targets, text.registered_hosts())
     report("外发地址已登记", not hits, "\n".join(hits))

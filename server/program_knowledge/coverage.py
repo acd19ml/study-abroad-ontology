@@ -10,7 +10,7 @@ from datetime import datetime
 
 import psycopg
 
-from . import site
+from . import queries, site
 
 
 def report(db_url: str, since: datetime, schools: dict | None = None) -> dict:
@@ -20,9 +20,7 @@ def report(db_url: str, since: datetime, schools: dict | None = None) -> dict:
                                "items": defaultdict(lambda: {"有出处": 0, "待核对": 0}), "pending": Counter()})
     with psycopg.connect(db_url) as c:
         # 每个网址取这段时间内最后一次的结果
-        for scope, url, outcome, detail in c.execute(
-                "SELECT DISTINCT ON (url) scope, url, outcome, detail FROM site_snapshot WHERE fetched_at >= %s"
-                " ORDER BY url, id DESC", (since,)):
+        for scope, url, outcome, detail in queries.page_results(c, since):
             r = out[by_code.get(scope, scope)]
             r["pages"][outcome] += 1
             if outcome != "ok":

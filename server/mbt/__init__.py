@@ -275,6 +275,7 @@ def check(c, given, p) -> bool | None:
 class Schema:
     def __init__(self, conn):
         self.cols, self.fks, self.checks = {}, {}, {}
+        self.user: str | None = None  # 执行测试的顾问账号
         self.choices: dict[str, str] = {}  # 列名 -> 接口对同名参数限定的取值中的一个
         for t, c, typ, nullable, default in conn.execute(
                 "SELECT table_name, column_name, data_type, is_nullable = 'YES', column_default FROM information_schema.columns"
@@ -337,6 +338,8 @@ class Builder:
             return self.s.checks[(table, col)][0]
         if (table, col) in self.s.fks:
             ref = self.s.fks[(table, col)]
+            if ref == "app_user" and self.s.user:  # 数据归执行测试的账号，否则都不在它的范围内
+                return self.s.user
             if ref in self.made:  # 同一次构造中已建过该表的实例：沿用，免得占位行另起一套（跨表一致，如版本属于同一申请）
                 return self.made[ref]
             return self.insert(ref, {})
@@ -655,6 +658,8 @@ def run(p: Projection, openapi: dict, db_url: str, call, registry=None) -> dict:
     with psycopg.connect(db_url, autocommit=True) as conn:
         schema = Schema(conn)
         schema.choices = _choices(found)
+        if "me" in found:
+            schema.user = call(HTTP_ROLES[0], *found["me"][:2], None).json()["user_id"]
         tables = sorted({t for t in schema.cols if t not in ("schema_migrations", "run", "app_user", "stored_file", "control_draft", "llm_call",
                                                                     "user_session", "idempotency_key")})
         dom = Domain(p)

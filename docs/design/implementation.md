@@ -245,7 +245,7 @@ server/
   <业务模块>/            A 类：按设计编写，含业务内容
     __init__.py          业务活动的处理函数与注册；篇幅大的另起文件（如 extract.py、sync.py）
     api.py               FastAPI 路由（第 2 节对应分组）
-    queries.py           查询接口的实现
+    queries.py           查询函数和登记（modules/query.md）；读取其他模块的表只写在这里
     extensions/          C 类：扩展点实现（如按学校的解析规则 site_parsers/）；小的直接放模块内
   <平台模块>/            B 类：读模型运行，不含业务内容
   main.py                组装：加载投影、注册各模块的处理函数和路由

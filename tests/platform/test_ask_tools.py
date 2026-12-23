@@ -7,6 +7,7 @@ import pytest
 
 from server.ask_ai import tools as T
 from server.projection import Projection
+from server.scope import Scope
 from server.semantic import Semantic
 
 P = Projection.load(Path(__file__).with_name("fake_projection.json"), expect_version="fake-1")
@@ -21,6 +22,8 @@ CREATE TABLE fact_box_inspected (box_id int PRIMARY KEY REFERENCES box(id), valu
 
 
 class Run:
+    actor = (None, "consultant")
+
     def __init__(self):
         self.events, self.touched = [], []
 
@@ -45,7 +48,7 @@ def tools(empty_db):
                        "act.t.seal": {"kind": "业务活动", "name": "封箱", "aliases": ["封口"], "owner": None, "refs": ["S1"],
                                       "fields": {"capability": "cap.t.pack"}}},
              "edges": [["act.t.seal", "所属", "capability", "包含的活动", "cap.t.pack"]]}
-    specs = {t.name: t for t in T.build(P, Semantic(index, "fake-1", released={"act.t.seal"}), empty_db)}
+    specs = {t.name: t for t in T.build(P, Semantic(index, "fake-1", released={"act.t.seal"}), empty_db, None)}
     run = Run()
     call = lambda name, **args: specs[name].fn(args, run)  # noqa: E731
     call.run = run
@@ -58,7 +61,7 @@ def named(db):
     data = json.loads(Path(__file__).with_name("fake_projection.json").read_text())
     data["objects"]["盒子"]["label"] = ["颜色", "备注"]
     data["objects"]["物品"]["label"] = ["盒子", "名称"]
-    return {t.name: t for t in T.build(Projection(data), Semantic({"nodes": {}, "edges": []}, "fake-1"), db)}
+    return {t.name: t for t in T.build(Projection(data), Semantic({"nodes": {}, "edges": []}, "fake-1"), db, None)}
 
 
 def ids(ret):
@@ -217,7 +220,7 @@ def test_tools_report_the_model_elements_each_step_touched(empty_db, tools):
     index = {"nodes": {"obj.t.box": node("业务对象", "盒子"), "obj.t.box/status": node("状态", "状态", "obj.t.box"),
                        "obj.t.box/color": node("记录属性", "颜色", "obj.t.box"), "act.t.seal": node("业务活动", "封箱")},
              "edges": []}
-    specs = {t.name: t for t in T.build(P, Semantic(index, "fake-1"), empty_db)}
+    specs = {t.name: t for t in T.build(P, Semantic(index, "fake-1"), empty_db, None)}
 
     def touched(name, **args):
         run = Run()
@@ -239,13 +242,13 @@ def test_the_rules_ask_to_say_who_is_meant_what_is_missing_and_when_nothing_is_f
 
 def test_reading_the_database_is_cut_off_by_the_database_itself(empty_db):
     """超时的工具在库里也停下，不留着查询继续跑。"""
-    with T.Tools(P, Semantic({"nodes": {}, "edges": []}, "v"), empty_db).conn() as c:
+    with T.Tools(P, Semantic({"nodes": {}, "edges": []}, "v"), empty_db, Scope(P, None, None)).conn() as c:
         assert c.execute("SHOW statement_timeout").fetchone()[0] not in ("0", None)
 
 
 def test_an_instance_leads_to_the_nearest_instance_that_has_a_page(empty_db, tools):
     """对话中的对象“在页面中打开”：有的对象没有自己的页面，沿模型中的到一关联找到最近的、有页面的那个。"""
-    t = T.Tools(P, Semantic({"nodes": {}, "edges": []}, "v"), empty_db)
+    t = T.Tools(P, Semantic({"nodes": {}, "edges": []}, "v"), empty_db, Scope(P, None, None))
     assert t.home("物品", "21", {"盒子"}) == {"类型": "盒子", "id": "2"}
     assert t.home("盒子", "2", {"盒子"}) == {"类型": "盒子", "id": "2"}
     assert t.home("盒子", "2", {"没有的"}) is None and t.home("物品", "99", {"盒子"}) is None and t.home("没有", "1", {"盒子"}) is None

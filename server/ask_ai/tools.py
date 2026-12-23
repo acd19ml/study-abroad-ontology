@@ -3,7 +3,7 @@
 - 查模型：search、browse、get、explore，背后是语义服务。
 - 判定与计算：check_action、compute_fact、rank；对真实实例由规则引擎读库求值，对假设情境只用模型中的表达式。
 - 读业务数据：list_instances、get_instance、count；对象、成员、关系路径都按投影核对，模型不能给 SQL 或关联条件。
-可见范围按角色判断（Q-140 第 2、5 项：业务记录归机构，发布 1 只做功能权限），工具不另按人过滤。
+数据范围与页面相同：只读到归提问人负责的和共用的（Q-278）；范围由登录身份定，不是工具参数。
 工具描述不含业务内容：业务说法由模型通过 search、get 读到。
 """
 from __future__ import annotations
@@ -16,6 +16,7 @@ from model import expr as X
 
 from server.ask_ai.runtime import RULES, ToolSpec
 from server.projection import Projection, ProjectionError
+from server.scope import Scope
 from server.semantic import Semantic
 
 LIMIT = 50  # 列出实例时一次最多返回的条数
@@ -27,8 +28,8 @@ class Bad(Exception):
 
 
 class Tools:
-    def __init__(self, p: Projection, semantic: Semantic, db_url: str):
-        self.p, self.s, self.db_url = p, semantic, db_url
+    def __init__(self, p: Projection, semantic: Semantic, db_url: str, scope: Scope):
+        self.p, self.s, self.db_url, self.scope = p, semantic, db_url, scope
         self.by_id = {o.id: o for o in p.objects().values() if o.id}
 
     def conn(self):
@@ -154,7 +155,8 @@ class Tools:
         return out
 
     def where(self, o, cond) -> tuple[list, list]:
-        where, params = [], []
+        scoped, params = self.scope.where(o.name, "x")
+        where = [scoped]
         for name, value in (cond or {}).items():
             m = self.member(o, name)
             if not m.column:
@@ -172,16 +174,16 @@ class Tools:
         o, by = self.obj(args.get("对象")), args.get("按")
         run.touch([self.obj_node(o), *self.ref_nodes([f"{o.name}.{by}", *[f"{o.name}.{m}" for m in args.get("条件") or {}]])])
         where, params = self.where(o, args.get("条件"))
-        cond = (" WHERE " + " AND ".join(where)) if where else ""
+        cond = " WHERE " + " AND ".join(where)
         groups: dict = {}
         with self.conn() as c:
             if by in o.members and o.members[by].column:
                 m = o.members[by]
-                for v, n in c.execute(f'SELECT "{m.column}", count(*) FROM "{o.table}"{cond} GROUP BY 1 ORDER BY 2 DESC, 1', params):  # pyright: ignore[reportArgumentType, reportCallIssue]
+                for v, n in c.execute(f'SELECT "{m.column}", count(*) FROM "{o.table}" x{cond} GROUP BY 1 ORDER BY 2 DESC, 1', params):  # pyright: ignore[reportArgumentType, reportCallIssue]
                     groups[m.name_of(v) if v is not None else "未录入"] = n
             elif f"{o.name}.{by}" in self.p.facts():
                 f = self.p.fact(f"{o.name}.{by}")
-                pks = [r[0] for r in c.execute(f'SELECT id FROM "{o.table}"{cond} ORDER BY id', params)]  # pyright: ignore[reportArgumentType, reportCallIssue]
+                pks = [r[0] for r in c.execute(f'SELECT id FROM "{o.table}" x{cond} ORDER BY id', params)]  # pyright: ignore[reportArgumentType, reportCallIssue]
                 for k, pk in enumerate(pks, 1):
                     v = self.fact_value(f, o, pk, c)
                     groups[v] = groups.get(v, 0) + 1
@@ -200,24 +202,24 @@ class Tools:
             if rel:
                 from server import rules
                 start = self.obj(rel.get("对象"))
-                pks = rules.reach(self.p, (start.name, rel.get("id")), o.name, c)
+                pks = rules.reach(self.p, (start.name, self.row(c, start, rel.get("id"))["id"]), o.name, c, self.scope)
                 if not pks:
                     return {"实例": [], "共": 0}
                 where.append("id = ANY(%s)")
                 params.append(pks)
-            cond = (" WHERE " + " AND ".join(where)) if where else ""
+            cond = " WHERE " + " AND ".join(where)
             words = str(args.get("名称包含") or "").lower().split()
             if words and not o.label:
                 raise Bad(f"对象“{o.name}”没有名称，不能按名称找；用“条件”或“关联”")
             # 名称由标识和关联拼成，不是一列：按名称找时逐个生成再比较
-            cur = c.execute(f'SELECT * FROM "{o.table}"{cond} ORDER BY id{"" if words else f" LIMIT {LIMIT}"}', params)  # pyright: ignore[reportArgumentType, reportCallIssue]
+            cur = c.execute(f'SELECT * FROM "{o.table}" x{cond} ORDER BY id{"" if words else f" LIMIT {LIMIT}"}', params)  # pyright: ignore[reportArgumentType, reportCallIssue]
             cols = [d.name for d in cur.description or ()]
             rows = [dict(zip(cols, r)) for r in cur.fetchall()]
             if words:
                 rows = [r for r in rows if all(w in (self.name(c, o, r) or "").lower() for w in words)]
                 total = len(rows)
             else:
-                total = c.execute(f'SELECT count(*) FROM "{o.table}"{cond}', params).fetchone()[0]  # pyright: ignore[reportArgumentType, reportCallIssue, reportOptionalSubscript]
+                total = c.execute(f'SELECT count(*) FROM "{o.table}" x{cond}', params).fetchone()[0]  # pyright: ignore[reportArgumentType, reportCallIssue, reportOptionalSubscript]
             rows = rows[:LIMIT]
             out = {"实例": [self.brief(o, r, c) for r in rows], "共": total}
             facts = self.facts_of(o)
@@ -230,7 +232,8 @@ class Tools:
         return out
 
     def row(self, c, o, pk) -> dict:
-        cur = c.execute(f'SELECT * FROM "{o.table}" WHERE id = %s', (pk,))
+        cond, params = self.scope.where(o.name, "x")
+        cur = c.execute(f'SELECT * FROM "{o.table}" x WHERE id = %s AND {cond}', (pk, *params))  # pyright: ignore[reportArgumentType, reportCallIssue]
         r = cur.fetchone()
         if r is None:
             raise Bad(f"没有 id 为 {pk} 的{o.name}")
@@ -242,7 +245,7 @@ class Tools:
     def fact_value(self, f, o, pk, c):
         from server import rules
         try:
-            v = rules.fact(self.p, f.id, (o.name, pk), c).value
+            v = rules.fact(self.p, f.id, (o.name, pk), c, self.scope).value
         except Exception as ex:  # noqa: BLE001 —— 一个事实算不出不影响其他内容
             return f"无法计算：{ex}"
         return f.values.get(v, v) if v is not None else "信息不足"
@@ -272,8 +275,9 @@ class Tools:
             for name, r in o.relations.items():
                 other = self.p.object(r.object)
                 if r.many or r.inverse:
+                    cond, params = self.scope.where(other.name, "x")
                     found = [str(x[0]) for x in c.execute(
-                        f'SELECT id FROM "{other.table}" WHERE "{r.column}" = %s ORDER BY id LIMIT {LIMIT}', (pk,))]  # pyright: ignore[reportArgumentType, reportCallIssue]
+                        f'SELECT id FROM "{other.table}" x WHERE "{r.column}" = %s AND {cond} ORDER BY id LIMIT {LIMIT}', (pk, *params))]  # pyright: ignore[reportArgumentType, reportCallIssue]
                     refs = [self.ref(c, other, x) for x in found]
                     related[name] = refs if r.many else (refs[0] if refs else None)
                 else:
@@ -381,12 +385,14 @@ class Tools:
                    *[r["id"] for r in self.text_rules(aid)]])
         conn = self.conn() if pk is not None else None
         try:
+            if conn is not None:
+                self.row(conn, o, pk)
             missing: set = set()
             # 前置条件
             if a.pre is None:
                 pre: dict[str, Any] = {"结果": "没有受限表达式" if a.pre_text else "无"}
             elif pk is not None:
-                v = rules.predict(self.p, aid, (o.name, pk), params, conn)
+                v = rules.predict(self.p, aid, (o.name, pk), params, conn, self.scope)
                 pre = {"结果": {"yes": "满足", "no": "不满足", "missing": "缺信息"}[v.result]}
                 if v.failed is not None:
                     pre["不满足的条件"] = v.failed
@@ -407,7 +413,7 @@ class Tools:
                 if c.get("applies_to") != aid:
                     continue
                 if pk is not None:
-                    fired = rules.holds(self.p, c["check"], (o.name, pk), params, conn)
+                    fired = rules.holds(self.p, c["check"], (o.name, pk), params, conn, scope=self.scope)
                 else:
                     sit = self.supposed(args.get("情境"), params)
                     fired = X.holds3(c["check"], sit)
@@ -445,11 +451,11 @@ class Tools:
         out: dict[str, Any] = {"指标": f.id}
         if pk is not None:
             with self.conn() as c:
+                me = self.ref(c, o, self.row(c, o, pk)["id"])
                 if f.retained or f.expr is None:
-                    v, basis = rules.fact(self.p, f.id, (o.name, pk), c), {}
+                    v, basis = rules.fact(self.p, f.id, (o.name, pk), c, self.scope), {}
                 else:
-                    v, basis = rules.compute(self.p, f.id, (o.name, pk), c)
-                me = self.ref(c, o, pk)
+                    v, basis = rules.compute(self.p, f.id, (o.name, pk), c, scope=self.scope)
             out |= {"对象": me, "取值": None if v.value is None else f.values.get(v.value, v.value),
                     "依据": basis}
             missing = v.missing
@@ -478,7 +484,7 @@ class Tools:
         else:
             refs = sorted({r for r, _ in X.refs(check)})
             with self.conn() as c:
-                records = [{"id": str(i), **rules.read(self.p, refs, (o.name, str(i)), c)} for i in args.get("实例") or []]
+                records = [{"id": str(i), **rules.read(self.p, refs, (o.name, self.row(c, o, i)["id"]), c, self.scope)} for i in args.get("实例") or []]
             obj = {"类型": o.name, "实例": [r["id"] for r in records]}
         try:
             result = X.order_of(check, records, X.Situation({}, {}))
@@ -499,10 +505,11 @@ def _first_failed(c, sit):
     return c
 
 
-def _guard(fn):
+def _guard(method, make):
+    """make(提问人) -> 按他的数据范围取数的 Tools。"""
     def call(args, run):
         try:
-            return fn(args, run)
+            return method(make(run.actor), args, run)
         except (Bad, ProjectionError) as ex:
             return {"错误": str(ex)}
         except psycopg.DataError:  # 如抄错的 id：交回模型改正，不中断回答（Q-276）
@@ -517,51 +524,54 @@ SITUATION = {"type": "object", "description": "可选：假设情境，键为“
              "题设说未录入的传 null，不知道的不要传。关联对象的集合传记录列表，每条用“关联对象名.成员名”作键。"}
 
 
-def build(p: Projection, semantic: Semantic, db_url: str) -> list[ToolSpec]:
-    t = Tools(p, semantic, db_url)
+def build(p: Projection, semantic: Semantic, db_url: str, anchor: tuple[str, str] | None) -> list[ToolSpec]:
+    """anchor：数据归属（Registry.anchor）。"""
+    def make(actor):
+        return Tools(p, semantic, db_url, Scope(p, anchor, actor[0]))
+
     return [
         ToolSpec("search", "在业务语义模型中按文字定位元素（名称、术语、别名、说明）。通常是第一步。",
                  {"关键词": {"type": "string", "description": "用业务说法"},
                   "类型": {"type": "array", "items": {"type": "string"}, "description": "可选，只找这些元素类型"}},
-                 _guard(t.search), required=["关键词"]),
+                 _guard(Tools.search, make), required=["关键词"]),
         ToolSpec("browse", "目录导航：不给 id 时列出价值流和业务能力（含边界）；给 id 时列出它包含的元素和成员。search 找不到时用。",
-                 {"id": {"type": "string"}}, _guard(t.browse), required=[]),
+                 {"id": {"type": "string"}}, _guard(Tools.browse, make), required=[]),
         ToolSpec("get", "按编号读取一个元素的全部内容和来源编号；成员的编号形如 对象编号/成员名。关联元素只给编号，需要时再 get。",
-                 {"id": {"type": "string"}}, _guard(t.get)),
+                 {"id": {"type": "string"}}, _guard(Tools.get, make)),
         ToolSpec("explore", "关系探索：列出与某元素相连的元素。方向 in 为“谁引用了它”（找影响范围），out 为“它引用了谁”。"
                  "只说明类型之间的关系，不含业务数据。",
                  {"id": {"type": "string"}, "方向": {"type": "string", "enum": ["in", "out", "both"]},
                   "类别": {"type": "array", "items": {"type": "string"}, "description": "可选，只看这些关系类别"},
-                  "深度": {"type": "integer", "description": "1 或 2，默认 1"}}, _guard(t.explore), required=["id"]),
+                  "深度": {"type": "integer", "description": "1 或 2，默认 1"}}, _guard(Tools.explore, make), required=["id"]),
         ToolSpec("list_instances", "读业务数据：列出某类对象的实例（id、标识、枚举成员的取值，以及按模型口径算出的业务事实）。说现状时状态和业务事实一起看。可按名称的一部分找，可按成员取值过滤，"
                  "或只列与某个实例经模型中的关系相连的实例。指代要落到具体实例时先用它找候选。“共”是符合条件的总数。",
                  {"对象": OBJ, "条件": {"type": "object", "description": "可选：{成员名: 取值名称}，取值用模型中的名称，须完全相同"},
                   "名称包含": {"type": "string", "description": "可选：实例名称中的几个词，用空格分开，都出现才算；只记得部分名称时用"},
                   "关联": {"type": "object", "description": "可选：{\"对象\": 对象名称, \"id\": 实例 id}",
                          "properties": {"对象": {"type": "string"}, "id": {"type": "string"}}}},
-                 _guard(t.list_instances), instances=True, required=["对象"]),
+                 _guard(Tools.list_instances, make), instances=True, required=["对象"]),
         ToolSpec("get_instance", "读业务数据：读一个实例的全部成员、经关系相连的实例，以及按模型口径算出的业务事实。"
                  "回答“现在怎样、还差什么”时用；数据中的取值就是业务现状，不要自己推测。",
-                 {"对象": OBJ, "id": {"type": "string"}}, _guard(t.get_instance), instances=True),
+                 {"对象": OBJ, "id": {"type": "string"}}, _guard(Tools.get_instance, make), instances=True),
         ToolSpec("count", "汇总业务数据：按成员取值或业务事实分组计数，可先按成员取值过滤。只能用模型中已有的成员和事实，"
                  "不能自定口径。", {"对象": OBJ, "按": {"type": "string", "description": "成员名或业务事实名"},
                                  "条件": {"type": "object", "description": "可选：{成员名: 取值名称}"}},
-                 _guard(t.count), required=["对象", "按"]),
+                 _guard(Tools.count, make), required=["对象", "按"]),
         ToolSpec("check_action", "判定一个业务活动能不能做：系统按模型中的前置条件和规则求值，返回 允许 / 拒绝 / 转人工 / 提示 / "
                  "需要补充信息，以及不满足的条件和命中的规则。凡是“能不能做、该不该拦”的结论都必须来自它。"
                  "对真实实例给“对象”；对题设给“情境”。",
                  {"活动": {"type": "string", "description": "业务活动编号"}, "对象": INSTANCE, "情境": SITUATION,
                   "参数": {"type": "object", "description": "可选：活动的输入参数 {名称: 取值}"}},
-                 _guard(t.check_action), card="判定", required=["活动"]),
+                 _guard(Tools.check_action, make), card="判定", required=["活动"]),
         ToolSpec("compute_fact", "按模型口径计算一个业务事实的取值。对真实实例给“对象”，系统读库计算并列出依据；"
                  "对题设给“情境”。信息不足时返回需要补充的概念。",
                  {"事实": {"type": "string", "description": "业务事实编号，或“对象名.事实名”"}, "对象": INSTANCE, "情境": SITUATION},
-                 _guard(t.compute_fact), card="事实", required=["事实"]),
+                 _guard(Tools.compute_fact, make), card="事实", required=["事实"]),
         ToolSpec("rank", "按模型中的排序规则排序。对真实实例给“实例”（id 列表）；对题设给“记录”（每条带 id，"
                  "键为“对象名.成员名”）。不能唯一排序时结果为“未定义”。",
                  {"规则": {"type": "string", "description": "排序规则编号"},
                   "实例": {"type": "array", "items": {"type": "string"}}, "记录": {"type": "array", "items": {"type": "object"}}},
-                 _guard(t.rank), card="排序", required=["规则"]),
+                 _guard(Tools.rank, make), card="排序", required=["规则"]),
     ]
 
 

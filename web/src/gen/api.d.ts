@@ -442,10 +442,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Active Applications
-         * @description 工作台“进行中的申请”：还没递交的，目标批次先截止的在前，没有截止日期的在后。
-         */
+        /** Active Applications */
         get: operations["active_applications"];
         put?: never;
         post?: never;

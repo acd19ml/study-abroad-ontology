@@ -7,8 +7,8 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from server.activity import ADAPTER, MODEL, Registry, Row, Writes
 from server.calendar_day import local_day
+from server.registration import ADAPTER, MODEL, Registry, Row, Writes
 from server.student_profile.extract import EXTRACT
 
 CREATE = "act.apply.create_student"
@@ -26,6 +26,7 @@ def _now():
 def register(reg: Registry, projection, clock=None, llm_client=None, db_url=None) -> None:
     from server.student_profile import extract
     clock = clock or _now
+    reg.belongs("学生", "responsible_consultant_id")  # 每个顾问负责自己的学生（Q-278）
     reg.gathers(EXTRACT)(extract.gather)
     reg.handles(EXTRACT)(extract.handler(clock))
     reg.provides(extract.TEMPLATE, ADAPTER)(extract.template_provider(db_url))

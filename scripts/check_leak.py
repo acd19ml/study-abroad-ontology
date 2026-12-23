@@ -37,7 +37,7 @@ def main():
     from server.semantic import Semantic
     p = Projection.load(PROJECTION, expect_version=json.loads(PROJECTION.read_text(encoding="utf-8"))["version"])
     semantic = Semantic(p.semantic_index(), p.version, released=set(p.activities()))
-    specs = tools.build(p, semantic, "")  # 只生成描述，不连库
+    specs = tools.build(p, semantic, "", None)  # 只生成描述，不连库
     sources = {str(p.relative_to(ROOT)): p.read_text(encoding="utf-8")
                for root in ("server", "web") if (ROOT / root).exists()
                for p in sorted((ROOT / root).rglob("*")) if p.suffix in (".py", ".ts", ".tsx", ".md", ".txt", ".json")

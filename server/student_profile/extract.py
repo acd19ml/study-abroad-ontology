@@ -10,7 +10,8 @@ import json
 from datetime import date
 
 from server import control
-from server.activity import Row, Writes
+from server.registration import Row, Writes
+from server.student_profile import queries
 
 EXTRACT = "act.apply.extract_background_facts"
 TEMPLATE = "ext.apply.transcript_template"
@@ -75,10 +76,10 @@ def _source(ctx) -> tuple[str, str]:
     fid = ctx.request.inputs.get("文件")
     if not fid:
         return ctx.request.inputs.get("原文") or "", VERBAL
-    row = ctx.conn.execute("SELECT parsed_text FROM stored_file WHERE id = %s AND parse_status = 'parsed'", (fid,)).fetchone()
-    if row is None:
+    text = queries.parsed_text(ctx.conn, fid)
+    if text is None:
         raise ValueError(f"文件 {fid} 还没有解析出文字")
-    return row[0], FILE
+    return text, FILE
 
 
 def handler(clock):
@@ -115,8 +116,8 @@ def template_provider(db_url):
 
     def run(inputs):
         with psycopg.connect(db_url) as c:
-            row = c.execute("SELECT parsed_text FROM stored_file WHERE id = %s", (inputs["原始文件"],)).fetchone()
-        return {"成绩": (transcript.read(row[0]) if row and row[0] else None) or []}
+            text = queries.parsed_text(c, inputs["原始文件"])
+        return {"成绩": (transcript.read(text) if text else None) or []}
     return run
 
 

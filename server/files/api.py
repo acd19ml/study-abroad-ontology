@@ -1,11 +1,13 @@
 """文件接口（files.md 第 2 节）：文件作请求体上传（文件名、是否允许大模型读图在查询参数中），解析在后台执行。"""
 from pathlib import Path
+from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import Depends, Query, Request
 from fastapi.responses import JSONResponse, Response
 
-from server import files, web
+from server import files
+from server.registration import By
 
 
 def mount(app, deps: files.Deps) -> None:
@@ -27,22 +29,27 @@ def mount(app, deps: files.Deps) -> None:
             fid, tid = files.store(c, deps.data_dir, data, Path(name).name, ctype, s.user_id, vision)
         return {"id": fid, "task": tid}
 
-    def row(c, fid):
-        r = c.execute("SELECT f.file_name, f.content_type, f.size_bytes, f.parse_status, f.parsed_by_step, f.parsed_text, f.path,"
-                      " t.id, t.status, t.result FROM stored_file f LEFT JOIN task t ON t.kind = %s AND t.object_pk = f.id::text"
-                      " WHERE f.id = %s", (files.KIND, fid)).fetchone()
-        if r is None:
-            raise web.NotVisible()
-        return r
+    q = app.state.query
+    mine = By(lambda ctx, id: files.visible(ctx.conn, ctx.scope, id))
+
+    @q.query("file_detail", mine)
+    def detail(ctx, id):
+        r = ctx.conn.execute("SELECT f.file_name, f.content_type, f.size_bytes, f.parse_status, f.parsed_by_step, f.parsed_text,"
+                             " t.id, t.status, t.result FROM stored_file f LEFT JOIN task t ON t.kind = %s AND t.object_pk = f.id::text"
+                             " WHERE f.id = %s", (files.KIND, id)).fetchone()
+        return {"id": str(id), "name": r[0], "content_type": r[1], "size": r[2], "status": r[3], "step": r[4], "text": r[5],
+                "via_llm": r[4] == "vision", "task": {"id": str(r[6]), "status": r[7], "result": r[8]} if r[6] else None}
+
+    @q.query("file_content", mine)
+    def content(ctx, id):
+        return ctx.conn.execute("SELECT file_name, content_type, path FROM stored_file WHERE id = %s", (id,)).fetchone()
 
     @api.get("/files/{id}", operation_id="file_detail")
     def file_detail(id: UUID, s=Depends(app.state.dep_subject), c=Depends(app.state.dep_conn)):
-        r = row(c, id)
-        return {"id": str(id), "name": r[0], "content_type": r[1], "size": r[2], "status": r[3], "step": r[4], "text": r[5],
-                "via_llm": r[4] == "vision", "task": {"id": str(r[7]), "status": r[8], "result": r[9]} if r[7] else None}
+        return q.run("file_detail", s, c, id=id)
 
     @api.get("/files/{id}/content", operation_id="file_content")
     def file_content(id: UUID, s=Depends(app.state.dep_subject), c=Depends(app.state.dep_conn)):
-        r = row(c, id)
-        return Response((Path(deps.data_dir) / r[6]).read_bytes(), media_type=r[1],
-                        headers={"content-disposition": f"attachment; filename*=UTF-8''{__import__('urllib.parse').parse.quote(r[0])}"})
+        name, ctype, path = q.run("file_content", s, c, id=id)
+        return Response((Path(deps.data_dir) / path).read_bytes(), media_type=ctype,
+                        headers={"content-disposition": f"attachment; filename*=UTF-8''{quote(name)}"})

@@ -6,9 +6,10 @@ from fastapi import Body, Depends, Request
 from fastapi.testclient import TestClient
 
 from server import web
-from server.activity import Registry, Row, Writes
+from server.registration import Registry, Row, Writes
 from server.db.migrate import migrate
 from server.main import login
+from server.web import app as web_app
 
 from .fake_app import P
 from .test_mbt import SCHEMA
@@ -23,7 +24,7 @@ def client(empty_db):
     reg = Registry()
     reg.handles("act.t.seal")(lambda ctx: Writes(rows=[Row("box", ctx.request.target[1], {"note": "封"})]))
     reg.handles("act.t.resize")(lambda ctx: Writes(rows=[Row("box", ctx.request.target[1], {"capacity": ctx.request.inputs["容量"]})]))
-    app = web.build(empty_db, P, reg)
+    app = web_app.build(empty_db, P, reg)
 
     @app.state.api.post("/boxes/{id}/seal", operation_id="seal")
     def seal(id: int, request: Request):
@@ -39,7 +40,7 @@ def client(empty_db):
             raise web.NotVisible()
         return {"id": 1}
 
-    web.finish(app)
+    web_app.finish(app)
     return TestClient(app)
 
 

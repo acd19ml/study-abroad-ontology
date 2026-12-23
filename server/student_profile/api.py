@@ -11,7 +11,7 @@ import psycopg
 from fastapi import Body, Depends, Path, Request
 from fastapi.responses import JSONResponse
 
-from server import control, files, tasks, web
+from server import control, files, rules, tasks, web
 from server.student_profile import CORRECT, CREATE, FACT, RECORD, SOURCE, queries
 from server.student_profile.extract import EXTRACT, FACT_FIELDS
 
@@ -21,15 +21,27 @@ RUNS_AS_TASK = {"x-runs-as": "task"}  # 只登记任务，活动由任务入口�
 def mount(app) -> None:
     api, p = app.state.api, app.state.projection
     fact, student = p.object(FACT), p.object("学生")
-    subject, conn = app.state.dep_subject, app.state.dep_conn
+    subject, conn, q = app.state.dep_subject, app.state.dep_conn, app.state.query
+    query = q.run
+    queries.register(q, EXTRACT, list(app.state.projection.object("背景事实").members["类别"].values))
 
     def keys(spec, member):
         return Literal[tuple(spec.members[member].values)]
 
     Status, Category, ScoreType = keys(student, "学业状态"), keys(fact, "类别"), keys(fact, "成绩类型")
     Module, Source = keys(fact, "考试类别"), keys(fact, "来源")
-    categories = list(fact.members["类别"].values)
     api_name = {name: col for col, name in FACT_FIELDS.items()}
+
+    def draft_of(s, c, draft, obj=None, pk=None):
+        """草稿，须在当前用户的范围内；给出 (obj, pk) 时须是为它所属的学生提取的。"""
+        try:
+            d = control.get(p, c, draft)
+        except control.NotFound:
+            raise web.NotVisible()
+        q.visible(s, c, *d["target"])
+        if obj and str(d["target"][1]) not in {str(x) for x in rules.reach(p, (obj, str(pk)), "学生", c)}:
+            raise web.NotVisible()
+        return d
 
     def of_draft(draft, item, final):
         """确认草稿中的一条（Q-238）：查它待确认、执行活动、了结它在同一事务，并锁住草稿，同时确认的只成一次。
@@ -50,14 +62,11 @@ def mount(app) -> None:
             control.settle(c, draft, item, "confirmed", s.user_id, final, receipt)
         return {"before": before, "after": after}
 
-    def source_of(c, draft, sid_sql, sid_arg):
+    def source_of(s, c, draft, obj, pk, sid_sql, sid_arg):
         """草稿所依据的背景原文（标识：学生、粘贴时间），确认时记为事实依据的原文（Q-239）。"""
         if draft is None:
             return None
-        try:
-            pasted = control.get(p, c, draft)["content"].get("背景原文", {}).get("粘贴时间")
-        except control.NotFound:
-            raise web.NotVisible()
+        pasted = draft_of(s, c, draft, obj, pk)["content"].get("背景原文", {}).get("粘贴时间")
         row = c.execute(f"SELECT t.id FROM background_source_text t WHERE t.student_id = ({sid_sql}) AND t.pasted_at = %s",
                         (sid_arg, pasted)).fetchone() if pasted else None
         return str(row[0]) if row else None
@@ -75,28 +84,13 @@ def mount(app) -> None:
                 c.commit()
         return receipt
 
-    def todo(s, c):
-        """工作台：提取出来还没处理完的背景事实草稿（草稿不过期，一直列着）。"""
-        for x in control.pending(c, EXTRACT):
-            d, st = control.get(p, c, x["id"]), queries.student_detail(c, UUID(x["object_pk"]), categories)
-            if st is not None:
-                yield {"source": "student_profile", "category": "facts_draft", "kind": EXTRACT, "record": x["id"], "at": x["created_at"],
-                       "title": st["name"], "link": f"/students/{x['object_pk']}/background",
-                       "data": {"count": sum(i["status"] == "pending" for i in d["content"]["items"])}}
-
-    app.state.workbench_providers.append(("student_profile", todo))
-
     @api.get("/students", operation_id="student_list")
     def student_list(s=Depends(subject), c=Depends(conn)):
-        return queries.student_list(c)
+        return query("student_list", s, c)
 
     @api.get("/students/{id}", operation_id="student_detail")
     def student_detail(id: UUID, s=Depends(subject), c=Depends(conn)):
-        d = queries.student_detail(c, id, categories)
-        if d is None:
-            raise web.NotVisible()
-        d["drafts"] = [x for x in control.pending(c, EXTRACT) if x["object_pk"] == str(id)]
-        return d
+        return query("student_detail", s, c, id=id)
 
     @api.post("/students", operation_id="create_student")
     def create_student(request: Request, name: str = Body(embed=True, title="姓名", min_length=1),
@@ -123,10 +117,11 @@ def mount(app) -> None:
                                test_module: Module | None = Body(None, embed=True, title="考试类别"),
                                draft: UUID | None = Body(None, embed=True), item: int | None = Body(None, embed=True),
                                s=Depends(subject), c=Depends(conn)):
+        q.visible(s, c, "学生", id)
         inputs = {"类别": category, "内容": content, "来源": source, "出处": provenance, "成绩类型": score_type, "成绩项": score_item,
                   "分值": score, "考试日期": test_date, "签发日期": report_issue_date, "成绩单编号": report_number,
                   "考试类别": test_module}
-        if (src := source_of(c, draft, "%s", id)) is not None:
+        if (src := source_of(s, c, draft, "学生", id, "%s", id)) is not None:
             inputs[SOURCE] = src
         before = files_of(c, "%s", id)
         return discard_files(c, web.command(request, RECORD, ("学生", str(id)), inputs, **of_draft(draft, item, inputs)), before)
@@ -138,8 +133,9 @@ def mount(app) -> None:
                                 score: float | None = Body(None, embed=True, title="分值"),
                                 draft: UUID | None = Body(None, embed=True), item: int | None = Body(None, embed=True),
                                 s=Depends(subject), c=Depends(conn)):
+        q.visible(s, c, FACT, id)
         inputs = {"内容": content, "出处": provenance, "分值": score}
-        if (src := source_of(c, draft, "SELECT student_id FROM background_fact WHERE id = %s", id)) is not None:
+        if (src := source_of(s, c, draft, FACT, id, "SELECT student_id FROM background_fact WHERE id = %s", id)) is not None:
             inputs[SOURCE] = src
         return web.command(request, CORRECT, (FACT, str(id)), inputs, **of_draft(draft, item, inputs))
 
@@ -147,16 +143,15 @@ def mount(app) -> None:
     def extract_background_facts(id: UUID = Path(title="学生"), text: str | None = Body(None, embed=True, title="原文"),
                                  file: UUID | None = Body(None, embed=True, title="文件"), s=Depends(subject), c=Depends(conn)):
         """粘贴文本或已上传的文件（二选一），登记提取任务；文件等解析任务完成后再提取（任务依赖）。返回任务 ID。"""
+        q.visible(s, c, "学生", id)
         if (text is None or not text.strip()) == (file is None):
             return JSONResponse({"kind": "input", "detail": "请粘贴文本或选择一个已上传的文件（二选一）"}, status_code=422)
-        if c.execute("SELECT 1 FROM student WHERE id = %s", (id,)).fetchone() is None:
-            raise web.NotVisible()
         after, inputs = [], {"原文": text}
         if file is not None:
-            parse = c.execute("SELECT id FROM task WHERE kind = 'file_parse' AND object_pk = %s", (str(file),)).fetchone()
+            parse = queries.parse_task(c, file) if files.visible(c, q.scope(s), file) else None
             if parse is None:
                 raise web.NotVisible()
-            after, inputs = [str(parse[0])], {"文件": str(file)}
+            after, inputs = [parse], {"文件": str(file)}
         tid = tasks.enqueue(c, "activity", {"activity_id": EXTRACT, "target": ["学生", str(id)], "inputs": inputs},
                             f"extract:{id}:{uuid.uuid4()}", after=after, obj=("student", str(id)))
         return {"task": tid}
@@ -164,10 +159,7 @@ def mount(app) -> None:
     @api.get("/fact-extractions/{id}", operation_id="fact_extraction")
     def fact_extraction(id: UUID, s=Depends(subject), c=Depends(conn)):
         """草稿各条（事实按接口字段与取值编号给出，确认时原样提交）、待追问、给你的事项、编造请求。"""
-        try:
-            d = control.get(p, c, id)
-        except control.NotFound:
-            raise web.NotVisible()
+        d = query("fact_extraction", s, c, id=id)
         for it in d["content"]["items"]:
             f = {k: v for k, v in (it.get("事实") or {}).items() if k in fact.members}
             it["fact"] = {api_name[n]: (fact.members[n].key_of(v) if isinstance(v, str) else v) for n, v in f.items() if n in api_name}
@@ -176,10 +168,9 @@ def mount(app) -> None:
     @api.post("/fact-extractions/{id}/discard", operation_id="discard_fact_extraction")
     def discard_fact_extraction(id: UUID, item: int | None = Body(None, embed=True), s=Depends(subject), c=Depends(conn)):
         """丢弃一条（item），或整份。"""
+        draft_of(s, c, id)
         try:
             control.discard(c, id, s.user_id, item)
-        except control.NotFound:
-            raise web.NotVisible()
         except control.AlreadyHandled:
             return JSONResponse({"kind": "draft_handled", "detail": "已经处理过"}, status_code=409)
         return control.get(p, c, id)

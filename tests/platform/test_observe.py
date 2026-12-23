@@ -149,7 +149,7 @@ def test_only_the_asker_marks_a_finished_answer_wrong_once_per_key(app):
     assert mark(cons, stopped).status_code == 409  # 同一幂等键用于别的运行
     assert mark(cons, failed, key="k6").status_code == 409
     assert mark(cons, activity, key="k7").status_code == 422
-    assert mark(other, done, key="k3").status_code == 403
+    assert mark(other, done, key="k3").status_code == 404  # 别人的运行与不存在的结果相同
     assert mark(op, done, key="k4").status_code == 403
     assert cons.post(f"/api/runs/{done}/feedback", json={}).status_code == 422  # 没有幂等键
     fb = op.get(f"/api/runs/{done}").json()["feedback"]

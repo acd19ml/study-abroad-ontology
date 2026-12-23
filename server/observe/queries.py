@@ -1,0 +1,105 @@
+"""运行记录的查询（模块设计 observe.md）。只给运营；不含提问人身份。"""
+from __future__ import annotations
+
+import json
+import uuid
+
+from server.registration import OPERATOR
+from server.scope import NotVisible
+
+# 高费用阈值（元/运行，Q-246 第 3 项）：按运行类别配置，其余类别用缺省值；初值待实测，工单 11 重定
+COST_LIMITS = {"ask": 0.2}
+COST_DEFAULT = 0.02
+LIMIT = 200
+
+VIEWS = {
+    "failed": "(r.outcome = 'error' OR r.detail->>'status' = 'failed')",
+    "overreach": "(r.kind = 'ask' AND coalesce((r.detail->>'unsupported')::int, 0) > 0)",
+    "costly": "(coalesce(l.cost, 0) >= coalesce((%(limits)s::jsonb ->> r.kind)::numeric, %(default)s))",
+    "wrong": "(f.n > 0)",
+}
+
+
+def is_uuid(v: str) -> bool:
+    try:
+        uuid.UUID(v)
+        return True
+    except ValueError:
+        return False
+
+
+def _hidden(c, run_ids) -> dict[str, object]:
+    """这些运行中属于已隐藏会话的，及隐藏于何时（Q-246 第 2 项）。"""
+    return dict(c.execute("SELECT m.run_id::text, v.hidden_at FROM conversation_message m JOIN conversation v ON v.id = m.conversation_id"
+                          " WHERE m.run_id = ANY(%s::uuid[]) AND v.hidden", (list(run_ids),)).fetchall())
+
+
+def register(q) -> None:
+    @q.query("run_list", OPERATOR)
+    def run_list(ctx, view=None, kind=None, activity=None, model_version=None, since=None, until=None, min_cost=None, sort=None):
+        where, args = ["true"], {"limits": json.dumps(COST_LIMITS), "default": COST_DEFAULT}
+        if view:
+            where.append(VIEWS[view])
+        for col, val, key in (("r.kind", kind, "kind"), ("r.activity_id", activity, "activity"),
+                              ("r.model_version", model_version, "mv")):
+            if val:
+                where.append(f"{col} = %({key})s")
+                args[key] = val
+        if since:
+            where.append("r.started_at >= %(since)s::date")
+            args["since"] = since
+        if until:
+            where.append("r.started_at < %(until)s::date + 1")
+            args["until"] = until
+        if min_cost is not None:
+            where.append("coalesce(l.cost, 0) >= %(min_cost)s")
+            args["min_cost"] = min_cost
+        order = "coalesce(l.cost, 0) DESC, r.started_at DESC" if sort == "cost" else "r.started_at DESC"
+        rows = ctx.conn.execute(f"""
+            SELECT r.id::text, r.kind, r.activity_id, r.actor, r.via, r.outcome, r.detail->>'status',
+                   coalesce((r.detail->>'unsupported')::int, 0), r.model_version, r.started_at, r.duration_ms,
+                   coalesce(l.cost, 0)::float, f.n,
+                   coalesce(r.detail->>'question', (SELECT question FROM conversation_message WHERE run_id = r.id))
+            FROM run r
+            LEFT JOIN LATERAL (SELECT sum(cost) AS cost FROM llm_call WHERE run_id = r.id) l ON true
+            LEFT JOIN LATERAL (SELECT count(*) AS n FROM run_feedback WHERE run_id = r.id) f ON true
+            WHERE {" AND ".join(where)} ORDER BY {order} LIMIT {LIMIT}""", args).fetchall()
+        keys = ("id", "kind", "activity_id", "actor", "via", "outcome", "status", "unsupported", "model_version",
+                "started_at", "duration_ms", "cost", "feedback", "question")
+        out: list[dict] = [dict(zip(keys, r)) for r in rows]
+        hidden = _hidden(ctx.conn, [x["id"] for x in out if x["kind"] == "ask"])
+        for x in out:
+            x["hidden"], x["hidden_at"] = x["id"] in hidden, hidden.get(x["id"])
+        # 筛选的选项取全部运行中出现过的，不随当前筛选变少；版本按最近用过的在前
+        versions = ctx.conn.execute("SELECT model_version FROM run GROUP BY 1 ORDER BY max(started_at) DESC").fetchall()
+        activities = ctx.conn.execute("SELECT DISTINCT activity_id FROM run WHERE activity_id IS NOT NULL ORDER BY 1").fetchall()
+        return {"runs": out, "options": {"model_versions": [r[0] for r in versions], "activities": [r[0] for r in activities]}}
+
+    @q.query("run_detail", OPERATOR)
+    def run_detail(ctx, id):
+        row = ctx.conn.execute("SELECT kind, activity_id, actor, via, request, outcome, detail, model_version, parent_run_id::text,"
+                        " started_at, duration_ms FROM run WHERE id = %s", (id,)).fetchone() if is_uuid(id) else None
+        if row is None:
+            raise NotVisible()
+        kind, activity_id, actor, via, request, outcome, detail, mv, parent, started, ms = row
+        calls = [dict(zip(("task", "model", "tokens_in", "tokens_out", "duration_ms", "cost", "retries", "outcome", "error", "at"), r))
+                 for r in ctx.conn.execute("SELECT task, model, tokens_in, tokens_out, duration_ms, cost::float, retries, outcome, error, at"
+                                    " FROM llm_call WHERE run_id = %s ORDER BY at, id", (id,))]
+        steps = detail.get("steps") if isinstance(detail.get("steps"), list) else []
+        pending = iter(calls)
+        steps = [{**st, "label": st.get("tool") or st.get("label"),
+                  **({"cost": next(pending, {}).get("cost")} if st.get("actor") == "AI" else {})} for st in steps]
+        out = {**{k: v for k, v in detail.items() if k != "steps"},
+               "id": id, "kind": kind, "activity_id": activity_id, "actor": actor, "via": via, "request": request,
+               "outcome": outcome, "model_version": mv, "parent_run_id": parent, "started_at": started, "duration_ms": ms,
+               "steps": steps, "llm_calls": calls, "cost": sum(x["cost"] for x in calls),
+               "feedback": [dict(zip(("verdict", "note", "created_at"), r)) for r in ctx.conn.execute(
+                   "SELECT verdict, note, created_at FROM run_feedback WHERE run_id = %s ORDER BY created_at", (id,))],
+               "conversation": [], "hidden": False, "hidden_at": None}
+        if kind == "ask":
+            out["conversation"] = [dict(zip(("question", "status", "run_id", "created_at"), r)) for r in ctx.conn.execute(
+                "SELECT question, status, run_id::text, created_at FROM conversation_message WHERE conversation_id ="
+                " (SELECT conversation_id FROM conversation_message WHERE run_id = %s) ORDER BY seq", (id,))]
+            hidden = _hidden(ctx.conn, [id])
+            out["hidden"], out["hidden_at"] = id in hidden, hidden.get(id)
+        return out

@@ -1,7 +1,21 @@
-"""申请的查询（模块设计 application.md 第 3 节）。只读，不经业务活动入口；“待递交”“目标批次窗口”等现算的口径由调用方经 rules 取。"""
-from uuid import UUID
+"""申请的查询（模块设计 application.md 第 3 节）和处理函数需要的跨模块取数。只读。
 
-from server.student_profile.queries import _json, _rows
+登记到查询入口的在 register 中；其余是它们和处理函数用的取数函数。读取其他模块的表都写在本文件，并用 reads 登记。
+"""
+from datetime import date
+
+from server import rules
+from server.db.rows import rows as _rows
+from server.registration import Of, Within, reads
+
+APP = "申请"
+TODAY = "今天"  # 系统参数：学校所在地的当天日期（rules.md 第 3 节）
+NOT_SUBMITTED = "fact.apply.not_submitted"
+LIMIT_USABLE = "fact.apply.ps_limit_usable"
+FACTS = {"round_window": "fact.apply.round_window", "ready_to_submit": "fact.apply.ready_to_submit",
+         "materials_finalized": "fact.apply.materials_finalized"}
+CONFIRM = "act.apply.record_checklist_confirmation"
+CHANGE = "obj.apply.requirement_change"
 
 APP_COLS = ("id", "student_id", "student_name", "program_id", "program_name", "school_name", "season", "selected_stream",
             "status", "other_materials_final", "row_version")
@@ -12,24 +26,23 @@ APP_SQL = """
     JOIN school s ON s.id = p.school_id"""
 
 
-def application_list(conn, student: UUID | None = None, status: str | None = None, aid=None) -> list[dict]:
-    where, args = [], []
+@reads("student", "program", "school")
+def list_applications(conn, within: tuple[str, list], student=None, status: str | None = None) -> list[dict]:
+    """within：范围条件（申请的别名为 a）。"""
+    where, args = [within[0]], [*within[1]]
     if student:
         where.append("a.student_id = %s")
         args.append(student)
     if status:
         where.append("a.status = %s")
         args.append(status)
-    if aid:
-        where.append("a.id = %s")
-        args.append(aid)
-    sql = APP_SQL + (" WHERE " + " AND ".join(where) if where else "") + " ORDER BY a.created_at DESC"
-    out = _rows(conn, sql, args, APP_COLS)
+    out = _rows(conn, APP_SQL + " WHERE " + " AND ".join(where) + " ORDER BY a.created_at DESC", args, APP_COLS)
     for a in out:
         a["target_round"] = target_round(conn, a["id"])
     return out
 
 
+@reads("application_round")
 def target_round(conn, aid) -> dict | None:
     r = _rows(conn, "SELECT r.id, r.round_name, r.opens_on, r.closes_on, r.rolling FROM application a"
                     " JOIN application_round r ON r.id = a.target_round_id WHERE a.id = %s", (aid,),
@@ -37,6 +50,7 @@ def target_round(conn, aid) -> dict | None:
     return r[0] if r else None
 
 
+@reads("student", "program", "school", "application_round", "ps_version")
 def application_detail(conn, aid) -> dict | None:
     head = _rows(conn, APP_SQL + " WHERE a.id = %s", (aid,), APP_COLS)
     if not head:
@@ -61,18 +75,31 @@ def application_detail(conn, aid) -> dict | None:
     return out
 
 
-def active(conn, not_submitted, aid=None) -> list[dict]:
-    """还没递交的申请（口径由调用方经 rules 给出：not_submitted(申请 ID)），供工作台：申请列表的各项，加 title、link、
-    适用的要求 requirement_id。aid：只看这一个。"""
-    out = []
-    for a in application_list(conn, aid=aid):
-        if not_submitted(a["id"]):
-            rid = conn.execute("SELECT program_requirement_id FROM application WHERE id = %s", (a["id"],)).fetchone()[0]
-            out.append({**a, "requirement_id": str(rid), "title": f"{a['student_name']} · {a['school_name']} {a['program_name']}",
-                        "link": f"/applications/{a['id']}"})
-    return out
+@reads("student", "program", "school")
+def one_application(conn, aid) -> dict:
+    """已确认存在的一个申请，列与申请列表相同。"""
+    return _rows(conn, APP_SQL + " WHERE a.id = %s", (aid,), APP_COLS)[0]
 
 
+def facts(ctx, aid) -> dict:
+    return {k: ctx.fact(f, (APP, str(aid))) for k, f in FACTS.items()}
+
+
+def today_of(p, target, conn) -> date | None:
+    v = rules.system_param(TODAY, p, target, conn)
+    return date.fromisoformat(v) if v else None
+
+
+def unsubmitted(ctx, a: dict) -> dict | None:
+    """还没递交的申请，加上工作台用的 title、link 和适用的要求 requirement_id；已递交、已放弃的为空。"""
+    if ctx.fact(NOT_SUBMITTED, (APP, a["id"])) != "是":
+        return None
+    rid = ctx.conn.execute("SELECT program_requirement_id FROM application WHERE id = %s", (a["id"],)).fetchone()[0]
+    return {**a, "requirement_id": str(rid), "title": f"{a['student_name']} · {a['school_name']} {a['program_name']}",
+            "link": f"/applications/{a['id']}"}
+
+
+@reads("requirement_change")
 def unseen_changes(conn, aid) -> list[dict]:
     """建立申请之后、上次“已知悉”之后，该申请适用的要求的变化，新的在前（Q-260）。"""
     return _rows(conn, "SELECT x.item, x.old_value, x.new_value, x.synced_at FROM requirement_change x"
@@ -81,6 +108,7 @@ def unseen_changes(conn, aid) -> list[dict]:
                        " ORDER BY x.synced_at DESC, x.item", (aid,), ("item", "old_value", "new_value", "synced_at"))
 
 
+@reads("application_round")
 def next_round(conn, aid, today) -> dict | None:
     """还没截止的最早一批，目标批次截止时提示改选用。"""
     r = _rows(conn, "SELECT r.id, r.round_name, r.closes_on FROM application a JOIN application_round r"
@@ -105,6 +133,7 @@ def next_step(a: dict, draft: dict | None, limit_usable: bool, sent: bool, waiti
     return {"step": "record_confirmations", "count": waiting} if waiting else {"step": "record_submitted"}
 
 
+@reads("ps_version")
 def awaiting_client(conn, aid) -> tuple[str | None, list[str]]:
     """(清单发出时间, 等客户确认的各项)。文书一项要等学生定稿后才轮到客户确认，在那之前不算。"""
     rows = conn.execute("""
@@ -121,6 +150,7 @@ def checklist_sent(conn, aid) -> bool:
     return conn.execute("SELECT 1 FROM material_checklist WHERE application_id = %s", (aid,)).fetchone() is not None
 
 
+@reads("requirement_material", "requirement_item_source")
 def offered_materials(conn, aid) -> list[dict]:
     """发出清单前供顾问勾选的材料（PS 由稿件生成，不在内）：项目自己写的在前，全校统一的在后。"""
     rows = conn.execute("""
@@ -132,9 +162,136 @@ def offered_materials(conn, aid) -> list[dict]:
     return [dict(zip(("material", "necessity", "note", "school_wide"), r)) for r in rows]
 
 
+@reads("requirement_material")
 def has_materials(conn, aid) -> bool:
     return conn.execute("SELECT 1 FROM requirement_material m JOIN application a ON a.program_requirement_id = m.program_requirement_id"
                         " WHERE a.id = %s", (aid,)).fetchone() is not None
 
 
-__all__ = ["application_list", "application_detail", "has_materials", "offered_materials", "_json"]
+# ---------- 处理函数的取数 ----------
+
+@reads("program_requirement")
+def requirement_id(conn, program, season, stream):
+    r = conn.execute("SELECT id FROM program_requirement WHERE program_id = %s AND season = %s AND stream = %s",
+                     (program, season, stream)).fetchone()
+    return r and r[0]
+
+
+@reads("application_round")
+def default_round(conn, requirement, today):
+    """还没截止的最早一批，没有时取滚动录取中开放最早的（Q-258）。"""
+    r = conn.execute(
+        "SELECT id FROM application_round WHERE program_requirement_id = %s"
+        " AND (rolling = 'yes' OR closes_on >= %s)"
+        " ORDER BY rolling IS NOT DISTINCT FROM 'yes', CASE WHEN rolling = 'yes' THEN NULL ELSE closes_on END,"
+        " opens_on NULLS FIRST, round_name LIMIT 1", (requirement, today)).fetchone()
+    return r and r[0]
+
+
+@reads("application_round")
+def is_round_of(conn, round_id, requirement) -> bool:
+    return conn.execute("SELECT 1 FROM application_round WHERE id = %s AND program_requirement_id = %s",
+                        (round_id, requirement)).fetchone() is not None
+
+
+def applies_to(conn, aid) -> tuple:
+    """申请适用的项目要求、所选分支。"""
+    return conn.execute("SELECT program_requirement_id, selected_stream FROM application WHERE id = %s", (aid,)).fetchone()
+
+
+@reads("requirement_change")
+def seen_until(conn, aid, until):
+    """记到看到的最近一条变化为止，不后退。"""
+    return conn.execute("SELECT greatest(a.changes_seen_until, (SELECT max(x.synced_at) FROM requirement_change x"
+                        " WHERE x.program_requirement_id = a.program_requirement_id AND x.synced_at <= %s))"
+                        " FROM application a WHERE a.id = %s", (until, aid)).fetchone()[0]
+
+
+@reads("ps_version", "ps_document")
+def current_version(conn, aid) -> tuple | None:
+    """PS 当前版本：(主键, 状态)。"""
+    return conn.execute("SELECT v.id, v.status FROM ps_version v JOIN ps_document d ON d.id = v.ps_document_id"
+                        " WHERE d.application_id = %s ORDER BY v.version_no DESC LIMIT 1", (aid,)).fetchone()
+
+
+@reads("ps_version", "ps_document")
+def owns_version(conn, aid, version) -> bool:
+    return conn.execute("SELECT 1 FROM ps_version v JOIN ps_document d ON d.id = v.ps_document_id"
+                        " WHERE v.id = %s AND d.application_id = %s", (version, aid)).fetchone() is not None
+
+
+@reads("requirement_material")
+def materials(conn, requirement) -> list[tuple[str, str]]:
+    return conn.execute("SELECT material, category FROM requirement_material WHERE program_requirement_id = %s"
+                        " ORDER BY material", (requirement,)).fetchall()
+
+
+@reads("requirement_change", "manual_correction", "background_fact")
+def changed_since_update(conn, aid) -> bool:
+    """申请最后一次更新以后，适用的项目要求或学生的背景事实变过。"""
+    return conn.execute(
+        "SELECT EXISTS (SELECT 1 FROM requirement_change c WHERE c.program_requirement_id = a.program_requirement_id AND c.synced_at > a.updated_at)"
+        " OR EXISTS (SELECT 1 FROM manual_correction m WHERE m.program_requirement_id = a.program_requirement_id AND m.corrected_at > a.updated_at)"
+        " OR EXISTS (SELECT 1 FROM background_fact f WHERE f.student_id = a.student_id AND f.updated_at > a.updated_at)"
+        " FROM application a WHERE a.id = %s", (aid,)).fetchone()[0]
+
+
+# ---------- 登记 ----------
+
+def register(q) -> None:
+    @q.query("application_list", Within(APP))
+    def application_list(ctx, student=None, status=None):
+        out = list_applications(ctx.conn, ctx.within(APP, "a"), student, status)
+        for a in out:
+            a.update(facts(ctx, a["id"]))
+        return {"applications": out}
+
+    @q.query("application_detail", Of(APP))
+    def detail(ctx, id):
+        d = application_detail(ctx.conn, id)
+        assert d is not None  # 入口已确认存在
+        d.update(facts(ctx, id))
+        d["materials"] = [] if d["checklist_sent"] else offered_materials(ctx.conn, id)
+        return d
+
+    def step_of(ctx, a, draft):
+        usable = ctx.fact(LIMIT_USABLE, ("项目要求", a["requirement_id"])) == "可用"
+        return next_step(a, draft, usable, checklist_sent(ctx.conn, a["id"]), len(awaiting_client(ctx.conn, a["id"])[1]))
+
+    @q.query("unsubmitted_applications", Within(APP))
+    def unsubmitted_applications(ctx):
+        """还没递交的申请，供各模块的工作台事项。"""
+        return [x for a in list_applications(ctx.conn, ctx.within(APP, "a")) if (x := unsubmitted(ctx, a))]
+
+    @q.query("next_step", Of(APP))
+    def next_step_of(ctx, id):
+        """一个申请接下来做什么；已递交、已放弃的没有。稿件页顶部与工作台同一口径。"""
+        a = unsubmitted(ctx, one_application(ctx.conn, id))
+        return a and step_of(ctx, a, ctx.query("current_draft", application=id))
+
+    @q.query("active_applications", Within(APP))
+    def active_applications(ctx):
+        """工作台“进行中的申请”：还没递交的，目标批次先截止的在前，没有截止日期的在后。"""
+        out = unsubmitted_applications(ctx)
+        for a in out:
+            a.update(facts(ctx, a["id"]))
+            a["draft"] = ctx.query("current_draft", application=a["id"])
+            a["next"] = step_of(ctx, a, a["draft"])
+            today, closes = today_of(ctx.p, (APP, a["id"]), ctx.conn), (a["target_round"] or {}).get("closes_on")
+            a["days_left"] = (date.fromisoformat(closes) - today).days if today and closes else None
+            a["next_round"] = next_round(ctx.conn, a["id"], today) if a["round_window"] == "已截止" else None
+        return {"applications": sorted(out, key=lambda a: ((a["target_round"] or {}).get("closes_on") or "9999", a["title"]))}
+
+    @q.query("application_items", Within(APP), workbench="application")
+    def items(ctx):
+        """工作台：申请材料清单已发出、还有项没得到客户确认的；适用的要求有还没知悉的变化的。"""
+        out = []
+        for a in unsubmitted_applications(ctx):
+            at, waiting = awaiting_client(ctx.conn, a["id"])
+            if waiting:
+                out.append({"source": "application", "category": "checklist_unconfirmed", "kind": CONFIRM, "record": a["id"], "at": at,
+                            "title": a["title"], "link": a["link"], "data": {"waiting": waiting}})
+            if changes := unseen_changes(ctx.conn, a["id"]):
+                out.append({"source": "application", "category": "requirement_changed", "kind": CHANGE, "record": a["id"],
+                            "at": changes[0]["synced_at"], "title": a["title"], "link": f"/programs/{a['program_id']}", "data": {"changes": changes}})
+        return out

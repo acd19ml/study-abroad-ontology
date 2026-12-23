@@ -9,9 +9,9 @@ import secrets
 from pathlib import Path
 from typing import Any
 
-from server import web
-from server.activity import Registry
 from server.projection import Projection
+from server.registration import Registry, RegistryError
+from server.web import app as web_app
 
 PROJECTION = Path(__file__).with_name("projection") / "data" / "projection.json"
 
@@ -47,7 +47,9 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
         student_profile.register(registry, projection, clock=clock, llm_client=llm_client, db_url=db_url)
         application.register(registry, projection, clock=clock)
         ps.register(registry, projection, clock=clock)
-    app = web.build(db_url, projection, registry, clock)
+    if registry.anchor is None:
+        raise RegistryError("没有登记数据归属（Registry.belongs），不能按顾问限定范围")
+    app = web_app.build(db_url, projection, registry, clock)
     app.state.llm = llm_client
     app.state.data_dir = data_dir
     if ocr is _UNSET:
@@ -62,17 +64,18 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
     # 本次发布能否使用：注册了处理函数的业务活动（Q-245 第 5 项）
     app.state.semantic = Semantic(projection.semantic_index(), projection.version, released=set(registry.ids()))
     from server import ask_ai
+    from server.ask_ai import api as ask_api
     if ask is _UNSET:  # 配了大模型才能问 AI；工具与系统提示按投影和语义服务构造
         from server.ask_ai import tools as ask_tools
         ask = None if llm_client is None else ask_ai.Ask(
             model_for=lambda run_id: llm_client.chat_model("ask_ai", run_id),
-            tools=ask_tools.build(projection, app.state.semantic, app.state.db_url),
+            tools=ask_tools.build(projection, app.state.semantic, app.state.db_url, registry.anchor),
             system_prompt=ask_tools.system_prompt(projection, app.state.semantic), semantic=app.state.semantic)
-    ask_ai.mount(app, ask)
-    from server import observe
-    observe.mount(app)
+    ask_api.mount(app, ask)
+    from server.observe import api as observe_api
+    observe_api.mount(app)
     check_registry(projection, registry, program_knowledge.ACTIVITIES + student_profile.ACTIVITIES + application.ACTIVITIES + ps.ACTIVITIES)
-    return web.finish(app)
+    return web_app.finish(app)
 
 
 def app():

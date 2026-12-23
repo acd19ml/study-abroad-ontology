@@ -1,8 +1,11 @@
 """项目知识库的查询（模块设计第 3 节）。只读，不经业务活动入口。"""
 import json
-from uuid import UUID
 
-from server import rules
+from server.db.rows import json_value as _json
+from server.db.rows import rows as _rows
+from server.registration import SHARED, Within, reads
+
+APP = "申请"
 
 LIST = """
 WITH local AS (SELECT s.id AS school_id, (%(now)s::timestamptz AT TIME ZONE coalesce(%(tz)s::jsonb ->> s.school_name, 'UTC'))::date AS today
@@ -65,14 +68,6 @@ CHILDREN = {  # 键：(表, 列, 排序)
 }
 
 
-def _json(v):
-    return v.isoformat() if hasattr(v, "isoformat") else str(v) if isinstance(v, UUID) else v
-
-
-def _rows(conn, sql, args, cols):
-    return [{k: _json(v) for k, v in zip(cols, r)} for r in conn.execute(sql, args)]
-
-
 def program_detail(conn, pid) -> dict | None:
     """各申请季（新的在前）、分支的要求，及材料要求、申请批次、出处、待核对项、手动修正、冲突（含已确认的）、最近的差异记录。
     窗口状态不在此现算：BA-L1 只定义了申请目标批次的窗口（fact.apply.round_window），界面按日期显示。"""
@@ -93,6 +88,18 @@ def program_detail(conn, pid) -> dict | None:
     return out
 
 
+# 各对象所属学校的名称（“今天”按学校所在地，Q-209）
+SCHOOL_OF = {
+    "program": "SELECT s.school_name FROM program p JOIN school s ON s.id = p.school_id WHERE p.id = %s",
+    "program_requirement": "SELECT s.school_name FROM program_requirement q JOIN program p ON p.id = q.program_id"
+                           " JOIN school s ON s.id = p.school_id WHERE q.id = %s",
+    "application": "SELECT s.school_name FROM application a JOIN program p ON p.id = a.program_id"
+                   " JOIN school s ON s.id = p.school_id WHERE a.id = %s",
+    "application_round": "SELECT s.school_name FROM application_round r JOIN program_requirement q ON q.id = r.program_requirement_id"
+                         " JOIN program p ON p.id = q.program_id JOIN school s ON s.id = p.school_id WHERE r.id = %s",
+}
+
+
 WORKBENCH = """
 SELECT 'conflict', x.id::text, x.item, x.found_at, p.id::text, s.school_name || ' · ' || p.program_name, NULL, NULL
 FROM requirement_conflict x JOIN program_requirement q ON q.id = x.program_requirement_id
@@ -101,7 +108,7 @@ UNION ALL
 SELECT 'pending', x.id::text, x.item, x.found_at, p.id::text, s.school_name || ' · ' || p.program_name, x.reason, x.source_page
 FROM pending_requirement_item x JOIN program_requirement q ON q.id = x.program_requirement_id
 JOIN program p ON p.id = q.program_id JOIN school s ON s.id = p.school_id
-WHERE EXISTS (SELECT 1 FROM application a WHERE a.program_requirement_id = q.id)
+WHERE EXISTS (SELECT 1 FROM application a WHERE a.program_requirement_id = q.id AND {mine})
 ORDER BY 4 DESC
 """
 
@@ -126,20 +133,52 @@ MEMBER_OF = {"documents": "materials", "language_scores": "language_requirement"
              "language_exemption": "language_requirement"}
 
 
-def _needs_consultant(p, conn, rec, item) -> bool:
-    """待核对的这一项要不要列进工作台（Q-266）：口径在 BA-L1，这里只把子项换成它所属的成员。"""
+def _needs_consultant(ctx, rec, item) -> bool:
+    """待核对的这一项要不要列给当前顾问（Q-266、Q-290）：口径在 BA-L1，读到的申请只有自己学生的；这里只把子项换成它所属的成员。"""
     base = item.partition(":")[0]
-    value, _ = rules.compute(p, NEEDS, ("待核对项", rec), conn, given={"待核对项.要求项": MEMBER_OF.get(base, base)})
-    return value.value == "是"
+    return ctx.fact(NEEDS, ("待核对项", rec), given={"待核对项.要求项": MEMBER_OF.get(base, base)}) == "是"
 
 
-def workbench_items(conn, p, kinds: dict) -> list[dict]:
-    """工作台事项（web.md 第 3 节）：未确认的冲突、待核对项、取官网失败的（活动的元素 ID 作类别）。kinds：'conflict'/'pending' -> 对象的元素 ID（界面据此取名称）。"""
+@reads("application", "task")
+def workbench_items(ctx, kinds: dict) -> list[dict]:
+    """工作台事项（web.md 第 3 节）：未确认的冲突、取官网失败的给所有顾问；待核对项给有学生正在申请这个项目的顾问（Q-290）。
+    kinds：'conflict'/'pending' -> 对象的元素 ID，或业务活动的元素 ID（界面据此取名称）。"""
+    mine, args = ctx.within(APP, "a")
+    found = ctx.conn.execute(WORKBENCH.format(mine=mine), args).fetchall()
     return [{"source": "program_knowledge", "category": f"requirement_{k}", "kind": kinds[k], "record": rec, "item": item, "at": _json(at),
              "title": title, "link": f"/programs/{pid}", "data": {} if reason is None else {
                  "reason": reason, "page": page, "where": "portal" if "网申系统" in reason else "site"}}  # 去网申系统核实，还是去官网核对（Q-252）
-            for k, rec, item, at, pid, title, reason, page in conn.execute(WORKBENCH).fetchall()
-            if k != "pending" or _needs_consultant(p, conn, rec, item)] + [
+            for k, rec, item, at, pid, title, reason, page in found
+            if k != "pending" or _needs_consultant(ctx, rec, item)] + [
         {"source": "program_knowledge", "category": "fetch_failed", "kind": kinds[k], "record": rec, "item": None, "at": _json(at), "title": title,
          "note": error, "link": f"/programs/{pid}" if pid else "/programs"}
-        for k, rec, at, pid, title, error in conn.execute(FAILED_FETCHES, ([k for k in kinds if k.startswith("act.")],))]
+        for k, rec, at, pid, title, error in ctx.conn.execute(FAILED_FETCHES, ([k for k in kinds if k.startswith("act.")],))]
+
+
+@reads("application")
+def school_of(conn, table: str, pk) -> str | None:
+    """对象所属学校的名称（“今天”按学校所在地，Q-209）。"""
+    sql = SCHOOL_OF.get(table)
+    row = conn.execute(sql, (pk,)).fetchone() if sql else None
+    return row and row[0]
+
+
+@reads("site_snapshot")
+def page_results(conn, since) -> list[tuple]:
+    """每个网址自 since 起最后一次取页的结果：(学校编号, 网址, 结果, 说明)。"""
+    return conn.execute("SELECT DISTINCT ON (url) scope, url, outcome, detail FROM site_snapshot WHERE fetched_at >= %s"
+                        " ORDER BY url, id DESC", (since,)).fetchall()
+
+
+def register(q, timezones: dict, kinds: dict) -> None:
+    @q.query("program_list", SHARED)
+    def programs(ctx, country=None, school=None):
+        return program_list(ctx.conn, ctx.now(), timezones, country, school)
+
+    @q.query("program_detail", SHARED)
+    def detail(ctx, id):
+        return program_detail(ctx.conn, id)
+
+    @q.query("program_items", Within(APP), workbench="program_knowledge")
+    def items(ctx):
+        return workbench_items(ctx, kinds)
