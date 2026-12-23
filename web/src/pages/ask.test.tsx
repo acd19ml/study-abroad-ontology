@@ -6,7 +6,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { LabelsProvider, type Labels } from "../model/labels";
 import { Ask } from "./Ask";
 
-const labels: Labels = { elements: { "act.t.close": { name: "关闭甲" }, "obj.t.order": { name: "甲单" } }, members: {} };
+const labels: Labels = { elements: { "act.t.close": { name: "关闭甲" }, "obj.t.order": { name: "甲单" } }, members: { "obj.apply.program_requirement/season": { name: "申请季" } } };
 
 type Reply = [number, unknown] | Response;
 type Handler = (method: string, path: string, body: any) => Reply;
@@ -365,7 +365,7 @@ test("a component in an answer is the one the pages use, with the data of that t
     { type: "component", component: "later", name: "以后的组件", data: {}, at }] }]));
   page("/ask/c1");
   const card = await screen.findByTestId("component-application");
-  expect(card.textContent).toMatch(/第 1 批.*开放中.*还剩 26 天.*上传第 1 稿/);
+  expect(card.textContent).toMatch(/申请季.*第 1 批.*开放中.*还剩 26 天.*上传第 1 稿/);
   expect(within(card).getByRole("link", { name: "查看最新" }).getAttribute("href")).toBe("/applications/a1");
   const list = screen.getByTestId("component-programs");
   expect(list.textContent).toMatch(/项目甲.*已全部截止.*共 60 个，这里列出前 1 个/);

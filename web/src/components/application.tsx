@@ -67,7 +67,7 @@ export function ApplicationCard({ data: a }: { data: Application }) {
   return (
     <Card size="small" title={<Link to={a.link}>{a.title}</Link>} extra={<AppStatus status={a.status} ready={a.ready_to_submit} />}>
       <Descriptions size="small" column={1} items={[
-        { key: "season", label: <MemberLabel object={APP} member="season" />, children: <>{a.season}{a.selected_stream && ` · ${a.selected_stream}`}</> },
+        { key: "season", label: <MemberLabel object="obj.apply.program_requirement" member="season" />, children: <>{a.season}{a.selected_stream && ` · ${a.selected_stream}`}</> },
         { key: "round", label: <ElementName id="rel.apply.application_targets_round" />, children: <div><TargetRound a={a} /></div> },
         ...(a.eligibility ? [{ key: "e", label: <ElementName id={F.eligibility} />, children: a.eligibility }] : []),
         { key: "draft", label: "PS 当前版本", children: <DraftTag v={a.draft} /> },

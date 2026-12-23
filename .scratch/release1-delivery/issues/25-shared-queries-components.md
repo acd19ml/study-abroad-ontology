@@ -39,5 +39,5 @@ Blocked by: 23、24、28、29
 - 语义服务的 `assemble`、`paths` 用不上，已删除。
 - 观测台的运行列表标出高费用的运行。
 - 真实模型比较见 Q-293：8 个查询都保留；同样 16 个问题，费用由 ¥0.70 降到 ¥0.24，平均用时由 17.0 秒降到 7.8 秒。
-- 完成条件的测试：`tests/modules/test_query_views.py`（下一步和剩余天数一致、错误筛选返回可选值）、`tests/platform/test_ask_tools.py`、`web/src/ask/ask.test.tsx`（历史回答显示当时的内容）。
+- 完成条件的测试：`tests/modules/test_query_views.py`（下一步和剩余天数一致、错误筛选返回可选值）、`tests/platform/test_ask_tools.py`、`web/src/pages/ask.test.tsx`（历史回答显示当时的内容）。
 - 待确认：Q-291、Q-292。
