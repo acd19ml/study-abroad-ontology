@@ -1,7 +1,7 @@
 # 模块详细设计：`ask_ai` 问 AI
 
 - 状态：用户已审阅（2026-12-20，Q-222、Q-226）。B 类，写 `conversation`、`conversation_message`。
-- 依据：[PRD](../../requirements/product-requirements-v0.1.md) E18、F8；[ADR 0006](../../adr/0006-agent-runtime-langchain.md)；[架构设计](../architecture.md) 7.2、9.5；[回答协议](../ask-ai-answer.md)；Q-192、Q-213、Q-220、Q-221、Q-224、Q-226。
+- 依据：[PRD](../../requirements/product-requirements-v0.1.md) E18、F8；[ADR 0006](../../adr/0006-agent-runtime-langchain.md)；[架构设计](../architecture.md) 7.2、9.5；[回答协议](ask-ai-answer.md)；Q-192、Q-213、Q-220、Q-221、Q-224、Q-226。
 
 ## 1. 接口
 

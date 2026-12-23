@@ -21,8 +21,8 @@
 | `contexts/apply/terms.yaml` | 术语与元素的对应 |
 | `validate.py` | 白皮书 5.8 的校验、正反例题、金标依据覆盖率与能力解锁 |
 | `expr.py` | 受限表达式的求值器（ADR 0001） |
-| `tables.py` | 从 BA-L1 生成发布 1 的数据表明细与物理 ER 图（`docs/design/data-tables.md`）；`--check` 核对一致（Q-204） |
-| `states.py` | 从 BA-L1 生成状态转换表与状态图（`docs/design/states.md`）；`--check` 核对一致（Q-208） |
+| `tables.py` | 从 BA-L1 生成发布 1 的数据表明细与物理 ER 图（`docs/design/generated/data-tables.md`）；`--check` 核对一致（Q-204） |
+| `states.py` | 从 BA-L1 生成状态转换表与状态图（`docs/design/generated/states.md`）；`--check` 核对一致（Q-208） |
 | `cases.yaml` | 受限表达式的正反例题，由 `validate.py` 运行 |
 
 ## 写法约定

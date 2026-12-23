@@ -2,7 +2,7 @@
 
 - 状态：用户已审阅（2026-12-20，Q-212）。
 - 类别：A 类；扩展点在 `server/program_knowledge/extensions/`（C 类）。
-- 依据：架构设计 6.1、7.4；实现设计第 2.3 节；[数据表明细](../data-tables.md)；BA-L1 能力 `cap.apply.program_knowledge`；扩展点 `ext.apply.site_parser`、`ext.apply.ai_extract_requirement`（Q-211）。
+- 依据：架构设计 6.1、7.4；实现设计第 2.3 节；[数据表明细](../generated/data-tables.md)；BA-L1 能力 `cap.apply.program_knowledge`；扩展点 `ext.apply.site_parser`、`ext.apply.ai_extract_requirement`（Q-211）。
 - 第 6 节第 1、2 项已确认（Q-214、Q-215），第 3 项暂不裁决（Q-216）。
 
 ## 1. 职责

@@ -1,6 +1,6 @@
 """迁移后的数据库结构与 BA-L1 推出的数据表明细一致（工单 01，Q-230）。
 
-期望来自 model/tables.py（由 BA-L1 推出，即 docs/design/data-tables.md 的来源），
+期望来自 model/tables.py（由 BA-L1 推出，即 docs/design/generated/data-tables.md 的来源），
 实际从数据库的系统目录读出；两边都不读迁移 SQL。
 """
 import sys

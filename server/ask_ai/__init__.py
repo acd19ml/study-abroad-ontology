@@ -1,4 +1,4 @@
-"""问 AI（模块设计 ask_ai.md；回答协议 docs/design/ask-ai-answer.md）。B 类，写 conversation、conversation_message。
+"""问 AI（模块设计 ask_ai.md；回答协议 docs/design/modules/ask-ai-answer.md）。B 类，写 conversation、conversation_message。
 
 路由：会话的新建、列出、隐藏，焦点，消息的取回、发问（SSE）、停止。都核对会话归属。
 一问在网页进程内的后台线程执行，SSE 连接只是订阅；连接断开不取消运行。进程启动时把遗留的“生成中”标为失败。

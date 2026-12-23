@@ -1,4 +1,4 @@
--- 0001 初始结构（发布 1）。按 docs/design/data-tables.md 与实现设计第 1 节转写；改动走 model/migrations/ 的迁移声明。
+-- 0001 初始结构（发布 1）。按 docs/design/generated/data-tables.md 与实现设计第 1 节转写；改动走 model/migrations/ 的迁移声明。
 -- 通用列（实现设计 1.5）：created_at、updated_at、updated_by（执行者，系统执行时为空）、row_version（乐观锁）、model_version。
 
 -- 模型之外的表（实现设计 1.3）：业务表引用的账号与文件。其余平台表由各自工单的迁移加入。

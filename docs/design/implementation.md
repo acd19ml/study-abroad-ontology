@@ -38,7 +38,7 @@
 
 ### 1.1 数据表明细与 ER 图
 
-发布 1 业务表的列、类型、可空、约束、索引和物理 ER 图在 [数据表明细](data-tables.md)，由 `python3 model/tables.py` 从 BA-L1 生成，不手改（Q-203、Q-204）；`python3 model/tables.py --check` 核对是否与模型一致，列入本地检查清单。表设计决定（建哪些表、外键、唯一约束、子表、复合外键）写在脚本中，每处注明出处。
+发布 1 业务表的列、类型、可空、约束、索引和物理 ER 图在 [数据表明细](generated/data-tables.md)，由 `python3 model/tables.py` 从 BA-L1 生成，不手改（Q-203、Q-204）；`python3 model/tables.py --check` 核对是否与模型一致，列入本地检查清单。表设计决定（建哪些表、外键、唯一约束、子表、复合外键）写在脚本中，每处注明出处。
 
 ### 1.2 表设计原则核对（Q-204）
 
@@ -193,7 +193,7 @@
 ### 2.9 F8 问 AI
 
 - `POST /conversations` 新建会话；`GET /conversations` 只返回自己的会话（Q-136）。
-- `POST /conversations/{id}/messages`（问题、对话焦点）：SSE 返回推理、回答两类内容，结束事件带运行 ID（Q-198）。事件为推理步骤、系统结果卡片、比较表、选择组件、按段解析过引用的 AI 文字、进度和结束（[回答协议](ask-ai-answer.md)第 4 节，Q-226）。
+- `POST /conversations/{id}/messages`（问题、对话焦点）：SSE 返回推理、回答两类内容，结束事件带运行 ID（Q-198）。事件为推理步骤、系统结果卡片、比较表、选择组件、按段解析过引用的 AI 文字、进度和结束（[回答协议](modules/ask-ai-answer.md)第 4 节，Q-226）。
 
 **第 4 批（Q-222，按 Q-226 修订，已审阅）**
 
@@ -255,7 +255,7 @@ migrations/              按 model/migrations/ 的迁移声明手写的迁移
 | 业务活动 | 命令接口 + 处理函数 + 权限点 | 路由 `operationId` = 活动 ID 的名称部分（`record_submitted`）；处理函数用 `@handles("act.apply.record_submitted")` 注册；权限点 `<角色>:<名称部分>` |
 | 业务对象 | 表 + 查询接口 | 表名 = 对象 ID 的名称部分 |
 | 记录属性 | 列 | 列名 = 成员编号 |
-| 状态 | `status` 列 + 转换检查 | 状态编号；转换见[状态机](states.md)，由业务活动入口按投影检查 |
+| 状态 | `status` 列 + 转换检查 | 状态编号；转换见[状态机](generated/states.md)，由业务活动入口按投影检查 |
 | 业务事实 | 现算或事实表 | 留存的建 `fact_<名称部分>`，其余由规则模块现算 |
 | 前置条件、约束规则 | 规则库（运行时读取） | 拦截时返回规则 ID 或活动 ID |
 | 策略 | 任务 | 由业务活动入口按投影登记，任务类型 = 目标活动 ID |
@@ -268,7 +268,7 @@ migrations/              按 model/migrations/ 的迁移声明手写的迁移
 - A 类在 `server/<业务模块>/`（`extensions/` 除外），可以出现元素 ID 和成员编号。
 - B 类在 `server/<平台模块>/`，不得出现元素 ID、成员编号、成员名称、业务术语（“B 类无业务”检查按目录判断）。
 - C 类在 `server/<业务模块>/extensions/`。
-- 生成的文件（`docs/design/data-tables.md`、`docs/design/states.md`、投影）不手改；不从模型生成代码（ADR 0003 第 2 节），`schema.py` 手写，由测试与数据表明细核对。
+- 生成的文件（`docs/design/generated/data-tables.md`、`docs/design/generated/states.md`、投影）不手改；不从模型生成代码（ADR 0003 第 2 节），`schema.py` 手写，由测试与数据表明细核对。
 
 ### 5.4 手写测试范围（白皮书附录 B.6）
 
@@ -288,7 +288,7 @@ migrations/              按 model/migrations/ 的迁移声明手写的迁移
 | 1 | [`activity` 业务活动入口](modules/activity.md)、[`rules` 规则与事实](modules/rules.md)、[`projection` 投影](modules/projection.md) | 已审阅 |
 | 2 | [`ps` PS 稿件](modules/ps.md)、[`application` 申请与递交](modules/application.md) | 已审阅 |
 | 3 | [`program_knowledge`](modules/program_knowledge.md)、[`student_profile`](modules/student_profile.md)、[`control`](modules/control.md)、[`tasks`](modules/tasks.md)、[`files`](modules/files.md)、[`llm`](modules/llm.md) | 已审阅 |
-| 4 | [`ask_ai`](modules/ask_ai.md)、[`semantic`](modules/semantic.md)、[`observe`](modules/observe.md)、[`auth`](modules/auth.md)、[`web`](modules/web.md) | 已审阅，共用[回答协议](ask-ai-answer.md) |
+| 4 | [`ask_ai`](modules/ask_ai.md)、[`semantic`](modules/semantic.md)、[`observe`](modules/observe.md)、[`auth`](modules/auth.md)、[`web`](modules/web.md) | 已审阅，共用[回答协议](modules/ask-ai-answer.md) |
 
 ## 7. 文档怎样跟上代码（Q-264）
 
