@@ -10,6 +10,8 @@ from pathlib import Path
 from typing import Any
 
 from server.projection import Projection
+from server.redis import Store
+from server.redis.limits import Slots
 from server.registration import Registry, RegistryError
 from server.web import app as web_app
 
@@ -20,12 +22,13 @@ _UNSET: Any = object()
 
 
 def create_app(db_url: str | None = None, clock=None, projection: Projection | None = None, registry: Registry | None = None,
-               fetch=None, llm_client=_UNSET, data_dir=None, ocr=_UNSET, ask=_UNSET, *, schools=None):
+               fetch=None, llm_client=_UNSET, data_dir=None, ocr=_UNSET, ask=_UNSET, *, schools=None, store: Store | None = None):
     """llm_client：大模型出口，缺省按环境变量配置（没配为 None）；测试传假实现。data_dir：上传文件的数据盘目录。
     ask：问 AI 的模型与工具（server.ask_ai.Ask）；测试传假模型、假工具。
-    schools：按校名索引的学校配置，默认读仓库中的配置。"""
+    schools：按校名索引的学校配置，默认读仓库中的配置。store：Redis，缺省按环境变量 REDIS_URL。"""
     import json
     db_url = db_url or os.environ.get("DATABASE_URL", "postgresql://apply:apply-local@127.0.0.1:54329/apply")
+    store = store or Store.from_env(db_url)
     if projection is None:
         projection = Projection.load(PROJECTION, expect_version=json.loads(PROJECTION.read_text(encoding="utf-8"))["version"])
     from server import application, files, llm, program_knowledge, ps, student_profile
@@ -37,19 +40,19 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
     from server.student_profile import api as student_api
     if llm_client is _UNSET:
         cfg = llm.Config.from_env()
-        llm_client = llm.Llm(cfg, db_url) if cfg else None
+        llm_client = llm.Llm(cfg, db_url, slots=Slots(store, "llm", llm.CONCURRENT).hold) if cfg else None
     data_dir = Path(data_dir or os.environ.get("DATA_DIR", Path(__file__).parent.parent / "var" / "data"))
     if registry is None:
-        from server.page_store import Store
+        from server.page_store import Store as Snapshots
         registry = Registry()
         program_knowledge.register(registry, projection, fetch=fetch, clock=clock, schools=schools,
-                                   snapshots=Store(data_dir, db_url, clock), llm_client=llm_client, data_dir=data_dir)
+                                   snapshots=Snapshots(data_dir, db_url, clock), llm_client=llm_client, data_dir=data_dir)
         student_profile.register(registry, projection, clock=clock, llm_client=llm_client, db_url=db_url)
         application.register(registry, projection, clock=clock)
         ps.register(registry, projection, clock=clock)
     if registry.anchor is None:
         raise RegistryError("没有登记数据归属（Registry.belongs），不能按顾问限定范围")
-    app = web_app.build(db_url, projection, registry, clock)
+    app = web_app.build(db_url, projection, registry, clock, store)
     app.state.llm = llm_client
     app.state.data_dir = data_dir
     if ocr is _UNSET:
@@ -72,7 +75,9 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
             tools=ask_tools.build(projection, app.state.semantic, app.state.db_url, registry.anchor),
             system_prompt=ask_tools.system_prompt(projection, app.state.semantic), semantic=app.state.semantic)
     ask_api.mount(app, ask)
+    from server.notify import api as notify_api
     from server.observe import api as observe_api
+    notify_api.mount(app)
     observe_api.mount(app)
     check_registry(projection, registry, program_knowledge.ACTIVITIES + student_profile.ACTIVITIES + application.ACTIVITIES + ps.ACTIVITIES)
     return web_app.finish(app)

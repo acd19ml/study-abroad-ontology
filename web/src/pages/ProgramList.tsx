@@ -1,9 +1,11 @@
 // P5 项目知识库列表（设计稿“R1 · 项目知识库列表”；列与排序 Q-229）：按国家或地区、学校分组，按待核对项数排在前。
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Alert, Card, Empty, Input, Space, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { api, post } from "../api";
+import { post } from "../api";
+import { useGet } from "../data";
+import { useUrl } from "../url";
 import { ElementName, MemberLabel } from "../model/labels";
 import { ActivityButton, RejectionNote, type Availability, type Rejected } from "../model/actions";
 import { TaskProgress } from "./TaskProgress";
@@ -49,19 +51,18 @@ export function ProgramTable({ rows, brief = false }: { rows: ProgramRow[]; brie
 }
 
 export function ProgramList() {
-  const [data, setData] = useState<ListData | null>(null);
-  const [q, setQ] = useState("");
-  const [at, setAt] = useState({ region: "", school: "", college: "" });  // 左栏选中的国家或地区、学校、学院；空为全部
+  const data = useGet<ListData>("/api/programs");
+  const [url, setUrl] = useUrl();
+  const { q = "", region = "", school = "", college: unit = "" } = url;
+  const at = { region, school, college: unit };  // 左栏选中的国家或地区、学校、学院；空为全部
   const [tasks, setTasks] = useState<string[]>([]);
   const [rejected, setRejected] = useState<Rejected | null>(null);
-  const load = () => api.GET("/api/programs").then(({ data }) => setData(data as unknown as ListData));
-  useEffect(() => { load(); }, []);
 
   const groups = useMemo(() => (data?.groups ?? []).filter((g) => !at.region || g.region === at.region).map((g) => ({
     ...g,
     schools: g.schools.filter((s) => !at.school || s.school_name === at.school).map((s) => ({ ...s, programs: s.programs.filter((p) => (!at.college || college(p) === at.college) && (!q || `${s.school_name}${p.program_name}${p.program_name_en ?? ""}${p.college ?? ""}`.toLowerCase().includes(q.toLowerCase()))) }))
       .filter((s) => s.programs.length > 0),
-  })).filter((g) => g.schools.length > 0), [data, q, at]);
+  })).filter((g) => g.schools.length > 0), [data, q, region, school, unit]);
 
   const resync = async () => {
     setRejected(null);
@@ -78,19 +79,19 @@ export function ProgramList() {
     const next = { region: "", school: "", college: "", ...to };
     const on = at.region === next.region && at.school === next.school && at.college === next.college;
     return (
-      <button type="button" key={Object.values(next).join("/")} aria-pressed={on} onClick={() => setAt(next)}
+      <button type="button" key={Object.values(next).join("/")} aria-pressed={on} onClick={() => setUrl(next)}
         className={`nav-row${next.college ? " nav-sub2" : next.school ? " nav-sub" : ""}${on ? " nav-on" : ""}`}>
         <span>{name}</span><Typography.Text type="secondary">{n}</Typography.Text></button>);
   };
   return (
     <PageFrame title="项目知识库" subtitle={`${count} 个项目 · ${data.groups.length} 个国家或地区 · ${schools.length} 所学校 · 每月自动同步`}
-      actions={<><Input.Search allowClear placeholder="搜索学校或项目" onChange={(e) => setQ(e.target.value)} style={{ width: 220 }} />
+      actions={<><Input.Search allowClear placeholder="搜索学校或项目" defaultValue={q} onChange={(e) => setUrl({ q: e.target.value })} style={{ width: 220 }} />
         <ActivityButton id={RESYNC} actions={data.actions} onClick={resync} /></>}>
       {(rejected || tasks.length > 0) && (
         <div data-testid="sync-progress" style={{ marginBottom: 16 }}>
           <RejectionNote r={rejected} />
-          {tasks.map((t) => <TaskProgress key={t} id={t} onDone={load} />)}
-          {tasks.length > 0 && <Alert type="info" showIcon message="同步在后台按学校、按项目分批执行，可能要几分钟；稍后刷新本页查看结果。" />}
+          {tasks.map((t) => <TaskProgress key={t} id={t} />)}
+          {tasks.length > 0 && <Alert type="info" showIcon message="同步在后台按学校、按项目分批执行，可能要几分钟；完成后本页自动更新。" />}
         </div>)}
       <div className="programs">
         <nav className="programs-nav" aria-label="按国家或地区、学校">

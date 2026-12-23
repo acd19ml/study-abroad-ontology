@@ -23,7 +23,8 @@
 需要 Docker、[uv](https://docs.astral.sh/uv/) 和 Node。
 
 ```bash
-docker compose up -d                                   # PostgreSQL
+docker compose up -d                                   # PostgreSQL 和 Redis
+export REDIS_URL=redis://127.0.0.1:63790/0              # 可以不设：没有 Redis 时页面在提交后和切回窗口时更新
 uv sync && (cd web && npm install)
 scripts/create-user <登录名> consultant                  # 建表并建登录账号（看观测台用 operator）
 uv run python -m scripts.dev_ask_fake                  # 后端（8000 端口，假模型，不产生费用）

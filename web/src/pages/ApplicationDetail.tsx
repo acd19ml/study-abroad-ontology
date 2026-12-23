@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Alert, Button, Card, Checkbox, DatePicker, Descriptions, Dropdown, Empty, Input, Modal, Select, Skeleton, Space, Table, Tag, Typography } from "antd";
 import { AskButton } from "../ask/AskButton";
-import { get, post } from "../api";
+import { post } from "../api";
+import { useGet } from "../data";
 import { ElementName, MemberLabel, MemberValue } from "../model/labels";
 import { STATUS_COLOR, STEPS, type Next } from "./steps";
 import { localTime } from "../model/time";
@@ -58,11 +59,10 @@ export function AppStatus({ status, ready }: { status: string; ready: string }) 
 export function ApplicationDetail() {
   const { id } = useParams();
   const nav = useNavigate();
-  const [d, setD] = useState<Detail | null | undefined>(undefined);
+  const d = useGet<Detail>(`/api/applications/${id}`);
   const [rejected, setRejected] = useState<Rejected | null>(null);
   const [hint, setHint] = useState<string | null>(null);
-  const load = () => get<Detail>(`/api/applications/${id}`).then(setD);
-  useEffect(() => { setHint(null); setRejected(null); load(); }, [id]);
+  useEffect(() => { setHint(null); setRejected(null); }, [id]);
   if (d === undefined) return <PageLoading />;
   if (d === null) return <Empty description="没有这个申请" />;
 
@@ -71,7 +71,6 @@ export function ApplicationDetail() {
     const [ok, data] = await post<Rejected & { hint?: string }>(path, body, version);
     if (!ok) return setRejected(data);
     if (data.hint) setHint(data.hint);
-    load();
   };
   const base = `/api/applications/${d.id}`;
 
@@ -133,9 +132,10 @@ function More({ d, run }: { d: Detail; run: Run }) {
   const [open, setOpen] = useState<"round" | "abandon" | "correct" | null>(null);
   const [round, setRound] = useState<string | null>(null);
   const [reason, setReason] = useState("");
+  const [version, setVersion] = useState(d.row_version); // 打开弹窗时看到的版本：填写期间数据变了，提交时由后端拒绝
   const base = `/api/applications/${d.id}`;
   const others = d.rounds.filter((r) => r.id !== d.target_round?.id);
-  const show = (x: typeof open) => () => { setRound(null); setReason(""); setOpen(x); };
+  const show = (x: typeof open) => () => { setRound(null); setReason(""); setVersion(d.row_version); setOpen(x); };
   const items = [
     ...(others.length && d.status === "preparing" ? [activityItem(A.change, d.actions, show("round"))] : []),
     ...(d.status !== "preparing" ? [] : [d.other_materials_final === "yes"
@@ -145,7 +145,7 @@ function More({ d, run }: { d: Detail; run: Run }) {
     d.status === "abandoned" ? activityItem(A.restore, d.actions, () => run(`${base}/restore`)) : activityItem(A.abandon, d.actions, show("abandon"), true),
   ];
   const submit = () => {
-    if (open === "round") run(`${base}/change-target-round`, { target_round: round }, d.row_version);
+    if (open === "round") run(`${base}/change-target-round`, { target_round: round }, version);
     if (open === "abandon") run(`${base}/abandon`);
     if (open === "correct") run(`${base}/correct-submitted`, { reason });
     setOpen(null);
@@ -223,8 +223,7 @@ function Checklist({ d, hint, run }: { d: Detail; hint: string | null; run: Run 
 
 /** PS 部分只显示当前稿、状态和下一步，正文和操作在稿件页（US-0711-AC1）。 */
 function PsSummary({ d }: { d: Detail }) {
-  const [ps, setPs] = useState<{ next: Next | null; versions: { version_no: number; status: string }[] } | null>(null);
-  useEffect(() => { get<typeof ps>(`/api/applications/${d.id}/ps`).then(setPs); }, [d]);
+  const ps = useGet<{ next: Next | null; versions: { version_no: number; status: string }[] }>(`/api/applications/${d.id}/ps`);
   const v = ps?.versions?.[0];
   return (
     <Card title="PS 稿件" data-testid="ps-summary" extra={<Link to={`/applications/${d.id}/ps`}>打开稿件页</Link>}>

@@ -1,10 +1,11 @@
 // P2 学生详情中的申请（page-map 第 3 节；工单 08 第 4 段）：该学生的申请列表，从项目知识库选项目、申请季（有分支的同时选分支）
 // 建立申请（记录选择意向，US-0504-AC5）；目标批次默认由系统取还没截止的最早一批，可以先选定。
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Button, Card, Empty, Select, Table, Typography } from "antd";
 import { Columns } from "./PageFrame";
-import { get, post } from "../api";
+import { post } from "../api";
+import { useGet } from "../data";
 import { ElementName, MemberLabel } from "../model/labels";
 import { RejectionNote, type Rejected } from "../model/actions";
 import { APP, AppStatus, RoundWindow, type Application } from "./ApplicationDetail";
@@ -15,9 +16,8 @@ type ProgramGroup = { groups: { region: string; schools: { school_name: string; 
 type Requirement = { id: string; season: string; stream: string; rounds: { id: string; round_name: string; closes_on: string | null }[] };
 
 export function StudentApplications({ studentId }: { studentId: string }) {
-  const [apps, setApps] = useState<Application[] | null>(null);
-  const load = () => get<{ applications: Application[] }>(`/api/applications?student=${studentId}`).then((x) => setApps(x?.applications ?? []));
-  useEffect(() => { load(); }, [studentId]);
+  const x = useGet<{ applications: Application[] }>(`/api/applications?student=${studentId}`);
+  const apps = x === undefined ? null : x?.applications ?? [];
   return (
     <Columns left={
       <Card title={<ElementName id={APP} />}>
@@ -30,26 +30,20 @@ export function StudentApplications({ studentId }: { studentId: string }) {
             { title: <ElementName id="rel.apply.application_targets_round" />, render: (_, a: Application) => <RoundWindow round={a.target_round} window={a.round_window} /> },
           ]} />
         )}
-      </Card>} right={<NewApplication studentId={studentId} onDone={load} />} />
+      </Card>} right={<NewApplication studentId={studentId} />} />
   );
 }
 
 /** 添加申请项目（记录选择意向）：学生的“申请”标签和申请详情的右栏共用；onDone 得到新申请的 ID。 */
-export function NewApplication({ studentId, onDone }: { studentId: string; onDone: (id?: string) => void }) {
-  const [programs, setPrograms] = useState<{ value: string; label: string }[]>([]);
+export function NewApplication({ studentId, onDone }: { studentId: string; onDone?: (id?: string) => void }) {
+  const programs = (useGet<ProgramGroup>("/api/programs")?.groups ?? []).flatMap((g) => g.schools.flatMap((s) =>
+    s.programs.map((p) => ({ value: p.id, label: `${s.school_name} · ${p.program_name}` }))));
   const [program, setProgram] = useState<string | null>(null);
-  const [reqs, setReqs] = useState<Requirement[]>([]);
+  const reqs = useGet<{ requirements: Requirement[] }>(program && `/api/programs/${program}`)?.requirements ?? [];
   const [req, setReq] = useState<string | null>(null);
   const [round, setRound] = useState<string | null>(null);
   const [rejected, setRejected] = useState<Rejected | null>(null);
-  useEffect(() => {
-    get<ProgramGroup>("/api/programs").then((x) => setPrograms((x?.groups ?? []).flatMap((g) => g.schools.flatMap((s) =>
-      s.programs.map((p) => ({ value: p.id, label: `${s.school_name} · ${p.program_name}` }))))));
-  }, []);
-  useEffect(() => {
-    setReq(null); setRound(null); setReqs([]);
-    if (program) get<{ requirements: Requirement[] }>(`/api/programs/${program}`).then((x) => setReqs(x?.requirements ?? []));
-  }, [program]);
+  const choose = (id: string | null) => { setProgram(id); setReq(null); setRound(null); };
   const chosen = reqs.find((r) => r.id === req);
   const submit = async () => {
     if (!program || !chosen) return;
@@ -57,15 +51,15 @@ export function NewApplication({ studentId, onDone }: { studentId: string; onDon
     const [ok, data] = await post<Rejected & { written?: { application?: string[] } }>(`/api/programs/${program}/applications`, {
       student: studentId, season: chosen.season, selected_stream: chosen.stream || null, target_round: round });
     if (!ok) return setRejected(data);
-    setProgram(null);
-    onDone(data.written?.application?.[0]);
+    choose(null);
+    onDone?.(data.written?.application?.[0]);
   };
   return (
     <Card title="添加申请项目">
       <div className="form-grid">
         <Typography.Text type="secondary">项目</Typography.Text>
         <Select showSearch optionFilterProp="label" placeholder="选择项目" value={program} options={programs}
-          onChange={setProgram} aria-label="项目" />
+          onChange={choose} aria-label="项目" />
         <Typography.Text type="secondary">申请季</Typography.Text>
         <Select placeholder="申请季（分支）" value={req} disabled={!program} aria-label="申请季"
           options={reqs.map((r) => ({ value: r.id, label: r.stream ? `${r.season} · ${r.stream}` : r.season }))} onChange={setReq} />

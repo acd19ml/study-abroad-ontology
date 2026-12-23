@@ -1,10 +1,11 @@
 // P1 学生列表（page-map 第 3 节；工单 07）：新建的在前，显示申请数；建立学生（Q-199）。
 // 名称、取值名称从模型标签取。
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Card, Form, Input, Modal, Select, Space, Table } from "antd";
 import { PageFrame } from "./PageFrame";
-import { api, post } from "../api";
+import { post } from "../api";
+import { useGet } from "../data";
 import { ElementName, MemberLabel, MemberValue, useLabels } from "../model/labels";
 import { ActivityButton, RejectionNote, type Rejected } from "../model/actions";
 
@@ -14,13 +15,12 @@ const CREATE = "act.apply.create_student";
 type Row = { id: string; name: string; created_on: string; study_status: string; responsible_consultant: string; applications: number };
 
 export function StudentList() {
-  const [rows, setRows] = useState<Row[] | null>(null);
+  const data = useGet<{ students: Row[] }>("/api/students");
+  const rows = data === undefined ? null : data?.students ?? [];
   const [open, setOpen] = useState(false);
   const [rejected, setRejected] = useState<Rejected | null>(null);
   const [form] = Form.useForm();
   const statuses = useLabels().members[`${STUDENT}/study_status`]?.values ?? {};
-  const load = () => api.GET("/api/students").then(({ data }) => setRows((data as unknown as { students: Row[] })?.students ?? []));
-  useEffect(() => { load(); }, []);
 
   const create = async () => {
     const v = await form.validateFields();
@@ -29,7 +29,6 @@ export function StudentList() {
     if (!ok) return setRejected(data);
     setOpen(false);
     form.resetFields();
-    load();
   };
 
   return (

@@ -28,11 +28,11 @@ def handlers(projection, registry, extra: dict | None = None) -> dict:
     return {"activity": task_handler(projection, registry)} | (extra or {})
 
 
-def drain(db_url: str, projection, registry, now, limit: int = 10_000, extra: dict | None = None) -> int:
+def drain(db_url: str, projection, registry, now, limit: int = 10_000, extra: dict | None = None, notifier=None) -> int:
     """执行到没有可执行的任务为止，返回执行的个数（测试与手动运行用）。now() 给当前时间。"""
     n, h = 0, handlers(projection, registry, extra)
     with psycopg.connect(db_url, autocommit=True) as c:
-        while n < limit and tasks.run_one(c, h, now()) is not None:
+        while n < limit and tasks.run_one(c, h, now(), notifier=notifier) is not None:
             n += 1
     return n
 
@@ -46,7 +46,8 @@ def _loop(st, h) -> None:
     while True:
         try:
             with connect() as c:
-                while tasks.run_one(c, h, st.clock(), lambda t: tasks.keep_lease(st.db_url, t, st.clock), limit, connect) is not None:
+                while tasks.run_one(c, h, st.clock(), lambda t: tasks.keep_lease(st.db_url, t, st.clock), limit, connect,
+                                    st.notifier) is not None:
                     pass
         except Exception:
             log.exception("执行线程出错，稍后继续")

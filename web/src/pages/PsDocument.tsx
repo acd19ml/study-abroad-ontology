@@ -1,11 +1,14 @@
 // PS 稿件页（画板“R1 PS 稿件页”；US-0711）：顶部切换版本、给出一个下一步，其余操作在“更多”；左边正文或两稿差异，
 // 右边长度检查、学生确认、版本信息。上传：文件解析或粘贴 → 顾问核对正文 → 预览 → 上传。
-// 检查在上传后由后台完成（策略“计数即检查”），页面轮询到状态离开“待检查”或几秒后不再等。
+// 检查在上传后由后台完成（策略“计数即检查”），完成后页面收到变化通知，重新查询。
 import { AskButton } from "../ask/AskButton";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Alert, Button, Card, Descriptions, Dropdown, Empty, Input, List, type MenuProps, Radio, Select, Skeleton, Space, Tag, Typography, Upload } from "antd";
-import { get, post } from "../api";
+import { post, upload as send } from "../api";
+import { useGet } from "../data";
+import { useUrl } from "../url";
+import { settled, type Task } from "./TaskProgress";
 import { ElementName, MemberLabel, MemberValue } from "../model/labels";
 import { ActivityButton, RejectionNote, type Availability, type Rejected } from "../model/actions";
 import { RoundWindow, type Application } from "./ApplicationDetail";
@@ -34,33 +37,21 @@ type Change = { op: "equal" | "delete" | "insert"; text: string };
 
 export function PsDocument() {
   const { id } = useParams();
-  const [o, setO] = useState<Overview | null | undefined>(undefined);
-  const [app, setApp] = useState<Application | null>(null);
-  const [open, setOpen] = useState<string | null>(null);
+  const o = useGet<Overview>(`/api/applications/${id}/ps`, { until: (x) => x.versions.every((v) => v.status !== "pending_check") });
+  const app = useGet<Application>(`/api/applications/${id}`) ?? null;
+  const [url, setUrl] = useUrl();
+  const open = url.version ?? o?.versions[0]?.id; // 没有选过的，看当前这一稿
+  const setOpen = (vid: string) => setUrl({ version: vid });
   const [uploading, setUploading] = useState(false);
   const [rejected, setRejected] = useState<Rejected | null>(null);
-  const load = () => get<Overview>(`/api/applications/${id}/ps`).then((x) => {
-    setO(x);
-    if (x && !open && x.versions.length) setOpen(x.versions[0].id);
-    return x;
-  });
-  useEffect(() => { load(); get<Application>(`/api/applications/${id}`).then(setApp); }, [id]);
-  // 上传后等后台检查：每 2 秒刷新，当前版本离开“待检查”或 20 秒后停止
-  const waitCheck = (vid: string) => {
-    setOpen(vid);
-    setUploading(false);
-    let n = 0;
-    const tick = async () => {
-      const x = await load();
-      const v = x?.versions.find((y) => y.id === vid);
-      if (v?.status === "pending_check" && ++n < 10) setTimeout(tick, 2000);
-    };
-    tick();
-  };
+  // 还没有稿件时直接展开上传表；展开后只由上传成功或“收起”关掉，别的窗口上传了也不丢正在填的内容
+  const none = o?.versions.length === 0;
+  useEffect(() => { if (none) setUploading(true); }, [none]);
+  const uploaded = (vid: string) => { setOpen(vid); setUploading(false); };
   const run = async (vid: string, path: string) => {
     setRejected(null);
     const [ok, data] = await post<Rejected>(`/api/ps-versions/${vid}/${path}`);
-    if (!ok) setRejected(data); else load();
+    if (!ok) setRejected(data);
   };
   if (o === undefined) return <PageLoading />;
   if (o === null) return <Empty description="没有这个申请" />;
@@ -87,7 +78,7 @@ export function PsDocument() {
         </div>
         <RejectionNote r={rejected} />
       </Card>
-      {(uploading || o.versions.length === 0) && <UploadCard appId={id!} actions={o.actions} onUploaded={waitCheck}
+      {uploading && <UploadCard appId={id!} actions={o.actions} onUploaded={uploaded}
         onClose={o.versions.length ? () => setUploading(false) : undefined} />}
       {shown && <VersionView key={shown.id} row={shown} versions={o.versions} />}
     </PageFrame>
@@ -140,23 +131,21 @@ function UploadCard({ appId, actions, onUploaded, onClose }: { onClose?: () => v
   const [rejected, setRejected] = useState<Rejected | null>(null);
 
   const pick = async (f: File) => {
-    setRejected(null); setPv(null); setParsing(true);
-    const r = await fetch(new Request(new URL(`/api/files?name=${encodeURIComponent(f.name)}&vision=true`, window.location.origin), {
-      method: "POST", headers: { "content-type": f.type || "application/octet-stream" }, body: f }));
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) { setParsing(false); setRejected(data as Rejected); return false; }
-    const fid = (data as { id: string }).id;
-    setFile(fid);
-    for (let n = 0; n < 60; n++) { // 解析在后台完成：最多等两分钟
-      const x = await get<{ status: string; text: string | null; task: { status: string } | null }>(`/api/files/${fid}`);
-      const t = x?.task?.status;
-      if (x?.text) { setBody(x.text); break; }
-      if (t && !["pending", "running"].includes(t)) { setRejected({ message: "这个文件读不出文字，请打开原文件，把正文粘贴在下面" }); break; }
-      await new Promise((ok) => setTimeout(ok, 2000));
-    }
-    setParsing(false);
+    setRejected(null); setPv(null); setFile(null); setParsing(true);
+    const [ok, data] = await send<{ id: string } & Rejected>(f, true);
+    if (!ok) { setParsing(false); setRejected(data); return false; }
+    setFile(data.id);
     return false;
   };
+  // 解析在后台完成：读出的正文只填一次，之后由顾问修改
+  const parsed = useGet<{ text: string | null; task: Task | null }>(parsing && file ? `/api/files/${file}` : null, { until: (x) => !!x.text || (!!x.task && settled(x.task)) });
+  useEffect(() => {
+    if (!parsing || !parsed) return;
+    if (parsed.text) setBody(parsed.text);
+    else if (parsed.task && settled(parsed.task)) setRejected({ message: "这个文件读不出文字，请打开原文件，把正文粘贴在下面" });
+    else return;
+    setParsing(false);
+  }, [parsing, parsed]);
   const preview = async () => {
     setRejected(null);
     const [ok, data] = await post<Preview & Rejected>(`/api/applications/${appId}/ps/previews`, { body });
@@ -232,20 +221,14 @@ function Answers({ answers }: { answers: Answer[] }) {
 
 /** 一稿的内容：左边正文或与另一稿的差异（默认与上一稿，US-0711-AC3），右边长度检查、学生确认、版本信息。 */
 function VersionView({ row, versions }: { row: VersionRow; versions: VersionRow[] }) {
-  const [v, setV] = useState<Version | null>(null);
   const [against, setAgainst] = useState(versions.find((x) => x.version_no < row.version_no)?.id ?? "");
-  const [diff, setDiff] = useState<Change[] | null>(null);
   const id = row.id;
+  const v = useGet<Version>(`/api/ps-versions/${id}`);
   const other = versions.find((x) => x.id === against);
   // 总是从旧到新比较：看旧稿时选了新稿，也是“旧稿改成了新稿”
   const [from, to] = other && other.version_no > row.version_no ? [row, other] : [other, row];
-  useEffect(() => { get<Version>(`/api/ps-versions/${id}`).then(setV); }, [id, row.status, row.student_reviewed_on]);
-  useEffect(() => {
-    let live = true;
-    setDiff(null);
-    if (from) get<{ changes: Change[] }>(`/api/ps-versions/${to.id}/diff?against=${from.id}`).then((x) => { if (live) setDiff(x?.changes ?? []); });
-    return () => { live = false; };
-  }, [id, against]);
+  const compared = useGet<{ changes: Change[] }>(from ? `/api/ps-versions/${to!.id}/diff?against=${from.id}` : null);
+  const diff = compared === undefined ? null : compared?.changes ?? [];
   if (!v) return <Skeleton active />;
   const space = (t: string) => (t.endsWith("\n") ? t : `${t} `);
   return (

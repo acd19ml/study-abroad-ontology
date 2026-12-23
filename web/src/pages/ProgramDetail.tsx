@@ -4,7 +4,9 @@ import { localDay as day } from "../model/time";
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Button, Card, Checkbox, Descriptions, Empty, Form, Input, InputNumber, List, Modal, Radio, Segmented, Select, Space, Table, Tag, Typography } from "antd";
-import { api, post } from "../api";
+import { post } from "../api";
+import { useGet } from "../data";
+import { useUrl } from "../url";
 import { ElementName, MemberLabel, MemberValue, useLabels } from "../model/labels";
 import { ActivityButton, RejectionNote, type Availability, type Rejected } from "../model/actions";
 import { ProgramTable, type ListData } from "./ProgramList";
@@ -76,18 +78,11 @@ async function submit(path: string, body: unknown, version?: number): Promise<Re
 
 export function ProgramDetail() {
   const { id } = useParams();
-  const [d, setD] = useState<Detail | null | undefined>(undefined);
-  const [season, setSeason] = useState<string>();
-  const [stream, setStream] = useState<string>();
+  const d = useGet<Detail>(`/api/programs/${id}`);
+  const [{ season, stream }, setUrl] = useUrl();
   const [correcting, setCorrecting] = useState(false);
-  const [siblings, setSiblings] = useState<ListData | null>(null);
-  const load = () => api.GET("/api/programs/{id}", { params: { path: { id: id! } } }).then(({ data, response }) => {
-    setD(response.ok ? (data as unknown as Detail) : null);
-  });
-  useEffect(() => { setCorrecting(false); load(); }, [id]);
-  useEffect(() => {
-    if (d) api.GET("/api/programs", { params: { query: { school: d.school_name } } }).then(({ data }) => setSiblings(data as unknown as ListData));
-  }, [d?.school_name]);
+  const siblings = useGet<ListData>(d ? `/api/programs?school=${encodeURIComponent(d.school_name)}` : null);
+  useEffect(() => { setCorrecting(false); }, [id]);
 
   if (d === undefined) return <PageLoading />;
   if (d === null) return <Empty description="没有这个项目" />;
@@ -104,8 +99,8 @@ export function ProgramDetail() {
     <PageFrame title={`${d.school_name} · ${d.program_name}`}
       subtitle={<><Link to="/programs">项目知识库</Link> › {d.region}{q && ` › ${q.season} · ${q.stream || "不分方向"} · ${q.rounds.length} 个批次`}</>}
       actions={<>
-        {seasons.length > 0 && <Segmented options={seasons} value={s} onChange={(v) => setSeason(String(v))} />}
-        {streams.length > 1 && <Segmented options={streams.map((x) => ({ label: x || "不分方向", value: x }))} value={st} onChange={(v) => setStream(String(v))} />}
+        {seasons.length > 0 && <Segmented options={seasons} value={s} onChange={(v) => setUrl({ season: String(v), stream: null })} />}
+        {streams.length > 1 && <Segmented options={streams.map((x) => ({ label: x || "不分方向", value: x }))} value={st} onChange={(v) => setUrl({ stream: String(v) })} />}
         {(q && byAi(q) ? d.program_page.slice(0, 1) : d.program_page).map((u) => <Typography.Link key={u} href={u} target="_blank" rel="noreferrer">官网页面</Typography.Link>)}
         {q && <ActivityButton id={A.correct} actions={q.actions} type="primary" onClick={() => setCorrecting(true)} />}
       </>}>
@@ -117,10 +112,10 @@ export function ProgramDetail() {
           <Card size="small" title="项目介绍"><Items q={q} items={INTRODUCTION} /></Card>
           <Changes q={q} />
         </>} right={<>
-          {correcting && <Correction key={q.id} q={q} reload={load} onClose={() => setCorrecting(false)} />}
-          {byAi(q) && <VerifyAi key={`ai-${q.id}`} q={q} reload={load} />}
-          <PendingItems q={q} reload={load} />
-          <Conflicts q={q} reload={load} />
+          {correcting && <Correction key={q.id} q={q} onClose={() => setCorrecting(false)} />}
+          {byAi(q) && <VerifyAi key={`ai-${q.id}`} q={q} />}
+          <PendingItems q={q} />
+          <Conflicts q={q} />
           {others.length > 0 && (
             <Card size="small" title="同一学院的其他项目"><ProgramTable brief rows={others} /></Card>
           )}
@@ -272,7 +267,7 @@ function Changes({ q }: { q: Req }) {
   );
 }
 
-function PendingItems({ q, reload }: { q: Req; reload: () => void }) {
+function PendingItems({ q }: { q: Req }) {
   const [open, setOpen] = useState<Pending | null>(null);
   const [err, setErr] = useState<Rejected | null>(null);
   const [form] = Form.useForm();
@@ -282,7 +277,7 @@ function PendingItems({ q, reload }: { q: Req; reload: () => void }) {
     const v = await form.validateFields();
     const r = await submit(`/api/requirements/${q.id}/pending-items/verify`, { item: open!.item, ...v, value: v.value ?? null });
     setErr(r);
-    if (!r) { setOpen(null); reload(); }
+    if (!r) { setOpen(null); }
   };
   return (
     <Card size="small" title={<ElementName id={PENDING} />}>
@@ -308,7 +303,7 @@ function PendingItems({ q, reload }: { q: Req; reload: () => void }) {
 }
 
 /** 一次核对整个项目：左边逐项是值、引文和出处，这里填要改的项，其余视为核对无误。 */
-function VerifyAi({ q, reload }: { q: Req; reload: () => void }) {
+function VerifyAi({ q }: { q: Req }) {
   const [err, setErr] = useState<Rejected | null>(null);
   const [form] = Form.useForm();
   const labels = useLabels();
@@ -317,7 +312,7 @@ function VerifyAi({ q, reload }: { q: Req; reload: () => void }) {
     const { fixes = [] } = await form.validateFields();
     const r = await submit(`/api/requirements/${q.id}/verify`, { fixes: Object.fromEntries(fixes.map((x: { item: string; value?: string }) => [x.item, x.value || null])) });
     setErr(r);
-    if (!r) { form.resetFields(); reload(); }
+    if (!r) { form.resetFields(); }
   };
   if (!q.actions[A.verifyAi]?.ok) return null;  // 已核对过
   return (
@@ -349,7 +344,7 @@ function VerifyAi({ q, reload }: { q: Req; reload: () => void }) {
   );
 }
 
-function Conflicts({ q, reload }: { q: Req; reload: () => void }) {
+function Conflicts({ q }: { q: Req }) {
   const [open, setOpen] = useState<Conflict | null>(null);
   const [err, setErr] = useState<Rejected | null>(null);
   const [form] = Form.useForm();
@@ -357,7 +352,7 @@ function Conflicts({ q, reload }: { q: Req; reload: () => void }) {
     const v = await form.validateFields();
     const r = await submit(`/api/conflicts/${open!.id}/confirm`, { value: v.none ? NO_LIMIT : v.value ?? null });
     setErr(r);
-    if (!r) { setOpen(null); reload(); }
+    if (!r) { setOpen(null); }
   };
   if (q.conflicts.length === 0) return null;
   return (
@@ -382,7 +377,7 @@ function Conflicts({ q, reload }: { q: Req; reload: () => void }) {
 }
 
 /** 依据网申系统修正或补充：由顶栏按钮打开，在右栏最上面。 */
-function Correction({ q, reload, onClose }: { q: Req; reload: () => void; onClose: () => void }) {
+function Correction({ q, onClose }: { q: Req; onClose: () => void }) {
   const [err, setErr] = useState<Rejected | null>(null);
   const [form] = Form.useForm();
   const labels = useLabels();
@@ -390,7 +385,7 @@ function Correction({ q, reload, onClose }: { q: Req; reload: () => void; onClos
     const v = form.getFieldsValue();
     const r = await submit(`/api/requirements/${q.id}/manual-corrections`, { item: v.item, value: v.none ? NO_LIMIT : v.value == null ? null : Number(v.value) });
     setErr(r);
-    if (!r) { onClose(); reload(); }
+    if (!r) { onClose(); }
   };
   return (
     <Card size="small" title={<ElementName id={A.correct} />} extra={<Button type="link" size="small" onClick={onClose}>收起</Button>}>

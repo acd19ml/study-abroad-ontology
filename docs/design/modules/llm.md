@@ -16,7 +16,7 @@ def vision_text(task: str, image_bytes, content_type, run_id) -> (str, Usage)   
 def chat_model(task: str) -> BaseChatModel                              # 问 AI：返回已配置的 LangChain 模型
 ```
 
-`task` 为任务类别（如 `ask_ai`、`extract_facts`、`extract_requirement`、`vision_parse`），配置中每类指定模型、思考模式、超时、并发上限。具体选哪个模型排在编码阶段按样本比较。
+`task` 为任务类别（如 `ask_ai`、`extract_facts`、`extract_requirement`、`vision_parse`），配置中每类指定模型、思考模式、超时。结构化与看图调用同时最多 2 个，所有进程共用这个上限；Redis 不可用时每个进程各限 2 个。问 AI 不受此限，另按提问次数限制（[ask_ai](ask_ai.md)）。具体选哪个模型排在编码阶段按样本比较。
 
 ## 3. 去标识
 

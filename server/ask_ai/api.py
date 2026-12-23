@@ -18,6 +18,7 @@ from server.ask_ai.runtime import Ask, Run, new_ids
 from server.ask_ai.tools import Tools
 from server.registration import OWN
 
+PER_MINUTE, PER_DAY = 5, 200  # 每人提问次数的上限（Q-290）
 HISTORY = 6  # 追问时带上的前几问（问题与文字回答）
 
 
@@ -109,6 +110,11 @@ def mount(app, ask: Ask | None) -> None:
                 return replay(*old)
         if ask is None:
             return JSONResponse({"kind": "unavailable", "detail": "问 AI 还没配置大模型"}, status_code=503)
+        limits = app.state.limits
+        if limits.add("ask-minute", s.user_id, 60) > PER_MINUTE:
+            return JSONResponse({"kind": "too_many", "detail": f"一分钟最多问 {PER_MINUTE} 次，请稍后再问"}, status_code=429)
+        if limits.add("ask-day", s.user_id, 86400) > PER_DAY:
+            return JSONResponse({"kind": "too_many", "detail": f"一天最多问 {PER_DAY} 次"}, status_code=429)
         mid, rid = new_ids()
         try:
             with c.transaction():

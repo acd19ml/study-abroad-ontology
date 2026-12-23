@@ -191,6 +191,7 @@
 - `GET /files/{id}`：解析结果——正文、解析成功的步骤、是否经大模型读取（Q-207）。按写作要点切分回答属于业务内容，由 `ps` 的预览接口做（Q-210）。
 - `GET /files/{id}/content`：下载原始文件，出处可以点开核对。
 - `GET /tasks/{id}` 任务状态。
+- `GET /changes` 变化通知（SSE），见 [notify](modules/notify.md)。
 - `POST /tasks/{id}/pasted-text` 兜底链最后一步，顾问粘贴正文。
 - `POST /tasks/{id}/retry` 重试“失败待处理”的任务。
 

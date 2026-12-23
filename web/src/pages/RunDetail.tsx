@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Button, Card, Collapse, Descriptions, Empty, Input, List, Modal, Space, Table, Tag, Typography } from "antd";
-import { get, post } from "../api";
+import { post } from "../api";
+import { useGet } from "../data";
 import { Columns, PageFrame } from "./PageFrame";
 import { Graph, type Selection } from "../ask/Graph";
 import { stepsOf, type GraphData, type SavedStep } from "../ask/Inspector";
@@ -22,14 +23,14 @@ type Detail = {
 
 export function RunDetail() {
   const { id } = useParams();
-  const [d, setD] = useState<Detail | null | undefined>(undefined);
+  const d = useGet<Detail>(`/api/runs/${id}`);
   const [sel, setSel] = useState<Selection>({});
   const [showUnused, setShowUnused] = useState(true);
   const [upTo, setUpTo] = useState<number | undefined>();
   const [asking, setAsking] = useState(false);
   const [reason, setReason] = useState("");
   const [who, setWho] = useState<{ actor: string | null; feedback_by: string[] } | null>(null);
-  useEffect(() => { setD(undefined); setUpTo(undefined); setWho(null); get<Detail>(`/api/runs/${id}`).then(setD); }, [id]);
+  useEffect(() => { setUpTo(undefined); setWho(null); }, [id]);
   if (d === undefined) return <Card loading />;
   if (d === null) return <Empty description="没有这个运行" />;
   const steps = stepsOf(d.steps);

@@ -83,7 +83,7 @@ def _routes(app):
     """(方法, 路径, 路径参数, 按接口模式造的请求体)。"""
     doc = app.openapi()
     for op, (method, path, schema, _) in mbt.edges(doc).items():
-        if path != "/api/session":
+        if path not in ("/api/session", "/api/changes"):  # 变化通知是不结束的长连接，隔离由 tests/platform/test_notify.py 检查
             body = mbt._body(schema, {}) if schema else None
             for name, prop in ((schema or {}).get("properties") or {}).items():
                 if prop.get("format") == "uuid":

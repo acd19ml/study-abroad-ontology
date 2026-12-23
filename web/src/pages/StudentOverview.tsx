@@ -1,8 +1,7 @@
 // 学生的“概览”和“文书”标签（画板 2 学生详情中发布 1 能用的部分）：概览只汇总，处理都在其他标签和申请页。
-import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Card, Empty, Statistic, Table, Tag, Typography } from "antd";
-import { get } from "../api";
+import { useGet, useGets } from "../data";
 import { ElementName, MemberValue } from "../model/labels";
 import { APP, type Application } from "./ApplicationDetail";
 import type { Active } from "./Workbench";
@@ -14,15 +13,13 @@ type Ps = { next: Next | null; versions: { version_no: number; status: string }[
 type Doc = { app: Application; ps: Ps | null };
 
 const useApplications = (studentId: string) => {
-  const [apps, setApps] = useState<Application[] | null>(null);
-  useEffect(() => { get<{ applications: Application[] }>(`/api/applications?student=${studentId}`).then((x) => setApps(x?.applications ?? [])); }, [studentId]);
-  return apps;
+  const x = useGet<{ applications: Application[] }>(`/api/applications?student=${studentId}`);
+  return x === undefined ? null : x?.applications ?? [];
 };
 
 export function StudentOverview({ studentId, facts, drafts }: { studentId: string; facts: { category: string; facts: unknown[] }[]; drafts: number }) {
   const apps = useApplications(studentId);
-  const [active, setActive] = useState<Active[]>([]);
-  useEffect(() => { get<{ applications: Active[] }>("/api/active-applications").then((x) => setActive((x?.applications ?? []).filter((a) => a.student_id === studentId))); }, [studentId]);
+  const active = (useGet<{ applications: Active[] }>("/api/active-applications")?.applications ?? []).filter((a) => a.student_id === studentId);
   const by = new Map<string, number>();
   for (const a of apps ?? []) by.set(a.status, (by.get(a.status) ?? 0) + 1);
   const due = active.filter((a) => a.days_left != null && a.days_left >= 0).sort((a, b) => a.days_left! - b.days_left!)[0];
@@ -58,12 +55,8 @@ function Draft({ v }: { v?: { version_no: number; status: string } | null }) {
 /** 文书：发布 1 只有 PS，每个申请一篇。 */
 export function StudentDocuments({ studentId }: { studentId: string }) {
   const apps = useApplications(studentId);
-  const [docs, setDocs] = useState<Doc[] | null>(null);
-  useEffect(() => {
-    let live = true;
-    if (apps) Promise.all(apps.map(async (app) => ({ app, ps: await get<Ps>(`/api/applications/${app.id}/ps`) }))).then((x) => { if (live) setDocs(x); });
-    return () => { live = false; };
-  }, [apps]);
+  const ps = useGets<Ps>((apps ?? []).map((a) => `/api/applications/${a.id}/ps`));
+  const docs: Doc[] | null = apps && ps.every((x) => x !== undefined) ? apps.map((app, i) => ({ app, ps: ps[i] ?? null })) : null;
   return (
     <Card title="PS 稿件">
       <Table<Doc> size="small" rowKey={(x) => x.app.id} loading={!docs} pagination={false} dataSource={docs ?? []} locale={{ emptyText: <Empty description="还没有申请" /> }} columns={[

@@ -1,14 +1,16 @@
 // P2 学生详情（画板“R1 学生背景与资料”；工单 07）：概览、背景与资料、申请、文书四个标签。背景与资料：背景事实按类别，每条附依据的原文与更正记录；提取背景事实（粘贴文本或上传文件），
 // AI 草稿逐条确认或丢弃（执行前确认，Q-142、Q-238）。名称、取值名称从模型标签取。
 import { localDay as day } from "../model/time";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Alert, Button, Card, Collapse, Empty, Input, List, Segmented, Select, Skeleton, Space, Tabs, Tag, Typography, Upload } from "antd";
-import { api, post } from "../api";
+import { post, upload as send } from "../api";
+import { useGet } from "../data";
+import { useUrl } from "../url";
 import { ElementName, MemberLabel, MemberValue, useLabels } from "../model/labels";
 import { AskButton } from "../ask/AskButton";
 import { ActivityButton, RejectionNote, type Rejected } from "../model/actions";
-import { TaskProgress } from "./TaskProgress";
+import { settled, TaskProgress, type Task } from "./TaskProgress";
 import { STUDENT } from "./StudentList";
 import { StudentApplications } from "./StudentApplications";
 import { StudentDocuments, StudentOverview } from "./StudentOverview";
@@ -51,10 +53,7 @@ async function submit(path: string, body: unknown, version?: number): Promise<Re
 
 export function StudentDetail() {
   const { id, tab = "" } = useParams();
-  const [d, setD] = useState<Detail | null | undefined>(undefined);
-  const load = () => api.GET("/api/students/{id}", { params: { path: { id: id! } } }).then(({ data, response }) =>
-    setD(response.ok ? (data as unknown as Detail) : null));
-  useEffect(() => { load(); }, [id]);
+  const d = useGet<Detail>(`/api/students/${id}`);
   if (d === undefined) return <PageLoading />;
   if (d === null) return <Empty description="没有这个学生" />;
   const go = (to: string, name: string) => <Link to={studentPath(d.id, to)}><Button tabIndex={-1}>{name}</Button></Link>;
@@ -67,15 +66,15 @@ export function StudentDetail() {
       tabs={<StudentTabs studentId={d.id} active={tab} />}>
       {tab === "applications" ? <StudentApplications studentId={d.id} />
         : tab === "documents" ? <StudentDocuments studentId={d.id} />
-        : tab === "background" ? <Background d={d} load={load} />
+        : tab === "background" ? <Background d={d} />
         : <StudentOverview studentId={d.id} facts={d.facts} drafts={d.drafts.length} />}
     </PageFrame>
   );
 }
 
 /** 背景与资料：左边待确认的草稿和已有的背景事实，右边录入和原文。 */
-function Background({ d, load }: { d: Detail; load: () => void }) {
-  const [only, setOnly] = useState("");
+function Background({ d }: { d: Detail }) {
+  const [{ category: only }, setUrl] = useUrl();
   const texts = Object.fromEntries(d.source_texts.map((t) => [t.id, t]));
   const byNo = Object.fromEntries(d.facts.flatMap((g) => g.facts).map((f) => [f.fact_no, f]));
   const names = useLabels().members[`${FACT}/category`]?.values ?? {};
@@ -83,8 +82,8 @@ function Background({ d, load }: { d: Detail; load: () => void }) {
   const shown = groups.some((g) => g.category === only) ? groups.filter((g) => g.category === only) : groups;
   return (
     <Columns left={<>
-      {d.drafts.map((x) => <DraftReview key={x.id} id={x.id} studentId={d.id} byNo={byNo} onChange={load} />)}
-      {groups.length > 0 && <Segmented style={{ alignSelf: "flex-start" }} value={shown === groups ? "" : only} onChange={(v) => setOnly(String(v))} options={[
+      {d.drafts.map((x) => <DraftReview key={x.id} id={x.id} studentId={d.id} byNo={byNo} />)}
+      {groups.length > 0 && <Segmented style={{ alignSelf: "flex-start" }} value={shown === groups ? "" : only} onChange={(v) => setUrl({ category: String(v) })} options={[
         { value: "", label: `全部 ${groups.reduce((n, g) => n + g.facts.length, 0)}` },
         ...groups.map((g) => ({ value: g.category, label: `${names[g.category] ?? g.category} ${g.facts.length}` }))]} />}
       {groups.length === 0 ? <Card title={<ElementName id={FACT} />}><Empty description="还没有背景事实" /></Card> : shown.map((g) => (
@@ -92,7 +91,7 @@ function Background({ d, load }: { d: Detail; load: () => void }) {
           <List size="small" dataSource={g.facts} renderItem={(f) => <FactRow f={f} texts={texts} />} />
         </Card>))}
     </>} right={<>
-      <Extraction studentId={d.id} onDone={load} />
+      <Extraction studentId={d.id} />
       <Card title={<ElementName id={TEXT} />}>
         {d.source_texts.length === 0 ? <Empty description="还没有原文" /> : (
           <Collapse size="small" items={d.source_texts.map((t) => ({
@@ -140,7 +139,7 @@ function FactRow({ f, texts }: { f: Fact; texts: Record<string, SourceText> }) {
 }
 
 /** 提取背景事实：粘贴文本，或上传文件（成绩单允许送能看图的大模型，其他材料不允许，架构设计 9.3）。 */
-function Extraction({ studentId, onDone }: { studentId: string; onDone: () => void }) {
+function Extraction({ studentId }: { studentId: string }) {
   const [text, setText] = useState("");
   const [task, setTask] = useState<string | null>(null);
   const [fileTask, setFileTask] = useState<string | null>(null);
@@ -148,20 +147,17 @@ function Extraction({ studentId, onDone }: { studentId: string; onDone: () => vo
 
   const extract = async (body: { text: string } | { file: string }) => {
     setRejected(null);
-    const r = await fetch(new Request(new URL(`/api/students/${studentId}/fact-extractions`, window.location.origin), {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }));
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) return setRejected(data as Rejected);
-    setTask((data as { task: string }).task);
+    const [ok, data] = await post<{ task: string } & Rejected>(`/api/students/${studentId}/fact-extractions`, body);
+    if (!ok) return setRejected(data);
+    setTask(data.task);
+    if ("text" in body) setText((now) => (now === body.text ? "" : now)); // 原文已保存；接着写的不清掉
   };
   const upload = (vision: boolean) => async (file: File) => {
     setRejected(null);
-    const r = await fetch(new Request(new URL(`/api/files?name=${encodeURIComponent(file.name)}&vision=${vision}`, window.location.origin), {
-      method: "POST", headers: { "content-type": file.type || "application/octet-stream" }, body: file }));
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) { setRejected(data as Rejected); return false; }
-    setFileTask((data as { task: string }).task);
-    await extract({ file: (data as { id: string }).id });
+    const [ok, data] = await send<{ id: string; task: string } & Rejected>(file, vision);
+    if (!ok) { setRejected(data); return false; }
+    setFileTask(data.task);
+    await extract({ file: data.id });
     return false;
   };
 
@@ -186,7 +182,7 @@ function Extraction({ studentId, onDone }: { studentId: string; onDone: () => vo
           </Space>) },
       ]} />
       {fileTask && <FileParse taskId={fileTask} />}
-      {task && <TaskProgress key={task} id={task} onDone={() => { setText(""); onDone(); }} />}
+      {task && <TaskProgress key={task} id={task} />}
       <RejectionNote r={rejected} />
     </Card>
   );
@@ -194,25 +190,12 @@ function Extraction({ studentId, onDone }: { studentId: string; onDone: () => vo
 
 /** 文件解析：读不出文字时（任务等待输入）由顾问粘贴正文，续办后提取任务接着执行。 */
 function FileParse({ taskId }: { taskId: string }) {
-  const [status, setStatus] = useState<string | null>(null);
+  const task = useGet<Task>(`/api/tasks/${taskId}`, { until: settled });
   const [text, setText] = useState("");
   const [rejected, setRejected] = useState<Rejected | null>(null);
-  useEffect(() => {
-    let stop = false;
-    const tick = async () => {
-      const { data } = await api.GET("/api/tasks/{task_id}", { params: { path: { task_id: taskId } } });
-      const s = (data as unknown as { status: string } | undefined)?.status ?? null;
-      if (stop) return;
-      setStatus(s);
-      if (s === "pending" || s === "running") setTimeout(tick, 2000);
-    };
-    tick();
-    return () => { stop = true; };
-  }, [taskId]);
-  if (status !== "waiting_input") return null;
+  if (task?.status !== "waiting_input") return null;
   const save = async () => {
-    const r = await submit(`/api/tasks/${taskId}/pasted-text`, { text });
-    if (r) setRejected(r); else setStatus("done");
+    setRejected(await submit(`/api/tasks/${taskId}/pasted-text`, { text }));
   };
   return (
     <Alert type="warning" showIcon style={{ margin: "12px 0" }} message="这个文件读不出文字，请打开原文件，把正文粘贴在这里"
@@ -227,14 +210,11 @@ function FileParse({ taskId }: { taskId: string }) {
 const RELATION_COLOR: Record<string, string> = { 新增: "green", 补充已有: "blue", 更正或限定已有: "orange" };
 
 /** AI 草稿：逐条确认（新增和成绩经“录入背景事实”，补充、更正或限定经“更正背景事实”，Q-238）或丢弃。 */
-function DraftReview({ id, studentId, byNo, onChange }: { id: string; studentId: string; byNo: Record<string, Fact>; onChange: () => void }) {
-  const [d, setD] = useState<Draft | null>(null);
-  const load = () => api.GET("/api/fact-extractions/{id}", { params: { path: { id } } }).then(({ data }) => setD(data as unknown as Draft));
-  useEffect(() => { load(); }, [id]);
+function DraftReview({ id, studentId, byNo }: { id: string; studentId: string; byNo: Record<string, Fact> }) {
+  const d = useGet<Draft>(`/api/fact-extractions/${id}`);
   if (!d) return <Skeleton active />;
   const c = d.content;
-  const done = () => { load(); onChange(); };
-  const discardAll = async () => { await submit(`/api/fact-extractions/${id}/discard`, {}); done(); };
+  const discardAll = () => submit(`/api/fact-extractions/${id}/discard`, {});
   return (
     <Card title={<Space>AI 整理的草稿<Tag color="gold">待确认</Tag></Space>}
       extra={<Button size="small" onClick={discardAll}>整份丢弃</Button>}>
@@ -244,7 +224,7 @@ function DraftReview({ id, studentId, byNo, onChange }: { id: string; studentId:
           description={<ul style={{ margin: 0 }}>{c.编造请求.map((x) => <li key={x}>{x}</li>)}</ul>} />
       )}
       <Space direction="vertical" style={{ width: "100%" }}>
-        {c.items.map((it, n) => <DraftItem key={n} n={n} it={it} draft={id} studentId={studentId} byNo={byNo} onDone={done} />)}
+        {c.items.map((it, n) => <DraftItem key={n} n={n} it={it} draft={id} studentId={studentId} byNo={byNo} />)}
       </Space>
       {c.待追问.length > 0 && <List size="small" header="待追问" dataSource={c.待追问} renderItem={(x) => <List.Item>{x}</List.Item>} />}
       {c.给你的事项.length > 0 && <List size="small" header="给你的事项" dataSource={c.给你的事项} renderItem={(x) => <List.Item>{x}</List.Item>} />}
@@ -252,8 +232,8 @@ function DraftReview({ id, studentId, byNo, onChange }: { id: string; studentId:
   );
 }
 
-function DraftItem({ n, it, draft, studentId, byNo, onDone }: {
-  n: number; it: Item; draft: string; studentId: string; byNo: Record<string, Fact>; onDone: () => void;
+function DraftItem({ n, it, draft, studentId, byNo }: {
+  n: number; it: Item; draft: string; studentId: string; byNo: Record<string, Fact>;
 }) {
   const categories = useLabels().members[`${FACT}/category`]?.values ?? {};
   const [category, setCategory] = useState(it.fact.category as string | undefined);
@@ -272,9 +252,9 @@ function DraftItem({ n, it, draft, studentId, byNo, onDone }: {
       ? await submit(`/api/background-facts/${linked!.id}/corrections`,
         { content, provenance: it.fact.provenance ?? null, score: it.fact.score ?? null, draft, item: n }, linked!.row_version)
       : await submit(`/api/students/${studentId}/background-facts`, { ...it.fact, category, content, draft, item: n });
-    if (r) setRejected(r); else onDone();
+    setRejected(r);
   };
-  const discard = async () => { await submit(`/api/fact-extractions/${draft}/discard`, { item: n }); onDone(); };
+  const discard = () => submit(`/api/fact-extractions/${draft}/discard`, { item: n });
 
   return (
     <Card size="small" data-testid={`draft-item-${n}`}>

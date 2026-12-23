@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert, Button, Card, Empty, Input, Popconfirm, Select, Space, Tag, Typography } from "antd";
 import { get, post } from "../api";
+import { refresh, useGet } from "../data";
 import { Answer, ObjectRef, type Instance, type Part, type Step } from "../ask/Answer";
 import { Inspector, stepsOf, type Focus, type GraphData, type SavedStep } from "../ask/Inspector";
 import { readEvents } from "../ask/stream";
@@ -22,7 +23,7 @@ export function Ask() {
   const { cid } = useParams();
   const [search] = useSearchParams();
   const nav = useNavigate();
-  const [convs, setConvs] = useState<Conv[]>([]);
+  const convs = useGet<{ conversations: Conv[] }>("/api/conversations")?.conversations ?? [];
   const [messages, setMessages] = useState<Message[]>([]);
   const [focus, setFocus] = useState<Instance[]>([]);
   const [question, setQuestion] = useState("");
@@ -44,12 +45,11 @@ export function Ask() {
   const names: Record<string, string> = Object.fromEntries(
     [...focus, ...messages.flatMap((m) => m.focus ?? [])].filter((f) => f.名称).map((f) => [f.id, f.名称!]));
 
-  const loadConvs = () => get<{ conversations: Conv[] }>("/api/conversations").then((d) => setConvs(d?.conversations ?? []));
+  // 对话保持回答当时的数据，不随变化通知刷新（前端架构第 3 节）
   const loadMessages = (id: string) => get<{ focus: Instance[] | null; messages: Message[] }>(`/api/conversations/${id}/messages`)
     .then((d) => { setMessages(d?.messages ?? []); setFocus(d?.focus ?? []); });
 
   useEffect(() => {
-    loadConvs();
     const f = search.get("focus");
     if (!cid && f && !started.current) {
       started.current = true;
@@ -120,7 +120,7 @@ export function Ask() {
     const liveId = liveRef.current?.id;
     if (sideRef.current?.key === "live" && liveId) showSide({ ...sideRef.current, key: liveId });
     setLive(null);
-    loadConvs();
+    void refresh();
     if (id !== cid) nav(`/ask/${id}`);
   };
 
@@ -133,7 +133,7 @@ export function Ask() {
   const sideMsg = side ? (side.key === "live" ? live : messages.find((m) => m.id === side.key)) ?? null : null;
 
   const stop = () => { if (cid && live?.id) json("POST", `/api/conversations/${cid}/messages/${live.id}/stop`); };
-  const hide = async (id: string) => { await json("DELETE", `/api/conversations/${id}`); loadConvs(); if (id === cid) nav("/ask"); };
+  const hide = async (id: string) => { await json("DELETE", `/api/conversations/${id}`); void refresh(); if (id === cid) nav("/ask"); };
   const generating = live?.status === "generating";
 
   const title = convs.find((c) => c.id === cid)?.title ?? (cid ? "未提问的会话" : "新会话");

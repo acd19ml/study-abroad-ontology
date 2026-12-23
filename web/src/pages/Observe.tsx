@@ -1,8 +1,9 @@
 // 观测台：运行列表（US-1901-AC2；Q-246、Q-247）。视图、筛选、按费用排序；默认不显示是谁做的。
-import { useEffect, useState } from "react";
+import dayjs from "dayjs";
 import { Link } from "react-router-dom";
 import { Card, DatePicker, Select, Space, Statistic, Switch, Table, Tabs, Tag, Typography } from "antd";
-import { get } from "../api";
+import { useGet } from "../data";
+import { useUrl } from "../url";
 import { ElementName, useLabels } from "../model/labels";
 import { PageFrame } from "./PageFrame";
 import { KIND, STATUS, when, yuan } from "./observe-labels";
@@ -19,31 +20,23 @@ const VIEWS = [
 ];
 
 export function Observe() {
-  const [view, setView] = useState("");
-  const [kind, setKind] = useState<string | undefined>();
-  const [range, setRange] = useState<[string, string] | null>(null);
-  const [byCost, setByCost] = useState(false);
-  const [activity, setActivity] = useState<string | undefined>();
-  const [version, setVersion] = useState<string | undefined>();
-  const [options, setOptions] = useState<Options>({ model_versions: [], activities: [] });
+  const [{ view = "", kind, activity, version, since, until, sort }, setUrl] = useUrl();
   const { elements } = useLabels();
-  const [rows, setRows] = useState<Row[] | null>(null);
-  useEffect(() => {
-    const q = new URLSearchParams();
-    if (view) q.set("view", view);
-    if (kind) q.set("kind", kind);
-    if (activity) q.set("activity", activity);
-    if (version) q.set("model_version", version);
-    if (range) { q.set("since", range[0]); q.set("until", range[1]); }
-    if (byCost) q.set("sort", "cost");
-    setRows(null);
-    get<{ runs: Row[]; options?: Options }>(`/api/runs${q.size ? `?${q}` : ""}`).then((d) => { setRows(d?.runs ?? []); if (d?.options) setOptions(d.options); });
-  }, [view, kind, activity, version, range, byCost]);
+  const q = new URLSearchParams();
+  if (view) q.set("view", view);
+  if (kind) q.set("kind", kind);
+  if (activity) q.set("activity", activity);
+  if (version) q.set("model_version", version);
+  if (since && until) { q.set("since", since); q.set("until", until); }
+  if (sort) q.set("sort", sort);
+  const found = useGet<{ runs: Row[]; options?: Options }>(`/api/runs${q.size ? `?${q}` : ""}`, { keep: true });
+  const rows = found === undefined ? null : found?.runs ?? [];
+  const options = found?.options ?? { model_versions: [], activities: [] };
   const list = rows ?? [];
   const cost = list.reduce((n, r) => n + r.cost, 0);
   return (
     <PageFrame title="观测台" subtitle="每次运行的评价、费用和轨迹；答错的归因在线下进行，记在 evals/attribution/"
-      actions={<DatePicker.RangePicker onChange={(_, s) => setRange(s[0] && s[1] ? [s[0], s[1]] : null)} />}>
+      actions={<DatePicker.RangePicker defaultValue={since && until ? [dayjs(since), dayjs(until)] : undefined} onChange={(_, s) => setUrl({ since: s[0], until: s[1] })} />}>
       <div className="kpis">
         {[["运行", list.length, `问 AI ${list.filter((r) => r.kind === "ask").length}`], ["答错了", list.filter((r) => r.feedback).length, "顾问标出"],
           ["越界", list.filter((r) => r.unsupported).length, "系统标出"], ["费用", yuan(cost), `平均每次 ${yuan(list.length ? cost / list.length : 0)}`]]
@@ -52,15 +45,15 @@ export function Observe() {
       </div>
       <Typography.Text type="secondary">以上按下面的筛选统计，最多取最近 200 次运行</Typography.Text>
       <Card>
-      <Tabs activeKey={view} onChange={setView} items={VIEWS.map((v) => ({ key: v.key, label: v.label }))} />
+      <Tabs activeKey={view} onChange={(v) => setUrl({ view: v })} items={VIEWS.map((v) => ({ key: v.key, label: v.label }))} />
       <Space wrap style={{ marginBottom: 12 }}>
-        <Select allowClear placeholder="类别" style={{ width: 140 }} value={kind} onChange={setKind}
+        <Select allowClear placeholder="类别" style={{ width: 140 }} value={kind} onChange={(v) => setUrl({ kind: v })}
           options={Object.entries(KIND).map(([value, label]) => ({ value, label }))} />
-        <Select allowClear showSearch optionFilterProp="label" aria-label="业务活动" placeholder="业务活动" style={{ width: 180 }} value={activity} onChange={setActivity}
+        <Select allowClear showSearch optionFilterProp="label" aria-label="业务活动" placeholder="业务活动" style={{ width: 180 }} value={activity} onChange={(v) => setUrl({ activity: v })}
           options={options.activities.map((x) => ({ value: x, label: elements[x]?.name ?? x }))} />
-        <Select allowClear aria-label="模型版本" placeholder="模型版本" style={{ width: 200 }} value={version} onChange={setVersion}
+        <Select allowClear aria-label="模型版本" placeholder="模型版本" style={{ width: 200 }} value={version} onChange={(v) => setUrl({ version: v })}
           options={options.model_versions.map((x) => ({ value: x, label: x }))} />
-        <span>按费用排序 <Switch size="small" checked={byCost} onChange={setByCost} /></span>
+        <span>按费用排序 <Switch size="small" checked={sort === "cost"} onChange={(on) => setUrl({ sort: on ? "cost" : null })} /></span>
       </Space>
       <Table<Row> rowKey="id" size="small" loading={rows === null} dataSource={rows ?? []} pagination={{ pageSize: 50 }} columns={[
         { title: "时间", dataIndex: "started_at", render: when, width: 170 },

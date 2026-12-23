@@ -15,7 +15,7 @@ from typing import Callable
 import psycopg
 from psycopg import sql
 
-from server import files, rules, tasks
+from server import files, notify, rules, tasks
 from server.projection import Projection
 from server.registration import (ADAPTER, COMPUTE, MODEL, ActivityRequest, Actor, HandlerContext, InputError, Registry, RegistryError, Row,  # noqa: F401
                                  ScopeError, Writes)
@@ -413,4 +413,6 @@ def _invoke(p, registry, req, conn, g: Gathered) -> Receipt:
         run_id = _record(conn, p, req, "ok", {"transition": transition, "events": events, "tasks": task_ids,
                                               "policies_disabled": disabled, "withheld": withheld,
                                               "removed": removed}, g.started, g.run_id)
+    changed = {**{t: list(x) for t, x in written.items()}, **{t: [*written.get(t, []), *x] for t, x in removed.items()}}
+    notify.note(conn, [(t, str(pk)) for t, pks in changed.items() for pk in pks if not isinstance(pk, dict)])
     return Receipt(a.id, transition, written, list(events), task_ids, p.version, run_id, flags, withheld, removed)

@@ -11,7 +11,7 @@ import psycopg
 from fastapi import Body, Depends, Path, Request
 from fastapi.responses import JSONResponse
 
-from server import control, files, rules, tasks, web
+from server import control, files, notify, rules, tasks, web
 from server.student_profile import CORRECT, CREATE, FACT, RECORD, SOURCE, queries
 from server.student_profile.extract import EXTRACT, FACT_FIELDS
 
@@ -173,4 +173,6 @@ def mount(app) -> None:
             control.discard(c, id, s.user_id, item)
         except control.AlreadyHandled:
             return JSONResponse({"kind": "draft_handled", "detail": "已经处理过"}, status_code=409)
+        notify.note(c, [control.record_of(c, id)])
+        app.state.notifier.publish(c)
         return control.get(p, c, id)

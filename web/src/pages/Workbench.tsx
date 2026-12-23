@@ -1,9 +1,11 @@
 // 工作台（画板“R1 工作台”；web.md 第 3 节）：汇总各模块的事项。提供方给出类别、来源记录、站内入口和数据，
 // 这里写明发生了什么、接下来怎么做。同一对象同一类别的事项合成一行（如一个项目的多个待核对项）。
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Alert, Button, Card, Empty, Segmented, Table, Tag, Typography } from "antd";
-import { get, post } from "../api";
+import { post } from "../api";
+import { useGet } from "../data";
+import { useUrl } from "../url";
 import { MemberValue } from "../model/labels";
 import { localDay as day } from "../model/time";
 import { RejectionNote, type Rejected } from "../model/actions";
@@ -79,21 +81,19 @@ function groups(items: Item[]): Group[] {
 /** 待处理有几行，和工作台列表的合并方式一致；侧边栏用。 */
 export const countItems = (d: Data | null) => groups(d?.items ?? []).length;
 
-export function Workbench({ onCount }: { onCount?: (n: number) => void }) {
-  const [data, setData] = useState<Data | null>(null);
-  const [tab, setTab] = useState("全部");
+export function Workbench() {
+  const found = useGet<Data>("/api/workbench-items");
+  const [{ tab = "全部" }, setUrl] = useUrl();
   const [rejected, setRejected] = useState<Rejected | null>(null);
-  const [apps, setApps] = useState<Active[] | null>(null);
-  useEffect(() => { get<{ applications: Active[] }>("/api/active-applications").then((x) => setApps(x?.applications ?? [])); }, []);
-  const load = () => get<Data>("/api/workbench-items").then((x) => { setData(x ?? { items: [], missing_sources: ["工作台"] }); onCount?.(countItems(x)); });
-  useEffect(() => { load(); }, []);
+  const active = useGet<{ applications: Active[] }>("/api/active-applications");
+  const apps = active === undefined ? null : active?.applications ?? [];
   // 记到页面上看到的最近一条：看的时候又同步出来的新变化不会被一并点掉（Q-260）
   const acknowledge = async (g: Group) => {
     const [ok, r] = await post<Rejected>(`/api/applications/${g.items[0].record}/acknowledge-requirement-changes`, { seen_until: g.at });
     setRejected(ok ? null : r);
-    if (ok) load();
   };
-  if (!data) return <PageLoading />;
+  if (found === undefined) return <PageLoading />;
+  const data = found ?? { items: [], missing_sources: ["工作台"] };
   const all = groups(data.items);
   const shown = all.filter((g) => tab === "全部" || KINDS[g.category].tab === tab);
   return (
@@ -102,7 +102,7 @@ export function Workbench({ onCount }: { onCount?: (n: number) => void }) {
       {data.missing_sources.length > 0 && (
         <Alert type="warning" showIcon message={`部分来源未取到：${data.missing_sources.join("、")}`} />
       )}
-      <Card title={`待我处理 · ${all.length}`} extra={<Segmented value={tab} onChange={(v) => setTab(String(v))} options={["全部", DRAFT, LIST, REQUIREMENT, FACTS]} />}>
+      <Card title={`待我处理 · ${all.length}`} extra={<Segmented value={tab} onChange={(v) => setUrl({ tab: v === "全部" ? null : String(v) })} options={["全部", DRAFT, LIST, REQUIREMENT, FACTS]} />}>
         <Table<Group> size="small" rowKey={(g) => `${g.category}|${g.link}|${g.title}`} dataSource={shown} pagination={{ pageSize: 10, hideOnSinglePage: true }}
           locale={{ emptyText: <Empty description="暂无待处理事项" /> }} columns={[
             { title: "类别", width: 120, render: (_, g) => <Tag color={KINDS[g.category].color}>{KINDS[g.category].name}</Tag> },

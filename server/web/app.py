@@ -14,8 +14,11 @@ from fastapi import APIRouter, Body, Depends, FastAPI, HTTPException, Request, R
 from fastapi.responses import JSONResponse
 
 from server import auth, tasks
+from server.notify import Notifier
 from server.projection import Projection
 from server.query import Queries
+from server.redis import Store
+from server.redis.limits import Counters
 from server.registration import By, Registry
 from server.web import COOKIE, Forbidden, install_errors
 
@@ -27,10 +30,13 @@ def _origins():
     return {o.strip() for o in raw.split(",") if o.strip()}
 
 
-def build(db_url: str, projection: Projection, registry: Registry, clock: Callable[[], datetime] | None = None) -> FastAPI:
+def build(db_url: str, projection: Projection, registry: Registry, clock: Callable[[], datetime] | None = None, store: Store | None = None) -> FastAPI:
+    """store：Redis；不给则按没有配置处理。"""
     app = FastAPI(title="semantic", docs_url=None, redoc_url=None)
     app.state.db_url, app.state.projection, app.state.registry = db_url, projection, registry
     app.state.clock = clock or (lambda: datetime.now(timezone.utc))
+    app.state.redis = store = store or Store(None)
+    app.state.limits, app.state.notifier = Counters(store), Notifier(store)
     app.state.query = q = Queries(projection, registry, app.state.clock)
     app.state.task_kinds = {}  # 各模块登记的任务类别 -> 处理函数（执行者另起时一并加载）
     app.state.resumers = {}  # 任务类别 -> 等待输入后的续办函数（tasks.md 第 2 节）
@@ -51,7 +57,7 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
             yield c
 
     def subject(request: Request, c=Depends(conn)) -> auth.Subject:
-        s = auth.resolve(c, request.cookies.get(COOKIE), app.state.clock())
+        s = auth.resolve(c, request.cookies.get(COOKIE), app.state.clock(), store)
         if s is None:
             raise HTTPException(401, "未登录")
         return s
@@ -68,7 +74,10 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
 
     @entry.post("/session", operation_id="session_login")
     def session_login(response: Response, login: str = Body(), password: str = Body(), c=Depends(conn)):
-        token = auth.login(c, login, password, app.state.clock())
+        try:
+            token = auth.login(c, login, password, app.state.clock(), app.state.limits)
+        except auth.Locked:
+            return JSONResponse({"detail": "输错次数过多，请 15 分钟后再试"}, status_code=429)
         if token is None:
             return JSONResponse({"detail": "登录失败"}, status_code=401)
         response.set_cookie(COOKIE, token, httponly=True, samesite="lax", secure=secure, max_age=int(auth.ABSOLUTE.total_seconds()))
@@ -76,7 +85,7 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
 
     @entry.delete("/session", status_code=204, operation_id="session_logout")
     def session_logout(request: Request, response: Response, c=Depends(conn)):
-        auth.logout(c, request.cookies.get(COOKIE), app.state.clock())
+        auth.logout(c, request.cookies.get(COOKIE), app.state.clock(), store)
         response.delete_cookie(COOKIE)
 
     @api.get("/me", operation_id="me")
@@ -125,17 +134,19 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
         """等待输入的任务收到用户粘贴的文字，由续办函数完成（tasks.md 第 2 节）。"""
         q.run("task_status", s, c, task_id=task_id)
         try:
-            return {"result": tasks.provide_input(c, str(task_id), text, app.state.resumers)}
+            out = {"result": tasks.provide_input(c, str(task_id), text, app.state.resumers)}
+            app.state.notifier.publish(c)
+            return out
         except tasks.NotWaiting:
             return JSONResponse({"kind": "not_waiting", "detail": "这个任务不在等待输入"}, status_code=409)
 
-    app.state.api = api
-    app.include_router(entry)
+    app.state.api, app.state.entry = api, entry  # entry：不经公共登录检查的接口，自己检查
     return app
 
 
 def finish(app: FastAPI) -> FastAPI:
     """各模块挂完路由后调用。"""
+    app.include_router(app.state.entry)
     app.include_router(app.state.api)
     install_errors(app)
     return app

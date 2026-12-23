@@ -16,7 +16,7 @@ from typing import Any, Callable
 
 import psycopg
 
-from server import tasks
+from server import notify, tasks
 from server.files import reader
 
 KIND = "file_parse"
@@ -184,6 +184,7 @@ def resumer(deps: Deps):
 
 
 def _finish(conn, version, fid, step, text, tried, started, rid):
+    notify.note(conn, [("stored_file", fid)])
     conn.execute("UPDATE stored_file SET parse_status = 'parsed', parsed_by_step = %s, parsed_text = %s WHERE id = %s",
                  (step, text, fid))
     conn.execute("INSERT INTO run (id, kind, request, outcome, detail, model_version, duration_ms)"

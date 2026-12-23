@@ -13,6 +13,8 @@ from datetime import datetime, timedelta
 
 import psycopg
 
+from server import notify
+
 log = logging.getLogger(__name__)
 
 
@@ -122,8 +124,10 @@ def claim(conn, now: datetime, lease: timedelta = LEASE) -> Task | None:
     return None if row is None else Task(str(row[0]), row[1], row[2], row[3])
 
 
-def run_one(conn, handlers: dict, now: datetime, lease=lambda t: nullcontext(), limit: timedelta | None = None, connect=None) -> str | None:
+def run_one(conn, handlers: dict, now: datetime, lease=lambda t: nullcontext(), limit: timedelta | None = None, connect=None,
+            notifier: notify.Notifier | None = None) -> str | None:
     """领取并执行一个任务，返回任务 ID；没有可执行的返回 None。lease(任务)：执行期间续约的上下文（keep_lease）。
+    notifier：给出时，任务了结后发布它写入的变化和它自己的状态变化。
     limit：执行时限，到时记为失败并返回，不再等它；此时须给 connect()，任务在另一个线程中用自己的连接执行。
 
     处理函数带 gather(conn, params) 的先在事务外取数，再以 handler(conn, params, 取到的结果) 在事务内写入。"""
@@ -132,13 +136,13 @@ def run_one(conn, handlers: dict, now: datetime, lease=lambda t: nullcontext(), 
         return None
     with lease(t):
         if limit is None:
-            _run(conn, handlers[t.kind], t, now)
+            _run(conn, handlers[t.kind], t, now, notifier)
         else:
-            _run_within(conn, connect, handlers[t.kind], t, now, limit)
+            _run_within(conn, connect, handlers[t.kind], t, now, limit, notifier)
     return t.id
 
 
-def _run_within(conn, connect, handler, t: Task, now: datetime, limit: timedelta) -> None:
+def _run_within(conn, connect, handler, t: Task, now: datetime, limit: timedelta, notifier) -> None:
     """线程不能强制结束：超时后断开它的数据库连接（未提交的回滚、锁释放），任务记为失败，执行名额让给下一个任务。"""
     own = connect()
     pid = own.info.backend_pid
@@ -146,7 +150,7 @@ def _run_within(conn, connect, handler, t: Task, now: datetime, limit: timedelta
     def work():
         try:
             with own:
-                _run(own, handler, t, now)
+                _run(own, handler, t, now, notifier)
         except psycopg.Error:
             log.warning("任务 %s 的数据库连接已断开", t.id)
     th = threading.Thread(target=work, daemon=True, name=f"task-{t.id}")
@@ -155,6 +159,7 @@ def _run_within(conn, connect, handler, t: Task, now: datetime, limit: timedelta
     if th.is_alive():
         conn.execute("SELECT pg_terminate_backend(%s)", (pid,))
         _fail(conn, t, now + limit, Explained(f"执行超过 {limit.total_seconds() / 60:g} 分钟"))
+        _announce(conn, t, notifier)
 
 
 def _close(conn, t: Task, sets: str, *args) -> bool:
@@ -170,7 +175,22 @@ def _fail(conn, t: Task, now: datetime, ex: Exception) -> None:
            now + BACKOFF[t.attempts - 1] if retry else now, str(ex)[:500] if isinstance(ex, Explained) else type(ex).__name__)
 
 
-def _run(conn, handler, t: Task, now: datetime) -> None:
+def _announce(conn, t: Task, notifier) -> None:
+    """任务了结：发布它写入的变化，以及它所属的对象有变化（页面在等它的状态）。"""
+    if notifier is not None:
+        notify.note(conn, conn.execute("SELECT object_table, object_pk FROM task WHERE id = %s", (t.id,)).fetchall())
+        notifier.publish(conn)
+    notify.discard(conn)
+
+
+def _run(conn, handler, t: Task, now: datetime, notifier=None) -> None:
+    if not _execute(conn, handler, t, now):
+        notify.discard(conn)  # 回滚了，写入的不算
+    _announce(conn, t, notifier)
+
+
+def _execute(conn, handler, t: Task, now: datetime) -> bool:
+    """返回处理函数的写入是否提交。"""
     try:
         gather = getattr(handler, "gather", None)
         extra = (gather(conn, t.params),) if gather else ()
@@ -178,6 +198,7 @@ def _run(conn, handler, t: Task, now: datetime) -> None:
             result = handler(conn, t.params, *extra)
             if not _close(conn, t, "status = 'done', result = %s", json.dumps(result, ensure_ascii=False, default=str)):
                 raise LeaseLost(t.id)
+        return True
     except LeaseLost:
         log.warning("任务 %s 的租约已过期并由别的执行者领走，本次结果作废", t.id)
     except NeedsInput as ex:
@@ -188,6 +209,7 @@ def _run(conn, handler, t: Task, now: datetime) -> None:
     except Exception as ex:
         _fail(conn, t, now, ex)
         _keep_record(conn, ex)
+    return False
 
 
 def retry(conn, task_id: str) -> bool:

@@ -26,6 +26,7 @@ from server.tasks import Explained
 log = logging.getLogger("server.llm")
 RETRIES = 2  # 超时或 5xx 重试 2 次（架构设计 9.4）
 BACKOFF = 2.0  # 第 n 次重试前等 BACKOFF ** n 秒
+CONCURRENT = 2
 LIMIT_RETRIES, LIMIT_WAIT = 4, 20.0  # 频率超限（429）按分钟计：每次等 20 秒或接口给的时间，最多 4 次
 
 
@@ -118,15 +119,21 @@ def _clean(messages, names):
     return out
 
 
+def _local_slots(n: int) -> Callable[[], Any]:
+    slots = threading.BoundedSemaphore(n)
+    return lambda: slots
+
+
 @dataclass
 class Llm:
-    """slots：同时进行的结构化与看图调用不超过 2 个，避免费用突增（tasks.md 第 3 节）；问 AI 的流式调用不在此列。"""
+    """slots()：占用一个调用名额的上下文，结构化与看图调用同时不超过 2 个，避免费用突增（tasks.md 第 3 节）；缺省只限本进程，
+    应用换成所有进程共用的（server.redis.limits.Slots）。问 AI 的流式调用不在此列。"""
     config: Config
     db_url: str
     transport: httpx.BaseTransport | None = None
     sleep: Callable[[float], None] = time.sleep
     clock: Callable[[], datetime] = field(default=lambda: datetime.now(timezone.utc))
-    slots: threading.BoundedSemaphore = field(default_factory=lambda: threading.BoundedSemaphore(2), repr=False)
+    slots: Callable[[], Any] = field(default_factory=lambda: _local_slots(CONCURRENT), repr=False)
 
     def structured(self, task: str, messages: list, schema: dict, run_id, names: dict | None = None):
         """结构化输出：返回 (解析后的 JSON, Usage)。输出格式写进系统消息（接口只保证 JSON 对象，不校验结构）。"""
@@ -167,7 +174,7 @@ class Llm:
         body = {"model": model, "messages": messages} | ({"response_format": {"type": "json_object"}} if json_mode else {})
         headers = {"Authorization": f"Bearer {self.config.api_key}"}
         started, retries, limited, error = time.monotonic(), 0, 0, None
-        with self.slots, httpx.Client(transport=self.transport, timeout=self.config.timeout) as http:
+        with self.slots(), httpx.Client(transport=self.transport, timeout=self.config.timeout) as http:
             while True:
                 try:
                     r = http.post(f"{self.config.base_url}/chat/completions", json=body, headers=headers)

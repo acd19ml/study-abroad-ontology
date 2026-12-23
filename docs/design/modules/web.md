@@ -15,6 +15,7 @@
 | 业务查询、命令、文件 | 按[实现设计第 2 节](../implementation.md)挂载各模块路由。命令经业务活动入口。耗时任务返回任务 ID，状态、重试及粘贴兜底由对应模块处理 |
 | `GET /workbench-items` | 经[查询入口](query.md)依次执行各模块登记的事项查询并合并，见第 3 节 |
 | 会话、消息与 SSE | [ask_ai](ask_ai.md) 决定可发布的内容，接口层只负责传输与订阅生命周期 |
+| `GET /changes` | [notify](notify.md) 推送变化通知。它自己检查登录，因为公共的登录检查会在整个连接期间占用一个数据库连接 |
 | 运行记录、反馈 | [observe](observe.md) 提供授权后的数据，独立于问 AI 的会话查询 |
 | `GET /projection/labels` | [projection](projection.md) 提供当前版本的名称、含义及取值标签。前端版本不匹配时重新取对应数据 |
 
