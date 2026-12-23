@@ -1,6 +1,6 @@
 # 17 正式主题
 
-Status: ready-for-human
+Status: resolved
 Type: task
 Blocked by: 16
 出处：用户 2026-12-22：“选E 都按建议”（Q-263）。

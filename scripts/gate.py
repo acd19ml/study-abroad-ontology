@@ -13,6 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 BASELINE = ROOT / "var/gate/collection.json"  # 上次通过门禁时的采集结果（只在本地，不提交）
+TEST_SHARES = 5
 blocked = False
 
 
@@ -29,7 +30,7 @@ def run_together(checks, meanwhile):
     """互不依赖的检查同时跑，按登记的顺序报告；等待期间在本进程执行 meanwhile，返回它的结果。
     checks：(名称, 命令, 目录, 判定函数或 None)。"""
     from concurrent.futures import ThreadPoolExecutor
-    with ThreadPoolExecutor(max_workers=4) as pool:
+    with ThreadPoolExecutor(max_workers=8) as pool:
         jobs = [(name, passed, pool.submit(subprocess.run, cmd, cwd=cwd, capture_output=True, text=True))
                 for name, cmd, cwd, passed in checks]
         out = meanwhile()
@@ -43,9 +44,12 @@ def main():
     py = sys.executable
     checks = [("模型校验", [py, "model/validate.py"], ROOT, lambda r: "错误 0 条" in r.stdout)]
     checks += [(f"生成物与模型一致（{gen}）", [py, f"model/{gen}.py", "--check"], ROOT, None) for gen in ("tables", "states", "projection", "metamodel")]
-    # 每个测试各建自己的库，按目录分两份同时跑；两份合起来是 pyproject.toml 的 testpaths
-    checks += [("测试（平台、迁移与数据表明细、投影与库结构）", [py, "-m", "pytest", "-q", "tests/platform", "tests/db"], ROOT, None),
-               ("测试（业务模块与业务链路）", [py, "-m", "pytest", "-q", "tests/modules"], ROOT, None)]
+    # 每个测试各建自己的库，按文件大小分成几份同时跑；各份合起来是 pyproject.toml 的 testpaths 下的全部测试文件
+    shares = [[] for _ in range(TEST_SHARES)]
+    for f in sorted((ROOT / "tests").rglob("test_*.py"), key=lambda f: -f.stat().st_size):
+        min(shares, key=lambda s: sum(x.stat().st_size for x in s)).append(f)
+    checks += [(f"测试（第 {i} 份，{len(s)} 个文件）", [py, "-m", "pytest", "-q", *(str(f.relative_to(ROOT)) for f in s)], ROOT, None)
+               for i, s in enumerate(shares, 1)]
     if (ROOT / "web/node_modules").exists():
         checks += [("前端类型检查", ["npx", "--prefix", "web", "tsc", "-b", "web"], ROOT, None),
                    ("前端测试（微组件）", ["npx", "vitest", "run"], ROOT / "web", None),

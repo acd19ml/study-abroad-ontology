@@ -10,8 +10,8 @@ from fastapi import Body, Depends, Path, Request
 from server import web
 from server.activity import available
 from server.program_knowledge import queries, site
-from server.program_knowledge import (CONFIRM, CONFIRM_ORIGINAL, CORRECT, CORRECTED, KEEP_BOTH, NO_LIMIT, QUERY, REQ, RESYNC,
-                                      SYNC, UPDATE_CORRECTION, VERIFY_AI, VERIFY_ITEM, item_keys)
+from server.program_knowledge import (CONFIRM, CONFIRM_ORIGINAL, CORRECT, CORRECTED, NO_LIMIT, QUERY, REQ, RESYNC,
+                                      SYNC, VERIFY_AI, VERIFY_ITEM, item_keys)
 
 
 def mount(app) -> None:
@@ -19,7 +19,6 @@ def mount(app) -> None:
     # 取值范围写成内联的 enum（带 title），基于模型的测试据此取参数值
     Item = Literal[tuple(item_keys(p))]
     Mode = Literal[CONFIRM_ORIGINAL, CORRECTED]
-    Plan = Literal[KEEP_BOTH, UPDATE_CORRECTION]
     Limit = Literal["ps_word_limit", "ps_char_limit"]
 
     # 路径参数的 title 写所指实例的对象名称（基于模型的测试据此准备目标，新建类活动为所属实例）
@@ -75,6 +74,6 @@ def mount(app) -> None:
         return run(request, CORRECT, (REQ, str(id)), {"修正的要求项": item, "修正值": value})
 
     @api.post("/conflicts/{id}/confirm", operation_id="confirm_conflict")
-    def confirm_conflict(request: Request, id: UUID = Path(title="冲突记录"), plan: Plan = Body(embed=True, title="选定方案"),
+    def confirm_conflict(request: Request, id: UUID = Path(title="冲突记录"),
                          value: int | Literal[NO_LIMIT] | None = Body(None, embed=True, title="网申系统中核实的值")):
-        return run(request, CONFIRM, ("冲突记录", str(id)), {"选定方案": plan, "网申系统中核实的值": value})
+        return run(request, CONFIRM, ("冲突记录", str(id)), {"网申系统中核实的值": value})

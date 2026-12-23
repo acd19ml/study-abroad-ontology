@@ -1,6 +1,6 @@
 # 19 官网信息补全：浸大、理大、城大
 
-Status: ready-for-human
+Status: resolved（剩下的用户抽查并入工单 21，Q-290）
 Type: task
 Blocked by: 18
 出处：Q-266（用户：“同意”“改”）。记录：2026-12-22。

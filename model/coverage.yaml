@@ -120,7 +120,7 @@ US-0403-AC3:
 US-0403-AC4:
   - {at: rule.apply.sync_keeps_manual_correction, p: 月度同步不覆盖手动修正}
   - {at: act.apply.sync_official_site, p: 官网值与手动修正值不同时写冲突记录并提醒顾问人工确认，不静默处理}
-  - {at: plan.apply.keep_both, p: 不一定要裁决哪个值正确}
+  - {at: act.apply.confirm_conflict, p: 没核实的一直留在待处理}
   - {at: obj.apply.requirement_conflict, p: 人工确认后仍保留}
   - {at: act.apply.draft_ps, p: 要求存在冲突时尽量同时满足两个值}
 US-0403-AC5:
@@ -518,16 +518,17 @@ US-1702-AC2:
 US-1702-AC3:
   - {at: fact.apply.should_remind, p: 申请.状态 = 已放弃 时不提醒，恢复时补提醒}
 US-1703-AC1:
+  - {at: act.apply.draft_school_email, p: 网申递交后仍能修改的，顾问同时在网申系统补充}
   - {at: pol.apply.language_score_supplement, p: 申请.申请结果 未录入（等待结果）}
 US-1703-AC2:
-  - {at: act.apply.draft_school_email, p: 网申递交后无法修改时，起草给该校负责部门的说明邮件}
-  - {at: plan.apply.supplement_by_email, p: AI 起草，顾问发送}
+  - {at: act.apply.draft_school_email, p: 不能修改的，只发邮件}
+  - {at: act.apply.draft_school_email, p: AI 起草，顾问发送}
 US-1703-AC3:
   - {at: fact.apply.should_remind, p: 且 申请.申请结果 未录入（等待结果）时提醒补充成绩}
   - {at: "GLOSSARY:申请结果", p: 未录入时为等待结果}
 US-1703-AC4:
   - {at: fact.apply.should_remind, p: 只有 变化.变化类型 = 语言成绩更新}
-  - {at: plan.apply.supplement_by_email, p: 补充成绩属于既有事实说明，不需要先取得客户决定}
+  - {at: act.apply.draft_school_email, p: 补充成绩属于既有事实说明，不需要先取得客户决定}
 US-1801-AC1:
   - {at: cap.apply.ai_assistant, p: 回答附上依据，依据只来自业务知识，不编造}
 US-1801-AC2:
@@ -626,11 +627,11 @@ BR-31:
   - {at: obj.apply.requirement_conflict, p: 同一项要求的官网值与手动修正值不同}
   - {at: obj.apply.requirement_conflict, p: 手动补充官网上没有的要求项不是冲突}
   - {at: act.apply.sync_official_site, p: 不静默处理}
-  - {at: plan.apply.keep_both, p: 不一定要裁决哪个值正确}
+  - {at: act.apply.confirm_conflict, p: 没核实的一直留在待处理}
   - {at: act.apply.draft_ps, p: 要求存在冲突时尽量同时满足两个值}
 BR-32:
   - {at: fact.apply.should_remind, p: 只有 变化.变化类型 = 语言成绩更新 且 申请.申请结果 未录入（等待结果）时提醒补充成绩}
-  - {at: act.apply.draft_school_email, p: 网申递交后无法修改时}
+  - {at: act.apply.draft_school_email, p: 网申递交后仍能修改的，顾问同时在网申系统补充；不能修改的，只发邮件}
 BR-33:
   - {at: act.apply.query_requirement, p: 含分支选项和各分支要求}
   - {at: "GLOSSARY:项目分支", p: 一个项目只能选一个分支}

@@ -146,7 +146,7 @@
 | `POST /requirements/{id}/verify` | `act.apply.verify_ai_requirement` |
 | `POST /requirements/{id}/pending-items/verify`（请求体给要求项，确认原值或更正，附官网依据，Q-215；为何不按待核对行 ID 放路径见[项目知识库模块设计](modules/program_knowledge.md)第 1 节） | `act.apply.verify_requirement_item` |
 | `POST /requirements/{id}/manual-corrections` | `act.apply.record_manual_correction` |
-| `POST /conflicts/{id}/confirm`（选定方案） | `act.apply.confirm_conflict` |
+| `POST /conflicts/{id}/confirm`（网申系统中核实的值） | `act.apply.confirm_conflict` |
 | 不提供接口：后台任务执行 | `act.apply.query_requirement`、`act.apply.sync_official_site`、`act.apply.ai_extract_requirement` |
 
 ### 2.4 F2 学生与背景事实
@@ -327,10 +327,6 @@ migrations/              按 model/migrations/ 的迁移声明手写的迁移
 
 | 问题 | 谁定 | 什么时候定 |
 |---|---|---|
-| 登录、提问频率和大模型并发的上限 | 用户 | 工单 29 开始时 |
-| 是否缓存项目知识库的查询 | 用户，依据实测查询时间 | 工单 29 |
-| 五所学校的简称 | 用户核对 | 工单 28 |
-| 4 个预定义查询的去留、列表条数上限 | 用户，依据真实模型的比较 | 工单 25 |
 | 问 AI 发给大模型的内容中是否替换学生姓名 | 用户 | 接入真实学生信息之前 |
 
 各任务使用的大模型、运行记录的保存期限见[总架构](architecture.md)第 14 节。

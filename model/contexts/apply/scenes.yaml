@@ -7,29 +7,6 @@
 
 scenes:
 
-- id: scn.apply.language_score_supplement
-  name: 已递交项目补充语言成绩
-  status: active
-  plans:
-    - id: plan.apply.supplement_online
-      name: 在网申系统补充成绩
-      status: active
-      tradeoff: 直接、学校系统内可见；由顾问在网申系统操作，系统不操作网申
-      selection: human
-      chosen_by: role.apply.consultant
-      guidance: 先看该校网申系统递交后能否补充或修改语言成绩
-      outside: 顾问在该校网申系统中操作
-      refs: [BR-32, BR-28, US-1703-AC1]
-    - id: plan.apply.supplement_by_email
-      name: 发邮件说明并补充
-      status: active
-      tradeoff: 需要找到该校负责部门；AI 起草，顾问发送
-      selection: human
-      chosen_by: role.apply.consultant
-      guidance: 补充成绩属于既有事实说明，不需要先取得客户决定
-      refs: [BR-32, US-1703-AC2, US-1703-AC4]
-  refs: [BR-32, US-1703, B12, Q-094]
-
 - id: scn.apply.not_eligible
   name: 未达标后是否仍申请
   status: active
@@ -51,30 +28,6 @@ scenes:
       guidance: 按客户意愿（见“客户”）
       refs: [BR-07, BR-20, US-0506-AC1, US-0709-AC3, Q-116]
   refs: [BR-07, US-0506, B6, Q-061, Q-062]
-
-- id: scn.apply.requirement_conflict
-  name: 官网值与手动修正值冲突
-  status: active
-  plans:
-    - id: plan.apply.keep_both
-      name: 保留冲突，暂不裁决
-      status: active
-      untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
-      tradeoff: 写稿要兼顾两个值（见起草 PS），稿件可能写得更短
-      selection: human
-      chosen_by: role.apply.consultant
-      guidance: 暂时无法判断哪个值正确时选这一项；不一定要裁决哪个值正确（Q-190）
-      refs: [BR-31, US-0403-AC4]
-    - id: plan.apply.update_correction
-      name: 核实后更新手动修正
-      status: active
-      untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
-      tradeoff: 之后按更新后的手动修正检查；网申的值与官网一致时，下次同步不再报冲突
-      selection: human
-      chosen_by: role.apply.consultant
-      guidance: 顾问在网申系统核实了当前的值时选这一项：按网申的值更新手动修正（带备注），同时记人工确认；冲突记录保留。网申的值已与官网一致的，手动修正也改成这个值，不另设删除手动修正（Q-190）
-      refs: [BR-31, US-0404, US-0403-AC4, Q-190]
-  refs: [BR-31, US-0403-AC4, B11, Q-092]
 
 - id: scn.apply.student_edit_failed
   name: 学生自改稿未通过规则检查
@@ -101,32 +54,57 @@ scenes:
   refs: [US-0705-AC7, BR-36, B13, Q-095]
 
 
-rules:
+# ---------- 停用（Q-281）：只有一条正确做法，改由业务活动和规则表达 ----------
+# 冲突核实见 act.apply.confirm_conflict；补充语言成绩见 pol.apply.language_score_supplement、act.apply.draft_school_email
 
-- id: rule.apply.recognize_language_score_supplement
-  name: 识别：已递交项目补充语言成绩
-  status: active
-  use: recognize
-  condition: 背景事实.成绩类型 = 语言成绩 的更新，申请.状态 = 已递交，且 申请.申请结果 未录入（等待结果）
-  check: {"all": [["背景事实.成绩类型", "=", "语言成绩"], ["申请.状态", "=", "已递交"], ["申请.申请结果", "未录入"]]}
-  result: scn.apply.language_score_supplement
+- id: scn.apply.language_score_supplement
+  name: 已递交项目补充语言成绩
+  status: deprecated
+  plans:
+    - id: plan.apply.supplement_online
+      name: 在网申系统补充成绩
+      status: deprecated
+      tradeoff: 直接、学校系统内可见；由顾问在网申系统操作，系统不操作网申
+      selection: human
+      chosen_by: role.apply.consultant
+      guidance: 先看该校网申系统递交后能否补充或修改语言成绩
+      outside: 顾问在该校网申系统中操作
+      refs: [BR-32, BR-28, US-1703-AC1]
+    - id: plan.apply.supplement_by_email
+      name: 发邮件说明并补充
+      status: deprecated
+      tradeoff: 需要找到该校负责部门；AI 起草，顾问发送
+      selection: human
+      chosen_by: role.apply.consultant
+      guidance: 补充成绩属于既有事实说明，不需要先取得客户决定
+      refs: [BR-32, US-1703-AC2, US-1703-AC4]
   refs: [BR-32, US-1703, B12, Q-094]
 
-- id: rule.apply.enable_supplement_online
-  name: 启用：在网申系统补充成绩
-  status: active
-  use: enable
-  condition: 网申递交后仍能修改
-  result: plan.apply.supplement_online
-  refs: [BR-32, BR-28, US-1703-AC1]
+- id: scn.apply.requirement_conflict
+  name: 官网值与手动修正值冲突
+  status: deprecated
+  plans:
+    - id: plan.apply.keep_both
+      name: 保留冲突，暂不裁决
+      status: deprecated
+      untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
+      tradeoff: 写稿要兼顾两个值（见起草 PS），稿件可能写得更短
+      selection: human
+      chosen_by: role.apply.consultant
+      guidance: 暂时无法判断哪个值正确时选这一项；不一定要裁决哪个值正确（Q-190）
+      refs: [BR-31, US-0403-AC4]
+    - id: plan.apply.update_correction
+      name: 核实后更新手动修正
+      status: deprecated
+      untested: 开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）
+      tradeoff: 之后按更新后的手动修正检查；网申的值与官网一致时，下次同步不再报冲突
+      selection: human
+      chosen_by: role.apply.consultant
+      guidance: 顾问在网申系统核实了当前的值时选这一项：按网申的值更新手动修正（带备注），同时记人工确认；冲突记录保留。网申的值已与官网一致的，手动修正也改成这个值，不另设删除手动修正（Q-190）
+      refs: [BR-31, US-0404, US-0403-AC4, Q-190]
+  refs: [BR-31, US-0403-AC4, B11, Q-092]
 
-- id: rule.apply.enable_supplement_by_email
-  name: 启用：发邮件说明并补充
-  status: active
-  use: enable
-  condition: 网申递交后无法修改
-  result: plan.apply.supplement_by_email
-  refs: [BR-32, US-1703-AC2, US-1703-AC4]
+rules:
 
 - id: rule.apply.recognize_not_eligible
   name: 识别：未达标后是否仍申请
@@ -153,33 +131,6 @@ rules:
   result: plan.apply.stop_applying
   refs: [BR-07, BR-20, US-0506-AC1, US-0709-AC3, Q-116]
 
-- id: rule.apply.recognize_requirement_conflict
-  name: 识别：官网值与手动修正值冲突
-  status: active
-  use: recognize
-  condition: 项目要求.要求存在冲突 = 是，且 冲突记录.人工确认 未录入
-  check: {"all": [["项目要求.要求存在冲突", "=", "是"], ["冲突记录.人工确认", "未录入"]]}
-  result: scn.apply.requirement_conflict
-  refs: [BR-31, US-0403-AC4, B11, Q-092]
-
-- id: rule.apply.enable_keep_both
-  name: 启用：保留冲突，暂不裁决
-  status: active
-  use: enable
-  condition: 冲突还没人工确认时即列出，由顾问选（Q-190）
-  check: ["冲突记录.人工确认", "未录入"]
-  result: plan.apply.keep_both
-  refs: [BR-31, US-0403-AC4, Q-190]
-
-- id: rule.apply.enable_update_correction
-  name: 启用：核实后更新手动修正
-  status: active
-  use: enable
-  condition: 冲突还没人工确认时即列出，由顾问选（Q-190）
-  check: ["冲突记录.人工确认", "未录入"]
-  result: plan.apply.update_correction
-  refs: [BR-31, US-0404, Q-190]
-
 - id: rule.apply.recognize_student_edit_failed
   name: 识别：学生自改稿未通过规则检查
   status: active
@@ -204,3 +155,57 @@ rules:
   condition: 学生希望自己再改
   result: plan.apply.student_reedits
   refs: [US-0705-AC7, Q-095]
+
+# ---------- 停用（Q-281） ----------
+
+- id: rule.apply.recognize_language_score_supplement
+  name: 识别：已递交项目补充语言成绩
+  status: deprecated
+  use: recognize
+  condition: 背景事实.成绩类型 = 语言成绩 的更新，申请.状态 = 已递交，且 申请.申请结果 未录入（等待结果）
+  check: {"all": [["背景事实.成绩类型", "=", "语言成绩"], ["申请.状态", "=", "已递交"], ["申请.申请结果", "未录入"]]}
+  result: scn.apply.language_score_supplement
+  refs: [BR-32, US-1703, B12, Q-094]
+
+- id: rule.apply.enable_supplement_online
+  name: 启用：在网申系统补充成绩
+  status: deprecated
+  use: enable
+  condition: 网申递交后仍能修改
+  result: plan.apply.supplement_online
+  refs: [BR-32, BR-28, US-1703-AC1]
+
+- id: rule.apply.enable_supplement_by_email
+  name: 启用：发邮件说明并补充
+  status: deprecated
+  use: enable
+  condition: 网申递交后无法修改
+  result: plan.apply.supplement_by_email
+  refs: [BR-32, US-1703-AC2, US-1703-AC4]
+
+- id: rule.apply.recognize_requirement_conflict
+  name: 识别：官网值与手动修正值冲突
+  status: deprecated
+  use: recognize
+  condition: 项目要求.要求存在冲突 = 是，且 冲突记录.人工确认 未录入
+  check: {"all": [["项目要求.要求存在冲突", "=", "是"], ["冲突记录.人工确认", "未录入"]]}
+  result: scn.apply.requirement_conflict
+  refs: [BR-31, US-0403-AC4, B11, Q-092]
+
+- id: rule.apply.enable_keep_both
+  name: 启用：保留冲突，暂不裁决
+  status: deprecated
+  use: enable
+  condition: 冲突还没人工确认时即列出，由顾问选（Q-190）
+  check: ["冲突记录.人工确认", "未录入"]
+  result: plan.apply.keep_both
+  refs: [BR-31, US-0403-AC4, Q-190]
+
+- id: rule.apply.enable_update_correction
+  name: 启用：核实后更新手动修正
+  status: deprecated
+  use: enable
+  condition: 冲突还没人工确认时即列出，由顾问选（Q-190）
+  check: ["冲突记录.人工确认", "未录入"]
+  result: plan.apply.update_correction
+  refs: [BR-31, US-0404, Q-190]

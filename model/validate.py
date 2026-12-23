@@ -710,12 +710,16 @@ def main():
             tgt = els.get(base)
             if tgt is None:
                 err("引用完整", f"{e['id']} 引用了不存在的 {ref}")
-            elif tgt.get("status") == "deprecated":
+            elif tgt.get("status") == "deprecated" and e.get("status") != "deprecated":
                 err("引用完整", f"{e['id']} 引用了已废弃的 {ref}")
             elif member and tgt["_type"] == "object":
                 ok = member in member_names(tgt) or member in (tgt.get("states") or {}).get("values", [])
                 if not ok:
                     err("引用完整", f"{e['id']} 引用了 {base} 上不存在的 {member}")
+
+    # 停用的元素只保留记录，以下检查只看在用的
+    retired = {k for k, e in els.items() if e.get("status") == "deprecated"}
+    els = {k: e for k, e in els.items() if k not in retired}
 
     # 3 组合封装
     parent = {}
@@ -1010,7 +1014,10 @@ def main():
             if not c:
                 gaps.append(f"{qid} 没有依据链")
                 continue
-            bad = [x for x in c.get("elements", []) if x.partition("/")[0] not in els]
+            old = [x for x in c.get("elements", []) if x.partition("/")[0] in retired]
+            if old:
+                warnings.append(f"依据链引用了停用的元素，由评测会话更新：{qid} {old}")
+            bad = [x for x in c.get("elements", []) if x.partition("/")[0] not in els and x not in old]
             if bad:
                 err("依据链", f"{qid} 引用了不存在的元素 {bad}")
             if c.get("gap"):

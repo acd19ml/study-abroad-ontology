@@ -23,7 +23,6 @@ EXTRACT = "act.apply.ai_extract_requirement"
 ACTIVITIES = [RESYNC, VERIFY_AI, VERIFY_ITEM, CORRECT, CONFIRM, SYNC, QUERY, EXTRACT]
 
 CONFIRM_ORIGINAL, CORRECTED = "确认原值", "更正"
-KEEP_BOTH, UPDATE_CORRECTION = "保留冲突，暂不裁决", "核实后更新手动修正"
 NO_LIMIT, CERTAINTY = "没有限制", "ps_limit_certainty"  # 网申系统没有限制时的修正值（Q-254）
 INT_ITEMS = {"ps_word_limit", "ps_char_limit", "ps_point_word_limit"}
 
@@ -173,11 +172,13 @@ def register(reg: Registry, projection, fetch=None, clock=None, schools=None, sn
     @reg.handles(CONFIRM)
     def confirm(ctx):
         cid, inputs, conn = ctx.request.target[1], ctx.request.inputs, ctx.conn
-        plan = inputs["选定方案"]
-        rows = [Row("requirement_conflict", cid, {"human_confirmation": plan})]
-        events = []
-        if plan == UPDATE_CORRECTION and inputs.get("网申系统中核实的值") is not None:
-            rid, item = _one(conn, "SELECT program_requirement_id, item FROM requirement_conflict WHERE id = %s", cid)
-            more, events = correction(ctx, rid, item, inputs["网申系统中核实的值"], source="online_application")
-            rows += more
-        return Writes(rows=rows, events=events)
+        if inputs["网申系统中核实的值"] is None:
+            return Writes()  # 由 rule.apply.update_correction_needs_value 拒绝
+        value = str(inputs["网申系统中核实的值"])
+        rid, item = _one(conn, "SELECT program_requirement_id, item FROM requirement_conflict WHERE id = %s", cid)
+        now = _one(conn, "SELECT corrected_value FROM manual_correction WHERE program_requirement_id = %s AND corrected_item = %s"
+                   " ORDER BY corrected_at DESC LIMIT 1", rid, item)
+        if now and now[0] == value:
+            return Writes(rows=[Row("requirement_conflict", cid, {"human_confirmation": f"确认原值 {value}"})])
+        rows, events = correction(ctx, rid, item, inputs["网申系统中核实的值"], source="online_application")
+        return Writes(rows=[Row("requirement_conflict", cid, {"human_confirmation": f"更新为 {value}"}), *rows], events=events)

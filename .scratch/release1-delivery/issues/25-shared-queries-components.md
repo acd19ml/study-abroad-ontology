@@ -1,6 +1,6 @@
 # 25 页面和问 AI 共用查询，业务组件
 
-Status: ready-for-human
+Status: ready-for-agent
 Type: task
 Blocked by: 23、24、28、29
 出处：Q-280（用户：“同意”）。排在工单 11 之前。记录：2026-12-23。

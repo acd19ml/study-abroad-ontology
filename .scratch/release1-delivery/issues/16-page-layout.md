@@ -1,6 +1,6 @@
 # 16 页面布局按原型调整
 
-Status: ready-for-human
+Status: resolved
 Type: task
 Blocked by: 14
 出处：用户 2026-12-22：“按照原型设计 调整目前的界面布局，ui暂时不用改，先把布局做好”。

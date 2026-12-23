@@ -26,17 +26,17 @@
 | [13](issues/13-model-gaps-reliability.md) | 模型缺口与可靠性 | resolved | 10 |
 | [14](issues/14-workbench-ps-page.md) | 补齐工作台和 PS 稿件页 | resolved | 13 |
 | [15](issues/15-deployment.md) | 部署与上线准备 | ready-for-agent | 13 |
-| [16](issues/16-page-layout.md) | 页面布局按原型调整 | ready-for-human | 14 |
-| [17](issues/17-theme.md) | 正式主题 | ready-for-human | 16 |
+| [16](issues/16-page-layout.md) | 页面布局按原型调整 | resolved | 14 |
+| [17](issues/17-theme.md) | 正式主题 | resolved | 16 |
 | [18](issues/18-release1-gaps.md) | 发布 1 需求缺口与文档维护 | ready-for-human | 17 |
-| [19](issues/19-official-details-three-schools.md) | 官网信息补全：浸大、理大、城大 | ready-for-human（用户抽查未做） | 18 |
-| [20](issues/20-ai-extract-lingnan-eduhk.md) | 岭南、教大用 AI 抽取 | ready-for-human（已实现并真跑，待用户抽查） | 19 |
+| [19](issues/19-official-details-three-schools.md) | 官网信息补全：浸大、理大、城大 | resolved | 18 |
+| [20](issues/20-ai-extract-lingnan-eduhk.md) | 岭南、教大用 AI 抽取 | resolved | 19 |
 | [21](issues/21-empty-library-trial.md) | 空库端到端试用 | ready-for-human | 20、22 |
 | [22](issues/22-choose-checklist-materials.md) | 发出申请材料清单前勾选适用的材料 | done | 20 |
 | [23](issues/23-implementation-design-gaps.md) | 整理架构文档，补全实现设计 | resolved | — |
-| [24](issues/24-data-scope.md) | 顾问只看自己负责的学生 | ready-for-human | — |
-| [25](issues/25-shared-queries-components.md) | 页面和问 AI 共用查询，业务组件 | ready-for-human | 23、24、28、29 |
-| [26](issues/26-two-scenes-become-rules.md) | 冲突核实与补充语言成绩改为规则 | ready-for-human | — |
-| [27](issues/27-parse-time-limit.md) | 文件解析的执行时限与子进程 | ready-for-human | — |
-| [28](issues/28-model-migration.md) | 现有模型迁移到新的元模型 | ready-for-human | 26 |
-| [29](issues/29-data-layer-redis.md) | 前端数据层与 Redis | ready-for-human | 24 |
+| [24](issues/24-data-scope.md) | 顾问只看自己负责的学生 | ready-for-agent | — |
+| [25](issues/25-shared-queries-components.md) | 页面和问 AI 共用查询，业务组件 | ready-for-agent | 23、24、28、29 |
+| [26](issues/26-two-scenes-become-rules.md) | 冲突核实与补充语言成绩改为规则 | resolved | — |
+| [27](issues/27-parse-time-limit.md) | 文件解析的执行时限与子进程 | ready-for-agent | — |
+| [28](issues/28-model-migration.md) | 现有模型迁移到新的元模型 | ready-for-agent | 26 |
+| [29](issues/29-data-layer-redis.md) | 前端数据层与 Redis | ready-for-agent | 24 |

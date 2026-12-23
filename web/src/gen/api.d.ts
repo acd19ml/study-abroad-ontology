@@ -1098,11 +1098,6 @@ export interface components {
         };
         /** Body_confirm_conflict */
         Body_confirm_conflict: {
-            /**
-             * 选定方案
-             * @enum {string}
-             */
-            plan: "保留冲突，暂不裁决" | "核实后更新手动修正";
             /** 网申系统中核实的值 */
             value?: number | "没有限制" | null;
         };
@@ -1839,7 +1834,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
                 "application/json": components["schemas"]["Body_confirm_conflict"];
             };

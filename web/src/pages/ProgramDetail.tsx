@@ -355,7 +355,7 @@ function Conflicts({ q, reload }: { q: Req; reload: () => void }) {
   const [form] = Form.useForm();
   const save = async () => {
     const v = await form.validateFields();
-    const r = await submit(`/api/conflicts/${open!.id}/confirm`, { plan: v.plan, value: v.none ? NO_LIMIT : v.value ?? null });
+    const r = await submit(`/api/conflicts/${open!.id}/confirm`, { value: v.none ? NO_LIMIT : v.value ?? null });
     setErr(r);
     if (!r) { setOpen(null); reload(); }
   };
@@ -370,8 +370,8 @@ function Conflicts({ q, reload }: { q: Req; reload: () => void }) {
         </List.Item>
       )} />
       <Modal open={!!open} title={<ElementName id={A.confirm} />} onOk={save} onCancel={() => setOpen(null)} okText="保存" cancelText="取消">
-        <Form form={form} layout="vertical" initialValues={{ plan: "保留冲突，暂不裁决" }}>
-          <Form.Item name="plan" label="选定方案"><Radio.Group options={["保留冲突，暂不裁决", "核实后更新手动修正"]} /></Form.Item>
+        <Form form={form} layout="vertical">
+          <Typography.Paragraph type="secondary">填写在网申系统核实到的值。与原来的手动修正值相同即为确认原值，不同则更新手动修正。</Typography.Paragraph>
           <Form.Item name="value" label="网申系统中核实的值"><InputNumber min={0} /></Form.Item>
           <Form.Item name="none" valuePropName="checked"><Checkbox>网申系统没有限制</Checkbox></Form.Item>
         </Form>

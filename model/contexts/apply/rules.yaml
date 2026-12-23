@@ -116,17 +116,17 @@ rules:
   refs: [US-0402-AC5, Q-215, Q-234]
 
 - id: rule.apply.update_correction_needs_value
-  name: 更新手动修正须给网申系统中核实的值
+  name: 确认冲突须给网申系统中核实的值
   status: active
   use: constraint
   strength: normative
   applies_to: act.apply.confirm_conflict
-  condition: 顾问选核实后更新手动修正，却没有给出网申系统中核实的值
-  check: {"all": [["参数.选定方案", "=", "核实后更新手动修正"], ["参数.网申系统中核实的值", "未录入"]]}
-  params: {"选定方案": {"values": ["保留冲突，暂不裁决", "核实后更新手动修正"], "by": "调用方输入"}, "网申系统中核实的值": {"by": "调用方输入"}}
+  condition: 没有给出网申系统中核实的值
+  check: ["参数.网申系统中核实的值", "未录入"]
+  params: {"网申系统中核实的值": {"by": "调用方输入"}}
   result: deny
-  description: 按核实的值写回项目要求上对应的上限，没有值无从写回
-  refs: [US-0403-AC4, Q-190, Q-225, Q-234]
+  description: 没有核实就不能确认，冲突留在待处理（Q-281）
+  refs: [US-0403-AC4, Q-225, Q-234, Q-281]
 
 - id: rule.apply.min_condition_official_only
   name: 最低申请条件只来自官网
@@ -465,8 +465,8 @@ policies:
   trigger: evt.apply.background_fact_changed
   when: 背景事实.成绩类型 = 语言成绩，申请.状态 = 已递交，且 申请.申请结果 未录入（等待结果）
   when_check: {"all": [["申请.状态", "=", "已递交"], ["申请.申请结果", "未录入"]]}  # Q-231：成绩类型描述触发的变化，由目标处理
-  then: scn.apply.language_score_supplement
-  refs: [BR-32, US-1703, B12, Q-094]
+  then: act.apply.draft_school_email
+  refs: [BR-32, US-1703, B12, Q-094, Q-281]
 
 - id: pol.apply.remind_on_restore
   name: 恢复时补提醒

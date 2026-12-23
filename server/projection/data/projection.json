@@ -2459,19 +2459,10 @@
   },
   {
    "applies_to": "act.apply.confirm_conflict",
-   "check": {
-    "all": [
-     [
-      "参数.选定方案",
-      "=",
-      "核实后更新手动修正"
-     ],
-     [
-      "参数.网申系统中核实的值",
-      "未录入"
-     ]
-    ]
-   },
+   "check": [
+    "参数.网申系统中核实的值",
+    "未录入"
+   ],
    "id": "rule.apply.update_correction_needs_value",
    "result": "deny"
   },
@@ -4156,10 +4147,6 @@
     "description": "客户仍坚持申请",
     "name": "启用：仍申请"
    },
-   "rule.apply.enable_keep_both": {
-    "description": "冲突还没人工确认时即列出，由顾问选（Q-190）",
-    "name": "启用：保留冲突，暂不裁决"
-   },
    "rule.apply.enable_stop_applying": {
     "description": "客户决定不申请该项目",
     "name": "启用：不申请"
@@ -4167,18 +4154,6 @@
    "rule.apply.enable_student_reedits": {
     "description": "学生希望自己再改",
     "name": "启用：学生自己再改"
-   },
-   "rule.apply.enable_supplement_by_email": {
-    "description": "网申递交后无法修改",
-    "name": "启用：发邮件说明并补充"
-   },
-   "rule.apply.enable_supplement_online": {
-    "description": "网申递交后仍能修改",
-    "name": "启用：在网申系统补充成绩"
-   },
-   "rule.apply.enable_update_correction": {
-    "description": "冲突还没人工确认时即列出，由顾问选（Q-190）",
-    "name": "启用：核实后更新手动修正"
    },
    "rule.apply.facts_confirmed_on_entry": {
     "description": "背景事实都来自学生提供，不需要学生逐条核对；同一学生的已确认事实可以复用到 PS、CV、推荐信草稿、面试问答稿，但针对某个项目的表达和最终稿仍要分别确认",
@@ -4244,17 +4219,9 @@
     "description": "只提醒顾问重新评估，不自动重写或执行",
     "name": "变化只触发重新评估"
    },
-   "rule.apply.recognize_language_score_supplement": {
-    "description": "背景事实.成绩类型 = 语言成绩 的更新，申请.状态 = 已递交，且 申请.申请结果 未录入（等待结果）",
-    "name": "识别：已递交项目补充语言成绩"
-   },
    "rule.apply.recognize_not_eligible": {
     "description": "申请.达标判断 = 未达标，申请.还没递交 = 是，且 申请.客户确认仍申请 未录入",
     "name": "识别：未达标后是否仍申请"
-   },
-   "rule.apply.recognize_requirement_conflict": {
-    "description": "项目要求.要求存在冲突 = 是，且 冲突记录.人工确认 未录入",
-    "name": "识别：官网值与手动修正值冲突"
    },
    "rule.apply.recognize_student_edit_failed": {
     "description": "PS 版本.来源 = 学生自改，且 PS 版本.状态 = 检查不合格",
@@ -4289,21 +4256,15 @@
     "name": "背景事实中没有的经历细节要标出"
    },
    "rule.apply.update_correction_needs_value": {
-    "description": "按核实的值写回项目要求上对应的上限，没有值无从写回",
-    "name": "更新手动修正须给网申系统中核实的值"
+    "description": "没有核实就不能确认，冲突留在待处理（Q-281）",
+    "name": "确认冲突须给网申系统中核实的值"
    },
    "rule.apply.verify_keeps_manual_correction": {
     "description": "拒绝的是覆盖；与官网核实值不一致时冲突交人工确认",
     "name": "核对单项不覆盖手动修正"
    },
-   "scn.apply.language_score_supplement": {
-    "name": "已递交项目补充语言成绩"
-   },
    "scn.apply.not_eligible": {
     "name": "未达标后是否仍申请"
-   },
-   "scn.apply.requirement_conflict": {
-    "name": "官网值与手动修正值冲突"
    },
    "scn.apply.student_edit_failed": {
     "description": "不在发布 1：发布 1 没有 AI 起草，只剩学生再改或顾问手动上传一条路，稿件按检查不合格等新版本；发布 2 有了 AI 起草后启用（Q-190）",
@@ -6739,7 +6700,7 @@
   },
   {
    "id": "pol.apply.language_score_supplement",
-   "then": "scn.apply.language_score_supplement",
+   "then": "act.apply.draft_school_email",
    "trigger": [
     "evt.apply.background_fact_changed"
    ],
@@ -10214,13 +10175,6 @@
     "act.apply.record_continue_decision"
    ],
    [
-    "plan.apply.keep_both",
-    "触发",
-    "via_tool",
-    "选定后执行",
-    "act.apply.confirm_conflict"
-   ],
-   [
     "plan.apply.stop_applying",
     "触发",
     "via_tool",
@@ -10233,20 +10187,6 @@
     "via_tool",
     "选定后执行",
     "act.apply.upload_student_edit"
-   ],
-   [
-    "plan.apply.supplement_by_email",
-    "触发",
-    "via_tool",
-    "选定后执行",
-    "act.apply.draft_school_email"
-   ],
-   [
-    "plan.apply.update_correction",
-    "触发",
-    "via_tool",
-    "选定后执行",
-    "act.apply.record_manual_correction"
    ],
    [
     "pol.apply.check_content_on_new_version",
@@ -10316,7 +10256,7 @@
     "触发",
     "then",
     "执行",
-    "scn.apply.language_score_supplement"
+    "act.apply.draft_school_email"
    ],
    [
     "pol.apply.language_score_supplement",
@@ -10620,20 +10560,6 @@
     "plan.apply.continue_anyway"
    ],
    [
-    "rule.apply.enable_keep_both",
-    "引用",
-    "result",
-    "被引用",
-    "plan.apply.keep_both"
-   ],
-   [
-    "rule.apply.enable_keep_both",
-    "条件引用",
-    "check",
-    "被规则引用",
-    "obj.apply.requirement_conflict/human_confirmation"
-   ],
-   [
     "rule.apply.enable_stop_applying",
     "引用",
     "result",
@@ -10646,34 +10572,6 @@
     "result",
     "被引用",
     "plan.apply.student_reedits"
-   ],
-   [
-    "rule.apply.enable_supplement_by_email",
-    "引用",
-    "result",
-    "被引用",
-    "plan.apply.supplement_by_email"
-   ],
-   [
-    "rule.apply.enable_supplement_online",
-    "引用",
-    "result",
-    "被引用",
-    "plan.apply.supplement_online"
-   ],
-   [
-    "rule.apply.enable_update_correction",
-    "引用",
-    "result",
-    "被引用",
-    "plan.apply.update_correction"
-   ],
-   [
-    "rule.apply.enable_update_correction",
-    "条件引用",
-    "check",
-    "被规则引用",
-    "obj.apply.requirement_conflict/human_confirmation"
    ],
    [
     "rule.apply.facts_confirmed_on_entry",
@@ -10907,34 +10805,6 @@
     "act.apply.assess_change_impact"
    ],
    [
-    "rule.apply.recognize_language_score_supplement",
-    "引用",
-    "result",
-    "被引用",
-    "scn.apply.language_score_supplement"
-   ],
-   [
-    "rule.apply.recognize_language_score_supplement",
-    "条件引用",
-    "check",
-    "被规则引用",
-    "obj.apply.application/result"
-   ],
-   [
-    "rule.apply.recognize_language_score_supplement",
-    "条件引用",
-    "check",
-    "被规则引用",
-    "obj.apply.application/status"
-   ],
-   [
-    "rule.apply.recognize_language_score_supplement",
-    "条件引用",
-    "check",
-    "被规则引用",
-    "obj.apply.background_fact/score_type"
-   ],
-   [
     "rule.apply.recognize_not_eligible",
     "引用",
     "result",
@@ -10961,27 +10831,6 @@
     "check",
     "被规则引用",
     "obj.apply.application/still_apply_confirmed_on"
-   ],
-   [
-    "rule.apply.recognize_requirement_conflict",
-    "引用",
-    "result",
-    "被引用",
-    "scn.apply.requirement_conflict"
-   ],
-   [
-    "rule.apply.recognize_requirement_conflict",
-    "条件引用",
-    "check",
-    "被规则引用",
-    "fact.apply.requirement_in_conflict"
-   ],
-   [
-    "rule.apply.recognize_requirement_conflict",
-    "条件引用",
-    "check",
-    "被规则引用",
-    "obj.apply.requirement_conflict/human_confirmation"
    ],
    [
     "rule.apply.recognize_student_edit_failed",
@@ -11187,20 +11036,6 @@
     "act.apply.verify_requirement_item"
    ],
    [
-    "scn.apply.language_score_supplement",
-    "包含",
-    "plans",
-    "包含",
-    "plan.apply.supplement_by_email"
-   ],
-   [
-    "scn.apply.language_score_supplement",
-    "包含",
-    "plans",
-    "包含",
-    "plan.apply.supplement_online"
-   ],
-   [
     "scn.apply.not_eligible",
     "包含",
     "plans",
@@ -11213,20 +11048,6 @@
     "plans",
     "包含",
     "plan.apply.stop_applying"
-   ],
-   [
-    "scn.apply.requirement_conflict",
-    "包含",
-    "plans",
-    "包含",
-    "plan.apply.keep_both"
-   ],
-   [
-    "scn.apply.requirement_conflict",
-    "包含",
-    "plans",
-    "包含",
-    "plan.apply.update_correction"
    ],
    [
     "scn.apply.student_edit_failed",
@@ -11823,7 +11644,6 @@
      "execution_level": "仅人工",
      "inputs": [
       "obj.apply.requirement_conflict",
-      "选定方案",
       "网申系统中核实的值"
      ],
      "outputs": [
@@ -11842,7 +11662,7 @@
        "项目要求.PS 词数上限",
        "项目要求.PS 字符数上限"
       ],
-      "effect": "记录顾问的确认。选“保留冲突，暂不裁决”的只记人工确认。选“核实后更新手动修正”的，按网申系统中核实的值新增一条手动修正记录（带备注），并把这个值写回项目要求上对应的上限，检查以它为准；网申的值已与官网一致的同样按此写回（Q-190、Q-225）。冲突记录保留",
+      "effect": "顾问在网申系统核实当前的值并记下结果，没核实的一直留在待处理。核实到的值与当前的手动修正值相同，即确认原值没错，只记人工确认；不同的，新增一条手动修正记录（带备注），并把这个值写回项目要求上对应的上限，检查以它为准，核实到的值与官网一致的同样按此写回（Q-190、Q-225、Q-281）。冲突记录保留",
       "emits": [
        "evt.apply.requirement_changed"
       ]
@@ -11858,7 +11678,8 @@
      "BR-31",
      "US-0403-AC4",
      "Q-190",
-     "Q-225"
+     "Q-225",
+     "Q-281"
     ]
    },
    "act.apply.correct_background_fact": {
@@ -12046,7 +11867,7 @@
       "邮件草稿"
      ],
      "post": {
-      "effect": "网申递交后无法修改时，起草给该校负责部门的说明邮件；由顾问发送，系统不发送"
+      "effect": "起草给该校负责部门的邮件，说明并补充最新语言成绩；AI 起草，顾问发送，系统不发送。网申递交后仍能修改的，顾问同时在网申系统补充；不能修改的，只发邮件（Q-281）。补充成绩属于既有事实说明，不需要先取得客户决定"
      },
      "pre": "申请.状态 = 已递交",
      "pre_check": [
@@ -12062,10 +11883,12 @@
     "refs": [
      "BR-28",
      "BR-32",
+     "US-1703-AC1",
      "US-1703-AC2",
      "US-1703-AC4",
      "B12",
-     "Q-094"
+     "Q-094",
+     "Q-281"
     ]
    },
    "act.apply.extract_background_facts": {
@@ -19109,23 +18932,6 @@
      "Q-062"
     ]
    },
-   "plan.apply.keep_both": {
-    "aliases": [],
-    "fields": {
-     "chosen_by": "role.apply.consultant",
-     "guidance": "暂时无法判断哪个值正确时选这一项；不一定要裁决哪个值正确（Q-190）",
-     "selection": "human",
-     "tradeoff": "写稿要兼顾两个值（见起草 PS），稿件可能写得更短",
-     "untested": "开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）"
-    },
-    "kind": "方案",
-    "name": "保留冲突，暂不裁决",
-    "owner": "scn.apply.requirement_conflict",
-    "refs": [
-     "BR-31",
-     "US-0403-AC4"
-    ]
-   },
    "plan.apply.stop_applying": {
     "aliases": [],
     "fields": {
@@ -19159,60 +18965,6 @@
     "refs": [
      "US-0705-AC7",
      "Q-095"
-    ]
-   },
-   "plan.apply.supplement_by_email": {
-    "aliases": [],
-    "fields": {
-     "chosen_by": "role.apply.consultant",
-     "guidance": "补充成绩属于既有事实说明，不需要先取得客户决定",
-     "selection": "human",
-     "tradeoff": "需要找到该校负责部门；AI 起草，顾问发送"
-    },
-    "kind": "方案",
-    "name": "发邮件说明并补充",
-    "owner": "scn.apply.language_score_supplement",
-    "refs": [
-     "BR-32",
-     "US-1703-AC2",
-     "US-1703-AC4"
-    ]
-   },
-   "plan.apply.supplement_online": {
-    "aliases": [],
-    "fields": {
-     "chosen_by": "role.apply.consultant",
-     "guidance": "先看该校网申系统递交后能否补充或修改语言成绩",
-     "outside": "顾问在该校网申系统中操作",
-     "selection": "human",
-     "tradeoff": "直接、学校系统内可见；由顾问在网申系统操作，系统不操作网申"
-    },
-    "kind": "方案",
-    "name": "在网申系统补充成绩",
-    "owner": "scn.apply.language_score_supplement",
-    "refs": [
-     "BR-32",
-     "BR-28",
-     "US-1703-AC1"
-    ]
-   },
-   "plan.apply.update_correction": {
-    "aliases": [],
-    "fields": {
-     "chosen_by": "role.apply.consultant",
-     "guidance": "顾问在网申系统核实了当前的值时选这一项：按网申的值更新手动修正（带备注），同时记人工确认；冲突记录保留。网申的值已与官网一致的，手动修正也改成这个值，不另设删除手动修正（Q-190）",
-     "selection": "human",
-     "tradeoff": "之后按更新后的手动修正检查；网申的值与官网一致时，下次同步不再报冲突",
-     "untested": "开发集 v0.1 没有题目检验，待开发集升版时补题（Q-099）"
-    },
-    "kind": "方案",
-    "name": "核实后更新手动修正",
-    "owner": "scn.apply.requirement_conflict",
-    "refs": [
-     "BR-31",
-     "US-0404",
-     "US-0403-AC4",
-     "Q-190"
     ]
    },
    "pol.apply.check_content_on_new_version": {
@@ -19269,7 +19021,7 @@
    "pol.apply.language_score_supplement": {
     "aliases": [],
     "fields": {
-     "then": "scn.apply.language_score_supplement",
+     "then": "act.apply.draft_school_email",
      "trigger": "evt.apply.background_fact_changed",
      "when": "背景事实.成绩类型 = 语言成绩，申请.状态 = 已递交，且 申请.申请结果 未录入（等待结果）",
      "when_check": {
@@ -19293,7 +19045,8 @@
      "BR-32",
      "US-1703",
      "B12",
-     "Q-094"
+     "Q-094",
+     "Q-281"
     ]
    },
    "pol.apply.monthly_sync": {
@@ -20409,26 +20162,6 @@
      "Q-062"
     ]
    },
-   "rule.apply.enable_keep_both": {
-    "aliases": [],
-    "fields": {
-     "check": [
-      "冲突记录.人工确认",
-      "未录入"
-     ],
-     "condition": "冲突还没人工确认时即列出，由顾问选（Q-190）",
-     "result": "plan.apply.keep_both",
-     "use": "enable"
-    },
-    "kind": "规则",
-    "name": "启用：保留冲突，暂不裁决",
-    "owner": null,
-    "refs": [
-     "BR-31",
-     "US-0403-AC4",
-     "Q-190"
-    ]
-   },
    "rule.apply.enable_stop_applying": {
     "aliases": [],
     "fields": {
@@ -20460,58 +20193,6 @@
     "refs": [
      "US-0705-AC7",
      "Q-095"
-    ]
-   },
-   "rule.apply.enable_supplement_by_email": {
-    "aliases": [],
-    "fields": {
-     "condition": "网申递交后无法修改",
-     "result": "plan.apply.supplement_by_email",
-     "use": "enable"
-    },
-    "kind": "规则",
-    "name": "启用：发邮件说明并补充",
-    "owner": null,
-    "refs": [
-     "BR-32",
-     "US-1703-AC2",
-     "US-1703-AC4"
-    ]
-   },
-   "rule.apply.enable_supplement_online": {
-    "aliases": [],
-    "fields": {
-     "condition": "网申递交后仍能修改",
-     "result": "plan.apply.supplement_online",
-     "use": "enable"
-    },
-    "kind": "规则",
-    "name": "启用：在网申系统补充成绩",
-    "owner": null,
-    "refs": [
-     "BR-32",
-     "BR-28",
-     "US-1703-AC1"
-    ]
-   },
-   "rule.apply.enable_update_correction": {
-    "aliases": [],
-    "fields": {
-     "check": [
-      "冲突记录.人工确认",
-      "未录入"
-     ],
-     "condition": "冲突还没人工确认时即列出，由顾问选（Q-190）",
-     "result": "plan.apply.update_correction",
-     "use": "enable"
-    },
-    "kind": "规则",
-    "name": "启用：核实后更新手动修正",
-    "owner": null,
-    "refs": [
-     "BR-31",
-     "US-0404",
-     "Q-190"
     ]
    },
    "rule.apply.facts_confirmed_on_entry": {
@@ -21087,41 +20768,6 @@
      "Q-053"
     ]
    },
-   "rule.apply.recognize_language_score_supplement": {
-    "aliases": [],
-    "fields": {
-     "check": {
-      "all": [
-       [
-        "背景事实.成绩类型",
-        "=",
-        "语言成绩"
-       ],
-       [
-        "申请.状态",
-        "=",
-        "已递交"
-       ],
-       [
-        "申请.申请结果",
-        "未录入"
-       ]
-      ]
-     },
-     "condition": "背景事实.成绩类型 = 语言成绩 的更新，申请.状态 = 已递交，且 申请.申请结果 未录入（等待结果）",
-     "result": "scn.apply.language_score_supplement",
-     "use": "recognize"
-    },
-    "kind": "规则",
-    "name": "识别：已递交项目补充语言成绩",
-    "owner": null,
-    "refs": [
-     "BR-32",
-     "US-1703",
-     "B12",
-     "Q-094"
-    ]
-   },
    "rule.apply.recognize_not_eligible": {
     "aliases": [],
     "fields": {
@@ -21156,36 +20802,6 @@
      "B6",
      "Q-061",
      "Q-062"
-    ]
-   },
-   "rule.apply.recognize_requirement_conflict": {
-    "aliases": [],
-    "fields": {
-     "check": {
-      "all": [
-       [
-        "项目要求.要求存在冲突",
-        "=",
-        "是"
-       ],
-       [
-        "冲突记录.人工确认",
-        "未录入"
-       ]
-      ]
-     },
-     "condition": "项目要求.要求存在冲突 = 是，且 冲突记录.人工确认 未录入",
-     "result": "scn.apply.requirement_conflict",
-     "use": "recognize"
-    },
-    "kind": "规则",
-    "name": "识别：官网值与手动修正值冲突",
-    "owner": null,
-    "refs": [
-     "BR-31",
-     "US-0403-AC4",
-     "B11",
-     "Q-092"
     ]
    },
    "rule.apply.recognize_student_edit_failed": {
@@ -21518,31 +21134,15 @@
     "aliases": [],
     "fields": {
      "applies_to": "act.apply.confirm_conflict",
-     "check": {
-      "all": [
-       [
-        "参数.选定方案",
-        "=",
-        "核实后更新手动修正"
-       ],
-       [
-        "参数.网申系统中核实的值",
-        "未录入"
-       ]
-      ]
-     },
-     "condition": "顾问选核实后更新手动修正，却没有给出网申系统中核实的值",
-     "description": "按核实的值写回项目要求上对应的上限，没有值无从写回",
+     "check": [
+      "参数.网申系统中核实的值",
+      "未录入"
+     ],
+     "condition": "没有给出网申系统中核实的值",
+     "description": "没有核实就不能确认，冲突留在待处理（Q-281）",
      "params": {
       "网申系统中核实的值": {
        "by": "调用方输入"
-      },
-      "选定方案": {
-       "by": "调用方输入",
-       "values": [
-        "保留冲突，暂不裁决",
-        "核实后更新手动修正"
-       ]
       }
      },
      "result": "deny",
@@ -21550,13 +21150,13 @@
      "use": "constraint"
     },
     "kind": "规则",
-    "name": "更新手动修正须给网申系统中核实的值",
+    "name": "确认冲突须给网申系统中核实的值",
     "owner": null,
     "refs": [
      "US-0403-AC4",
-     "Q-190",
      "Q-225",
-     "Q-234"
+     "Q-234",
+     "Q-281"
     ]
    },
    "rule.apply.verify_keeps_manual_correction": {
@@ -21595,19 +21195,6 @@
      "Q-233"
     ]
    },
-   "scn.apply.language_score_supplement": {
-    "aliases": [],
-    "fields": {},
-    "kind": "决策场景",
-    "name": "已递交项目补充语言成绩",
-    "owner": null,
-    "refs": [
-     "BR-32",
-     "US-1703",
-     "B12",
-     "Q-094"
-    ]
-   },
    "scn.apply.not_eligible": {
     "aliases": [],
     "fields": {},
@@ -21620,19 +21207,6 @@
      "B6",
      "Q-061",
      "Q-062"
-    ]
-   },
-   "scn.apply.requirement_conflict": {
-    "aliases": [],
-    "fields": {},
-    "kind": "决策场景",
-    "name": "官网值与手动修正值冲突",
-    "owner": null,
-    "refs": [
-     "BR-31",
-     "US-0403-AC4",
-     "B11",
-     "Q-092"
     ]
    },
    "scn.apply.student_edit_failed": {
@@ -22500,5 +22074,5 @@
    }
   }
  },
- "version": "model-v0+1b0b68f+dirty"
+ "version": "model-v0+102ddcd+dirty"
 }

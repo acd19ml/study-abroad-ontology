@@ -23,14 +23,14 @@ CHINESE = "中国文学、语言及文化文学硕士"
 @pytest.fixture
 def env(empty_db):
     migrate(empty_db)
-    page = {"edit": None}
+    page = {"edit": None, "now": NOW}
     base = fetcher("hkbu")
-    app = create_app(empty_db, clock=lambda: NOW, fetch=lambda url: page["edit"](url, base(url)) if page["edit"] else base(url))
+    app = create_app(empty_db, clock=lambda: page["now"], fetch=lambda url: page["edit"](url, base(url)) if page["edit"] else base(url))
     client = login(TestClient(app), "consultant")
 
     def drain():
         # 任务登记时间取数据库的当前时间：取任务按真实时间，业务日期仍按 NOW（固定时钟早于今天时任务不到期）
-        return worker.drain(empty_db, app.state.projection, app.state.registry, lambda: max(NOW, datetime.now(timezone.utc)))
+        return worker.drain(empty_db, app.state.projection, app.state.registry, lambda: max(page["now"], datetime.now(timezone.utc)))
 
     def resync():
         assert client.post("/api/programs/resync").status_code == 200
@@ -337,6 +337,35 @@ def test_a_correction_made_while_pages_are_being_fetched_is_neither_blocked_nor_
     assert seen and after["ps_word_limit"] == 450
     assert after["pending"] == []  # 每次都取到了
     assert [(x["official_value"], x["manual_value"]) for x in after["conflicts"]] == [("500", "450")]
+
+
+def test_a_conflict_stays_on_the_workbench_until_the_consultant_gives_the_verified_value(env):
+    """核实到的值与原修正值相同即确认原值，不另记一条修正；不同则按它更新修正（Q-281）。"""
+    env.resync()
+    q = env.detail(R05)["requirements"][0]
+    assert env.client.post(f"/api/requirements/{q['id']}/manual-corrections", json={"item": "ps_word_limit", "value": 450}).status_code == 200
+    env.resync()
+
+    def conflicts():
+        return [x["record"] for x in env.client.get("/api/workbench-items").json()["items"]
+                if x["kind"] == "obj.apply.requirement_conflict"]
+
+    def requirement():
+        return env.detail(R05)["requirements"][0]
+    first = conflicts()
+    assert len(first) == 1
+    empty = env.client.post(f"/api/conflicts/{first[0]}/confirm", json={})
+    assert empty.status_code in (409, 422) and conflicts() == first  # 没有核实到的值，仍在待处理
+    assert env.client.post(f"/api/conflicts/{first[0]}/confirm", json={"value": 450}).status_code == 200
+    assert conflicts() == [] and requirement()["ps_word_limit"] == 450 and len(requirement()["manual_corrections"]) == 1
+
+    env.page["now"] = NOW + timedelta(hours=1)
+    env.resync()  # 官网仍不同：下次同步再记一条
+    again = conflicts()
+    assert len(again) == 1 and again != first
+    assert env.client.post(f"/api/conflicts/{again[0]}/confirm", json={"value": 500}).status_code == 200
+    assert conflicts() == [] and requirement()["ps_word_limit"] == 500 and len(requirement()["manual_corrections"]) == 2
+    assert len(requirement()["conflicts"]) == 2  # 冲突记录保留
 
 
 def test_one_round_of_sync_fetches_each_page_once_and_the_next_round_fetches_again(env):

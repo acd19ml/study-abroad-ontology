@@ -98,7 +98,7 @@ def test_detail_shows_each_season_and_stream_with_sources_pending_corrections_co
         _ins(db, "requirement_conflict", program_requirement_id=rid, item="ps_word_limit", found_at=NOW, official_value="500",
              manual_value="450", sources_and_times="官网 2026-12-01；网申 2026-12-20")
         _ins(db, "requirement_conflict", program_requirement_id=rid, item="ps_char_limit", found_at=NOW, official_value="1",
-             manual_value="2", sources_and_times="", human_confirmation="保留冲突，暂不裁决")
+             manual_value="2", sources_and_times="", human_confirmation="确认原值 2")
         _ins(db, "requirement_change", program_requirement_id=rid, item="ps_word_limit", old_value="600", new_value="500", synced_at=NOW)
     r = c.get(f"/api/programs/{ids['传理']}")
     assert r.status_code == 200
@@ -113,7 +113,7 @@ def test_detail_shows_each_season_and_stream_with_sources_pending_corrections_co
     assert [(m["corrected_item"], m["corrected_value"]) for m in q["manual_corrections"]] == [("ps_word_limit", "450")]
     # 人工确认后仍保留（BA-L1 冲突记录），由界面区分未确认的
     assert sorted((x["item"], x["human_confirmation"]) for x in q["conflicts"]) == [
-        ("ps_char_limit", "保留冲突，暂不裁决"), ("ps_word_limit", None)]
+        ("ps_char_limit", "确认原值 2"), ("ps_word_limit", None)]
     assert [(x["item"], x["old_value"], x["new_value"]) for x in q["changes"]] == [("ps_word_limit", "600", "500")]
 
 
@@ -156,7 +156,7 @@ def test_workbench_lists_unconfirmed_conflicts_with_a_link_to_the_program(seeded
         open_id = _ins(db, "requirement_conflict", program_requirement_id=rid, item="ps_word_limit", found_at=NOW,
                        official_value="500", manual_value="450", sources_and_times="")
         _ins(db, "requirement_conflict", program_requirement_id=rid, item="ps_char_limit", found_at=NOW, official_value="1",
-             manual_value="2", sources_and_times="", human_confirmation="保留冲突，暂不裁决")
+             manual_value="2", sources_and_times="", human_confirmation="确认原值 2")
     r = c.get("/api/workbench-items").json()
     assert r["missing_sources"] == []
     mine = [x for x in r["items"] if x["source"] == "program_knowledge"]

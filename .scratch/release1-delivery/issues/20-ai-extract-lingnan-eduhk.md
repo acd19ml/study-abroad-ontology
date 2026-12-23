@@ -1,6 +1,6 @@
 # 20 岭南、教大用 AI 抽取
 
-Status: ready-for-human
+Status: resolved（剩下的用户抽查并入工单 21，Q-290）
 Type: task
 Blocked by: 19
 出处：Q-266（用户：“同意”“改”）。记录：2026-12-22。

@@ -37,6 +37,9 @@ class Unsolvable(Exception):
     pass
 
 
+TEXT = "样例"  # 没有取值范围的文字的样例
+
+
 @dataclass
 class Domain:
     """引用的取值范围：枚举取名称；数值按列类型。"""
@@ -71,7 +74,7 @@ class Domain:
         vals = self.values(ref)
         if vals:
             return vals[0]
-        return 5 if ref in self.numeric else "样例"
+        return 5 if ref in self.numeric else TEXT
 
 
 def _merge(*parts):
@@ -272,6 +275,7 @@ def check(c, given, p) -> bool | None:
 class Schema:
     def __init__(self, conn):
         self.cols, self.fks, self.checks = {}, {}, {}
+        self.choices: dict[str, str] = {}  # 列名 -> 接口对同名参数限定的取值中的一个
         for t, c, typ, nullable, default in conn.execute(
                 "SELECT table_name, column_name, data_type, is_nullable = 'YES', column_default FROM information_schema.columns"
                 " WHERE table_schema = 'public'"):
@@ -339,6 +343,8 @@ class Builder:
         typ = self.s.cols[table][col][0]
         if typ == "text" and any(col in cols for cols, *_ in self.s.composite.get(table, ())):
             return ""  # 复合外键中的文本列取空字符串：数据表约定的“没有”（如没有分支的默认分支），不凭空造出取值
+        if typ == "text" and col in self.s.choices:
+            return self.s.choices[col]
         n = next(self.n)
         return {"integer": n, "bigint": n, "numeric": n, "boolean": False, "date": "2027-01-01", "uuid": None,
                 "jsonb": "{}", "ARRAY": [], "timestamp with time zone": "2027-01-01T00:00:00Z"}.get(typ, f"x{n}")
@@ -514,6 +520,16 @@ def edges(openapi: dict) -> dict:
     return out
 
 
+def _choices(found: dict) -> dict[str, str]:
+    """接口用枚举限定的参数：参数名 -> 各接口都收的第一个取值。同名的文本列造占位数据时用它。"""
+    enums: dict[str, list] = {}
+    for _, _, body, _ in found.values():
+        for name, prop in ((body or {}).get("properties") or {}).items():
+            if prop.get("enum") and prop.get("type") == "string":
+                enums.setdefault(name, []).append(prop["enum"])
+    return {n: next(v for v in es[0] if all(v in e for e in es)) for n, es in enums.items() if set(es[0]).intersection(*es)}
+
+
 RUNS_AS = "x-runs-as"  # 接口的 OpenAPI 扩展：值为 task 表示只登记任务，活动由任务入口以系统身份执行（Q-238）
 
 
@@ -529,13 +545,17 @@ def _body(schema, given):
     body = {}
     for name, prop in schema.get("properties", {}).items():
         title = prop.get("title")
-        if title in params:
-            body[name] = params[title]
-        elif name in schema.get("required", []):
+        given_value = params.get(title)
+        # 规则只要求“有值”时给的是文本样例；接口收的不是文本，换成该类型的样例
+        text_misfit = given_value == TEXT and not any(
+            x.get("type") == "string" and "enum" not in x and "const" not in x for x in prop.get("anyOf", [prop]))
+        if title in params and not text_misfit:
+            body[name] = given_value
+        elif text_misfit or name in schema.get("required", []):
             prop = next((x for x in prop.get("anyOf", []) if x.get("type") != "null"), prop)  # 几种类型都收的取第一种
             t = prop.get("type")
             body[name] = prop["enum"][0] if "enum" in prop else {"integer": 5, "number": 5, "boolean": False,
-                                                                   "array": [], "object": {}}.get(t, SAMPLE_TEXT.get(prop.get("format"), "样例"))
+                                                                   "array": [], "object": {}}.get(t, SAMPLE_TEXT.get(prop.get("format"), TEXT))
     return body
 
 
@@ -634,6 +654,7 @@ def run(p: Projection, openapi: dict, db_url: str, call, registry=None) -> dict:
     queued = queued_ops(openapi)
     with psycopg.connect(db_url, autocommit=True) as conn:
         schema = Schema(conn)
+        schema.choices = _choices(found)
         tables = sorted({t for t in schema.cols if t not in ("schema_migrations", "run", "app_user", "stored_file", "control_draft", "llm_call",
                                                                     "user_session", "idempotency_key")})
         dom = Domain(p)

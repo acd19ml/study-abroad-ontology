@@ -183,18 +183,6 @@ cases:
 
 - {id: C-120, target: rule.apply.recognize_not_eligible, source: GS-011, given: {申请.达标判断: 未达标, 申请.状态: 准备中, 申请.客户确认仍申请: null}, expect: 命中}
 - {id: C-121, target: rule.apply.recognize_not_eligible, source: GS-049, given: {申请.达标判断: 未达标, 申请.状态: 准备中, 申请.客户确认仍申请: "2026-11-18"}, expect: 不命中}
-- id: C-122
-  target: rule.apply.recognize_requirement_conflict
-  source: GS-046
-  given: {项目要求.冲突记录: [{冲突记录.人工确认: null}], 冲突记录.人工确认: null}
-  expect: 命中
-- id: C-123
-  target: rule.apply.recognize_requirement_conflict
-  source: 用户确认 2026-12-14
-  given: {项目要求.冲突记录: [{冲突记录.人工确认: 保留冲突}], 冲突记录.人工确认: 保留冲突}
-  expect: 不命中
-- {id: C-124, target: rule.apply.recognize_language_score_supplement, source: GS-050, given: {背景事实.成绩类型: 语言成绩, 申请.状态: 已递交, 申请.申请结果: null}, expect: 命中}
-- {id: C-125, target: rule.apply.recognize_language_score_supplement, source: GS-037, given: {背景事实.成绩类型: 语言成绩, 申请.状态: 准备中, 申请.申请结果: null}, expect: 不命中}
 - {id: C-126, target: rule.apply.recognize_student_edit_failed, source: 用户确认 2026-12-14, given: {PS 版本.来源: 学生自改, PS 版本.状态: 检查不合格}, expect: 命中}
 - {id: C-127, target: rule.apply.recognize_student_edit_failed, source: 用户确认 2026-12-14, given: {PS 版本.来源: AI 起草, PS 版本.状态: 检查不合格}, expect: 不命中}
 
@@ -342,10 +330,6 @@ cases:
 - {id: C-189w, target: rule.apply.score_needs_file, source: Q-189, given: {背景事实.类别: 成绩, 背景事实.来源: 学生口述}, expect: deny}
 - {id: C-189x, target: rule.apply.score_needs_file, source: Q-189, given: {背景事实.类别: 成绩, 背景事实.来源: 学生上传的文件}, expect: 不触发}
 - {id: C-189y, target: rule.apply.score_needs_file, source: Q-189, given: {背景事实.类别: 获奖与技能, 背景事实.来源: 学生口述}, expect: 不触发}
-- {id: C-190a, target: rule.apply.enable_keep_both, source: Q-190, given: {冲突记录.人工确认: null}, expect: plan.apply.keep_both}
-- {id: C-190b, target: rule.apply.enable_keep_both, source: Q-190, given: {冲突记录.人工确认: 保留冲突}, expect: 不触发}
-- {id: C-190c, target: rule.apply.enable_update_correction, source: Q-190, given: {冲突记录.人工确认: null}, expect: plan.apply.update_correction}
-- {id: C-190d, target: rule.apply.enable_update_correction, source: Q-190, given: {冲突记录.人工确认: 按网申更新为 600 词}, expect: 不触发}
 # ---------- Q-199：实现设计发现的 BA-L1 缺口（用户 2026-12-20 确认） ----------
 - {id: C-199a, target: act.apply.mark_other_materials_final, source: Q-199, given: {申请.状态: 准备中}, expect: 满足}
 - {id: C-199b, target: act.apply.mark_other_materials_final, source: Q-199, given: {申请.状态: 已递交}, expect: 不满足}
@@ -400,9 +384,8 @@ cases:
 - {id: C-318, target: rule.apply.confirm_needs_verified_value, source: Q-234, given: {参数.核对方式: 确认原值, 参数.要求项: PS 词数上限, 项目要求.要求项出处: [{要求项出处.要求项: PS 词数上限, 要求项出处.核实日期: '2026-12-01'}]}, expect: 不触发}
 - {id: C-319, target: rule.apply.confirm_needs_verified_value, source: Q-234, given: {参数.核对方式: 确认原值, 参数.要求项: PS 词数上限, 项目要求.要求项出处: [{要求项出处.要求项: PS 字符数上限, 要求项出处.核实日期: '2026-12-01'}]}, expect: deny}
 - {id: C-320, target: rule.apply.confirm_needs_verified_value, source: Q-234, given: {参数.核对方式: 更正, 参数.要求项: PS 词数上限, 项目要求.要求项出处: []}, expect: 不触发}
-- {id: C-321, target: rule.apply.update_correction_needs_value, source: Q-234, given: {参数.选定方案: 核实后更新手动修正, 参数.网申系统中核实的值: null}, expect: deny}
-- {id: C-322, target: rule.apply.update_correction_needs_value, source: Q-234, given: {参数.选定方案: 核实后更新手动修正, 参数.网申系统中核实的值: 450}, expect: 不触发}
-- {id: C-323, target: rule.apply.update_correction_needs_value, source: Q-234, given: {参数.选定方案: 保留冲突，暂不裁决, 参数.网申系统中核实的值: null}, expect: 不触发}
+- {id: C-321, target: rule.apply.update_correction_needs_value, source: Q-234, given: {参数.网申系统中核实的值: null}, expect: deny}
+- {id: C-322, target: rule.apply.update_correction_needs_value, source: Q-234, given: {参数.网申系统中核实的值: 450}, expect: 不触发}
 - {id: C-324, target: rule.apply.correction_needs_value, source: Q-234, given: {参数.核对方式: 更正, 参数.核实后的值: null}, expect: deny}
 - {id: C-325, target: rule.apply.correction_needs_value, source: Q-234, given: {参数.核对方式: 更正, 参数.核实后的值: 500}, expect: 不触发}
 - {id: C-326, target: rule.apply.correction_needs_value, source: Q-234, given: {参数.核对方式: 确认原值, 参数.核实后的值: null}, expect: 不触发}
@@ -429,3 +412,4 @@ cases:
 - {id: C-347, target: fact.apply.pending_needs_consultant, source: Q-266, given: {待核对项.要求项: 语言要求, 项目要求.申请: []}, expect: 否}
 - {id: C-348, target: fact.apply.pending_needs_consultant, source: Q-266, given: {待核对项.要求项: 课程, 项目要求.申请: [{申请.状态: 准备中}]}, expect: 否}
 - {id: C-349, target: fact.apply.pending_needs_consultant, source: Q-266, given: {待核对项.要求项: 截止日期, 项目要求.申请: [{申请.状态: 已递交}]}, expect: 否}
+- {id: C-350, target: pol.apply.language_score_supplement, source: Q-281, given: {申请.状态: 准备中, 申请.申请结果: null}, expect: 不登记}
