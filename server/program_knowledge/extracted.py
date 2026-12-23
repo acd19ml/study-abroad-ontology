@@ -26,19 +26,21 @@ PARTIAL = "AI 还给出了别的内容，在官网原文中核对不上，没有
 NOT_FOUND = "AI 在已读的官网页面中没找到，请对照官网核对"
 OTHER_LANGUAGE = "全校的语言要求只适用于英语授课的项目，项目页面没写自己的，请对照官网核对"
 CHANGED = "官网内容与库中的不同，原值继续有效，请核对。官网现在是："
-# 没找到时要顾问核对的项（截止日期、语言、材料、PS）；其余没找到的不列
-CRITICAL = ("rounds", "language_requirement", "materials", "ps_limit_certainty")
+CUT = "官网页面太长，没有读完，请对照官网核对"
+# 没找到时要顾问核对的项（截止日期、学费、语言、材料、PS）；其余没找到的不列
+CRITICAL = ("rounds", "tuition_fee", "language_requirement", "materials", "ps_limit_certainty")
 LANGUAGE = ("language_requirement", "language_scores", "language_need", "language_exemption", "min_conditions")
 # 全校共用页只取这些：其余是各项目自己的事
 COMMON = {"rounds", "materials", "documents", "min_requirements", "teaching_language", "application_fee", "admission_deposit",
           "interview", "non_local_limits", *LANGUAGE}
 EXAM_TOTAL = {"IELTS": "雅思总分", "TOEFL": "托福总分"}
-MAX_PAGE, MAX_COMMON, MAX_TOTAL = 24_000, 40_000, 90_000  # 字符；单页或总量超过的截断，避免用量失控
+MAX_PAGE, MAX_COMMON, MAX_TOTAL = 60_000, 40_000, 90_000  # 字符；单页或总量超过的截断，避免用量失控
 
 # ---------- 收集页面 ----------
 
 BLOCKS = {"p", "li", "tr", "div", "h1", "h2", "h3", "h4", "h5", "h6", "table", "ul", "ol", "section", "article", "dt", "dd", "dl", "br", "summary", "button"}
 FIRST = re.compile(r"admission|appl(?:y|ication)|entrance|require|fee|tuition|deadline|faq|scholarship|preparatory|pre-?entry|interview|入學|申請|學費", re.I)
+ONLY_CHINESE = re.compile(r"refer to (?:the )?Chinese version", re.I)
 FILE = re.compile(r"\.(?:pdf|docx?|xlsx?|pptx?|jpe?g|png|gif|mp4|zip)$", re.I)
 
 
@@ -84,6 +86,8 @@ def collect(cfg: dict, starts: list[str], read) -> tuple[list[tuple[str, str]], 
     limits = cfg.get("crawl", {})
     skip = re.compile(limits["skip"], re.I) if limits.get("skip") else None
     roots = [_tidy(cfg, u) for u in dict.fromkeys(starts)]
+    bases = [re.sub(r"/home/?$", "", r).rstrip("/") + "/" for r in roots]  # 网站从 /home 进入的，子页与它同级
+    chinese = cfg.get("chinese_version")
     todo, seen, found, failed = [(u, 0) for u in roots], set(roots), [], {}
     bodies = set()
     while todo and len(found) < limits.get("max_pages", 12):
@@ -93,6 +97,9 @@ def collect(cfg: dict, starts: list[str], read) -> tuple[list[tuple[str, str]], 
             continue
         try:
             html = read(url)
+            if chinese and ONLY_CHINESE.search(html):  # 英文页没有内容，改读中文版
+                url = url.replace(*chinese)
+                html = read(url)
         except FetchFailed as ex:
             _down(ex)
             failed[url] = site.FETCH_REASONS[ex.kind]
@@ -108,27 +115,31 @@ def collect(cfg: dict, starts: list[str], read) -> tuple[list[tuple[str, str]], 
         for a in BeautifulSoup(html, "html.parser").find_all("a", href=True):
             href = str(a["href"])
             to = _tidy(cfg, urljoin(url + ("/" if cfg.get("strip_slash") and not href.startswith(("/", "http")) else ""), href))
-            below = any(to.startswith(r.rstrip("/") + "/") for r in roots)
+            below = any(to.startswith(b) for b in bases)
             if to in seen or not below or FILE.search(urlsplit(to).path) or "@" in to or (skip and skip.search(to)):
                 continue
             seen.add(to)
             links.append((to, level + 1, bool(FIRST.search(to + " " + a.get_text(" ")))))
         todo += [(u, n) for u, n, _ in sorted(links, key=lambda x: not x[2])]
         todo.sort(key=lambda x: (not FIRST.search(x[0]), x[1]) if x[0] not in roots else (False, -1))
-    return _trimmed(found), failed
+    pages, cut = _trimmed(found)
+    return pages, {**failed, **dict.fromkeys(cut, CUT)}
 
 
 def _trimmed(found):
-    """各页都有的行是导航和页脚，去掉；过长的截断。"""
+    """各页都有的行是导航和页脚，去掉；过长的截断，返回 (各页文字, 被截断的网址)。"""
     times = Counter(r for _, rows in found for r in set(rows))
     common = {r for r, n in times.items() if len(found) >= 4 and n >= max(3, len(found) * .6)}
-    out, room = [], MAX_TOTAL
+    out, cut, room = [], [], MAX_TOTAL
     for url, rows in found:
-        text = "\n".join(r for r in rows if r not in common)[:min(MAX_PAGE, room)]
+        whole = "\n".join(r for r in rows if r not in common)
+        text = whole[:min(MAX_PAGE, room)]
+        if len(text) < len(whole):
+            cut.append(url)
         room -= len(text)
         if text:
             out.append((url, text))
-    return out
+    return out, cut
 
 
 # ---------- 核对引文 ----------

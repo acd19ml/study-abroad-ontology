@@ -11,6 +11,9 @@ seasons: ['2027-09']
 list_page: https://gs.eduhk.hk/pg-programmes/
 moved:              # 总表上的旧网址 -> 现在的网址（2026-12-22 核实）
   https://ses.eduhk.hk/tc/programmes/master-science-electronic-engineering-and-intelligent-systems: https://ses.eduhk.hk/tc/programmes/MScEEIS
+  # 2027/28 起改组为数字人力资源管理（2026-12-23 核实）
+  https://aedi.eduhk.hk/programmes/postgraduate-programmes/master-of-arts-in-digital-human-resource-management-and-organisational-marketing: https://aedi.eduhk.hk/programmes/postgraduate-programmes/master-of-arts-in-digital-human-resource-management
+chinese_version: [/fhm/, /fhm/tc/]   # 英文页只写“请看中文版”的，按此换成中文版网址
 follow:
   - '^https://(?:www|gs|aapsef|aedi|ses|hpe|mavaecp)\.eduhk\.hk/'
 extra_pages:        # 项目另有单独网站的：总表上的网址 -> 另读的页面

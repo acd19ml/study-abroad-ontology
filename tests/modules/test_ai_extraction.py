@@ -72,6 +72,36 @@ def test_malformed_answers_do_not_break_the_check():
     assert out.values == {} and out.rounds == []
 
 
+# ---------- 收集页面 ----------
+
+W = "https://www.ln.edu.hk/x"
+
+
+def collected(html, start, cfg=None):
+    return extracted.collect({"follow": [r"^https://www\.ln\.edu\.hk/"], "strip_slash": True, **(cfg or {})}, [start], html.__getitem__)
+
+
+def test_a_site_entered_at_its_home_page_is_read_with_the_pages_beside_it():
+    html = {W + "/ma/home": f'<p>Welcome</p><a href="{W}/ma/admission/fee">Tuition fee</a><a href="{W}/other">x</a>', W + "/ma/admission/fee": "<p>HK$1</p>"}
+    pages, failed = collected(html, W + "/ma/home")
+    assert [u for u, _ in pages] == [W + "/ma/home", W + "/ma/admission/fee"] and failed == {}
+
+
+def test_a_page_that_only_points_to_the_chinese_version_is_replaced_by_it():
+    html = {W + "/ma": f'<p>Programme</p><a href="{W}/ma/fees">Fees</a>', W + "/ma/fees": "<p>Please refer to Chinese version.</p>",
+            W + "/tc/ma/fees": "<p>學費港幣十八萬元</p>"}
+    pages, _ = collected(html, W + "/ma", {"chinese_version": ["/x/", "/x/tc/"]})
+    assert pages[1] == (W + "/tc/ma/fees", "學費港幣十八萬元")
+
+
+def test_a_long_page_is_read_to_its_end_and_one_that_is_cut_is_told():
+    long = "<p>" + "x" * 50_000 + "</p><p>Tuition fee HK$1</p>"
+    pages, failed = collected({W: long}, W)
+    assert pages[0][1].endswith("Tuition fee HK$1") and failed == {}
+    pages, failed = collected({W: long * 2}, W)
+    assert failed == {W: extracted.CUT}
+
+
 # ---------- 同步链：假模型、虚构页面 ----------
 
 NOW = datetime(2026, 12, 20, 18, 0, tzinfo=timezone.utc)
@@ -335,6 +365,11 @@ def test_a_quote_with_a_corrected_typo_becomes_the_sentence_on_the_page():
     assert out.values["language_requirement"] == line
     other = q(line.replace("2027-28", "2026-27").replace("Studie ", "Studies "))
     assert "language_requirement" in checked({"items": [{"item": "language_requirement", "quotes": [other]}]}, [(A, line)]).pending
+
+
+def test_a_tuition_fee_that_was_not_found_waits_for_checking():
+    out = extracted.combine(CFG, site.Parsed(), site.Parsed(), A)
+    assert out.pending["tuition_fee"] == (extracted.NOT_FOUND, A)
 
 
 def test_school_scores_do_not_fill_in_for_a_language_rule_that_could_not_be_checked():
