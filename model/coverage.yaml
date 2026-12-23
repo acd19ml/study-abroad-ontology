@@ -64,6 +64,7 @@ US-0401-AC6:
 US-0401-AC8:
   - {at: obj.apply.school/国家或地区, p: 项目知识库列表按它分组}
   - nonmodel: 列表页的分组、显示哪些列和排序属于界面（Q-229）
+  - gap: 学校没有“学校简称”属性，工单 28 补（Q-289）
 US-0401-AC9:
   - {at: obj.apply.application_round, p: 一个项目的申请往往分为多个批次}
   - {at: obj.apply.application_round/滚动录取, p: 官网写“额满即止”等、没有固定截止的为是}

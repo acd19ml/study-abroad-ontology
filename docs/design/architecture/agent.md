@@ -2,8 +2,8 @@
 
 - 状态：草稿，待用户审阅。
 - 上层：[总架构](../architecture.md)的“系统全景”；业务语义模型见[语义模型架构](semantic-model.md)，查询、写入和后台任务见[后端架构](backend.md)。
-- 下层：问 AI 的执行流程见 [ask_ai](../modules/ask_ai.md)，回答格式见[回答协议](../modules/ask-ai-answer.md)，语义检索接口见 [semantic](../modules/semantic.md)，大模型调用见 [llm](../modules/llm.md)，AI 产出的确认见 [control](../modules/control.md)。工具的参数、返回和错误处理写在 `modules/agent-tools.md`（本文审阅后写）。
-- 依据：Q-278～Q-282、Q-286，NFR-04、NFR-07、NFR-09、NFR-11～14。
+- 下层：问 AI 的执行流程见 [ask_ai](../modules/ask_ai.md)，回答格式见[回答协议](../modules/ask-ai-answer.md)，语义检索接口见 [semantic](../modules/semantic.md)，大模型调用见 [llm](../modules/llm.md)，AI 产出的确认见 [control](../modules/control.md)。工具的参数、返回和错误处理见[工具与查询](../modules/agent-tools.md)。
+- 依据：Q-278～Q-282、Q-286、Q-289，NFR-04、NFR-07、NFR-09、NFR-11～14。
 
 ## 1. 目标与约束
 
@@ -108,7 +108,7 @@ sequenceDiagram
 | 工具类型 | 功能 | 调用对象 | 发布 1 |
 |---|---|---|---|
 | 查定义 | 检索、读取、关系遍历 | 语义层 | 提供 |
-| 查数据 | 预定义查询、条件查询 | 后端查询入口 | 提供 |
+| 查数据 | 预定义查询、条件查询；按假设的情况求值 | 后端查询入口、规则求值 | 提供 |
 | 执行 | 执行业务活动 | 后端业务活动入口 | 不提供 |
 
 另有两个界面工具：请顾问选择对象、显示业务组件。新增业务能力时修改模型和查询登记，不新增工具。
@@ -167,7 +167,7 @@ sequenceDiagram
 | 项 | 设计 |
 |---|---|
 | 循环 | 使用 LangChain `create_agent`，经自有接口封装（[ADR 0006](../../adr/0006-agent-runtime-langchain.md)） |
-| 上下文 | 系统提示包含回答规则、能力边界和当前对象；业务定义按需检索 |
+| 上下文 | 系统提示包含回答规则、能力边界、预定义查询目录和当前对象；业务定义按需检索 |
 | 会话记忆 | 保留本会话最近几问；不设长期记忆，业务数据以数据库为准 |
 | 限额 | 限制每问步数和工具超时，重复调用去重，见 [ask_ai](../modules/ask_ai.md) 第 8 节 |
 | 无法回答 | 区分三种原因：无数据、模型未定义、功能未上线；不用常识补充业务事实 |
