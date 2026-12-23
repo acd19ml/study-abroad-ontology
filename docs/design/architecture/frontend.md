@@ -1,6 +1,6 @@
 # 前端架构
 
-- 状态：草稿，待用户审阅。
+- 状态：用户已审阅（2026-12-23）。
 - 上层：[总架构](../architecture.md)的“系统全景”。
 - 下层：页面和交互约定见 [docs/ux](../../ux/conventions.md)，接口见[实现设计](../implementation.md)第 2 节，回答中的组件见[回答协议](../modules/ask-ai-answer.md)。
 - 依据：Q-138、Q-280、Q-287，NFR-12。

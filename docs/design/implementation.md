@@ -316,7 +316,7 @@ migrations/              按 model/migrations/ 的迁移声明手写的迁移
 | 1 | [`activity` 业务活动入口](modules/activity.md)、[`rules` 规则与事实](modules/rules.md)、[`projection` 投影](modules/projection.md) | 已审阅 |
 | 2 | [`ps` PS 稿件](modules/ps.md)、[`application` 申请与递交](modules/application.md) | 已审阅 |
 | 3 | [`program_knowledge`](modules/program_knowledge.md)、[`student_profile`](modules/student_profile.md)、[`control`](modules/control.md)、[`tasks`](modules/tasks.md)、[`files`](modules/files.md)、[`llm`](modules/llm.md) | 已审阅 |
-| 4 | [`ask_ai`](modules/ask_ai.md)、[`semantic`](modules/semantic.md)、[`observe`](modules/observe.md)、[`auth`](modules/auth.md)、[`web`](modules/web.md) | 已审阅，共用[回答协议](modules/ask-ai-answer.md)；[工具与查询](modules/agent-tools.md)待审阅 |
+| 4 | [`ask_ai`](modules/ask_ai.md)、[`semantic`](modules/semantic.md)、[`observe`](modules/observe.md)、[`auth`](modules/auth.md)、[`web`](modules/web.md) | 已审阅，共用[回答协议](modules/ask-ai-answer.md)；[工具与查询](modules/agent-tools.md) |
 
 ## 7. 文档怎样跟上代码（Q-264）
 

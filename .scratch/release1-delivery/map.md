@@ -33,7 +33,7 @@
 | [20](issues/20-ai-extract-lingnan-eduhk.md) | 岭南、教大用 AI 抽取 | ready-for-human（已实现并真跑，待用户抽查） | 19 |
 | [21](issues/21-empty-library-trial.md) | 空库端到端试用 | ready-for-human | 20、22 |
 | [22](issues/22-choose-checklist-materials.md) | 发出申请材料清单前勾选适用的材料 | done | 20 |
-| [23](issues/23-implementation-design-gaps.md) | 整理架构文档，补全实现设计 | ready-for-human | — |
+| [23](issues/23-implementation-design-gaps.md) | 整理架构文档，补全实现设计 | resolved | — |
 | [24](issues/24-data-scope.md) | 顾问只看自己负责的学生 | ready-for-human | — |
 | [25](issues/25-shared-queries-components.md) | 页面和问 AI 共用查询，业务组件 | ready-for-human | 23、24、28、29 |
 | [26](issues/26-two-scenes-become-rules.md) | 冲突核实与补充语言成绩改为规则 | ready-for-human | — |

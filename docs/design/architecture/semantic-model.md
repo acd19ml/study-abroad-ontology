@@ -1,6 +1,6 @@
 # 语义模型架构
 
-- 状态：草稿，待用户审阅。
+- 状态：用户已审阅（2026-12-23）。
 - 上层：[总架构](../architecture.md)的“系统全景”；引入业务语义模型的理由见[技术提案](../technical-proposal-release1.md)。
 - 下层：节点、字段和关系的明细见[元模型表格](../generated/metamodel.md)，写法和校验见[元模型标准](../../../model/README.md)，发布格式见 [projection](../modules/projection.md)，检索接口见 [semantic](../modules/semantic.md)。
 - 依据：Q-282～Q-284，NFR-02、NFR-04、NFR-09、NFR-10。

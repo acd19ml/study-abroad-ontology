@@ -7,7 +7,7 @@
 - 层级：本文是架构设计层的决定。方向和约束在[技术提案（发布 1）](technical-proposal-release1.md)和 ADR；接口、数据表、字段在[实现设计](implementation.md)。模块划分在数据表初版之后定，写回第 6 节（Q-175）。
 - 底稿：BA-L1、BA-L2（`model/`）。偏离模型推出的形状处在本文记理由。术语以根目录 [GLOSSARY.md](../../GLOSSARY.md) 为准。
 
-## 系统全景（待用户审阅）
+## 系统全景
 
 本节说明前端、后端、agent 三部分的职责、协作关系和共同约定。各部分的细节：[语义模型架构](architecture/semantic-model.md)、[agent 架构](architecture/agent.md)、[后端架构](architecture/backend.md)、[前端架构](architecture/frontend.md)。
 

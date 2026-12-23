@@ -1,6 +1,6 @@
 # agent 架构
 
-- 状态：草稿，待用户审阅。
+- 状态：用户已审阅（2026-12-23）。
 - 上层：[总架构](../architecture.md)的“系统全景”；业务语义模型见[语义模型架构](semantic-model.md)，查询、写入和后台任务见[后端架构](backend.md)。
 - 下层：问 AI 的执行流程见 [ask_ai](../modules/ask_ai.md)，回答格式见[回答协议](../modules/ask-ai-answer.md)，语义检索接口见 [semantic](../modules/semantic.md)，大模型调用见 [llm](../modules/llm.md)，AI 产出的确认见 [control](../modules/control.md)。工具的参数、返回和错误处理见[工具与查询](../modules/agent-tools.md)。
 - 依据：Q-278～Q-282、Q-286、Q-289，NFR-04、NFR-07、NFR-09、NFR-11～14。
