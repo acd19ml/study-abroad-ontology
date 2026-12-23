@@ -114,7 +114,7 @@ def test_garbled_text_layer_falls_through_to_the_next_step(make):
 
 def test_ocr_text_is_used_when_the_engine_finds_it_usable(make):
     v = FakeVision()
-    c = make(v, ocr=lambda data, ctype: PROSE * 3)
+    c = make(v, ocr=lambda data, ctype, seconds: PROSE * 3)
     f = parsed(c, upload(c, b"\x89PNG\r\n\x1a\nocr-ok", "photo.png", "image/png", vision=True).json()["id"])
     assert (f["status"], f["step"], v.calls) == ("parsed", "ocr", [])
 
@@ -122,7 +122,7 @@ def test_ocr_text_is_used_when_the_engine_finds_it_usable(make):
 def test_ocr_judged_unreliable_moves_on_to_the_vision_model(make):
     """OCR 引擎判定读不准（分辨率不够或有行置信度低，Q-239）返回 None：这一步不算成功。"""
     v = FakeVision()
-    c = make(v, ocr=lambda data, ctype: None)
+    c = make(v, ocr=lambda data, ctype, seconds: None)
     scan = pdf(b"q Q", b"\xff\xd8page\xff\xd9")
     f = parsed(c, upload(c, scan, "scan.pdf", "application/pdf", vision=True).json()["id"])
     assert (f["step"], v.calls) == ("vision", ["image/jpeg"])
@@ -217,3 +217,26 @@ def test_a_short_text_or_word_file_is_taken_as_it_is(make, data, name, ctype):
     c = make()
     f = parsed(c, upload(c, data, name, ctype).json()["id"])
     assert (f["status"], f["text"]) == ("parsed", "做过一段实习。")
+
+
+@pytest.mark.parametrize("limit, value, reason", [("FILES_PARSE_SECONDS", "0.01", "timeout"), ("FILES_PARSE_MEMORY_MB", "1", "memory")])
+def test_a_file_that_takes_too_long_or_too_much_memory_only_affects_itself(make, monkeypatch, limit, value, reason):
+    c = make()
+    monkeypatch.setenv(limit, value)
+    f = parsed(c, upload(c, text_pdf(PROSE * 3), "heavy.pdf", "application/pdf").json()["id"])
+    assert f["task"]["status"] == "waiting_input"  # 转为请顾问粘贴
+    assert f["task"]["result"]["tried"][0]["reason"] == f"unreadable: {reason}"
+    monkeypatch.delenv(limit)
+    f = parsed(c, upload(c, text_pdf(PROSE * 4), "next.pdf", "application/pdf").json()["id"])
+    assert f["status"] == "parsed"
+
+
+def test_memory_taken_while_reading_ends_only_the_child(tmp_path, monkeypatch):
+    """开始时没超、读的过程中才超：子进程自己退出。"""
+    from server.files import reader
+    (tmp_path / "hungry.py").write_text("import sys, time\nfrom server.files import reader\nreader.limit_memory(int(sys.argv[1]))\n"
+                                        "kept = []\nwhile True:\n    kept.append(bytearray(b'x' * 10_000_000))\n    time.sleep(0.005)\n")
+    monkeypatch.setenv("PYTHONPATH", f"{tmp_path}:.")
+    monkeypatch.setenv("FILES_PARSE_MEMORY_MB", "300")
+    with pytest.raises(reader.Unreadable, match="memory"):
+        reader.run_child("hungry", [], b"", 30)

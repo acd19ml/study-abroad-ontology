@@ -5,7 +5,6 @@
 """
 from __future__ import annotations
 
-import io
 import json
 import os
 import time
@@ -18,6 +17,7 @@ from typing import Any, Callable
 import psycopg
 
 from server import tasks
+from server.files import reader
 
 KIND = "file_parse"
 TYPES = {"application/pdf": "pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
@@ -52,7 +52,7 @@ class Deps:
     data_dir: Path
     version: str  # 运行记录的模型版本
     vision: Any = None  # 有 vision_text(task, image, content_type, run_id) 的大模型出口；None 为没配置
-    ocr: Callable[[bytes, str], str | None] | None = None  # ocr(bytes, content_type) -> 文字，读不准时 None；没配置为 None（server.files.ocr，Q-239）
+    ocr: Callable[[bytes, str, float], str | None] | None = None  # ocr(bytes, content_type, 剩余秒数) -> 文字，读不准时 None；没配置为 None（server.files.ocr，Q-239）
 
 
 def store(conn, data_dir: Path, data: bytes, name: str, content_type: str, user_id, vision: bool) -> tuple[str, str]:
@@ -110,68 +110,6 @@ def discard(conn, data_dir: Path, file_ids) -> list[str]:
     return out
 
 
-def _docx_lines(part):
-    """段落与表格按文档中的顺序；表格一行一行读，单元格以制表符隔开，合并的单元格只读一次。"""
-    for block in part.iter_inner_content():
-        if hasattr(block, "rows"):
-            for row in block.rows:
-                cells = list({id(c._tc): c for c in row.cells}.values())
-                yield "\t".join(" ".join(x for x in _docx_lines(c) if x) for c in cells)
-        else:
-            yield block.text
-
-
-def _least_chars(kind, data) -> int | None:
-    """字数门槛用来识别扫描件。纯文本和没有图的 Word 本来就是文字，有字即可。"""
-    if kind == "docx":
-        import docx
-        return None if docx.Document(io.BytesIO(data)).inline_shapes else 1
-    return 1 if kind == "text" else None
-
-
-def _text_layer(kind, data):
-    if kind == "text":
-        return data.decode("utf-8", errors="replace")
-    if kind == "docx":
-        import docx
-        return "\n".join(_docx_lines(docx.Document(io.BytesIO(data))))
-    if kind == "pdf":
-        import pypdf
-        return "\n".join(page.extract_text() or "" for page in pypdf.PdfReader(io.BytesIO(data)).pages)
-    return None
-
-
-def _pdf_jpegs(data):
-    """扫描件每页嵌的 JPEG 原始字节（DCTDecode 不需解码即可送大模型）；其他编码的图像不取（没有装图像库，files.md 第 3 节）。"""
-    import pypdf
-    out = []
-    for page in pypdf.PdfReader(io.BytesIO(data)).pages:
-        xo = (page.get("/Resources") or {}).get("/XObject") or {}
-        for ref in xo.values():
-            o = ref.get_object()
-            filters = o.get("/Filter")
-            filters = filters if isinstance(filters, list) else [filters]
-            if o.get("/Subtype") == "/Image" and filters == ["/DCTDecode"]:
-                out.append(o._data)
-    return out
-
-
-def _images(kind, content_type, data):
-    if kind == "image":
-        return [(data, content_type)]
-    if kind == "pdf":
-        return [(b, "image/jpeg") for b in _pdf_jpegs(data)]
-    return []
-
-
-def _readable(read, *args):
-    """读损坏或加密的文件会抛各种异常（解析库自己的、压缩包的）：一律视为读不了，走兜底链的下一步。"""
-    try:
-        return read(*args), None
-    except Exception as ex:
-        return None, type(ex).__name__
-
-
 def handler(deps: Deps):
     """任务处理函数：识别和看图耗时，在取数步骤做（事务外）；写结果在事务内。"""
     def finish(conn, params, found):
@@ -193,25 +131,32 @@ def handler(deps: Deps):
         def done(step, text):
             return step, text, tried, started, rid
 
-        text, broken = _readable(_text_layer, kind, data)
-        least = None if broken else _least_chars(kind, data)
-        tried.append({"step": "text_layer", "ok": usable(text, least), "chars": len((text or "").strip()),
+        deadline = started + reader.seconds()  # 读取与识别合计的时限；大模型调用另有自己的时限
+        text, plain, broken, images = None, kind == "text", None, [(data, row[1])] if kind == "image" else []
+        if kind == "text":
+            text = data.decode("utf-8", errors="replace")
+        elif kind != "image":
+            try:
+                text, plain, pages = reader.read(kind, data, deadline - time.monotonic())
+                images = [(b, "image/jpeg") for b in pages]
+            except reader.Unreadable as ex:
+                broken = str(ex)
+        # 字数门槛用来识别扫描件；纯文本和没有图的 Word 本来就是文字，有字即可
+        tried.append({"step": "text_layer", "ok": usable(text, 1 if plain else None), "chars": len((text or "").strip()),
                       **({"reason": f"unreadable: {broken}"} if broken else {})})
         if tried[-1]["ok"]:
             return done("text_layer", text)
-        images = _readable(_images, kind, row[1], data)[0] or []
         if deps.ocr is None or not images:
             tried.append({"step": "ocr", "ok": False, "reason": "not_configured" if deps.ocr is None else "no_image"})
         else:
-            pages = [deps.ocr(b, ct) for b, ct in images]
-            read = [t for t in pages if t is not None]
-            if len(read) < len(pages):  # 引擎判定有一页读不准（Q-239）
-                tried.append({"step": "ocr", "ok": False, "reason": "unreliable"})
-            else:
-                text = "\n".join(read)
-                tried.append({"step": "ocr", "ok": usable(text)})
-                if tried[-1]["ok"]:
-                    return done("ocr", text)
+            try:
+                pages = [deps.ocr(b, ct, deadline - time.monotonic()) for b, ct in images]
+                text = None if None in pages else "\n".join(t for t in pages if t is not None)
+                tried.append({"step": "ocr", "ok": usable(text), **({"reason": "unreliable"} if text is None else {})})  # 引擎判定有一页读不准（Q-239）
+            except reader.Unreadable as ex:
+                tried.append({"step": "ocr", "ok": False, "reason": str(ex)})
+            if tried[-1]["ok"]:
+                return done("ocr", text)
         if not params.get("vision") or deps.vision is None or not images:
             reason = "not_allowed" if not params.get("vision") else "not_configured" if deps.vision is None else "no_image"
             tried.append({"step": "vision", "ok": False, "reason": reason})

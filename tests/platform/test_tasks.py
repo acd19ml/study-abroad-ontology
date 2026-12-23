@@ -192,3 +192,35 @@ def test_a_long_task_keeps_its_lease(db, conn):
     with tasks.keep_lease(db, t, clock=lambda: T0 + timedelta(minutes=3), every=0.05):
         time.sleep(0.3)
     assert conn.execute("SELECT lease_until FROM task WHERE id = %s", (tid,)).fetchone()[0] > before
+
+
+def test_a_stuck_task_is_given_up_at_its_time_limit_and_the_worker_moves_on(db, conn):
+    release, done = threading.Event(), threading.Event()
+
+    def stuck(c, params):
+        c.execute("UPDATE task SET error = 'half' WHERE id = %s", (other,))  # 事务中持有锁
+        release.wait(10)
+        try:
+            c.execute("SELECT 1")
+        finally:
+            done.set()
+    tid = tasks.enqueue(conn, "stuck", {}, "a")
+    other = tasks.enqueue(conn, "k", {}, "b")
+    h = {"stuck": stuck, "k": lambda c, params: {}}
+
+    def go(now):
+        return tasks.run_one(conn, h, now, limit=timedelta(seconds=0.3), connect=lambda: psycopg.connect(db, autocommit=True))
+    assert go(T0) == tid
+    assert status(conn, tid) == ("pending", 1)  # 按退避重试
+    assert conn.execute("SELECT error FROM task WHERE id = %s", (tid,)).fetchone()[0].startswith("执行超过")
+    assert go(T0) == other and status(conn, other) == ("done", 1)  # 名额和锁都已释放
+    release.set()
+    assert done.wait(5)
+    assert status(conn, tid) == ("pending", 1)  # 迟到的结果不算
+
+
+def test_a_task_within_its_limit_runs_on_its_own_connection(db, conn):
+    tid = tasks.enqueue(conn, "k", {}, "a")
+    assert tasks.run_one(conn, {"k": lambda c, params: {"n": 1}}, T0, limit=timedelta(seconds=5),
+                         connect=lambda: psycopg.connect(db, autocommit=True)) == tid
+    assert status(conn, tid) == ("done", 1)

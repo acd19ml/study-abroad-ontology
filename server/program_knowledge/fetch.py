@@ -7,16 +7,15 @@
   render       页面要浏览器渲染，生产不取（人工核对；按学校配置声明，见 site）
 """
 import html
-import io
 import os
 import ssl
 from pathlib import Path
 from typing import Any
 
 import httpx
-import pypdf
 import truststore
 
+from server.files import reader
 from server.tasks import Explained
 
 UA = "Mozilla/5.0 (compatible; semantic-apply-sync/0.1)"
@@ -56,9 +55,10 @@ def _verify(url: str):
 def _pdf(url: str, content: bytes) -> str:
     """PDF 转成每行一段的网页，之后与网页同样处理。读不出文字的算取不到，不当作空页。"""
     try:
-        rows = [t for p in pypdf.PdfReader(io.BytesIO(content)).pages for row in p.extract_text().split("\n") if (t := " ".join(row.split()))]
-    except Exception as ex:  # 坏文件的错误种类很多
-        raise FetchFailed(url, "gone", f"PDF 读不出：{type(ex).__name__}") from ex
+        text = reader.read("pdf", content, reader.seconds())[0] or ""
+    except reader.Unreadable as ex:
+        raise FetchFailed(url, "gone", f"PDF 读不出：{ex}") from ex
+    rows = [t for row in text.split("\n") if (t := " ".join(row.split()))]
     if not rows:
         raise FetchFailed(url, "gone", "PDF 里没有文字")
     return "<html><body>" + "".join(f"<p>{html.escape(t)}</p>" for t in rows) + "</body></html>"

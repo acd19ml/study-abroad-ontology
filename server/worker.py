@@ -9,6 +9,7 @@ import logging
 import os
 import threading
 import time
+from datetime import timedelta
 
 import psycopg
 
@@ -19,6 +20,7 @@ log = logging.getLogger(__name__)
 THREADS = 4
 IDLE_SECONDS = 2
 SCHEDULE_EVERY = 60
+TASK_MINUTES = 30  # 一个任务的执行时限；正常最久的是一所学校的同步子任务，几分钟
 
 
 def handlers(projection, registry, extra: dict | None = None) -> dict:
@@ -37,10 +39,14 @@ def drain(db_url: str, projection, registry, now, limit: int = 10_000, extra: di
 
 def _loop(st, h) -> None:
     """一个执行线程：循环领取并执行；连不上数据库等意外不让线程退出。"""
+    limit = timedelta(minutes=float(os.environ.get("TASK_MINUTES", TASK_MINUTES)))
+
+    def connect():
+        return psycopg.connect(st.db_url, autocommit=True)
     while True:
         try:
-            with psycopg.connect(st.db_url, autocommit=True) as c:
-                while tasks.run_one(c, h, st.clock(), lease=lambda t: tasks.keep_lease(st.db_url, t, st.clock)) is not None:
+            with connect() as c:
+                while tasks.run_one(c, h, st.clock(), lambda t: tasks.keep_lease(st.db_url, t, st.clock), limit, connect) is not None:
                     pass
         except Exception:
             log.exception("执行线程出错，稍后继续")

@@ -6,27 +6,26 @@
   低分辨率扫描件 17）。不按页面尺寸判断：只有几行字的宽条图片短边很小，字却清楚；
 - 有一行置信度低于 min_score。
 配置（环境变量）：OCR_ENGINE=rapidocr 启用；OCR_MIN_TEXT_PX（默认 24）、OCR_MIN_SCORE（默认 0.8）、
-OCR_THREADS（默认 2）、OCR_TIMEOUT（秒，默认 120）。
+OCR_THREADS（默认 2）。时限和内存上限与读取文件共用（server.files.reader）。
 """
 from __future__ import annotations
 
 import json
 import os
-import subprocess
 import sys
 from typing import Any
 
+from server.files import reader
+
 
 class RapidOcr:
-    def __init__(self, min_text_px: float = 24, min_score: float = 0.8, threads: int = 2, timeout: float = 120):
-        self.min_text_px, self.min_score, self.threads, self.timeout = min_text_px, min_score, threads, timeout
+    def __init__(self, min_text_px: float = 24, min_score: float = 0.8, threads: int = 2):
+        self.min_text_px, self.min_score, self.threads = min_text_px, min_score, threads
 
-    def read(self, data: bytes, content_type: str) -> str | None:
-        r = subprocess.run([sys.executable, "-m", "server.files.ocr", str(self.threads)],
-                           input=data, capture_output=True, timeout=self.timeout)
-        if r.returncode:
-            raise RuntimeError(f"OCR 子进程失败：{r.stderr.decode(errors='replace')[-500:]}")
-        out = json.loads(r.stdout.decode().strip().splitlines()[-1])
+    def read(self, data: bytes, content_type: str, timeout: float | None = None) -> str | None:
+        """超时或超过内存抛 reader.Unreadable。"""
+        found = reader.run_child("server.files.ocr", [str(self.threads)], data, reader.seconds() if timeout is None else timeout)
+        out = json.loads(found.decode().strip().splitlines()[-1])
         if out.get("unreliable") or not out["lines"] or out["line_px"] < self.min_text_px:
             return None
         if min(score for _, score in out["lines"]) < self.min_score:
@@ -40,7 +39,7 @@ def from_env() -> RapidOcr | None:
     if os.environ.get("OCR_ENGINE", "").lower() != "rapidocr":
         return None
     return RapidOcr(float(os.environ.get("OCR_MIN_TEXT_PX", 24)), float(os.environ.get("OCR_MIN_SCORE", 0.8)),
-                    int(os.environ.get("OCR_THREADS", 2)), float(os.environ.get("OCR_TIMEOUT", 120)))
+                    int(os.environ.get("OCR_THREADS", 2)))
 
 
 def _child(threads: int) -> dict:
@@ -63,4 +62,5 @@ def _child(threads: int) -> dict:
 
 
 if __name__ == "__main__":
-    print(json.dumps(_child(int(sys.argv[1])), ensure_ascii=False))
+    reader.limit_memory(int(sys.argv[1]))
+    print(json.dumps(_child(int(sys.argv[2])), ensure_ascii=False))
