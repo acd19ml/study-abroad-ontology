@@ -9,7 +9,7 @@
 
 ## 系统全景（待用户审阅）
 
-本节说明前端、后端、agent 三部分的职责、协作关系和共同约定。各部分的细节：[语义模型架构](architecture/semantic-model.md)、[agent 架构](architecture/agent.md)、[后端架构](architecture/backend.md)。
+本节说明前端、后端、agent 三部分的职责、协作关系和共同约定。各部分的细节：[语义模型架构](architecture/semantic-model.md)、[agent 架构](architecture/agent.md)、[后端架构](architecture/backend.md)、[前端架构](architecture/frontend.md)。
 
 ```mermaid
 flowchart TB
@@ -17,6 +17,7 @@ flowchart TB
   subgraph FE[前端]
     PAGE[业务页面] --- COMP[组件]
     CHAT[问 AI 对话] --- COMP
+    DATA[数据层]
   end
   subgraph BE[后端]
     API[接口层：登录、契约]
@@ -33,8 +34,9 @@ flowchart TB
   DB[(PostgreSQL 与原始文件)]
   LLM[境内大模型]
   U --> PAGE & CHAT
-  PAGE -->|查询、操作| API
-  CHAT -->|提问| API
+  PAGE & CHAT --> DATA
+  DATA -->|查询、操作、提问| API
+  API -.->|变化通知、流式回答| DATA
   API --> Q & ACT & RUN
   TOOL -->|登录身份、查询参数| Q
   ACT -->|登记| TASK
@@ -346,11 +348,13 @@ flowchart TB
       WEB[网页接口进程]
       WK[后台任务进程]
       PG[(PostgreSQL)]
+      RD[(Redis)]
     end
     FS[(数据盘：原始文件、投影)]
     NG --> WEB
     WEB --> PG
     WK --> PG
+    WK -->|变化通知| RD --> WEB
     WEB --> FS
     WK --> FS
   end
@@ -475,7 +479,8 @@ flowchart TB
 |---|---|
 | 单台服务器是单点，宕机期间不可用、同步延后 | 每日备份、恢复演练；单顾问场景可接受，迁企业时再扩展 |
 | 学校官网反爬或访问不稳 | 同步失败的项标待核对并提醒；顾问可手动重新同步 |
-| 任务表轮询有延迟 | 上传后页面显示“解析中”；轮询间隔写在配置中 |
+| 后台任务完成有延迟 | 上传后页面显示“解析中”，完成后经变化通知刷新 |
+| Redis 不可用时通知中断 | 不影响业务写入；页面在提交后、切回窗口时仍重新查询（ADR 0008） |
 | LangChain 升级带来不兼容变更 | 锁定版本；只经项目自己的运行时接口调用；后备为自写最小循环 |
 | 投影版本与代码版本不一致 | 投影随代码一起部署，运行记录写模型版本号；代码版本随生产镜像补上（工单 15） |
 | 各任务模型未定；OCR 引擎只在开发机上测过 | 任务模型实现阶段按样本和金标比较后选定；OCR 已按虚构样本选定 RapidOCR 小模型（Q-239），上线前在部署环境复测耗时和内存；接口可替换 |
@@ -491,6 +496,7 @@ flowchart TB
 | AI 只写两个后台活动；问 AI 只读；规则运行时读取；文件解析兜底；官网同步不兜底到大模型 | Q-193 |
 | 写入只有一个入口；控制层；投影 | Q-194 |
 | 角色：顾问、运营 | Q-196 |
+| 页面经 Redis 通知后重新查询；任务表不变 | ADR 0008、Q-287 |
 | 登录、Docker Compose 加 Nginx、租约与重试、备份 | Q-197 |
 
 方向见 ADR 0003 第 3 节，未启用的报“未启用”。全部检查由一条命令 `scripts/gate` 运行（工单 04），任一拦截即退出非零；`scripts/install-hooks` 装进本地提交前钩子，不接持续集成。

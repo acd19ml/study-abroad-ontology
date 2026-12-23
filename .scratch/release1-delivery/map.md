@@ -21,7 +21,7 @@
 | [08](issues/08-f3-f7-ps-application.md) | F3～F7 PS 与申请 | resolved（工作台与 PS 页余项在 14） | 07 |
 | [09](issues/09-f8-ask-ai.md) | F8 问 AI | resolved（推理图侧栏在 10 第 2 段完成，Q-246） | 08 |
 | [10](issues/10-f9-observe.md) | F9 观测与反馈 | resolved | 09 |
-| [11](issues/11-release-acceptance.md) | 发布验收 | ready-for-agent | 10、12、13、14、15、18～28 |
+| [11](issues/11-release-acceptance.md) | 发布验收 | ready-for-agent | 10、12、13、14、15、18～29 |
 | [12](issues/12-school-page-config.md) | 扩充学校与页面配置 | resolved | 06 |
 | [13](issues/13-model-gaps-reliability.md) | 模型缺口与可靠性 | resolved | 10 |
 | [14](issues/14-workbench-ps-page.md) | 补齐工作台和 PS 稿件页 | resolved | 13 |
@@ -35,7 +35,8 @@
 | [22](issues/22-choose-checklist-materials.md) | 发出申请材料清单前勾选适用的材料 | done | 20 |
 | [23](issues/23-implementation-design-gaps.md) | 整理架构文档，补全实现设计 | ready-for-human | — |
 | [24](issues/24-data-scope.md) | 顾问只看自己负责的学生 | ready-for-human | — |
-| [25](issues/25-shared-queries-components.md) | 页面和问 AI 共用查询，业务组件 | ready-for-human | 23、24、28 |
+| [25](issues/25-shared-queries-components.md) | 页面和问 AI 共用查询，业务组件 | ready-for-human | 23、24、28、29 |
 | [26](issues/26-two-scenes-become-rules.md) | 冲突核实与补充语言成绩改为规则 | ready-for-human | — |
 | [27](issues/27-parse-time-limit.md) | 文件解析的执行时限与子进程 | ready-for-human | — |
 | [28](issues/28-model-migration.md) | 现有模型迁移到新的元模型 | ready-for-human | 26 |
+| [29](issues/29-data-layer-notification.md) | 前端数据层与变化通知 | ready-for-human | 24 |
