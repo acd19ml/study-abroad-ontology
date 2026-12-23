@@ -2,7 +2,7 @@
 
 Status: ready-for-human
 Type: task
-Blocked by: 26；元模型其余 21 种节点的说明（Q-285）
+Blocked by: 26
 出处：Q-284。排在工单 25、11 之前。记录：2026-12-23。
 
 `model/metamodel.yaml` 已定义新的结构，`model/contexts/apply/` 的内容、`validate.py`、`semantic_index.py` 和投影生成脚本仍是原来的结构。
@@ -21,7 +21,11 @@ Blocked by: 26；元模型其余 21 种节点的说明（Q-285）
 | 活动 `inputs` | `needs` 所需信息、`reads` 参考 |
 | 活动 `outputs` | `post.creates` 创建；其余能从写入、转换推出，删除 |
 | 活动 `post.attributes` | `post.writes`；“判断达标”写入业务事实 |
-| 活动 `params` | 并入 `needs` |
+| 活动 `params` | 并入 `needs`；就是某个记录属性的，写 `attribute` 指向它（Q-285） |
+| 活动 `post.emits` | 不是每次成功都产生的，写 `when`、`when_check`（Q-285） |
+| 状态 `note` | `description` |
+| 状态转换的 `when` | 与活动的 `pre` 相同的删除 |
+| 事件 `payload` | 每项写成 `name` |
 | 活动 `acts_on` | 全部填写 |
 | 事实 `rule` | `definition` |
 | 规则 `strength` | 删除（取值全部相同） |
@@ -31,7 +35,7 @@ Blocked by: 26；元模型其余 21 种节点的说明（Q-285）
 | 业务流 `value_stream` | 删除，由价值流的 `flows` 反推 |
 | 业务流 `activities` | 更正操作标 `kind: correction` |
 | 各处 `untested`、关系 `deferred_to` | 移到模型之外的文件 |
-| 属性类型“引用”“角色” | 改为关系 |
+| 属性类型“引用”“角色” | 改为“引用”关系，终点可以是角色：负责顾问、修正人、目标批次、最终版本（Q-285）；后两个已有同义的关系，合并 |
 
 **内容问题**
 - 用业务用语改写含有页面、按钮、库表等说法的文字（30 多处）。
@@ -41,6 +45,8 @@ Blocked by: 26；元模型其余 21 种节点的说明（Q-285）
 - 四个列表改为业务对象：更正记录、递交记录改正、申请进展、材料要求。表结构已是子表，编号与列的对应保持不变，不丢数据。
 - 关系上的业务事实“是否要提醒”改挂到业务对象；挂到哪个对象，动手时先问用户。
 - 策略“恢复时补提醒”的条件“放弃期间有变化”写成表达式。
+- 业务能力 `boundary` 中“尚未定义”的内容移到 PRD 未决问题，只留明确不做的。
+- 方案的判断指引“按客户意愿”“同上”没有说明怎样判断，动手时列出来问用户。
 - 顾问角色的说明改为多位顾问，各自负责自己的学生（Q-278）。
 
 ## 完成条件

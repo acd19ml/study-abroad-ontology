@@ -35,10 +35,9 @@ def problems(m: dict) -> list[str]:
                 out.append(f"{owner}.{f} 的枚举取值与类型不一致")
             if "required" in d and "required_when" in d:
                 out.append(f"{owner}.{f} 同时写了 required 和 required_when")
-    explained = {k for k, n in nodes.items() if "definition" in n}
-    for k in explained:
-        out += [f"节点 {k} 缺少说明 {x}" for x in ("include_when", "exclude", "example") if not nodes[k].get(x)]
-    for owner, fields in [("common", m["common"]), *((k, nodes[k]["fields"]) for k in explained)]:
+    for k in nodes:
+        out += [f"节点 {k} 缺少说明 {x}" for x in ("definition", "include_when", "exclude", "example") if not nodes[k].get(x)]
+    for owner, fields in [("common", m["common"]), *((k, n["fields"]) for k, n in nodes.items())]:
         for f, d in fields.items():
             needed = ["meaning", "example"] + ([] if d.get("required") else ["when_empty"])
             out += [f"{owner}.{f} 缺少说明 {x}" for x in needed if not d.get(x)]
@@ -47,6 +46,7 @@ def problems(m: dict) -> list[str]:
     keys = [r["key"] for r in m["relations"]]
     out += [f"关系编号重复：{k}" for k in sorted({k for k in keys if keys.count(k) > 1})]
     for r in m["relations"]:
+        out += [f"关系 {r['key']} 缺少说明 {x}" for x in ("meaning", "example") if not r.get(x)]
         ends = r["from"] + ([] if r["to"] == "any_ba" else r["to"])
         out += [f"关系 {r['key']} 指向未定义的节点 {x}" for x in ends if x not in nodes]
         if r["max"] != "n" and r["min"] > r["max"]:
@@ -75,30 +75,28 @@ def render(m: dict) -> str:
                             for f, vs in d["required_when"].items())
         return "是" if d.get("required") else ""
 
-    def field_rows(fields, explained):
+    def field_rows(fields):
         for f, d in fields.items():
             kind = m["types"][d["type"]]
             if "enum" in d:
                 kind += "：" + "、".join(label(v, e) for v, e in d["enum"].items())
-            if not explained:
-                yield f"| `{f}` | {kind} | {required(d)} | {cell(d.get('note') or d.get('meaning', ''))} |"
-                continue
             how = [d.get("how"), d.get("not_here") and "**不写在这里**：" + d["not_here"], d.get("when_empty") and "**不填**：" + d["when_empty"]]
             yield (f"| `{f}` | {kind} | {required(d)} | {cell(d['meaning'])} | {cell('<br>'.join(x for x in how if x))} | {cell(d['example'])} |")
 
-    def field_table(fields, explained):
+    def field_table(fields):
         if not fields:
             return []
-        head = (["| 字段 | 类型 | 必填 | 含义 | 怎样写 | 例子 |", "|---|---|---|---|---|---|"] if explained
-                else ["| 字段 | 类型 | 必填 | 说明 |", "|---|---|---|---|"])
-        rows = ["", *head, *field_rows(fields, explained)]
+        rows = ["", "| 字段 | 类型 | 必填 | 含义 | 怎样写 | 例子 |", "|---|---|---|---|---|---|", *field_rows(fields)]
         for f, d in fields.items():
-            if explained and "enum" in d:
+            if "item" in d:
+                rows += ["", f"`{f}` 每项的组成：", "",
+                         *(f"- `{k}`{'（必填）' if x.get('required') else ''}：{x['meaning']}。" for k, x in d["item"].items())]
+            if "enum" in d:
                 rows += ["", f"`{f}` 的取值：", "", *(f"- {label(v, e)}：{e['meaning']}。" for v, e in d["enum"].items())]
         return rows
 
     def relation_table(key):
-        rs = [r for r in m["relations"] if key in r["from"] and "meaning" in r]
+        rs = [r for r in m["relations"] if key in r["from"]]
         if not rs:
             return []
         return ["", "从它出发的关系：", "", "| 关系 | 到 | 含义 | 容易混淆 | 例子 |", "|---|---|---|---|---|",
@@ -107,7 +105,7 @@ def render(m: dict) -> str:
     out = ["# 元模型：节点、字段和关系", "",
            "由 `model/metamodel.py` 从 [`model/metamodel.yaml`](../../../model/metamodel.yaml) 生成，不手改。"
            "结构和理由见[语义模型架构](../architecture/semantic-model.md)，书写约定见[元模型标准](../../../model/README.md)。", "",
-           "## 1. 节点", "", "业务节点共有的字段：", *field_table(m["common"], True)]
+           "## 1. 节点", "", "有编号前缀的节点共有的字段：", *field_table(m["common"])]
     for c, meaning in m["cells"].items():
         out += ["", f"### {c}：{meaning}"]
         for key, n in ((k, n) for k, n in nodes.items() if n["cell"] == c):
@@ -117,13 +115,9 @@ def render(m: dict) -> str:
             if n.get("owner"):
                 facts.append(f"属于{nodes[n['owner']]['name']}")
             out += ["", f"#### {n['name']}", "", "；".join(facts) + "。"]
-            explained = "definition" in n
-            if explained:
-                out += ["", f"- **定义**：{n['definition']}。", f"- **怎样判断**：{n['include_when']}。",
-                        f"- **不包括**：{n['exclude']}。", f"- **例子**：{n['example']}。"]
-            out += field_table(n["fields"], explained)
-            if explained:
-                out += relation_table(key)
+            out += ["", f"- **定义**：{n['definition']}。", f"- **怎样判断**：{n['include_when']}。",
+                    f"- **不包括**：{n['exclude']}。", f"- **例子**：{n['example']}。"]
+            out += field_table(n["fields"]) + relation_table(key)
     groups: dict[str, list] = {"同一格内": [], "跨格": []}
     for r in m["relations"]:
         a = {nodes[x]["cell"] for x in r["from"]}
@@ -135,7 +129,7 @@ def render(m: dict) -> str:
         for r in rs:
             count = str(r["min"]) if r["min"] == r["max"] else f"{r['min']}..{r['max']}"
             how = "、".join(f"`{x}`" for x in r["at"].split("、")) if "at" in r else r["by"]
-            extra = "；".join(filter(None, [r.get("note") or r.get("meaning"), "带字段：" + "，".join(f"{k}（{v}）" for k, v in r["fields"].items()) if "fields" in r else None]))
+            extra = "；".join(filter(None, [r["meaning"], "；".join(f"`{k}` 为 {'、'.join(v)} 时必填" for k, v in r.get("required_when", {}).items()), "带字段：" + "，".join(f"{k}（{v}）" for k, v in r["fields"].items()) if "fields" in r else None]))
             out.append(f"| {names(r['from'])} | {r['name']} | {names(r['to'])} | {count} | {how} | {extra} |")
     out += ["", "## 3. 约束", "", *(f"{i}. {c}。" for i, c in enumerate(m["constraints"], 1)), ""]
     return "\n".join(out)
