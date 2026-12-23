@@ -39,4 +39,4 @@
 | [26](issues/26-two-scenes-become-rules.md) | 冲突核实与补充语言成绩改为规则 | ready-for-human | — |
 | [27](issues/27-parse-time-limit.md) | 文件解析的执行时限与子进程 | ready-for-human | — |
 | [28](issues/28-model-migration.md) | 现有模型迁移到新的元模型 | ready-for-human | 26 |
-| [29](issues/29-data-layer-notification.md) | 前端数据层与变化通知 | ready-for-human | 24 |
+| [29](issues/29-data-layer-redis.md) | 前端数据层与 Redis | ready-for-human | 24 |
