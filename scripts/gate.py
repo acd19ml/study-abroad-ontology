@@ -42,7 +42,7 @@ def run_together(checks, meanwhile):
 def main():
     py = sys.executable
     checks = [("模型校验", [py, "model/validate.py"], ROOT, lambda r: "错误 0 条" in r.stdout)]
-    checks += [(f"生成物与模型一致（{gen}）", [py, f"model/{gen}.py", "--check"], ROOT, None) for gen in ("tables", "states", "projection")]
+    checks += [(f"生成物与模型一致（{gen}）", [py, f"model/{gen}.py", "--check"], ROOT, None) for gen in ("tables", "states", "projection", "metamodel")]
     # 每个测试各建自己的库，按目录分两份同时跑；两份合起来是 pyproject.toml 的 testpaths
     checks += [("测试（平台、迁移与数据表明细、投影与库结构）", [py, "-m", "pytest", "-q", "tests/platform", "tests/db"], ROOT, None),
                ("测试（业务模块与业务链路）", [py, "-m", "pytest", "-q", "tests/modules"], ROOT, None)]

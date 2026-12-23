@@ -15,6 +15,7 @@
 | 某个模块的输入、输出、状态、出错处理 | [modules/](modules/) 下同名文件 |
 | 问 AI 的回答由谁产生、怎样引用 | [回答协议](modules/ask-ai-answer.md) |
 | 表的列、约束，状态怎样转换 | [数据表明细](generated/data-tables.md)、[状态机](generated/states.md)，由脚本生成，不手改 |
+| 模型允许有哪些节点、字段和关系 | [元模型表格](generated/metamodel.md)，由脚本生成，不手改 |
 
 ## 计划中的文档
 

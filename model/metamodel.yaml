@@ -1,0 +1,312 @@
+# 元模型：业务语义模型允许有哪些节点、字段、关系和约束（Q-284）。
+# 字段与关系的可读表格由 model/metamodel.py 生成到 docs/design/generated/metamodel.md，不手改生成的文件。
+#
+# 节点 nodes
+#   name 名称；cell 所在的格（领域-环节）；source 来源：authored 人工编写 / collected 从代码或数据库采集
+#   id 编号的写法；when 同一编号前缀下用哪个字段区分类型；owner 不单独编号的成员所属的节点
+#   fields：type 见 types；required 是否必填；enum 取值
+# 关系 relations
+#   from、to 起点和终点的节点类型；min、max 数量（max: n 为不限）；at 在 YAML 中写在起点的哪个键
+#   by 不手写的关系怎样得到；fields 关系自带的字段
+
+cells:
+  BA-L1: 业务是什么
+  BA-L2: 有多个合规方案时由谁选
+  BA-L3: 业务上能执行什么
+  AA-L1: 由哪段程序实现
+  AA-L3: 怎样调用接口
+  IA-L1: 数据存在哪里
+
+types:
+  text: 文本
+  key: 编号
+  enum: 枚举
+  bool: 是或否
+  expr: 受限表达式（ADR 0001）
+  values: 取值列表，每项有编号和名称
+  items: 结构化列表，每项的组成见说明
+  map: 名称到取值的对应
+
+common:   # BA 节点共有；按 owner 归属的成员没有 id
+  id: {type: key, required: true, note: 启用后不改、不复用}
+  name: {type: text, required: true}
+  status: {type: enum, required: true, enum: {draft: 草稿, active: 生效, deprecated: 停用}}
+  refs: {type: items, required: true, note: 出处：需求条目或业务陈述的编号}
+  description: {type: text, note: 其他字段不能表达的说明}
+
+nodes:
+  # ---- BA-L1 范围
+  context:
+    {name: 限界上下文, cell: BA-L1, source: authored, id: ctx, fields: {scope: {type: text, required: true, note: 范围}}}
+  value_stream:
+    {name: 价值流, cell: BA-L1, source: authored, id: vs, fields: {outcome: {type: text, required: true, note: 业务结果}}}
+  flow:
+    name: 业务流
+    cell: BA-L1
+    source: authored
+    id: flow
+    fields:
+      start: {type: key, note: 主对象的起点状态；持续进行的流程不填}
+      end: {type: key, note: 主对象的终点状态}
+  capability:
+    {name: 业务能力, cell: BA-L1, source: authored, id: cap, fields: {boundary: {type: text, required: true, note: 不提供或未定义的内容}}}
+  # ---- BA-L1 结构
+  object:
+    name: 业务对象
+    cell: BA-L1
+    source: authored
+    id: obj
+    fields:
+      retired_keys: {type: items, note: 已停用、不得复用的成员编号}
+      maintained_by: {type: text, note: 不由业务活动写入时由谁维护}
+  attribute:
+    name: 记录属性
+    cell: BA-L1
+    source: authored
+    owner: object
+    fields:
+      key: {type: key, required: true, note: 所属对象内唯一}
+      type: {type: enum, required: true, enum: {文本: 文本, 数值: 数值, 日期: 日期, 时间: 时间, 枚举: 枚举, 列表: 同类值的列表, 文件: 文件}, note: 业务类型，不是数据库类型；每项有多个字段的列表另建业务对象}
+      values: {type: values, note: 类型为枚举时必填}
+      meaning: {type: text, note: 名称不足以说明含义时填写}
+      when_empty: {type: text, note: 未录入时的含义}
+  state:
+    name: 状态
+    cell: BA-L1
+    source: authored
+    owner: object
+    fields:
+      key: {type: key, required: true, note: 固定为 status}
+      values: {type: values, required: true}
+      initial: {type: text, required: true, note: 初始状态}
+      transitions: {type: items, required: true, note: 每项含 from、to、by（引起转换的业务活动）、refs；有条件时加 when 和 when_check}
+      note: {type: text}
+  term:
+    name: 业务术语
+    cell: BA-L1
+    source: authored
+    id: term
+    fields:
+      definition: {type: text, required: true, note: 固定为 GLOSSARY.md，定义只写在那里}
+      aliases: {type: items, note: 别名，与 GLOSSARY.md 一致}
+  # ---- BA-L1 行为
+  activity:
+    name: 业务活动
+    cell: BA-L1
+    source: authored
+    id: act
+    fields:
+      needs: {type: items, note: 所需信息：做这件事的人这次提供的信息。每项含 name、meaning，可有 values（业务取值）和 by（调用方输入、AI 理解、系统）；不写参数名和数据类型}
+      pre: {type: text, note: 前置条件的文字}
+      pre_check: {type: expr, note: 前置条件的表达式}
+      execution_level: {type: enum, enum: {自动执行: 自动执行, 执行后复核: 执行后复核, 执行前确认: 执行前确认, 仅人工: 仅人工}, note: AI 参与的程度；执行角色为系统时不填，其余必填}
+      post.effect: {type: text, required: true, note: 结果说明}
+      post.fixed: {type: map, note: 由系统写入的固定值}
+  role:
+    {name: 角色, cell: BA-L1, source: authored, id: role, fields: {kind: {type: enum, required: true, enum: {human: 人, agent: AI, system: 系统}}}}
+  event:
+    {name: 事件, cell: BA-L1, source: authored, id: evt, fields: {payload: {type: items, required: true, note: 携带的数据}}}
+  policy:
+    name: 策略
+    cell: BA-L1
+    source: authored
+    id: pol
+    fields:
+      schedule: {type: text, note: 定时策略的周期；没有触发事件时必填}
+      when: {type: text, note: 触发条件的文字}
+      when_check: {type: expr, note: 触发条件的表达式}
+  extension:
+    name: 扩展点
+    cell: BA-L1
+    source: authored
+    id: ext
+    owner: object
+    fields:
+      meaning: {type: text, note: 用途；没有落实某条规则时必填}
+      input: {type: map, required: true, note: 输入，用业务对象和属性表示}
+      output: {type: map, required: true, note: 输出，用业务对象和属性表示}
+      varies_by: {type: text, note: 有多套实现时按什么区分，如学校}
+      on_failure: {type: text, required: true, note: 失败时的业务要求，不写重试方式}
+  # ---- BA-L1 判断依据
+  constraint_rule:
+    name: 约束规则
+    cell: BA-L1
+    source: authored
+    id: rule
+    when: {use: constraint}
+    fields:
+      condition: {type: text, required: true, note: 条件的文字}
+      check: {type: expr, note: 条件的表达式}
+      params: {type: map, note: 条件中不在模型里的输入及其来源}
+      result: {type: enum, required: true, enum: {deny: 拒绝, flag: 提示, escalate: 转人工, allow: 允许}}
+      scope: {type: enum, enum: {整次: 拦截整次活动, 逐项: 只剔除违反的项}, note: 缺省为整次}
+  calculation_rule:
+    name: 计算规则
+    cell: BA-L1
+    source: authored
+    id: rule
+    when: {use: calculation}
+    fields:
+      condition: {type: text, required: true, note: 适用条件}
+      check: {type: expr, note: 可以用表达式表示的排序}
+      result: {type: text, required: true, note: 算法说明}
+  fact:
+    name: 业务事实
+    cell: BA-L1
+    source: authored
+    id: fact
+    fields:
+      values: {type: values, required: true, note: 可能的取值}
+      definition: {type: text, required: true, note: 口径的文字}
+      expr: {type: expr, required: true, note: 口径的表达式}
+      when_missing: {type: text, required: true, note: 缺数据时的取值}
+      retained: {type: bool, required: true, note: 业务上是否要保留当时的结论}
+      params: {type: map, note: 口径中不在模型里的输入及其来源}
+  # ---- BA-L2
+  scene:
+    {name: 决策场景, cell: BA-L2, source: authored, id: scn, fields: {}}
+  plan:
+    name: 方案
+    cell: BA-L2
+    source: authored
+    id: plan
+    owner: scene
+    fields:
+      tradeoff: {type: text, required: true, note: 取舍}
+      selection: {type: enum, required: true, enum: {human: 人选定, ai: AI 推荐, default: 默认}}
+      guidance: {type: text, note: 判断指引；由人选定时必填}
+      outside: {type: text, note: 在系统外办理的内容}
+  recognize_rule:
+    name: 场景识别规则
+    cell: BA-L2
+    source: authored
+    id: rule
+    when: {use: recognize}
+    fields:
+      condition: {type: text, required: true}
+      check: {type: expr}
+  enable_rule:
+    name: 方案启用规则
+    cell: BA-L2
+    source: authored
+    id: rule
+    when: {use: enable}
+    fields:
+      condition: {type: text, required: true}
+      check: {type: expr}
+  # ---- BA-L3
+  logical_tool:
+    name: 逻辑工具
+    cell: BA-L3
+    source: authored
+    id: tool
+    fields:
+      kind: {type: enum, required: true, enum: {query: 查询, action: 操作}, note: 操作类由业务活动推出，不手写}
+      purpose: {type: text, required: true, note: 用途}
+      needs: {type: items, note: 所需信息，写法同业务活动}
+      returns: {type: items, required: true, note: 返回的内容，用业务对象、属性和业务事实表示}
+  # ---- AA、IA
+  interface:
+    name: 接口
+    cell: AA-L1
+    source: collected
+    fields:
+      operation_id: {type: key, required: true}
+      address: {type: text, required: true, note: 方法和路径}
+      parameters: {type: items, note: 参数名、业务名称、类型、是否必填、可选值}
+      response: {type: items, note: 返回结构}
+      technical: {type: text, note: 不对应业务活动或查询时的原因}
+  handler:
+    {name: 处理函数, cell: AA-L1, source: collected, fields: {registered_as: {type: key, required: true, note: 注册时写的业务活动编号}}}
+  physical_tool:
+    name: 物理工具
+    cell: AA-L3
+    source: collected
+    fields:
+      parameter_map: {type: map, required: true, note: 所需信息与接口参数的对应，按业务名称匹配}
+      return_map: {type: map, required: true, note: 接口返回与业务名称的对应}
+  table:
+    name: 表
+    cell: IA-L1
+    source: collected
+    fields:
+      key: {type: key, required: true, note: 表名}
+      constraints: {type: items, note: 主键和唯一约束}
+      technical: {type: text, note: 不对应业务对象时的原因}
+  column:
+    name: 列
+    cell: IA-L1
+    source: collected
+    owner: table
+    fields:
+      key: {type: key, required: true, note: 列名}
+      type: {type: text, required: true, note: 数据库类型}
+      nullable: {type: bool, required: true}
+
+relations:
+  # ---- BA-L1 格内
+  - {key: context_of, name: 包含, from: [context], to: any_ba, min: 0, max: n, by: 编号中的上下文}
+  - {key: flows, name: 包含, from: [value_stream], to: [flow], min: 1, max: n, at: flows}
+  - {key: activities, name: 包含, from: [flow], to: [activity], min: 1, max: n, at: activities, fields: {序号: 列表中的位置, kind: main 主要步骤；correction 更正操作}}
+  - {key: main_object, name: 主对象, from: [flow], to: [object], min: 1, max: 1, at: main_object}
+  - {key: members, name: 包含, from: [object], to: [attribute, state, extension], min: 0, max: n, at: attributes、states、extension_points}
+  - {key: identity, name: 由…标识, from: [object], to: [attribute, object], min: 1, max: n, at: identity}
+  - {key: composition, name: 组合, from: [object], to: [object], min: 0, max: n, at: relations, fields: {id: 编号, name: 名称, cardinality: 基数}, note: 成员随所属对象存在}
+  - {key: reference, name: 引用, from: [object], to: [object], min: 0, max: n, at: relations, fields: {id: 编号, name: 名称, cardinality: 基数}, note: 指向独立存在的对象}
+  - {key: association, name: 关联, from: [object], to: [object], min: 0, max: n, at: relations, fields: {id: 编号, name: 名称, cardinality: 基数}, note: 两个独立对象之间的联系}
+  - {key: recorded_by, name: 由…录入, from: [attribute], to: [role], min: 0, max: 1, at: recorded_by, note: 只在没有业务活动写入时填写}
+  - {key: capability, name: 属于, from: [activity], to: [capability], min: 1, max: 1, at: capability}
+  - {key: role, name: 由…执行, from: [activity], to: [role], min: 1, max: 1, at: role}
+  - {key: confirmed_by, name: 由…确认, from: [activity], to: [role], min: 0, max: 1, at: confirmed_by}
+  - {key: acts_on, name: 作用于, from: [activity], to: [object], min: 1, max: 1, at: acts_on}
+  - {key: reads, name: 参考, from: [activity], to: [object, fact], min: 0, max: n, at: reads}
+  - {key: creates, name: 创建, from: [activity], to: [object], min: 0, max: n, at: post.creates}
+  - {key: writes, name: 写入, from: [activity], to: [attribute, fact, object], min: 0, max: n, at: post.writes, note: 指向业务对象时表示写入多对多引用}
+  - {key: removes, name: 删除, from: [activity], to: [object], min: 0, max: n, at: post.removes}
+  - {key: transitions, name: 转换, from: [activity], to: [state], min: 0, max: n, by: 状态的 transitions.by}
+  - {key: emits, name: 产生, from: [activity], to: [event], min: 0, max: n, at: post.emits}
+  - {key: trigger, name: 由…触发, from: [policy], to: [event], min: 0, max: n, at: trigger}
+  - {key: then, name: 发起, from: [policy], to: [activity, scene], min: 1, max: 1, at: then}
+  - {key: constrains, name: 约束, from: [constraint_rule], to: [activity, object], min: 1, max: n, at: applies_to}
+  - {key: protects, name: 保护, from: [constraint_rule], to: [object], min: 0, max: 1, at: protects, note: 保护的对象与约束的对象不同时填写}
+  - {key: enforced_by, name: 由…执行检查, from: [constraint_rule], to: [activity], min: 0, max: 1, at: enforced_by, note: 条件与该活动的前置条件相同}
+  - {key: calculates, name: 适用于, from: [calculation_rule], to: [object], min: 1, max: n, at: applies_to}
+  - {key: of, name: 属于, from: [fact], to: [object], min: 1, max: 1, at: of}
+  - {key: basis, name: 依据, from: [fact], to: [object, attribute], min: 0, max: n, at: basis, note: 保留结论时一并记录}
+  - {key: rejudge_on, name: 因…重新判定, from: [fact], to: [event], min: 0, max: n, at: rejudge_on}
+  - {key: serves, name: 用于, from: [extension], to: [activity], min: 1, max: n, at: serves}
+  - {key: implements_rule, name: 落实, from: [extension], to: [constraint_rule, calculation_rule, fact], min: 0, max: 1, at: implements}
+  - {key: maps_to, name: 对应, from: [term], to: any_ba, min: 0, max: 1, at: maps_to}
+  - {key: refers, name: 条件引用, from: [activity, policy, state, constraint_rule, calculation_rule, fact, recognize_rule, enable_rule], to: [attribute, state, fact, object], min: 0, max: n, by: 表达式中引用的名称}
+  # ---- BA-L2 格内
+  - {key: plans, name: 候选, from: [scene], to: [plan], min: 2, max: n, at: plans}
+  - {key: recognizes, name: 识别, from: [recognize_rule], to: [scene], min: 1, max: 1, at: result}
+  - {key: enables, name: 启用, from: [enable_rule], to: [plan], min: 1, max: 1, at: result}
+  - {key: chosen_by, name: 由…选定, from: [plan], to: [role], min: 0, max: 1, at: chosen_by, note: 由人选定时必填}
+  # ---- 跨格
+  - {key: handles, name: 办理, from: [plan], to: [logical_tool], min: 0, max: n, at: maps.yaml}
+  - {key: derives, name: 推出, from: [activity], to: [logical_tool], min: 1, max: 1, by: 每个业务活动推出一个操作类逻辑工具}
+  - {key: queries, name: 查询, from: [logical_tool], to: [object], min: 0, max: n, at: queries, note: 查询类至少一个}
+  - {key: binds, name: 绑定, from: [logical_tool], to: [physical_tool], min: 0, max: 1, by: 名称相同；没有绑定表示尚未上线}
+  - {key: calls, name: 调用, from: [physical_tool], to: [interface], min: 1, max: 1, by: 接口的 operationId}
+  - {key: activity_interface, name: 实现, from: [activity], to: [interface], min: 0, max: 1, by: operationId 等于活动编号的最后一段}
+  - {key: activity_handler, name: 实现, from: [activity], to: [handler], min: 0, max: 1, by: 注册时写的活动编号}
+  - {key: object_table, name: 实现, from: [object], to: [table], min: 0, max: 1, by: 表名等于对象编号的最后一段}
+  - {key: member_column, name: 实现, from: [attribute, state], to: [column], min: 0, max: 1, by: 列名等于成员编号}
+  - {key: relation_column, name: 实现, from: [object], to: [column], min: 0, max: n, by: 组合和引用对应的外键列}
+  - {key: fact_table, name: 实现, from: [fact], to: [table], min: 0, max: 1, by: 保留结论的业务事实对应的事实表}
+  # ---- IA-L1 格内
+  - {key: columns, name: 包含, from: [table], to: [column], min: 1, max: n, by: 数据库结构}
+  - {key: foreign_key, name: 外键, from: [table], to: [table], min: 0, max: n, by: 数据库结构}
+
+constraints:
+  - 只使用本文件定义的节点、字段和关系，类型、数量和取值符合定义
+  - 编号唯一，启用后不改、不复用；BA 节点标明出处
+  - 一项定义只写在所属节点上，其他节点引用它
+  - BA 节点不写接口、表和页面的细节
+  - 状态转换由业务活动引起，每个状态都能到达
+  - 写入的属性和业务事实存在；每个属性有写入它的业务活动、录入角色或维护来源
+  - 条件只引用已有的属性、状态、业务事实和业务对象，或声明过的所需信息和输入
+  - 有文字条件的，能写成表达式的必须写；关键例子的计算结果与期望一致
+  - 业务活动、业务对象、接口和表，没有对应的实现或业务定义时写明原因
+  - 已上线的逻辑工具绑定到存在的接口，所需信息与接口参数能够对应
