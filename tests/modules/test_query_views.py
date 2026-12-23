@@ -1,11 +1,14 @@
 """预定义查询给大模型的一面（agent-tools.md 第 4、5、7 节）：每个查询的正常、没有找到、参数错误、超出数据范围。"""
 import json
+import re
+from datetime import date, datetime, timezone
 
 import psycopg
 import pytest
 
 from server import auth
 from server.shapes import mismatches
+from server.views import shown
 
 from .test_chains import env  # noqa: F401
 from .test_ps import NOW, _ins
@@ -46,6 +49,7 @@ def test_a_student_is_found_by_name_and_shows_the_same_next_step_as_the_page(env
     assert row["申请"]["id"] == aid and row["项目"] == {"类型": "申请项目", "id": pid, "名称": "香港浸会大学 · 虚构项目"}
     assert (row["状态"], row["下一步"], row["剩余天数"]) == ("准备中", page["next"]["text"], page["days_left"])
     detail = ask("学生详情", 学生="虚构学生")["数据"]
+    assert row["达标判断"] == "未知" == page["eligibility"]
     assert detail["申请"] == [{k: v for k, v in row.items()}] and detail["学业状态"] == "本科在读"
     assert ask("申请列表", 学生="没有这个人") == {"状态": "没有找到", "使用的条件": {"学生": "没有这个人"}}
     assert ask("学生详情")["错误"] == [{"参数": "学生", "原因": "没有填写"}]
@@ -97,6 +101,13 @@ def test_drafts_and_a_draft_give_their_check_and_the_body_only_when_asked(env, a
     assert len(ask("PS 版本详情", 版本=vid, 含正文=True)["数据"]["正文"].split()) == 6
     [item] = ask("工作台待办")["数据"]["列表"]
     assert (item["类别"], item["对象"]["id"]) == ("检查不合格", vid) and "超出上限" in item["说明"]
+    assert "虚构项目" in item["对象"]["名称"] and re.fullmatch(r"\d{4}-\d\d-\d\d \d\d:\d\d", item["发生时间"])
+
+
+def test_values_read_like_the_page_shows_them():
+    at = datetime(2026, 12, 23, 20, 15, tzinfo=timezone.utc)
+    assert shown({"甲": True, "乙": [False, at, "2026-12-23T20:15:17.02+00:00"], "丙": date(2026, 1, 2), "丁": "2026-12-23", "戊": 1, "己": None}) == {
+        "甲": "是", "乙": ["否", "2026-12-24 04:15", "2026-12-24 04:15"], "丙": "2026-01-02", "丁": "2026-12-23", "戊": 1, "己": None}
 
 
 def test_a_program_gives_its_contents_first_then_the_asked_parts_with_sources(env, ask):  # noqa: F811
@@ -105,8 +116,8 @@ def test_a_program_gives_its_contents_first_then_the_asked_parts_with_sources(en
     for item in ("language_requirement", "language_scores:雅思"):
         _ins(ask.db, "requirement_item_source", program_requirement_id=rid, item=item, source_page="https://example.test/e", source_scope="school", verified_at=NOW)
     out = ask("项目详情", 项目="虚构项目")["数据"]
-    assert {x["内容"]: (x["有内容"], x["待核对"]) for x in out["目录"]}["语言要求"] == (True, False)
-    assert {x["内容"]: x["待核对"] for x in out["目录"]}["PS 要求"] is True and "按分支" not in out
+    assert {x["内容"]: (x["有内容"], x["待核对"]) for x in out["目录"]}["语言要求"] == ("是", "否")
+    assert {x["内容"]: x["待核对"] for x in out["目录"]}["PS 要求"] == "是" and "按分支" not in out
     [branch] = ask("项目详情", 项目=pid, 内容=["语言要求", "PS 要求"])["数据"]["按分支"]
     lang = branch["语言要求"]
     assert lang["各考试"][0]["最低分"] == "6.5" and lang["待核对原因"] is None and len(lang["出处"]) == 1

@@ -13,12 +13,14 @@ FOCUS = re.compile(r"f\d+")
 
 
 def _walk(value, path: list[str]):
-    """按键名或从 1 起的位置逐级取值；取不到返回 (False, None)。"""
+    """按键名或从 1 起的位置逐级取值；取不到返回 (False, None)。漏写了一层时，这个键只在一处出现才取。"""
     for step in path:
         if isinstance(value, dict) and step in value:
             value = value[step]
         elif isinstance(value, list) and step.isdigit() and 1 <= int(step) <= len(value):
             value = value[int(step) - 1]
+        elif isinstance(value, dict) and len(inside := [v for v in value.values() if isinstance(v, dict) and step in v]) == 1:
+            value = inside[0][step]
         else:
             return False, None
     return True, value

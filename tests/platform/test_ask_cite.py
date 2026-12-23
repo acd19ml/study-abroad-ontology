@@ -39,3 +39,9 @@ def test_made_up_paths_and_unknown_ids_are_marked_unsupported_in_place():
     assert [x["ok"] for x in r["refs"]] == [True, False, False, False]
     assert r["unsupported"] == 3
     assert all(x["value"] is None for x in r["refs"][1:])
+
+
+def test_a_path_missing_one_level_resolves_only_when_there_is_a_single_place_it_can_mean():
+    returns = {"t1": {"数据": {"甲": {"要求": {"分数": [{"最低": 6}], "备注": "x"}, "费用": {"备注": "y"}}}}}
+    r = resolve("[[t1.甲.分数.1.最低]]，[[t1.甲.备注]]，[[t1.甲.最低]]", returns, {}, describe)
+    assert [(x["ok"], x["value"]) for x in r["refs"]] == [(True, 6), (False, None), (False, None)]

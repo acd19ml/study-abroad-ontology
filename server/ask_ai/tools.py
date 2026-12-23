@@ -297,7 +297,7 @@ class Tools:
         run.touch([f.id for f in self.facts_of(o.name)])
         out = views.listed(views.Listing(pks, lambda pk: {}), {k: v for k, v in args.items()}, ["条件"]) if len(pks) > len(shown) else {"共": len(pks), "已列出": len(pks)}
         notes = [out.pop("说明", None), f"内容较长、没有列出的属性：{'、'.join(sorted(left))}；按 id 只查一个对象时列出" if left else None]
-        return {"列表": rows}, {**{k: v for k, v in out.items() if k not in ("状态", "数据")}, **({"说明": "；".join(x for x in notes if x)} if any(notes) else {})}
+        return {"列表": views.shown(rows)}, {**{k: v for k, v in out.items() if k not in ("状态", "数据")}, **({"说明": "；".join(x for x in notes if x)} if any(notes) else {})}
 
     @staticmethod
     def progress(run, done: int, total: int) -> bool:

@@ -6,6 +6,8 @@ import psycopg
 from server.projection import ObjectSpec, Projection
 from server.scope import NotVisible, Scope
 
+NAME_DEPTH = 6  # 起名称时最多沿几层关系
+
 
 class Instances:
     def __init__(self, p: Projection, scope: Scope, conn):
@@ -44,7 +46,7 @@ class Instances:
         if head in o.members and o.members[head].column:
             v = row.get(o.members[head].column)
             return None if v is None else str(o.members[head].name_of(v))
-        if head not in o.relations or depth >= 3:
+        if head not in o.relations or depth >= NAME_DEPTH:
             return None
         found = self.related(o, head, row)
         if found is None:

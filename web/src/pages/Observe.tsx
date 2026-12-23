@@ -9,7 +9,7 @@ import { PageFrame } from "./PageFrame";
 import { KIND, STATUS, when, yuan } from "./observe-labels";
 
 type Row = { id: string; kind: string; activity_id: string | null; actor: string | null; outcome: string; status: string | null;
-  unsupported: number; model_version: string; started_at: string; duration_ms: number | null; cost: number; feedback: number;
+  unsupported: number; model_version: string; started_at: string; duration_ms: number | null; cost: number; costly?: boolean; feedback: number;
   question: string | null; hidden: boolean; hidden_at: string | null };
 
 type Options = { model_versions: string[]; activities: string[] };
@@ -61,7 +61,7 @@ export function Observe() {
         { title: "内容", render: (_, r) => <Link to={`/observe/runs/${r.id}`}>{r.question ?? (r.activity_id ? <ElementName id={r.activity_id} /> : r.id.slice(0, 8))}</Link> },
         { title: "状态", width: 90, render: (_, r) => { const [n, c] = STATUS[r.status ?? r.outcome] ?? [r.status ?? r.outcome, "default"]; return <Tag color={c}>{n}</Tag>; } },
         { title: "越界", dataIndex: "unsupported", width: 60, render: (v) => (v ? <Tag color="red">{v}</Tag> : null) },
-        { title: "费用", dataIndex: "cost", width: 90, render: yuan },
+        { title: "费用", dataIndex: "cost", width: 120, render: (v, r) => <>{yuan(v)} {r.costly && <Tag color="orange">偏高</Tag>}</> },
         { title: "耗时", dataIndex: "duration_ms", width: 110, render: (v) => (v == null ? "—" : `${v} ms`) },
         { title: "反馈", dataIndex: "feedback", width: 60, render: (v) => (v ? <Tag color="orange">答错了 {v}</Tag> : null) },
         { title: "标记", width: 100, render: (_, r) => (r.hidden ? <Tag>已删除会话</Tag> : null) },

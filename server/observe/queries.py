@@ -59,13 +59,13 @@ def register(q) -> None:
             SELECT r.id::text, r.kind, r.activity_id, r.actor, r.via, r.outcome, r.detail->>'status',
                    coalesce((r.detail->>'unsupported')::int, 0), r.model_version, r.started_at, r.duration_ms,
                    coalesce(l.cost, 0)::float, f.n,
-                   coalesce(r.detail->>'question', (SELECT question FROM conversation_message WHERE run_id = r.id))
+                   coalesce(r.detail->>'question', (SELECT question FROM conversation_message WHERE run_id = r.id)), {VIEWS["costly"]}
             FROM run r
             LEFT JOIN LATERAL (SELECT sum(cost) AS cost FROM llm_call WHERE run_id = r.id) l ON true
             LEFT JOIN LATERAL (SELECT count(*) AS n FROM run_feedback WHERE run_id = r.id) f ON true
             WHERE {" AND ".join(where)} ORDER BY {order} LIMIT {LIMIT}""", args).fetchall()
         keys = ("id", "kind", "activity_id", "actor", "via", "outcome", "status", "unsupported", "model_version",
-                "started_at", "duration_ms", "cost", "feedback", "question")
+                "started_at", "duration_ms", "cost", "feedback", "question", "costly")
         out: list[dict] = [dict(zip(keys, r)) for r in rows]
         hidden = _hidden(ctx.conn, [x["id"] for x in out if x["kind"] == "ask"])
         for x in out:

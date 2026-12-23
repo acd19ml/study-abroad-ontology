@@ -10,5 +10,9 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 
+def local(at: datetime) -> datetime:
+    return at.astimezone(ZoneInfo(os.environ.get("APP_TIMEZONE", "Asia/Shanghai")))
+
+
 def local_day(now: datetime) -> date:
-    return now.astimezone(ZoneInfo(os.environ.get("APP_TIMEZONE", "Asia/Shanghai"))).date()
+    return local(now).date()

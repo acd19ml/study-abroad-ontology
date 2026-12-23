@@ -37,7 +37,7 @@ const page = (path: string) => render(
 );
 
 const ROW = { id: "r1", kind: "ask", activity_id: null, actor: "consultant", via: "page", outcome: "ok", status: "completed",
-  unsupported: 1, model_version: "v1", started_at: "2026-12-21T08:00:00Z", duration_ms: 900, cost: 0.25, feedback: 1,
+  unsupported: 1, model_version: "v1", started_at: "2026-12-21T08:00:00Z", duration_ms: 900, cost: 0.25, costly: true, feedback: 1,
   question: "能递交吗", hidden: true, hidden_at: null };
 
 test("the run list switches views and opens a run", async () => {
@@ -48,6 +48,7 @@ test("the run list switches views and opens a run", async () => {
   expect(calls.some((c) => c.path.includes("view=overreach"))).toBe(true);
   const tr = row.closest("tr")!;
   expect(within(tr).getByText("¥0.2500")).toBeTruthy();
+  expect(within(tr).getByText("偏高")).toBeTruthy();
   expect(within(tr).getByText("已删除会话")).toBeTruthy();
   expect(screen.getByRole("tab", { name: "答错了（归因在线下）" })).toBeTruthy();
   await userEvent.click(within(tr).getByRole("link", { name: "能递交吗" }));

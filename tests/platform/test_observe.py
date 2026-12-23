@@ -67,6 +67,7 @@ def test_the_four_views_pick_the_runs_the_model_owner_needs_to_look_at(app):
     assert ids(op.get("/api/runs?kind=ask&since=2026-12-05&until=2026-12-06")) == [cheap_ask, stopped_over]
 
     rows = {x["id"]: x for x in op.get("/api/runs").json()["runs"]}
+    assert {i for i, x in rows.items() if x["costly"]} == {dear_bg, dear_ask}  # 列表中也标出
     assert rows[stopped_over]["status"] == "stopped" and rows[overreach]["unsupported"] == 2
     assert rows[cheap_ask]["cost"] == pytest.approx(0.19) and rows[cheap_ask]["feedback"] == 1
     assert rows[cheap_ask]["actor"] == "consultant"

@@ -6,14 +6,17 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
+from datetime import date, datetime
 from typing import Any, Callable
 
 from server import schema
+from server.calendar_day import local
 from server.schema import error
 from server.scope import NotVisible
 
-__all__ = ["Component", "Listing", "Stop", "View", "absent", "answer", "choose", "error", "flag", "invalid", "params", "several", "text"]
+__all__ = ["Component", "Listing", "Stop", "View", "absent", "answer", "choose", "error", "flag", "invalid", "params", "several", "shown", "text"]
 
 LIST_LIMIT = 20  # 列表一次给大模型的条数
 SIZE_LIMIT = 12000  # 一次返回的字数，超过时只给目录
@@ -97,6 +100,24 @@ def size(v) -> int:
     return len(json.dumps(v, ensure_ascii=False, default=str))
 
 
+INSTANT = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:?\d\d)")
+
+
+def shown(v) -> Any:
+    """值的统一写法：是否写“是、否”，时间写使用者所在时区的年月日和时分。"""
+    if isinstance(v, dict):
+        return {k: shown(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [shown(x) for x in v]
+    if isinstance(v, bool):
+        return "是" if v else "否"
+    if isinstance(v, str) and INSTANT.fullmatch(v):
+        v = datetime.fromisoformat(v)
+    if isinstance(v, datetime):
+        return f"{local(v) if v.tzinfo else v:%Y-%m-%d %H:%M}"
+    return v.isoformat() if isinstance(v, date) else v
+
+
 def answer(view: View, ctx, args: dict) -> dict:
     """执行一个视图，按统一结构返回。NotVisible 与没有找到的结果相同，不透露对象存在。"""
     args = schema.drop_empty(args)
@@ -110,6 +131,7 @@ def answer(view: View, ctx, args: dict) -> dict:
         return absent(args).result
     if isinstance(out, Listing):
         return listed(out, args, [k for k in view.schema["properties"] if k not in args])
+    out = shown(out)
     if size(out) > SIZE_LIMIT and view.parts:
         parts = {k: size(v) for k, v in view.parts(out).items()}
         if len(parts) > 1:
@@ -120,8 +142,8 @@ def answer(view: View, ctx, args: dict) -> dict:
 def listed(out: Listing, conditions: dict, filters: list[str]) -> dict:
     if not out.rows:
         return absent(conditions).result
-    shown = [out.make(r) for r in out.rows[:LIST_LIMIT]]
-    r = {"状态": OK, "数据": {**out.more, "列表": shown}, "共": len(out.rows), "已列出": len(shown)}
-    if len(shown) < len(out.rows):
+    some = [shown(out.make(r)) for r in out.rows[:LIST_LIMIT]]
+    r = {"状态": OK, "数据": {**shown(out.more), "列表": some}, "共": len(out.rows), "已列出": len(some)}
+    if len(some) < len(out.rows):
         r |= {"使用的条件": conditions, "可用的筛选": filters, "说明": "没有全部列出，请缩小条件或说明只列出一部分"}
     return r

@@ -84,7 +84,12 @@ def one_application(conn, aid) -> dict:
 
 
 def facts(ctx, aid) -> dict:
-    return {k: ctx.fact(f, (APP, str(aid))) for k, f in FACTS.items()}
+    """各业务事实的取值名称。"""
+    out = {}
+    for k, f in FACTS.items():
+        v = ctx.fact(f, (APP, str(aid)))
+        out[k] = ctx.p.fact_by_id(f).values.get(v, v)
+    return out
 
 
 def today_of(p, target, conn) -> date | None:
