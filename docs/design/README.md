@@ -17,6 +17,7 @@
 | 某个模块的输入、输出、状态、出错处理 | [modules/](modules/) 下同名文件 |
 | 有哪些角色和权限，各能访问哪些数据 | [auth](modules/auth.md) |
 | 问 AI 有哪些工具和查询，参数、返回和出错怎样处理 | [工具与查询](modules/agent-tools.md) |
+| 问 AI 的上下文怎样组成，失败怎样重试和继续，留下什么记录 | [问 AI 的执行](modules/ask-ai-run.md) |
 | 问 AI 的回答由谁产生、怎样引用 | [回答协议](modules/ask-ai-answer.md) |
 | 表的列、约束，状态怎样转换 | [数据表明细](generated/data-tables.md)、[状态机](generated/states.md)，由脚本生成，不手改 |
 | 模型允许有哪些节点、字段和关系 | [元模型表格](generated/metamodel.md)，由脚本生成，不手改 |
