@@ -14,6 +14,7 @@
 | 前端怎样分层，组件怎样共用，数据怎样刷新 | [前端架构](architecture/frontend.md) |
 | 接口、数据表、工程约定 | [实现设计](implementation.md) |
 | 某个模块的输入、输出、状态、出错处理 | [modules/](modules/) 下同名文件 |
+| 有哪些角色和权限，各能访问哪些数据 | [auth](modules/auth.md) |
 | 问 AI 有哪些工具和查询，参数、返回和出错怎样处理 | [工具与查询](modules/agent-tools.md) |
 | 问 AI 的回答由谁产生、怎样引用 | [回答协议](modules/ask-ai-answer.md) |
 | 表的列、约束，状态怎样转换 | [数据表明细](generated/data-tables.md)、[状态机](generated/states.md)，由脚本生成，不手改 |
