@@ -8,7 +8,7 @@
 |---|---|
 | 为什么做、为什么选这个方案 | [技术提案](technical-proposal-release1.md)；难回退的决定在 [ADR](../adr/) |
 | 系统整体由什么组成、怎样协作、怎样部署 | [总架构](architecture.md)，从“系统全景”看起 |
-| 业务语义模型的结构、构建和消费 | [语义模型架构](architecture/semantic-model.md)；字段和写法见[元模型标准](../../model/README.md) |
+| 业务语义模型的结构、构建和消费 | [语义模型架构](architecture/semantic-model.md)；写成什么、何时改元模型见[元模型标准](../standards/metamodel.md)；字段和写法见[编写约定](../../model/README.md) |
 | 使用大模型的功能怎样分层、编排、评测和观测 | [agent 架构](architecture/agent.md) |
 | 学生资料经过哪些环节，怎样保护，保存多久 | [数据保护](architecture/data-protection.md) |
 | 后端怎样分层，读写经过哪些检查，模块怎样协作 | [后端架构](architecture/backend.md) |
