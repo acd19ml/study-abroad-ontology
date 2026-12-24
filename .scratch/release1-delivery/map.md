@@ -21,7 +21,7 @@
 | [08](issues/08-f3-f7-ps-application.md) | F3～F7 PS 与申请 | resolved（工作台与 PS 页余项在 14） | 07 |
 | [09](issues/09-f8-ask-ai.md) | F8 问 AI | resolved（推理图侧栏在 10 第 2 段完成，Q-246） | 08 |
 | [10](issues/10-f9-observe.md) | F9 观测与反馈 | resolved | 09 |
-| [11](issues/11-release-acceptance.md) | 发布验收 | ready-for-agent | 10、12、13、14、15、18～30 |
+| [11](issues/11-release-acceptance.md) | 发布验收 | ready-for-agent | 10、12、13、14、15、18～41，以及 Q-304 改到上线前的需求 |
 | [12](issues/12-school-page-config.md) | 扩充学校与页面配置 | resolved | 06 |
 | [13](issues/13-model-gaps-reliability.md) | 模型缺口与可靠性 | resolved | 10 |
 | [14](issues/14-workbench-ps-page.md) | 补齐工作台和 PS 稿件页 | resolved | 13 |
@@ -52,3 +52,5 @@
 | [39](issues/39-names-to-llm.md) | 发给大模型前学生姓名换成代号，显示时换回（录入真实学生前） | needs-info（见 Q-302、Q-303） | 40 |
 | [40](issues/40-english-name.md) | 学生的英文姓名（录入真实学生前） | needs-info（见 Q-302、Q-303） | — |
 | [41](issues/41-run-retention.md) | 运行记录的原文到期删除（录入真实学生前） | needs-info（见 Q-302、Q-303） | — |
+
+原定上线后的需求改到上线前（Q-304）。范围确认后依次做原型走查、业务语义模型变更、验收问题、设计，设计确认后再建工单。
