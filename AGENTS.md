@@ -9,7 +9,7 @@
 | 步骤 | 做什么 | 写到哪里 | 完成标准 |
 |---|---|---|---|
 | 1 事实 | 记下用户的原话、结论和依据 | `docs/scenarios/first-scenario/questions.md`；原始陈述放 `docs/sources/` | 用户说的和 Agent 推断的分开写，推断标“待确认” |
-| 2 需求 | 写成用户故事、验收标准、业务规则、非功能需求，并排进某次发布 | [PRD](docs/requirements/product-requirements-v0.1.md)；新术语先进 `GLOSSARY.md` | 每条可检验、有出处、已排期；范围由用户确认 |
+| 2 需求 | 按[需求标准](docs/standards/requirements.md)写成用户故事、验收标准、业务规则、非功能需求，并排进某次发布 | [PRD](docs/requirements/product-requirements-v0.1.md)；新术语先进 `GLOSSARY.md` | 每条可检验、有出处、已排期；范围由用户确认 |
 | 3 影响判断 | 建工单，逐项回答下表 | `.scratch/release1-delivery/` 工单开头 | 每项写明是或否，“否”的写理由；权限、学生资料、费用、已有数据四项都查过 |
 | 4 设计 | 按下表从上到下，只做回答为“是”的 | 见下表 | 见下表 |
 | 5 编码 | 先写失败的测试再实现 | `server/`、`web/`、`tests/` | 验收标准逐条有测试或走查证明；`scripts/gate` 通过；改了提示词、工具或业务定义的，在独立会话重跑评测 |
@@ -55,7 +55,7 @@
 | PRD | 要什么、为什么、怎样算做到、何时发布 | 接口、表、技术做法 |
 | `GLOSSARY.md` | 业务术语的唯一定义 | 需求、规则 |
 | `docs/adr/` | 已确认且难以回退的决定；正文写后不改 | 日常设计 |
-| `docs/standards/` | 各类内容的核心问题、判断原则、边界判例；改动该类内容前必须先读。已有[元模型](docs/standards/metamodel.md)、[语义挖掘](docs/standards/semantic-mining.md)、[语义消费](docs/standards/semantic-consumption.md) | 进度、讨论过程 |
+| `docs/standards/` | 各类内容的核心问题、判断原则、边界判例；改动该类内容前必须先读。已有[需求](docs/standards/requirements.md)、[元模型](docs/standards/metamodel.md)、[语义挖掘](docs/standards/semantic-mining.md)、[语义消费](docs/standards/semantic-consumption.md) | 进度、讨论过程 |
 | `docs/design/` | 怎样实现，以及理由 | 进度、讨论过程、白皮书和外部文章的引用 |
 | `.scratch/` 工单 | 任务、进度、完成情况；格式见 `docs/agents/` | 新的需求或设计决定 |
 | `docs/standard/revisions.md` | 白皮书的问题和修订建议 | 本产品的需求 |
