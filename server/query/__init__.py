@@ -163,7 +163,7 @@ class Queries:
     def run(self, name: str, subject, conn, /, **params):
         q = self._queries[name]
         ctx = self.context(subject, conn)
-        if q.scope == OPERATOR and subject.role != auth.OPERATOR:
+        if q.scope == OPERATOR and not subject.has(auth.OPERATOR):
             raise NotVisible()
         if isinstance(q.scope, Of) and not ctx.scope.visible(conn, q.scope.obj, params[q.scope.param]):
             raise NotVisible()

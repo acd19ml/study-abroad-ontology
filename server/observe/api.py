@@ -30,7 +30,7 @@ def mount(app) -> None:
                   model_version: str | None = None, since: str | None = None, until: str | None = None,
                   min_cost: float | None = None, sort: str | None = Query(None, pattern="^(time|cost)$"),
                   s=Depends(subject), c=Depends(conn)):
-        if s.role != OWNER_ROLE:
+        if not s.has(OWNER_ROLE):
             return _forbidden()
         if view and view not in VIEWS:
             return JSONResponse({"kind": "bad_view", "detail": f"视图只能是 {list(VIEWS)}"}, status_code=422)
@@ -39,7 +39,7 @@ def mount(app) -> None:
 
     @api.get("/runs/{id}", operation_id="get_run")
     def get_run(id: str, s=Depends(subject), c=Depends(conn)):
-        if s.role != OWNER_ROLE:
+        if not s.has(OWNER_ROLE):
             return _forbidden()
         return query("run_detail", s, c, id=id)
 
@@ -70,7 +70,7 @@ def mount(app) -> None:
     @api.post("/runs/{id}/reveal-advisor", operation_id="reveal_run_actor")
     def reveal(id: str, reason: str = Body("", embed=True), s=Depends(subject), c=Depends(conn)):
         """查看这一运行是谁做的、谁反馈的（Q-246 第 4 项）：原因必填，先留痕再返回，同一事务。"""
-        if s.role != OWNER_ROLE:
+        if not s.has(OWNER_ROLE):
             return _forbidden()
         if not reason.strip():
             return JSONResponse({"kind": "reason", "detail": "请写明查看原因"}, status_code=422)

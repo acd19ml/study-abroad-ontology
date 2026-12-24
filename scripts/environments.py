@@ -28,7 +28,8 @@ SERVER = "postgresql://apply:apply-local@127.0.0.1:54329"
 CONTAINER = "semantic-db-1"
 # 环境 -> 数据库、Redis 库号、前端端口、后端端口、账号
 ENVS = {
-    "test": ("semantic_test", 2, 5175, 8031, [("trial", "consultant"), ("trial2", "consultant"), ("owner", "operator")]),
+    "test": ("semantic_test", 2, 5175, 8031, [("trial", "consultant"), ("trial2", "consultant"), ("owner", "operator"),
+                                                  ("admin", "consultant,operator")]),
     "production": ("semantic_production", 3, 5176, 8032, [("consultant", "consultant"), ("owner", "operator")]),
 }
 
@@ -63,7 +64,7 @@ def init(name: str) -> None:
         environment.mark(c, name)
         for line in accounts.read_text().splitlines():
             login, password, role = line.split()
-            auth.create_user(c, login, role, password)
+            auth.create_user(c, login, tuple(role.split(",")), password)
     print(f"{name} 环境已建立，账号和密码在 {accounts}")
 
 
@@ -85,6 +86,7 @@ def running(name: str, part: str) -> int | None:
 def start(name: str) -> None:
     env = settings(name)
     environment.check(env)
+    migrate(env["DATABASE_URL"])
     for part, (cmd, cwd) in processes(name).items():
         if running(name, part):
             continue

@@ -74,11 +74,11 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
         return s
 
     app.state.dep_conn, app.state.dep_subject = conn, subject
-    app.state.operator_routes = {"me", "projection_labels"}  # 运营账号能用的接口，其余一律拒绝；观测台登记自己的
+    app.state.operator_routes = {"me", "projection_labels"}  # 只有运营角色的账号能用的接口，其余一律拒绝；观测台登记自己的
 
     def scope(request: Request, s: auth.Subject = Depends(subject)):
-        """除登录外的接口都先登录；运营账号只能用登记过的（auth.md 第 2 节、Q-256），新加的接口默认不开放。"""
-        if s.role == auth.OPERATOR and request.scope["route"].operation_id not in app.state.operator_routes:
+        """除登录外的接口都先登录；没有 consultant 角色的只能用登记过的（auth.md 第 2 节、Q-256），新加的接口默认不开放。"""
+        if not s.has(auth.CONSULTANT) and request.scope["route"].operation_id not in app.state.operator_routes:
             raise Forbidden()
 
     api, entry = APIRouter(prefix="/api", dependencies=[Depends(scope)]), APIRouter(prefix="/api")
@@ -101,7 +101,7 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
 
     @api.get("/me", operation_id="me")
     def me(s: auth.Subject = Depends(subject)):
-        return {"user_id": s.user_id, "login": s.login, "role": s.role, "environment": environment}
+        return {"user_id": s.user_id, "login": s.login, "roles": s.roles, "environment": environment}
 
     @api.get("/projection/labels", operation_id="projection_labels")
     def labels(s: auth.Subject = Depends(subject)):

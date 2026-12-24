@@ -42,3 +42,4 @@
 | [29](issues/29-data-layer-redis.md) | 前端数据层与 Redis | resolved | 24 |
 | [30](issues/30-same-name-students.md) | 同名学生的区分 | resolved | 24 |
 | [31](issues/31-environments.md) | 测试环境与生产环境分开，虚构学生 | resolved | 21 |
+| [32](issues/32-roles-permissions.md) | 兼任顾问和运营的账号，补全权限设计 | ready-for-human | 31 |

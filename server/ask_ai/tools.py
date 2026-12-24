@@ -464,7 +464,7 @@ def build(q: Queries, semantic: Semantic, db_url: str) -> list[ToolSpec]:
             with psycopg.connect(db_url, options=f"-c statement_timeout={STATEMENT_TIMEOUT}") as c:
                 c.read_only = True
                 try:
-                    out = getattr(Tools(q, semantic, auth.Subject(user, "", role), c), name)(args, run)
+                    out = getattr(Tools(q, semantic, auth.Subject(user, "", (role,)), c), name)(args, run)
                 except views.Stop as s:
                     return s.result
                 except NotVisible:

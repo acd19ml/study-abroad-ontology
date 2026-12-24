@@ -182,7 +182,7 @@ erDiagram
   app_user {
     uuid id PK
     text login UK "登录名"
-    text role "角色"
+    text[] roles "角色，可以有多个"
   }
 ```
 
@@ -200,7 +200,7 @@ erDiagram
   app_user {
     uuid id PK
     text login UK "登录名"
-    text role "角色"
+    text[] roles "角色，可以有多个"
   }
   student {
     uuid id PK

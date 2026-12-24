@@ -1,6 +1,5 @@
 """查询入口与数据范围（模块设计 query.md）：假投影 + 测试库，盒子按 keeper 列归人，物品、盖子随盒子，标签（可以不属于盒子）也沿关系归属。"""
 from datetime import datetime, timezone
-from types import SimpleNamespace
 
 import psycopg
 import pytest
@@ -19,7 +18,7 @@ CREATE TABLE lid (id int PRIMARY KEY, box_id int NOT NULL UNIQUE REFERENCES box(
 INSERT INTO box (id, color, keeper) VALUES (1, 'red', 'a'), (2, 'blue', 'b');
 INSERT INTO item VALUES (11, 1, 3, 'x'), (21, 2, 4, 'y'), (22, 2, 5, 'z');
 """
-A, B, OP = (SimpleNamespace(user_id=u, role=r) for u, r in (("a", "consultant"), ("b", "consultant"), ("o", auth.OPERATOR)))
+A, B, OP = (auth.Subject(u, "", (r,)) for u, r in (("a", "consultant"), ("b", "consultant"), ("o", auth.OPERATOR)))
 
 
 @pytest.fixture

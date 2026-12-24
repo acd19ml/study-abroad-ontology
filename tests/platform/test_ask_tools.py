@@ -279,6 +279,6 @@ def test_an_instance_leads_to_the_nearest_instance_that_has_a_page(tools, empty_
     """对话中的对象“在页面中打开”：有的对象没有自己的页面，沿模型中的到一关联找到最近的、有页面的那个。"""
     from server.auth import Subject
     with psycopg.connect(empty_db) as c:
-        at = tools.q.context(Subject("", "", "consultant"), c).at
+        at = tools.q.context(Subject("", "", ("consultant",)), c).at
         assert at.home("物品", "21", {"盒子"}) == {"类型": "obj.t.box", "id": "2"} == at.home("盒子", "2", {"盒子"})
         assert at.home("盒子", "2", {"没有的"}) is None and at.home("物品", "99", {"盒子"}) is None

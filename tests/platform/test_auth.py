@@ -39,7 +39,7 @@ def test_login_sets_an_httponly_cookie_and_me_reports_user_and_role(env):
     r = login(client, "gu", "correct horse")
     assert r.status_code == 200 and "httponly" in r.headers["set-cookie"].lower()
     me = client.get("/api/me").json()
-    assert me["login"] == "gu" and me["role"] == "consultant"
+    assert me["login"] == "gu" and me["roles"] == ["consultant"]
 
 
 def test_wrong_password_and_unknown_user_look_the_same(env):
@@ -82,7 +82,7 @@ def test_role_cannot_be_forged_by_the_client(env):
     client, _ = env
     login(client, "yun", "battery staple")
     r = client.get("/api/me", headers={"x-role": "consultant"}, params={"role": "consultant"})
-    assert r.json()["role"] == "operator"
+    assert r.json()["roles"] == ["operator"]
 
 
 def test_labels_come_from_the_projection_after_login(env):

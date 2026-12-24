@@ -22,8 +22,8 @@ function serve(handler: Handler) {
     return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
   });
 }
-const OP = { user_id: "u-op", login: "owner", role: "operator" };
-const CONS = { user_id: "u-c", login: "c1", role: "consultant" };
+const OP = { user_id: "u-op", login: "owner", roles: ["operator"] };
+const CONS = { user_id: "u-c", login: "c1", roles: ["consultant"] };
 const page = (path: string) => render(
   <LabelsProvider value={labels}>
     <MemoryRouter initialEntries={[path]}>

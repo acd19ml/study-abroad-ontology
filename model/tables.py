@@ -301,7 +301,7 @@ def mermaid(tables, group):
                 lines.append(f"    {typ} {c}" + (f" {','.join(keys)}" if keys else "") + (f' "{note}"' if note else ""))
             lines.append("  }")
         elif name == "app_user":
-            lines += ["  app_user {", "    uuid id PK", '    text login UK "登录名"', '    text role "角色"', "  }"]
+            lines += ["  app_user {", "    uuid id PK", '    text login UK "登录名"', '    text[] roles "角色，可以有多个"', "  }"]
         elif name == "stored_file":
             lines += ["  stored_file {", "    uuid id PK", '    text path "数据盘路径"', '    text sha256 "哈希"', "  }"]
     return "\n".join(lines)

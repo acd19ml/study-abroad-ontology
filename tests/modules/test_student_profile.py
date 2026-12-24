@@ -59,7 +59,7 @@ def test_retrying_a_creation_with_the_same_key_returns_the_first_receipt(client)
 
 def test_another_consultants_student_of_the_same_name_neither_blocks_nor_shows(client):
     with psycopg.connect(client.app.state.db_url, autocommit=True) as db:
-        other = db.execute("INSERT INTO app_user (login, password_hash, role) VALUES ('other', 'x', 'consultant') RETURNING id").fetchone()[0]
+        other = db.execute("INSERT INTO app_user (login, password_hash, roles) VALUES ('other', 'x', '{consultant}') RETURNING id").fetchone()[0]
         db.execute("INSERT INTO student (name, distinction, created_on, study_status, responsible_consultant_id, model_version)"
                    " VALUES ('林晓', '', '2026-12-20', 'undergraduate', %s, 't')", (other,))
     sid = _id(_create(client, "林晓"))

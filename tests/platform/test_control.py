@@ -14,7 +14,7 @@ U = "00000000-0000-0000-0000-000000000001"
 def conn(empty_db):
     migrate(empty_db)
     with psycopg.connect(empty_db, autocommit=True) as c:
-        c.execute("INSERT INTO app_user (id, login, password_hash, role) VALUES (%s, 'u', 'x', 'consultant')", (U,))
+        c.execute("INSERT INTO app_user (id, login, password_hash, roles) VALUES (%s, 'u', 'x', '{consultant}')", (U,))
         yield c
 
 

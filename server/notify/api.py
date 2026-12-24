@@ -36,7 +36,7 @@ def mount(app) -> None:
         s = await run_in_threadpool(current, token)
         if s is None:
             return JSONResponse({"detail": "未登录"}, status_code=401)
-        if s.role == auth.OPERATOR:
+        if not s.has(auth.CONSULTANT):
             raise Forbidden()
         loop, queue = asyncio.get_running_loop(), asyncio.Queue()
         stop = state.notifier.subscribe(lambda x: loop.call_soon_threadsafe(queue.put_nowait, x))

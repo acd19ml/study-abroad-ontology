@@ -6,7 +6,7 @@ import { Shell } from "./Shell";
 
 const show = (environment: string | null) => {
   vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200, headers: { "content-type": "application/json" } })));
-  return render(<MemoryRouter><Shell me={{ user_id: "u", login: "owner", role: "operator", environment }} logout={() => {}} /></MemoryRouter>);
+  return render(<MemoryRouter><Shell me={{ user_id: "u", login: "owner", roles: ["operator"], environment }} logout={() => {}} /></MemoryRouter>);
 };
 
 test("only the test environment is labelled", () => {
@@ -15,4 +15,14 @@ test("only the test environment is labelled", () => {
   unmount();
   show("production");
   expect(screen.queryByText(/测试环境/)).toBeNull();
+});
+
+test("an account with both roles gets both groups, each role alone gets its own", () => {
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 200, headers: { "content-type": "application/json" } })));
+  vi.stubGlobal("EventSource", class { close() {} addEventListener() {} });
+  for (const [roles, work, ops] of [[["consultant", "operator"], true, true], [["consultant"], true, false], [["operator"], false, true]] as const) {
+    const { unmount } = render(<MemoryRouter initialEntries={["/nowhere"]}><Shell me={{ user_id: "u", login: "x", roles: [...roles] }} logout={() => {}} /></MemoryRouter>);
+    expect([!!screen.queryByRole("link", { name: /项目知识库/ }), !!screen.queryByRole("link", { name: /观测台/ })]).toEqual([work, ops]);
+    unmount();
+  }
 });

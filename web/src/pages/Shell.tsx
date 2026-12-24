@@ -15,7 +15,7 @@ import { Ask } from "./Ask";
 import { Observe } from "./Observe";
 import { Open } from "./Open";
 import { RunDetail } from "./RunDetail";
-import { isOwner, type Me } from "../me";
+import { isConsultant, isOwner, type Me } from "../me";
 
 export type { Me };
 
@@ -43,42 +43,43 @@ function WorkMenu({ at }: { at: string }) {
 
 export function Shell({ me, logout }: { me: Me; logout: () => void }) {
   const path = useLocation().pathname;
-  const at = path.startsWith("/applications") ? "/students" : WORK.slice(1).find(([to]) => path.startsWith(to))?.[0] ?? "/";
+  const at = path.startsWith("/observe") ? "/observe" : path.startsWith("/applications") ? "/students" : WORK.slice(1).find(([to]) => path.startsWith(to))?.[0] ?? "/";
   return (
     <div className="shell">
       <aside className="shell-side">
         {me.environment === "test" && <div className="shell-env">测试环境 · 学生均为虚构</div>}
-        {/* 运营组只对模型负责人显示，模型负责人看不到工作组（US-1906-AC1、Q-256） */}
-        {isOwner(me) ? <>
+        {/* 两组各按角色显示，兼任的两组都有（US-1906-AC1、Q-297） */}
+        {isConsultant(me) && <WorkMenu at={at} />}
+        {isOwner(me) && <>
           <div className="shell-group">运营</div>
-          <Menu mode="inline" selectedKeys={["/observe"]} items={items([["/observe", "观测台"]])} />
-        </> : <>
-          <WorkMenu at={at} />
-          <ActiveStudents path={path} />
+          <Menu mode="inline" selectedKeys={[at]} items={items([["/observe", "观测台"]])} />
         </>}
+        {isConsultant(me) && <ActiveStudents path={path} />}
         <div className="shell-me">
           <Typography.Text type="secondary" title={me.login}>{me.login}</Typography.Text>
           <Button size="small" onClick={logout}>退出</Button>
         </div>
       </aside>
       <main className="shell-main">
-        {isOwner(me) ? <Routes>
-          <Route path="/observe" element={<Observe />} />
-          <Route path="/observe/runs/:id" element={<RunDetail />} />
-          <Route path="*" element={<Navigate to="/observe" />} />
-        </Routes> : <Routes>
-          <Route path="/" element={<Workbench />} />
-          <Route path="/students" element={<StudentList />} />
-          <Route path="/students/:id/:tab?" element={<StudentDetail />} />
-          <Route path="/applications/:id" element={<ApplicationDetail />} />
-          <Route path="/applications/:id/ps" element={<PsDocument />} />
-          <Route path="/programs" element={<ProgramList />} />
-          <Route path="/programs/:id" element={<ProgramDetail />} />
-          <Route path="/open" element={<Open />} />
-          <Route path="/ask" element={<Ask />} />
-          <Route path="/ask/:cid" element={<Ask />} />
-          <Route path="*" element={<Navigate to="/" />} />
-        </Routes>}
+        <Routes>
+          {isOwner(me) && <>
+            <Route path="/observe" element={<Observe />} />
+            <Route path="/observe/runs/:id" element={<RunDetail />} />
+          </>}
+          {isConsultant(me) && <>
+            <Route path="/" element={<Workbench />} />
+            <Route path="/students" element={<StudentList />} />
+            <Route path="/students/:id/:tab?" element={<StudentDetail />} />
+            <Route path="/applications/:id" element={<ApplicationDetail />} />
+            <Route path="/applications/:id/ps" element={<PsDocument />} />
+            <Route path="/programs" element={<ProgramList />} />
+            <Route path="/programs/:id" element={<ProgramDetail />} />
+            <Route path="/open" element={<Open />} />
+            <Route path="/ask" element={<Ask />} />
+            <Route path="/ask/:cid" element={<Ask />} />
+          </>}
+          <Route path="*" element={<Navigate to={isConsultant(me) ? "/" : "/observe"} />} />
+        </Routes>
       </main>
     </div>
   );

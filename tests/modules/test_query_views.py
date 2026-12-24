@@ -21,11 +21,11 @@ ANY_ID = "00000000-0000-0000-0000-000000000009"
 def ask(env):  # noqa: F811
     q = env.app.state.query
     with psycopg.connect(env.db_url, autocommit=True) as db:
-        uid = str(db.execute("SELECT id FROM app_user WHERE role = 'consultant'").fetchone()[0])
+        uid = str(db.execute("SELECT id FROM app_user WHERE 'consultant' = ANY(roles)").fetchone()[0])
         other = str(auth.create_user(db, "second", "consultant", "pw-second-local"))
 
         def call(name, user=uid, **args):
-            out = q.answer(name, args, auth.Subject(user, "x", "consultant"), db)
+            out = q.answer(name, args, auth.Subject(user, "x", ("consultant",)), db)
             _check(q.catalogue()[name], out)
             return out
         call.db, call.other = db, other
@@ -164,7 +164,7 @@ def test_ranking_follows_the_rule_or_says_why_it_cannot(env, ask):  # noqa: F811
 
 def test_components_carry_what_the_page_shows_and_a_summary_for_the_model(env, ask):  # noqa: F811
     aid, _, pid = env.application(**LIMIT)
-    ctx = env.app.state.query.context(auth.Subject(str(ask.db.execute("SELECT id FROM app_user WHERE role = 'consultant'").fetchone()[0]), "", "consultant"), ask.db)
+    ctx = env.app.state.query.context(auth.Subject(str(ask.db.execute("SELECT id FROM app_user WHERE 'consultant' = ANY(roles)").fetchone()[0]), "", "consultant"), ask.db)
     shown = {n: c.fn(ctx, a) for (n, c), a in zip(env.app.state.query.components().items(), ({"id": pid, "内容": ["PS 要求"]}, {"筛选": {"学校": "香港浸会大学"}}, {"id": aid}))}
     page = env.get("/active-applications")["applications"][0]
     data, said = shown["申请"]
