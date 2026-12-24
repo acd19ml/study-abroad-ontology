@@ -53,5 +53,6 @@
 | [40](issues/40-english-name.md) | 学生的英文姓名（录入真实学生前） | needs-info（见 Q-302、Q-303） | — |
 | [41](issues/41-run-retention.md) | 运行记录的原文到期删除（录入真实学生前） | needs-info（见 Q-302、Q-303） | — |
 | [42](issues/42-repeated-conditions.md) | 业务语义模型按元模型标准整理：重复的条件、关系（上线前） | ready-for-agent | — |
+| [43](issues/43-system-inventories.md) | 由代码生成各模块的清单（上线前） | needs-info（清单的分类在讨论中，Q-312） | — |
 
 原定上线后的需求改到上线前（Q-304）。范围已确认，原型走查已通过（Q-305、Q-306），学生身份与英文姓名的业务语义模型变更已确认并在分支 `model/student-identity` 验证（Q-307），与代码同一次提交；第 6 步经用户同意跳过；现在讨论设计，失败与重试（Q-308）、上下文与缓存（Q-309）已定，运行记录（Q-310）已定，设计文档 `docs/design/modules/ask-ai-run.md` 待用户审阅；设计确认后再建工单。
