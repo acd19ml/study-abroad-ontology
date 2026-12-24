@@ -1,7 +1,7 @@
 # job-semantic-extraction（给维护者看）
 
 - skill 版本：0.4（交接契约版本 2）
-- 依据《定时任务语义抽取 skill 设计方案》v0.13 的业务语义挖掘部分。
+- 依据《定时任务语义抽取 skill 设计方案》v0.15 的业务语义挖掘部分。
 - 发现任务的部分已移到 `job-inventory`，两者只通过交接文件衔接，见 [references/handoff.md](references/handoff.md)。
 
 | 文件 | 作用 |

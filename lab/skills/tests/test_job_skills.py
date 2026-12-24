@@ -236,6 +236,33 @@ class Flow(unittest.TestCase):
         self.assertIn("须写明环境", broken(source="平台导出"))
         self.assertIn("既决定做什么又只作计划参数", broken(bindings={"arg": "x"}))
 
+    def test_database_snapshot_is_a_source(self):
+        inv = self.inventory()
+        db = self.root / "db"
+        (db / "source/lib").mkdir(parents=True)
+        (db / "source/lib/close_all.sql").write_text("CREATE PROCEDURE lib.close_all()\nBEGIN END\n", encoding="utf-8")
+        (db / "jobs.csv").write_text("job_id,job_name,schema,interval,start_date,end_date,enabled,what\n7,,lib,interval '1 day',,,true,call lib.close_all()\n", encoding="utf-8")
+        self.repos.append(f"DB-1={db}")
+        self.scan()
+        snap = yaml.safe_load((self.inv / "_state/scan.yaml").read_text(encoding="utf-8"))["snapshots"]["DB-1"]
+        inv["sources"].append({"id": "DB-1", "app": "library", "name": "数据库快照", "location": "db", "snapshot": snap, "scope": "测试环境"})
+        inv["clocks"].append({"repo": "DB-1", "name": "数据库作业", "status": "在用"})
+        self.save(inv)
+        self.assertIn("J16", self.check(2))  # an unhandled in-database job keeps the inventory open
+        inv["evidence"] += [{"id": "E-3", "source": "DB-1", "path": "source/lib/close_all.sql", "symbol": "lib.close_all", "kind": "过程源码",
+                             "hash": self.hash("db", "source/lib/close_all.sql"), "proves": "入口"},
+                            {"id": "E-4", "source": "DB-1", "path": "jobs.csv", "lines": "2-2", "hash": self.hash("db", "jobs.csv", "2-2"), "kind": "登记", "proves": "间隔"}]
+        inv["tasks"].append({"id": "T-003", "name": "close_all", "app": "library", "repo": "DB-1", "entry": "lib.close_all", "entry_path": "source/lib/close_all.sql",
+                             "dispatch": {}, "target": "lib.close_all", "route": "存储过程", "purpose": "业务", "timing": "时间触发关系已核实", "evidence": ["E-3", "E-4"],
+                             "plans": [{"key": "7", "type": "固定频率", "expression": "interval '1 day'", "description": "每天", "source": "数据库登记",
+                                        "environment": "测试", "enabled": True, "evidence": ["E-4"]}]})
+        inv["findings"].append({"id": "F-009", "at": "DB-1", "how": "登记", "disposition": "关联任务", "refs": ["T-003"], "reason": "库内作业",
+                                "covers": [{"rule": "J16", "source": "DB-1", "path": "jobs.csv"}]})
+        self.save(inv)
+        self.check(0)
+        run(SEM / "progress.py", "init", "--state", self.sem / "_state", "--handoff", self.publish(), "--repos", *self.repos)
+        self.assertIn("T-003", run(SEM / "progress.py", "next", "--state", self.sem / "_state"))
+
     def test_unknown_trigger_is_not_counted(self):
         inv = self.inventory()
         inv["tasks"][1].update(timing="触发方式未知", plans=[])

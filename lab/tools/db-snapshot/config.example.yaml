@@ -1,0 +1,19 @@
+# 复制到不受 Git 管理的位置再填写。没有这个文件，或 enabled 为 false，就是不启用。
+enabled: false
+databases:
+  - id: DB-1
+    app: library                    # 对应清单中的应用
+    environment: 测试               # 写进快照，结论会注明依据哪个环境
+    host: db.example.invalid
+    port: 5432
+    database: library
+    user: job_reader                # 只有读取权限的专用账号
+    password_env: JOB_DB_PASSWORD   # 环境变量名，不是密码
+    # sslmode: require
+    # timeout_seconds: 30           # 单条查询的超时
+    # max_rows: 20000               # 单条查询的行数上限，超过会记为缺口
+    schemas: [library]              # 要取过程源码的 schema
+    capabilities: {source: true, task_config: true, run_summary: false}   # run_summary 尚未实现
+    task_config:
+      table: library.schedule_task  # schema.表名
+      columns: [task_id, task_name, dispatch_type, handler, status]       # 只读这些列

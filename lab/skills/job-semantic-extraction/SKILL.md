@@ -15,7 +15,7 @@ description: 读取已发布的定时任务清单交接文件，逐个任务读�
 |---|---|
 | 交接文件 | `job-inventory` 发布的 `handoff/<指纹>.yaml` 或 `latest.yaml` |
 | 代码仓 | 与交接文件中的快照一致；含公共组件仓 |
-| 存储过程源码（可选） | 交接文件 `materials` 中登记过的离线导出 |
+| 存储过程源码（可选） | 交接文件中登记过的数据库快照（在 `sources` 中）或离线导出（在 `materials` 中），用同一份 |
 | 筛选（可选） | 只挖某几类用途，默认全部 |
 
 产出目录包含 `index.md`、`jobs/`、`shared/`、`runs/`、`feedback.yaml` 和 `_state/`，与清单的产出目录分开。脚本需要 Python 3、PyYAML、git。

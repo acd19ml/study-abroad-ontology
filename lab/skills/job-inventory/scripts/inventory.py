@@ -36,7 +36,7 @@ from scan import rule_files, rules_digest
 
 TIMINGS = ["时间触发关系已核实", "可调度实现已核实，时间未知", TRIGGER_UNKNOWN]
 PLAN_TYPES = {"cron", "固定频率", "固定延迟", "指定时间", "业务日历", "其他", "未知"}
-PLAN_SOURCES = {"仓内声明", "代码默认值", "平台导出"}
+PLAN_SOURCES = {"仓内声明", "代码默认值", "平台导出", "数据库登记"}
 PARAM_ROLES = {"已核实", "待判断"}
 ROUTES = {"直接处理", "分发", "消息", "存储过程", "其他系统", "未核实"}
 DISPOSITIONS = {"关联任务", "公共依据", "合并", "排除", "有安排但入口未核实", "待核实"}
@@ -94,8 +94,8 @@ def check_plans(bad, t: dict, evidence_ids: set[str]) -> None:
             bad("身份与证据", f"{who} 缺少说明")
         if "enabled" in p and not isinstance(p["enabled"], bool):
             bad("身份与证据", f"{who} 的 enabled 只能是 true 或 false；不知道就不写")
-        if p.get("source") == "平台导出" and not p.get("environment"):
-            bad("身份与证据", f"{who} 取自平台导出，须写明环境，不清楚写“未注明”")
+        if p.get("source") in ("平台导出", "数据库登记") and not p.get("environment"):
+            bad("身份与证据", f"{who} 取自{p['source']}，须写明环境，不清楚写“未注明”")
         if not p.get("evidence"):
             bad("身份与证据", f"{who} 没有证据")
         for e in p.get("evidence") or []:

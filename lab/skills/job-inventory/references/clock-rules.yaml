@@ -16,7 +16,8 @@ rules:
   - {id: J11, name: EJB 定时, files: ["*.java"], pattern: '(javax|jakarta)\.ejb\.(Schedule|Schedules|Timeout|TimerService|Timer|\*)|@Schedule\s*\(|\bTimerService\b'}
   - {id: J12, name: 集成与响应式定时, files: ["*.java", "*.kt", "*.xml"], pattern: '["'']timer:|["'']quartz2?:|@Poller\b|<(\w+:)?poller\b|Flux\.interval\s*\('}
   - {id: J13, name: 延后执行, files: ["*.java", "*.kt"], pattern: '\b(DelayQueue|HashedWheelTimer|RDelayedQueue|getDelayedQueue|setDelayTimeLevel|setStartDeliverTime|setDeliverTimeMs|delayedExecutor)\b'}
-  - {id: J14, name: 数据库作业, files: ["*.sql", "*.xml", "*.pck", "*.pkb", "*.pks", "*.prc", "*.java"], pattern: '(?i)\bdbms_(scheduler|job)\b|\bcreate\s+(or\s+replace\s+)?event\b|\bcron\.schedule\b'}
+  - {id: J14, name: 数据库作业, files: ["*.sql", "*.xml", "*.pck", "*.pkb", "*.pks", "*.prc", "*.java"], pattern: '(?i)\bdbms_(scheduler|job)\b|\bcreate\s+(or\s+replace\s+)?event\b|\bcron\.schedule\b|\bdbe_(task|scheduler)\.|\bpkg_service\.(job_submit|submit_on_nodes)\b'}
+  - {id: J16, name: 数据库快照中的定时作业, files: ["jobs.csv"], pattern: '^\d+,'}
   - {id: J15, name: 部署侧定时, files: ["*.yml", "*.yaml", "*.sh", "*.cron", "crontab*", "Dockerfile*", "Jenkinsfile*"], pattern: '(?i)\bkind:\s*["'']?CronJob\b|\bcrontab\b|\bschedules?:|\bcron\s*[(:]'}
   # 反查：不依赖框架名单，用来暴露上面没有覆盖的时钟；结果只作线索。
   - {id: R01, name: cron 形字符串, reverse: true, files: ["*"], pattern: '(?<![\w*?/,.-])(?=[^"'']{0,60}[*?])[0-9*][0-9*/,-]*(\s+[0-9*?LW][0-9*?/,LW#-]*){3,5}\s+([0-9*?L][0-9*?/,L#-]*|[A-Z]{3}([-,][A-Z]{3})*)(?![\w.])|@(yearly|annually|monthly|weekly|daily|hourly)\b'}
