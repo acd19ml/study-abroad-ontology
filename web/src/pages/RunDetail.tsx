@@ -2,7 +2,7 @@
 // 按步回放；回答原文、前文、同一会话各问、反馈、模型调用。默认隐去姓名和身份；查看原文和身份要写原因，留痕，离开这一页后恢复隐去。
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Button, Card, Collapse, Descriptions, Empty, Input, List, Modal, Space, Table, Tag, Typography } from "antd";
+import { Button, Card, Collapse, Descriptions, Empty, Input, List, Modal, Space, Tag, Typography } from "antd";
 import { post } from "../api";
 import { useGet } from "../data";
 import { Only } from "../me";
@@ -11,20 +11,23 @@ import { Graph, type Selection } from "../ask/Graph";
 import { stepsOf, type GraphData, type SavedStep } from "../ask/Inspector";
 import { Answer, type Part } from "../ask/Answer";
 import { COMPONENTS } from "../components";
-import { KIND, STATUS, when, yuan } from "./observe-labels";
+import { useLabels } from "../model/labels";
+import { Input as RunInput, LlmCalls, Result, type LlmCall, type Outcome, type Request } from "./RunIO";
+import { byWhom, KIND, STATUS, took, when, yuan } from "./observe-labels";
 
-type Detail = {
+type Detail = Outcome & {
   id: string; kind: string; activity_id: string | null; actor: string | null; via: string | null; outcome: string; status?: string;
   model_version: string; started_at: string; duration_ms: number | null; cost: number; unsupported?: number; hidden: boolean; hidden_at: string | null;
   question?: string; history?: { question: string; answer: string }[]; parts?: Part[]; graph?: GraphData; steps: SavedStep[];
-  failed_step?: string | null; request?: unknown; transition?: unknown;
-  llm_calls: { task: string; model: string; tokens_in: number; tokens_out: number; duration_ms: number; cost: number; outcome: string; at: string }[];
+  failed_step?: string | null; request?: Request; file_name?: string | null; returns?: Record<string, unknown>;
+  llm_calls: LlmCall[];
   feedback: { verdict: string; note: string | null; created_at: string }[];
   conversation: { question: string; status: string; run_id: string | null; created_at: string }[];
 };
 
 export function RunDetail() {
   const { id } = useParams();
+  const { elements } = useLabels();
   const masked = useGet<Detail>(`/api/runs/${id}`);
   const [sel, setSel] = useState<Selection>({});
   const [showUnused, setShowUnused] = useState(true);
@@ -43,15 +46,15 @@ export function RunDetail() {
     if (ok) { setWho(body); setAsking(false); setReason(""); }
   };
   return (
-    <PageFrame title={d.question ?? d.activity_id ?? d.id} subtitle={<><Link to="/observe">观测台</Link> › {KIND[d.kind] ?? d.kind} · {when(d.started_at)}</>}
+    <PageFrame title={d.question ?? (d.activity_id ? elements[d.activity_id]?.name ?? d.activity_id : d.file_name ?? d.id)} subtitle={<><Link to="/observe">观测台</Link> › {KIND[d.kind] ?? d.kind} · {when(d.started_at)}</>}
       actions={<><Tag color={sc}>{sn}</Tag><Only permission="run:reveal_run_actor"><Button size="small" onClick={() => setAsking(true)}>查看原文和身份</Button></Only></>}>
       <Card size="small">
         <Descriptions size="small" column={4} items={[
-          { key: "ms", label: "耗时", children: d.duration_ms == null ? "—" : `${d.duration_ms} ms` },
+          { key: "ms", label: "耗时", children: took(d.duration_ms) },
           { key: "c", label: "费用", children: yuan(d.cost) },
           { key: "v", label: "模型版本", children: d.model_version },
-          { key: "a", label: "执行者", children: `${d.actor ?? "未记录"}${d.via ? ` · ${d.via}` : ""}` },
-          { key: "u", label: "越界", children: d.unsupported ? <Tag color="red">无依据 {d.unsupported} 处</Tag> : "无" },
+          { key: "a", label: "执行者", children: byWhom(d.actor, d.via) },
+          ...(d.kind === "ask" ? [{ key: "u", label: "越界", children: d.unsupported ? <Tag color="red">无依据 {d.unsupported} 处</Tag> : "无" }] : []),
           ...(d.hidden ? [{ key: "h", label: "会话", children: <Tag>已删除{d.hidden_at ? `（${when(d.hidden_at)}）` : ""}</Tag> }] : []),
           ...(d.failed_step ? [{ key: "f", label: "失败于", children: d.failed_step }] : []),
           ...(who ? [{ key: "w", label: "身份", children: `提问人：${who.actor ?? "未记录"}；反馈人：${who.feedback_by.join("、") || "无"}` }] : []),
@@ -63,7 +66,11 @@ export function RunDetail() {
                 <Answer components={COMPONENTS} parts={d.parts ?? []} steps={steps} nodes={d.graph?.nodes} status={d.status ?? "completed"} names={{}} />
               </Card>
             )}
-          <Card size="small" title="推理与时间轴">
+          {d.kind !== "ask" && <>
+            <Card size="small" title="输入">{d.kind === "file_parse" ? d.file_name ?? "文件已删除" : <RunInput request={d.request ?? null} />}</Card>
+            <Card size="small" title="结果"><Result d={d} /></Card>
+          </>}
+          {(d.kind === "ask" || steps.length > 0) && <Card size="small" title="推理与时间轴">
             {steps.length > 0 && (
               <Space wrap size={4} style={{ marginBottom: 8 }}>
                 <span>回放：</span>
@@ -76,9 +83,9 @@ export function RunDetail() {
             )}
             {d.graph || steps.length ? (
               <Graph nodes={d.graph?.nodes ?? []} edges={d.graph?.edges ?? []} steps={steps} selection={sel} onSelect={setSel}
-                showUnused={showUnused} onShowUnused={setShowUnused} upTo={upTo} detailed />
+                showUnused={showUnused} onShowUnused={setShowUnused} upTo={upTo} detailed returns={d.returns} />
             ) : <Empty description="这次运行没有记录步骤" />}
-          </Card>
+          </Card>}
       </>} right={<>
             {d.feedback.length > 0 && (
               <Card size="small" title="反馈">
@@ -87,7 +94,7 @@ export function RunDetail() {
                     <Typography.Text type="secondary">{when(f.created_at)}</Typography.Text></Space></List.Item>)} />
               </Card>
             )}
-            <Collapse size="small" defaultActiveKey={["history"]} items={[
+            <Collapse size="small" defaultActiveKey={d.kind === "ask" ? ["history"] : ["calls"]} items={[
               ...(d.history ? [{ key: "history", label: `模型看到的前文（${d.history.length} 问）`, children: d.history.length ? (
                 <List size="small" dataSource={d.history} renderItem={(h) => (
                   <List.Item><Space direction="vertical" size={0}><strong>{h.question}</strong><span>{h.answer}</span></Space></List.Item>)} />
@@ -96,13 +103,7 @@ export function RunDetail() {
                 <List size="small" dataSource={d.conversation} renderItem={(m) => (
                   <List.Item>{m.run_id && m.run_id !== d.id ? <Link to={`/observe/runs/${m.run_id}`}>{m.question}</Link> : <strong>{m.question}</strong>}
                     <Tag>{(STATUS[m.status] ?? [m.status])[0]}</Tag></List.Item>)} />) }] : []),
-              { key: "calls", label: `模型调用（${d.llm_calls.length}）`, children: (
-                <Table size="small" rowKey={(r) => r.at} pagination={false} dataSource={d.llm_calls} columns={[
-                  { title: "时间", dataIndex: "at", render: when }, { title: "任务", dataIndex: "task" }, { title: "模型", dataIndex: "model" },
-                  { title: "token", render: (_, r) => `${r.tokens_in} / ${r.tokens_out}` },
-                  { title: "耗时", dataIndex: "duration_ms", render: (v) => `${v} ms` }, { title: "费用", dataIndex: "cost", render: yuan },
-                ]} />) },
-              ...(d.kind !== "ask" ? [{ key: "req", label: "输入与结果", children: <pre className="run-json">{JSON.stringify({ request: d.request, transition: d.transition }, null, 2)}</pre> }] : []),
+              { key: "calls", label: `模型调用（${d.llm_calls.length}）`, children: <LlmCalls calls={d.llm_calls} /> },
             ]} />
       </>} />
       <Modal title="查看原文，以及是谁提问、谁反馈的" open={asking} okText="确定" cancelText="取消" okButtonProps={{ disabled: !reason.trim() }}

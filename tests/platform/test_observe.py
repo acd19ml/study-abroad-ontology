@@ -25,12 +25,12 @@ def user_id(app, role):
         return c.execute("SELECT id::text FROM app_user WHERE login = %s", (f"gate-{role}",)).fetchone()[0]
 
 
-def seed(app, kind="activity", outcome="ok", detail=None, cost=None, actor_id=None, at="2026-12-10"):
+def seed(app, kind="activity", outcome="ok", detail=None, cost=None, actor_id=None, at="2026-12-10", request=None):
     rid = str(uuid.uuid4())
     with psycopg.connect(app.state.db_url) as c:
-        c.execute("INSERT INTO run (id, kind, actor, actor_id, via, outcome, detail, model_version, started_at, duration_ms)"
-                  " VALUES (%s, %s, 'consultant', %s, 'page', %s, %s, 'v1', %s, 5)",
-                  (rid, kind, actor_id, outcome, Jsonb(detail or {}), at))
+        c.execute("INSERT INTO run (id, kind, actor, actor_id, via, outcome, detail, model_version, started_at, duration_ms, request)"
+                  " VALUES (%s, %s, 'consultant', %s, 'page', %s, %s, 'v1', %s, 5, %s)",
+                  (rid, kind, actor_id, outcome, Jsonb(detail or {}), at, Jsonb(request)))
         if cost is not None:
             c.execute("INSERT INTO llm_call (run_id, task, model, tokens_in, tokens_out, duration_ms, cost, retries, outcome)"
                       " VALUES (%s, 't', 'm', 1, 1, 1, %s, 0, 'ok')", (rid, cost))
@@ -127,6 +127,27 @@ def test_a_run_replays_from_what_was_recorded_then_even_after_the_data_changed(e
     assert op.get(f"/api/runs/{uuid.uuid4()}").status_code == 404
 
 
+def test_a_question_starts_before_its_tools_run(empty_db):
+    from server.ask_ai import ToolSpec
+    from server.semantic import Semantic
+    from tests.platform.fake_chat import ScriptedChat
+    migrate(empty_db)
+    seen = []
+
+    def look(args, ctx):
+        with psycopg.connect(empty_db) as c:
+            seen.append(c.execute("SELECT clock_timestamp() FROM pg_sleep(0.05)").fetchone()[0])
+        return {"状态": "正常", "数据": {}}
+    app = create_app(empty_db, llm_client=None, ask=Ask(model=ScriptedChat(script=[{"tools": [("look", {})]}, {"text": ["好。"]}]),
+                     semantic=Semantic({"nodes": {}, "edges": []}, "v"), tools=[ToolSpec("look", "看", {"type": "object", "properties": {}}, look)]))
+    cons = login(TestClient(app), "consultant")
+    cid = cons.post("/api/conversations", json={}).json()["id"]
+    with cons.stream("POST", f"/api/conversations/{cid}/messages", json={"question": "问"}) as r:
+        r.read()
+    with psycopg.connect(empty_db) as c:
+        assert c.execute("SELECT started_at FROM run WHERE kind = 'ask'").fetchone()[0] < seen[0]
+
+
 def test_only_the_asker_marks_a_finished_answer_wrong_once_per_key(app):
     cons, op = login(TestClient(app), "consultant"), login(TestClient(app), "operator")
     other = TestClient(app, headers={"origin": "http://testserver"})
@@ -209,3 +230,66 @@ def test_registered_names_are_replaced_by_codes_until_the_original_is_asked_for_
     with psycopg.connect(app.state.db_url) as c:
         assert c.execute("SELECT count(*) FROM run_access WHERE run_id = %s", (rid,)).fetchone() == (1,)
     assert op.get(f"/api/runs/{rid}").json()["question"] == d["question"]  # 再打开仍是代号
+
+
+def test_runs_that_called_a_model_are_listed_apart_from_the_rest(app):
+    op = login(TestClient(app), "operator")
+    ask = seed(app, kind="ask", detail={"status": "failed"}, at="2026-12-03")  # 还没调用模型就失败的提问也算
+    background, plain = seed(app, cost=0.01, at="2026-12-02"), seed(app, at="2026-12-01")
+    assert ids(op.get("/api/runs?view=ai")) == [ask, background]
+    assert ids(op.get("/api/runs?view=other")) == [plain]
+
+
+def test_the_summary_counts_every_matching_run_not_only_the_listed_ones(app, monkeypatch):
+    from server.observe import queries
+    monkeypatch.setattr(queries, "LIMIT", 1)
+    op = login(TestClient(app), "operator")
+    a = seed(app, kind="ask", detail={"status": "completed", "unsupported": 1}, cost=0.3)
+    b = seed(app, cost=0.1)
+    seed(app)
+    seed(app, cost=9, at="2026-11-01")
+    with psycopg.connect(app.state.db_url) as c:
+        c.execute("INSERT INTO llm_call (run_id, task, model, tokens_in, tokens_out, duration_ms, cost, retries, outcome, error)"
+                  " VALUES (%s, 'u', 'm', 0, 0, 9, 0, 2, 'error', 'HTTP 500')", (b,))
+        c.execute("INSERT INTO llm_call (run_id, task, model, tokens_in, tokens_out, duration_ms, cost, retries, outcome)"
+                  " VALUES (%s, 't', 'm', 10, 20, 5, 0.2, 0, 'ok')", (a,))
+        c.execute("INSERT INTO run_feedback (run_id, user_id, verdict, idempotency_key) VALUES (%s, %s, 'wrong', 'k')", (a, user_id(app, "operator")))
+    r = op.get("/api/runs?since=2026-12-01&until=2026-12-31").json()
+    s = r["summary"]
+    assert len(r["runs"]) == 1
+    assert (s["runs"], s["ai_runs"], s["wrong"], s["overreach"]) == (3, 2, 1, 1) and s["cost"] == pytest.approx(0.6)
+    assert [(x["task"], x["calls"], x["tokens_in"], x["tokens_out"], x["errors"], x["retries"]) for x in s["calls"]] == [
+        ("t", 3, 12, 22, 0, 0), ("u", 1, 0, 0, 1, 2)]  # 费用高的在前
+    assert s["calls"][0]["cost"] == pytest.approx(0.6) and (s["calls"][0]["avg_ms"], s["calls"][0]["max_ms"]) == (2, 5)
+
+
+def test_an_account_name_in_the_text_becomes_a_code_but_the_same_word_in_english_prose_stays(app):
+    login(TestClient(app), "consultant")
+    op = login(TestClient(app), "operator")
+    with psycopg.connect(app.state.db_url) as c:
+        c.execute("UPDATE app_user SET login = 'owner' WHERE login = 'gate-consultant'")
+        uid = c.execute("SELECT id::text FROM app_user WHERE login = 'owner'").fetchone()[0]
+    rid = seed(app, kind="ask", detail={"status": "completed", "question": "某人 · owner 负责，进度如何", "owner": "x",
+               "returns": {"t1": {"负责的人": "owner", "正文": "I met the owner of a shop. The owner"}}})
+    code = f"账号-{uid[:6]}"
+    d = op.get(f"/api/runs/{rid}").json()
+    assert d["question"] == op.get("/api/runs").json()["runs"][0]["question"] == f"某人 · {code} 负责，进度如何"
+    assert d["returns"]["t1"] == {"负责的人": code, "正文": "I met the owner of a shop. The owner"} and d["owner"] == "x"
+
+
+def test_a_file_run_shows_the_file_name(app):
+    login(TestClient(app), "consultant")
+    op = login(TestClient(app), "operator")
+    with psycopg.connect(app.state.db_url) as c:
+        fid = c.execute("INSERT INTO stored_file (path, file_name, content_type, size_bytes, sha256, uploaded_by)"
+                        " VALUES ('p', '成绩单.pdf', 'application/pdf', 1, 'h', %s) RETURNING id::text", (user_id(app, "consultant"),)).fetchone()[0]
+    rid = seed(app, kind="file_parse", request={"file": fid})
+    assert op.get("/api/runs").json()["runs"][0]["file_name"] == "成绩单.pdf"
+    assert op.get(f"/api/runs/{rid}").json()["file_name"] == "成绩单.pdf"
+
+
+def test_a_refused_activity_run_says_why_it_was_refused(app):
+    op = login(TestClient(app), "operator")
+    rid = seed(app, outcome="rejected", detail={"kind": "precondition", "failed": ["甲单.状态", "=", "开着"]})
+    d = op.get(f"/api/runs/{rid}").json()
+    assert (d["kind"], d["refused"], d["failed"]) == ("activity", "precondition", ["甲单.状态", "=", "开着"])

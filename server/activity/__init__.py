@@ -79,15 +79,18 @@ def _write(conn, row: Row, actor: Actor, version: str):
 
 
 def _record(conn, p, req, outcome, detail, started, rid):
-    """运行记录：actor 存角色，actor_id 存用户 ID（Q-246 第 4 项）；运行 ID 在执行前分配，处理函数里的大模型调用据此关联。"""
+    """运行记录：actor 存角色，actor_id 存用户 ID（Q-246 第 4 项）；运行 ID 在执行前分配，处理函数里的大模型调用据此关联。
+    记录在结束时写，开始时间按耗时倒推。"""
+    ms = int((time.monotonic() - started) * 1000)
     conn.execute(
         "INSERT INTO run (id, kind, activity_id, actor, actor_id, via, request, outcome, detail, model_version, parent_run_id,"
-        " duration_ms, initiated_by) VALUES (%s, 'activity', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING",
+        " duration_ms, initiated_by, started_at) VALUES (%s, 'activity', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,"
+        " clock_timestamp() - %s * interval '1 ms') ON CONFLICT (id) DO NOTHING",
         (rid, req.activity_id, req.actor[1], req.actor[0], req.via,
          json.dumps({"target": req.target and [req.target[0], str(req.target[1])], "inputs": req.inputs}, ensure_ascii=False,
                     default=str),
          outcome, json.dumps(detail, ensure_ascii=False, default=str), p.version, req.run_id,
-         int((time.monotonic() - started) * 1000), req.initiator))
+         ms, req.initiator, ms))
     return rid
 
 

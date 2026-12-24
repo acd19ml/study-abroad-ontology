@@ -378,14 +378,15 @@ class Run:
         plain = lambda v: Jsonb(json.loads(json.dumps(v, ensure_ascii=False, default=str)))  # noqa: E731
         detail = {**detail, "status": status, "failed_step": failed, "message": self.message_id,
                   "question": self.question, "focus": self.focus}
+        ms = int((time.monotonic() - self.started) * 1000)
         with psycopg.connect(self.db_url) as c, c.transaction():
             c.execute("UPDATE conversation_message SET status = %s, parts = %s, failed_step = %s, run_id = %s,"
                       " finished_at = now() WHERE id = %s", (status, plain(parts), failed, self.run_id, self.message_id))
-            c.execute("INSERT INTO run (id, kind, actor, actor_id, via, request, outcome, detail, model_version, duration_ms)"
-                      " VALUES (%s, 'ask', %s, %s, 'page', %s, %s, %s, %s, %s)",
+            c.execute("INSERT INTO run (id, kind, actor, actor_id, via, request, outcome, detail, model_version, duration_ms, started_at)"
+                      " VALUES (%s, 'ask', %s, %s, 'page', %s, %s, %s, %s, %s, clock_timestamp() - %s * interval '1 ms')",
                       (self.run_id, self.actor[1], self.actor[0], plain({"question": self.question, "focus": self.focus}),
                        "error" if status == "failed" else "ok", plain(detail), self.version,
-                       int((time.monotonic() - self.started) * 1000)))
+                       ms, ms))
 
     def _finish(self, status: str, failed: str | None) -> None:
         """保存并结束。存不下时记为失败、不带回答再存一次；无论如何都发结束事件，不让这一问停在“生成中”。"""

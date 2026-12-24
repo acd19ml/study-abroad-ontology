@@ -184,6 +184,21 @@ def test_model_calls_while_parsing_belong_to_the_parse_run_even_when_finished_by
     assert c.get(f"/api/tasks/{f['task']['id']}").json()["run_id"] == runs[0]  # 后台结果可跳到对应的运行
 
 
+def test_a_parse_run_starts_before_the_model_reads_the_page(make):
+    import psycopg
+    seen = []
+
+    class Slow(FakeVision):
+        def vision_text(self, *a, **kw):
+            with psycopg.connect(c.app.state.db_url) as conn:
+                seen.append(conn.execute("SELECT clock_timestamp() FROM pg_sleep(0.05)").fetchone()[0])
+            return super().vision_text(*a, **kw)
+    c = make(Slow())
+    parsed(c, upload(c, b"\x89PNG\r\n\x1a\nfake4", "photo.png", "image/png", vision=True).json()["id"])
+    with psycopg.connect(c.app.state.db_url) as conn:
+        assert conn.execute("SELECT started_at FROM run WHERE kind = 'file_parse'").fetchone()[0] < seen[0]
+
+
 @pytest.mark.parametrize("name, ctype", [("a.pdf", "application/pdf"),
                                          ("a.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")])
 def test_a_damaged_file_asks_for_pasted_text_instead_of_failing(make, name, ctype):

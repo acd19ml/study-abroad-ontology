@@ -155,5 +155,67 @@ test("runs can be narrowed to a model version and to a business activity", async
   await userEvent.click(await screen.findByTitle("v2"));
   await userEvent.click(screen.getByRole("combobox", { name: "业务活动" }));
   await userEvent.click(await screen.findByTitle("act.t.close"));
-  await waitFor(() => expect(calls.at(-1)!.path).toBe("/api/runs?activity=act.t.close&model_version=v2"));
+  await waitFor(() => expect(calls.at(-1)!.path).toBe("/api/runs?view=ai&activity=act.t.close&model_version=v2"));
+});
+
+const SUMMARY = { runs: 863, ai_runs: 4, wrong: 1, overreach: 2, cost: 2.6858,
+  calls: [{ task: "extract_requirement", model: "m1", calls: 150, tokens_in: 1000, tokens_out: 200, avg_ms: 21000, max_ms: 122000, cost: 2.6, errors: 3, retries: 5 }] };
+
+test("the list opens on the AI runs, and its figures come from the server for every matching run", async () => {
+  serve(() => [200, { runs: [ROW], summary: SUMMARY }]);
+  const { container } = page("/observe");
+  await screen.findByText("能递交吗");
+  expect(calls[0].path).toBe("/api/runs?view=ai");
+  const kpis = container.querySelector(".kpis")!.textContent!;
+  expect(kpis).toContain("863");
+  expect(kpis).toContain("¥2.6858");
+  expect(kpis).toContain("平均每次 AI 运行 ¥0.6714");
+  const row = screen.getByText("提取项目要求").closest("tr")!;
+  for (const text of ["150", "¥2.6000", "21.0 秒", "122.0 秒"]) expect(within(row).getByText(text)).toBeTruthy();
+  await userEvent.click(screen.getByRole("tab", { name: "业务操作" }));
+  await waitFor(() => expect(calls.at(-1)!.path).toBe("/api/runs?view=other"));
+});
+
+const CALL = { task: "ask_ai", model: "m1", tokens_in: 40, tokens_out: 9, duration_ms: 1427, cost: 0.0034, retries: 0, outcome: "ok", error: null, at: "2026-12-21T08:00:01Z" };
+
+test("a run detail shows what each tool returned and which model calls failed or were retried", async () => {
+  const d = { ...DETAIL, returns: { t1: { 数据: { 结果: "不能执行" } } }, llm_calls: [CALL, { ...CALL, retries: 2, outcome: "error", error: "HTTP 503" }] };
+  serve(() => [200, d]);
+  page("/observe/runs/r1");
+  const step = await screen.findByTestId("gstep-2");
+  expect(step.textContent).not.toContain("不能执行");
+  await userEvent.click(within(step).getByText("看返回"));
+  expect(step.textContent).toContain("不能执行");
+  await userEvent.click(screen.getByText("模型调用（2）"));
+  const list = await screen.findByTestId("llm-calls");
+  expect(list.querySelector("table")).toBeNull();  // 右栏窄，一次调用一条，不用多列的表
+  expect(list.textContent).toContain("HTTP 503");
+  expect(list.textContent).toContain("重试 2 次");
+  expect(screen.getByText("顾问 · 页面")).toBeTruthy();
+});
+
+test("a business activity run shows its input and result item by item, under names instead of codes", async () => {
+  const act = { ...DETAIL, kind: "activity", activity_id: "act.t.close", question: undefined, parts: undefined, graph: undefined, history: undefined, conversation: [], steps: [],
+    actor: "system", via: "schedule", status: undefined, outcome: "rejected", feedback: [], refused: "constraint", rule_id: "rule.t.one",
+    request: { target: ["甲单", "0d6726bc-9fbe-4a71"], inputs: { 学校: "某校", 名单: ["a", "b"] } } };
+  serve(() => [200, act]);
+  render(<LabelsProvider value={{ elements: { "act.t.close": { name: "关闭" }, "rule.t.one": { name: "只关一次" } }, members: {} }}>
+    <MemoryRouter initialEntries={["/observe/runs/r1"]}><Routes><Route path="/observe/runs/:id" element={<RunDetail />} /></Routes></MemoryRouter></LabelsProvider>);
+  expect(await screen.findByRole("heading", { name: "关闭" })).toBeTruthy();
+  const body = document.body.textContent!;
+  for (const text of ["甲单 · 0d6726bc", "某校", "a、b", "违反规则", "只关一次", "系统 · 后台任务"]) expect(body).toContain(text);
+  for (const text of ["推理与时间轴", "越界"]) expect(body).not.toContain(text);
+});
+
+test("a file parse run is named after the file and lists the ways it was tried", async () => {
+  serve((_, p) => [200, p.startsWith("/api/runs/") ? { ...DETAIL, kind: "file_parse", question: undefined, parts: undefined, graph: undefined, history: undefined, conversation: [], steps: [], feedback: [],
+    actor: null, via: null, status: undefined, file_name: "成绩单.pdf", step: "ocr", tried: [{ step: "text_layer", ok: false, chars: 3 }, { step: "ocr", ok: true }], request: { file: "f1" } }
+    : { runs: [{ ...ROW, id: "r9", kind: "file_parse", question: null, file_name: "成绩单.pdf" }], summary: SUMMARY }]);
+  const first = page("/observe");
+  expect(await screen.findByRole("link", { name: "成绩单.pdf" })).toBeTruthy();
+  first.unmount();
+  page("/observe/runs/r9");
+  expect(await screen.findByRole("heading", { name: "成绩单.pdf" })).toBeTruthy();
+  expect(document.body.textContent).toContain("读取文字层：没有读到可用的文字");
+  expect(document.body.textContent).toContain("文字识别：成功");
 });

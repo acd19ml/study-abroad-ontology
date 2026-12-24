@@ -183,7 +183,8 @@ ins.diff-add { background: var(--green-soft); text-decoration: none !important; 
 .gstep-hl, .gstep-hl:hover { background: var(--subtle); box-shadow: inset 0 0 0 1px #d2d2d7; }
 
 /* 观测台（pages/Observe.tsx、pages/RunDetail.tsx） */
-.run-json { max-height: 320px; overflow: auto; font-size: 12px; margin: 0; }
+.run-json { max-height: 320px; overflow: auto; font-size: 12px; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-2); }
+.run-text { overflow-wrap: anywhere; white-space: pre-wrap; }
 
 /* 动效：新内容淡入、侧栏滑入、加载时占位；状态变化的过渡写在各组件处。系统设了减少动态效果就全部关掉 */
 .page-body > *, .col-main > *, .col-side > *, .ask-asked, .ask-answer, .ask-answer > .ant-space > .ant-space-item, .gdetail { animation: rise .28s ease-out backwards; }

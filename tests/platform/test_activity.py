@@ -529,6 +529,19 @@ def test_a_background_activity_that_does_not_go_through_still_leaves_a_run_recor
     assert conn.execute("SELECT activity_id, outcome FROM run").fetchall() == [("act.t.label_item", outcome)]
 
 
+def test_a_run_starts_when_the_work_starts_not_when_it_is_written(conn, empty_db):
+    reg, seen = Registry(), []
+
+    @reg.gathers("act.t.seal")
+    def look(ctx):
+        with psycopg.connect(empty_db) as other:
+            seen.append(one(other, "SELECT clock_timestamp() FROM pg_sleep(0.05)")[0])
+
+    reg.handles("act.t.seal")(lambda ctx: Writes(rows=[Row("box", ctx.request.target[1], {"note": "x"})]))
+    invoke(P, reg, ActivityRequest("act.t.seal", ("盒子", 1), {}, CONSULTANT, "page"), conn)
+    assert one(conn, "SELECT started_at FROM run")[0] < seen[0]
+
+
 def test_slow_gathering_happens_before_the_transaction_and_conditions_are_checked_again_after_it(conn, empty_db):
     """抓网页、调大模型在事务外：期间不锁数据，别人能改；写入前按最新数据重新检查。"""
     reg = Registry()

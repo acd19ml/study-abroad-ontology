@@ -13,7 +13,10 @@ COST_LIMITS = {"ask": 0.2}
 COST_DEFAULT = 0.02
 LIMIT = 200
 
+AI = "(r.kind = 'ask' OR l.calls > 0)"  # AI 运行：问 AI，以及执行中调用过大模型的
 VIEWS = {
+    "ai": AI,
+    "other": f"(NOT {AI})",
     "failed": "(r.outcome = 'error' OR r.detail->>'status' = 'failed')",
     "overreach": "(r.kind = 'ask' AND coalesce((r.detail->>'unsupported')::int, 0) > 0)",
     "costly": "(coalesce(l.cost, 0) >= coalesce((%(limits)s::jsonb ->> r.kind)::numeric, %(default)s))",
@@ -27,6 +30,25 @@ def is_uuid(v: str) -> bool:
         return True
     except ValueError:
         return False
+
+
+FROM = """
+            FROM run r
+            LEFT JOIN LATERAL (SELECT sum(cost) AS cost, count(*) AS calls FROM llm_call WHERE run_id = r.id) l ON true
+            LEFT JOIN LATERAL (SELECT count(*) AS n FROM run_feedback WHERE run_id = r.id) f ON true"""
+
+
+def _summary(conn, where: str, args: dict) -> dict:
+    """全部符合筛选的运行的合计，不受列表条数限制；calls 按任务和模型分开，费用高的在前。"""
+    totals = conn.execute(f"SELECT count(*), count(*) FILTER (WHERE {AI}), count(*) FILTER (WHERE {VIEWS['wrong']}),"
+                          f" count(*) FILTER (WHERE {VIEWS['overreach']}), coalesce(sum(l.cost), 0)::float {FROM} WHERE {where}", args).fetchone()
+    calls = conn.execute(f"""
+            WITH picked AS (SELECT r.id {FROM} WHERE {where})
+            SELECT task, model, count(*), sum(tokens_in)::int, sum(tokens_out)::int, round(avg(duration_ms))::int, max(duration_ms),
+                   sum(cost)::float, count(*) FILTER (WHERE outcome = 'error'), sum(retries)::int
+            FROM llm_call WHERE run_id IN (SELECT id FROM picked) GROUP BY 1, 2 ORDER BY 8 DESC, 3 DESC, 1, 2""", args).fetchall()
+    return {**dict(zip(("runs", "ai_runs", "wrong", "overreach", "cost"), totals)),
+            "calls": [dict(zip(("task", "model", "calls", "tokens_in", "tokens_out", "avg_ms", "max_ms", "cost", "errors", "retries"), x)) for x in calls]}
 
 
 def _hidden(c, run_ids) -> dict[str, object]:
@@ -52,10 +74,15 @@ def original(conn, id) -> dict:
     out = {**{k: v for k, v in detail.items() if k != "steps"},
            "id": id, "kind": kind, "activity_id": activity_id, "actor": actor, "via": via, "request": request,
            "outcome": outcome, "model_version": mv, "parent_run_id": parent, "started_at": started, "duration_ms": ms,
+           "file_name": None,
+           "refused": detail.get("kind") if kind == "activity" else None,  # 被拦下的种类；detail 里的键与运行类别同名
            "steps": steps, "llm_calls": calls, "cost": sum(x["cost"] for x in calls),
            "feedback": [dict(zip(("verdict", "note", "created_at"), r)) for r in conn.execute(
                "SELECT verdict, note, created_at FROM run_feedback WHERE run_id = %s ORDER BY created_at", (id,))],
            "conversation": [], "hidden": False, "hidden_at": None}
+    if kind == "file_parse":
+        file = conn.execute("SELECT file_name FROM stored_file WHERE id::text = %s", ((request or {}).get("file"),)).fetchone()
+        out["file_name"] = file and file[0]
     if kind == "ask":
         out["conversation"] = [dict(zip(("question", "status", "run_id", "created_at"), r)) for r in conn.execute(
             "SELECT question, status, run_id::text, created_at FROM conversation_message WHERE conversation_id ="
@@ -85,18 +112,17 @@ def register(q) -> None:
         if min_cost is not None:
             where.append("coalesce(l.cost, 0) >= %(min_cost)s")
             args["min_cost"] = min_cost
+        where = " AND ".join(where)
         order = "coalesce(l.cost, 0) DESC, r.started_at DESC" if sort == "cost" else "r.started_at DESC"
         rows = ctx.conn.execute(f"""
             SELECT r.id::text, r.kind, r.activity_id, r.actor, r.via, r.outcome, r.detail->>'status',
                    coalesce((r.detail->>'unsupported')::int, 0), r.model_version, r.started_at, r.duration_ms,
                    coalesce(l.cost, 0)::float, f.n,
-                   coalesce(r.detail->>'question', (SELECT question FROM conversation_message WHERE run_id = r.id)), {VIEWS["costly"]}
-            FROM run r
-            LEFT JOIN LATERAL (SELECT sum(cost) AS cost FROM llm_call WHERE run_id = r.id) l ON true
-            LEFT JOIN LATERAL (SELECT count(*) AS n FROM run_feedback WHERE run_id = r.id) f ON true
-            WHERE {" AND ".join(where)} ORDER BY {order} LIMIT {LIMIT}""", args).fetchall()
+                   coalesce(r.detail->>'question', (SELECT question FROM conversation_message WHERE run_id = r.id)), {VIEWS["costly"]},
+                   CASE WHEN r.kind = 'file_parse' THEN (SELECT file_name FROM stored_file WHERE id::text = r.request->>'file') END {FROM}
+            WHERE {where} ORDER BY {order} LIMIT {LIMIT}""", args).fetchall()
         keys = ("id", "kind", "activity_id", "actor", "via", "outcome", "status", "unsupported", "model_version",
-                "started_at", "duration_ms", "cost", "feedback", "question", "costly")
+                "started_at", "duration_ms", "cost", "feedback", "question", "costly", "file_name")
         out: list[dict] = [dict(zip(keys, r)) for r in rows]
         hidden = _hidden(ctx.conn, [x["id"] for x in out if x["kind"] == "ask"])
         for x in out:
@@ -104,7 +130,7 @@ def register(q) -> None:
         # 筛选的选项取全部运行中出现过的，不随当前筛选变少；版本按最近用过的在前
         versions = ctx.conn.execute("SELECT model_version FROM run GROUP BY 1 ORDER BY max(started_at) DESC").fetchall()
         activities = ctx.conn.execute("SELECT DISTINCT activity_id FROM run WHERE activity_id IS NOT NULL ORDER BY 1").fetchall()
-        return {"runs": mask_of(q.registry, ctx.conn)(out), "options": {"model_versions": [r[0] for r in versions], "activities": [r[0] for r in activities]}}
+        return {"runs": mask_of(q.registry, ctx.conn)(out), "summary": _summary(ctx.conn, where, args), "options": {"model_versions": [r[0] for r in versions], "activities": [r[0] for r in activities]}}
 
     @q.query("run_detail", SHARED)
     def run_detail(ctx, id):

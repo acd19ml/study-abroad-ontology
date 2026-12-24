@@ -80,9 +80,10 @@ function Fit({ target, on }: { target: Map<string, XY>; on: boolean }) {
   return null;
 }
 
-export function Graph({ nodes, edges, steps, selection, onSelect, showUnused, onShowUnused, upTo, height = 420, detailed = false, instances }: {
+export function Graph({ nodes, edges, steps, selection, onSelect, showUnused, onShowUnused, upTo, height = 420, detailed = false, returns, instances }: {
   nodes: GNode[]; edges: GEdge[]; steps: GStep[]; selection: Selection; onSelect: (s: Selection) => void;
   showUnused: boolean; onShowUnused?: (v: boolean) => void; upTo?: number; height?: number; instances?: Record<string, string>; detailed?: boolean;  // detailed：观测台看的，步骤带工具名、参数、耗时和费用
+  returns?: Record<string, unknown>;  // 各次工具调用的返回；给了的，步骤下可以展开看
 }) {
   const name = useNames(nodes, instances);
   const inRange = (n: GNode) => upTo === undefined || n.step <= upTo;
@@ -176,12 +177,24 @@ export function Graph({ nodes, edges, steps, selection, onSelect, showUnused, on
               <i aria-hidden style={{ background: st.background, color: st.color }}>{st.icon}</i><span>{phrase(s, name)}
               {detailed ? <small>{s.actor !== "AI" && ` · ${s.label}`}{s.args ? <code> {JSON.stringify(s.args)}</code> : null}
                 {s.ms !== undefined && ` · ${s.ms} ms`}{s.cost !== undefined && ` · ¥${s.cost.toFixed(4)}`}</small>
-                : s.actor === "AI" && s.ms !== undefined && <small> {seconds(s.ms)}</small>}</span>
+                : s.actor === "AI" && s.ms !== undefined && <small> {seconds(s.ms)}</small>}
+              {s.ret && returns?.[s.ret] !== undefined && <Returned v={returns[s.ret]} />}</span>
             </li>
           );
         })}
       </ul>
     </Space>
+  );
+}
+
+/** 工具的返回，点开才显示。 */
+function Returned({ v }: { v: unknown }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div onClick={(e) => e.stopPropagation()}>
+      <Typography.Link onClick={() => setOpen(!open)}>{open ? "收起返回" : "看返回"}</Typography.Link>
+      {open && <pre className="run-json">{JSON.stringify(v, null, 2)}</pre>}
+    </div>
   );
 }
 

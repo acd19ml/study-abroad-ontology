@@ -184,10 +184,11 @@ def resumer(deps: Deps):
 
 
 def _finish(conn, version, fid, step, text, tried, started, rid):
+    ms = None if started is None else int((time.monotonic() - started) * 1000)
     notify.note(conn, [("stored_file", fid)])
     conn.execute("UPDATE stored_file SET parse_status = 'parsed', parsed_by_step = %s, parsed_text = %s WHERE id = %s",
                  (step, text, fid))
-    conn.execute("INSERT INTO run (id, kind, request, outcome, detail, model_version, duration_ms)"
-                 " VALUES (%s, 'file_parse', %s, 'ok', %s, %s, %s)",
+    conn.execute("INSERT INTO run (id, kind, request, outcome, detail, model_version, duration_ms, started_at)"
+                 " VALUES (%s, 'file_parse', %s, 'ok', %s, %s, %s, clock_timestamp() - %s * interval '1 ms')",
                  (rid, json.dumps({"file": fid}), json.dumps({"step": step, "tried": tried}, ensure_ascii=False), version,
-                  None if started is None else int((time.monotonic() - started) * 1000)))
+                  ms, ms or 0))
