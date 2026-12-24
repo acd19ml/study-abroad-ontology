@@ -1,10 +1,10 @@
 # 交接文件 Job.md
 
-`job-inventory` 和 `job-semantic-extraction` 各自运行，互不调用。两者只通过 `Job.md` 衔接：
+`metagraph-job-inventory` 和 `metagraph-job-extract` 各自运行，互不调用。两者只通过 `Job.md` 衔接：
 
 ```text
-job-inventory  ──  Job.md  ──▶  job-semantic-extraction
-job-inventory  ◀──  feedback.yaml（可选材料）──  job-semantic-extraction
+metagraph-job-inventory  ──  Job.md  ──▶  metagraph-job-extract
+metagraph-job-inventory  ◀──  feedback.yaml（可选材料）──  metagraph-job-extract
 ```
 
 格式遵循统一的清单规范：一个文件头表，加“发现情况”“对象清单”“待澄清项”三段，表头和列序固定。本文件和 `scripts/contract.py` 在两个 skill 中各有一份，内容必须相同；生成和解析用的是同一段代码。

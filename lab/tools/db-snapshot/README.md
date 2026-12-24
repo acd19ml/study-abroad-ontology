@@ -1,6 +1,6 @@
 # 数据库快照工具
 
-从 openGauss 只读取得存储过程源码、库内定时作业和任务配置，存成固定的快照，供 `job-inventory` 和 `job-semantic-extraction` 使用。这是可选工具：不配置时，两个 skill 照常运行，走存储过程的任务标为部分完成。设计依据见[设计方案](../../designs/定时任务语义抽取skill设计方案.md) 3.3。
+从 openGauss 只读取得存储过程源码、库内定时作业和任务配置，存成固定的快照，供 `metagraph-job-inventory` 和 `metagraph-job-extract` 使用。这是可选工具：不配置时，两个 skill 照常运行，走存储过程的任务标为部分完成。设计依据见[设计方案](../../designs/定时任务语义抽取skill设计方案.md) 3.3。
 
 ## 使用
 

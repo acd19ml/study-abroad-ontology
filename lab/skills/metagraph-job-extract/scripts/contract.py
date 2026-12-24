@@ -1,4 +1,4 @@
-"""Handoff contract between job-inventory and job-semantic-extraction, plus source helpers.
+"""Handoff contract between metagraph-job-inventory and metagraph-job-extract, plus source helpers.
 
 The two skills run independently and share only Job.md, the published task list. This module is copied
 verbatim into both skills so that each can be installed alone; lab/skills/tests checks the copies

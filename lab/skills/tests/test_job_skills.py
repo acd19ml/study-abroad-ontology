@@ -1,4 +1,4 @@
-"""End-to-end checks for job-inventory and job-semantic-extraction on an invented two-repo system.
+"""End-to-end checks for metagraph-job-inventory and metagraph-job-extract on an invented two-repo system.
 
 Run: python -m unittest discover -s lab/skills/tests
 """
@@ -14,7 +14,7 @@ from pathlib import Path
 import yaml
 
 SKILLS = Path(__file__).resolve().parent.parent
-INV, SEM = SKILLS / "job-inventory" / "scripts", SKILLS / "job-semantic-extraction" / "scripts"
+INV, SEM = SKILLS / "metagraph-job-inventory" / "scripts", SKILLS / "metagraph-job-extract" / "scripts"
 
 sys.path.insert(0, str(INV))
 import contract  # noqa: E402

@@ -1,13 +1,13 @@
 ---
-name: job-semantic-extraction
-description: 解析定时任务清单 Job.md，逐个任务读代码，产出带证据的业务语义文档。用于首次挖掘、续跑、清单或代码更新后的增量挖掘。不负责找任务；没有 Job.md 时先用 job-inventory。
+name: metagraph-job-extract
+description: 解析定时任务清单 Job.md，逐个任务读代码，产出带证据的业务语义文档。用于首次挖掘、续跑、清单或代码更新后的增量挖掘。不负责找任务；没有 Job.md 时先用 metagraph-job-inventory。
 ---
 
 # 定时任务语义挖掘
 
 对清单中的每个任务回答：**对什么事项、按什么条件、做什么处理、产生什么结果、失败后怎么办。** 正文用业务语言，每条结论都能追到具体的代码片段。
 
-有哪些任务由 `job-inventory` 决定。两个 skill 只通过 `Job.md` 衔接，格式见 [references/handoff.md](references/handoff.md)。
+有哪些任务由 `metagraph-job-inventory` 决定。两个 skill 只通过 `Job.md` 衔接，格式见 [references/handoff.md](references/handoff.md)。
 
 ## 输入
 

@@ -1,4 +1,4 @@
-"""Shared helpers for the job-semantic-extraction scripts.
+"""Shared helpers for the metagraph-job-extract scripts.
 
 Document format rules live in references/doc-template.md; keep this module in sync with it.
 """

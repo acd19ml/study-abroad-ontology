@@ -1,8 +1,8 @@
-# job-inventory（给维护者看）
+# metagraph-job-inventory（给维护者看）
 
 - skill 版本：0.5
 - 依据《定时任务语义抽取 skill 设计方案》v0.16 的发现部分。
-- 与 `job-semantic-extraction` 解耦，只通过 `Job.md` 传递，见 [references/handoff.md](references/handoff.md)。
+- 与 `metagraph-job-extract` 解耦，只通过 `Job.md` 传递，见 [references/handoff.md](references/handoff.md)。
 
 | 文件 | 作用 |
 |---|---|

@@ -1,8 +1,8 @@
-# job-semantic-extraction（给维护者看）
+# metagraph-job-extract（给维护者看）
 
 - skill 版本：0.5
 - 依据《定时任务语义抽取 skill 设计方案》v0.16 的业务语义挖掘部分。
-- 发现任务的部分已移到 `job-inventory`，两者只通过 `Job.md` 衔接，见 [references/handoff.md](references/handoff.md)。
+- 发现任务的部分已移到 `metagraph-job-inventory`，两者只通过 `Job.md` 衔接，见 [references/handoff.md](references/handoff.md)。
 
 | 文件 | 作用 |
 |---|---|

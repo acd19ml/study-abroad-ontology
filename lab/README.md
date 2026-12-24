@@ -8,8 +8,8 @@
 |---|---|---|
 | `mining-method/` | 语义挖掘流水线的开发方法论，以一套 agent 技能落地（原在仓库根目录） | 入库 |
 | `skills/compare-artifacts/` | 无版本记录的产物对比技能（原在仓库根目录） | 入库 |
-| `skills/job-inventory/` | 定时任务清单 skill：找出全部定时任务，对账并输出统一格式的 `Job.md` | 入库（不含具体企业系统的信息） |
-| `skills/job-semantic-extraction/` | 定时任务语义挖掘 skill：解析 `Job.md`，按任务产出带证据的业务语义文档，支持续跑和增量 | 入库（不含具体企业系统的信息） |
+| `skills/metagraph-job-inventory/` | 定时任务清单 skill：找出全部定时任务，对账并输出统一格式的 `Job.md` | 入库（不含具体企业系统的信息） |
+| `skills/metagraph-job-extract/` | 定时任务语义挖掘 skill：解析 `Job.md`，按任务产出带证据的业务语义文档，支持续跑和增量 | 入库（不含具体企业系统的信息） |
 | `tools/db-snapshot/` | 可选的取数工具：从 openGauss 只读取得过程源码、库内定时作业和任务配置，存成快照供上面两个 skill 使用 | 入库（配置和快照不入库） |
 | `skills/tests/` | 上面两个 skill 的脚本测试，虚构样本 | 入库 |
 | `ocr-compare/` | 留学咨询项目上传文件解析的 OCR 引擎比较（Q-239），虚构样本 | 入库 |
@@ -29,7 +29,7 @@
 ## 各部分之间的关系
 
 ```
-designs/定时任务语义抽取skill设计方案.md ──落成──▶ skills/job-inventory/ ──Job.md──▶ skills/job-semantic-extraction/
+designs/定时任务语义抽取skill设计方案.md ──落成──▶ skills/metagraph-job-inventory/ ──Job.md──▶ skills/metagraph-job-extract/
 designs/业务语义抽取评测工作流设计思路.md ──以定时任务为第一个评测对象，与上面同步建设
 notes/job-mining/                       ──设计方案的过程材料；00-待确认清单.md 汇总待确认项
 inputs/                                 ──人工整理清单、摸底报告和公司项目规则
