@@ -10,6 +10,8 @@ import re
 
 TERM = "业务术语"
 MEMBER_KINDS = ("记录属性", "状态")
+ROLE, PERMISSION, INTERFACE = "系统角色", "权限", "接口"
+ASIDE = (PERMISSION, INTERFACE)  # 与业务活动同名，指明类别时才检索
 # 检索时去掉的通用问句用词（沿用原型的一份，按金标消费效果选定）
 STOP = ["能不能", "是不是", "可不可以", "什么", "怎么", "怎样", "如何", "可以", "这个", "那个", "一下", "哪些", "哪个",
         "需要", "现在", "已经", "还是", "还没", "吗", "呢", "吧", "啊", "我", "你", "他", "她", "的", "了", "要", "会",
@@ -61,15 +63,24 @@ class Semantic:
         self.idx = {i: (bigrams(" ".join([self.full_name(i), *n["aliases"]])), bigrams(" ".join(_strings(n["fields"]))))
                     for i, n in self.nodes.items()}
         df: dict[str, int] = {}
-        for nb, tb in self.idx.values():
+        for i, (nb, tb) in self.idx.items():
+            if self.nodes[i]["kind"] in ASIDE:
+                continue
             for b in nb | tb:
                 df[b] = df.get(b, 0) + 1
-        self.idf = {b: math.log(len(self.idx) / c) for b, c in df.items()}
+        self.idf = {b: math.log(sum(n["kind"] not in ASIDE for n in self.nodes.values()) / c) for b, c in df.items()}
 
     def full_name(self, i: str) -> str:
         """成员写成“对象名.成员名”。"""
         n = self.nodes[i]
         return f"{self.nodes[n['owner']]['name']}.{n['name']}" if n["kind"] in MEMBER_KINDS and n["owner"] else n["name"]
+
+    def roles_for(self, activity: str) -> list[str]:
+        """能执行这个业务活动的系统角色的名称：业务活动 → 接口 ← 权限 ← 系统角色。没有接口的为空。"""
+        def up(ids, kind):
+            return [e[0] for i in ids for e in self.inc.get(i, []) if self.nodes[e[0]]["kind"] == kind]
+        found = [e[4] for e in self.out.get(activity, []) if self.nodes[e[4]]["kind"] == INTERFACE]
+        return [self.nodes[r]["name"] for r in dict.fromkeys(up(up(found, PERMISSION), ROLE))]
 
     def _wrong(self, version):
         return version is not None and version != self.version
@@ -86,7 +97,8 @@ class Semantic:
         found: dict[str, tuple[int, str]] = {}
 
         def hit(i, rank, why):
-            if (kinds is None or self.nodes[i]["kind"] in kinds) and (i not in found or found[i][0] > rank):
+            kind = self.nodes[i]["kind"]
+            if (kind not in ASIDE if kinds is None else kind in kinds) and (i not in found or found[i][0] > rank):
                 found[i] = (rank, why)
 
         for i, n in self.nodes.items():

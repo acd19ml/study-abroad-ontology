@@ -75,7 +75,7 @@ def build(version: str) -> dict:
                 members[a["name"]] = {"list": {"table": child, "fk": fk_column(child, k), "column": value_col}}
                 continue
             if a.get("type") in T.REF_TYPES:
-                continue  # 文件不参与求值
+                continue  # 文件、用户不参与求值
             m = {"column": key, **({"type": a["type"]} if a.get("type") in ("数值", "日期", "列表") else {})}  # 其余是文字
             if a.get("values"):
                 m["values"] = {v["key"]: v["name"] for v in a["values"]}
@@ -242,7 +242,7 @@ def build(version: str) -> dict:
             "target": target,  # 作用对象：执行时先选定它的一个实例
             "object": subject if subject in objects else None,
             "targeted": subject == target and target not in made,
-            "roles": roles_for(a),
+            "executor": a["executor"],
             "execution_level": a.get("execution_level"),
             "writes": {t: sorted(c) for t, c in sorted(writes.items())},
             "creates": creates,
@@ -323,7 +323,8 @@ def build(version: str) -> dict:
                              for c, _, when in T.ENTRY_CHECKS],
             "tools": query_tools(els),
             # 语义服务索引（Q-245）：节点与边，术语定义取自 GLOSSARY.md
-            "semantic": semantic_index.build(els, (ROOT / "GLOSSARY.md").read_text(encoding="utf-8"), load_maps())}
+            "semantic": semantic_index.build(els, (ROOT / "GLOSSARY.md").read_text(encoding="utf-8"), load_maps(),
+                                             yaml.safe_load((ROOT / "config/permissions.yaml").read_text(encoding="utf-8")))}
 
 
 def query_tools(els: dict) -> list[dict]:
@@ -347,19 +348,6 @@ def load_maps() -> list[dict]:
     for f in sorted(CTX.glob("*.yaml")):
         out += (yaml.safe_load(f.read_text(encoding="utf-8")) or {}).get("maps") or []
     return out
-
-
-# 模型角色 -> 可执行的登录角色（工单 04，用户确认）：顾问的活动由顾问执行（执行前确认的也在顾问确认后以顾问身份执行）；
-# AI 助手的活动由后台任务以系统身份执行，执行前确认的另允许顾问；系统的活动只由系统执行；运营不执行业务活动。
-def roles_for(a):
-    role = a.get("role", "").rpartition(".")[2]
-    if role == "consultant":
-        return ["consultant"]
-    if role == "ai_assistant":
-        return ["system", "consultant"] if a.get("execution_level") == "执行前确认" else ["system"]
-    if role == "system":
-        return ["system"]
-    return []
 
 
 def expr_refs(e):

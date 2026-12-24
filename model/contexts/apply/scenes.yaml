@@ -14,7 +14,7 @@ scenes:
       status: active
       tradeoff: 尊重客户选择；达标判断保持未达标，PS 准备顺序排在已达标项目之后
       selection: human
-      chosen_by: role.apply.client
+      chosen_by: term.apply.t42
       guidance: 顾问说明没有达到的条件和仍申请的风险后，客户仍想申请的选这一项；AI 不替客户选（Q-290）
       refs: [BR-07, US-0506, B3, Q-062]
     - id: plan.apply.stop_applying
@@ -22,7 +22,7 @@ scenes:
       status: active
       tradeoff: 记为放弃，与中途放弃相同，以后可以恢复；达标判断不变
       selection: human
-      chosen_by: role.apply.client
+      chosen_by: term.apply.t42
       guidance: 顾问说明没有达到的条件和仍申请的风险后，客户不想再申请的选这一项；AI 不替客户选（Q-290）
       refs: [BR-07, BR-20, US-0506-AC1, US-0709-AC3, Q-116]
   refs: [BR-07, US-0506, B6, Q-061, Q-062]
@@ -38,7 +38,7 @@ scenes:
       status: active
       tradeoff: 由顾问交学生确认
       selection: human
-      chosen_by: role.apply.student
+      chosen_by: term.apply.t01
       guidance: 顾问在微信中问学生由谁改；学生希望顾问这边改的选这一项（Q-290）
       refs: [US-0705-AC7, Q-095]
     - id: plan.apply.student_reedits
@@ -46,7 +46,7 @@ scenes:
       status: active
       tradeoff: 发回后作为新版本上传并再次检查
       selection: human
-      chosen_by: role.apply.student
+      chosen_by: term.apply.t01
       guidance: 顾问在微信中问学生由谁改；学生想自己再改的选这一项（Q-290）
       refs: [US-0705-AC7, Q-095]
   refs: [US-0705-AC7, BR-36, B13, Q-095]
@@ -65,7 +65,6 @@ scenes:
       status: deprecated
       tradeoff: 直接、学校系统内可见；由顾问在网申系统操作，系统不操作网申
       selection: human
-      chosen_by: role.apply.consultant
       guidance: 先看该校网申系统递交后能否补充或修改语言成绩
       outside: 顾问在该校网申系统中操作
       refs: [BR-32, BR-28, US-1703-AC1]
@@ -74,7 +73,6 @@ scenes:
       status: deprecated
       tradeoff: 需要找到该校负责部门；AI 起草，顾问发送
       selection: human
-      chosen_by: role.apply.consultant
       guidance: 补充成绩属于既有事实说明，不需要先取得客户决定
       refs: [BR-32, US-1703-AC2, US-1703-AC4]
   refs: [BR-32, US-1703, B12, Q-094]
@@ -89,7 +87,6 @@ scenes:
       status: deprecated
       tradeoff: 写稿要兼顾两个值（见起草 PS），稿件可能写得更短
       selection: human
-      chosen_by: role.apply.consultant
       guidance: 暂时无法判断哪个值正确时选这一项；不一定要裁决哪个值正确（Q-190）
       refs: [BR-31, US-0403-AC4]
     - id: plan.apply.update_correction
@@ -97,7 +94,6 @@ scenes:
       status: deprecated
       tradeoff: 之后按更新后的手动修正检查；网申的值与官网一致时，下次同步不再报冲突
       selection: human
-      chosen_by: role.apply.consultant
       guidance: 顾问在网申系统核实了当前的值时选这一项：按网申的值更新手动修正（带备注），同时记人工确认；冲突记录保留。网申的值已与官网一致的，手动修正也改成这个值，不另设删除手动修正（Q-190）
       refs: [BR-31, US-0404, US-0403-AC4, Q-190]
   refs: [BR-31, US-0403-AC4, B11, Q-092]

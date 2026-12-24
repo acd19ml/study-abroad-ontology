@@ -23,10 +23,9 @@ ELEMENTS = [
     {"id": "obj.t.other", "name": "丙物", "description": "名称与术语甲同名的另一样东西"},
     {"id": "rel.t.order_items", "name": "甲单含乙项", "from": "obj.t.order", "to": "obj.t.item", "kind": "composition",
      "cardinality": "1:n"},
-    {"id": "role.t.clerk", "name": "办事员", "description": "办事的人"},
-    {"id": "act.t.close", "name": "关闭甲单", "role": "role.t.clerk", "acts_on": "obj.t.order",
+    {"id": "act.t.close", "name": "关闭甲单", "executor": "human", "acts_on": "obj.t.order",
      "pre": "甲单.状态 = 开着", "pre_check": ["甲单.状态", "=", "开着"], "post": {"effect": "甲单关了", "emits": ["evt.t.closed"]}},
-    {"id": "act.t.reopen", "name": "重开甲单", "role": "role.t.clerk", "acts_on": "obj.t.order", "confirmed_by": "role.t.gone",
+    {"id": "act.t.reopen", "name": "重开甲单", "executor": "human", "acts_on": "obj.t.order", "confirmed_by": "term.t.gone",
      "pre": "甲单.是大额 = 是", "pre_check": ["甲单.是大额", "=", "是"]},
     {"id": "flow.t.main", "name": "甲单流程", "activities": ["act.t.close", {"activity": "act.t.reopen", "kind": "correction"}], "main_object": "obj.t.order"},
     {"id": "evt.t.closed", "name": "甲单已关闭"},
@@ -36,7 +35,7 @@ ELEMENTS = [
      "condition": "甲单.金额 小于 1", "result": "拦下"},
     {"id": "cap.t.one", "name": "管甲单", "description": "甲单的处理", "boundary": "不管乙项的价格"},
     {"id": "scn.t.one", "name": "要不要关", "description": "甲单金额太小时决定是否关闭",
-     "plans": [{"id": "plan.t.close", "name": "直接关", "chosen_by": "role.t.clerk"}]},
+     "plans": [{"id": "plan.t.close", "name": "直接关", "chosen_by": "term.t.one"}]},
     {"id": "rule.t.spot", "name": "认出要不要关", "use": "recognize", "result": "scn.t.one", "check": ["甲单.金额", "<", 1]},
     {"id": "term.t.one", "name": "术语甲", "definition": "GLOSSARY.md", "maps_to": "obj.t.order", "aliases": ["别名甲"]},
     {"id": "term.t.two", "name": "丙物", "definition": "GLOSSARY.md", "maps_to": "obj.t.other"},
@@ -99,7 +98,7 @@ def test_relations_can_be_read_in_both_directions(sem):
 
 
 def test_a_reference_to_a_missing_element_is_kept_aside(sem):
-    assert ("act.t.reopen", "confirmed_by", "role.t.gone") in [tuple(x) for x in sem.dangling]
+    assert ("act.t.reopen", "confirmed_by", "term.t.gone") in [tuple(x) for x in sem.dangling]
 
 
 def test_the_real_projection_numbers_elements_and_members_the_same_way_as_the_labels():
@@ -121,7 +120,7 @@ def test_extension_points_are_nodes_of_their_object_linked_to_the_activities_the
     assert (r["kind"], r["description"]) == ("扩展点", "按规则数乙项")
     assert sem.nodes["ext.t.count"]["owner"] == "obj.t.item"
     assert ["ext.t.count", "用于", "serves", "用到的扩展点", "act.t.close"] in sem.edges
-    assert sem.dangling == [["act.t.reopen", "confirmed_by", "role.t.gone"]]
+    assert sem.dangling == [["act.t.reopen", "confirmed_by", "term.t.gone"]]
 
 
 def test_every_edge_is_a_relation_of_the_metamodel(sem):
@@ -135,9 +134,36 @@ def test_an_object_contains_its_attributes_and_an_activity_writes_them():
         {"id": "ctx.t", "name": "范围"},
         {"id": "obj.t.box", "name": "盒子", "identity": ["颜色"], "attributes": [{"key": "color", "name": "颜色"}]},
         {"id": "act.t.paint", "name": "刷漆", "acts_on": "obj.t.box", "post": {"effect": "换了颜色", "writes": ["盒子.颜色"]}},
-        {"id": "scn.t.which", "name": "用哪种漆", "about": "obj.t.box", "plans": [{"id": "plan.t.a", "name": "甲", "chosen_by": "role.t.painter"}]},
-        {"id": "role.t.painter", "name": "漆工"}]})
+        {"id": "scn.t.which", "name": "用哪种漆", "about": "obj.t.box", "plans": [{"id": "plan.t.a", "name": "甲", "chosen_by": "term.t.painter"}]},
+        {"id": "term.t.painter", "name": "漆工"}]})
     got = {(a, kind, b) for a, kind, _f, _i, b in index["edges"]}
     assert {("obj.t.box", "包含", "obj.t.box/color"), ("obj.t.box", "由…标识", "obj.t.box/color"), ("act.t.paint", "写入", "obj.t.box/color"),
-            ("act.t.paint", "作用于", "obj.t.box"), ("scn.t.which", "候选", "plan.t.a"), ("plan.t.a", "由…选定", "role.t.painter"),
+            ("act.t.paint", "作用于", "obj.t.box"), ("scn.t.which", "候选", "plan.t.a"), ("plan.t.a", "由…选定", "term.t.painter"),
             ("ctx.t", "包含", "obj.t.box")} <= got
+
+
+# ---------- 系统角色与权限（Q-298）：从授权表采集，只供查询 ----------
+
+ACCESS = {"permissions": {"order:close": {"name": "关闭", "interfaces": ["close"]}, "order:read": {"name": "看甲单", "interfaces": ["orders"]}},
+          "roles": {"clerk": {"name": "办事员", "permissions": ["order:close", "order:read"]}, "guest": {"name": "访客", "permissions": ["order:read"]}}}
+
+
+@pytest.fixture(scope="module")
+def granted() -> Semantic:
+    return Semantic(semantic_index.build({e["id"]: e for e in ELEMENTS}, GLOSSARY, MAPS, ACCESS), version="v1", released={"act.t.close"})
+
+
+def test_the_roles_that_can_do_an_activity_are_reached_through_its_interface_and_permission(granted):
+    up = lambda i, rel: [e[0] for e in granted.inc.get(i, []) if e[1] == rel]  # noqa: E731
+    [interface] = [e[4] for e in granted.out["act.t.close"] if e[1] == "实现"]
+    [permission] = up(interface, "允许")
+    assert up(permission, "拥有") == ["system_role:clerk"]
+    assert granted.roles_for("act.t.close") == ["办事员"]
+    assert granted.nodes["act.t.close"]["fields"]["executor"] == "人工"  # 给人和 AI 看的是名称
+
+
+def test_permissions_and_interfaces_do_not_crowd_the_definitions_unless_asked_for(granted, sem):
+    name = granted.nodes["act.t.close"]["name"]
+    assert granted.locate(name, version="v1") == sem.locate(name, version="v1")
+    assert [c["id"] for c in granted.locate("关闭", kinds=["权限"], version="v1")["candidates"]] == ["permission:order:close"]
+    assert [c["id"] for c in granted.locate("办事员", version="v1")["candidates"]] == ["system_role:clerk"]

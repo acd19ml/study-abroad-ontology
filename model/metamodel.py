@@ -22,7 +22,7 @@ OUT = ROOT / "docs/design/generated/metamodel.md"
 CONTEXTS = ROOT / "model/contexts"
 # 模型文件的分节 -> 节点；对象关系是边（relations、maps），规则的节点由 use 决定
 SECTIONS = {"contexts": "context", "value_streams": "value_stream", "flows": "flow", "capabilities": "capability",
-            "activities": "activity", "events": "event", "roles": "role", "objects": "object", "facts": "fact",
+            "activities": "activity", "events": "event", "objects": "object", "facts": "fact",
             "rules": "rule", "policies": "policy", "scenes": "scene", "terms": "term", "queries": "logical_tool"}
 NESTED = {"attributes": "attribute", "states": "state", "plans": "plan", "extension_points": "extension"}  # 写在所属节点里的节点
 # 关系的一项写成字典时，终点所在的键
@@ -196,7 +196,7 @@ def violations(m: dict, data: dict[str, list]) -> list[str]:
         out += [f"{i} 多写了 {k}：{node['name']}没有这个字段" for k in flat if k not in allowed]
 
         def met(cond):
-            """required_when：字段的取值，或关系的终点（“关系名称.字段”取终点的字段）。"""
+            """required_when：字段的取值，或关系的终点。"""
             for key, wanted in cond.items():
                 if key in fields:
                     v = flat.get(key)

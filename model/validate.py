@@ -29,11 +29,11 @@ METAMODEL = ROOT / "model" / "metamodel.yaml"
 CASES = ROOT / "model" / "cases.yaml"
 GLOSSARY = ROOT / "GLOSSARY.md"
 
-PREFIX = r"(?:ctx|vs|cap|flow|act|role|obj|rel|fact|rule|pol|evt|term|scope|scn|plan|tool|ext)"
+PREFIX = r"(?:ctx|vs|cap|flow|act|obj|rel|fact|rule|pol|evt|term|scope|scn|plan|tool|ext)"
 ID_RE = re.compile(rf"^{PREFIX}\.[a-z0-9_]+(?:\.[a-z0-9_]+)?(?:/.+)?$")
 SECTIONS = {
     "contexts": "context", "value_streams": "value_stream", "flows": "flow", "capabilities": "capability",
-    "activities": "activity", "events": "event", "roles": "role", "objects": "object", "facts": "fact",
+    "activities": "activity", "events": "event", "objects": "object", "facts": "fact",
     "relations": "relation", "rules": "rule", "policies": "policy", "scenes": "scene", "terms": "term", "queries": "query",
 }
 EDGE_SECTIONS = {"maps"}  # 边没有 ID，不作为元素加载（白皮书 v4.1，5.4）
@@ -385,7 +385,7 @@ def check_terms(els):
 
 def check_single_source(els):
     """一个事实只写一处（Q-109）。
-    属性写入：写入关系只写在活动的 post.writes；recorded_by 只用于没有已建模活动写入、由角色直接录入的属性。
+    属性写入：写入关系只写在活动的 post.writes；direct_entry 只用于没有已建模活动写入、由人直接录入的属性。
     叙述重复：不同元素的说明、效果、含义、边界、口径、指引中相同或高度相似的子句，报警告，由人判断归属。"""
     import difflib
     import itertools
@@ -395,13 +395,11 @@ def check_single_source(els):
             writers.setdefault(x, []).append(a["id"])
     for o in (e for e in els.values() if e["_type"] == "object"):
         for at in o.get("attributes") or []:
-            ref, rb = f"{o['name']}.{at['name']}", at.get("recorded_by")
+            ref, rb = f"{o['name']}.{at['name']}", at.get("direct_entry")
             if ref in writers and rb:
-                err("一处", f"{ref} 已由 {'、'.join(writers[ref])} 写入，不再写 recorded_by")
+                err("一处", f"{ref} 已由 {'、'.join(writers[ref])} 写入，不再写 direct_entry")
             elif ref not in writers and not rb:
-                err("属性写入", f"{ref} 没有写入它的活动，也没有 recorded_by")
-            elif rb and els.get(rb, {}).get("_type") != "role":
-                err("属性写入", f"{ref} 的 recorded_by 应为角色：{rb}")
+                err("属性写入", f"{ref} 没有写入它的活动，也没有写明 direct_entry")
     fields = ("description", "effect", "meaning", "definition", "boundary", "guidance")
     items = []
 
@@ -432,6 +430,7 @@ def check_single_source(els):
 
 
 COVERAGE = ROOT / "model" / "coverage.yaml"
+REMOVED = ROOT / "model" / "retired.yaml"
 
 
 def iter_refs(x):
@@ -538,8 +537,6 @@ def check_identity(els):
         out = {}
         for r in rels:
             a, b = els.get(r["from"], {}), els.get(r["to"], {})
-            if a.get("id") == o["id"] and b.get("_type") == "role":
-                out[r["name"]] = b  # 该角色中具体的一个人
             if a.get("id") == o["id"] and b.get("_type") == "object":
                 out[b["name"]] = b
                 out[r["name"]] = b
@@ -712,6 +709,10 @@ def main():
     # 停用的元素只保留记录，以下检查只看在用的
     retired = {k for k, e in els.items() if e.get("status") == "deprecated"}
     els = {k: e for k, e in els.items() if k not in retired}
+    removed = set(yaml.safe_load(REMOVED.read_text(encoding="utf-8")) or {})
+    for k in sorted(removed & (els.keys() | retired)):
+        err("编号", f"{k} 已删去，编号不能复用（model/retired.yaml）")
+    retired |= removed
 
     # 3 组合封装
     parent = {}
@@ -860,24 +861,22 @@ def main():
                 if vals and v not in vals:
                     err("属性写入", f"{e['id']} 固定写入 {x} 的值 {v} 不是合法取值")
 
-    # 8 角色覆盖
-    # 执行等级（白皮书 6.3、6.9；Q-141、Q-142）
-    # agent 执行的活动：由策略触发，或有执行等级（允许由负责的人委托），至少一项；
-    # 系统执行的活动：由策略触发，不写执行等级；人执行的活动：执行等级可选，表示 AI 代办时的等级
+    # 8 执行方式与执行等级（白皮书 6.3、6.9；Q-141、Q-142、Q-298）
+    # AI 执行的活动：由策略触发，或有执行等级（允许由负责的人委托），至少一项；
+    # 系统执行的活动：由策略触发，不写执行等级；人工的活动：执行等级表示 AI 代办时的等级
     triggered = {p.get("then") for p in els.values() if p["_type"] == "policy"}
     for a in (e for e in els.values() if e["_type"] == "activity"):
-        kind = els.get(a["role"], {}).get("kind")
         lv = a.get("execution_level")
-        if kind == "agent":
+        if a.get("executor") == "ai":
             if lv == "仅人工":
-                err("角色覆盖", f"{a['id']} 由 agent 执行，执行等级不能是仅人工")
+                err("执行方式", f"{a['id']} 由 AI 执行，执行等级不能是仅人工")
             if not lv and a["id"] not in triggered:
-                err("角色覆盖", f"{a['id']} 由 agent 执行，但没有策略触发，也没有执行等级")
-        if kind == "system":
+                err("执行方式", f"{a['id']} 由 AI 执行，但没有策略触发，也没有执行等级")
+        if a.get("executor") == "system":
             if lv:
-                err("角色覆盖", f"{a['id']} 由系统执行，不写执行等级")
+                err("执行方式", f"{a['id']} 由系统执行，不写执行等级")
             if a["id"] not in triggered:
-                err("角色覆盖", f"{a['id']} 由系统执行，但没有策略触发")
+                err("执行方式", f"{a['id']} 由系统执行，但没有策略触发")
     # 事件由哪些活动产生只写在活动的 post.emits 上（一处，C35），这里反推
     emitted = {ev for a in els.values() if a["_type"] == "activity" for ev, _, _ in emitted_by(a)}
     for ev in (e for e in els.values() if e["_type"] == "event"):
@@ -948,7 +947,7 @@ def main():
                 gaps.append(f"{qid} 缺口（{c['gap']['kind']}）：{c['gap']['note']}")
             elif c.get("elements") and not bad:
                 covered += 1
-        # 依据链直接引用的元素，加上它们结构上依赖的元素（所属对象、业务流、能力、角色、场景、关系两端）
+        # 依据链直接引用的元素，加上它们结构上依赖的元素（所属对象、业务流、能力、场景、关系两端）
         used = {x.partition('/')[0] for c in ev for x in c.get("elements", [])}
         frontier = set(used)
         while frontier:
@@ -963,7 +962,7 @@ def main():
                     nxt |= {r for r, y in els.items() if y["_type"] == "rule" and y.get("result") == x}
                 if e.get("_type") == "plan":
                     nxt |= {tool_of[t] for t in plan_tools.get(x, []) if t in tool_of}
-                for k in ("of", "flow", "capability", "role", "confirmed_by", "main_object", "scene", "from", "to", "applies_to", "chosen_by", "then", "result"):
+                for k in ("of", "flow", "capability", "confirmed_by", "main_object", "scene", "from", "to", "applies_to", "chosen_by", "then", "result"):
                     v = e.get(k)
                     for v in v if isinstance(v, list) else [v]:
                         if isinstance(v, str) and v.partition("/")[0] in els:

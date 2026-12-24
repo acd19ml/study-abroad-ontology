@@ -21,15 +21,15 @@ METAMODEL = Path(__file__).resolve().parent / "metamodel.yaml"
 # 编号前缀 -> 类别
 KIND = {"ctx": "限界上下文", "vs": "价值流", "flow": "业务流", "cap": "业务能力", "obj": "业务对象", "fact": "业务事实",
         "rel": "对象关系", "act": "业务活动", "evt": "事件", "rule": "规则", "pol": "策略", "scn": "决策场景",
-        "plan": "方案", "role": "角色", "term": "业务术语", "ext": "扩展点", "tool": "逻辑工具"}
+        "plan": "方案", "term": "业务术语", "ext": "扩展点", "tool": "逻辑工具"}
 # 编号前缀 -> 元模型的节点；规则按 use 分为四种
 NODE = {"ctx": "context", "vs": "value_stream", "flow": "flow", "cap": "capability", "obj": "object", "fact": "fact",
-        "act": "activity", "evt": "event", "pol": "policy", "scn": "scene", "plan": "plan", "role": "role", "term": "term",
+        "act": "activity", "evt": "event", "pol": "policy", "scn": "scene", "plan": "plan", "term": "term",
         "ext": "extension", "tool": "logical_tool"}
 RULE_NODE = {"constraint": "constraint_rule", "calculation": "calculation_rule", "recognize": "recognize_rule", "enable": "enable_rule"}
 # 从终点看这条关系的说法：关系只写在起点，另一端由此展示
 INVERSE = {"context_of": "所在的范围", "flows": "所属价值流", "activities": "所在的业务流", "main_object": "以它为主对象的业务流",
-           "members": "所属对象", "identity": "用于标识", "recorded_by": "由它录入", "capability": "包括的活动", "role": "由它执行",
+           "members": "所属对象", "identity": "用于标识", "capability": "包括的活动", "grants": "拥有它的系统角色", "permits": "调用它需要的权限", "activity_interface": "它实现的活动",
            "confirmed_by": "由它确认", "acts_on": "作用于它的活动", "reads": "参考它的活动", "creates": "创建它的活动",
            "writes": "写入它的活动", "removes": "删除它的活动", "transitions": "引起转换的活动", "emits": "产生它的活动",
            "trigger": "由它触发", "then": "发起它的策略", "constrains": "对它的约束", "protects": "保护它的规则",
@@ -81,24 +81,34 @@ def _at(e: dict, path: str) -> list:
     return v if isinstance(v, list) else [] if v is None else [v]
 
 
+def _executors() -> dict[str, str]:
+    """执行方式的取值 -> 名称。"""
+    enum = yaml.safe_load(METAMODEL.read_text(encoding="utf-8"))["nodes"]["activity"]["fields"]["executor"]["enum"]
+    return {k: v["name"] for k, v in enum.items()}
+
+
 def relations() -> list[dict]:
     return yaml.safe_load(METAMODEL.read_text(encoding="utf-8"))["relations"]
 
 
-def build(els: dict[str, dict], glossary_text: str = "", maps: list[dict] | None = None) -> dict:
-    """边按元模型的关系总表生成，类别取关系名称。maps：方案 → 逻辑工具；逻辑工具由业务活动一对一推出（Q-165），换算成方案 → 业务活动。"""
+def build(els: dict[str, dict], glossary_text: str = "", maps: list[dict] | None = None, access: dict | None = None) -> dict:
+    """边按元模型的关系总表生成，类别取关系名称。maps：方案 → 逻辑工具；逻辑工具由业务活动一对一推出（Q-165），换算成方案 → 业务活动。
+    access：系统的授权表（config/permissions.yaml），写成系统角色 → 权限 → 接口，供查询哪些角色能做某件事（Q-298）。"""
     defs = glossary(glossary_text)
     rels = relations()
     rel_name = {r["key"]: r["name"] for r in rels}
     nodes: dict[str, dict] = {}
     node_of: dict[str, str] = {}  # 编号 -> 元模型的节点
     todo: list[tuple[str, dict]] = []
+    executors = _executors()
     for i, e in els.items():
         head = i.split(".")[0]
         kind = KIND.get(head, "其他")
         nodes[i] = _node(e, kind)
         node_of[i] = RULE_NODE.get(e.get("use") or "constraint", "") if head == "rule" else NODE.get(head, "")
         todo.append((i, e))
+        if e.get("executor"):
+            nodes[i]["fields"]["executor"] = executors[e["executor"]]
         if kind == "业务术语" and e.get("definition") == "GLOSSARY.md":
             nodes[i]["fields"]["definition"] = defs.get(e["name"], "")
         for a in e.get("attributes") or []:
@@ -188,6 +198,18 @@ def build(els: dict[str, dict], glossary_text: str = "", maps: list[dict] | None
     for m in maps or []:
         for t in m["to"] if isinstance(m["to"], list) else [m["to"]]:
             add(m["from"], "handles", "act." + t.split(".", 1)[1])
+    acts = {i.rpartition(".")[2]: i for i in els if i.startswith("act.")}
+    for code, x in (access or {}).get("permissions", {}).items():
+        nodes[f"permission:{code}"] = _node({"name": x["name"], "code": code}, "权限")
+        for op in x.get("interfaces") or []:
+            nodes[f"interface:{op}"] = _node({"name": op}, "接口")
+            add(f"permission:{code}", "permits", f"interface:{op}")
+            if op in acts:
+                add(acts[op], "activity_interface", f"interface:{op}")
+    for key, x in (access or {}).get("roles", {}).items():
+        nodes[f"system_role:{key}"] = _node({"name": x["name"], "code": key}, "系统角色")
+        for code in x["permissions"]:
+            add(f"system_role:{key}", "grants", f"permission:{code}")
     return {"nodes": dict(sorted(nodes.items())), "edges": sorted(edges), "dangling": sorted(dangling)}
 
 

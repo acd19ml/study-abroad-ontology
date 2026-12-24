@@ -2,10 +2,11 @@
 export type KindStyle = { line: string; fill: string; text: string };
 const PLAIN: KindStyle = { line: "#d2d2d7", fill: "#fafafc", text: "#6e6e73" }, FLOW: KindStyle = { line: "#8e8e93", fill: "#ececf0", text: "#3a3a3c" },
   WHEN: KindStyle = { line: "#b0568a", fill: "#fbeaf3", text: "#8a2f63" }, CHOICE: KindStyle = { line: "#3d8fb5", fill: "#e2f1f8", text: "#1d5f80" };
+const ROLE: KindStyle = { line: "#7a9a2e", fill: "#f1f6e2", text: "#4f6a12" };
 const KIND_STYLE: Record<string, KindStyle> = {
   业务对象: { line: "#b4b4bb", fill: "#fff", text: "#6e6e73" }, 业务活动: { line: "#0a64d6", fill: "#e3eefc", text: "#0a4fa8" },
   规则: { line: "#e08a1e", fill: "#fff6ea", text: "#8a4b00" }, 业务事实: { line: "#2aa198", fill: "#dff3f1", text: "#0b5f57" },
-  角色: { line: "#7a9a2e", fill: "#f1f6e2", text: "#4f6a12" },
+  角色: ROLE, 系统角色: ROLE, 权限: ROLE,  // “角色”见于早先保存的运行
   事件: WHEN, 策略: WHEN, 决策场景: CHOICE, 方案: CHOICE, 价值流: FLOW, 业务流: FLOW, 业务能力: FLOW, 限界上下文: FLOW, 扩展点: FLOW,
 };
 /** 节点的边、底、字三种颜色；没单列的类别用中性灰。紫色留给 AI。 */
@@ -19,7 +20,7 @@ export const ACTOR_STYLE: Record<string, { label: string; icon: string; color: s
 
 // 推理图的四列（从左到右：谁触发、做什么、按什么判断、作用于什么），未列出的类别放在最后一列。
 const COLUMN: Record<string, number> = {
-  价值流: 0, 业务流: 0, 业务能力: 0, 限界上下文: 0, 扩展点: 0, 角色: 0, 事件: 0, 策略: 0,
+  价值流: 0, 业务流: 0, 业务能力: 0, 限界上下文: 0, 扩展点: 0, 角色: 0, 系统角色: 0, 权限: 0, 事件: 0, 策略: 0,
   业务活动: 1, 决策场景: 1, 方案: 1, 规则: 2, 业务事实: 2,
 };
 export const columnOf = (kind?: string | null) => (kind ? COLUMN[kind] : undefined) ?? 3;
@@ -32,7 +33,7 @@ export const normalKind = (kind?: string | null) => (kind ? OLD_KIND[kind] ?? ki
 export const RELATION_COLOR: Record<string, string> = {
   "由…触发": "#b0568a", 发起: "#b0568a", 产生: "#b0568a", 办理: "#b0568a", 条件引用: "#e08a1e", 约束: "#d7342a", 保护: "#d7342a", "由…执行检查": "#d7342a",
   创建: "#0a64d6", 写入: "#0a64d6", 删除: "#0a64d6", 作用于: "#0a64d6", 参考: "#0a64d6", 转换: "#2aa198",
-  "由…执行": "#7a9a2e", "由…确认": "#7a9a2e", "由…选定": "#7a9a2e", 引用: "#8e9bb8", 组合: "#8e9bb8", 关联: "#8e9bb8",
+  "由…执行": "#7a9a2e", "由…确认": "#7a9a2e", "由…选定": "#7a9a2e", 拥有: "#7a9a2e", 允许: "#7a9a2e", 实现: "#8e9bb8", 引用: "#8e9bb8", 组合: "#8e9bb8", 关联: "#8e9bb8",
   对应: "#c7c7cc", 属于: "#c7c7cc", 包含: "#c7c7cc", "由…标识": "#c7c7cc",
   触发: "#b0568a", 输入输出: "#0a64d6", 状态转换: "#2aa198", 角色: "#7a9a2e",
   术语: "#c7c7cc", 所属: "#c7c7cc",

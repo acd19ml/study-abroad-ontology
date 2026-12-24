@@ -488,7 +488,11 @@ objects:
       name: 修正时间
       type: 时间
       meaning: 修正的时间；同一要求项以最新的一条为准（Q-204）
-  retired_keys: [corrected_by]  # 修正人：改为对象关系（Q-285）
+    - key: corrected_by
+      name: 修正人
+      type: 用户
+      meaning: 做这次修正的顾问（具体的人）
+      refs: [US-0404-AC3, Q-285, Q-298]
   refs: [BR-31, US-0404-AC2, US-0404-AC3, B11, Q-092, Q-204]
 
 - id: obj.apply.requirement_item_source
@@ -617,12 +621,12 @@ objects:
       name: 版本
       type: 文本
       meaning: 如 v1.1；顾问修订标准时升版本，稿件记下依据的版本
-      recorded_by: role.apply.consultant
+      direct_entry: true
     - key: content
       name: 内容
       type: 文本
       meaning: 通用标准，加上各申请方向的方向标准；起草、内容检查、生成追问清单时读取（Q-150）
-      recorded_by: role.apply.consultant
+      direct_entry: true
   refs: [US-0701-AC1, US-0701-AC4, B11, Q-092, B14, Q-150, GLOSSARY]
 
 - id: obj.apply.followup_list
@@ -671,7 +675,11 @@ objects:
       values: [{key: undergraduate, name: 本科在读}, {key: graduated, name: 已毕业}]
       meaning: 决定客户材料收集清单
       refs: [US-0601-AC2]
-  retired_keys: [responsible_consultant]  # 负责顾问：改为对象关系（Q-285）
+    - key: responsible_consultant
+      name: 负责顾问
+      type: 用户
+      meaning: 负责这个学生的顾问（具体的人）。学生的记录归机构，顾问凭负责关系查看和处理这个学生及其申请、稿件；离职或交接时改为他人
+      refs: [NFR-12, Q-140, Q-285, Q-298]
   refs: [GLOSSARY]
 
 - id: obj.apply.background_fact
@@ -840,18 +848,18 @@ objects:
       name: 材料名称
       type: 文本
       meaning: 按客户材料收集清单。现行十项：在读证明、成绩单、获奖证书、身份证、雅思成绩单、四六级成绩单、GPA 转换说明、学信网学籍在线验证报告、CV、PS；已毕业另需毕业证
-      recorded_by: role.apply.consultant
+      direct_entry: true
       refs: [US-0601-AC1, US-0601-AC2]
     - key: version
       name: 版本
       type: 文本
       meaning: 同一材料客户重新提供的，按提供先后区分；成绩文件（如雅思成绩单）不分版本，只保留当前一份，新的替换旧的（Q-188）
-      recorded_by: role.apply.consultant
+      direct_entry: true
     - key: usage
       name: 用途
       type: 枚举
       values: [{key: application_material, name: 申请材料}, {key: reference_draft, name: 参考稿}]
-      recorded_by: role.apply.consultant
+      direct_entry: true
       refs: [US-0601-AC3]
   refs: [US-0601, US-0605]
 
@@ -1197,7 +1205,7 @@ objects:
       name: 文书类型
       type: 枚举
       values: [{key: cv, name: CV}, {key: recommendation_draft, name: 推荐信草稿}, {key: interview_script, name: 面试问答稿}]
-      recorded_by: role.apply.consultant
+      direct_entry: true
   refs: [US-1701-AC1, US-0604-AC1]
 
 - id: obj.apply.language_followup
@@ -1425,8 +1433,6 @@ relations:
 - { id: rel.apply.program_has_requirements, status: active, name: 项目有各申请季的要求, from: obj.apply.program, to: obj.apply.program_requirement, kind: composition, cardinality: "1:n", refs: [BR-01, US-0401-AC3] }
 - { id: rel.apply.requirement_has_corrections, status: active, name: 要求的手动修正, from: obj.apply.program_requirement, to: obj.apply.manual_correction, kind: composition, cardinality: "1:n", refs: [BR-31] }
 - { id: rel.apply.requirement_has_materials, status: active, name: 要求的材料要求, from: obj.apply.program_requirement, to: obj.apply.requirement_material, kind: composition, cardinality: "1:n", refs: [US-1101-AC6, Q-285] }
-- { id: rel.apply.correction_made_by, status: active, name: 修正人, from: obj.apply.manual_correction, to: role.apply.consultant, kind: reference, cardinality: "n:1", description: 做这次修正的顾问（具体的人）, refs: [US-0404-AC3, Q-285] }
-- { id: rel.apply.student_responsible_consultant, status: active, name: 负责顾问, from: obj.apply.student, to: role.apply.consultant, kind: reference, cardinality: "n:1", description: 负责这个学生的顾问（具体的人）。学生的记录归机构，顾问凭负责关系查看和处理这个学生及其申请、稿件；离职或交接时改为他人, refs: [NFR-12, Q-140, Q-285] }
 - { id: rel.apply.fact_has_corrections, status: active, name: 事实的更正记录, from: obj.apply.background_fact, to: obj.apply.background_fact_correction, kind: composition, cardinality: "1:n", refs: [US-0606, Q-285] }
 - { id: rel.apply.application_has_submit_corrections, status: active, name: 申请的递交记录改正, from: obj.apply.application, to: obj.apply.application_submit_correction, kind: composition, cardinality: "1:n", refs: [US-1103-AC6, Q-285] }
 - { id: rel.apply.application_has_progress, status: active, name: 申请的进展, from: obj.apply.application, to: obj.apply.application_progress, kind: composition, cardinality: "1:n", refs: [US-1104-AC3, Q-285] }

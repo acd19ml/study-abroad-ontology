@@ -15,9 +15,7 @@
     "=",
     "打开"
    ],
-   "roles": [
-    "consultant"
-   ],
+   "executor": "human",
    "writes": {
     "item": [
      "weight"
@@ -31,18 +29,14 @@
    "fixed": {},
    "object": null,
    "pre": null,
-   "roles": [
-    "consultant"
-   ],
+   "executor": "human",
    "writes": {}
   },
   "act.t.dump": {
    "emits": [],
    "object": "盒子",
    "pre": null,
-   "roles": [
-    "consultant"
-   ],
+   "executor": "human",
    "targeted": true,
    "writes": {
     "box": [
@@ -60,9 +54,7 @@
     "=",
     "打开"
    ],
-   "roles": [
-    "consultant"
-   ],
+   "executor": "human",
    "writes": {
     "box": [
      "note"
@@ -82,9 +74,7 @@
    "emits": [],
    "object": "盒子",
    "pre": null,
-   "roles": [
-    "consultant"
-   ],
+   "executor": "human",
    "writes": {
     "box": [
      "note"
@@ -99,9 +89,7 @@
     "<",
     5
    ],
-   "roles": [
-    "system"
-   ],
+   "executor": "system",
    "writes": {
     "item": [
      "label"
@@ -120,9 +108,7 @@
    },
    "object": "盒子",
    "pre": null,
-   "roles": [
-    "consultant"
-   ],
+   "executor": "human",
    "writes": {
     "box": [
      "capacity"
@@ -133,9 +119,7 @@
    "emits": [],
    "object": "盒子",
    "pre": null,
-   "roles": [
-    "system"
-   ],
+   "executor": "system",
    "targeted": true,
    "writes": {
     "box": [
@@ -148,9 +132,7 @@
    "emits": [],
    "object": "盒子",
    "pre": null,
-   "roles": [
-    "system"
-   ],
+   "executor": "system",
    "targeted": true,
    "writes": {
     "box": [
@@ -168,9 +150,7 @@
    "emits": [],
    "object": "物品",
    "pre": null,
-   "roles": [
-    "consultant"
-   ],
+   "executor": "human",
    "writes": {
     "item": [
      "weight"
@@ -187,9 +167,7 @@
    "execution_level": "执行前确认",
    "object": "物品",
    "pre": null,
-   "roles": [
-    "consultant"
-   ],
+   "executor": "human",
    "writes": {
     "item": [
      "label"
@@ -200,9 +178,7 @@
    "emits": [],
    "object": "盒子",
    "pre": null,
-   "roles": [
-    "system"
-   ],
+   "executor": "system",
    "writes": {}
   },
   "act.t.note": {
@@ -216,10 +192,7 @@
    "fixed": {},
    "object": "盒子",
    "pre": null,
-   "roles": [
-    "consultant",
-    "system"
-   ],
+   "executor": "human",
    "writes": {
     "box": [
      "note"
@@ -236,10 +209,7 @@
    "fixed": {},
    "object": "盒子",
    "pre": null,
-   "roles": [
-    "consultant",
-    "system"
-   ],
+   "executor": "human",
    "writes": {
     "box": [
      "note"
@@ -256,9 +226,7 @@
    "fixed": {},
    "object": "盒子",
    "pre": null,
-   "roles": [
-    "consultant"
-   ],
+   "executor": "human",
    "writes": {
     "box": [
      "note"
@@ -278,9 +246,7 @@
     "=",
     "打开"
    ],
-   "roles": [
-    "consultant"
-   ],
+   "executor": "human",
    "writes": {
     "box": [
      "note"
@@ -297,10 +263,7 @@
    "execution_level": "执行前确认",
    "object": "物品",
    "pre": null,
-   "roles": [
-    "system",
-    "consultant"
-   ],
+   "executor": "human",
    "writes": {
     "item": [
      "label"
@@ -315,9 +278,7 @@
     "=",
     "蓝"
    ],
-   "roles": [
-    "consultant"
-   ],
+   "executor": "human",
    "writes": {
     "box": [
      "note"
@@ -328,9 +289,7 @@
    "emits": [],
    "object": "盒子",
    "pre": null,
-   "roles": [
-    "consultant"
-   ],
+   "executor": "human",
    "writes": {
     "box": [
      "capacity"
@@ -344,9 +303,7 @@
    "removes": [
     "tag"
    ],
-   "roles": [
-    "consultant"
-   ],
+   "executor": "human",
    "targeted": true,
    "writes": {
     "item__tag": [
@@ -380,9 +337,7 @@
      ]
     ]
    },
-   "roles": [
-    "consultant"
-   ],
+   "executor": "human",
    "writes": {
     "box": [
      "note"
@@ -406,9 +361,7 @@
     "=",
     "打开"
    ],
-   "roles": [
-    "consultant"
-   ],
+   "executor": "human",
    "writes": {
     "box": [
      "note"
@@ -420,9 +373,7 @@
    "fixed": {},
    "object": "盒子",
    "pre": null,
-   "roles": [
-    "consultant"
-   ],
+   "executor": "human",
    "writes": {
     "item": [
      "weight"

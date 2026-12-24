@@ -12,6 +12,7 @@
    },
    "emits": [],
    "execution_level": "仅人工",
+   "executor": "human",
    "fixed": {},
    "object": "申请",
    "pre": [
@@ -21,9 +22,6 @@
    ],
    "pre_text": "申请.还没递交 = 是",
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "申请",
    "targeted": true,
    "writes": {
@@ -42,6 +40,7 @@
    },
    "emits": [],
    "execution_level": "仅人工",
+   "executor": "human",
    "fixed": {},
    "object": "申请",
    "pre": [
@@ -51,9 +50,6 @@
    ],
    "pre_text": "申请.还没递交 = 是",
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "申请",
    "targeted": true,
    "writes": {
@@ -100,6 +96,7 @@
    },
    "emits": [],
    "execution_level": "执行后复核",
+   "executor": "ai",
    "fixed": {
     "program_requirement": {
      "obtained_by": "ai_unverified"
@@ -109,9 +106,6 @@
    "pre": null,
    "pre_text": "该校还没有解析规则",
    "removes": [],
-   "roles": [
-    "system"
-   ],
    "target": "申请项目",
    "targeted": false,
    "writes": {
@@ -218,14 +212,12 @@
    "creates": {},
    "emits": [],
    "execution_level": "自动执行",
+   "executor": "ai",
    "fixed": {},
    "object": "申请",
    "pre": null,
    "pre_text": null,
    "removes": [],
-   "roles": [
-    "system"
-   ],
    "target": "申请",
    "targeted": true,
    "writes": {}
@@ -242,6 +234,7 @@
    },
    "emits": [],
    "execution_level": "仅人工",
+   "executor": "human",
    "fixed": {},
    "object": "申请",
    "pre": [
@@ -251,9 +244,6 @@
    ],
    "pre_text": "申请.还没递交 = 是",
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "申请",
    "targeted": true,
    "writes": {
@@ -272,6 +262,7 @@
     "evt.apply.ps_checked"
    ],
    "execution_level": null,
+   "executor": "system",
    "fixed": {},
    "object": "PS 版本",
    "pre": [
@@ -281,9 +272,6 @@
    ],
    "pre_text": "PS 版本.状态 = 待检查",
    "removes": [],
-   "roles": [
-    "system"
-   ],
    "target": "PS 版本",
    "targeted": true,
    "writes": {
@@ -307,14 +295,12 @@
     "evt.apply.ps_content_checked"
    ],
    "execution_level": "执行后复核",
+   "executor": "ai",
    "fixed": {},
    "object": "PS 版本",
    "pre": null,
    "pre_text": null,
    "removes": [],
-   "roles": [
-    "system"
-   ],
    "target": "PS 版本",
    "targeted": true,
    "writes": {
@@ -326,7 +312,6 @@
   "act.apply.confirm_conflict": {
    "creates": {
     "manual_correction": [
-     "corrected_by_id",
      "program_requirement_id"
     ],
     "program_requirement": [
@@ -340,6 +325,7 @@
     "evt.apply.requirement_changed"
    ],
    "execution_level": "仅人工",
+   "executor": "human",
    "fixed": {
     "manual_correction": {
      "source": "online_application"
@@ -349,9 +335,6 @@
    "pre": null,
    "pre_text": null,
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "冲突记录",
    "targeted": true,
    "writes": {
@@ -383,14 +366,12 @@
     "evt.apply.background_fact_changed"
    ],
    "execution_level": "执行前确认",
+   "executor": "human",
    "fixed": {},
    "object": "背景事实",
    "pre": null,
    "pre_text": null,
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "背景事实",
    "targeted": true,
    "writes": {
@@ -427,6 +408,7 @@
     "evt.apply.submission_corrected"
    ],
    "execution_level": "仅人工",
+   "executor": "human",
    "fixed": {},
    "object": "申请",
    "pre": [
@@ -436,9 +418,6 @@
    ],
    "pre_text": "申请.状态 = 已递交",
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "申请",
    "targeted": true,
    "writes": {
@@ -450,21 +429,15 @@
    }
   },
   "act.apply.create_student": {
-   "creates": {
-    "student": [
-     "responsible_consultant_id"
-    ]
-   },
+   "creates": {},
    "emits": [],
    "execution_level": "仅人工",
+   "executor": "human",
    "fixed": {},
    "object": "学生",
    "pre": null,
    "pre_text": null,
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "学生",
    "targeted": false,
    "writes": {
@@ -490,6 +463,7 @@
     "evt.apply.ps_version_created"
    ],
    "execution_level": "执行后复核",
+   "executor": "ai",
    "fixed": {
     "ps_version": {
      "origin": "ai_draft"
@@ -503,9 +477,6 @@
    ],
    "pre_text": "申请.还没递交 = 是",
    "removes": [],
-   "roles": [
-    "system"
-   ],
    "target": "申请",
    "targeted": false,
    "writes": {
@@ -525,6 +496,7 @@
    "creates": {},
    "emits": [],
    "execution_level": "执行后复核",
+   "executor": "ai",
    "fixed": {},
    "object": "申请",
    "pre": [
@@ -534,9 +506,6 @@
    ],
    "pre_text": "申请.状态 = 已递交",
    "removes": [],
-   "roles": [
-    "system"
-   ],
    "target": "申请",
    "targeted": true,
    "writes": {}
@@ -549,15 +518,12 @@
    },
    "emits": [],
    "execution_level": "执行前确认",
+   "executor": "ai",
    "fixed": {},
    "object": "背景原文",
    "pre": null,
    "pre_text": null,
    "removes": [],
-   "roles": [
-    "system",
-    "consultant"
-   ],
    "target": "学生",
    "targeted": false,
    "writes": {
@@ -573,14 +539,12 @@
    "creates": {},
    "emits": [],
    "execution_level": "自动执行",
+   "executor": "ai",
    "fixed": {},
    "object": "学生",
    "pre": null,
    "pre_text": null,
    "removes": [],
-   "roles": [
-    "system"
-   ],
    "target": "学生",
    "targeted": true,
    "writes": {}
@@ -589,14 +553,12 @@
    "creates": {},
    "emits": [],
    "execution_level": "仅人工",
+   "executor": "human",
    "fixed": {},
    "object": "PS 版本",
    "pre": null,
    "pre_text": null,
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "PS 版本",
    "targeted": true,
    "writes": {}
@@ -605,14 +567,12 @@
    "creates": {},
    "emits": [],
    "execution_level": "自动执行",
+   "executor": "ai",
    "fixed": {},
    "object": "申请",
    "pre": null,
    "pre_text": null,
    "removes": [],
-   "roles": [
-    "system"
-   ],
    "target": "申请",
    "targeted": true,
    "writes": {}
@@ -629,6 +589,7 @@
    },
    "emits": [],
    "execution_level": "仅人工",
+   "executor": "human",
    "fixed": {},
    "object": "申请",
    "pre": [
@@ -638,9 +599,6 @@
    ],
    "pre_text": "申请.还没递交 = 是",
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "申请",
    "targeted": true,
    "writes": {
@@ -689,6 +647,7 @@
     "evt.apply.requirement_changed"
    ],
    "execution_level": null,
+   "executor": "system",
    "fixed": {
     "requirement_item_source": {
      "verified_by": "rule_parsed"
@@ -698,9 +657,6 @@
    "pre": null,
    "pre_text": null,
    "removes": [],
-   "roles": [
-    "system"
-   ],
    "target": "申请项目",
    "targeted": false,
    "writes": {
@@ -814,6 +770,7 @@
     "evt.apply.ps_final_confirmation_voided"
    ],
    "execution_level": null,
+   "executor": "system",
    "fixed": {},
    "object": "PS 版本",
    "pre": {
@@ -832,9 +789,6 @@
    },
    "pre_text": "PS 版本.是当前版本 = 是；申请.还没递交 = 是（已递交的不重查）",
    "removes": [],
-   "roles": [
-    "system"
-   ],
    "target": "PS 版本",
    "targeted": true,
    "writes": {
@@ -852,14 +806,12 @@
    "creates": {},
    "emits": [],
    "execution_level": "执行前确认",
+   "executor": "human",
    "fixed": {},
    "object": "学生",
    "pre": null,
    "pre_text": null,
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "学生",
    "targeted": true,
    "writes": {}
@@ -874,15 +826,13 @@
     "evt.apply.background_fact_changed"
    ],
    "execution_level": "执行前确认",
+   "executor": "human",
    "fixed": {},
    "object": "背景事实",
    "pre": null,
    "pre_text": null,
    "removes": [
     "background_source_text"
-   ],
-   "roles": [
-    "consultant"
    ],
    "target": "学生",
    "targeted": false,
@@ -916,6 +866,7 @@
    },
    "emits": [],
    "execution_level": "仅人工",
+   "executor": "human",
    "fixed": {},
    "object": "申请",
    "pre": {
@@ -932,9 +883,6 @@
    },
    "pre_text": "已发出申请材料清单，申请.状态 = 准备中",
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "申请",
    "targeted": true,
    "writes": {
@@ -955,6 +903,7 @@
    },
    "emits": [],
    "execution_level": "仅人工",
+   "executor": "human",
    "fixed": {},
    "object": "申请",
    "pre": [
@@ -964,9 +913,6 @@
    ],
    "pre_text": "申请.达标判断 = 未达标",
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "申请",
    "targeted": true,
    "writes": {
@@ -986,6 +932,7 @@
     "evt.apply.ps_final_confirmed"
    ],
    "execution_level": "仅人工",
+   "executor": "human",
    "fixed": {},
    "object": "PS 版本",
    "pre": {
@@ -1009,9 +956,6 @@
    },
    "pre_text": "PS 版本.状态 = 检查合格；PS 版本.是当前版本 = 是；申请.还没递交 = 是（已放弃的要先恢复，Q-255）",
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "PS 版本",
    "targeted": true,
    "writes": {
@@ -1030,6 +974,7 @@
    },
    "emits": [],
    "execution_level": "仅人工",
+   "executor": "human",
    "fixed": {},
    "object": "申请",
    "pre": {
@@ -1061,9 +1006,6 @@
    },
    "pre_text": "该项目在所选申请季的项目要求已取得（Q-242）；项目有分支时，同时确认一个所选分支",
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "申请项目",
    "targeted": false,
    "writes": {
@@ -1076,7 +1018,6 @@
   "act.apply.record_manual_correction": {
    "creates": {
     "manual_correction": [
-     "corrected_by_id",
      "program_requirement_id"
     ],
     "program_requirement": [
@@ -1087,6 +1028,7 @@
     "evt.apply.requirement_changed"
    ],
    "execution_level": "执行前确认",
+   "executor": "human",
    "fixed": {
     "manual_correction": {
      "source": "online_application"
@@ -1097,9 +1039,6 @@
    "pre_text": null,
    "removes": [
     "pending_requirement_item"
-   ],
-   "roles": [
-    "consultant"
    ],
    "target": "项目要求",
    "targeted": true,
@@ -1128,6 +1067,7 @@
    },
    "emits": [],
    "execution_level": "执行前确认",
+   "executor": "human",
    "fixed": {},
    "object": "申请",
    "pre": [
@@ -1137,9 +1077,6 @@
    ],
    "pre_text": "申请.状态 = 已递交",
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "申请",
    "targeted": true,
    "writes": {
@@ -1156,6 +1093,7 @@
    },
    "emits": [],
    "execution_level": "仅人工",
+   "executor": "human",
    "fixed": {},
    "object": "PS 版本",
    "pre": [
@@ -1165,9 +1103,6 @@
    ],
    "pre_text": "申请.还没递交 = 是",
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "PS 版本",
    "targeted": true,
    "writes": {
@@ -1190,6 +1125,7 @@
     "evt.apply.application_submitted"
    ],
    "execution_level": "执行前确认",
+   "executor": "human",
    "fixed": {},
    "object": "申请",
    "pre": [
@@ -1199,9 +1135,6 @@
    ],
    "pre_text": "申请.待递交 = 是",
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "申请",
    "targeted": true,
    "writes": {
@@ -1217,6 +1150,7 @@
    },
    "emits": [],
    "execution_level": null,
+   "executor": "system",
    "fixed": {},
    "object": "清单项",
    "pre": {
@@ -1233,9 +1167,6 @@
    },
    "pre_text": "已发出申请材料清单，申请.还没递交 = 是",
    "removes": [],
-   "roles": [
-    "system"
-   ],
    "target": "清单项",
    "targeted": true,
    "writes": {
@@ -1254,6 +1185,7 @@
    },
    "emits": [],
    "execution_level": "执行前确认",
+   "executor": "human",
    "fixed": {},
    "object": "清单项",
    "pre": {
@@ -1275,9 +1207,6 @@
    },
    "pre_text": "已发出申请材料清单，申请.还没递交 = 是，这一项不是 PS 一项（Q-243）",
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "清单项",
    "targeted": true,
    "writes": {
@@ -1292,14 +1221,12 @@
     "evt.apply.resync_requested"
    ],
    "execution_level": "仅人工",
+   "executor": "human",
    "fixed": {},
    "object": "申请项目",
    "pre": null,
    "pre_text": null,
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "申请项目",
    "targeted": true,
    "writes": {}
@@ -1308,14 +1235,12 @@
    "creates": {},
    "emits": [],
    "execution_level": "执行后复核",
+   "executor": "ai",
    "fixed": {},
    "object": "学生",
    "pre": null,
    "pre_text": null,
    "removes": [],
-   "roles": [
-    "system"
-   ],
    "target": "学生",
    "targeted": true,
    "writes": {}
@@ -1334,6 +1259,7 @@
     "evt.apply.application_restored"
    ],
    "execution_level": "仅人工",
+   "executor": "human",
    "fixed": {},
    "object": "申请",
    "pre": [
@@ -1343,9 +1269,6 @@
    ],
    "pre_text": "申请.状态 = 已放弃",
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "申请",
    "targeted": true,
    "writes": {
@@ -1365,6 +1288,7 @@
     "evt.apply.ps_version_created"
    ],
    "execution_level": "执行后复核",
+   "executor": "ai",
    "fixed": {
     "ps_version": {
      "origin": "feedback_revision"
@@ -1378,9 +1302,6 @@
    ],
    "pre_text": "申请.还没递交 = 是",
    "removes": [],
-   "roles": [
-    "system"
-   ],
    "target": "PS 稿件",
    "targeted": false,
    "writes": {
@@ -1406,6 +1327,7 @@
    },
    "emits": [],
    "execution_level": "执行前确认",
+   "executor": "human",
    "fixed": {},
    "object": "申请材料清单",
    "pre": {
@@ -1429,9 +1351,6 @@
    },
    "pre_text": "申请.材料已全部定稿 = 是；申请.状态 = 准备中；还没有申请材料清单（发出后更换材料，不再发一份，Q-257）",
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "申请",
    "targeted": false,
    "writes": {
@@ -1450,6 +1369,7 @@
    },
    "emits": [],
    "execution_level": null,
+   "executor": "system",
    "fixed": {},
    "object": "PS 版本",
    "pre": [
@@ -1459,9 +1379,6 @@
    ],
    "pre_text": "PS 版本.是当前版本 = 是（过时版本的检查单不再交给顾问；检查不合格的照样交，顾问要据此出修改意见）",
    "removes": [],
-   "roles": [
-    "system"
-   ],
    "target": "PS 版本",
    "targeted": true,
    "writes": {
@@ -1516,6 +1433,7 @@
     "evt.apply.program_found"
    ],
    "execution_level": null,
+   "executor": "system",
    "fixed": {
     "requirement_item_source": {
      "verified_by": "rule_parsed"
@@ -1530,9 +1448,6 @@
     "min_condition_item",
     "pending_requirement_item",
     "requirement_material"
-   ],
-   "roles": [
-    "system"
    ],
    "target": "申请项目",
    "targeted": true,
@@ -1649,6 +1564,7 @@
    },
    "emits": [],
    "execution_level": "仅人工",
+   "executor": "human",
    "fixed": {},
    "object": "清单项",
    "pre": {
@@ -1666,9 +1582,6 @@
    },
    "pre_text": "这一项已确认；申请.状态 = 准备中（Q-189）",
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "清单项",
    "targeted": true,
    "writes": {
@@ -1687,6 +1600,7 @@
     "evt.apply.ps_final_confirmation_voided"
    ],
    "execution_level": "仅人工",
+   "executor": "human",
    "fixed": {},
    "object": "PS 版本",
    "pre": {
@@ -1705,9 +1619,6 @@
    },
    "pre_text": "PS 版本.状态 = 学生已最终确认；申请.还没递交 = 是",
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "PS 版本",
    "targeted": true,
    "writes": {
@@ -1722,6 +1633,7 @@
    },
    "emits": [],
    "execution_level": "仅人工",
+   "executor": "human",
    "fixed": {},
    "object": "PS 版本",
    "pre": {
@@ -1739,9 +1651,6 @@
    },
    "pre_text": "已记学生核对确认；申请.还没递交 = 是（Q-189）",
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "PS 版本",
    "targeted": true,
    "writes": {
@@ -1762,6 +1671,7 @@
    },
    "emits": [],
    "execution_level": "仅人工",
+   "executor": "human",
    "fixed": {},
    "object": "申请",
    "pre": {
@@ -1780,9 +1690,6 @@
    },
    "pre_text": "申请.其他材料已定稿 = 是；申请.还没递交 = 是",
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "申请",
    "targeted": true,
    "writes": {
@@ -1808,6 +1715,7 @@
     "evt.apply.ps_counts_recorded"
    ],
    "execution_level": "执行前确认",
+   "executor": "human",
    "fixed": {
     "ps_version": {
      "language": "en",
@@ -1822,9 +1730,6 @@
    ],
    "pre_text": "申请.还没递交 = 是",
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "申请",
    "targeted": false,
    "writes": {
@@ -1859,6 +1764,7 @@
     "evt.apply.ps_counts_recorded"
    ],
    "execution_level": "执行前确认",
+   "executor": "human",
    "fixed": {
     "ps_version": {
      "language": "en",
@@ -1873,9 +1779,6 @@
    ],
    "pre_text": "申请.还没递交 = 是",
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "申请",
    "targeted": false,
    "writes": {
@@ -1921,6 +1824,7 @@
     "evt.apply.requirement_verified"
    ],
    "execution_level": "仅人工",
+   "executor": "human",
    "fixed": {
     "program_requirement": {
      "obtained_by": "ai_verified"
@@ -1934,9 +1838,6 @@
    ],
    "pre_text": "项目要求.取得方式 = AI 抽取待核对",
    "removes": [],
-   "roles": [
-    "consultant"
-   ],
    "target": "项目要求",
    "targeted": true,
    "writes": {
@@ -2043,6 +1944,7 @@
     "evt.apply.conflict_found"
    ],
    "execution_level": "仅人工",
+   "executor": "human",
    "fixed": {
     "requirement_item_source": {
      "verified_by": "consultant"
@@ -2062,9 +1964,6 @@
    "pre_text": "该项目要求中存在指定的待核对项",
    "removes": [
     "pending_requirement_item"
-   ],
-   "roles": [
-    "consultant"
    ],
    "target": "项目要求",
    "targeted": true,
@@ -4209,10 +4108,6 @@
    "rel.apply.checklist_has_items": {
     "name": "清单的各项"
    },
-   "rel.apply.correction_made_by": {
-    "description": "做这次修正的顾问（具体的人）",
-    "name": "修正人"
-   },
    "rel.apply.document_has_versions": {
     "name": "稿件的版本"
    },
@@ -4305,10 +4200,6 @@
    "rel.apply.student_has_source_texts": {
     "name": "学生的背景原文"
    },
-   "rel.apply.student_responsible_consultant": {
-    "description": "负责这个学生的顾问（具体的人）。学生的记录归机构，顾问凭负责关系查看和处理这个学生及其申请、稿件；离职或交接时改为他人",
-    "name": "负责顾问"
-   },
    "rel.apply.version_cites_facts": {
     "description": "更正某条事实时，只影响引用了它的稿件",
     "name": "稿件引用的背景事实"
@@ -4325,25 +4216,6 @@
    },
    "rel.apply.version_uses_standard": {
     "name": "依据的 PS 编写标准"
-   },
-   "role.apply.ai_assistant": {
-    "description": "按业务规则准备、检查、提醒、回答问题；系统内的执行者，权限受限，不操作网申、不读微信、不对外发送",
-    "name": "AI 助手"
-   },
-   "role.apply.client": {
-    "name": "客户"
-   },
-   "role.apply.consultant": {
-    "description": "机构中的顾问，有多位，各自负责自己的学生；负责咨询、制作材料、录入学生和客户的确认、记录网申已递交",
-    "name": "顾问"
-   },
-   "role.apply.student": {
-    "description": "服务对象；提供资料，在微信中核对稿件并最终确认；现阶段不操作系统，其确认由顾问录入",
-    "name": "学生"
-   },
-   "role.apply.system": {
-    "description": "按规则和策略确定性地完成的工作，如字数检查、交顾问确认；同样的数据每次结果相同，不需要执行等级",
-    "name": "系统"
    },
    "rule.apply.checklist_before_submit": {
     "description": "客户的选择意向、对修改稿的超期未回复，都不能替代申请材料清单的逐项确认",
@@ -5135,6 +5007,10 @@
     "meaning": "修正的时间；同一要求项以最新的一条为准（Q-204）",
     "name": "修正时间"
    },
+   "obj.apply.manual_correction/corrected_by": {
+    "meaning": "做这次修正的顾问（具体的人）",
+    "name": "修正人"
+   },
    "obj.apply.manual_correction/corrected_item": {
     "meaning": "被修正或补充的是哪一项要求，如 PS 词数上限、PS 字符数上限",
     "name": "修正的要求项"
@@ -5629,6 +5505,10 @@
    "obj.apply.student/name": {
     "meaning": "学生的姓名，同一顾问名下可以有同名的学生，靠区分说明分清（Q-294）",
     "name": "姓名"
+   },
+   "obj.apply.student/responsible_consultant": {
+    "meaning": "负责这个学生的顾问（具体的人）。学生的记录归机构，顾问凭负责关系查看和处理这个学生及其申请、稿件；离职或交接时改为他人",
+    "name": "负责顾问"
    },
    "obj.apply.student/study_status": {
     "meaning": "决定客户材料收集清单",
@@ -7311,6 +7191,13 @@
    ],
    [
     "act.apply.abandon_application",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:abandon_application"
+   ],
+   [
+    "act.apply.abandon_application",
     "属于",
     "capability",
     "包括的活动",
@@ -7325,17 +7212,10 @@
    ],
    [
     "act.apply.abandon_application",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
-   ],
-   [
-    "act.apply.abandon_application",
     "由…确认",
     "confirmed_by",
     "由它确认",
-    "role.apply.client"
+    "term.apply.t42"
    ],
    [
     "act.apply.abandon_application",
@@ -7367,6 +7247,13 @@
    ],
    [
     "act.apply.acknowledge_requirement_changes",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:acknowledge_requirement_changes"
+   ],
+   [
+    "act.apply.acknowledge_requirement_changes",
     "属于",
     "capability",
     "包括的活动",
@@ -7378,13 +7265,6 @@
     "refers",
     "被条件引用",
     "fact.apply.not_submitted"
-   ],
-   [
-    "act.apply.acknowledge_requirement_changes",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
    ],
    [
     "act.apply.ai_extract_requirement",
@@ -8010,13 +7890,6 @@
     "cap.apply.program_knowledge"
    ],
    [
-    "act.apply.ai_extract_requirement",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.ai_assistant"
-   ],
-   [
     "act.apply.assess_change_impact",
     "作用于",
     "acts_on",
@@ -8136,13 +8009,6 @@
     "cap.apply.change_alert"
    ],
    [
-    "act.apply.assess_change_impact",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.ai_assistant"
-   ],
-   [
     "act.apply.change_target_round",
     "作用于",
     "acts_on",
@@ -8165,6 +8031,13 @@
    ],
    [
     "act.apply.change_target_round",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:change_target_round"
+   ],
+   [
+    "act.apply.change_target_round",
     "属于",
     "capability",
     "包括的活动",
@@ -8176,13 +8049,6 @@
     "refers",
     "被条件引用",
     "fact.apply.not_submitted"
-   ],
-   [
-    "act.apply.change_target_round",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
    ],
    [
     "act.apply.check_ps",
@@ -8232,13 +8098,6 @@
     "refers",
     "被条件引用",
     "obj.apply.ps_version/status"
-   ],
-   [
-    "act.apply.check_ps",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.system"
    ],
    [
     "act.apply.check_ps",
@@ -8353,13 +8212,6 @@
     "cap.apply.writing"
    ],
    [
-    "act.apply.check_ps_content",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.ai_assistant"
-   ],
-   [
     "act.apply.confirm_conflict",
     "产生",
     "emits",
@@ -8379,6 +8231,13 @@
     "writes",
     "写入它的活动",
     "obj.apply.manual_correction/corrected_at"
+   ],
+   [
+    "act.apply.confirm_conflict",
+    "写入",
+    "writes",
+    "写入它的活动",
+    "obj.apply.manual_correction/corrected_by"
    ],
    [
     "act.apply.confirm_conflict",
@@ -8424,13 +8283,6 @@
    ],
    [
     "act.apply.confirm_conflict",
-    "写入",
-    "writes",
-    "写入它的活动",
-    "role.apply.consultant"
-   ],
-   [
-    "act.apply.confirm_conflict",
     "创建",
     "creates",
     "创建它的活动",
@@ -8445,17 +8297,17 @@
    ],
    [
     "act.apply.confirm_conflict",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:confirm_conflict"
+   ],
+   [
+    "act.apply.confirm_conflict",
     "属于",
     "capability",
     "包括的活动",
     "cap.apply.program_knowledge"
-   ],
-   [
-    "act.apply.confirm_conflict",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
    ],
    [
     "act.apply.correct_background_fact",
@@ -8529,17 +8381,17 @@
    ],
    [
     "act.apply.correct_background_fact",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:correct_background_fact"
+   ],
+   [
+    "act.apply.correct_background_fact",
     "属于",
     "capability",
     "包括的活动",
     "cap.apply.background_facts"
-   ],
-   [
-    "act.apply.correct_background_fact",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
    ],
    [
     "act.apply.correct_submitted",
@@ -8578,6 +8430,13 @@
    ],
    [
     "act.apply.correct_submitted",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:correct_submitted"
+   ],
+   [
+    "act.apply.correct_submitted",
     "属于",
     "capability",
     "包括的活动",
@@ -8589,13 +8448,6 @@
     "refers",
     "被条件引用",
     "obj.apply.application/status"
-   ],
-   [
-    "act.apply.correct_submitted",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
    ],
    [
     "act.apply.correct_submitted",
@@ -8637,14 +8489,14 @@
     "写入",
     "writes",
     "写入它的活动",
-    "obj.apply.student/study_status"
+    "obj.apply.student/responsible_consultant"
    ],
    [
     "act.apply.create_student",
     "写入",
     "writes",
     "写入它的活动",
-    "role.apply.consultant"
+    "obj.apply.student/study_status"
    ],
    [
     "act.apply.create_student",
@@ -8655,17 +8507,17 @@
    ],
    [
     "act.apply.create_student",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:create_student"
+   ],
+   [
+    "act.apply.create_student",
     "属于",
     "capability",
     "包括的活动",
     "cap.apply.background_facts"
-   ],
-   [
-    "act.apply.create_student",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
    ],
    [
     "act.apply.draft_ps",
@@ -8788,13 +8640,6 @@
    ],
    [
     "act.apply.draft_ps",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.ai_assistant"
-   ],
-   [
-    "act.apply.draft_ps",
     "转换",
     "transitions",
     "引起转换的活动",
@@ -8834,13 +8679,6 @@
     "refers",
     "被条件引用",
     "obj.apply.application/status"
-   ],
-   [
-    "act.apply.draft_school_email",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.ai_assistant"
    ],
    [
     "act.apply.extract_background_facts",
@@ -8893,17 +8731,17 @@
    ],
    [
     "act.apply.extract_background_facts",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:extract_background_facts"
+   ],
+   [
+    "act.apply.extract_background_facts",
     "属于",
     "capability",
     "包括的活动",
     "cap.apply.background_facts"
-   ],
-   [
-    "act.apply.extract_background_facts",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.ai_assistant"
    ],
    [
     "act.apply.generate_followup_list",
@@ -8953,13 +8791,6 @@
     "capability",
     "包括的活动",
     "cap.apply.background_facts"
-   ],
-   [
-    "act.apply.generate_followup_list",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.ai_assistant"
    ],
    [
     "act.apply.handle_check_comments",
@@ -9032,13 +8863,6 @@
     "cap.apply.writing"
    ],
    [
-    "act.apply.handle_check_comments",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
-   ],
-   [
     "act.apply.judge_eligibility",
     "作用于",
     "acts_on",
@@ -9081,13 +8905,6 @@
     "cap.apply.school_planning"
    ],
    [
-    "act.apply.judge_eligibility",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.ai_assistant"
-   ],
-   [
     "act.apply.mark_other_materials_final",
     "作用于",
     "acts_on",
@@ -9103,6 +8920,13 @@
    ],
    [
     "act.apply.mark_other_materials_final",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:mark_other_materials_final"
+   ],
+   [
+    "act.apply.mark_other_materials_final",
     "属于",
     "capability",
     "包括的活动",
@@ -9114,13 +8938,6 @@
     "refers",
     "被条件引用",
     "fact.apply.not_submitted"
-   ],
-   [
-    "act.apply.mark_other_materials_final",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
    ],
    [
     "act.apply.query_requirement",
@@ -9753,13 +9570,6 @@
     "cap.apply.program_knowledge"
    ],
    [
-    "act.apply.query_requirement",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.system"
-   ],
-   [
     "act.apply.recheck_ps",
     "产生",
     "emits",
@@ -9824,13 +9634,6 @@
    ],
    [
     "act.apply.recheck_ps",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.system"
-   ],
-   [
-    "act.apply.recheck_ps",
     "转换",
     "transitions",
     "引起转换的活动",
@@ -9891,13 +9694,6 @@
     "capability",
     "包括的活动",
     "cap.apply.school_planning"
-   ],
-   [
-    "act.apply.recommend_programs",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
    ],
    [
     "act.apply.record_background_fact",
@@ -10020,17 +9816,17 @@
    ],
    [
     "act.apply.record_background_fact",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:record_background_fact"
+   ],
+   [
+    "act.apply.record_background_fact",
     "属于",
     "capability",
     "包括的活动",
     "cap.apply.background_facts"
-   ],
-   [
-    "act.apply.record_background_fact",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
    ],
    [
     "act.apply.record_checklist_confirmation",
@@ -10055,6 +9851,13 @@
    ],
    [
     "act.apply.record_checklist_confirmation",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:record_checklist_confirmation"
+   ],
+   [
+    "act.apply.record_checklist_confirmation",
     "属于",
     "capability",
     "包括的活动",
@@ -10076,17 +9879,10 @@
    ],
    [
     "act.apply.record_checklist_confirmation",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
-   ],
-   [
-    "act.apply.record_checklist_confirmation",
     "由…确认",
     "confirmed_by",
     "由它确认",
-    "role.apply.client"
+    "term.apply.t42"
    ],
    [
     "act.apply.record_continue_decision",
@@ -10125,17 +9921,10 @@
    ],
    [
     "act.apply.record_continue_decision",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
-   ],
-   [
-    "act.apply.record_continue_decision",
     "由…确认",
     "confirmed_by",
     "由它确认",
-    "role.apply.client"
+    "term.apply.t42"
    ],
    [
     "act.apply.record_final_confirmation",
@@ -10150,6 +9939,13 @@
     "acts_on",
     "作用于它的活动",
     "obj.apply.ps_version"
+   ],
+   [
+    "act.apply.record_final_confirmation",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:record_final_confirmation"
    ],
    [
     "act.apply.record_final_confirmation",
@@ -10181,17 +9977,10 @@
    ],
    [
     "act.apply.record_final_confirmation",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
-   ],
-   [
-    "act.apply.record_final_confirmation",
     "由…确认",
     "confirmed_by",
     "由它确认",
-    "role.apply.student"
+    "term.apply.t01"
    ],
    [
     "act.apply.record_final_confirmation",
@@ -10258,6 +10047,13 @@
    ],
    [
     "act.apply.record_intention",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:record_intention"
+   ],
+   [
+    "act.apply.record_intention",
     "属于",
     "capability",
     "包括的活动",
@@ -10286,17 +10082,10 @@
    ],
    [
     "act.apply.record_intention",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
-   ],
-   [
-    "act.apply.record_intention",
     "由…确认",
     "confirmed_by",
     "由它确认",
-    "role.apply.client"
+    "term.apply.t42"
    ],
    [
     "act.apply.record_intention",
@@ -10325,6 +10114,13 @@
     "writes",
     "写入它的活动",
     "obj.apply.manual_correction/corrected_at"
+   ],
+   [
+    "act.apply.record_manual_correction",
+    "写入",
+    "writes",
+    "写入它的活动",
+    "obj.apply.manual_correction/corrected_by"
    ],
    [
     "act.apply.record_manual_correction",
@@ -10363,13 +10159,6 @@
    ],
    [
     "act.apply.record_manual_correction",
-    "写入",
-    "writes",
-    "写入它的活动",
-    "role.apply.consultant"
-   ],
-   [
-    "act.apply.record_manual_correction",
     "创建",
     "creates",
     "创建它的活动",
@@ -10384,17 +10173,17 @@
    ],
    [
     "act.apply.record_manual_correction",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:record_manual_correction"
+   ],
+   [
+    "act.apply.record_manual_correction",
     "属于",
     "capability",
     "包括的活动",
     "cap.apply.program_knowledge"
-   ],
-   [
-    "act.apply.record_manual_correction",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
    ],
    [
     "act.apply.record_result",
@@ -10446,13 +10235,6 @@
     "obj.apply.application/status"
    ],
    [
-    "act.apply.record_result",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
-   ],
-   [
     "act.apply.record_student_review",
     "作用于",
     "acts_on",
@@ -10465,6 +10247,13 @@
     "writes",
     "写入它的活动",
     "obj.apply.ps_version/student_reviewed_on"
+   ],
+   [
+    "act.apply.record_student_review",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:record_student_review"
    ],
    [
     "act.apply.record_student_review",
@@ -10482,17 +10271,10 @@
    ],
    [
     "act.apply.record_student_review",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
-   ],
-   [
-    "act.apply.record_student_review",
     "由…确认",
     "confirmed_by",
     "由它确认",
-    "role.apply.student"
+    "term.apply.t01"
    ],
    [
     "act.apply.record_submitted",
@@ -10510,6 +10292,13 @@
    ],
    [
     "act.apply.record_submitted",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:record_submitted"
+   ],
+   [
+    "act.apply.record_submitted",
     "属于",
     "capability",
     "包括的活动",
@@ -10521,13 +10310,6 @@
     "refers",
     "被条件引用",
     "fact.apply.ready_to_submit"
-   ],
-   [
-    "act.apply.record_submitted",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
    ],
    [
     "act.apply.record_submitted",
@@ -10586,13 +10368,6 @@
     "obj.apply.material_checklist"
    ],
    [
-    "act.apply.refresh_checklist_ps",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.system"
-   ],
-   [
     "act.apply.replace_checklist_material",
     "作用于",
     "acts_on",
@@ -10605,6 +10380,13 @@
     "writes",
     "写入它的活动",
     "obj.apply.checklist_item/confirmed_on"
+   ],
+   [
+    "act.apply.replace_checklist_material",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:replace_checklist_material"
    ],
    [
     "act.apply.replace_checklist_material",
@@ -10635,13 +10417,6 @@
     "obj.apply.material_checklist"
    ],
    [
-    "act.apply.replace_checklist_material",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
-   ],
-   [
     "act.apply.request_resync",
     "产生",
     "emits",
@@ -10657,17 +10432,17 @@
    ],
    [
     "act.apply.request_resync",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:request_resync"
+   ],
+   [
+    "act.apply.request_resync",
     "属于",
     "capability",
     "包括的活动",
     "cap.apply.program_knowledge"
-   ],
-   [
-    "act.apply.request_resync",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
    ],
    [
     "act.apply.resolve_material_conflict",
@@ -10705,13 +10480,6 @@
     "cap.apply.background_facts"
    ],
    [
-    "act.apply.resolve_material_conflict",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.ai_assistant"
-   ],
-   [
     "act.apply.restore_application",
     "产生",
     "emits",
@@ -10724,6 +10492,13 @@
     "acts_on",
     "作用于它的活动",
     "obj.apply.application"
+   ],
+   [
+    "act.apply.restore_application",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:restore_application"
    ],
    [
     "act.apply.restore_application",
@@ -10741,17 +10516,10 @@
    ],
    [
     "act.apply.restore_application",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
-   ],
-   [
-    "act.apply.restore_application",
     "由…确认",
     "confirmed_by",
     "由它确认",
-    "role.apply.client"
+    "term.apply.t42"
    ],
    [
     "act.apply.restore_application",
@@ -10860,13 +10628,6 @@
    ],
    [
     "act.apply.revise_ps",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.ai_assistant"
-   ],
-   [
-    "act.apply.revise_ps",
     "转换",
     "transitions",
     "引起转换的活动",
@@ -10930,6 +10691,13 @@
    ],
    [
     "act.apply.send_checklist",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:send_checklist"
+   ],
+   [
+    "act.apply.send_checklist",
     "属于",
     "capability",
     "包括的活动",
@@ -10955,13 +10723,6 @@
     "refers",
     "被条件引用",
     "obj.apply.material_checklist"
-   ],
-   [
-    "act.apply.send_checklist",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
    ],
    [
     "act.apply.submit_for_review",
@@ -11004,13 +10765,6 @@
     "refers",
     "被条件引用",
     "fact.apply.is_current_version"
-   ],
-   [
-    "act.apply.submit_for_review",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.system"
    ],
    [
     "act.apply.sync_official_site",
@@ -11699,13 +11453,6 @@
     "cap.apply.program_knowledge"
    ],
    [
-    "act.apply.sync_official_site",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.system"
-   ],
-   [
     "act.apply.undo_checklist_confirmation",
     "作用于",
     "acts_on",
@@ -11718,6 +11465,13 @@
     "writes",
     "写入它的活动",
     "obj.apply.checklist_item/confirmed_on"
+   ],
+   [
+    "act.apply.undo_checklist_confirmation",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:undo_checklist_confirmation"
    ],
    [
     "act.apply.undo_checklist_confirmation",
@@ -11741,13 +11495,6 @@
     "obj.apply.checklist_item/confirmed_on"
    ],
    [
-    "act.apply.undo_checklist_confirmation",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
-   ],
-   [
     "act.apply.undo_final_confirmation",
     "产生",
     "emits",
@@ -11760,6 +11507,13 @@
     "acts_on",
     "作用于它的活动",
     "obj.apply.ps_version"
+   ],
+   [
+    "act.apply.undo_final_confirmation",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:undo_final_confirmation"
    ],
    [
     "act.apply.undo_final_confirmation",
@@ -11781,13 +11535,6 @@
     "refers",
     "被条件引用",
     "obj.apply.ps_version/status"
-   ],
-   [
-    "act.apply.undo_final_confirmation",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
    ],
    [
     "act.apply.undo_final_confirmation",
@@ -11812,6 +11559,13 @@
    ],
    [
     "act.apply.undo_student_review",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:undo_student_review"
+   ],
+   [
+    "act.apply.undo_student_review",
     "属于",
     "capability",
     "包括的活动",
@@ -11832,13 +11586,6 @@
     "obj.apply.ps_version/student_reviewed_on"
    ],
    [
-    "act.apply.undo_student_review",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
-   ],
-   [
     "act.apply.unmark_other_materials_final",
     "作用于",
     "acts_on",
@@ -11851,6 +11598,13 @@
     "writes",
     "写入它的活动",
     "obj.apply.application/other_materials_final"
+   ],
+   [
+    "act.apply.unmark_other_materials_final",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:unmark_other_materials_final"
    ],
    [
     "act.apply.unmark_other_materials_final",
@@ -11874,13 +11628,6 @@
     "obj.apply.application/other_materials_final"
    ],
    [
-    "act.apply.unmark_other_materials_final",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
-   ],
-   [
     "act.apply.upload_manual_draft",
     "产生",
     "emits",
@@ -12001,6 +11748,13 @@
    ],
    [
     "act.apply.upload_manual_draft",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:upload_manual_draft"
+   ],
+   [
+    "act.apply.upload_manual_draft",
     "属于",
     "capability",
     "包括的活动",
@@ -12012,13 +11766,6 @@
     "refers",
     "被条件引用",
     "fact.apply.not_submitted"
-   ],
-   [
-    "act.apply.upload_manual_draft",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
    ],
    [
     "act.apply.upload_manual_draft",
@@ -12148,6 +11895,13 @@
    ],
    [
     "act.apply.upload_student_edit",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:upload_student_edit"
+   ],
+   [
+    "act.apply.upload_student_edit",
     "属于",
     "capability",
     "包括的活动",
@@ -12159,13 +11913,6 @@
     "refers",
     "被条件引用",
     "fact.apply.not_submitted"
-   ],
-   [
-    "act.apply.upload_student_edit",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
    ],
    [
     "act.apply.upload_student_edit",
@@ -12589,6 +12336,13 @@
    ],
    [
     "act.apply.verify_ai_requirement",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:verify_ai_requirement"
+   ],
+   [
+    "act.apply.verify_ai_requirement",
     "属于",
     "capability",
     "包括的活动",
@@ -12600,13 +12354,6 @@
     "refers",
     "被条件引用",
     "obj.apply.program_requirement/obtained_by"
-   ],
-   [
-    "act.apply.verify_ai_requirement",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
    ],
    [
     "act.apply.verify_requirement_item",
@@ -13086,6 +12833,13 @@
    ],
    [
     "act.apply.verify_requirement_item",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:verify_requirement_item"
+   ],
+   [
+    "act.apply.verify_requirement_item",
     "属于",
     "capability",
     "包括的活动",
@@ -13104,13 +12858,6 @@
     "refers",
     "被条件引用",
     "obj.apply.pending_requirement_item/item"
-   ],
-   [
-    "act.apply.verify_requirement_item",
-    "由…执行",
-    "role",
-    "由它执行",
-    "role.apply.consultant"
    ],
    [
     "ctx.apply",
@@ -14216,13 +13963,6 @@
     "包含",
     "context_of",
     "所在的范围",
-    "rel.apply.correction_made_by"
-   ],
-   [
-    "ctx.apply",
-    "包含",
-    "context_of",
-    "所在的范围",
     "rel.apply.document_has_versions"
    ],
    [
@@ -14426,13 +14166,6 @@
     "包含",
     "context_of",
     "所在的范围",
-    "rel.apply.student_responsible_consultant"
-   ],
-   [
-    "ctx.apply",
-    "包含",
-    "context_of",
-    "所在的范围",
     "rel.apply.version_cites_facts"
    ],
    [
@@ -14462,41 +14195,6 @@
     "context_of",
     "所在的范围",
     "rel.apply.version_uses_standard"
-   ],
-   [
-    "ctx.apply",
-    "包含",
-    "context_of",
-    "所在的范围",
-    "role.apply.ai_assistant"
-   ],
-   [
-    "ctx.apply",
-    "包含",
-    "context_of",
-    "所在的范围",
-    "role.apply.client"
-   ],
-   [
-    "ctx.apply",
-    "包含",
-    "context_of",
-    "所在的范围",
-    "role.apply.consultant"
-   ],
-   [
-    "ctx.apply",
-    "包含",
-    "context_of",
-    "所在的范围",
-    "role.apply.student"
-   ],
-   [
-    "ctx.apply",
-    "包含",
-    "context_of",
-    "所在的范围",
-    "role.apply.system"
    ],
    [
     "ctx.apply",
@@ -16956,27 +16654,6 @@
     "obj.apply.student"
    ],
    [
-    "obj.apply.client_material/material_name",
-    "由…录入",
-    "recorded_by",
-    "由它录入",
-    "role.apply.consultant"
-   ],
-   [
-    "obj.apply.client_material/usage",
-    "由…录入",
-    "recorded_by",
-    "由它录入",
-    "role.apply.consultant"
-   ],
-   [
-    "obj.apply.client_material/version",
-    "由…录入",
-    "recorded_by",
-    "由它录入",
-    "role.apply.consultant"
-   ],
-   [
     "obj.apply.document_requirement",
     "包含",
     "members",
@@ -17121,6 +16798,13 @@
     "包含",
     "members",
     "所属对象",
+    "obj.apply.manual_correction/corrected_by"
+   ],
+   [
+    "obj.apply.manual_correction",
+    "包含",
+    "members",
+    "所属对象",
     "obj.apply.manual_correction/corrected_item"
    ],
    [
@@ -17136,13 +16820,6 @@
     "members",
     "所属对象",
     "obj.apply.manual_correction/source"
-   ],
-   [
-    "obj.apply.manual_correction",
-    "引用",
-    "rel.apply.correction_made_by",
-    "修正人",
-    "role.apply.consultant"
    ],
    [
     "obj.apply.manual_correction",
@@ -17248,13 +16925,6 @@
     "identity",
     "用于标识",
     "obj.apply.student"
-   ],
-   [
-    "obj.apply.other_document/doc_type",
-    "由…录入",
-    "recorded_by",
-    "由它录入",
-    "role.apply.consultant"
    ],
    [
     "obj.apply.pending_requirement_item",
@@ -17929,20 +17599,6 @@
     "obj.apply.ps_writing_standard/version"
    ],
    [
-    "obj.apply.ps_writing_standard/content",
-    "由…录入",
-    "recorded_by",
-    "由它录入",
-    "role.apply.consultant"
-   ],
-   [
-    "obj.apply.ps_writing_standard/version",
-    "由…录入",
-    "recorded_by",
-    "由它录入",
-    "role.apply.consultant"
-   ],
-   [
     "obj.apply.reminder",
     "包含",
     "members",
@@ -18311,14 +17967,14 @@
     "包含",
     "members",
     "所属对象",
-    "obj.apply.student/study_status"
+    "obj.apply.student/responsible_consultant"
    ],
    [
     "obj.apply.student",
-    "引用",
-    "rel.apply.student_responsible_consultant",
-    "负责顾问",
-    "role.apply.consultant"
+    "包含",
+    "members",
+    "所属对象",
+    "obj.apply.student/study_status"
    ],
    [
     "obj.apply.student",
@@ -18339,7 +17995,7 @@
     "由…标识",
     "identity",
     "用于标识",
-    "role.apply.consultant"
+    "obj.apply.student/responsible_consultant"
    ],
    [
     "obj.apply.student",
@@ -18391,6 +18047,440 @@
     "obj.apply.background_source_text"
    ],
    [
+    "permission:application:abandon_application",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:abandon_application"
+   ],
+   [
+    "permission:application:acknowledge_requirement_changes",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:acknowledge_requirement_changes"
+   ],
+   [
+    "permission:application:change_target_round",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:change_target_round"
+   ],
+   [
+    "permission:application:correct_submitted",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:correct_submitted"
+   ],
+   [
+    "permission:application:mark_other_materials_final",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:mark_other_materials_final"
+   ],
+   [
+    "permission:application:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:active_applications"
+   ],
+   [
+    "permission:application:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:application_detail"
+   ],
+   [
+    "permission:application:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:application_list"
+   ],
+   [
+    "permission:application:record_checklist_confirmation",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:record_checklist_confirmation"
+   ],
+   [
+    "permission:application:record_intention",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:record_intention"
+   ],
+   [
+    "permission:application:record_submitted",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:record_submitted"
+   ],
+   [
+    "permission:application:replace_checklist_material",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:replace_checklist_material"
+   ],
+   [
+    "permission:application:restore_application",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:restore_application"
+   ],
+   [
+    "permission:application:send_checklist",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:send_checklist"
+   ],
+   [
+    "permission:application:undo_checklist_confirmation",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:undo_checklist_confirmation"
+   ],
+   [
+    "permission:application:unmark_other_materials_final",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:unmark_other_materials_final"
+   ],
+   [
+    "permission:conversation:use",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:ask"
+   ],
+   [
+    "permission:conversation:use",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:conversation_messages"
+   ],
+   [
+    "permission:conversation:use",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:create_conversation"
+   ],
+   [
+    "permission:conversation:use",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:hide_conversation"
+   ],
+   [
+    "permission:conversation:use",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:list_conversations"
+   ],
+   [
+    "permission:conversation:use",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:mark_run_wrong"
+   ],
+   [
+    "permission:conversation:use",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:save_focus"
+   ],
+   [
+    "permission:conversation:use",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:stop_answer"
+   ],
+   [
+    "permission:file:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:file_content"
+   ],
+   [
+    "permission:file:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:file_detail"
+   ],
+   [
+    "permission:file:upload",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:upload_file"
+   ],
+   [
+    "permission:program:confirm_conflict",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:confirm_conflict"
+   ],
+   [
+    "permission:program:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:program_detail"
+   ],
+   [
+    "permission:program:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:program_list"
+   ],
+   [
+    "permission:program:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:sync_progress"
+   ],
+   [
+    "permission:program:record_manual_correction",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:record_manual_correction"
+   ],
+   [
+    "permission:program:request_resync",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:request_resync"
+   ],
+   [
+    "permission:program:verify_ai_requirement",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:verify_ai_requirement"
+   ],
+   [
+    "permission:program:verify_requirement_item",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:verify_requirement_item"
+   ],
+   [
+    "permission:ps:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:ps_of_application"
+   ],
+   [
+    "permission:ps:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:ps_preview"
+   ],
+   [
+    "permission:ps:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:ps_version_detail"
+   ],
+   [
+    "permission:ps:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:ps_version_diff"
+   ],
+   [
+    "permission:ps:record_final_confirmation",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:record_final_confirmation"
+   ],
+   [
+    "permission:ps:record_student_review",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:record_student_review"
+   ],
+   [
+    "permission:ps:undo_final_confirmation",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:undo_final_confirmation"
+   ],
+   [
+    "permission:ps:undo_student_review",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:undo_student_review"
+   ],
+   [
+    "permission:ps:upload_manual_draft",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:upload_manual_draft"
+   ],
+   [
+    "permission:ps:upload_student_edit",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:upload_student_edit"
+   ],
+   [
+    "permission:run:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:get_run"
+   ],
+   [
+    "permission:run:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:list_runs"
+   ],
+   [
+    "permission:run:reveal_run_actor",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:reveal_run_actor"
+   ],
+   [
+    "permission:student:correct_background_fact",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:correct_background_fact"
+   ],
+   [
+    "permission:student:create_student",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:create_student"
+   ],
+   [
+    "permission:student:extract_background_facts",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:discard_fact_extraction"
+   ],
+   [
+    "permission:student:extract_background_facts",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:extract_background_facts"
+   ],
+   [
+    "permission:student:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:fact_extraction"
+   ],
+   [
+    "permission:student:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:student_detail"
+   ],
+   [
+    "permission:student:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:student_list"
+   ],
+   [
+    "permission:student:record_background_fact",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:record_background_fact"
+   ],
+   [
+    "permission:task:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:task_status"
+   ],
+   [
+    "permission:task:retry",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:task_pasted_text"
+   ],
+   [
+    "permission:task:retry",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:task_retry"
+   ],
+   [
+    "permission:workspace:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:changes"
+   ],
+   [
+    "permission:workspace:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:locate_instance"
+   ],
+   [
+    "permission:workspace:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:workbench_items"
+   ],
+   [
     "plan.apply.ai_revises",
     "办理",
     "handles",
@@ -18402,7 +18492,7 @@
     "由…选定",
     "chosen_by",
     "由它选定",
-    "role.apply.student"
+    "term.apply.t01"
    ],
    [
     "plan.apply.continue_anyway",
@@ -18416,7 +18506,7 @@
     "由…选定",
     "chosen_by",
     "由它选定",
-    "role.apply.client"
+    "term.apply.t42"
    ],
    [
     "plan.apply.stop_applying",
@@ -18430,7 +18520,7 @@
     "由…选定",
     "chosen_by",
     "由它选定",
-    "role.apply.client"
+    "term.apply.t42"
    ],
    [
     "plan.apply.student_reedits",
@@ -18444,7 +18534,7 @@
     "由…选定",
     "chosen_by",
     "由它选定",
-    "role.apply.student"
+    "term.apply.t01"
    ],
    [
     "pol.apply.check_content_on_new_version",
@@ -19378,18 +19468,291 @@
     "obj.apply.ps_version"
    ],
    [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:application:abandon_application"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:application:acknowledge_requirement_changes"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:application:change_target_round"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:application:correct_submitted"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:application:mark_other_materials_final"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:application:read"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:application:record_checklist_confirmation"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:application:record_intention"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:application:record_submitted"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:application:replace_checklist_material"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:application:restore_application"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:application:send_checklist"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:application:undo_checklist_confirmation"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:application:unmark_other_materials_final"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:conversation:use"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:file:read"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:file:upload"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:program:confirm_conflict"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:program:read"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:program:record_manual_correction"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:program:request_resync"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:program:verify_ai_requirement"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:program:verify_requirement_item"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:ps:read"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:ps:record_final_confirmation"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:ps:record_student_review"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:ps:undo_final_confirmation"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:ps:undo_student_review"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:ps:upload_manual_draft"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:ps:upload_student_edit"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:student:correct_background_fact"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:student:create_student"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:student:extract_background_facts"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:student:read"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:student:record_background_fact"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:task:read"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:task:retry"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:workspace:read"
+   ],
+   [
+    "system_role:operator",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:run:read"
+   ],
+   [
+    "system_role:operator",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:run:reveal_run_actor"
+   ],
+   [
     "term.apply.t01",
     "对应",
     "maps_to",
     "对应的术语",
     "obj.apply.student"
-   ],
-   [
-    "term.apply.t03",
-    "对应",
-    "maps_to",
-    "对应的术语",
-    "role.apply.consultant"
    ],
    [
     "term.apply.t05",
@@ -19502,13 +19865,6 @@
     "maps_to",
     "对应的术语",
     "obj.apply.reminder"
-   ],
-   [
-    "term.apply.t42",
-    "对应",
-    "maps_to",
-    "对应的术语",
-    "role.apply.client"
    ],
    [
     "term.apply.t43",
@@ -19734,9 +20090,10 @@
     "fields": {
      "acts_on": "obj.apply.application",
      "capability": "cap.apply.submission",
-     "confirmed_by": "role.apply.client",
+     "confirmed_by": "term.apply.t42",
      "description": "递交前任何时候都可以放弃，不记原因。未达标后客户决定不申请的，同样记为放弃。放弃期间不能上传稿件、不能记录清单确认，要先恢复（Q-180）",
      "execution_level": "仅人工",
+     "executor": "人工",
      "post": {
       "effect": "申请记为已放弃，原有进度和确认保留"
      },
@@ -19745,8 +20102,7 @@
       "申请.还没递交",
       "=",
       "是"
-     ],
-     "role": "role.apply.consultant"
+     ]
     },
     "kind": "业务活动",
     "name": "记录放弃",
@@ -19767,6 +20123,7 @@
      "acts_on": "obj.apply.application",
      "capability": "cap.apply.school_planning",
      "execution_level": "仅人工",
+     "executor": "人工",
      "needs": [
       {
        "meaning": "顾问看到的最近一条变化的同步时间",
@@ -19787,8 +20144,7 @@
      ],
      "reads": [
       "obj.apply.requirement_change"
-     ],
-     "role": "role.apply.consultant"
+     ]
     },
     "kind": "业务活动",
     "name": "知悉要求变化",
@@ -19805,6 +20161,7 @@
      "capability": "cap.apply.program_knowledge",
      "description": "AI 只从后台已指定的官网页面抽取，不自行搜索，也不发现项目。之后为该校补写解析规则，补上后改由规则解析",
      "execution_level": "执行后复核",
+     "executor": "AI",
      "needs": [
       {
        "attribute": "学校.学校名称",
@@ -19925,8 +20282,7 @@
      "reads": [
       "obj.apply.school",
       "obj.apply.school_source_policy"
-     ],
-     "role": "role.apply.ai_assistant"
+     ]
     },
     "kind": "业务活动",
     "name": "AI 抽取项目要求",
@@ -19948,6 +20304,7 @@
      "capability": "cap.apply.change_alert",
      "description": "按关系追溯受影响的内容：新经历影响该学生的背景、素材、相关判断与建议，以及引用该经历的 PS、CV、推荐信草稿、面试问答稿；成绩变化影响成绩材料、达标判断、相关项目建议和引用成绩的稿件，语言成绩还影响语言准备跟进；项目要求变化影响适用该项目和申请季的所有申请及其材料、稿件、检查依据和准备安排。按“是否要提醒”过滤后提醒",
      "execution_level": "自动执行",
+     "executor": "AI",
      "needs": [
       {
        "by": "系统",
@@ -19978,8 +20335,7 @@
       "obj.apply.program_recommendation",
       "obj.apply.language_followup",
       "fact.apply.should_remind"
-     ],
-     "role": "role.apply.ai_assistant"
+     ]
     },
     "kind": "业务活动",
     "name": "评估变化影响并提醒",
@@ -20003,6 +20359,7 @@
      "capability": "cap.apply.school_planning",
      "description": "赶不上目标批次或客户决定改投时，改选同一项目同一申请季的另一批次",
      "execution_level": "仅人工",
+     "executor": "人工",
      "needs": [
       {
        "attribute": "申请.目标批次"
@@ -20022,8 +20379,7 @@
      ],
      "reads": [
       "obj.apply.application_round"
-     ],
-     "role": "role.apply.consultant"
+     ]
     },
     "kind": "业务活动",
     "name": "改选目标批次",
@@ -20040,6 +20396,7 @@
      "acts_on": "obj.apply.ps_version",
      "capability": "cap.apply.writing",
      "description": "长度按记录的词数上限和字符数上限检查，超出即不合格。结论体现为版本状态，不是检查意见，不能驳回；计数与网申系统不一致时由用户反馈新需求（Q-178）。内容检查另见“检查 PS 内容”",
+     "executor": "系统",
      "post": {
       "effect": "得出是否超长，版本随之为检查合格或检查不合格；长度要求不可用时停在待检查",
       "emits": [
@@ -20058,8 +20415,7 @@
      "reads": [
       "obj.apply.program_requirement",
       "obj.apply.ps_answer"
-     ],
-     "role": "role.apply.system"
+     ]
     },
     "kind": "业务活动",
     "name": "检查 PS",
@@ -20084,6 +20440,7 @@
      "capability": "cap.apply.writing",
      "description": "检查题目回应、字数和格式、背景真实、项目匹配、语言与结构（长度由“检查 PS”判定）。题目回应按 PS 写作要点逐条核对，漏掉要点属底线问题；质量意见只针对写作任务单中要写的内容，任务单写明不适用的维度不提。学生坚持要这么写的地方，同一处内容未改动的不再提",
      "execution_level": "执行后复核",
+     "executor": "AI",
      "post": {
       "creates": [
        "obj.apply.check_comment"
@@ -20110,8 +20467,7 @@
       "obj.apply.background_fact",
       "obj.apply.ps_writing_standard",
       "obj.apply.check_comment"
-     ],
-     "role": "role.apply.ai_assistant"
+     ]
     },
     "kind": "业务活动",
     "name": "检查 PS 内容",
@@ -20136,6 +20492,7 @@
      "capability": "cap.apply.program_knowledge",
      "description": "没核实的一直留在待处理。核实到的值与手动修正值相同，表示原来的修正没有错",
      "execution_level": "仅人工",
+     "executor": "人工",
      "needs": [
       {
        "meaning": "现在在网申系统中看到的上限",
@@ -20169,8 +20526,7 @@
      },
      "reads": [
       "obj.apply.manual_correction"
-     ],
-     "role": "role.apply.consultant"
+     ]
     },
     "kind": "业务活动",
     "name": "人工确认冲突",
@@ -20189,6 +20545,7 @@
      "acts_on": "obj.apply.background_fact",
      "capability": "cap.apply.background_facts",
      "execution_level": "执行前确认",
+     "executor": "人工",
      "needs": [
       {
        "attribute": "背景事实.内容"
@@ -20223,8 +20580,7 @@
        "更正记录.新内容",
        "背景事实.事实依据的原文"
       ]
-     },
-     "role": "role.apply.consultant"
+     }
     },
     "kind": "业务活动",
     "name": "更正背景事实",
@@ -20244,6 +20600,7 @@
      "capability": "cap.apply.submission",
      "description": "只用于记错“已递交”（手误）。真正递交后要改材料的，由顾问给学校发邮件，不改正递交记录（Q-180）",
      "execution_level": "仅人工",
+     "executor": "人工",
      "needs": [
       {
        "attribute": "递交记录改正.原因"
@@ -20267,8 +20624,7 @@
       "申请.状态",
       "=",
       "已递交"
-     ],
-     "role": "role.apply.consultant"
+     ]
     },
     "kind": "业务活动",
     "name": "改正递交记录",
@@ -20286,6 +20642,7 @@
      "capability": "cap.apply.background_facts",
      "description": "只录入识别学生所需的最少信息。该顾问名下已有同名学生时，先看是不是同一个人，是就用已有的（Q-294）。签约流程上线后，学生改由签约产生（Q-199）",
      "execution_level": "仅人工",
+     "executor": "人工",
      "needs": [
       {
        "attribute": "学生.姓名"
@@ -20315,8 +20672,7 @@
        "学生.建档日期",
        "学生.负责顾问"
       ]
-     },
-     "role": "role.apply.consultant"
+     }
     },
     "kind": "业务活动",
     "name": "建立学生",
@@ -20338,6 +20694,7 @@
      "capability": "cap.apply.writing",
      "description": "AI 自己取得上述资料，缺少的明确列出、不编造。先生成写作任务单（官方要求决定写什么，编写标准决定怎样写好，真实性底线不退让），按它起草：写作要点要求的内容背景事实中没有的，只写能支持的部分，支持不了的在正文中标“待补”并列进缺少的资料，不把已有经历改写成题目要的情形；PS 写作要点逐条覆盖、按顺序作答，遵守附带要求。可以直接起草英文稿，也可以依据已确认的中文稿生成英文。有分支的按所选分支定制；要求存在冲突时尽量同时满足两个值。参考的其他稿件只能是本学生其他项目的已审核的 PS",
      "execution_level": "执行后复核",
+     "executor": "AI",
      "post": {
       "creates": [
        "obj.apply.ps_version",
@@ -20371,8 +20728,7 @@
       "obj.apply.background_fact",
       "obj.apply.ps_version",
       "obj.apply.ps_writing_standard"
-     ],
-     "role": "role.apply.ai_assistant"
+     ]
     },
     "kind": "业务活动",
     "name": "起草 PS",
@@ -20401,6 +20757,7 @@
      "capability": "cap.apply.change_alert",
      "description": "AI 起草，顾问发送，系统不发送。网申递交后仍能修改的，顾问同时在网申系统补充；不能修改的，只发邮件（Q-281）。补充成绩属于既有事实说明，不需要先取得客户决定",
      "execution_level": "执行后复核",
+     "executor": "AI",
      "post": {
       "effect": "得到给该校负责部门的邮件草稿，说明并补充最新语言成绩"
      },
@@ -20413,8 +20770,7 @@
      "reads": [
       "obj.apply.background_fact",
       "obj.apply.program_requirement"
-     ],
-     "role": "role.apply.ai_assistant"
+     ]
     },
     "kind": "业务活动",
     "name": "起草学校邮件",
@@ -20437,6 +20793,7 @@
      "capability": "cap.apply.background_facts",
      "description": "每条草稿写类别、内容（做了什么、使用的工具、结果）、依据的原文片段、与已有事实的关系（新增、补充已有、更正或限定已有）及关联的已有事实。原文没有的项留空并列为待追问的点，不补细节；可能重复的标出。编造请求单列给顾问并提示 PS 不能写背景事实中没有的经历；给顾问的提问和请求单列为“给你的事项”。草稿经顾问逐条确认后，新增的经“录入背景事实”保存，其余经“更正背景事实”保存。成绩只从上传的成绩文件读，粘贴文本中口述的成绩不提取、不更新原有成绩（Q-188）；前期以雅思成绩单示范：读考试类别、听说读写四个单项和总分、考试日期、签发日期、成绩单编号，日期统一为年-月-日；姓名、出生日期、证件号等个人信息不读（Q-185）。已有同一成绩项的，草稿并排给出新旧分数和考试日期，新成绩单考试日期更早或总分没提高的标“可能传错了文件”；同一成绩项只留一条，以最近上传的为准（Q-186）。提取字段逐步扩展（Q-178）",
      "execution_level": "执行前确认",
+     "executor": "AI",
      "needs": [
       {
        "attribute": "背景原文.原文",
@@ -20464,8 +20821,7 @@
      },
      "reads": [
       "obj.apply.background_fact"
-     ],
-     "role": "role.apply.ai_assistant"
+     ]
     },
     "kind": "业务活动",
     "name": "提取背景事实",
@@ -20495,6 +20851,7 @@
      "capability": "cap.apply.background_facts",
      "description": "对照编写标准的通用标准和该方向的方向标准，供顾问与学生沟通时使用；不编造，不替学生回答",
      "execution_level": "自动执行",
+     "executor": "AI",
      "post": {
       "creates": [
        "obj.apply.followup_list"
@@ -20508,8 +20865,7 @@
      "reads": [
       "obj.apply.background_fact",
       "obj.apply.ps_writing_standard"
-     ],
-     "role": "role.apply.ai_assistant"
+     ]
     },
     "kind": "业务活动",
     "name": "生成追问清单",
@@ -20527,6 +20883,7 @@
      "capability": "cap.apply.writing",
      "description": "顾问逐条认同或驳回（选原因），可以补一条、改措辞。修改意见由顾问在微信中发给学生，系统不对外发送。“答错了”是对 AI 的评价，记在平台的观测记录中",
      "execution_level": "仅人工",
+     "executor": "人工",
      "needs": [
       {
        "attribute": "检查意见.处理结果"
@@ -20565,8 +20922,7 @@
        "检查意见.意见类别",
        "检查意见.意见来源"
       ]
-     },
-     "role": "role.apply.consultant"
+     }
     },
     "kind": "业务活动",
     "name": "处理检查意见",
@@ -20586,6 +20942,7 @@
      "capability": "cap.apply.school_planning",
      "description": "对照官网最低申请条件判断。依据变化时按同样口径重新判断并提醒顾问，顾问不需要逐条确认",
      "execution_level": "自动执行",
+     "executor": "AI",
      "post": {
       "effect": "得出达标判断，连同依据记录；判断不了保持未知",
       "writes": [
@@ -20596,8 +20953,7 @@
       "obj.apply.background_fact",
       "obj.apply.program_requirement",
       "obj.apply.min_condition_item"
-     ],
-     "role": "role.apply.ai_assistant"
+     ]
     },
     "kind": "业务活动",
     "name": "判断达标",
@@ -20617,6 +20973,7 @@
      "capability": "cap.apply.submission",
      "description": "顾问确认 PS 以外的材料都已定稿后标一次，不逐份标",
      "execution_level": "仅人工",
+     "executor": "人工",
      "post": {
       "effect": "PS 以外的材料整体标为已定稿。与 PS 当前版本已学生最终确认一起，构成“材料已全部定稿”（Q-199）",
       "writes": [
@@ -20628,8 +20985,7 @@
       "申请.还没递交",
       "=",
       "是"
-     ],
-     "role": "role.apply.consultant"
+     ]
     },
     "kind": "业务活动",
     "name": "标记其他材料已定稿",
@@ -20646,6 +21002,7 @@
      "acts_on": "obj.apply.program",
      "capability": "cap.apply.program_knowledge",
      "description": "发现新项目时，或库中缺少某项要求时执行，不由顾问手动录入（Q-178）。先查知识库，缺少才去这些官网页面查找：学校公共页面、指定的项目页面，和沿该校预先指定的链接路径发现的官网页面；不由 AI 自由搜索，也不用大模型（Q-179）。该校还没有解析规则的，改由“AI 抽取项目要求”取得。项目写了的用项目的，没写的用全校的并标明来源范围，入学条件和材料两层都记；同一范围内说法不一时按学校来源策略取值（Q-266）。各分支的要求按官网如实记录，不预先判断分支之间是否有差别。“没找到限制”不得视为“官方明确没有限制”；无法确定的页面交后台维护人员补充",
+     "executor": "系统",
      "needs": [
       {
        "attribute": "学校.学校名称",
@@ -20771,8 +21128,7 @@
      "reads": [
       "obj.apply.school",
       "obj.apply.school_source_policy"
-     ],
-     "role": "role.apply.system"
+     ]
     },
     "kind": "业务活动",
     "name": "查询项目要求",
@@ -20799,6 +21155,7 @@
      "acts_on": "obj.apply.ps_version",
      "capability": "cap.apply.writing",
      "description": "按当前要求重新检查 PS 当前版本，待检查的按“检查 PS”的规则判定。仅本次解析失败或再次核实相同值不触发重查（Q-180、Q-215）",
+     "executor": "系统",
      "post": {
       "effect": "超长的改为检查不合格，原已最终确认的最终确认作废，提醒顾问；检查不合格而不再超长的恢复为检查合格，学生核对确认保留，作废的最终确认不自动恢复（Q-261）。其余没超长的、长度要求不可用的保持不变",
       "emits": [
@@ -20830,8 +21187,7 @@
      "reads": [
       "obj.apply.program_requirement",
       "obj.apply.ps_answer"
-     ],
-     "role": "role.apply.system"
+     ]
     },
     "kind": "业务活动",
     "name": "重新检查 PS",
@@ -20852,6 +21208,7 @@
      "capability": "cap.apply.school_planning",
      "description": "先按学生背景判断有机会申请的学校范围，再找符合需求的专业；经验例子（如较低均分、非 985/211）不作为固定排除条件",
      "execution_level": "执行前确认",
+     "executor": "人工",
      "post": {
       "creates": [
        "obj.apply.program_recommendation"
@@ -20866,8 +21223,7 @@
       "obj.apply.program",
       "obj.apply.program_requirement",
       "obj.apply.application_round"
-     ],
-     "role": "role.apply.consultant"
+     ]
     },
     "kind": "业务活动",
     "name": "提出项目建议",
@@ -20886,6 +21242,7 @@
      "capability": "cap.apply.background_facts",
      "description": "由顾问把学生提供的内容（含追问得到的口述细节）整理录入；补充新经历、成绩变化也用这个活动",
      "execution_level": "执行前确认",
+     "executor": "人工",
      "needs": [
       {
        "attribute": "背景事实.类别"
@@ -20959,8 +21316,7 @@
        "背景事实.出处",
        "背景事实.事实依据的原文"
       ]
-     },
-     "role": "role.apply.consultant"
+     }
     },
     "kind": "业务活动",
     "name": "录入背景事实",
@@ -20984,9 +21340,10 @@
     "fields": {
      "acts_on": "obj.apply.application",
      "capability": "cap.apply.submission",
-     "confirmed_by": "role.apply.client",
+     "confirmed_by": "term.apply.t42",
      "description": "客户在微信中确认后，由顾问逐项记下，也可以一次记下所有待确认项。全部确认且材料已全部定稿时，申请成为待递交（Q-180）。客户能使用系统后，改为客户在系统中自己确认（长期方向）",
      "execution_level": "仅人工",
+     "executor": "人工",
      "needs": [
       {
        "meaning": "确认了哪几项；不填表示全部待确认项",
@@ -21018,8 +21375,7 @@
      },
      "reads": [
       "obj.apply.material_checklist"
-     ],
-     "role": "role.apply.consultant"
+     ]
     },
     "kind": "业务活动",
     "name": "记录清单项确认",
@@ -21037,9 +21393,10 @@
     "fields": {
      "acts_on": "obj.apply.application",
      "capability": "cap.apply.school_planning",
-     "confirmed_by": "role.apply.client",
+     "confirmed_by": "term.apply.t42",
      "description": "客户决定不申请的，记录放弃（见“记录放弃”）",
      "execution_level": "仅人工",
+     "executor": "人工",
      "needs": [
       {
        "attribute": "申请.客户确认仍申请"
@@ -21060,8 +21417,7 @@
       "申请.达标判断",
       "=",
       "未达标"
-     ],
-     "role": "role.apply.consultant"
+     ]
     },
     "kind": "业务活动",
     "name": "记录客户确认仍申请",
@@ -21083,9 +21439,10 @@
     "fields": {
      "acts_on": "obj.apply.ps_version",
      "capability": "cap.apply.writing",
-     "confirmed_by": "role.apply.student",
+     "confirmed_by": "term.apply.t01",
      "description": "学生在微信中最终确认后由顾问记下，不需要附依据",
      "execution_level": "仅人工",
+     "executor": "人工",
      "post": {
       "effect": "这一版成为学生已最终确认的版本",
       "emits": [
@@ -21111,8 +21468,7 @@
         "是"
        ]
       ]
-     },
-     "role": "role.apply.consultant"
+     }
     },
     "kind": "业务活动",
     "name": "记录学生最终确认",
@@ -21134,9 +21490,10 @@
     "fields": {
      "acts_on": "obj.apply.program",
      "capability": "cap.apply.school_planning",
-     "confirmed_by": "role.apply.client",
+     "confirmed_by": "term.apply.t42",
      "description": "发布 1 从项目知识库直接选，有项目建议表后也可以从建议表选。客户对选校分析的反馈只有是否选择该项目，没有单独认可 AI 分析的环节。没有指定目标批次时，默认为还没截止的最早一批；没有这样的批次而有滚动录取的，选滚动录取中开放最早的（没有开放日期的按已开放，排在最前）（Q-181、Q-258）",
      "execution_level": "仅人工",
+     "executor": "人工",
      "needs": [
       {
        "meaning": "为哪个学生建立申请",
@@ -21202,8 +21559,7 @@
       "obj.apply.program_requirement",
       "obj.apply.application_round",
       "obj.apply.student"
-     ],
-     "role": "role.apply.consultant"
+     ]
     },
     "kind": "业务活动",
     "name": "记录选择意向",
@@ -21230,6 +21586,7 @@
      "capability": "cap.apply.program_knowledge",
      "description": "网申系统与知识库不一致时，由顾问反馈。补充包括官网上看不到的要求项，如 PS 字符数上限。网申系统没有限制的，修正值记“没有限制”，该项上限为空",
      "execution_level": "执行前确认",
+     "executor": "人工",
      "needs": [
       {
        "attribute": "手动修正记录.修正的要求项",
@@ -21266,8 +21623,7 @@
        "项目要求.PS 词数上限",
        "项目要求.PS 字符数上限"
       ]
-     },
-     "role": "role.apply.consultant"
+     }
     },
     "kind": "业务活动",
     "name": "录入手动修正",
@@ -21288,6 +21644,7 @@
      "acts_on": "obj.apply.application",
      "capability": "cap.apply.submission",
      "execution_level": "执行前确认",
+     "executor": "人工",
      "needs": [
       {
        "attribute": "申请.申请结果",
@@ -21314,8 +21671,7 @@
       "申请.状态",
       "=",
       "已递交"
-     ],
-     "role": "role.apply.consultant"
+     ]
     },
     "kind": "业务活动",
     "name": "记录申请结果",
@@ -21333,9 +21689,10 @@
     "fields": {
      "acts_on": "obj.apply.ps_version",
      "capability": "cap.apply.writing",
-     "confirmed_by": "role.apply.student",
+     "confirmed_by": "term.apply.t01",
      "description": "学生在微信中核对。只记下学生说这一版内容属实，不要求检查合格或已交顾问确认；定稿由“记录学生最终确认”把关",
      "execution_level": "仅人工",
+     "executor": "人工",
      "needs": [
       {
        "attribute": "PS 版本.学生核对确认",
@@ -21353,8 +21710,7 @@
       "申请.还没递交",
       "=",
       "是"
-     ],
-     "role": "role.apply.consultant"
+     ]
     },
     "kind": "业务活动",
     "name": "记录学生核对确认",
@@ -21377,6 +21733,7 @@
      "capability": "cap.apply.submission",
      "description": "学生本人在网申系统递交后，顾问在系统中确认记录（系统不操作网申，Q-266）",
      "execution_level": "执行前确认",
+     "executor": "人工",
      "post": {
       "effect": "申请记为已递交。之后不再提醒稿件和项目要求的变化，也不再修改该项目的稿件；语言成绩更新除外",
       "emits": [
@@ -21388,8 +21745,7 @@
       "申请.待递交",
       "=",
       "是"
-     ],
-     "role": "role.apply.consultant"
+     ]
     },
     "kind": "业务活动",
     "name": "记录已递交",
@@ -21412,6 +21768,7 @@
      "acts_on": "obj.apply.checklist_item",
      "capability": "cap.apply.submission",
      "description": "一切以 PS 当前版本为准：出现新版本、最终确认被撤销或因重新检查作废时，清空清单中 PS 项的确认日期，仍指向原来的版本；新版本学生最终确认后，PS 项换成这一版本，等客户再确认这一项",
+     "executor": "系统",
      "post": {
       "effect": "清单中的 PS 一项与 PS 当前版本保持一致，其他项的确认保留（Q-189）",
       "writes": [
@@ -21434,8 +21791,7 @@
      },
      "reads": [
       "obj.apply.ps_version"
-     ],
-     "role": "role.apply.system"
+     ]
     },
     "kind": "业务活动",
     "name": "更新清单中的 PS 项",
@@ -21454,6 +21810,7 @@
      "capability": "cap.apply.submission",
      "description": "用于清单发出后、递交前 PS 以外的某项材料又改了；这些项是材料快照、没有版本（Q-241）。PS 一项由“更新清单中的 PS 项”处理（Q-180）",
      "execution_level": "执行前确认",
+     "executor": "人工",
      "post": {
       "effect": "这一项确认失效、要重新确认；其他项的确认保留",
       "writes": [
@@ -21477,8 +21834,7 @@
         "PS"
        ]
       ]
-     },
-     "role": "role.apply.consultant"
+     }
     },
     "kind": "业务活动",
     "name": "更换清单项材料",
@@ -21500,13 +21856,13 @@
      "capability": "cap.apply.program_knowledge",
      "description": "官网出了新项目或要求有变时，由顾问发起；覆盖全部学校，不选定某一个项目。项目不由顾问手动新建（Q-180）。之后与每月同步共用同一流程",
      "execution_level": "仅人工",
+     "executor": "人工",
      "post": {
       "effect": "发出一次同步官网的请求，不等每月定时",
       "emits": [
        "evt.apply.resync_requested"
       ]
-     },
-     "role": "role.apply.consultant"
+     }
     },
     "kind": "业务活动",
     "name": "重新同步官网",
@@ -21525,6 +21881,7 @@
      "capability": "cap.apply.background_facts",
      "description": "先检查时间、版本和具体含义",
      "execution_level": "执行后复核",
+     "executor": "AI",
      "post": {
       "effect": "能解释的矛盾说明原因，解释不了的列为待顾问核对；其他不受影响的内容继续准备"
      },
@@ -21532,8 +21889,7 @@
       "obj.apply.client_material",
       "obj.apply.background_fact",
       "obj.apply.background_source_text"
-     ],
-     "role": "role.apply.ai_assistant"
+     ]
     },
     "kind": "业务活动",
     "name": "核对资料矛盾",
@@ -21549,9 +21905,10 @@
     "fields": {
      "acts_on": "obj.apply.application",
      "capability": "cap.apply.submission",
-     "confirmed_by": "role.apply.client",
+     "confirmed_by": "term.apply.t42",
      "description": "放弃期间的变化补提醒给顾问，导致材料要改的按更换清单项材料处理",
      "execution_level": "仅人工",
+     "executor": "人工",
      "post": {
       "effect": "回到准备中，原有进度和确认保留，不重新开始",
       "emits": [
@@ -21563,8 +21920,7 @@
       "申请.状态",
       "=",
       "已放弃"
-     ],
-     "role": "role.apply.consultant"
+     ]
     },
     "kind": "业务活动",
     "name": "恢复申请",
@@ -21586,6 +21942,7 @@
      "capability": "cap.apply.writing",
      "description": "依据这一版顾问认同的检查意见（含顾问补充的，按发给学生的措辞）和学生或顾问的反馈修改。涉及经历内容或只涉及英文措辞的修改，都可以直接改英文，不必回到中文。反馈中补充的新经历细节，先由顾问录入背景事实，再据此修改，不把只出现在反馈里的细节写进稿件",
      "execution_level": "执行后复核",
+     "executor": "AI",
      "needs": [
       {
        "meaning": "学生或顾问对这一版的意见",
@@ -21622,8 +21979,7 @@
       "obj.apply.ps_version",
       "obj.apply.check_comment",
       "obj.apply.background_fact"
-     ],
-     "role": "role.apply.ai_assistant"
+     ]
     },
     "kind": "业务活动",
     "name": "修改 PS",
@@ -21647,6 +22003,7 @@
      "capability": "cap.apply.submission",
      "description": "顾问发出前去掉重复的和不适用于这个学生的材料，在微信中发给客户；客户逐项确认清单，不需要查看顾问的内部台账",
      "execution_level": "执行前确认",
+     "executor": "人工",
      "needs": [
       {
        "meaning": "重复的，或不适用于这个学生的；默认没有",
@@ -21688,8 +22045,7 @@
      "reads": [
       "obj.apply.requirement_material",
       "obj.apply.ps_version"
-     ],
-     "role": "role.apply.consultant"
+     ]
     },
     "kind": "业务活动",
     "name": "发出申请材料清单",
@@ -21712,6 +22068,7 @@
     "fields": {
      "acts_on": "obj.apply.ps_version",
      "capability": "cap.apply.writing",
+     "executor": "系统",
      "post": {
       "effect": "这一版连同检查意见和交付说明交给顾问，记下交顾问确认的时间",
       "writes": [
@@ -21727,8 +22084,7 @@
      ],
      "reads": [
       "obj.apply.check_comment"
-     ],
-     "role": "role.apply.system"
+     ]
     },
     "kind": "业务活动",
     "name": "交顾问确认",
@@ -21747,6 +22103,7 @@
      "acts_on": "obj.apply.program",
      "capability": "cap.apply.program_knowledge",
      "description": "有解析规则的学校，从官网项目列表发现新项目，按学校和项目名称与库中比较。没有解析规则的学校，已有的要求由 AI 从已指定的页面重新抽取：与库中相同的项不变，不同或新出现的项列为待核对、原值继续有效，不把整条要求改回“AI 抽取待核对”（Q-223）。手动补充的要求项保留，不提醒。顾问核对过的项本次仍取不到时保留核对值、不再登记待核对；取到了值按规则解析记录，与核对值不同写差异记录（Q-237）",
+     "executor": "系统",
      "needs": [
       {
        "attribute": "学校.学校名称",
@@ -21874,8 +22231,7 @@
      "reads": [
       "obj.apply.school",
       "obj.apply.manual_correction"
-     ],
-     "role": "role.apply.system"
+     ]
     },
     "kind": "业务活动",
     "name": "月度同步官网",
@@ -21900,6 +22256,7 @@
      "acts_on": "obj.apply.checklist_item",
      "capability": "cap.apply.submission",
      "execution_level": "仅人工",
+     "executor": "人工",
      "post": {
       "effect": "记错时撤销，清空确认日期，留下撤销记录",
       "writes": [
@@ -21919,8 +22276,7 @@
         "准备中"
        ]
       ]
-     },
-     "role": "role.apply.consultant"
+     }
     },
     "kind": "业务活动",
     "name": "撤销清单项确认",
@@ -21936,6 +22292,7 @@
      "acts_on": "obj.apply.ps_version",
      "capability": "cap.apply.writing",
      "execution_level": "仅人工",
+     "executor": "人工",
      "post": {
       "effect": "记错时撤销，版本回到检查合格，留下撤销记录",
       "emits": [
@@ -21956,8 +22313,7 @@
         "是"
        ]
       ]
-     },
-     "role": "role.apply.consultant"
+     }
     },
     "kind": "业务活动",
     "name": "撤销学生最终确认",
@@ -21973,6 +22329,7 @@
      "acts_on": "obj.apply.ps_version",
      "capability": "cap.apply.writing",
      "execution_level": "仅人工",
+     "executor": "人工",
      "post": {
       "effect": "记错时撤销，清空核对日期，留下撤销记录",
       "writes": [
@@ -21992,8 +22349,7 @@
         "是"
        ]
       ]
-     },
-     "role": "role.apply.consultant"
+     }
     },
     "kind": "业务活动",
     "name": "撤销学生核对确认",
@@ -22010,6 +22366,7 @@
      "capability": "cap.apply.submission",
      "description": "标错或其他材料又要改时使用",
      "execution_level": "仅人工",
+     "executor": "人工",
      "post": {
       "effect": "其他材料改回未定稿，材料已全部定稿随之为否，待递交的申请回到准备中（Q-180、Q-199）",
       "writes": [
@@ -22030,8 +22387,7 @@
         "是"
        ]
       ]
-     },
-     "role": "role.apply.consultant"
+     }
     },
     "kind": "业务活动",
     "name": "撤销其他材料已定稿",
@@ -22049,6 +22405,7 @@
      "capability": "cap.apply.writing",
      "description": "其余同“上传学生自改稿”。只用于发布 1，发布 2 有了 AI 起草后撤掉",
      "execution_level": "执行前确认",
+     "executor": "人工",
      "needs": [
       {
        "attribute": "PS 版本.原始文件",
@@ -22099,8 +22456,7 @@
      ],
      "reads": [
       "obj.apply.program_requirement"
-     ],
-     "role": "role.apply.consultant"
+     ]
     },
     "kind": "业务活动",
     "name": "上传手动稿件",
@@ -22121,6 +22477,7 @@
      "capability": "cap.apply.writing",
      "description": "学生在微信发回的稿件格式不定（纯文本、docx、pdf 等），解析出的正文先给顾问核对（Q-147、Q-177）。同样要检查：系统按“稿件计数算法”从正文计数后进入检查（Q-178）。学生确认这一稿不需要再改，它就作为最终稿",
      "execution_level": "执行前确认",
+     "executor": "人工",
      "needs": [
       {
        "attribute": "PS 版本.原始文件",
@@ -22171,8 +22528,7 @@
      ],
      "reads": [
       "obj.apply.program_requirement"
-     ],
-     "role": "role.apply.consultant"
+     ]
     },
     "kind": "业务活动",
     "name": "上传学生自改稿",
@@ -22195,6 +22551,7 @@
      "capability": "cap.apply.program_knowledge",
      "description": "顾问对照官网页面核对 AI 抽取的要求项",
      "execution_level": "仅人工",
+     "executor": "人工",
      "needs": [
       {
        "meaning": "与官网不一致的要求项和正确的值；全部正确时不填",
@@ -22276,8 +22633,7 @@
      ],
      "reads": [
       "obj.apply.requirement_item_source"
-     ],
-     "role": "role.apply.consultant"
+     ]
     },
     "kind": "业务活动",
     "name": "核对 AI 抽取的要求",
@@ -22295,6 +22651,7 @@
      "capability": "cap.apply.program_knowledge",
      "description": "顾问对照官网核对解析规则没有取到、或取到后与库中不同的一项",
      "execution_level": "仅人工",
+     "executor": "人工",
      "needs": [
       {
        "attribute": "待核对项.要求项"
@@ -22414,8 +22771,7 @@
      },
      "reads": [
       "obj.apply.manual_correction"
-     ],
-     "role": "role.apply.consultant"
+     ]
     },
     "kind": "业务活动",
     "name": "核对单项要求",
@@ -22705,14 +23061,15 @@
    "ctx.apply": {
     "aliases": [],
     "fields": {
-     "scope": "个人留学申请咨询服务，单一上下文；术语见 GLOSSARY.md"
+     "scope": "个人留学申请咨询服务，单一上下文；术语见 GLOSSARY.md。系统不操作网申、不读微信、不自动对外发送"
     },
     "kind": "限界上下文",
     "name": "留学申请咨询",
     "owner": null,
     "refs": [
      "README",
-     "Q-098"
+     "Q-098",
+     "BR-28"
     ]
    },
    "evt.apply.application_restored": {
@@ -24329,6 +24686,502 @@
      "US-0503"
     ]
    },
+   "interface:abandon_application": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "abandon_application",
+    "owner": null,
+    "refs": []
+   },
+   "interface:acknowledge_requirement_changes": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "acknowledge_requirement_changes",
+    "owner": null,
+    "refs": []
+   },
+   "interface:active_applications": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "active_applications",
+    "owner": null,
+    "refs": []
+   },
+   "interface:application_detail": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "application_detail",
+    "owner": null,
+    "refs": []
+   },
+   "interface:application_list": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "application_list",
+    "owner": null,
+    "refs": []
+   },
+   "interface:ask": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "ask",
+    "owner": null,
+    "refs": []
+   },
+   "interface:change_target_round": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "change_target_round",
+    "owner": null,
+    "refs": []
+   },
+   "interface:changes": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "changes",
+    "owner": null,
+    "refs": []
+   },
+   "interface:confirm_conflict": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "confirm_conflict",
+    "owner": null,
+    "refs": []
+   },
+   "interface:conversation_messages": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "conversation_messages",
+    "owner": null,
+    "refs": []
+   },
+   "interface:correct_background_fact": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "correct_background_fact",
+    "owner": null,
+    "refs": []
+   },
+   "interface:correct_submitted": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "correct_submitted",
+    "owner": null,
+    "refs": []
+   },
+   "interface:create_conversation": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "create_conversation",
+    "owner": null,
+    "refs": []
+   },
+   "interface:create_student": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "create_student",
+    "owner": null,
+    "refs": []
+   },
+   "interface:discard_fact_extraction": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "discard_fact_extraction",
+    "owner": null,
+    "refs": []
+   },
+   "interface:extract_background_facts": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "extract_background_facts",
+    "owner": null,
+    "refs": []
+   },
+   "interface:fact_extraction": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "fact_extraction",
+    "owner": null,
+    "refs": []
+   },
+   "interface:file_content": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "file_content",
+    "owner": null,
+    "refs": []
+   },
+   "interface:file_detail": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "file_detail",
+    "owner": null,
+    "refs": []
+   },
+   "interface:get_run": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "get_run",
+    "owner": null,
+    "refs": []
+   },
+   "interface:hide_conversation": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "hide_conversation",
+    "owner": null,
+    "refs": []
+   },
+   "interface:list_conversations": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "list_conversations",
+    "owner": null,
+    "refs": []
+   },
+   "interface:list_runs": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "list_runs",
+    "owner": null,
+    "refs": []
+   },
+   "interface:locate_instance": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "locate_instance",
+    "owner": null,
+    "refs": []
+   },
+   "interface:mark_other_materials_final": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "mark_other_materials_final",
+    "owner": null,
+    "refs": []
+   },
+   "interface:mark_run_wrong": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "mark_run_wrong",
+    "owner": null,
+    "refs": []
+   },
+   "interface:program_detail": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "program_detail",
+    "owner": null,
+    "refs": []
+   },
+   "interface:program_list": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "program_list",
+    "owner": null,
+    "refs": []
+   },
+   "interface:ps_of_application": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "ps_of_application",
+    "owner": null,
+    "refs": []
+   },
+   "interface:ps_preview": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "ps_preview",
+    "owner": null,
+    "refs": []
+   },
+   "interface:ps_version_detail": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "ps_version_detail",
+    "owner": null,
+    "refs": []
+   },
+   "interface:ps_version_diff": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "ps_version_diff",
+    "owner": null,
+    "refs": []
+   },
+   "interface:record_background_fact": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "record_background_fact",
+    "owner": null,
+    "refs": []
+   },
+   "interface:record_checklist_confirmation": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "record_checklist_confirmation",
+    "owner": null,
+    "refs": []
+   },
+   "interface:record_final_confirmation": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "record_final_confirmation",
+    "owner": null,
+    "refs": []
+   },
+   "interface:record_intention": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "record_intention",
+    "owner": null,
+    "refs": []
+   },
+   "interface:record_manual_correction": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "record_manual_correction",
+    "owner": null,
+    "refs": []
+   },
+   "interface:record_student_review": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "record_student_review",
+    "owner": null,
+    "refs": []
+   },
+   "interface:record_submitted": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "record_submitted",
+    "owner": null,
+    "refs": []
+   },
+   "interface:replace_checklist_material": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "replace_checklist_material",
+    "owner": null,
+    "refs": []
+   },
+   "interface:request_resync": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "request_resync",
+    "owner": null,
+    "refs": []
+   },
+   "interface:restore_application": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "restore_application",
+    "owner": null,
+    "refs": []
+   },
+   "interface:reveal_run_actor": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "reveal_run_actor",
+    "owner": null,
+    "refs": []
+   },
+   "interface:save_focus": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "save_focus",
+    "owner": null,
+    "refs": []
+   },
+   "interface:send_checklist": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "send_checklist",
+    "owner": null,
+    "refs": []
+   },
+   "interface:stop_answer": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "stop_answer",
+    "owner": null,
+    "refs": []
+   },
+   "interface:student_detail": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "student_detail",
+    "owner": null,
+    "refs": []
+   },
+   "interface:student_list": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "student_list",
+    "owner": null,
+    "refs": []
+   },
+   "interface:sync_progress": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "sync_progress",
+    "owner": null,
+    "refs": []
+   },
+   "interface:task_pasted_text": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "task_pasted_text",
+    "owner": null,
+    "refs": []
+   },
+   "interface:task_retry": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "task_retry",
+    "owner": null,
+    "refs": []
+   },
+   "interface:task_status": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "task_status",
+    "owner": null,
+    "refs": []
+   },
+   "interface:undo_checklist_confirmation": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "undo_checklist_confirmation",
+    "owner": null,
+    "refs": []
+   },
+   "interface:undo_final_confirmation": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "undo_final_confirmation",
+    "owner": null,
+    "refs": []
+   },
+   "interface:undo_student_review": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "undo_student_review",
+    "owner": null,
+    "refs": []
+   },
+   "interface:unmark_other_materials_final": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "unmark_other_materials_final",
+    "owner": null,
+    "refs": []
+   },
+   "interface:upload_file": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "upload_file",
+    "owner": null,
+    "refs": []
+   },
+   "interface:upload_manual_draft": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "upload_manual_draft",
+    "owner": null,
+    "refs": []
+   },
+   "interface:upload_student_edit": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "upload_student_edit",
+    "owner": null,
+    "refs": []
+   },
+   "interface:verify_ai_requirement": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "verify_ai_requirement",
+    "owner": null,
+    "refs": []
+   },
+   "interface:verify_requirement_item": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "verify_requirement_item",
+    "owner": null,
+    "refs": []
+   },
+   "interface:workbench_items": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "workbench_items",
+    "owner": null,
+    "refs": []
+   },
    "obj.apply.application": {
     "aliases": [
      "申请状态"
@@ -25420,9 +26273,9 @@
    "obj.apply.client_material/material_name": {
     "aliases": [],
     "fields": {
+     "direct_entry": true,
      "key": "material_name",
      "meaning": "按客户材料收集清单。现行十项：在读证明、成绩单、获奖证书、身份证、雅思成绩单、四六级成绩单、GPA 转换说明、学信网学籍在线验证报告、CV、PS；已毕业另需毕业证",
-     "recorded_by": "role.apply.consultant",
      "type": "文本"
     },
     "kind": "记录属性",
@@ -25436,8 +26289,8 @@
    "obj.apply.client_material/usage": {
     "aliases": [],
     "fields": {
+     "direct_entry": true,
      "key": "usage",
-     "recorded_by": "role.apply.consultant",
      "type": "枚举"
     },
     "kind": "记录属性",
@@ -25454,9 +26307,9 @@
    "obj.apply.client_material/version": {
     "aliases": [],
     "fields": {
+     "direct_entry": true,
      "key": "version",
      "meaning": "同一材料客户重新提供的，按提供先后区分；成绩文件（如雅思成绩单）不分版本，只保留当前一份，新的替换旧的（Q-188）",
-     "recorded_by": "role.apply.consultant",
      "type": "文本"
     },
     "kind": "记录属性",
@@ -25732,6 +26585,22 @@
     "owner": "obj.apply.manual_correction",
     "refs": []
    },
+   "obj.apply.manual_correction/corrected_by": {
+    "aliases": [],
+    "fields": {
+     "key": "corrected_by",
+     "meaning": "做这次修正的顾问（具体的人）",
+     "type": "用户"
+    },
+    "kind": "记录属性",
+    "name": "修正人",
+    "owner": "obj.apply.manual_correction",
+    "refs": [
+     "US-0404-AC3",
+     "Q-285",
+     "Q-298"
+    ]
+   },
    "obj.apply.manual_correction/corrected_item": {
     "aliases": [],
     "fields": {
@@ -25854,8 +26723,8 @@
    "obj.apply.other_document/doc_type": {
     "aliases": [],
     "fields": {
+     "direct_entry": true,
      "key": "doc_type",
-     "recorded_by": "role.apply.consultant",
      "type": "枚举"
     },
     "kind": "记录属性",
@@ -27110,9 +27979,9 @@
    "obj.apply.ps_writing_standard/content": {
     "aliases": [],
     "fields": {
+     "direct_entry": true,
      "key": "content",
      "meaning": "通用标准，加上各申请方向的方向标准；起草、内容检查、生成追问清单时读取（Q-150）",
-     "recorded_by": "role.apply.consultant",
      "type": "文本"
     },
     "kind": "记录属性",
@@ -27123,9 +27992,9 @@
    "obj.apply.ps_writing_standard/version": {
     "aliases": [],
     "fields": {
+     "direct_entry": true,
      "key": "version",
      "meaning": "如 v1.1；顾问修订标准时升版本，稿件记下依据的版本",
-     "recorded_by": "role.apply.consultant",
      "type": "文本"
     },
     "kind": "记录属性",
@@ -27755,6 +28624,23 @@
      "Q-294"
     ]
    },
+   "obj.apply.student/responsible_consultant": {
+    "aliases": [],
+    "fields": {
+     "key": "responsible_consultant",
+     "meaning": "负责这个学生的顾问（具体的人）。学生的记录归机构，顾问凭负责关系查看和处理这个学生及其申请、稿件；离职或交接时改为他人",
+     "type": "用户"
+    },
+    "kind": "记录属性",
+    "name": "负责顾问",
+    "owner": "obj.apply.student",
+    "refs": [
+     "NFR-12",
+     "Q-140",
+     "Q-285",
+     "Q-298"
+    ]
+   },
    "obj.apply.student/study_status": {
     "aliases": [],
     "fields": {
@@ -27773,10 +28659,410 @@
      "undergraduate": "本科在读"
     }
    },
+   "permission:application:abandon_application": {
+    "aliases": [],
+    "fields": {
+     "code": "application:abandon_application"
+    },
+    "kind": "权限",
+    "name": "记录放弃",
+    "owner": null,
+    "refs": []
+   },
+   "permission:application:acknowledge_requirement_changes": {
+    "aliases": [],
+    "fields": {
+     "code": "application:acknowledge_requirement_changes"
+    },
+    "kind": "权限",
+    "name": "知悉要求变化",
+    "owner": null,
+    "refs": []
+   },
+   "permission:application:change_target_round": {
+    "aliases": [],
+    "fields": {
+     "code": "application:change_target_round"
+    },
+    "kind": "权限",
+    "name": "改选目标批次",
+    "owner": null,
+    "refs": []
+   },
+   "permission:application:correct_submitted": {
+    "aliases": [],
+    "fields": {
+     "code": "application:correct_submitted"
+    },
+    "kind": "权限",
+    "name": "改正递交记录",
+    "owner": null,
+    "refs": []
+   },
+   "permission:application:mark_other_materials_final": {
+    "aliases": [],
+    "fields": {
+     "code": "application:mark_other_materials_final"
+    },
+    "kind": "权限",
+    "name": "标记其他材料已定稿",
+    "owner": null,
+    "refs": []
+   },
+   "permission:application:read": {
+    "aliases": [],
+    "fields": {
+     "code": "application:read"
+    },
+    "kind": "权限",
+    "name": "查看申请和材料清单",
+    "owner": null,
+    "refs": []
+   },
+   "permission:application:record_checklist_confirmation": {
+    "aliases": [],
+    "fields": {
+     "code": "application:record_checklist_confirmation"
+    },
+    "kind": "权限",
+    "name": "记录清单项确认",
+    "owner": null,
+    "refs": []
+   },
+   "permission:application:record_intention": {
+    "aliases": [],
+    "fields": {
+     "code": "application:record_intention"
+    },
+    "kind": "权限",
+    "name": "记录选择意向",
+    "owner": null,
+    "refs": []
+   },
+   "permission:application:record_submitted": {
+    "aliases": [],
+    "fields": {
+     "code": "application:record_submitted"
+    },
+    "kind": "权限",
+    "name": "记录已递交",
+    "owner": null,
+    "refs": []
+   },
+   "permission:application:replace_checklist_material": {
+    "aliases": [],
+    "fields": {
+     "code": "application:replace_checklist_material"
+    },
+    "kind": "权限",
+    "name": "更换清单项材料",
+    "owner": null,
+    "refs": []
+   },
+   "permission:application:restore_application": {
+    "aliases": [],
+    "fields": {
+     "code": "application:restore_application"
+    },
+    "kind": "权限",
+    "name": "恢复申请",
+    "owner": null,
+    "refs": []
+   },
+   "permission:application:send_checklist": {
+    "aliases": [],
+    "fields": {
+     "code": "application:send_checklist"
+    },
+    "kind": "权限",
+    "name": "发出申请材料清单",
+    "owner": null,
+    "refs": []
+   },
+   "permission:application:undo_checklist_confirmation": {
+    "aliases": [],
+    "fields": {
+     "code": "application:undo_checklist_confirmation"
+    },
+    "kind": "权限",
+    "name": "撤销清单项确认",
+    "owner": null,
+    "refs": []
+   },
+   "permission:application:unmark_other_materials_final": {
+    "aliases": [],
+    "fields": {
+     "code": "application:unmark_other_materials_final"
+    },
+    "kind": "权限",
+    "name": "撤销其他材料已定稿",
+    "owner": null,
+    "refs": []
+   },
+   "permission:conversation:use": {
+    "aliases": [],
+    "fields": {
+     "code": "conversation:use"
+    },
+    "kind": "权限",
+    "name": "使用问 AI",
+    "owner": null,
+    "refs": []
+   },
+   "permission:file:read": {
+    "aliases": [],
+    "fields": {
+     "code": "file:read"
+    },
+    "kind": "权限",
+    "name": "查看和下载文件",
+    "owner": null,
+    "refs": []
+   },
+   "permission:file:upload": {
+    "aliases": [],
+    "fields": {
+     "code": "file:upload"
+    },
+    "kind": "权限",
+    "name": "上传文件",
+    "owner": null,
+    "refs": []
+   },
+   "permission:program:confirm_conflict": {
+    "aliases": [],
+    "fields": {
+     "code": "program:confirm_conflict"
+    },
+    "kind": "权限",
+    "name": "人工确认冲突",
+    "owner": null,
+    "refs": []
+   },
+   "permission:program:read": {
+    "aliases": [],
+    "fields": {
+     "code": "program:read"
+    },
+    "kind": "权限",
+    "name": "查看学校、项目和要求",
+    "owner": null,
+    "refs": []
+   },
+   "permission:program:record_manual_correction": {
+    "aliases": [],
+    "fields": {
+     "code": "program:record_manual_correction"
+    },
+    "kind": "权限",
+    "name": "录入手动修正",
+    "owner": null,
+    "refs": []
+   },
+   "permission:program:request_resync": {
+    "aliases": [],
+    "fields": {
+     "code": "program:request_resync"
+    },
+    "kind": "权限",
+    "name": "重新同步官网",
+    "owner": null,
+    "refs": []
+   },
+   "permission:program:verify_ai_requirement": {
+    "aliases": [],
+    "fields": {
+     "code": "program:verify_ai_requirement"
+    },
+    "kind": "权限",
+    "name": "核对 AI 抽取的要求",
+    "owner": null,
+    "refs": []
+   },
+   "permission:program:verify_requirement_item": {
+    "aliases": [],
+    "fields": {
+     "code": "program:verify_requirement_item"
+    },
+    "kind": "权限",
+    "name": "核对单项要求",
+    "owner": null,
+    "refs": []
+   },
+   "permission:ps:read": {
+    "aliases": [],
+    "fields": {
+     "code": "ps:read"
+    },
+    "kind": "权限",
+    "name": "查看稿件、比较版本、预览计数",
+    "owner": null,
+    "refs": []
+   },
+   "permission:ps:record_final_confirmation": {
+    "aliases": [],
+    "fields": {
+     "code": "ps:record_final_confirmation"
+    },
+    "kind": "权限",
+    "name": "记录学生最终确认",
+    "owner": null,
+    "refs": []
+   },
+   "permission:ps:record_student_review": {
+    "aliases": [],
+    "fields": {
+     "code": "ps:record_student_review"
+    },
+    "kind": "权限",
+    "name": "记录学生核对确认",
+    "owner": null,
+    "refs": []
+   },
+   "permission:ps:undo_final_confirmation": {
+    "aliases": [],
+    "fields": {
+     "code": "ps:undo_final_confirmation"
+    },
+    "kind": "权限",
+    "name": "撤销学生最终确认",
+    "owner": null,
+    "refs": []
+   },
+   "permission:ps:undo_student_review": {
+    "aliases": [],
+    "fields": {
+     "code": "ps:undo_student_review"
+    },
+    "kind": "权限",
+    "name": "撤销学生核对确认",
+    "owner": null,
+    "refs": []
+   },
+   "permission:ps:upload_manual_draft": {
+    "aliases": [],
+    "fields": {
+     "code": "ps:upload_manual_draft"
+    },
+    "kind": "权限",
+    "name": "上传手动稿件",
+    "owner": null,
+    "refs": []
+   },
+   "permission:ps:upload_student_edit": {
+    "aliases": [],
+    "fields": {
+     "code": "ps:upload_student_edit"
+    },
+    "kind": "权限",
+    "name": "上传学生自改稿",
+    "owner": null,
+    "refs": []
+   },
+   "permission:run:read": {
+    "aliases": [],
+    "fields": {
+     "code": "run:read"
+    },
+    "kind": "权限",
+    "name": "查看运行记录和当时的对话",
+    "owner": null,
+    "refs": []
+   },
+   "permission:run:reveal_run_actor": {
+    "aliases": [],
+    "fields": {
+     "code": "run:reveal_run_actor"
+    },
+    "kind": "权限",
+    "name": "查看运行属于哪位顾问",
+    "owner": null,
+    "refs": []
+   },
+   "permission:student:correct_background_fact": {
+    "aliases": [],
+    "fields": {
+     "code": "student:correct_background_fact"
+    },
+    "kind": "权限",
+    "name": "更正背景事实",
+    "owner": null,
+    "refs": []
+   },
+   "permission:student:create_student": {
+    "aliases": [],
+    "fields": {
+     "code": "student:create_student"
+    },
+    "kind": "权限",
+    "name": "建立学生",
+    "owner": null,
+    "refs": []
+   },
+   "permission:student:extract_background_facts": {
+    "aliases": [],
+    "fields": {
+     "code": "student:extract_background_facts"
+    },
+    "kind": "权限",
+    "name": "提取背景事实",
+    "owner": null,
+    "refs": []
+   },
+   "permission:student:read": {
+    "aliases": [],
+    "fields": {
+     "code": "student:read"
+    },
+    "kind": "权限",
+    "name": "查看学生和背景事实",
+    "owner": null,
+    "refs": []
+   },
+   "permission:student:record_background_fact": {
+    "aliases": [],
+    "fields": {
+     "code": "student:record_background_fact"
+    },
+    "kind": "权限",
+    "name": "录入背景事实",
+    "owner": null,
+    "refs": []
+   },
+   "permission:task:read": {
+    "aliases": [],
+    "fields": {
+     "code": "task:read"
+    },
+    "kind": "权限",
+    "name": "查看任务进度",
+    "owner": null,
+    "refs": []
+   },
+   "permission:task:retry": {
+    "aliases": [],
+    "fields": {
+     "code": "task:retry"
+    },
+    "kind": "权限",
+    "name": "继续失败或等待输入的任务",
+    "owner": null,
+    "refs": []
+   },
+   "permission:workspace:read": {
+    "aliases": [],
+    "fields": {
+     "code": "workspace:read"
+    },
+    "kind": "权限",
+    "name": "查看工作台",
+    "owner": null,
+    "refs": []
+   },
    "plan.apply.ai_revises": {
     "aliases": [],
     "fields": {
-     "chosen_by": "role.apply.student",
+     "chosen_by": "term.apply.t01",
      "guidance": "顾问在微信中问学生由谁改；学生希望顾问这边改的选这一项（Q-290）",
      "selection": "human",
      "tradeoff": "由顾问交学生确认"
@@ -27792,7 +29078,7 @@
    "plan.apply.continue_anyway": {
     "aliases": [],
     "fields": {
-     "chosen_by": "role.apply.client",
+     "chosen_by": "term.apply.t42",
      "guidance": "顾问说明没有达到的条件和仍申请的风险后，客户仍想申请的选这一项；AI 不替客户选（Q-290）",
      "selection": "human",
      "tradeoff": "尊重客户选择；达标判断保持未达标，PS 准备顺序排在已达标项目之后"
@@ -27810,7 +29096,7 @@
    "plan.apply.stop_applying": {
     "aliases": [],
     "fields": {
-     "chosen_by": "role.apply.client",
+     "chosen_by": "term.apply.t42",
      "guidance": "顾问说明没有达到的条件和仍申请的风险后，客户不想再申请的选这一项；AI 不替客户选（Q-290）",
      "selection": "human",
      "tradeoff": "记为放弃，与中途放弃相同，以后可以恢复；达标判断不变"
@@ -27829,7 +29115,7 @@
    "plan.apply.student_reedits": {
     "aliases": [],
     "fields": {
-     "chosen_by": "role.apply.student",
+     "chosen_by": "term.apply.t01",
      "guidance": "顾问在微信中问学生由谁改；学生想自己再改的选这一项（Q-290）",
      "selection": "human",
      "tradeoff": "发回后作为新版本上传并再次检查"
@@ -28349,23 +29635,6 @@
      "US-1101-AC6"
     ]
    },
-   "rel.apply.correction_made_by": {
-    "aliases": [],
-    "fields": {
-     "cardinality": "n:1",
-     "description": "做这次修正的顾问（具体的人）",
-     "from": "obj.apply.manual_correction",
-     "kind": "reference",
-     "to": "role.apply.consultant"
-    },
-    "kind": "对象关系",
-    "name": "修正人",
-    "owner": null,
-    "refs": [
-     "US-0404-AC3",
-     "Q-285"
-    ]
-   },
    "rel.apply.document_has_versions": {
     "aliases": [],
     "fields": {
@@ -28825,24 +30094,6 @@
      "Q-176"
     ]
    },
-   "rel.apply.student_responsible_consultant": {
-    "aliases": [],
-    "fields": {
-     "cardinality": "n:1",
-     "description": "负责这个学生的顾问（具体的人）。学生的记录归机构，顾问凭负责关系查看和处理这个学生及其申请、稿件；离职或交接时改为他人",
-     "from": "obj.apply.student",
-     "kind": "reference",
-     "to": "role.apply.consultant"
-    },
-    "kind": "对象关系",
-    "name": "负责顾问",
-    "owner": null,
-    "refs": [
-     "NFR-12",
-     "Q-140",
-     "Q-285"
-    ]
-   },
    "rel.apply.version_cites_facts": {
     "aliases": [],
     "fields": {
@@ -28925,84 +30176,6 @@
     "owner": null,
     "refs": [
      "US-0701-AC1"
-    ]
-   },
-   "role.apply.ai_assistant": {
-    "aliases": [],
-    "fields": {
-     "description": "按业务规则准备、检查、提醒、回答问题；系统内的执行者，权限受限，不操作网申、不读微信、不对外发送",
-     "kind": "agent"
-    },
-    "kind": "角色",
-    "name": "AI 助手",
-    "owner": null,
-    "refs": [
-     "B6",
-     "Q-080",
-     "BR-28"
-    ]
-   },
-   "role.apply.client": {
-    "aliases": [
-     "客户"
-    ],
-    "fields": {
-     "kind": "human"
-    },
-    "kind": "角色",
-    "name": "客户",
-    "owner": null,
-    "refs": [
-     "B3",
-     "C",
-     "US-1101-AC3"
-    ]
-   },
-   "role.apply.consultant": {
-    "aliases": [
-     "顾问"
-    ],
-    "fields": {
-     "description": "机构中的顾问，有多位，各自负责自己的学生；负责咨询、制作材料、录入学生和客户的确认、记录网申已递交",
-     "kind": "human"
-    },
-    "kind": "角色",
-    "name": "顾问",
-    "owner": null,
-    "refs": [
-     "B8",
-     "GLOSSARY",
-     "Q-278"
-    ]
-   },
-   "role.apply.student": {
-    "aliases": [],
-    "fields": {
-     "description": "服务对象；提供资料，在微信中核对稿件并最终确认；现阶段不操作系统，其确认由顾问录入",
-     "kind": "human"
-    },
-    "kind": "角色",
-    "name": "学生",
-    "owner": null,
-    "refs": [
-     "B2",
-     "B8",
-     "B11",
-     "Q-092"
-    ]
-   },
-   "role.apply.system": {
-    "aliases": [],
-    "fields": {
-     "description": "按规则和策略确定性地完成的工作，如字数检查、交顾问确认；同样的数据每次结果相同，不需要执行等级",
-     "kind": "system"
-    },
-    "kind": "角色",
-    "name": "系统",
-    "owner": null,
-    "refs": [
-     "Q-129",
-     "Q-142"
     ]
    },
    "rule.apply.checklist_before_submit": {
@@ -30279,6 +31452,26 @@
      "Q-095"
     ]
    },
+   "system_role:consultant": {
+    "aliases": [],
+    "fields": {
+     "code": "consultant"
+    },
+    "kind": "系统角色",
+    "name": "顾问",
+    "owner": null,
+    "refs": []
+   },
+   "system_role:operator": {
+    "aliases": [],
+    "fields": {
+     "code": "operator"
+    },
+    "kind": "系统角色",
+    "name": "运营",
+    "owner": null,
+    "refs": []
+   },
    "term.apply.t01": {
     "aliases": [
      "学生"
@@ -30309,8 +31502,7 @@
    "term.apply.t03": {
     "aliases": [],
     "fields": {
-     "definition": "向申请人及家长提供留学申请咨询服务的个人服务提供者，即本项目的业务发起人。",
-     "maps_to": "role.apply.consultant"
+     "definition": "向申请人及家长提供留学申请咨询服务的个人服务提供者，即本项目的业务发起人。"
     },
     "kind": "业务术语",
     "name": "顾问",
@@ -30810,8 +32002,7 @@
    "term.apply.t42": {
     "aliases": [],
     "fields": {
-     "definition": "购买服务、作出选择的一方（学生或家长）；学校和专业的最终选择权在客户。申请材料清单由学生还是家长确认，需求未定义（OQ-03）。与“申请人”不是同一概念。",
-     "maps_to": "role.apply.client"
+     "definition": "购买服务、作出选择的一方（学生或家长）；学校和专业的最终选择权在客户。申请材料清单由学生还是家长确认，需求未定义（OQ-03）。与“申请人”不是同一概念。"
     },
     "kind": "业务术语",
     "name": "客户",
@@ -32077,5 +33268,5 @@
    ]
   }
  ],
- "version": "model-v0+84e65c3+dirty"
+ "version": "model-v0+44b0790+dirty"
 }

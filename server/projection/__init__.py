@@ -105,8 +105,9 @@ class ActivitySpec:
         return bool(self.raw.get("targeted"))
 
     @property
-    def roles(self) -> list[str]:
-        return self.raw.get("roles", [])
+    def executor(self) -> str:
+        """执行方式：human 人工、ai、system 系统。"""
+        return self.raw["executor"]
 
     @property
     def writes(self) -> dict[str, list[str]]:

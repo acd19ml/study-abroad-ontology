@@ -91,7 +91,7 @@ def app_checks():
     from server import main as app_main
     from server import mbt
     from server.db.migrate import migrate
-    from server.gate import classify, collect, docs, queries, unexplained, untestable
+    from server.gate import classify, collect, docs, executors, queries, unexplained, untestable
 
     admin = os.environ.get("TEST_DATABASE_ADMIN_URL", "postgresql://apply:apply-local@127.0.0.1:54329/apply")
     name = "gate_" + uuid.uuid4().hex[:12]
@@ -113,6 +113,8 @@ def app_checks():
         report("没有业务元素对应的接口、表、列都写明原因（config/technical.yaml）", not gaps, "\n".join(gaps))
         gaps = queries(cur, app.state.query.catalogue(), p)
         report("模型中的查询与代码一致", not gaps, "\n".join(gaps))
+        gaps = executors(p, app.state.registry.grants, app.state.registry.ids())
+        report("业务活动的执行方式与授权表一致", not gaps, "\n".join(gaps))
         changes = [f.text for f in findings if f.tier == "auto"]
         print(f"自动    节点变化 {len(changes)} 项" + ("：" + "；".join(changes[:10]) if changes else ""))
         client = TestClient(app)

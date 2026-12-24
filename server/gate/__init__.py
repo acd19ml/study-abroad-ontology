@@ -123,6 +123,18 @@ def classify(cur: dict, base: dict | None, p: Projection) -> list[Finding]:
     return out
 
 
+def executors(p: Projection, grants, released) -> list[str]:
+    """已上线活动的执行方式与授权表一致：人工的有角色能执行；AI、系统执行的列在允许系统执行的活动中。"""
+    out = []
+    for aid in sorted(released):
+        if p.activity(aid).executor == "human":
+            if not any(grants.allows((r,), grants.activity(aid)) for r in grants.roles):
+                out.append(f"人工活动 {aid} 没有角色能执行")
+        elif aid not in grants.system:
+            out.append(f"{aid} 由 AI 或系统执行，没有列在允许系统执行的活动中")
+    return out
+
+
 def unexplained(cur: dict, listed: dict, p: Projection) -> list[str]:
     """没有业务元素对应的接口、表、列，逐个要在 config/technical.yaml 中写明原因；模型中的关联、查询要有对应的实现。
 

@@ -155,11 +155,11 @@ erDiagram
   manual_correction {
     uuid id PK
     uuid program_requirement_id FK,UK "要求的手动修正"
-    uuid corrected_by_id FK "修正人"
     text corrected_item UK "修正的要求项"
     text corrected_value "修正值"
     text source "来源"
     timestamptz corrected_at UK "修正时间"
+    uuid corrected_by_id FK "修正人"
   }
   requirement_conflict {
     uuid id PK
@@ -204,11 +204,11 @@ erDiagram
   }
   student {
     uuid id PK
-    uuid responsible_consultant_id FK,UK "负责顾问"
     text name UK "姓名"
     text distinction UK "区分说明"
     date created_on "建档日期"
     text study_status "学业状态"
+    uuid responsible_consultant_id FK,UK "负责顾问"
   }
   background_source_text {
     uuid id PK
@@ -272,11 +272,11 @@ erDiagram
   ps_version ||--o| fact_ps_over_limit : "PS 版本"
   student {
     uuid id PK
-    uuid responsible_consultant_id FK,UK "负责顾问"
     text name UK "姓名"
     text distinction UK "区分说明"
     date created_on "建档日期"
     text study_status "学业状态"
+    uuid responsible_consultant_id FK,UK "负责顾问"
   }
   program_requirement {
     uuid id PK
@@ -613,11 +613,11 @@ erDiagram
 |---|---|---|---|---|
 | `id` | uuid | 否 | PK |  |
 | `program_requirement_id` | uuid | 否 | FK → program_requirement.id ON DELETE CASCADE | rel.apply.requirement_has_corrections |
-| `corrected_by_id` | uuid | 否 | FK → app_user.id ON DELETE RESTRICT | rel.apply.correction_made_by |
 | `corrected_item` | text | 否 |  | 修正的要求项 |
 | `corrected_value` | text | 否 |  | 修正值 |
 | `source` | text | 否 | CHECK (source IN ('online_application')) | 来源 |
 | `corrected_at` | timestamptz | 否 |  | 修正时间 |
+| `corrected_by_id` | uuid | 否 | FK → app_user.id ON DELETE RESTRICT | 修正人 |
 
 - 唯一：`(program_requirement_id, corrected_item, corrected_at)`
 - 索引：`(corrected_by_id)`
@@ -661,11 +661,11 @@ erDiagram
 | 列 | 类型 | 可空 | 约束 | 说明 |
 |---|---|---|---|---|
 | `id` | uuid | 否 | PK |  |
-| `responsible_consultant_id` | uuid | 否 | FK → app_user.id ON DELETE RESTRICT | rel.apply.student_responsible_consultant |
 | `name` | text | 否 |  | 姓名 |
 | `distinction` | text | 否 |  | 区分说明 |
 | `created_on` | date | 否 |  | 建档日期 |
 | `study_status` | text | 否 | CHECK (study_status IN ('undergraduate', 'graduated')) | 学业状态 |
+| `responsible_consultant_id` | uuid | 否 | FK → app_user.id ON DELETE RESTRICT | 负责顾问 |
 
 - 唯一：`(responsible_consultant_id, name, distinction)`
 

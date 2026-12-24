@@ -30,13 +30,14 @@ class _Every(set):
 
 
 def grants(p=P, read=()) -> Grants:
-    """由假投影推出的授权表：consultant 能做假投影中归它的活动，并能查询；system 的只由后台执行。read：只要查看权限的接口。"""
-    acts = {i: set(a.raw.get("roles") or []) for i, a in p.activities().items()}
-    ops = {i.rpartition(".")[2]: f"t:{i.rpartition('.')[2]}" for i, r in acts.items() if "consultant" in r}
+    """由假投影推出的授权表：consultant 能做假投影中的人工活动，并能查询；system 的只由后台执行。read：只要查看权限的接口。"""
+    human = {i for i, a in p.activities().items() if a.raw.get("executor") == "human"}
+    system = {i for i, a in p.activities().items() if a.raw.get("executor") == "system"} | {"act.t.pack", "act.t.pack_box", "act.t.queue_item"}  # 后三个人和后台都能执行
+    ops = {i.rpartition(".")[2]: f"t:{i.rpartition('.')[2]}" for i in human}
     ops |= {i: "t:read" for i in read}
     return Grants({**{x: x for x in ops.values()}, "t:read": "看", "t:runs": "看运行"},
                   {"consultant": frozenset({*ops.values(), "t:read"}), "operator": frozenset({"t:runs"})}, ops, _Any(), _Any(),
-                  frozenset({"me", "session_login", "session_logout", "projection_labels"}), frozenset(i for i, r in acts.items() if "system" in r))
+                  frozenset({"me", "session_login", "session_logout", "projection_labels"}), frozenset(system))
 
 
 def Registry() -> registration.Registry:

@@ -109,7 +109,8 @@ class Tools:
         near = dict.fromkeys([n["owner"], *(e[4] for e in self.s.out.get(i, []))])
         return {**self.label(i), "含义": text, "内容": fields, "来源": n["refs"],
                 "相关元素": [{"编号": x, "名称": self.s.full_name(x)} for x in near if x in self.s.nodes],
-                **({"已上线": RELEASED[i in self.s.released]} if n["kind"] == "业务活动" else {})}
+                **({"已上线": RELEASED[i in self.s.released]} if n["kind"] == "业务活动" else {}),
+                **({"能执行的系统角色": who} if (who := self.s.roles_for(i)) else {})}
 
     def explore_relations(self, args, run):
         i, way = args["编号"], args["方向"]
@@ -487,7 +488,7 @@ def build(q: Queries, semantic: Semantic, db_url: str) -> list[ToolSpec]:
              {"关键词": views.text("业务用语，例如规则或名词的名称"),
               "类型": {"type": "array", "items": {"type": "string"}, "description": "可选。只查这些元素类型，例如 业务对象、规则、业务活动"}}, ("关键词",)),
         tool("read_definition", "读取一个元素的完整定义。已知元素编号、需要含义或规则内容时用。不知道编号时先用 search_definition。"
-             "返回含义、内容、来源和是否已上线。", {"编号": views.text("可选。元素编号；属性写“对象编号/属性名”。不填时返回业务能力和价值流的目录")}),
+             "返回含义、内容、来源；业务活动另含是否已上线、哪些系统角色能执行。", {"编号": views.text("可选。元素编号；属性写“对象编号/属性名”。不填时返回业务能力和价值流的目录")}),
         tool("explore_relations", "列出与一个元素相连的元素。问某条规则或属性影响哪些内容、某个活动依据什么时用。只说明定义之间的关系，"
              "不含业务数据。返回相连元素的编号、名称和关系。",
              {"编号": views.text("元素编号"), "方向": views.text("引用了：它引用的元素；被引用：引用它的元素", ("引用了", "被引用", "全部"))}, ("编号", "方向")),

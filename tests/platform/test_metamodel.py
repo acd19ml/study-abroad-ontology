@@ -58,15 +58,16 @@ def _model() -> dict:
     """一份符合元模型的最小模型，内容是假的。"""
     return {
         "capabilities": [{"id": "cap.t.one", "name": "管盒子", "boundary": "不管运输", **REF}],
-        "roles": [{"id": "role.t.clerk", "name": "办事员", "kind": "human", **REF}],
+        "terms": [{"id": "term.t.guest", "name": "访客", "definition": "GLOSSARY.md", **REF}],
         "objects": [{"id": "obj.t.box", "name": "盒子", "identity": ["编号"], **REF,
                      "attributes": [{"key": "no", "name": "编号", "type": "文本"},
-                                    {"key": "color", "name": "颜色", "type": "枚举", "values": [{"key": "red", "name": "红"}]}],
+                                    {"key": "color", "name": "颜色", "type": "枚举", "values": [{"key": "red", "name": "红"}]},
+                                    {"key": "keeper", "name": "保管人", "type": "用户"}],
                      "states": {"key": "status", "values": [{"key": "open", "name": "开着"}, {"key": "shut", "name": "关了"}], "initial": "开着",
                                 "transitions": [{"from": "开着", "to": "关了", "by": "act.t.shut", "refs": ["Q-1"]}]}}],
-        "relations": [{"id": "rel.t.keeper", "name": "保管人", "from": "obj.t.box", "to": "role.t.clerk", "kind": "reference",
-                       "cardinality": "n:1", **REF}],
-        "activities": [{"id": "act.t.shut", "name": "关上盒子", "capability": "cap.t.one", "role": "role.t.clerk", "acts_on": "obj.t.box",
+        "relations": [{"id": "rel.t.next", "name": "下一个盒子", "from": "obj.t.box", "to": "obj.t.box", "kind": "reference",
+                       "cardinality": "n:0..1", **REF}],
+        "activities": [{"id": "act.t.shut", "name": "关上盒子", "capability": "cap.t.one", "executor": "human", "confirmed_by": "term.t.guest", "acts_on": "obj.t.box",
                         "execution_level": "仅人工", "needs": [{"attribute": "盒子.颜色"}, {"name": "原因", "meaning": "为什么关"}],
                         "post": {"effect": "盒子关了", "writes": ["盒子.颜色", "盒子.保管人"], "emits": [{"event": "evt.t.shut", "when": "颜色变了"}]},
                         **REF}],
@@ -102,19 +103,21 @@ def test_a_value_of_the_wrong_type_is_reported():
 def test_a_missing_field_is_reported_also_when_it_is_only_required_under_a_condition():
     assert "boundary" in _violations(lambda d: d["capabilities"][0].pop("boundary"))
     assert "values" in _violations(lambda d: d["objects"][0]["attributes"][1].pop("values"))
-    assert "execution_level" in _violations(lambda d: d["activities"][0].pop("execution_level"))  # 由人执行时必填
+    assert "execution_level" in _violations(lambda d: d["activities"][0].pop("execution_level"))  # 人工活动必填
+    assert "executor" in _violations(lambda d: d["activities"][0].pop("executor"))
 
 
 def test_a_relation_to_the_wrong_kind_of_node_is_reported():
     assert "acts_on" in _violations(lambda d: d["activities"][0].update(acts_on="cap.t.one"))
     assert "盒子.重量" in _violations(lambda d: d["activities"][0]["post"]["writes"].append("盒子.重量"))
     assert "盒子.重量" in _violations(lambda d: d["activities"][0]["needs"].append({"attribute": "盒子.重量"}))
-    assert "rel.t.keeper" in _violations(lambda d: d["relations"][0].update(kind="composition"))  # 组合只能指向业务对象
+    assert "rel.t.next" in _violations(lambda d: d["relations"][0].update(to="term.t.guest"))
+    assert "confirmed_by" in _violations(lambda d: d["activities"][0].update(confirmed_by="obj.t.box"))  # 确认的人是业务术语
 
 
 def test_a_relation_with_too_few_or_too_many_targets_is_reported():
     assert "acts_on" in _violations(lambda d: d["activities"][0].pop("acts_on"))
-    assert "role" in _violations(lambda d: d["activities"][0].update(role=["role.t.clerk", "role.t.clerk"]))
+    assert "confirmed_by" in _violations(lambda d: d["activities"][0].update(confirmed_by=["term.t.guest", "term.t.guest"]))
 
 
 def test_the_model_follows_the_metamodel():

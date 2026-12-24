@@ -1,0 +1,10 @@
+# 已从模型中删去的元素编号，不复用。值写明由什么代替。
+# 仍留在模型中、只是停用的元素用 status: deprecated，不登记在这里。
+
+role.apply.consultant: 执行方式“人工”；谁能操作见系统的授权表（Q-298）
+role.apply.ai_assistant: 执行方式“AI”；系统不做的事见 ctx.apply 的范围（Q-298）
+role.apply.system: 执行方式“系统”（Q-298）
+role.apply.student: 业务术语 term.apply.t01 申请人（Q-298）
+role.apply.client: 业务术语 term.apply.t42 客户（Q-298）
+rel.apply.correction_made_by: 记录属性 obj.apply.manual_correction/corrected_by（Q-298）
+rel.apply.student_responsible_consultant: 记录属性 obj.apply.student/responsible_consultant（Q-298）

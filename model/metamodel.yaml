@@ -170,7 +170,7 @@ nodes:
     owner: object
     definition: 业务对象上需要记录的一项信息，由人录入或由业务活动写入
     include_when: 它是记录下来的，不能随时由其他数据算出
-    exclude: 随时能算出的结论是业务事实；指向另一个业务对象或具体某个人的是引用关系；对象的生命周期阶段是状态
+    exclude: 随时能算出的结论是业务事实；指向另一个业务对象的是引用关系；对象的生命周期阶段是状态
     example: PS 版本的“词数”，清单项的“确认日期”
     fields:
       key:
@@ -196,6 +196,7 @@ nodes:
           枚举: {meaning: 只能从固定的几个取值中选}
           列表: {meaning: 多个同类的简单值，每项只有一个值}
           文件: {meaning: 上传的原始文件}
+          用户: {meaning: 使用系统的具体某个人}
         meaning: 业务上是哪一类值
         not_here: 数据库类型和长度由表结构决定；每项有多个字段的列表另建业务对象，用组合关系连接
         example: 确认日期的类型是“日期”
@@ -219,6 +220,12 @@ nodes:
         how: 区分“还没有做”“不适用”和“官网没写”，它们的后续处理不同
         when_empty: 没有值时没有特别的业务含义
         example: 确认日期：未确认；项目代码：官网没写
+      direct_entry:
+        type: bool
+        meaning: 直接录入：由人直接填写或修改，没有对应的业务活动
+        not_here: 有业务活动写入的不填，由“写入”关系得出
+        when_empty: 由业务活动写入
+        example: PS 编写标准的“版本”：是
       refs:
         type: items
         meaning: 这个属性单独的出处
@@ -298,11 +305,22 @@ nodes:
     cell: BA-L1
     source: authored
     id: act
-    definition: 某个角色为达到一个业务结果做的一件事，成功后业务数据或状态发生变化
+    definition: 人、AI 或系统为达到一个业务结果做的一件事，成功后业务数据或状态发生变化
     include_when: 能说出谁做、做完改变了什么；要么整件做成，要么不做
     exclude: 只查看、不改变数据的是查询类逻辑工具；页面上的一次点击或一步填写不单独算活动
     example: 核对单项要求、记录清单项确认、记录已递交
     fields:
+      executor:
+        type: enum
+        required: true
+        enum:
+          human: {name: 人工, meaning: 由使用系统的人判断和操作}
+          ai: {name: AI, meaning: 由大模型完成，结果可能不同，要设执行等级或由策略触发}
+          system: {name: 系统, meaning: 按规则确定地完成，同样的输入得到同样的结果，不设执行等级}
+        meaning: 执行方式，这件事由人、AI 还是系统来做
+        how: 确认发生在系统外、由人录入的，写人工
+        not_here: 哪些人能做由系统的权限决定，从授权表采集；在系统外作出确认的人用“由…确认”
+        example: 检查 PS：系统
       needs:
         type: items
         item:
@@ -331,7 +349,7 @@ nodes:
         example: '["申请.待递交", "=", "是"]'
       execution_level:
         type: enum
-        required_when: {由…执行.kind: [human, agent]}
+        required_when: {executor: [human, ai]}
         enum:
           自动执行: {meaning: AI 直接完成，不逐次复核，只做抽查；用于出错代价小、容易更正的活动}
           执行后复核: {meaning: AI 先完成，结果停在系统内，由人看过才往下走}
@@ -339,7 +357,7 @@ nodes:
           仅人工: {meaning: AI 只提供信息，由人自己做；用于记录学生或客户在系统外的确认}
         meaning: 这件事由 AI 做或代人做时，人在哪一步把关
         how: 按两点决定：做错的代价多大；错误流到学生、客户或学校之前能不能被发现
-        not_here: 谁有权做由“由…执行”关系和登录权限决定
+        not_here: 哪些人能做由系统的权限决定
         when_empty: 由系统按规则完成，不涉及 AI
         example: 起草 PS：执行后复核
       post.effect:
@@ -355,25 +373,6 @@ nodes:
         how: 键写“对象.属性”，值写业务取值；该属性同时列在“写入”中
         when_empty: 写入的值都来自执行者或计算
         example: '上传手动稿件：{PS 版本.来源: 手动上传}'
-  role:
-    name: 角色
-    cell: BA-L1
-    source: authored
-    id: role
-    definition: 在业务中承担一类职责的参与者
-    include_when: 它执行或确认某些业务活动，或作出某类选择
-    exclude: 具体的某个人是业务数据；登录账号和权限配置属于系统实现
-    example: 顾问、AI 助手、系统、学生、客户
-    fields:
-      kind:
-        type: enum
-        required: true
-        enum:
-          human: {name: 人, meaning: 由人判断和操作}
-          agent: {name: AI, meaning: 由大模型完成，结果可能不同，要设执行等级}
-          system: {name: 系统, meaning: 按规则确定地完成，同样的输入得到同样的结果，不设执行等级}
-        meaning: 参与者是人、AI 还是系统
-        example: AI 助手：agent
   event:
     name: 事件
     cell: BA-L1
@@ -623,7 +622,7 @@ nodes:
         type: enum
         required: true
         enum:
-          human: {name: 人选定, meaning: 必须由指定角色选}
+          human: {name: 人选定, meaning: 必须由人选}
           ai: {name: AI 选定, meaning: AI 可以直接选用，并说明理由}
           default: {name: 默认, meaning: 没有特别情况时直接采用}
         meaning: 由谁决定采用它
@@ -702,7 +701,7 @@ nodes:
         required: true
         enum:
           query: {name: 查询, meaning: 只读取数据；手写}
-          action: {name: 操作, meaning: 改变数据；由业务活动推出，不手写，条件和执行角色取自该活动}
+          action: {name: 操作, meaning: 改变数据；由业务活动推出，不手写，条件和执行方式取自该活动}
         meaning: 是查询还是操作
         example: query
       purpose:
@@ -794,6 +793,44 @@ nodes:
         required: true
         meaning: 登记时写的业务活动编号
         example: act.apply.check_ps
+  permission:
+    name: 权限
+    cell: AA-L1
+    source: collected
+    definition: 系统中允许做的一种操作，由系统的授权表定义
+    include_when: 出现在系统的授权表中
+    exclude: 能看到哪些数据是数据范围，不采集；业务制度对人的限制写成约束规则
+    example: 记录已递交，查看学生和背景事实
+    fields:
+      code:
+        type: key
+        required: true
+        meaning: 权限编号，写作“资源:操作”
+        example: application:record_submitted
+      name:
+        type: text
+        required: true
+        meaning: 权限的名称
+        example: 记录已递交
+  system_role:
+    name: 系统角色
+    cell: AA-L1
+    source: collected
+    definition: 系统中一组权限的名称，授予用户后，用户获得其中的全部权限
+    include_when: 出现在系统的授权表中
+    exclude: 岗位和职责不是系统角色；某个用户有哪些系统角色是系统的数据，不进入模型
+    example: consultant
+    fields:
+      key:
+        type: key
+        required: true
+        meaning: 系统角色的编号
+        example: consultant
+      name:
+        type: text
+        required: true
+        meaning: 系统角色的名称
+        example: 顾问
   physical_tool:
     name: 物理工具
     cell: AA-L3
@@ -874,14 +911,12 @@ relations:
   - {key: activities, name: 包含, from: [flow], to: [activity], min: 1, max: n, at: activities, fields: {序号: 列表中的位置, kind: main 主要步骤；correction 更正操作}, meaning: 流程有哪些活动，按业务顺序排列, not_here: 按职能归类用“属于”业务能力, example: 单个项目的申请 包含 记录已递交；撤销清单项确认 是更正操作}
   - {key: main_object, name: 主对象, from: [flow], to: [object], min: 1, max: 1, at: main_object, meaning: 流程围绕哪个对象推进，起点和终点是它的状态, not_here: 流程中只用到的其他对象由活动的关系得出, example: PS 准备 的主对象是 PS 稿件}
   - {key: members, name: 包含, from: [object], to: [attribute, state, extension], min: 0, max: n, at: attributes、states、extension_points, meaning: 对象由哪些属性、状态和扩展点组成, example: 申请 包含 所选分支、状态}
-  - {key: identity, name: 由…标识, from: [object], to: [attribute, object, role], min: 1, max: n, at: identity, meaning: 业务上靠哪几项唯一确定一个实例；指向角色时，指该角色中具体的一个人, not_here: 数据库主键不写在这里, example: PS 版本 由 PS 稿件、版本号 标识}
+  - {key: identity, name: 由…标识, from: [object], to: [attribute, object], min: 1, max: n, at: identity, meaning: 业务上靠哪几项唯一确定一个实例, not_here: 数据库主键不写在这里, example: PS 版本 由 PS 稿件、版本号 标识}
   - {key: composition, name: 组合, from: [object], to: [object], min: 0, max: n, at: relations, fields: {id: 编号, name: 名称, cardinality: 基数}, meaning: 终点是起点的组成部分，不能离开它单独存在, not_here: 能独立存在、只是被指向的用“引用”, example: 申请材料清单 组合 清单项}
-  - {key: reference, name: 引用, from: [object], to: [object, role], min: 0, max: n, at: relations, fields: {id: 编号, name: 名称, cardinality: 基数}, meaning: 起点指向一个独立存在的对象，起点的定义依赖它；指向角色时，指该角色中具体的一个人, not_here: 随起点一起产生和消失的用“组合”；两边都不依赖对方的用“关联”, example: 申请 引用 学生；学生 引用 顾问（负责顾问）}
+  - {key: reference, name: 引用, from: [object], to: [object], min: 0, max: n, at: relations, fields: {id: 编号, name: 名称, cardinality: 基数}, meaning: 起点指向一个独立存在的对象，起点的定义依赖它, not_here: 指向具体某个人的用类型为“用户”的记录属性；随起点一起产生和消失的用“组合”；两边都不依赖对方的用“关联”, example: 申请 引用 学生}
   - {key: association, name: 关联, from: [object], to: [object], min: 0, max: n, at: relations, fields: {id: 编号, name: 名称, cardinality: 基数}, meaning: 两个独立对象之间的联系，删除一方不影响另一方的定义, not_here: 其中一方必须指明另一方才成立的用“引用”, example: 学校 关联 申请项目}
-  - {key: recorded_by, name: 由…录入, from: [attribute], to: [role], min: 0, max: 1, at: recorded_by, meaning: 这项信息由哪个角色直接录入, not_here: 有业务活动写入的不填, example: PS 编写标准的“版本”由顾问录入}
   - {key: capability, name: 属于, from: [activity], to: [capability], min: 1, max: 1, at: capability, meaning: 活动属于哪项业务能力, not_here: 活动在流程中的位置由业务流的“包含”表示, example: 记录已递交 属于 递交管理}
-  - {key: role, name: 由…执行, from: [activity], to: [role], min: 1, max: 1, at: role, meaning: 谁做这件事。确认发生在系统外、由顾问录入的，执行角色是顾问, not_here: 实际作出确认的人用“由…确认”, example: 记录清单项确认 由顾问执行}
-  - {key: confirmed_by, name: 由…确认, from: [activity], to: [role], min: 0, max: 1, at: confirmed_by, meaning: 活动记录的是谁在系统外作出的确认, not_here: 在系统中操作的人用“由…执行”, example: 记录清单项确认 由客户确认}
+  - {key: confirmed_by, name: 由…确认, from: [activity], to: [term], min: 0, max: 1, at: confirmed_by, meaning: 活动记录的是谁在系统外作出的确认, not_here: 在系统中操作的人不写, example: 记录清单项确认 由客户确认}
   - {key: acts_on, name: 作用于, from: [activity], to: [object], min: 1, max: 1, at: acts_on, meaning: 活动针对哪个对象的实例，执行时先选定它；前置条件从它开始读取, not_here: 只是读取的用“参考”；新产生的用“创建”, example: 记录已递交 作用于 申请}
   - {key: reads, name: 参考, from: [activity], to: [object, fact], min: 0, max: n, at: reads, meaning: 活动要用到、但不修改的已有数据, not_here: 被修改的用“写入”；要当场提供的写在 needs；只在前置条件中出现的由“条件引用”得出, example: 检查 PS 参考 项目要求}
   - {key: creates, name: 创建, from: [activity], to: [object], min: 0, max: n, at: post.creates, meaning: 活动会新建哪些对象的实例, not_here: 只修改已有实例的用“写入”, example: 上传手动稿件 创建 PS 版本}
@@ -907,7 +942,7 @@ relations:
   - {key: about, name: 针对, from: [scene], to: [object], min: 1, max: 1, at: about, meaning: 为哪个对象的实例作选择；识别和启用条件从它开始读取, not_here: 条件中读取的其他对象由“条件引用”得出, example: 未达标后是否仍申请 针对 申请}
   - {key: recognizes, name: 识别, from: [recognize_rule], to: [scene], min: 1, max: 1, at: result, meaning: 条件成立时出现哪个场景, example: 申请未达标且客户未确认 识别 未达标后是否仍申请}
   - {key: enables, name: 启用, from: [enable_rule], to: [plan], min: 1, max: 1, at: result, meaning: 条件成立时哪个方案可选, example: 网申递交后仍能修改 启用 在网申系统补充成绩}
-  - {key: chosen_by, name: 由…选定, from: [plan], to: [role], min: 0, max: 1, at: chosen_by, required_when: {selection: [human]}, meaning: 谁来选。选的人不使用系统时，由顾问询问后录入, example: 仍申请 由客户选定}
+  - {key: chosen_by, name: 由…选定, from: [plan], to: [term], min: 0, max: 1, at: chosen_by, meaning: 由系统外的谁来选，由使用系统的人询问后录入, not_here: 由使用系统的人自己选的不填, example: 仍申请 由客户选定}
   # ---- 跨格
   - {key: handles, name: 办理, from: [plan], to: [logical_tool], min: 0, max: n, at: maps.yaml, meaning: 选定后依次执行哪些操作, not_here: 在系统外办理的写 outside, example: 不申请 办理 放弃申请}
   - {key: derives, name: 推出, from: [activity], to: [logical_tool], min: 1, max: 1, by: 每个业务活动推出一个操作类逻辑工具, meaning: 每个业务活动对应一个操作类逻辑工具, example: 记录已递交 推出 同名的操作}
@@ -915,6 +950,8 @@ relations:
   - {key: binds, name: 绑定, from: [logical_tool], to: [physical_tool], min: 0, max: 1, by: 名称相同；没有绑定表示尚未上线, meaning: 已上线的逻辑工具由哪个物理工具执行, not_here: 没有绑定表示尚未上线, example: 查询申请详情 绑定 application_detail 的调用}
   - {key: calls, name: 调用, from: [physical_tool], to: [interface], min: 1, max: 1, by: 接口的 operationId, meaning: 调用哪个接口, example: 核对单项要求 调用 verify_requirement_item}
   - {key: activity_interface, name: 实现, from: [activity], to: [interface], min: 0, max: 1, by: operationId 等于活动编号的最后一段, meaning: 人从页面执行这个活动时调用的接口, not_here: 没有接口、由后台执行的看处理函数, example: 记录已递交 对应 record_submitted}
+  - {key: grants, name: 拥有, from: [system_role], to: [permission], min: 1, max: n, by: 系统的授权表, meaning: 系统角色有哪些权限, not_here: 某个用户有哪些系统角色不进入模型, example: consultant 拥有 application:record_submitted}
+  - {key: permits, name: 允许, from: [permission], to: [interface], min: 1, max: n, by: 系统的授权表, meaning: 有这个权限可以调用哪些接口, not_here: 数据范围不在这里, example: application:record_submitted 允许 record_submitted}
   - {key: activity_handler, name: 实现, from: [activity], to: [handler], min: 0, max: 1, by: 注册时写的活动编号, meaning: 实际执行这个活动的函数；没有表示尚未上线, example: 检查 PS 对应 它的后台处理函数}
   - {key: object_table, name: 实现, from: [object], to: [table], min: 0, max: 1, by: 表名等于对象编号的最后一段, meaning: 对象的数据存在哪张表；没有表示尚未上线, example: 申请 对应 application}
   - {key: member_column, name: 实现, from: [attribute, state], to: [column], min: 0, max: 1, by: 列名等于成员编号, meaning: 属性或状态的值存在哪一列, not_here: 多个值的属性存在单独的表, example: PS 版本.词数 对应 ps_version.word_count}
@@ -930,7 +967,7 @@ constraints:
   - 一项定义只写在所属节点上，其他节点引用它
   - BA 节点不写接口、表和页面的细节
   - 状态转换由业务活动引起，每个状态都能到达
-  - 写入的属性和业务事实存在；每个属性有写入它的业务活动、录入角色或维护来源
+  - 写入的属性和业务事实存在；每个属性有写入它的业务活动、写明直接录入，或有维护来源
   - 条件只引用已有的属性、状态、业务事实和业务对象，声明过的所需信息和输入，或触发事件携带的数据
   - 有文字条件的，能写成表达式的必须写；关键例子的计算结果与期望一致
   - 业务活动、业务对象、接口和表，没有对应的实现或业务定义时写明原因

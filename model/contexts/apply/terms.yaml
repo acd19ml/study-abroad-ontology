@@ -4,7 +4,7 @@ terms:
 
 - { id: term.apply.t01, name: 申请人, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.student, aliases: [学生] }
 - { id: term.apply.t02, name: 家长, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }
-- { id: term.apply.t03, name: 顾问, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: role.apply.consultant }
+- { id: term.apply.t03, name: 顾问, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }
 - { id: term.apply.t04, name: 推荐人, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }
 - { id: term.apply.t05, name: 申请项目, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.program }
 - { id: term.apply.t06, name: 候选项目清单, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }
@@ -42,7 +42,7 @@ terms:
 - { id: term.apply.t39, name: 学校网申账号, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }
 - { id: term.apply.t40, name: 邮件事件分类, status: active, definition: GLOSSARY.md, refs: [GLOSSARY] }
 - { id: term.apply.t41, name: 顾问待办, status: active, definition: GLOSSARY.md, refs: [GLOSSARY], maps_to: obj.apply.reminder, aliases: [提醒, 待办] }
-- { id: term.apply.t42, name: 客户, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: role.apply.client }
+- { id: term.apply.t42, name: 客户, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108] }
 - { id: term.apply.t43, name: 手动修正记录, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.manual_correction, aliases: [手动修正, 人工修正] }
 - { id: term.apply.t44, name: 差异记录, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.requirement_change, aliases: [差异变化] }
 - { id: term.apply.t45, name: 每月同步官网, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: pol.apply.monthly_sync, aliases: [月度同步, 每月同步] }

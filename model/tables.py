@@ -20,7 +20,7 @@ OUT = ROOT / "docs/design/generated/data-tables.md"
 
 # ---------- 类型映射（实现设计第 1 节） ----------
 SCALAR = {"文本": "text", "日期": "date", "时间": "timestamptz", "枚举": "text"}
-REF_TYPES = {"文件"}
+REF_TYPES = {"文件", "用户"}
 INT_HINTS = ("count", "limit", "seq", "version_no", "copies")
 
 # ---------- 表设计决定 ----------
@@ -51,11 +51,9 @@ FKS = {
     "pending_requirement_item": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_pending_items", "CASCADE")],
     "manual_correction": [
         ("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_corrections", "CASCADE"),
-        ("corrected_by_id", "app_user", "id", False, "rel.apply.correction_made_by", "RESTRICT"),
     ],
     "requirement_conflict": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_conflicts", "CASCADE")],
     "requirement_change": [("program_requirement_id", "program_requirement", "id", False, "rel.apply.requirement_has_changes", "CASCADE")],
-    "student": [("responsible_consultant_id", "app_user", "id", False, "rel.apply.student_responsible_consultant", "RESTRICT")],
     "background_source_text": [("student_id", "student", "id", False, "rel.apply.student_has_source_texts", "CASCADE")],
     "background_fact": [("student_id", "student", "id", False, "rel.apply.student_has_facts", "CASCADE")],
     "background_fact_correction": [("background_fact_id", "background_fact", "id", False, "rel.apply.fact_has_corrections", "CASCADE")],
@@ -79,6 +77,8 @@ FKS = {
 REF_TARGET = {
     ("background_source_text", "file"): ("stored_file", "RESTRICT"),
     ("ps_version", "source_file"): ("stored_file", "RESTRICT"),
+    ("manual_correction", "corrected_by"): ("app_user", "RESTRICT"),
+    ("student", "responsible_consultant"): ("app_user", "RESTRICT"),
 }
 
 # 唯一约束：模型身份，或身份的物理表达
@@ -178,7 +178,7 @@ GROUPS = [
 
 REL_NAMES: dict[str, str] = {}
 CARDINALITY: dict[str, str] = {}  # 关系编号 -> 基数
-REFERENCE_COLS = ("responsible_consultant_id", "corrected_by_id", "target_round_id", "final_version_id")  # 从起点指向终点的外键，可空由基数决定
+REFERENCE_COLS = ("target_round_id", "final_version_id")  # 从起点指向终点的外键，可空由基数决定
 FACTS: dict[str, dict] = {}
 FACT_OF = {"fact_ps_over_limit": "fact.apply.ps_over_limit"}
 
