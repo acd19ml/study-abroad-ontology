@@ -1,173 +1,201 @@
 # 模块详细设计：`auth` 登录与权限
 
-- 状态：用户已审阅（2026-12-24，Q-298）。
-- 依据：[PRD](../../requirements/product-requirements-v0.1.md) US-1805、US-1906、NFR-07、11～14，[架构设计](../architecture.md) 9.2、9.3，[后端架构](../architecture/backend.md)第 3、4 节，Q-136、Q-140、Q-196、Q-197、Q-256、Q-278、Q-290、Q-297、Q-298。
-- 本文是角色、权限和数据范围的唯一定义处。语义模型怎样记录系统的权限，见[语义模型架构](../architecture/semantic-model.md) 2.5。
+- 状态：用户已审阅（2026-12-24，Q-297～Q-299）。
+- 依据：[PRD](../../requirements/product-requirements-v0.1.md) US-1805、US-1906、NFR-07、11～14，[架构设计](../architecture.md) 9.2、9.3，[后端架构](../architecture/backend.md)第 3、4 节，Q-136、Q-140、Q-196、Q-197、Q-256、Q-278、Q-290、Q-297、Q-298、Q-299。
+- 本文集中定义授权关系，运行时以第 7 节的授权表和数据库记录为准。语义模型怎样记录系统的权限，见[语义模型架构](../architecture/semantic-model.md) 2.5。
 
-## 1. 模型
+## 1. 一次访问由谁决定
 
-功能权限采用基于角色的访问控制（RBAC）：用户拥有角色，角色拥有权限，权限决定能调用哪些接口。能看到哪些数据由数据范围另行限定。
+功能权限采用基于角色的访问控制（RBAC）。账号通过角色获得权限点。一个权限点表示对一类资源的一项操作许可，例如 `application:record_submitted`。数据范围再限定这项操作能涉及哪些记录。
 
 ```mermaid
-flowchart LR
-  U[用户] -->|多对多| R[角色] -->|多对多| P[权限] -->|一对多| I[接口]
-  U -->|负责| D[学生及其关联数据]
+flowchart TB
+  U[登录账号] -->|多对多| R[角色]
+  R -->|多对多| P[权限点]
+  P -->|GET /me 返回权限编号| FE[前端]
+  FE --> M[菜单和页面入口]
+  FE --> B[区域和操作按钮]
+  M -->|请求数据| API[后端接口]
+  B -->|提交操作| API
+  P -->|授权表规定入口权限| API
+  API --> Q[查询或业务活动入口]
+  P -->|按资源或活动复核| Q
+  U -->|负责、上传或拥有会话| D[数据范围]
+  D -->|限定目标和关联对象| Q
+  Q --> V[返回可见数据或进入业务规则检查]
 ```
 
-| 概念 | 定义 | 例子 |
+- **前端**用同一组权限编号控制菜单、页面、区域和按钮。菜单指向页面，一个页面可以包含多个独立授权的区域和操作。没有菜单的详情页也检查入口权限。
+- **后端**从会话确定账号，每次请求都检查权限。页面可进入，只说明用户有权请求页面的主要数据。能否读到具体记录、能否写入，由后端分别判断。
+- **业务模块**通过[规则](rules.md)判断当前状态和输入是否允许执行。[控制层](control.md)按执行等级处理 AI 产出。两者都不能授予缺少的权限。
+
+### 1.1 从学生页到记录已递交
+
+| 步骤 | 前端依据 | 后端检查与结果 |
 |---|---|---|
-| 用户 | 一个登录账号 | — |
-| 角色 | 一组权限。一个用户可以有多个角色，权限为各角色之和 | 顾问 |
-| 权限 | 对一类资源的一种操作，编号为 `资源:操作` | `application:record_submitted` |
-| 数据范围 | 用户能访问哪些数据，不随角色增多而扩大 | 只能访问自己负责的学生 |
+| 打开“工作 → 学生” | `GET /me` 含 `student:read`，显示菜单并允许进入 `/students` | `student_list` 只返回当前账号负责的学生 |
+| 在学生详情看申请 | 申请区域另需 `application:read` | `application_list` 核对学生归属，随学生详情返回的申请也受同样限制 |
+| 打开申请详情 | `/applications/:id` 需要 `application:read` | `GET /applications/{id}` 沿申请找到学生，超出负责范围与不存在都返回 404 |
+| 显示“记录已递交” | 有 `application:record_submitted` 才显示。按后端返回的 `actions` 启用或禁用，禁用时说明前置条件 | [业务活动入口](activity.md)按当前对象预判可用性，不写入 |
+| 点击并提交 | 发送目标和操作参数 | `POST /applications/{id}/record-submitted` 对应 `record_submitted`，重新检查操作权限、范围和业务规则。学生本人在校方系统递交，顾问在此记录事实（Q-266） |
 
-以下判断不属于权限，各由其他模块负责：
+HTTP 接口路径省略统一前缀 `/api`。页面地址和接口路径分别登记。前端收到的可用性只反映查询当时的情况。
 
-| 判断 | 回答的问题 | 负责 |
-|---|---|---|
-| 前置条件、约束规则 | 当前状态和输入是否允许执行 | [规则](rules.md) |
-| 执行等级 | AI 的结果要不要人确认 | [控制层](control.md) |
+## 2. 角色与账号
 
-## 2. 角色
-
-| 编号 | 名称 | 用途 | 能看到的页面 |
+| 账号的角色 | 获得的权限点 | 菜单组 | 可以访问的数据 |
 |---|---|---|---|
-| `consultant` | 顾问 | 处理自己负责的学生，维护共用的项目资料 | “工作”组 |
-| `operator` | 运营 | 查看 AI 的运行记录 | “运营”组 |
+| 顾问 `consultant` | 3.1 | 工作 | 自己负责的学生及其关联数据、共用项目资料、自己的问 AI 会话 |
+| 运营 `operator` | 3.2 | 运营 | 观测台中的运行快照，按第 4 节隐去身份和姓名。无权进入工作页面或查询实时学生资料 |
+| 顾问和运营 | 3.1 与 3.2 的并集 | 工作、运营 | 两种用途各自遵守原范围。复盘他人运行不能据此打开其工作会话或学生档案 |
 
-- 同时有两个角色的用户，两组页面都能看到，学生仍只限自己负责的。执行业务活动时，运行记录中的角色记为顾问。
-- 学生和客户不登录系统。AI 和后台任务不是角色，处理方式见第 6 节。
+账号可以有多个角色，同一权限点只需获得一次。兼任账号执行业务活动时，运行记录中的角色记为顾问。学生和客户不登录。AI 和后台任务是执行者，见第 6 节。
 
-## 3. 权限
+## 3. 从功能入口查权限点和接口
 
-编号规则：查看操作为 `read`；执行业务活动的操作，与接口的 `operationId` 相同。每个业务活动单独一个权限，每类资源的查看合为一个权限。这样拆分角色时只改授权表，不改接口。
+3.1、3.2 按授权角色列出权限点。接口列使用 OpenAPI 的 `operationId`，路径与参数见[实现设计第 2 节](../implementation.md)。查某个页面先看 3.5，再按区域和操作查 3.1～3.4。
 
-下表按页面功能分组，分组只便于阅读，不参与判断。
+- 权限编号为 `资源:操作`。普通查看按资源合并，人工业务活动分别授权，操作名与命令接口的 `operationId` 一致。
+- 同一权限点可用于多个入口或接口。每个受保护接口声明一个入口权限，涉及其他资源时继续按 3.4 检查。登录等例外在 3.3 列举。
+- 入口权限不因从哪个页面调用而变化。按钮名称、跳转位置和 HTTP 方法都不能代替权限判断，例如预览计数虽用 POST，仍属查看。
 
 ### 3.1 顾问的权限
 
 **工作台**
 
-| 权限 | 名称 | 接口 |
-|---|---|---|
-| `workspace:read` | 查看工作台 | `workbench_items`、`changes`、`locate_instance` |
-
+| 页面或入口 | 功能或按钮 | 权限点 | 后端接口 |
+|---|---|---|---|
+| 工作台 | 汇总待办 | `workspace:read` | `workbench_items` |
+| 工作区长连接 | 订阅变化 | `workspace:read` | `changes` |
+| 对话中“在页面中打开” | 定位对象所在页面 | `workspace:read` | `locate_instance` |
 
 **项目知识库**
 
-| 权限 | 名称 | 接口 |
-|---|---|---|
-| `program:read` | 查看学校、项目和要求 | `program_list`、`program_detail`、`sync_progress` |
-| `program:request_resync` | 重新同步官网 | `request_resync` |
-| `program:verify_ai_requirement` | 核对 AI 抽取的要求 | `verify_ai_requirement` |
-| `program:verify_requirement_item` | 核对单项要求 | `verify_requirement_item` |
-| `program:record_manual_correction` | 录入手动修正 | `record_manual_correction` |
-| `program:confirm_conflict` | 人工确认冲突 | `confirm_conflict` |
+| 页面或入口 | 功能或按钮 | 权限点 | 后端接口 |
+|---|---|---|---|
+| 项目库列表、详情、同步进度 | 查看学校、项目和要求 | `program:read` | `program_list`、`program_detail`、`sync_progress` |
+| 项目知识库 | 重新同步官网 | `program:request_resync` | `request_resync` |
+| 项目详情 | 核对 AI 抽取的要求 | `program:verify_ai_requirement` | `verify_ai_requirement` |
+| 项目详情 | 核对单项要求 | `program:verify_requirement_item` | `verify_requirement_item` |
+| 项目详情 | 录入手动修正 | `program:record_manual_correction` | `record_manual_correction` |
+| 项目详情 | 人工确认冲突 | `program:confirm_conflict` | `confirm_conflict` |
 
 **学生**
 
-| 权限 | 名称 | 接口 |
-|---|---|---|
-| `student:read` | 查看学生和背景事实 | `student_list`、`student_detail`、`fact_extraction` |
-| `student:create_student` | 建立学生 | `create_student` |
-| `student:record_background_fact` | 录入背景事实 | `record_background_fact` |
-| `student:correct_background_fact` | 更正背景事实 | `correct_background_fact` |
-| `student:extract_background_facts` | 提取背景事实 | `extract_background_facts`、`discard_fact_extraction` |
+| 页面或入口 | 功能或按钮 | 权限点 | 后端接口 |
+|---|---|---|---|
+| 学生列表、详情、提取草稿 | 查看学生和背景事实 | `student:read` | `student_list`、`student_detail`、`fact_extraction` |
+| 学生列表 | 建立学生 | `student:create_student` | `create_student` |
+| 背景与资料 · 确认新增 | 录入背景事实 | `student:record_background_fact` | `record_background_fact` |
+| 背景与资料 · 确认更正 | 更正背景事实 | `student:correct_background_fact` | `correct_background_fact` |
+| 背景与资料 · 提取或丢弃 | 提取背景事实、丢弃条目或整份草稿 | `student:extract_background_facts` | `extract_background_facts`、`discard_fact_extraction` |
 
 **申请与递交**
 
-| 权限 | 名称 | 接口 |
-|---|---|---|
-| `application:read` | 查看申请和材料清单 | `application_list`、`active_applications`、`application_detail` |
-| `application:record_intention` | 记录选择意向 | `record_intention` |
-| `application:change_target_round` | 改选目标批次 | `change_target_round` |
-| `application:acknowledge_requirement_changes` | 知悉要求变化 | `acknowledge_requirement_changes` |
-| `application:mark_other_materials_final` | 标记其他材料已定稿 | `mark_other_materials_final` |
-| `application:unmark_other_materials_final` | 撤销其他材料已定稿 | `unmark_other_materials_final` |
-| `application:send_checklist` | 发出申请材料清单 | `send_checklist` |
-| `application:record_checklist_confirmation` | 记录清单项确认 | `record_checklist_confirmation` |
-| `application:undo_checklist_confirmation` | 撤销清单项确认 | `undo_checklist_confirmation` |
-| `application:replace_checklist_material` | 更换清单项材料 | `replace_checklist_material` |
-| `application:record_submitted` | 记录已递交 | `record_submitted` |
-| `application:correct_submitted` | 改正递交记录 | `correct_submitted` |
-| `application:abandon_application` | 记录放弃 | `abandon_application` |
-| `application:restore_application` | 恢复申请 | `restore_application` |
+| 页面或入口 | 功能或按钮 | 权限点 | 后端接口 |
+|---|---|---|---|
+| 学生的申请区、工作台、申请详情 | 查看申请和材料清单 | `application:read` | `application_list`、`active_applications`、`application_detail` |
+| 项目库 · 选定项目和学生 | 记录选择意向 | `application:record_intention` | `record_intention` |
+| 申请详情 | 改选目标批次 | `application:change_target_round` | `change_target_round` |
+| 工作台 · 已知悉 | 知悉要求变化 | `application:acknowledge_requirement_changes` | `acknowledge_requirement_changes` |
+| 申请详情 | 标记其他材料已定稿 | `application:mark_other_materials_final` | `mark_other_materials_final` |
+| 申请详情 | 撤销其他材料已定稿 | `application:unmark_other_materials_final` | `unmark_other_materials_final` |
+| 申请详情 | 发出申请材料清单 | `application:send_checklist` | `send_checklist` |
+| 申请详情 | 记录清单项确认 | `application:record_checklist_confirmation` | `record_checklist_confirmation` |
+| 申请详情 · 清单行“更多” | 撤销清单项确认 | `application:undo_checklist_confirmation` | `undo_checklist_confirmation` |
+| 申请详情 · 清单行“更多” | 更换清单项材料 | `application:replace_checklist_material` | `replace_checklist_material` |
+| 申请详情 | 记录已递交 | `application:record_submitted` | `record_submitted` |
+| 申请详情 | 改正递交记录 | `application:correct_submitted` | `correct_submitted` |
+| 申请详情 | 记录放弃 | `application:abandon_application` | `abandon_application` |
+| 申请详情 | 恢复申请 | `application:restore_application` | `restore_application` |
 
 **PS**
 
-| 权限 | 名称 | 接口 |
-|---|---|---|
-| `ps:read` | 查看稿件、比较版本、预览计数 | `ps_of_application`、`ps_version_detail`、`ps_version_diff`、`ps_preview` |
-| `ps:upload_student_edit` | 上传学生自改稿 | `upload_student_edit` |
-| `ps:upload_manual_draft` | 上传手动稿件 | `upload_manual_draft` |
-| `ps:record_student_review` | 记录学生核对确认 | `record_student_review` |
-| `ps:undo_student_review` | 撤销学生核对确认 | `undo_student_review` |
-| `ps:record_final_confirmation` | 记录学生最终确认 | `record_final_confirmation` |
-| `ps:undo_final_confirmation` | 撤销学生最终确认 | `undo_final_confirmation` |
+| 页面或入口 | 功能或按钮 | 权限点 | 后端接口 |
+|---|---|---|---|
+| 申请的 PS 区域、PS 稿件页 | 查看稿件、比较版本、预览计数 | `ps:read` | `ps_of_application`、`ps_version_detail`、`ps_version_diff`、`ps_preview` |
+| PS 稿件页 | 上传学生自改稿 | `ps:upload_student_edit` | `upload_student_edit` |
+| PS 稿件页 | 上传手动稿件 | `ps:upload_manual_draft` | `upload_manual_draft` |
+| PS 稿件页 | 记录学生核对确认 | `ps:record_student_review` | `record_student_review` |
+| PS 稿件页 | 撤销学生核对确认 | `ps:undo_student_review` | `undo_student_review` |
+| PS 稿件页 | 记录学生最终确认 | `ps:record_final_confirmation` | `record_final_confirmation` |
+| PS 稿件页 | 撤销学生最终确认 | `ps:undo_final_confirmation` | `undo_final_confirmation` |
 
 **问 AI、文件与任务**
 
-| 权限 | 名称 | 接口 |
-|---|---|---|
-| `conversation:use` | 使用问 AI | `list_conversations`、`create_conversation`、`hide_conversation`、`conversation_messages`、`save_focus`、`ask`、`stop_answer`、`mark_run_wrong` |
-| `file:upload` | 上传文件 | `upload_file` |
-| `file:read` | 查看和下载文件 | `file_detail`、`file_content` |
-| `task:read` | 查看任务进度 | `task_status` |
-| `task:retry` | 继续失败或等待输入的任务 | `task_retry`、`task_pasted_text` |
+| 页面或入口 | 功能或按钮 | 权限点 | 后端接口 |
+|---|---|---|---|
+| 会话列表 | 查看会话 | `conversation:use` | `list_conversations` |
+| 会话列表 | 新建会话 | `conversation:use` | `create_conversation` |
+| 会话列表 | 隐藏会话 | `conversation:use` | `hide_conversation` |
+| 对话区 | 回看消息 | `conversation:use` | `conversation_messages` |
+| 对话区 | 保存或清除焦点 | `conversation:use` | `save_focus` |
+| 对话区 | 提问 | `conversation:use` | `ask` |
+| 对话区 | 停止生成 | `conversation:use` | `stop_answer` |
+| 回答下方 | 标“答错了” | `conversation:use` | `mark_run_wrong` |
+| 背景资料、稿件等附件区 | 上传文件 | `file:upload` | `upload_file` |
+| 背景资料、稿件等附件区 | 查看和下载文件 | `file:read` | `file_detail`、`file_content` |
+| 任务进度与异常提示 | 查看任务进度 | `task:read` | `task_status` |
+| 任务进度与异常提示 | 重试、提交粘贴的正文 | `task:retry` | `task_retry`、`task_pasted_text` |
 
 ### 3.2 运营的权限
 
-| 权限 | 名称 | 接口 |
+| 页面或入口 | 功能或按钮 | 权限点 | 后端接口 |
+|---|---|---|---|
+| 观测台列表、运行详情 | 查看运行记录和当时的对话 | `run:read` | `list_runs`、`get_run` |
+| 运行详情 | 核实顾问身份或查看含学生姓名的原文 | `run:reveal_run_actor` | `reveal_run_actor` |
+
+### 3.3 登录与公共接口
+
+| 前端入口 | 后端接口 | 要求 |
 |---|---|---|
-| `run:read` | 查看运行记录和当时的对话 | `list_runs`、`get_run` |
-| `run:reveal_run_actor` | 查看运行属于哪位顾问，或含学生姓名的原文；须填写原因，并留下访问记录 | `reveal_run_actor` |
+| 登录页 | `session_login` | 允许未登录时提交凭据 |
+| 账号区退出、初始化当前用户、加载模型名称 | `session_logout`、`me`、`projection_labels` | 已登录，无额外功能权限。名称标签不包含业务实例 |
 
-### 3.3 不需要权限的接口
+### 3.4 一个入口涉及多种资源时
 
-| 接口 | 要求 |
+入口权限只允许发起对应请求。后端对每个来源、目标和引用对象继续检查。聚合展示可以省去无权查看的独立区域，缺少必需的对象或操作权限时拒绝整次操作。
+
+| 入口 | 还要检查什么 |
 |---|---|
-| `session_login` | 无 |
-| `session_logout`、`me`、`projection_labels` | 已登录 |
+| 工作台、变化订阅 | 事项来源或变更对象的查看权限和范围。无权内容不计数、不推送编号。工作台中“进行中的申请”另用 `application:read` |
+| 学生、申请及 PS 关联区域 | 申请、稿件等区域按各自的读权限和范围取数。列表、计数、摘要、版本比较的两端都检查。记录选择意向时项目共用，仍须核对所选学生 |
+| 问 AI、回看、打开对象 | 会话和消息归本人。工具逐次按提问人检查资源权限和范围。`/open` 只定位对象，定位时检查目标，跳转后再检查目标页面和数据 |
+| 上传、解析、下载 | 上传文件不授予录入或上传稿件的权限。未关联文件仅上传人可读，关联后还需对应资源的查看权限和范围。提交文件编号时复核引用 |
+| 任务状态、重试、提交正文 | 核对任务所属对象。继续用户发起的任务还须核对续办人对原操作的权限和范围，见第 6 节 |
+| 观测台核实 | 普通复盘按 `run:read` 返回脱敏快照。核实另查 `run:reveal_run_actor`，原因必填，先留痕再返回。不能据此查询实时学生资料 |
 
-### 3.4 需要多项检查的接口
+### 3.5 菜单、页面和路由
 
-表中的权限是调用接口的入口权限。接口还涉及其他资源或操作的，继续检查：
+每个页面使用主要数据的查看权限，问 AI 使用会话权限，不设单独的页面权限。菜单与直接访问地址共用同一份映射。分组只显示有权限的菜单项，空组隐藏。详情页、标签和跳转入口不增加一级菜单（US-1906、Q-298）。
 
-| 接口 | 入口权限之后的检查 |
+| 菜单或来源 | 页面地址 | 入口权限 | 进入后分别检查的内容 |
+|---|---|---|---|
+| 工作 → 工作台 | `/` | `workspace:read` | 待办来源、待处理行数、进行中的申请、“已知悉” |
+| 工作 → 学生 | `/students` | `student:read` | 学生列表、建立学生 |
+| 学生列表、侧边栏学生快捷入口 | `/students/:id` | `student:read` | 概览、背景与资料、申请、文书。申请和稿件分别检查 `application:read`、`ps:read` |
+| 学生的申请区、工作台 | `/applications/:id` | `application:read` | 清单、递交操作、PS 区域 |
+| 申请详情或文书入口 | `/applications/:id/ps` | `ps:read` | 版本、原始文件、上传与确认操作 |
+| 工作 → 项目知识库 | `/programs` | `program:read` | 项目列表、同步进度、重新同步 |
+| 项目列表、工作台 | `/programs/:id` | `program:read` | 各项要求、核对、修正、记录选择意向 |
+| 工作 → 问 AI | `/ask` | `conversation:use` | 本人会话、焦点、回答、反馈及所引用的资源 |
+| 对话中的对象链接 | `/open` | `workspace:read` | 定位后按目标页处理 |
+| 运营 → 观测台 | `/observe` | `run:read` | 运行列表、筛选与摘要 |
+| 观测台运行列表 | `/observe/runs/:id` | `run:read` | 只读复盘、单独核实身份或原文 |
+
+### 3.6 前端如何使用授权结果
+
+| 时机 | 前端行为 |
 |---|---|
-| 工作台 | 每个事项来源对应资源的查看权限，没有的不返回 |
-| 打开对话中的对象 | 该对象对应资源的查看权限和数据范围 |
-| 文件查看和下载 | 文件关联的业务数据的查看权限和数据范围 |
-| 继续失败或等待输入的任务 | 任务由用户发起的，检查当前用户对原操作的权限和数据范围 |
-| 问 AI | 每次工具调用对应资源的查看权限和数据范围 |
-
-### 3.5 页面
-
-页面不另设权限。每个页面写明一个入口权限，即它的主要数据的查看权限；菜单和路由使用同一份对应关系。
-
-| 页面 | 地址 | 入口权限 |
-|---|---|---|
-| 工作台、从对话打开对象 | `/`、`/open` | `workspace:read` |
-| 学生列表、学生详情 | `/students`、`/students/:id` | `student:read` |
-| 申请详情 | `/applications/:id` | `application:read` |
-| PS 稿件 | `/applications/:id/ps` | `ps:read` |
-| 项目知识库、项目详情 | `/programs`、`/programs/:id` | `program:read` |
-| 问 AI | `/ask` | `conversation:use` |
-| 观测台、运行详情 | `/observe`、`/observe/runs/:id` | `run:read` |
-
-| 情况 | 页面的处理 |
-|---|---|
-| 登录后 | 按 `GET /me` 返回的权限显示菜单，进入第一个有权限的页面 |
-| 未登录或登录失效 | 显示登录页，登录后回到原地址 |
-| 直接输入没有权限的地址 | 显示“没有权限”，不请求该页数据，也不自动跳转 |
-| 对象不存在或不在数据范围内 | 显示“不存在”，不区分两种原因 |
-| 页面中某个区域或按钮没有权限 | 不显示该区域或按钮，其余照常 |
-
-页面控制只影响显示。前端代码不含业务数据，数据都来自后端接口，由后端按第 5 节检查，因此绕过页面直接调用接口的结果相同。
+| 初始化、重新登录 | 用 `GET /me` 返回的权限编号生成菜单并检查路由，不按角色名推算。未登录或会话失效时显示登录页。登录后重查原地址，没有原地址时进入第一个允许的页面 |
+| 缺少页面入口权限 | 菜单不显示。直接访问显示“没有权限”，不请求该页数据，不自动跳转 |
+| 有入口权限，目标不存在或超出范围 | 统一显示“不存在”，不展示缓存中的旧内容 |
+| 缺少区域、按钮或“更多”中某项的权限 | 隐藏对应区域或操作，不请求该区域数据。没有剩余操作时隐藏“更多”。上传文件、提交正文、确认或丢弃提取结果、“已知悉”等直接放在页面上的按钮同样检查 |
+| 有操作权限，业务前置条件不满足 | 活动按钮可见但禁用，用 `actions` 中的结果说明原因。提交时以服务端重新检查的结果为准 |
 
 ## 4. 数据范围
 
-有权限只说明能做这种操作，还须检查数据是否在范围内。
+同一账号的各项操作分别适用下表。运营查看运行快照的范围不能套用到工作查询。新建学生时由系统将当前账号记为负责顾问，已有学生按该关系限定。
 
 | 数据 | 范围 |
 |---|---|
@@ -175,7 +203,7 @@ flowchart LR
 | 学校、学校来源策略、申请项目、项目要求及其各项要求、出处、待核对项、手动修正记录、冲突记录、差异记录 | 声明为共用：有权限即可访问 |
 | 文件 | 已关联业务数据的，随该数据；未关联的，只限上传人 |
 | 后台任务、提取草稿 | 随任务或草稿所属的对象 |
-| 问 AI 会话、“答错了”反馈 | 仅本人 |
+| 问 AI 会话、“答错了”反馈 | 仅本人操作。运营从运行快照复盘反馈，不能以顾问身份操作会话 |
 | 运行记录 | 有 `run:read` 的用户可查看全部，默认不显示顾问身份，学生姓名用代号代替。查看原文须填写原因并留下访问记录 |
 
 工作台的事项按对象分配：
@@ -191,11 +219,12 @@ flowchart LR
 
   | 情况 | 处理 |
   |---|---|
-  | 能推出归属的学生 | 按负责顾问限定 |
+  | 能确定学生归属 | 按负责顾问限定 |
   | 声明为共用 | 有权限即可访问 |
   | 既推不出归属，也没有声明为共用 | 应用不能启动 |
   | 能推出归属，又声明为共用 | 声明矛盾，应用不能启动 |
 
+- 目前数据范围只随用户，不随角色。以后不同角色的范围不同时，范围与具体权限绑定，按操作所用的权限取范围，不把各角色的权限和范围分别合并。例如某人兼任顾问和主管，能查看全部门的学生，仍只能修改自己负责的。
 - 列表、计数、关联内容、文件和单个对象使用同一份范围。范围作为条件写入 SQL，不在取出数据后过滤。
 - 范围外的对象与不存在的对象返回相同结果，不透露对象是否存在。
 
@@ -216,7 +245,7 @@ flowchart LR
 
 | 结果 | 由谁判断 | 返回 | 依据 |
 |---|---|---|---|
-| 允许 | `auth`、查询入口、业务活动入口 | 执行 | — |
+| 允许 | `auth`、查询入口、业务活动入口 | 继续查询或进入业务检查 | 命中的权限编号、适用范围或允许执行的系统活动 |
 | 未登录 | `auth` | 401 | — |
 | 拒绝：缺少权限 | `auth` | 403 | 缺少的权限编号 |
 | 拒绝：不在数据范围内 | 查询入口、业务活动入口 | 404，与不存在相同 | 对外不说明，运行记录中为 `not_found` |
@@ -232,10 +261,10 @@ flowchart LR
 | 权限 | 接口层按接口检查；业务活动入口按活动、查询入口按资源再查一次，因为后台进程和 agent 不经过接口层 |
 | 数据范围 | [业务活动入口](activity.md)和[查询入口](query.md)；活动要引用的其他对象同样检查 |
 
-- 默认拒绝：接口、查询或业务活动没有写明权限的，应用不能启动。
+- 默认拒绝：除 3.3 显式例外外，接口、查询或已上线业务活动缺少授权声明的，应用不能启动。
 - 三处使用同一份授权表，按权限判断，不按角色名称判断。
 - 查询调用另一个查询时，后者的权限和数据范围照样检查。
-- 前置条件和约束规则按全部数据求值，不检查权限，结果只说明规则是否满足。
+- 先核对目标的访问范围。前置条件和约束按规则要求的完整数据求值，结果不能扩大可见范围。前置条件失败返回 409，违反业务约束返回 422，见[实现设计](../implementation.md) 2.1。
 
 ## 6. AI 与后台任务
 
@@ -248,7 +277,7 @@ flowchart LR
 
 用户发起的任务：
 
-- 记录发起人、业务活动和目标对象，运行记录同时写明发起人和执行者。
+- 记录发起人、业务活动和目标对象，运行记录同时写明发起人和执行者。AI 代办还受活动执行等级限制（NFR-14）。
 - 登记时检查一次；每次开始执行（包括重试）和写入前，按发起人当时的权限和数据范围再检查。
 - 发起人已失去权限的，任务停止，不写入，也不自动重试。
 - 由另一位用户继续的，改按这位用户检查，并记为新的发起人。
@@ -260,7 +289,8 @@ flowchart LR
 | 内容 | 位置 | 变更方式 |
 |---|---|---|
 | 权限与接口、角色与权限、允许系统执行的活动 | `config/permissions.yaml` | 随代码评审和发布 |
-| 用户与角色 | `app_user.roles` | 只由系统负责人在服务器上用命令行操作 |
+| 用户与角色 | `app_user.roles` | 仅由系统负责人在服务器上用命令行建账号、变更角色、停用和恢复账号、重置密码 |
+| 有哪些角色 | `config/permissions.yaml` | 建账号和变更角色时按它核对，代码和数据库不另列角色名称 |
 | 负责关系 | `student.responsible_consultant_id` | 建立学生时写入 |
 | 共用资料的声明 | 业务模块登记归属处，见 [query](query.md) 第 2 节 | 随代码评审和发布 |
 
@@ -280,14 +310,25 @@ flowchart LR
 
 **变更角色**：同一事务中修改角色、记录变更、撤销该用户的全部会话，提交后删除会话缓存，用户须重新登录。
 
+**停用账号和重置密码**：
+
+| 操作 | 处理 |
+|---|---|
+| 停用 | 保留账号及其数据和记录，不删除。撤销全部会话，不能再登录，登录失败的提示与密码错误相同；该用户发起的后台任务不再执行 |
+| 恢复 | 可以重新登录，角色和负责关系不变 |
+| 重置密码 | 在终端输入新密码，撤销全部会话 |
+
+停用不改变负责关系，学生仍归原顾问名下，其他顾问看不到。
+
 **留痕**：
 
 | 事件 | 记录在 | 内容 |
 |---|---|---|
 | 执行业务活动，包括被拒绝的 | 运行记录 | 执行者、发起人、活动、对象、结果和拒绝原因 |
 | 接口或查询因缺少权限被拒绝 | 应用日志 | 用户、权限、接口、时间 |
+| 查询的对象不存在或不在数据范围内 | 应用日志 | 用户、接口、对象编号、时间；对用户仍只返回“不存在” |
 | 查看运行所属的顾问或含学生姓名的原文 | `run_access` | 查看人、原因、时间 |
-| 变更角色 | 角色变更记录，只追加 | 账号、变更前后的角色、操作人、时间 |
+| 变更角色、停用、恢复、重置密码 | 账号变更记录，只追加 | 账号、操作、变更前后的角色、操作人、时间；不含密码 |
 
 顾问查看自己负责的学生不逐次记录。日志中不写学生资料。
 
@@ -322,10 +363,10 @@ flowchart LR
 | 内容 | 方法 |
 |---|---|
 | 授权表正确 | 按 9.1 的验收矩阵逐项检查。期望结果依据 PRD 手写，不从授权表读取 |
-| 授权表得到执行 | 从实际挂载的路由逐个检查：每个角色调用全部接口，结果与授权表一致（`tests/platform/test_operator_scope.py`） |
-| 数据范围 | 以另一位顾问的身份执行全部查询和工具，取不到数据（`tests/modules/test_data_scope.py`） |
+| 授权表得到执行 | 从实际挂载的路由逐个检查：仅顾问、仅运营、兼任账号分别调用全部接口，结果与授权表一致（`tests/platform/test_operator_scope.py`） |
+| 数据范围 | 以另一位顾问的身份执行查询和工具，取不到对方的学生数据，共用项目仍可见（`tests/modules/test_data_scope.py`） |
 | 后台任务 | 发起人在执行前、重试前、写入前失去权限，任务停止且不写入；用户不能直接调用系统活动 |
-| 登录与会话 | 登录、退出、令牌过期、输错锁定、退出和变更角色后旧会话失效、同源检查、伪造角色 |
+| 登录与会话 | 登录、退出、令牌过期、输错锁定，退出、变更角色、停用和重置密码后旧会话失效、同源检查、伪造角色 |
 | 问 AI 与历史 | 会话与消息错配、跨负责范围的关联查询、订阅期间撤权、已隐藏会话恢复、通过反馈猜测运行 |
 
 断言拒绝时返回体、提示和推理图均不包含受限数据。
@@ -336,14 +377,26 @@ flowchart LR
 |---|:---:|:---:|:---:|---|
 | 查看自己负责的学生 | 允许 | 拒绝 | 允许 | NFR-12、US-1906 |
 | 查看其他顾问的学生 | 拒绝 | 拒绝 | 拒绝 | NFR-12、Q-297 |
-| 维护共用的项目资料 | 允许 | 拒绝 | 允许 | Q-278、Q-256 |
+| 维护共用的项目资料 | 允许 | 拒绝 | 允许 | Q-298、Q-256 |
 | 使用问 AI | 允许 | 拒绝 | 允许 | Q-256 |
 | 接收工作数据的变化 | 允许 | 拒绝 | 允许 | Q-256、Q-297 |
 | 查看观测台的运行记录 | 拒绝 | 允许 | 允许 | US-1906 |
 | 在问 AI 中打开其他人的会话 | 拒绝 | 拒绝 | 拒绝 | Q-136 |
 
-运营在观测台只读查看当时的对话，不等于能打开顾问的会话（Q-136）。
+运营在观测台只读查看当时的对话，不能在问 AI 中打开其他人的会话（Q-136）。
+
+### 9.2 从界面到接口的验收
+
+| 场景 | 界面预期 | 独立请求的预期 |
+|---|---|---|
+| 仅运营访问学生页 | 无工作菜单，直接进入显示“没有权限”，不请求学生数据 | 学生接口 403 |
+| 兼任账号访问其他顾问的申请 | 两组菜单都在，列表、计数、订阅不含该申请 | 详情与写入均为 404 |
+| 已有页面入口权限，单独去掉一个操作权限 | 保留页面，隐藏对应操作。逐项覆盖 3.6 中的直接按钮和“更多” | 对应命令 403，不写入 |
+| 有操作权限，前置条件未满足 | 依后端结果禁用按钮并说明原因 | 命令返回 409 |
+| 运营查看运行并核实 | 默认省去顾问身份，学生姓名用代号。核实时须填原因 | 缺权限、缺原因或留痕失败均不得返回敏感内容 |
+
+单独去掉权限使用测试用授权组合，不增加发布角色。业务前置条件用模型展开的场景检查（[实现设计](../implementation.md)第 5 节）。
 
 ## 10. 不包含
 
-发布 1 不包含：角色继承、字段级权限、组织层级、多租户、学生交接与协作、账号停用、角色管理页面。
+发布 1 不包含：角色继承、字段级权限、组织层级、多租户、学生交接与协作、角色管理页面。
