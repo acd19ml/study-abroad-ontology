@@ -1,6 +1,7 @@
 """Shared helpers for the metagraph-job-extract scripts.
 
-Document format rules live in references/doc-template.md; keep this module in sync with it.
+Format rules live in references/doc-template.md and evidence-template.md; keep this module in sync with them.
+The task document itself is checked by standard.py.
 """
 from __future__ import annotations
 
@@ -16,30 +17,20 @@ from contract import (EVIDENCE_KINDS, PURPOSES, SHARED_TYPES, content_hash, git_
 SKILL_DIR = Path(__file__).resolve().parent.parent
 REFERENCES = SKILL_DIR / "references"
 
-CONCLUSION_HEADER = ["编号", "项", "内容", "取法", "置信度", "证据"]
+CHECK_HEADER = ["编号", "项", "内容", "取法", "核实状态", "证据"]  # technical checks and shared units
+FACT_HEADER = ["编号", "位置", "内容", "取法", "核实状态", "证据"]  # facts of a task; 位置 points into the task document
 EVIDENCE_HEADER = ["证据编号", "支持什么", "位置", "关键原文"]
+RELATION_HEADER = ["源任务", "关系", "目标", "条件", "适用计划", "依据位置", "证据"]
+GAP_HEADER = ["编号", "位置", "缺什么", "不能给出的结论", "向哪里核对"]
 METHOD_VALUES = {"抄", "转", "推", "归", "生", "约定"}
-CONFIDENCE_VALUES = {"确定", "推断", "约定", "未发现", "待采集", "冲突"}  # 未发现: looked, not there; 待采集: source missing
-UNPROVEN = {"未发现", "待采集"}
-PARAM_HEADER = ["参数", "含义", "是否必填", "默认值", "允许范围", "不传或为空时", "谁覆盖谁", "证据"]
-RELATION_HEADER = ["关系", "目标", "条件", "适用计划", "证据"]
-RELATIONS = {"读", "写", "触发", "依赖", "调用"}
-RULE_LABELS = ["适用条件", "判断", "满足时", "不满足时"]
+STATES = {"已核实", "待核实", "存在冲突", "不适用", "未发现"}  # 未发现: looked, not there; 待核实: cannot tell yet
+UNPROVEN = {"未发现", "待核实"}
+RELATIONS = ["READS", "WRITES", "CALLS", "TRIGGERS", "DEPENDS_ON", "SUPPORTS"]
 
-JOB_HEADINGS = [
-    "## 1 任务做什么",
-    "## 2 什么时候执行",
-    "## 3 每次处理哪些事项",
-    "## 4 按什么顺序处理",
-    "## 5 参数和配置怎样影响处理",
-    "## 6 改变什么、影响谁",
-    "## 7 没处理成功怎么办",
-    "## 8 仍未核实的内容",
-    "## 9 依据区",
-]
+RECORD_HEADINGS = ["## 1 事实与依据", "## 2 关系", "## 3 未核实与冲突", "## 4 技术检查", "## 5 原始标识", "## 6 证据明细"]
 SHARED_HEADINGS = ["## 1 概要", "## 2 内容", "## 3 被哪些任务引用", "## 4 仍未核实的内容", "## 5 依据区"]
 INLINE_MARKER = re.compile(
-    r"〔编号\s*([^｜〕]+?)\s*｜取法\s*([^｜〕]+?)\s*｜置信度\s*([^｜〕]+?)\s*｜证据\s*([^〕]+?)\s*〕"
+    r"〔编号\s*([^｜〕]+?)\s*｜取法\s*([^｜〕]+?)\s*｜核实状态\s*([^｜〕]+?)\s*｜证据\s*([^〕]+?)\s*〕"
 )
 
 
@@ -78,13 +69,15 @@ def _tables(body: str, header: list[str]):
 
 def parse_conclusions(body: str) -> list[dict]:
     out = []
-    for lineno, cells in _tables(body, CONCLUSION_HEADER):
-        cells = (cells + [""] * 6)[:6]
-        out.append(dict(zip(["id", "item", "content", "method", "confidence", "evidence"], cells), line=lineno, form="table"))
+    for header, second in ((FACT_HEADER, "at"), (CHECK_HEADER, "item")):
+        for lineno, cells in _tables(body, header):
+            cells = (cells + [""] * 6)[:6]
+            out.append({"at": "", "item": "", **dict(zip(["id", second, "content", "method", "state", "evidence"], cells)),
+                        "line": lineno, "form": "fact" if second == "at" else "check"})
     for lineno, line in enumerate(body.splitlines(), 1):
         for m in INLINE_MARKER.finditer(line):
-            out.append({"id": m.group(1), "item": "", "content": line[: m.start()].strip(),
-                        "method": m.group(2), "confidence": m.group(3), "evidence": m.group(4), "line": lineno, "form": "inline"})
+            out.append({"id": m.group(1), "at": "", "item": "", "content": line[: m.start()].strip(),
+                        "method": m.group(2), "state": m.group(3), "evidence": m.group(4), "line": lineno, "form": "inline"})
     return out
 
 
@@ -105,26 +98,23 @@ def table_rows(body: str, header: list[str]) -> list[tuple[int, dict]]:
     return [(n, dict(zip(header, (cells + [""] * len(header))[:len(header)]))) for n, cells in _tables(body, header)]
 
 
-def rule_blocks(body: str) -> list[tuple[int, str, str]]:
-    """[(line, name, text)] for every '#### 规则：…' block, up to the next heading."""
-    out, lines = [], body.splitlines()
-    for i, line in enumerate(lines):
-        if line.startswith("#### 规则："):
-            end = next((j for j in range(i + 1, len(lines)) if lines[j].startswith("#")), len(lines))
-            out.append((i + 1, line[len("#### 规则："):].strip(), "\n".join(lines[i + 1:end])))
-    return out
+def split_list(cell: str) -> list[str]:
+    return [x.strip() for x in cell.split("；") if x.strip()]
 
 
-def unit_doc_path(out: str | Path, unit_id: str, unit_type: str) -> Path:
-    safe = re.sub(r"[/#:\\]", "_", unit_id)
-    if unit_type == "job":
-        return Path(out) / "jobs" / f"{safe}.md"
-    return Path(out) / "shared" / f"{unit_type}-{safe}.md"
+def is_task_doc(path: str | Path) -> bool:
+    return Path(path).parent.name == "jobs"
 
 
-def all_docs(out: str | Path) -> list[Path]:
+def record_path(doc: str | Path) -> Path:
+    """Where a unit's evidence lives: a task keeps it in evidence/, a shared unit in the document itself."""
+    doc = Path(doc)
+    return doc.parent.parent / "evidence" / doc.name if is_task_doc(doc) else doc
+
+
+def all_records(out: str | Path) -> list[Path]:
     out = Path(out)
-    return sorted(list((out / "jobs").glob("*.md")) + list((out / "shared").glob("*.md")))
+    return sorted(list((out / "evidence").glob("*.md")) + list((out / "shared").glob("*.md")))
 
 
 # ---------- reference files ----------

@@ -1,20 +1,30 @@
 # metagraph-job-extract（给维护者看）
 
-- skill 版本：0.5
-- 依据《定时任务语义抽取 skill 设计方案》v0.16 的业务语义挖掘部分。
+- skill 版本：0.6
+- 依据《定时任务语义抽取 skill 设计方案》v0.20 的业务语义挖掘部分。
 - 发现任务的部分已移到 `metagraph-job-inventory`，两者只通过 `Job.md` 衔接，见 [references/handoff.md](references/handoff.md)。
 
 | 文件 | 作用 |
 |---|---|
 | `scripts/contract.py` | `Job.md` 的生成与解析、公共函数，与另一 skill 中的副本完全相同 |
 | `scripts/progress.py` | 解析 `Job.md`、管理进度、记录反馈 |
-| `scripts/validate_doc.py` | 文档校验；第一档检查项从 `extension-dims.md` 读取 |
+| `scripts/standard.py` | 标准文档的字段、枚举、章节和规则写法 |
+| `scripts/validate_doc.py` | 把标准文档和证据文件放在一起校验；第一档检查项从 `extension-dims.md` 读取 |
 | `scripts/impact.py` | 证据哈希、受影响单元、可沿用结论 |
-| `scripts/build_index.py` | 生成索引 |
+| `scripts/build_index.py` | 生成索引和可导入的关系列表 `relations.csv` |
 | `scripts/search_writers.py`、`scripts/extract_comments.py`、`scripts/stable_id.py` | 查写入方、取注释、算编号 |
-| `references/doc-template.md` | 文档格式；改动时同步 `scripts/common.py` 和 `validate_doc.py` |
+| `references/doc-template.md` | 标准文档格式；改动时同步 `scripts/standard.py` |
+| `references/evidence-template.md` | 证据文件格式；改动时同步 `scripts/common.py` 和 `validate_doc.py` |
 
 测试：`python -m unittest discover -s lab/skills/tests`。
+
+## 0.6 的变化
+
+- 任务文档改为企业《定时任务业务语义标准》（V0.1 评审稿）的 ScheduledTask 格式：主类 13 个字段，正文七章，规则用 `【RULE_…】` 写法。原来的 9 节模板取消。
+- 证据、关系、缺口和技术检查移到同名的证据文件，用“位置”指向标准文档。“置信度”改为“核实状态”，“待采集”改为“待核实”。
+- 关系改用标准编码，增加 SUPPORTS，并汇总为 `relations.csv`。
+- 旧文档不能通过新校验，需要重新挖掘。
+- 标准还是评审稿，改版时先改 `scripts/standard.py` 和 `doc-template.md`。
 
 ## 0.5 的变化
 
@@ -36,8 +46,8 @@
 
 ## 验证情况
 
-- **已测试**：虚构小系统上，规则、参数表、关系表和必答项的校验，只凭 `Job.md` 初始化、文档校验、完成标记、反馈、索引、按片段判断影响和沿用结论、换用新清单、人工改动后的 `Job.md` 照常解析、结构损坏时报出行号。
-- **未验证**：没有在真实代码上运行；没有由 Agent 按 `SKILL.md` 完整挖过一个任务；9 节模板和结论标记没有用真实样例校准；同一产出目录不支持多个进程同时写。
+- **已测试**：虚构小系统上，标准字段、章节、规则、证据位置、关系、缺口和必答项的校验，只凭 `Job.md` 初始化、文档校验、完成标记、反馈、索引、按片段判断影响和沿用结论、换用新清单、人工改动后的 `Job.md` 照常解析、结构损坏时报出行号。
+- **未验证**：没有在真实代码上运行；没有由 Agent 按 `SKILL.md` 完整挖过一个任务；标准格式和证据文件没有用真实样例校准；同一产出目录不支持多个进程同时写。
 - **没有实现**：存储过程的结构解析器。
 
-正文出现代码标识只报警告，不拦截。结论是否真的被证据支持，脚本判断不了，靠复核。
+计划缺时区或启用状态、正文出现代码标识，只报警告，不拦截。结论是否真的被证据支持，脚本判断不了，靠复核。

@@ -1,17 +1,19 @@
 #!/usr/bin/env python3
-"""Build index.md and _state/dependency-index.yaml from the documents' front matter.
+"""Build index.md, relations.csv and _state/dependency-index.yaml from the finished documents.
 
 Usage: python build_index.py --out <产出目录>
 """
 from __future__ import annotations
 
 import argparse
+import csv
 from pathlib import Path
 
 import yaml
 
-from common import PURPOSES, all_docs, read_doc
+from common import PURPOSES, RELATION_HEADER, all_records, read_doc, table_rows
 from contract import TRIGGER_REF, TRIGGER_UNKNOWN
+from standard import TaskDoc, rows as items_of
 
 
 def main() -> None:
@@ -26,9 +28,9 @@ def main() -> None:
         state = yaml.safe_load(pp.read_text(encoding="utf-8")) or {}
         progress = state.get("units", {})
 
-    jobs, shared, deps = [], [], {}
-    for p in all_docs(out):
-        fm, _ = read_doc(p)
+    jobs, shared, deps, relations = [], [], {}, []
+    for p in all_records(out):
+        fm, body = read_doc(p)
         uid = fm.get("unit_id")
         deps[uid] = fm.get("evidence") or []
         names = fm.get("names") or {}
@@ -42,7 +44,14 @@ def main() -> None:
             "checked": ", ".join(f"{k}@{v}" for k, v in {**(run.get("sources") or {}), **(progress.get(uid) or {}).get("last_checked", {})}.items()),
         }
         if fm.get("unit_type") == "job":
-            row.update(purpose=fm.get("purpose", ""), timing=fm.get("timing", ""), in_use=fm.get("in_use", ""))
+            doc = out / "jobs" / p.name
+            if not doc.exists():
+                raise SystemExit(f"{p} 没有对应的 {doc}")
+            task = TaskDoc(doc).fields
+            row.update(purpose=fm.get("purpose", ""), timing=fm.get("timing", ""), in_use=fm.get("in_use", ""), link=f"jobs/{p.name}",
+                       proof=p.relative_to(out).as_posix(), code=task.get("code", ""), name=task.get("name", ""),
+                       app=task.get("applicationCode", ""), plans=len(items_of(task, "scheduling")))
+            relations += [r for _, r in table_rows(body, RELATION_HEADER)]
             jobs.append(row)
         else:
             row.update(type=fm.get("unit_type", ""))
@@ -51,6 +60,11 @@ def main() -> None:
     (out / "_state").mkdir(parents=True, exist_ok=True)
     (out / "_state" / "dependency-index.yaml").write_text(
         yaml.safe_dump(deps, allow_unicode=True, sort_keys=True), encoding="utf-8")
+
+    with (out / "relations.csv").open("w", encoding="utf-8", newline="") as f:  # edges for import, one per row
+        w = csv.DictWriter(f, RELATION_HEADER)
+        w.writeheader()
+        w.writerows(relations)
 
     banner = []
     if state.get("unfinished_checks"):
@@ -67,8 +81,8 @@ def main() -> None:
     unsure = [r for r in jobs if r["timing"] in (TRIGGER_UNKNOWN, TRIGGER_REF)]
 
     def rows(items):
-        return ["| 任务 | 业务名 | 用途 | 是否在用 | 文档状态 | 进度 | 核对快照 |", "|---|---|---|---|---|---|---|"] + [
-            f"| [{r['id']}]({r['link']}) | {r['name']} | {r['purpose']} | {r['in_use']} | {r['status']} | {r['progress']} | {r['checked']} |" for r in items]
+        return ["| 清单编号 | 任务编码 | 任务名称 | 所属应用 | 已知计划 | 用途 | 是否在用 | 文档状态 | 进度 | 证据 | 核对快照 |", "|" + "---|" * 11] + [
+            f"| {r['id']} | {r['code']} | [{r['name']}]({r['link']}) | {r['app']} | {r['plans']} | {r['purpose']} | {r['in_use']} | {r['status']} | {r['progress']} | [证据]({r['proof']}) | {r['checked']} |" for r in items]
 
     lines = ["# 定时任务语义索引", "", f"依据的清单指纹：`{state.get('inventory_fingerprint')}`", "", *banner,
              f"定时任务 {len(timed)} 个，触发方式未知或被引用触发 {len(unsure)} 个，共享单元 {len(shared)} 个。", "", "## 任务", "", *rows(timed)]

@@ -6,8 +6,8 @@ Commands:
            content hash for an evidence entry
   affected --out DIR --repo name=path@commit ...
            units whose code evidence or shared dependencies changed (YAML)
-  reuse    --doc OLD_DOC --repo name=path@commit ... [--skill-version V]
-           conclusion ids in OLD_DOC whose evidence is unchanged (safe to keep verbatim);
+  reuse    --doc OLD_RECORD --repo name=path@commit ... [--skill-version V]
+           evidence file of a task, or a shared document: conclusion ids whose evidence is unchanged (safe to keep verbatim);
            nothing is reusable when --skill-version differs from the document's
 
 For non-Git source trees, use --repo name=path without a commit.
@@ -19,7 +19,7 @@ from pathlib import Path
 
 import yaml
 
-from common import (UNPROVEN, all_docs, content_hash, evidence_ids, git_changed,
+from common import (UNPROVEN, all_records, content_hash, evidence_ids, git_changed,
                     parse_conclusions, parse_repo_args, read_doc, read_source)
 
 
@@ -61,7 +61,7 @@ def cmd_affected(a, checker: Checker) -> None:
     affected: dict[str, list[str]] = {}
     docs = {}
     unverified = {}
-    for p in all_docs(a.out):
+    for p in all_records(a.out):
         fm, _ = read_doc(p)
         docs[fm.get("unit_id")] = fm
         for d in fm.get("evidence") or []:
@@ -94,7 +94,7 @@ def cmd_reuse(a, checker: Checker) -> None:
         return
     for c in parse_conclusions(body):
         refs = evidence_ids(c["evidence"])
-        if c["confidence"] in UNPROVEN or not refs:
+        if c["state"] in UNPROVEN or not refs:
             redo.append(c["id"])
             continue
         entries = [deps.get(r) for r in refs]

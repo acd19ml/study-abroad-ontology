@@ -26,9 +26,10 @@ from pathlib import Path
 
 import yaml
 
-from common import read_doc
+from common import is_task_doc, read_doc, record_path
 from contract import (FEEDBACK_KINDS, PURPOSES, SHARED_TYPES, digest, parse_job_md, parse_repo_args, snapshot,
                       write_yaml)
+from standard import TaskDoc, rows
 
 PENDING, RUNNING, DONE, PARTIAL, FAILED, RETIRED, FILTERED = "待处理", "进行中", "完成", "部分完成", "失败", "已移出", "筛选排除"
 
@@ -110,6 +111,20 @@ def sync(data: dict, state: str, list_file: str, only: list[str], repos: dict) -
                       *(f"提醒：{n}" for n in notes), *(f"未完成的检查项：{x}" for x in data["unfinished_checks"])])
 
 
+def stable_codes(data: dict, uid: str, doc: str) -> dict:
+    """Codes others refer to. The task code must be unique; codes that disappear are reported, not blocked."""
+    task = TaskDoc(doc)
+    new = {"任务": [task.fields["code"]] if "code" in task.fields else [], "规则": sorted(task.rules),
+           "计划": [str(p.get("scheduleKey")) for p in rows(task.fields, "scheduling")]}
+    for other, u in data["units"].items():
+        if other != uid and set((u.get("codes") or {}).get("任务", [])) & set(new["任务"]):
+            sys.exit(f"任务编码 {new['任务'][0]} 已被 {other} 使用")
+    for kind, old in (data["units"][uid].get("codes") or {}).items():
+        if gone := sorted(set(old) - set(new[kind])):
+            print(f"提醒：上一版的{kind}编码 {gone} 不见了。含义没变就沿用旧编码；确实合并、拆分或废止的，在运行汇总写明去向")
+    return new
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cmd", choices=["init", "next", "start", "done", "fail", "reset", "retire", "touch", "add-shared", "feedback", "status"])
@@ -187,7 +202,7 @@ def main() -> None:
         if report["errors"]:
             print("校验未通过，未标记完成：", *report["errors"], sep="\n  ")
             sys.exit(1)
-        fm, _ = read_doc(a.doc)
+        fm, _ = read_doc(record_path(a.doc))
         if fm.get("unit_id") != uid:
             sys.exit(f"文档的 unit_id 是 {fm.get('unit_id')}，不是 {uid}")
         if (fm.get("run") or {}).get("inventory_fingerprint") != data.get("inventory_fingerprint"):
@@ -199,11 +214,13 @@ def main() -> None:
                 sys.exit(f"文档使用的 {s['id']} 快照与 Job.md 的基线不一致")
         for t in listed["objects"]:
             if t["id"] == uid and t["entry"] != fm.get("entry"):
-                sys.exit(f"文档入口与清单不一致，应为 {t['entry']}；清单有误时用 feedback 反馈")
+                sys.exit(f"证据文件的入口与清单不一致，应为 {t['entry']}；清单有误时用 feedback 反馈")
             if t["id"] == uid and t["timing"] != fm.get("timing"):
-                sys.exit(f"文档的定时依据与清单不一致，应为 {t['timing']}")
+                sys.exit(f"证据文件的定时依据与清单不一致，应为 {t['timing']}")
         u = unit(data, uid)
         u.pop("last_checked", None)
+        if is_task_doc(a.doc):
+            u["codes"] = stable_codes(data, uid, a.doc)
         u.update(status=PARTIAL if str(fm.get("status", "")).startswith("部分完成") else DONE, doc=str(a.doc), run=fm.get("run"), reason="")
         save(a.state, data)
         print(f"{uid} {u['status']}")
