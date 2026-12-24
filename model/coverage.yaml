@@ -33,7 +33,7 @@ US-0403-AC6:
 US-0504-AC5:
   - {at: act.apply.record_intention, p: 发布 1 从项目知识库直接选}
 US-0504-AC7:
-  - gap: 学生的身份（本地或非本地）和批次适用的申请人还没有写进模型，原型走查后与英文姓名一起提出模型变更（Q-304）
+  - gap: 批次已有“适用申请人”；学生的身份（本地或非本地）还没有写进模型，原型走查后与英文姓名一起提出模型变更（Q-304、Q-306）
 US-0504-AC6:
   - {at: rel.apply.application_targets_round, p: 建立申请时默认为还没截止的最早一批，顾问可以改选}
   - {at: fact.apply.round_window, p: 所有批次都已截止时为本申请季已截止}
@@ -71,6 +71,8 @@ US-0401-AC8:
 US-0401-AC9:
   - {at: obj.apply.application_round, p: 一个项目的申请往往分为多个批次}
   - {at: obj.apply.application_round/滚动录取, p: 官网写“额满即止”等、没有固定截止的为是}
+US-0401-AC11:
+  - gap: 只有申请批次标明适用哪类申请人；学费、入学条件等其他要求项怎样区分，查清各校官网后提出模型变更（Q-306）
 US-0401-AC10:
   - {at: obj.apply.program/项目代码, p: 学校给项目的代码}
   - {at: obj.apply.program_requirement/学费, p: 金额与计费方式}
@@ -708,5 +710,7 @@ US-0607-AC4:
 US-0607-AC5:
   - gap: 学生的英文姓名还没有写进模型，工单 40 编码前补（Q-302）
   - nonmodel: 隐去姓名的做法属于工程实现，见数据保护设计
+US-0607-AC6:
+  - gap: 学生身份、改正身份的活动和受影响的申请还没有写进模型，与英文姓名一起提出模型变更（Q-306）
 BR-44:
   - {at: rule.apply.same_name_needs_distinction, p: 该顾问名下已有同名学生的，填写区分说明才能建立}
