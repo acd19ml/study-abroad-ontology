@@ -4102,7 +4102,7 @@
     "name": "申请适用的要求"
    },
    "rel.apply.change_affects_application": {
-    "description": "个人变化影响本人的申请；项目要求变化影响适用该要求（项目、申请季）的所有申请",
+    "description": "个人变化影响本人的申请；项目要求变化影响适用该要求（项目、申请季）的所有申请。评估变化时建立，保留当时的结果，之后不重算",
     "name": "变化影响的申请"
    },
    "rel.apply.checklist_has_items": {
@@ -29659,7 +29659,7 @@
     "aliases": [],
     "fields": {
      "cardinality": "n:m",
-     "description": "个人变化影响本人的申请；项目要求变化影响适用该要求（项目、申请季）的所有申请",
+     "description": "个人变化影响本人的申请；项目要求变化影响适用该要求（项目、申请季）的所有申请。评估变化时建立，保留当时的结果，之后不重算",
      "from": "obj.apply.change",
      "kind": "association",
      "to": "obj.apply.application"
@@ -29669,7 +29669,9 @@
     "owner": null,
     "refs": [
      "US-1701-AC3",
-     "US-1701-AC4"
+     "US-1701-AC4",
+     "US-1701-AC6",
+     "Q-312"
     ]
    },
    "rel.apply.checklist_has_items": {
@@ -33330,5 +33332,5 @@
    ]
   }
  ],
- "version": "model-v0+21dc1e9"
+ "version": "model-v0+21dc1e9+dirty"
 }
