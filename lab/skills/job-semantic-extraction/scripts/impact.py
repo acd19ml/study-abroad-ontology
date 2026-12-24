@@ -19,7 +19,7 @@ from pathlib import Path
 
 import yaml
 
-from common import (all_docs, content_hash, evidence_ids, git_changed,
+from common import (UNPROVEN, all_docs, content_hash, evidence_ids, git_changed,
                     parse_conclusions, parse_repo_args, read_doc, read_source)
 
 
@@ -94,7 +94,7 @@ def cmd_reuse(a, checker: Checker) -> None:
         return
     for c in parse_conclusions(body):
         refs = evidence_ids(c["evidence"])
-        if c["confidence"] == "待采集" or not refs:
+        if c["confidence"] in UNPROVEN or not refs:
             redo.append(c["id"])
             continue
         entries = [deps.get(r) for r in refs]

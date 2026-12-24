@@ -57,7 +57,7 @@ def order_key(item):
     return (len(SHARED_TYPES), PURPOSES.index(p) if p in PURPOSES else len(PURPOSES), uid)
 
 
-KEY_FIELDS = ("app", "repo", "entry", "params", "target", "route", "schedule", "timing", "time_source")
+KEY_FIELDS = ("app", "repo", "entry", "dispatch", "target", "route", "plans", "timing")
 
 
 def sync(data: dict, state: str, handoff_file: str, only: list[str], repos: dict) -> str:
@@ -189,6 +189,8 @@ def main() -> None:
         for t in handoff["tasks"]:
             if t["id"] == uid and t["entry"] != fm.get("entry"):
                 sys.exit(f"文档入口与清单不一致，应为 {t['entry']}；清单有误时用 feedback 反馈")
+            if t["id"] == uid and t["timing"] != fm.get("timing"):
+                sys.exit(f"文档的定时依据与清单不一致，应为 {t['timing']}")
         u = unit(data, uid)
         u.pop("last_checked", None)
         u.update(status=PARTIAL if str(fm.get("status", "")).startswith("部分完成") else DONE, doc=str(a.doc), run=fm.get("run"), reason="")

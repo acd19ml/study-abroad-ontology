@@ -9,8 +9,9 @@ Commands:
   hash    --repos name=path --file PATH [--lines A-B]
                                             content hash for an evidence entry
   import-platform --out DIR --csv FILE --material MAT-1 --url-col 列名 [--name-col 列名] [--app-col 列名]
+                  [--keep-col 列名 ...]     keep plan id, expression, enabled, time zone … with the record
                                             add every row of a platform export to the reconcile records;
-                                            only exact matches on 应用 + 注册名 + 参数 are matched automatically
+                                            only exact matches on 应用 + 注册名 + 分派参数 + 计划参数 are matched automatically
 """
 from __future__ import annotations
 
@@ -29,12 +30,14 @@ from urllib.parse import parse_qsl, urlsplit
 
 import yaml
 
-from contract import (CONTRACT_VERSION, EVIDENCE_KINDS, PURPOSES, SHARED_TYPES, content_hash, decode, digest,
+from contract import (CONTRACT_VERSION, EVIDENCE_KINDS, PURPOSES, SHARED_TYPES, TRIGGER_UNKNOWN, content_hash, decode, digest,
                       handoff_fingerprint, parse_repo_args, read_source, snapshot, write_yaml)
 from scan import rule_files, rules_digest
 
-TIMINGS = ["时间触发关系已核实", "可调度实现已核实，时间未知", "触发方式未知"]
-TIME_SOURCES = {"仓内声明", "代码默认值", "平台导出", "无"}
+TIMINGS = ["时间触发关系已核实", "可调度实现已核实，时间未知", TRIGGER_UNKNOWN]
+PLAN_TYPES = {"cron", "固定频率", "固定延迟", "指定时间", "业务日历", "其他", "未知"}
+PLAN_SOURCES = {"仓内声明", "代码默认值", "平台导出"}
+PARAM_ROLES = {"已核实", "待判断"}
 ROUTES = {"直接处理", "分发", "消息", "存储过程", "其他系统", "未核实"}
 DISPOSITIONS = {"关联任务", "公共依据", "合并", "排除", "有安排但入口未核实", "待核实"}
 VERDICTS = {"已对应", "文档提及，代码待匹配", "仅有聚合描述", "身份或粒度待统一", "版本不可直接比较", "名称或描述差异"}
@@ -52,18 +55,63 @@ def load(out: str | Path) -> dict:
     return yaml.safe_load(p.read_text(encoding="utf-8")) or {}
 
 
-def params_of(t: dict) -> dict:
-    p = t.get("params") or {}
-    return p if isinstance(p, dict) else {}
+def text_map(v) -> dict[str, str]:
+    return {str(k): str(x) for k, x in v.items()} if isinstance(v, dict) else {}
 
 
 def task_key(t: dict) -> tuple:
-    return (t.get("app"), t.get("entry"), tuple(sorted((str(k), str(v)) for k, v in params_of(t).items())))
+    return (t.get("app"), t.get("entry"), tuple(sorted(text_map(t.get("dispatch")).items())))
 
 
 def covers(rule: dict, h: dict) -> bool:
     return (rule.get("rule") in ("*", h["rule"]) and rule.get("source") in ("*", h["source"])
             and fnmatch(h["path"], str(rule.get("path"))))
+
+
+def check_params(bad, who: str, field: str, v) -> None:
+    if v is not None and not isinstance(v, dict):
+        bad("身份与证据", f"{who} 的 {field} 须为键值对")
+        return
+    for k, x in (v or {}).items():
+        if not isinstance(x, str):
+            bad("身份与证据", f"{who} 的参数 {k} 须加引号写成字符串，避免 001 变成 1")
+
+
+def check_plans(bad, t: dict, evidence_ids: set[str]) -> None:
+    i, plans = t.get("id"), t.get("plans") or []
+    for k, n in Counter(p.get("key") for p in plans).items():
+        if not k or n > 1:
+            bad("身份与证据", f"{i} 的计划标识缺失或重复：{k}")
+    for p in plans:
+        who = f"{i} 的计划 {p.get('key')}"
+        if p.get("type") not in PLAN_TYPES:
+            bad("身份与证据", f"{who} 类型非法：{p.get('type')}")
+        if p.get("source") not in PLAN_SOURCES:
+            bad("身份与证据", f"{who} 来源非法：{p.get('source')}")
+        if p.get("type") != "未知" and not p.get("expression"):
+            bad("身份与证据", f"{who} 缺少时间原文；不知道时间时类型写“未知”")
+        if not p.get("description"):
+            bad("身份与证据", f"{who} 缺少说明")
+        if "enabled" in p and not isinstance(p["enabled"], bool):
+            bad("身份与证据", f"{who} 的 enabled 只能是 true 或 false；不知道就不写")
+        if p.get("source") == "平台导出" and not p.get("environment"):
+            bad("身份与证据", f"{who} 取自平台导出，须写明环境，不清楚写“未注明”")
+        if not p.get("evidence"):
+            bad("身份与证据", f"{who} 没有证据")
+        for e in p.get("evidence") or []:
+            if e not in evidence_ids:
+                bad("身份与证据", f"{who} 引用了不存在的证据 {e}")
+        check_params(bad, who, "bindings", p.get("bindings"))
+        both = set(text_map(p.get("bindings"))) & set(text_map(t.get("dispatch")))
+        if both:
+            bad("身份与证据", f"{who}：参数 {sorted(both)} 不能既决定做什么又只作计划参数")
+    known = any(p.get("type") != "未知" for p in plans)
+    if t.get("timing") == TIMINGS[0] and not known:
+        bad("身份与证据", f"{i} 时间触发已核实，却没有任何已知时间的计划")
+    if t.get("timing") == TIMINGS[1] and known:
+        bad("身份与证据", f"{i} 已有已知时间的计划，定时依据不应写“时间未知”")
+    if (t.get("dispatch") or any(p.get("bindings") for p in plans)) and not t.get("param_role"):
+        bad("身份与证据", f"{i} 带参数，须写 param_role：参数作用读过代码写“已核实”，否则“待判断”")
 
 
 def run_checks(out: Path, inv: dict, repos: dict) -> dict:
@@ -115,23 +163,18 @@ def run_checks(out: Path, inv: dict, repos: dict) -> dict:
     # tasks and evidence
     if len({task_key(t) for t in tasks}) != len(tasks):
         dup = [k for k, n in Counter(map(task_key, tasks)).items() if n > 1]
-        bad("身份与证据", f"“应用 + 入口 + 参数”重复：{dup}")
+        bad("身份与证据", f"“应用 + 入口 + 分派参数”重复：{dup}")
     for t in tasks:
         i = t.get("id")
-        for k in ("name", "app", "repo", "entry", "entry_path", "target", "route", "purpose", "timing", "time_source", "evidence"):
+        for k in ("name", "app", "repo", "entry", "entry_path", "target", "route", "purpose", "timing", "evidence"):
             if not t.get(k):
                 bad("身份与证据", f"{i} 缺少 {k}")
-        if t.get("params") is not None and not isinstance(t["params"], dict):
-            bad("身份与证据", f"{i} 的 params 须为键值对")
-        for k, v in params_of(t).items():
-            if not isinstance(v, str):
-                bad("身份与证据", f"{i} 的参数 {k} 须加引号写成字符串，避免 001 变成 1")
-        for k, allowed in (("purpose", PURPOSES), ("timing", TIMINGS), ("time_source", TIME_SOURCES), ("route", ROUTES)):
+        check_params(bad, str(i), "dispatch", t.get("dispatch"))
+        check_plans(bad, t, evidence_ids)
+        for k, allowed in (("purpose", PURPOSES), ("timing", TIMINGS), ("param_role", PARAM_ROLES), ("route", ROUTES)):
             for v in (t.get(k) if isinstance(t.get(k), list) else [t.get(k)]):
                 if v and v not in allowed:
                     bad("身份与证据", f"{i} 的 {k} 取值非法：{v}")
-        if t.get("timing") == TIMINGS[0] and t.get("time_source") == "无":
-            bad("身份与证据", f"{i} 时间触发已核实，却没有时间来源")
         if t.get("repo") not in source_ids:
             bad("身份与证据", f"{i} 的 repo {t.get('repo')} 不在来源中")
         for e in t.get("evidence") or []:
@@ -301,19 +344,23 @@ def table(header: list[str], rows: list[list]) -> list[str]:
             *("| " + " | ".join(map(cell, r)) + " |" for r in rows), ""]
 
 
-def timing_text(t: dict) -> str:
-    s = t.get("timing", "")
-    if t.get("schedule"):
-        s += f"；{t['schedule']}"
-    if t.get("time_source") == "代码默认值":
-        s += "；默认值已知，生效值未知"
-    elif t.get("time_source") == "平台导出":
-        s += "；取自平台导出"
-    return s
+def plan_row(t: dict, p: dict) -> list:
+    source = p.get("source", "") + ("（生效值未知）" if p.get("source") == "代码默认值" else "")
+    enabled = {True: "已启用", False: "已停用"}.get(p.get("enabled"), "未知")
+    return [t.get("id"), p.get("key"), p.get("type"), p.get("expression"), p.get("description"), p.get("timezone") or "未知",
+            f"{source} {p.get('environment') or ''}".strip(), enabled, p.get("bindings") or "无", p.get("evidence")]
+
+
+def task_row(t: dict) -> list:
+    params = cell(t.get("dispatch") or "无") + ("（参数作用待判断）" if t.get("param_role") == "待判断" else "")
+    entry = f"{t.get('entry_path')} {t.get('entry')}" + (f"；另有入口：{'，'.join(t['other_entries'])}" if t.get("other_entries") else "")
+    return [t.get("id"), t.get("name"), f"{t.get('app')}/{t.get('repo')}", entry, params, t.get("target"), t.get("purpose"), t.get("timing"), t.get("evidence")]
 
 
 def render(out: Path, inv: dict, closure: dict) -> str:
-    tasks, findings = inv.get("tasks") or [], inv.get("findings") or []
+    everything, findings = inv.get("tasks") or [], inv.get("findings") or []
+    tasks = [t for t in everything if t.get("timing") != TRIGGER_UNKNOWN]
+    unsure = [t for t in everything if t.get("timing") == TRIGGER_UNKNOWN]
     stale = closure.get("records") != digest(inv)
     L = ["# 定时任务清单", ""]
     if stale:
@@ -324,7 +371,10 @@ def render(out: Path, inv: dict, closure: dict) -> str:
     timing = Counter(t.get("timing") for t in tasks)
     waiting = sum(f.get("disposition") == "有安排但入口未核实" for f in findings)
     L += table(["统计项", "数量"], [
-        ["任务（主表行数）", len(tasks)], *[[f"其中：{k}", timing.get(k, 0)] for k in TIMINGS],
+        ["定时任务（主表行数）", len(tasks)], *[[f"其中：{k}", timing.get(k, 0)] for k in TIMINGS[:2]],
+        ["参数作用待判断，任务数可能变化", sum(t.get("param_role") == "待判断" for t in tasks)],
+        ["调度计划", sum(len(t.get("plans") or []) for t in tasks)],
+        ["触发方式未知（不计入定时任务）", len(unsure)],
         ["代码入口", len({(t.get('app'), t.get('entry')) for t in tasks})],
         ["实际处理位置", len({t.get('target') for t in tasks if t.get('route') != '未核实'})],
         *[[f"用途：{p}", sum(t.get("purpose") == p for t in tasks)] for p in PURPOSES],
@@ -337,9 +387,14 @@ def render(out: Path, inv: dict, closure: dict) -> str:
     L += table(["材料编号", "类型", "位置", "导出日期", "对应代码版本", "使用方式"],
                [[m.get("id"), m.get("kind"), m.get("location"), m.get("exported_at"), m.get("version", "未知"), m.get("use")] for m in inv.get("materials") or []])
     L += ["## 二、任务主表", ""]
-    L += table(["任务编号", "名称线索", "应用及代码仓", "入口", "区分条件", "实际处理位置", "用途", "定时依据情况", "依据"],
-               [[t.get("id"), t.get("name"), f"{t.get('app')}/{t.get('repo')}", f"{t.get('entry_path')} {t.get('entry')}", t.get("params") or "无",
-                 t.get("target"), t.get("purpose"), timing_text(t), t.get("evidence")] for t in tasks])
+    header = ["任务编号", "名称线索", "应用及代码仓", "入口", "分派参数", "实际处理位置", "用途", "定时依据情况", "依据"]
+    L += table(header, [task_row(t) for t in tasks])
+    if unsure:
+        L += ["触发方式未知，不计入定时任务，照常交付挖掘：", ""] + table(header, [task_row(t) for t in unsure])
+    plans = [plan_row(t, p) for t in everything for p in t.get("plans") or []]
+    if plans:
+        L += ["调度计划：", ""]
+        L += table(["任务编号", "计划标识", "类型", "时间原文", "说明", "时区", "来源与环境", "启用状态", "计划参数", "依据"], plans)
     if inv.get("retired"):
         L += table(["停用编号", "原因", "指向"], [[r.get("id"), r.get("reason"), r.get("to")] for r in inv["retired"]])
     L += ["## 三、发现与处置", "", "逐条命中见 `_state/hits.jsonl`。", ""]
@@ -377,11 +432,18 @@ def platform_key(url: str) -> tuple[str, str, dict]:
     return u.path.rstrip("/").rsplit("/", 1)[-1], u.path, dict(parse_qsl(u.query, keep_blank_values=True))
 
 
+def known_binding(t: dict, params: dict) -> bool:
+    """The address parameters left after dispatch must be the ones recorded on one of the task's plans."""
+    rest = {k: v for k, v in params.items() if k not in text_map(t.get("dispatch"))}
+    plans = [text_map(p.get("bindings")) for p in t.get("plans") or []]
+    return rest in plans or (not rest and not plans)
+
+
 def import_platform(out: Path, inv: dict, a) -> None:
     text = decode(Path(a.csv).read_bytes())
     first = text.splitlines()[0]
     rows = list(csv.DictReader(io.StringIO(text), delimiter=max(",\t;", key=first.count)))
-    for col in filter(None, (a.url_col, a.name_col, a.app_col)):
+    for col in filter(None, (a.url_col, a.name_col, a.app_col, *a.keep_col)):
         if rows and col not in rows[0]:
             sys.exit(f"没有列“{col}”，现有列：{list(rows[0])}")
     if a.material not in {m.get("id") for m in inv.get("materials") or []}:
@@ -399,13 +461,16 @@ def import_platform(out: Path, inv: dict, a) -> None:
         known.add(row_id)
         name, path, params = platform_key(url)
         cands = [t for t in inv.get("tasks") or [] if url and name in (t.get("register"), t.get("entry"))
-                 and {str(k): str(v) for k, v in params_of(t).items()} == params]
-        exact = [t for t in cands if (t.get("app") == app if app is not None else f"/{t.get('app')}/" in path or CLASS_NAME.fullmatch(url))]
+                 and text_map(t.get("dispatch")).items() <= params.items()]
+        exact = [t for t in cands if known_binding(t, params) and (t.get("app") == app if app is not None else f"/{t.get('app')}/" in path or CLASS_NAME.fullmatch(url))]
         rec = {"id": f"CMP-{a.material}-{row_id[2:]}", "material": a.material, "source_row": row_id,
-               "item": f"第 {n} 行 {label} {url}".strip(), "refs": [], "verdict": None, "reason": ""}
+               "item": f"第 {n} 行 {label} {url}".strip(), "refs": [], "verdict": None, "reason": "",
+               **({"fields": {c: (row.get(c) or "").strip() for c in a.keep_col}} if a.keep_col else {})}
         if len(exact) == 1:
-            rec.update(refs=[exact[0]["id"]], verdict="已对应", reason="应用、注册名和参数完全一致")
+            rec.update(refs=[exact[0]["id"]], verdict="已对应", reason="应用、注册名、分派参数和计划参数完全一致")
             matched += 1
+        elif cands and not any(known_binding(t, params) for t in cands):
+            rec["reason"] = "入口对得上，但清单中没有这组计划参数：" + "，".join(t["id"] for t in cands)
         elif cands:
             rec["reason"] = "候选（须核实应用或参数）：" + "，".join(t["id"] for t in cands)
         recs.append(rec)
@@ -430,7 +495,8 @@ def publish(out: Path, inv: dict, closure: dict) -> None:
     if not target.exists():
         write_yaml(target, handoff)
     write_yaml(out / "handoff" / "latest.yaml", yaml.safe_load(target.read_text(encoding="utf-8")))
-    print(f"已发布 {target}（{closure['status']}，任务 {len(handoff['tasks'])} 个）")
+    unsure = sum(t.get("timing") == TRIGGER_UNKNOWN for t in handoff["tasks"])
+    print(f"已发布 {target}（{closure['status']}，定时任务 {len(handoff['tasks']) - unsure} 个，触发方式未知 {unsure} 个）")
 
 
 def main() -> None:
@@ -443,6 +509,7 @@ def main() -> None:
     ap.add_argument("--url-col")
     ap.add_argument("--name-col")
     ap.add_argument("--app-col")
+    ap.add_argument("--keep-col", nargs="*", default=[])
     ap.add_argument("--file")
     ap.add_argument("--lines")
     a = ap.parse_args()

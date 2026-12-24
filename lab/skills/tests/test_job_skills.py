@@ -88,8 +88,10 @@ class Flow(unittest.TestCase):
 
         def task(i, arg):
             return {"id": i, "name": arg, "app": "library", "repo": "app", "entry": "SyncEntry#run", "register": "sync",
-                    "entry_path": "src/SyncEntry.java", "params": {"arg": arg}, "target": arg, "route": "分发", "purpose": "技术支撑",
-                    "timing": "时间触发关系已核实", "time_source": "仓内声明", "schedule": "每隔 60，单位未核实", "evidence": ["E-1", "E-2"]}
+                    "entry_path": "src/SyncEntry.java", "dispatch": {"arg": arg}, "param_role": "已核实", "target": arg, "route": "分发", "purpose": "技术支撑",
+                    "timing": "时间触发关系已核实",
+                    "plans": [{"key": f"sync-{arg}", "type": "固定频率", "expression": "period: 60", "description": "每隔 60，单位未核实",
+                               "source": "仓内声明", "evidence": ["E-2"]}], "evidence": ["E-1", "E-2"]}
         return {
             "sources": [{"id": r, "app": "library", "name": r, "location": r, "snapshot": snaps[r], "scope": "全部"} for r in ("app", "common")],
             "clocks": [{"repo": "app", "name": "公司平台", "status": "在用"}, {"repo": "common", "name": "默认时间登记", "status": "在用"}],
@@ -116,19 +118,24 @@ class Flow(unittest.TestCase):
     def doc(self, fp, snap, extra=""):
         tier1 = [f"{c}{i}" for c, n in (("A", 8), ("B", 6), ("C", 4), ("F", 4)) for i in range(1, n + 1)] + ["G1"]
         must = ["ENG-PAGING", "ENG-LOSS", "ENG-STOP", "ENG-UNBOUNDED"]
+        none = lambda codes: "\n".join(f"| {i} | x | 未发现 | 归 | 未发现 | 查过入口 |" for i in codes)
         head = "| 编号 | 项 | 内容 | 取法 | 置信度 | 证据 |\n|---|---|---|---|---|---|\n"
         fm = {"unit_id": "T-001", "unit_type": "job", "names": {"业务名": "同步书架"}, "entry": "SyncEntry#run", "purpose": "技术支撑",
-              "in_use": "未确认", "status": "完成", "shared_units": [],
-              "run": {"run_id": "r1", "inventory_fingerprint": fp, "skill_version": "0.3", "model": "m", "sources": {"app": snap}},
+              "timing": "时间触发关系已核实", "in_use": "未确认", "status": "完成", "shared_units": [],
+              "run": {"run_id": "r1", "inventory_fingerprint": fp, "skill_version": "0.4", "model": "m", "sources": {"app": snap}},
               "evidence": [{"id": "E-1", "source": "app", "path": "src/ShelfSync.java", "symbol": "ShelfSync#sync", "lines": "4-4", "kind": "代码",
                             "hash": self.hash("app", "src/ShelfSync.java", "4-4")},
                            {"id": "E-2", "source": "app", "path": "src/ShelfSync.java", "symbol": "ShelfSync#sync", "lines": "5-5", "kind": "代码",
                             "hash": self.hash("app", "src/ShelfSync.java", "5-5")}]}
         body = ["# 同步书架", "## 1 任务做什么", "更新书架缓存。〔编号 SUM-1｜取法 归｜置信度 推断｜证据 E-2〕" + extra, "## 2 什么时候执行", "无",
-                "## 3 每次处理哪些事项", head + "| RL-1 | 排除 | 已关闭的书架不处理 | 归 | 推断 | E-1 |", "## 4 按什么顺序处理", "无",
-                "## 5 遵循哪些业务规则", "无", "## 6 改变什么、影响谁", "无", "## 7 没处理成功怎么办",
-                head + "\n".join(f"| {i} | x | 未发现 | 归 | 待采集 | 查过入口 |" for i in ("IS-ENTRY", "IS-SILENT", "IS-STALL")),
-                "## 8 仍未核实的内容", "无", "## 9 依据区", head + "\n".join(f"| {i} | x | 未发现 | 归 | 待采集 | 查过入口 |" for i in tier1 + must),
+                "## 3 每次处理哪些事项", head + none(("SEL-TIME", "SEL-EDGE", "SEL-NULL", "SEL-RECHECK")),
+                "## 4 按什么顺序处理", "### 挑选书架", "#### 规则：关闭的书架不处理", "- 适用条件：每个书架", "- 判断：书架是否已关闭",
+                "- 满足时：跳过这个书架", "- 不满足时：更新它的缓存", "〔编号 RL-1｜取法 归｜置信度 推断｜证据 E-1〕",
+                "## 5 参数和配置怎样影响处理", "| 参数 | 含义 | 是否必填 | 默认值 | 允许范围 | 不传或为空时 | 谁覆盖谁 | 证据 |\n|---|---|---|---|---|---|---|---|\n"
+                "| 同步对象（syncArg） | 同步哪类数据 | 是 | 无 | 待采集 | 待采集 | 无 | E-1 |", "## 6 改变什么、影响谁", "无", "## 7 没处理成功怎么办",
+                head + none(("IS-ENTRY", "IS-SILENT", "IS-STALL", "RE-SCOPE", "RE-ALLOWED", "RE-AUTO", "RE-EFFECT")),
+                "## 8 仍未核实的内容", "无", "## 9 依据区", head + none(tier1 + must), "",
+                "| 关系 | 目标 | 条件 | 适用计划 | 证据 |\n|---|---|---|---|---|\n| 写 | 书架缓存 | 未关闭 | 全部 | E-2 |",
                 "", "| 证据编号 | 支持什么 | 位置 | 关键原文 |\n|---|---|---|---|\n| E-1 | 排除条件 | a | `a \\| b` |\n| E-2 | 动作 | b | y |", ""]
         return "---\n" + yaml.safe_dump(fm, allow_unicode=True, sort_keys=False) + "---\n" + "\n".join(body)
 
@@ -166,12 +173,12 @@ class Flow(unittest.TestCase):
         self.check(2)
 
         dup = json.loads(json.dumps(inv))
-        dup["tasks"][1]["params"] = {"arg": "shelfJob"}
+        dup["tasks"][1]["dispatch"] = {"arg": "shelfJob"}
         self.save(dup)
         self.assertIn("重复", self.check(1))
         self.assertIn("核验失败", run(INV / "inventory.py", "publish", "--out", self.inv, code=1))
         num = json.loads(json.dumps(inv))
-        num["tasks"][0]["params"] = {"arg": 1}
+        num["tasks"][0]["dispatch"] = {"arg": 1}
         self.save(num)
         self.assertIn("加引号", self.check(1))
 
@@ -186,13 +193,59 @@ class Flow(unittest.TestCase):
         inv["materials"] = [{"id": "MAT-1", "kind": "平台任务清单", "location": "x", "exported_at": "2026-01-01"}]
         self.save(inv)
         csv = self.root / "p.csv"
-        csv.write_text("名称\tURL\n书架\thttp://h/library/cb/sync?arg=shelfJob\n别的应用\thttp://h/other/cb/sync?arg=bookJob\n旧任务\thttp://h/library/cb/old\n", encoding="utf-8")
+        csv.write_text("名称\tURL\n书架\thttp://h/library/cb/sync?arg=shelfJob\n别的应用\thttp://h/other/cb/sync?arg=bookJob\n旧任务\thttp://h/library/cb/old\n补跑\thttp://h/library/cb/sync?arg=bookJob&days=3\n", encoding="utf-8")
         args = ("import-platform", "--out", self.inv, "--csv", csv, "--material", "MAT-1", "--url-col", "URL", "--name-col", "名称")
         self.assertIn("自动对应 1 行", run(INV / "inventory.py", *args))
         self.assertIn("导入 0 行", run(INV / "inventory.py", *args))
         out = self.check(2)
         self.assertIn("T-002 不在平台清单中", out)
         self.assertIn("旧任务", out)
+        recs = yaml.safe_load((self.inv / "_state/inventory.yaml").read_text(encoding="utf-8"))["reconcile"]
+        self.assertIn("没有这组计划参数：T-002", next(r["reason"] for r in recs if "补跑" in r["item"]))
+
+    def test_several_plans_belong_to_one_task(self):
+        inv = self.inventory()
+        plan = inv["tasks"][1]["plans"][0]
+        inv["tasks"][1]["plans"] = [{**plan, "key": k, "bindings": {"org": k}} for k in ("north", "south")]
+        inv["tasks"][1]["plans"].append({"key": "p3", "type": "未知", "description": "平台有登记，时间未知", "source": "平台导出",
+                                         "environment": "未注明", "bindings": {"org": "east"}, "evidence": ["E-2"]})
+        inv["materials"] = [{"id": "MAT-1", "kind": "平台任务清单", "location": "x", "exported_at": "2026-01-01"}]
+        inv["code_only"] = [{"task": "T-001", "whereabouts": "暂不能判断"}]
+        self.save(inv)
+        csv = self.root / "p.csv"
+        csv.write_text("n,u,on\n" + "".join(f"{o},http://h/library/cb/sync?arg=bookJob&org={o},Y\n" for o in ("north", "south", "east")), encoding="utf-8")
+        self.assertIn("自动对应 3 行", run(INV / "inventory.py", "import-platform", "--out", self.inv, "--csv", csv, "--material", "MAT-1",
+                                       "--url-col", "u", "--name-col", "n", "--keep-col", "on"))
+        self.check(0)
+        run(INV / "inventory.py", "render", "--out", self.inv)
+        text = (self.inv / "inventory.md").read_text(encoding="utf-8")
+        self.assertIn("| 定时任务（主表行数） | 2 |", text)
+        self.assertIn("| 调度计划 | 4 |", text)
+        self.assertEqual(yaml.safe_load((self.inv / "_state/inventory.yaml").read_text(encoding="utf-8"))["reconcile"][0]["fields"], {"on": "Y"})
+
+    def test_plan_rules(self):
+        base = self.inventory()
+
+        def broken(**change):
+            inv = json.loads(json.dumps(base))
+            inv["tasks"][0]["plans"][0].update(change)
+            self.save(inv)
+            return self.check(1)
+        self.assertIn("没有任何已知时间", broken(type="未知"))
+        self.assertIn("只能是 true 或 false", broken(enabled="未知"))
+        self.assertIn("须写明环境", broken(source="平台导出"))
+        self.assertIn("既决定做什么又只作计划参数", broken(bindings={"arg": "x"}))
+
+    def test_unknown_trigger_is_not_counted(self):
+        inv = self.inventory()
+        inv["tasks"][1].update(timing="触发方式未知", plans=[])
+        self.save(inv)
+        self.check(0)
+        self.assertIn("定时任务 1 个，触发方式未知 1 个", run(INV / "inventory.py", "publish", "--out", self.inv))
+        self.assertIn("| 定时任务（主表行数） | 1 |", (self.inv / "inventory.md").read_text(encoding="utf-8"))
+        state = self.sem / "_state"
+        run(SEM / "progress.py", "init", "--state", state, "--handoff", self.inv / "handoff/latest.yaml")
+        self.assertIn("T-002", run(SEM / "progress.py", "next", "--state", state))  # still mined
 
     def test_mining_only_needs_the_handoff(self):
         inv = self.inventory()
@@ -277,6 +330,17 @@ class Flow(unittest.TestCase):
         self.assertIn("E-9", joined)
         self.assertIn("B2", joined)
         self.assertIn("cachePut", "\n".join(rep["warnings"]))
+        self.assertNotIn("syncArg", "\n".join(rep["warnings"]))  # parameter names may appear in the parameter table
+
+        def errors(old, new):
+            self.assertIn(old, text)
+            p.write_text(text.replace(old, new), encoding="utf-8")
+            return "\n".join(json.loads(run(SEM / "validate_doc.py", p, "--repos", *self.repos, code=1))["errors"])
+        self.assertIn("缺少“不满足时”", errors("- 不满足时：更新它的缓存\n", ""))
+        self.assertIn("“待采集”只用于缺来源", errors("| RE-AUTO | x | 未发现 | 归 | 未发现 |", "| RE-AUTO | x | 未发现 | 归 | 待采集 |"))
+        self.assertIn("必答项缺失：SEL-EDGE", errors("| SEL-EDGE |", "| ZZ |"))
+        self.assertIn("关系只能是", errors("| 写 | 书架缓存 |", "| 有关 | 书架缓存 |"))
+        self.assertIn("“谁覆盖谁”为空", errors("| 待采集 | 待采集 | 无 | E-1 |", "| 待采集 | 待采集 |  | E-1 |"))
 
 
 if __name__ == "__main__":

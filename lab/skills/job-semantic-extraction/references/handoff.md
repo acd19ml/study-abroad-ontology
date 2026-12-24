@@ -1,4 +1,4 @@
-# 交接契约（版本 1）
+# 交接契约（版本 2）
 
 `job-inventory` 和 `job-semantic-extraction` 各自运行，互不调用，也不要求同时在线。两者只通过文件交接：
 
@@ -20,7 +20,7 @@ job-inventory  ◀──  feedback.yaml（可选材料）──  job-semantic-ex
 | `contract_version`、`fingerprint`、`published_at` | 契约版本、内容指纹、发布时间 |
 | `status`、`checks`、`gaps` | 发现状态、各项检查结果、缺口 |
 | `sources`、`materials`、`clocks` | 代码快照、离线材料、各仓的时钟 |
-| `tasks` | 入口已核实的任务 |
+| `tasks` | 入口已核实的任务，含分派参数 `dispatch` 和计划列表 `plans`。`timing` 为“触发方式未知”的照常挖掘，但不计入定时任务 |
 | `evidence` | 任务身份的证据 |
 | `shared_units` | 发现时认出的框架、分发器和基类 |
 | `unverified` | 有安排但入口未核实、待核实的项；不能当任务挖掘 |
@@ -40,7 +40,7 @@ job-inventory  ◀──  feedback.yaml（可选材料）──  job-semantic-ex
 |---|---|
 | 漏检 | 入口或分发目标没有出现在任务、未核实项和缺口中 |
 | 缺口得到解答 | 找到了清单已列缺口的答案 |
-| 粒度调整 | 读懂后发现应拆分或归并 |
+| 粒度调整 | 读懂后发现应拆分或归并，包括参数其实只影响处理范围 |
 | 入口或归类有误 | 入口、参数、用途等与代码不符 |
 
 清单侧何时处理反馈由它自己的调度决定。

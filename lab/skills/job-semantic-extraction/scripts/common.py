@@ -19,14 +19,19 @@ REFERENCES = SKILL_DIR / "references"
 CONCLUSION_HEADER = ["编号", "项", "内容", "取法", "置信度", "证据"]
 EVIDENCE_HEADER = ["证据编号", "支持什么", "位置", "关键原文"]
 METHOD_VALUES = {"抄", "转", "推", "归", "生", "约定"}
-CONFIDENCE_VALUES = {"确定", "推断", "约定", "待采集", "冲突"}
+CONFIDENCE_VALUES = {"确定", "推断", "约定", "未发现", "待采集", "冲突"}  # 未发现: looked, not there; 待采集: source missing
+UNPROVEN = {"未发现", "待采集"}
+PARAM_HEADER = ["参数", "含义", "是否必填", "默认值", "允许范围", "不传或为空时", "谁覆盖谁", "证据"]
+RELATION_HEADER = ["关系", "目标", "条件", "适用计划", "证据"]
+RELATIONS = {"读", "写", "触发", "依赖", "调用"}
+RULE_LABELS = ["适用条件", "判断", "满足时", "不满足时"]
 
 JOB_HEADINGS = [
     "## 1 任务做什么",
     "## 2 什么时候执行",
     "## 3 每次处理哪些事项",
     "## 4 按什么顺序处理",
-    "## 5 遵循哪些业务规则",
+    "## 5 参数和配置怎样影响处理",
     "## 6 改变什么、影响谁",
     "## 7 没处理成功怎么办",
     "## 8 仍未核实的内容",
@@ -102,6 +107,20 @@ def parse_evidence_table(body: str) -> dict[str, dict]:
     for _, cells in _tables(body, EVIDENCE_HEADER):
         cells = (cells + [""] * 4)[:4]
         out[cells[0]] = dict(zip(["id", "supports", "at", "quote"], cells))
+    return out
+
+
+def table_rows(body: str, header: list[str]) -> list[tuple[int, dict]]:
+    return [(n, dict(zip(header, (cells + [""] * len(header))[:len(header)]))) for n, cells in _tables(body, header)]
+
+
+def rule_blocks(body: str) -> list[tuple[int, str, str]]:
+    """[(line, name, text)] for every '#### 规则：…' block, up to the next heading."""
+    out, lines = [], body.splitlines()
+    for i, line in enumerate(lines):
+        if line.startswith("#### 规则："):
+            end = next((j for j in range(i + 1, len(lines)) if lines[j].startswith("#")), len(lines))
+            out.append((i + 1, line[len("#### 规则："):].strip(), "\n".join(lines[i + 1:end])))
     return out
 
 

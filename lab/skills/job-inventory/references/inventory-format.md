@@ -17,13 +17,16 @@ tasks:
     entry: 〈类#方法〉
     register: 〈注册名、Bean 名或作业类全名，用于和平台清单对应〉
     entry_path: 〈入口文件〉
-    params: {jobId: "001"}       # 值一律加引号；没有参数写 {}
+    other_entries: [〈做同一件事的其他入口，如手工重跑〉]   # 没有就省略
+    dispatch: {jobId: "001"}     # 决定做什么的参数；值一律加引号，没有写 {}
+    param_role: 已核实           # 带参数时必填：已核实 | 待判断
     target: 〈处理器、过程、外部系统；不知道时写断点〉
     route: 分发                  # 可写列表，表示依次经过
     purpose: 业务
     timing: 时间触发关系已核实
-    time_source: 仓内声明
-    schedule: 〈时间原文和含义〉
+    plans:                       # 一条计划一项；完全没有线索写 []
+      - {key: PLAN-1, type: cron, expression: "0 0 2 * * ?", description: 〈含义、适用范围〉, timezone: 〈有依据才写〉,
+         source: 仓内声明, environment: 〈平台导出必填〉, enabled: true, bindings: {org: "A"}, evidence: [E-002]}
     shared_units: [dispatcher-x]
     evidence: [E-001, E-002]
 evidence:
@@ -32,7 +35,7 @@ findings:
   - {id: F-001, at: 〈位置〉, how: 〈怎么发现的〉, disposition: 关联任务, refs: [T-001], reason: 〈理由〉, hits: [H-…]}
   - {id: F-002, at: 〈目录〉, how: 反查, disposition: 排除, refs: [], reason: 〈理由〉, covers: [{rule: R03, source: repo-a, path: "src/test/*"}]}
 reconcile:
-  - {id: CMP-001, material: MAT-001, item: 〈原记录〉, refs: [T-001], verdict: 已对应, reason: 〈依据〉}
+  - {id: CMP-001, material: MAT-001, item: 〈原记录〉, refs: [T-001], verdict: 已对应, reason: 〈依据〉}   # 导入时用 --keep-col 保留的列在 fields 中
 code_only:                       # 有平台清单时，清单中没有的任务
   - {task: T-002, whereabouts: 暂不能判断, reason: ""}
 shared_units:
@@ -55,7 +58,9 @@ checks:
 | `clocks.status` | 在用、只有依赖未装配、有用法但无源码、没有认出时钟 |
 | `purpose` | 业务（处理业务对象或业务状态）、技术支撑（如缓存同步）、框架维护（如消息清理）、迁移、待判断 |
 | `timing` | 时间触发关系已核实；可调度实现已核实，时间未知；触发方式未知 |
-| `time_source` | 仓内声明、代码默认值、平台导出、无 |
+| `plans.type` | cron、固定频率（从上次开始算）、固定延迟（从上次结束算）、指定时间、业务日历、其他（已知但不属于前几种）、未知（知道有计划，不知道时间） |
+| `plans.source` | 仓内声明、代码默认值、平台导出 |
+| `plans.enabled` | true、false；没有证据就不写，表示未知。true 只表示配置为启用，不表示运行成功 |
 | `route` | 直接处理、分发、消息、存储过程、其他系统、未核实 |
 | `disposition` | 关联任务、公共依据、合并、排除、有安排但入口未核实、待核实 |
 | `verdict` | 已对应；文档提及，代码待匹配；仅有聚合描述；身份或粒度待统一；版本不可直接比较；名称或描述差异 |
@@ -68,6 +73,9 @@ checks:
 
 - 任务编号一旦使用就不改、不复用。入口移动后仍是同一任务的，保留编号；拆分或归并的旧编号写入 `retired`。
 - 每个任务至少有一条证据指向 `entry_path`。
+- 同一段程序按不同组织、天数或批量运行：一个任务，多条计划。计划中一次运行遍历全部组织：一条计划，不展开。
+- 不同环境的计划分开写。两个来源说法不同又分不清谁生效时，两条都留，在说明中写明冲突。
+- 知道时间的计划至少有一条时，`timing` 才能写“时间触发关系已核实”。
 - 离线导出作证据时，`source` 写材料编号，检查时用 `--repos MAT-001=<导出文件所在目录>`。
 - “有安排但入口未核实”和“待核实”默认影响闭合。能证明它不会带来别的任务时，加 `affects_set: false` 并在理由中说明。
 - `covers` 的 `path` 支持 `*`，可跨目录。受阻文件的规则编号是 `BLOCKED`。

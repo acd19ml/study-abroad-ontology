@@ -14,10 +14,11 @@ from pathlib import Path
 
 import yaml
 
-CONTRACT_VERSION = 1
+CONTRACT_VERSION = 2
 PURPOSES = ["业务", "待判断", "技术支撑", "框架维护", "迁移"]  # processing order
 SHARED_TYPES = ["framework", "dispatcher", "base", "table"]  # processing order
 EVIDENCE_KINDS = {"代码", "注释", "登记", "配置", "表结构", "提交历史", "过程源码", "平台导出"}
+TRIGGER_UNKNOWN = "触发方式未知"  # handed over, but never counted as a scheduled task
 STATUSES = {"范围内已闭合", "尚未闭合"}  # a failed inventory is never published
 FEEDBACK_KINDS = ["漏检", "缺口得到解答", "粒度调整", "入口或归类有误"]
 SKIP_DIRS = {".git", ".svn", "target", "build", "node_modules"}
