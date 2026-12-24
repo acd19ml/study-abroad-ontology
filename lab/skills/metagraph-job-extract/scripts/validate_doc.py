@@ -17,17 +17,19 @@ import re
 import sys
 from pathlib import Path
 
-from common import (EVIDENCE_KINDS, GAP_HEADER, METHOD_VALUES, PURPOSES, RECORD_HEADINGS, RELATION_HEADER, RELATIONS,
+from common import (CONDITION_HEADER, EVIDENCE_KINDS, GAP_HEADER, METHOD_VALUES, PURPOSES, RECORD_HEADINGS, RELATION_HEADER, RELATIONS,
                     SHARED_HEADINGS, SHARED_TYPES, STATES, UNPROVEN, content_hash, evidence_ids, is_task_doc,
                     parse_conclusions, parse_evidence_table, parse_repo_args, read_doc, read_source, record_path,
                     split_list, table_rows, tier1_codes)
-from contract import TIMINGS
+from contract import TIMINGS, TRIGGER_REF, TRIGGER_UNKNOWN
 from standard import TaskDoc, rows
 
 TRIGGERS = ("定时任务", "常驻线程", "handler", "人工接口")
 MUST_FACTS = ["SEL-TIME", "SEL-EDGE", "SEL-NULL", "SEL-RECHECK", "IS-ENTRY", "IS-SILENT", "IS-STALL",
               "RE-SCOPE", "RE-ALLOWED", "RE-AUTO", "RE-EFFECT"]
 MUST_CHECKS = ["ENG-PAGING", "ENG-LOSS", "ENG-STOP", "ENG-UNBOUNDED"]
+
+SQL_CONDITION = re.compile(r"\b(?:where|having|exists)\b|\bjoin\b", re.I)
 
 
 def has_code(ids: set[str], code: str) -> bool:
@@ -37,6 +39,13 @@ def has_code(ids: set[str], code: str) -> bool:
 def section(body: str, heading: str) -> str:
     _, _, rest = ("\n" + body).partition(f"\n{heading}\n")
     return re.split(r"^## ", rest, maxsplit=1, flags=re.M)[0]
+
+
+def cut(text: str, lines: str | None) -> str:
+    if not lines:
+        return text
+    a, b = (int(x) for x in str(lines).split("-"))
+    return "\n".join(text.splitlines()[a - 1:b])
 
 
 def check_task(task: TaskDoc, fm: dict, body: str, conclusions: list[dict], errors: list[str], warnings: list[str]) -> list[tuple[str, str]]:
@@ -58,6 +67,14 @@ def check_task(task: TaskDoc, fm: dict, body: str, conclusions: list[dict], erro
         errors.append("清单写明按时间触发已核实，scheduling 不能为空")
     if not plans and not any(c["at"] == "scheduling" and c["state"] in UNPROVEN for c in facts):
         errors.append("scheduling 没有计划时，须有一条位置为 scheduling 的事实，写明计划未知或查过没有")
+
+    category, timing = task.fields.get("category"), fm.get("timing")
+    if category and (timing == TRIGGER_UNKNOWN or (category == "REF") != (timing == TRIGGER_REF)):
+        errors.append(f"category 为 {category}，与清单的触发方式“{timing}”不一致；触发方式未知时省略 category")
+    if not category and timing != TRIGGER_UNKNOWN and "category" not in open_facts:
+        warnings.append("清单已写明触发方式，标准文档没有 category")
+    if not rows(task.fields, "potentialIssues") and not any(c["at"] == "potentialIssues" for c in facts):
+        warnings.append("没有 potentialIssues，也没有事实说明查过没有")
 
     pointed: set[str] = set()
     for c in facts:
@@ -90,6 +107,8 @@ def check_task(task: TaskDoc, fm: dict, body: str, conclusions: list[dict], erro
     relations = table_rows(text, RELATION_HEADER)
     if not relations and "没有对外关系" not in text:
         errors.append("第 2 节缺少关系表；确实没有时写“没有对外关系”和查找范围")
+    if any(r["关系"] in ("READS", "WRITES") for _, r in relations) and not rows(task.fields, "dataOperations"):
+        errors.append("第 2 节有 READS 或 WRITES，标准文档须写 dataOperations")
     for _, r in relations:
         where = f"关系 {r['关系']} {r['目标']}"
         if r["源任务"] != task.fields.get("code"):
@@ -103,6 +122,18 @@ def check_task(task: TaskDoc, fm: dict, body: str, conclusions: list[dict], erro
         if not split_list(r["依据位置"]) or set(split_list(r["依据位置"])) - positions:
             errors.append(f"{where}：依据位置“{r['依据位置']}”在标准文档中不存在")
         cites.append((where, r["证据"]))
+
+    text = section(body, RECORD_HEADINGS[3])
+    conditions = table_rows(text, CONDITION_HEADER)
+    if not conditions and "没有查询条件" not in text:
+        errors.append("第 4 节缺少查询条件对照表；确实没有时写“没有查询条件”和查找范围")
+    for n, c in conditions:
+        where = f"查询条件“{c['条件原文'] or n}”"
+        if not all(c.values()):
+            errors.append(f"{where}：每一列都要填")
+        elif not re.match(r"(不是规则|待核实)：\S", c["去向"]) and set(split_list(c["去向"])) - set(task.rules):
+            errors.append(f"{where}：去向须为标准文档中的规则编码，或“不是规则：理由”“待核实：缺什么”")
+        cites.append((where, c["证据"]))
     return cites
 
 
@@ -180,6 +211,7 @@ def validate(path: str, repos: dict) -> dict:
                    for c in tier1_codes() + MUST_CHECKS if not has_code(by_form["check"], c)]
         for where, cell in check_task(TaskDoc(path), fm, body, conclusions, errors, warnings):
             cite(where, cell, True)
+    mapped = {i for _, c in table_rows(body, CONDITION_HEADER) for i in evidence_ids(c["证据"])}
 
     # evidence blocks: one row each in the basis section, unique location, real content
     blocks = parse_evidence_table(body)
@@ -212,6 +244,8 @@ def validate(path: str, repos: dict) -> dict:
             errors.append(f"{loc}：文件中找不到符号 {d.get('symbol')}")
         if d.get("hash") and content_hash(text, d.get("lines")) != d["hash"]:
             errors.append(f"{loc}：hash 与快照内容不一致（用 impact.py hash 重新计算）")
+        if is_job and i not in mapped and SQL_CONDITION.search(cut(text, d.get("lines"))):
+            warnings.append(f"{loc}：片段中像是有 SQL 条件，但没有出现在查询条件对照表中")
 
     stats = {"conclusions": len(conclusions), "evidence": len(evidence),
              "pending": sum(c["state"] == "待核实" for c in conclusions)}

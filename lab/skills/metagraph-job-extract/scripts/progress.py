@@ -29,7 +29,7 @@ import yaml
 from common import is_task_doc, read_doc, record_path
 from contract import (FEEDBACK_KINDS, PURPOSES, SHARED_TYPES, digest, parse_job_md, parse_repo_args, snapshot,
                       write_yaml)
-from standard import TaskDoc, rows
+from standard import ROWS, TaskDoc, rows
 
 PENDING, RUNNING, DONE, PARTIAL, FAILED, RETIRED, FILTERED = "待处理", "进行中", "完成", "部分完成", "失败", "已移出", "筛选排除"
 
@@ -115,7 +115,8 @@ def stable_codes(data: dict, uid: str, doc: str) -> dict:
     """Codes others refer to. The task code must be unique; codes that disappear are reported, not blocked."""
     task = TaskDoc(doc)
     new = {"任务": [task.fields["code"]] if "code" in task.fields else [], "规则": sorted(task.rules),
-           "计划": [str(p.get("scheduleKey")) for p in rows(task.fields, "scheduling")]}
+           **{kind: [str(r.get(ROWS[f][0])) for r in rows(task.fields, f)]
+              for kind, f in (("计划", "scheduling"), ("数据操作", "dataOperations"), ("异常", "potentialIssues"))}}
     for other, u in data["units"].items():
         if other != uid and set((u.get("codes") or {}).get("任务", [])) & set(new["任务"]):
             sys.exit(f"任务编码 {new['任务'][0]} 已被 {other} 使用")

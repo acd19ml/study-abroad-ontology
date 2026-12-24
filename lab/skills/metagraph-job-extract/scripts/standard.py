@@ -14,13 +14,21 @@ from common import _tables, read_doc
 MAIN = {"code": ("text", True), "name": ("text", True), "nameEn": ("text", False), "description": ("text", True),
         "aliases": ("texts", False), "tags": ("texts", False), "productCode": ("text", False),
         "applicationCode": ("text", True), "businessObject": ("text", False), "taskType": ("text", False),
-        "scheduling": ("rows", False), "parameters": ("rows", False), "processingLogic": ("map", True)}
+        "category": ("text", False), "carrier": ("text", False), "switchConfig": ("text", False),
+        "scheduling": ("rows", False), "parameters": ("rows", False), "processingLogic": ("map", True),
+        "dataOperations": ("rows", False), "potentialIssues": ("rows", False)}
 SCHEDULING = {"scheduleKey": ("text", True), "scheduleType": ("text", True), "scheduleExpression": ("text", False),
               "scheduleDescription": ("text", True), "timeZone": ("text", False), "configurationSource": ("text", True),
               "enabled": ("bool", False), "parameterBindings": ("map", False), "content": ("text", False)}
 PARAMETERS = {"code": ("text", True), "name": ("text", True), "description": ("text", True), "dataType": ("text", True),
               "required": ("bool", False), "defaultValue": ("any", False), "valueRange": ("text", False), "usage": ("text", False)}
 LOGIC = {"logicKey": ("text", True), "logicName": ("text", True), "description": ("text", True), "tags": ("texts", False)}
+DATA_OPERATIONS = {"code": ("text", True), "name": ("text", True), "description": ("text", True), "content": ("text", True), "tags": ("texts", False)}
+ISSUES = {"problemKey": ("text", True), "problemName": ("text", True), "description": ("text", True), "content": ("text", True), "tags": ("texts", False)}
+# list field -> (its key, fields of one row)
+ROWS = {"scheduling": ("scheduleKey", SCHEDULING), "parameters": ("code", PARAMETERS),
+        "dataOperations": ("code", DATA_OPERATIONS), "potentialIssues": ("problemKey", ISSUES)}
+CATEGORIES = ("PERIOD", "REF")
 TYPES = {"text": (str, "文本；数字、日期等须加引号"), "texts": (list, "文本列表"), "rows": (list, "列表"),
          "map": (dict, "键值对象"), "bool": (bool, "true 或 false")}
 SCHEDULE_TYPES = ("CRON", "FIXED_RATE", "FIXED_DELAY", "ONE_TIME", "CALENDAR", "OTHER")
@@ -32,9 +40,12 @@ OPTIONAL_CHAPTERS = {"三", "五", "六"}
 RULE_HEAD = re.compile(r"【(RULE_[A-Z0-9_]+)】\s*(\S.*)")
 STEP_HEAD = re.compile(r"(4\.\d+)\s+\S")
 RULE_ATTRS = {"规则描述": None, "规则分类": {"VALIDATION", "CONSTRAINT", "CALCULATION", "ASSIGNMENT"},
-              "规则颗粒度": {"ATTRIBUTE", "ENTITY", "ACTIVITY"}, "适用范围": {"STANDARD", "TENANT"}, "标签": None}
+              "规则颗粒度": {"ATTRIBUTE", "ENTITY", "ACTIVITY", "OTHER"}, "适用范围": {"STANDARD", "TENANT"}, "标签": None}
 RULE_PARTS = ["适用条件", "规则内容", "补充口径", "规则结果", "错误信息与算例"]
 RULE_REQUIRED = {"规则描述", "规则分类"}, {"适用条件", "规则内容", "规则结果"}
+ATTRIBUTE_HEAD = "关联实体属性"
+ATTRIBUTE_HEADER = ["实体编码", "实体名称", "属性编码", "属性名称", "属性类型", "参与说明"]
+ATTRIBUTE_REQUIRED = ("实体名称", "属性名称", "参与说明")
 IDENTIFIER = re.compile(r"\b(?:[a-z]+(?:[A-Z][a-z0-9]+)+|[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]+)+|\w+_\w+)\b")
 
 
@@ -80,15 +91,16 @@ class TaskDoc:
 
     def positions(self) -> set[str]:
         out = set(MAIN) | {f"processingLogic.{f}" for f in LOGIC} | {"关系"}
-        for name, key, spec in (("scheduling", "scheduleKey", SCHEDULING), ("parameters", "code", PARAMETERS)):
+        for name, (key, spec) in ROWS.items():
             for r in rows(self.fields, name):
                 out |= {f"{name}.{r.get(key)}"} | {f"{name}.{r.get(key)}.{f}" for f in spec}
         return out | {f"第{c}章" for c in self.chapters} | {f"步骤 {s}" for s in self.steps} | set(self.rules)
 
     def need_evidence(self) -> list[tuple[str, set[str]]]:
         """[(what, acceptable positions)]; a field below a row or a rule below a step also counts."""
-        out = [(f, {f}) for f in ("name", "nameEn", "description", "aliases", "productCode", "businessObject", "taskType") if self.fields.get(f)]
-        out += [(p, {p}) for n, k in (("scheduling", "scheduleKey"), ("parameters", "code")) for p in (f"{n}.{r.get(k)}" for r in rows(self.fields, n))]
+        out = [(f, {f}) for f in ("name", "nameEn", "description", "aliases", "productCode", "businessObject", "taskType",
+                                      "category", "carrier", "switchConfig") if self.fields.get(f)]
+        out += [(p, {p}) for n, (k, _) in ROWS.items() for p in (f"{n}.{r.get(k)}" for r in rows(self.fields, n))]
         out += [(f"第{c}章", {f"第{c}章"}) for c in self.chapters if c not in "三四"]
         out += [(f"步骤 {s}", {f"步骤 {s}", *rules}) for s, rules in self.steps.items()]
         return out + [(r, {r}) for r in self.rules]
@@ -131,7 +143,7 @@ class TaskDoc:
         if "processingLogic" in self.fields:
             fields("processingLogic", self.fields["processingLogic"], LOGIC)
         codes = {r.get("code") for r in rows(self.fields, "parameters")}
-        for name, key, spec in (("scheduling", "scheduleKey", SCHEDULING), ("parameters", "code", PARAMETERS)):
+        for name, (key, spec) in ROWS.items():
             seen = set()
             for i, r in enumerate(self.fields.get(name) if isinstance(self.fields.get(name), list) else [], 1):
                 k = r.get(key) if isinstance(r, dict) else None
@@ -139,6 +151,8 @@ class TaskDoc:
                 if k and k in seen:
                     errors.append(f"{name}.{k}：重复")
                 seen.add(k)
+        if self.fields.get("category") not in (None, *CATEGORIES):
+            errors.append(f"category：只能是 {'、'.join(CATEGORIES)}")
         for p in rows(self.fields, "scheduling"):
             at, kind = f"scheduling.{p.get('scheduleKey')}", p.get("scheduleType")
             if kind is not None and kind not in SCHEDULE_TYPES:
@@ -155,10 +169,11 @@ class TaskDoc:
 
         errors += self.check_body()
         known = codes | {p.get("scheduleKey") for p in rows(self.fields, "scheduling")}
+        named = {n for i, _, t in self.heads if t == ATTRIBUTE_HEAD for n in range(i, i + 1 + len(self.section(i, 5).splitlines()))}  # codes belong there
         texts = [("description", self.fields.get("description")), ("processingLogic.description", self.logic.get("description")),
-                 *((f"正文第 {n} 行", l) for n, l in enumerate(self.lines, 1))]
+                 *((f"正文第 {n} 行", l) for n, l in enumerate(self.lines, 1) if n - 1 not in named)]
         for where, text in texts:
-            found = [x for x in IDENTIFIER.findall(str(text or "")) if x not in known and not x.startswith(("RULE_", "TASK_"))]
+            found = [x for x in IDENTIFIER.findall(str(text or "")) if x not in known and not x.startswith(("RULE_", "TASK_", "OP_", "ISSUE_"))]
             if found:
                 warnings.append(f"{where}有代码标识 {found[:3]}，应换成业务说法，原始标识写到证据文件")
         return errors, warnings, missing
@@ -210,6 +225,12 @@ class TaskDoc:
             elif RULE_ATTRS[k] and v not in RULE_ATTRS[k]:
                 errors.append(f"“{k}”只能是 {'、'.join(sorted(RULE_ATTRS[k]))}")
         errors += [f"属性表缺少“{k}”" for k in RULE_ATTRS if k in need_attrs and k not in attrs]
+        text, listed, attributes = text.partition(f"##### {ATTRIBUTE_HEAD}")
+        if listed:
+            used = [dict(zip(ATTRIBUTE_HEADER, c)) for _, c in _tables(attributes, ATTRIBUTE_HEADER)]
+            if not used:
+                errors.append(f"“{ATTRIBUTE_HEAD}”没有内容或表头与标准不一致；没有就省略这一小节")
+            errors += [f"“{ATTRIBUTE_HEAD}”第 {n} 行缺少“{k}”" for n, r in enumerate(used, 1) for k in ATTRIBUTE_REQUIRED if not r.get(k)]
         _, found, content = text.partition("##### 规则内容")
         if not found:
             errors.append("缺少“##### 规则内容”")

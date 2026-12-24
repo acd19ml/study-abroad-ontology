@@ -1,7 +1,7 @@
 # metagraph-job-extract（给维护者看）
 
-- skill 版本：0.6
-- 依据《定时任务语义抽取 skill 设计方案》v0.20 的业务语义挖掘部分。
+- skill 版本：0.7
+- 依据《定时任务语义抽取 skill 设计方案》v0.22 的业务语义挖掘部分。
 - 发现任务的部分已移到 `metagraph-job-inventory`，两者只通过 `Job.md` 衔接，见 [references/handoff.md](references/handoff.md)。
 
 | 文件 | 作用 |
@@ -17,6 +17,13 @@
 | `references/evidence-template.md` | 证据文件格式；改动时同步 `scripts/common.py` 和 `validate_doc.py` |
 
 测试：`python -m unittest discover -s lab/skills/tests`。
+
+## 0.7 的变化
+
+- 标准 2026-12-24 增补后同步：新增 `category`、`carrier`、`switchConfig`、`dataOperations`、`potentialIssues`，规则增加“关联实体属性”，颗粒度增加 OTHER。主类共 18 个字段。
+- SQL 筛选条件明确算规则。证据文件第 4 节新增查询条件对照表，校验每个条件都有去向。
+- 有 READS 或 WRITES 却没有 `dataOperations`、`category` 与清单的触发方式不一致，都不能通过。
+- 0.6 的文档缺少查询条件对照表，不能通过新校验，需要重新挖掘。
 
 ## 0.6 的变化
 
@@ -50,4 +57,4 @@
 - **未验证**：没有在真实代码上运行；没有由 Agent 按 `SKILL.md` 完整挖过一个任务；标准格式和证据文件没有用真实样例校准；同一产出目录不支持多个进程同时写。
 - **没有实现**：存储过程的结构解析器。
 
-计划缺时区或启用状态、正文出现代码标识，只报警告，不拦截。结论是否真的被证据支持，脚本判断不了，靠复核。
+计划缺时区或启用状态、缺任务类型或异常诊断、正文出现代码标识、证据片段像 SQL 却不在对照表中，只报警告，不拦截。对照表漏抄了某个条件，脚本查不出来。结论是否真的被证据支持，脚本判断不了，靠复核。

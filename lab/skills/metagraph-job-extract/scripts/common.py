@@ -22,6 +22,7 @@ FACT_HEADER = ["编号", "位置", "内容", "取法", "核实状态", "证据"]
 EVIDENCE_HEADER = ["证据编号", "支持什么", "位置", "关键原文"]
 RELATION_HEADER = ["源任务", "关系", "目标", "条件", "适用计划", "依据位置", "证据"]
 GAP_HEADER = ["编号", "位置", "缺什么", "不能给出的结论", "向哪里核对"]
+CONDITION_HEADER = ["证据", "条件原文", "业务含义", "去向"]  # every query condition and where it went
 METHOD_VALUES = {"抄", "转", "推", "归", "生", "约定"}
 STATES = {"已核实", "待核实", "存在冲突", "不适用", "未发现"}  # 未发现: looked, not there; 待核实: cannot tell yet
 UNPROVEN = {"未发现", "待核实"}

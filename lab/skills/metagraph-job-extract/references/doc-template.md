@@ -1,6 +1,6 @@
 # 标准文档 jobs/<清单编号>.md
 
-格式来自企业《定时任务业务语义标准》（V0.1 评审稿）的 ScheduledTask。文件头是主类字段，文件头之后的正文就是 `processingLogic.content`。字段名、枚举和标题照写，不增加标准之外的字段。证据写在同名的证据文件中，见 [evidence-template.md](evidence-template.md)。
+格式来自企业《定时任务业务语义标准》（V0.1 评审稿，2026-12-24 增补）的 ScheduledTask。文件头是主类字段，文件头之后的正文就是 `processingLogic.content`。字段名、枚举和标题照写，不增加标准之外的字段。证据写在同名的证据文件中，见 [evidence-template.md](evidence-template.md)。
 
 `scripts/standard.py` 按本文件校验，改动时两边同步。
 
@@ -18,6 +18,9 @@ productCode: 〈产品〉
 applicationCode: LIB                  # 必填。承担业务处理的应用，不是调度平台
 businessObject: 〈主业务对象〉         # 分不出主次时不写
 taskType: 〈已有的分类编码〉           # 没有统一字典时不写；不写 CRON 或框架名
+category: PERIOD                      # PERIOD 按周期执行；REF 没有自己的周期，由其他流程触发。触发方式未知就省略并写缺口
+carrier: 〈任务数据在哪张表，凭什么标志或条件区分定时任务、队列消费者、运维页面各处理哪些数据〉
+switchConfig: 〈开关键、默认值、关闭后业务上会怎样；借用其他业务的开关时写明会牵连什么〉
 scheduling:                           # 每条计划一项；没有已知计划写 []
   - scheduleKey: send-invoice-north   # 必填。优先用调度配置中的任务名
     scheduleType: CRON                # 必填。CRON、FIXED_RATE、FIXED_DELAY、ONE_TIME、CALENDAR、OTHER
@@ -42,6 +45,26 @@ processingLogic:
   logicName: 逐张检查地址并安排寄送    # 必填
   description: 〈怎样选数、怎样处理、结果怎样生效〉   # 必填
   tags: [地址检查, 逐张提交]
+dataOperations:                       # 会动什么数据；一个实体的一种读、写或删为一项
+  - code: OP_ADD_DELIVERY             # 必填。OP_动作_对象
+    name: 新增寄送安排                # 必填
+    description: 为有地址的发票新增一条寄送安排   # 必填
+    content: |                        # 必填。四项都写
+      **实体与操作**　新增寄送安排，写入地址和计划寄送日。
+      **操作条件**　RULE_LIB_INVOICE_ADDRESS。
+      **频次**　每张发票一次。
+      **失败影响**　本张回滚，发票仍为待寄送。
+    tags: [寄送安排, 新增]
+potentialIssues:                      # 失败了会怎样；一种能识别的问题为一项
+  - problemKey: ISSUE_NO_ADDRESS      # 必填。ISSUE_问题
+    problemName: 发票一直没有寄出      # 必填
+    description: 没有收件地址的发票每次都被跳过   # 必填
+    content: |                        # 必填。四项都写，没有依据的写“未核实”
+      **现象**　发票长期停在待寄送。
+      **错误码**　〈原值〉
+      **数据状态**　发票不变，没有寄送安排。
+      **怎么处理**　〈谁在推进、卡住找谁（写角色）、能否人工干预〉
+    tags: [地址缺失]
 ---
 ```
 
@@ -50,7 +73,10 @@ processingLogic:
 - 计划缺时区或启用状态时，证据文件写明缺口，如位置 `scheduling.send-invoice-north.timeZone`。
 - 不同环境或版本的计划分开写。无法判断是不是同一条时，保留两条并标“存在冲突”。
 - 各计划的取值、程序默认值、人工补跑的输入分开写。运行中的配置开关写在正文，不当作计划的启用状态。
-- 任务、计划、参数和规则的编码跨版本沿用。重做时先看旧文档。
+- 控制任务是否装配或执行的总开关写 `switchConfig`；只影响某个步骤的开关写在对应规则中。
+- `dataOperations` 与证据文件的 READS、WRITES 对应：关系供检索，条件、频次和失败影响写在这里。条件只引用规则编码。
+- `potentialIssues` 从看到的现象出发，第六章写程序怎样处理异常，两处不重复。不报错但停住的情况（IS-STALL）和没人知道的失败（IS-SILENT）也要列。
+- 任务、计划、参数、规则、数据操作和异常的编码跨版本沿用。重做时先看旧文档。
 
 ## 正文
 
@@ -90,6 +116,12 @@ processingLogic:
 
 **错误信息与算例**　有依据时才写。
 
+##### 关联实体属性
+
+| 实体编码 | 实体名称 | 属性编码 | 属性名称 | 属性类型 | 参与说明 |
+|---|---|---|---|---|---|
+| Invoice | 发票 | address | 收件地址 | String | 不能为空 |
+
 # 五、状态变化
 谁由什么触发，从什么状态变成什么状态，何时生效。业务状态、处理记录状态和调度运行状态分开写。
 
@@ -105,9 +137,11 @@ processingLogic:
 
 - 规则属性可用“规则描述、规则分类、规则颗粒度、适用范围、标签”，前两项必填。
   - 分类：VALIDATION、CONSTRAINT、CALCULATION、ASSIGNMENT 选一。
-  - 颗粒度：ATTRIBUTE、ENTITY、ACTIVITY。
+  - 颗粒度：ATTRIBUTE、ENTITY、ACTIVITY、OTHER。
   - 适用范围：STANDARD、TENANT，有依据才写。
 - “适用条件”“规则内容”“规则结果”必填，结果要分别写命中和未命中。
+- SQL 的筛选条件也是规则，写在选数步骤下。哪些算、怎样合并见 [job-procedure.md](job-procedure.md) 的“规则从哪里来”。
+- “关联实体属性”列出规则用到的属性，不涉及就省略整节；编码查不到留空。
 - 判断、公式和例外只写在规则中，其他章节引用规则编码。
-- 正文用业务语言。类名、表名、配置键、错误码、状态原值写到证据文件第 5 节。参数编码和计划标识可以出现。
+- 正文用业务语言。类名、表名、配置键、错误码、状态原值写到证据文件第 5 节。例外：参数编码、计划标识、`carrier`、`switchConfig`、`potentialIssues` 的错误码、“关联实体属性”中的编码，标准要求写原值。
 - 关键事实没有核实时，在相应章节直接写明。
