@@ -32,8 +32,8 @@ from urllib.parse import parse_qsl, urlsplit
 
 import yaml
 
-from contract import (EVIDENCE_KINDS, HEAD_KEYS, OBJECT_COLS, PURPOSES, QUESTION_COLS, SECTIONS, SHARED_TYPES, SOURCE_COLS, TIMINGS, TITLE,
-                      TRIGGER_LABELS, TRIGGER_UNKNOWN, content_hash, decode, digest, md_table, parse_job_md, parse_repo_args, part,
+from contract import (CODE_FILE, EVIDENCE_KINDS, HEAD_KEYS, OBJECT_COLS, PURPOSES, QUESTION_COLS, SECTIONS, SHARED_TYPES, SOURCE_COLS, TIMINGS, TITLE,
+                      TRIGGER_LABELS, TRIGGER_REF, TRIGGER_UNKNOWN, content_hash, decode, digest, md_table, parse_job_md, parse_repo_args, part,
                       read_source, snapshot, source_key, write_yaml)
 from scan import rule_files, rules_digest
 
@@ -67,7 +67,11 @@ def task_key(t: dict) -> tuple:
 
 
 def task_source_key(t: dict) -> str:
-    return source_key(t.get("app"), t.get("register") or t.get("entry"), text_map(t.get("dispatch")))
+    """The name in the schedule configuration identifies a task; without one, the entry and what it is told to do."""
+    if t.get("code"):
+        return source_key(t.get("app"), t["code"], t.get("unit"))
+    return source_key(t.get("app"), t.get("register") or t.get("entry"),
+                      "&".join(f"{k}={v}" for k, v in sorted(text_map(t.get("dispatch")).items())), t.get("unit"))
 
 
 def covers(rule: dict, h: dict) -> bool:
@@ -173,8 +177,8 @@ def run_checks(out: Path, inv: dict, repos: dict) -> dict:
     for i in sorted((task_ids | pending_ids) & retired_ids) + sorted(task_ids & pending_ids):
         bad("身份与证据", f"{i} 重复使用：停用的编号不能再用，一个编号也不能既是任务又是待定对象")
     for i in sorted(task_ids | pending_ids):
-        if not re.fullmatch(r"Job-\d{4,}", i):
-            bad("身份与证据", f"编号 {i} 应为 Job-四位流水，如 Job-0001")
+        if not re.fullmatch(r"JOB-\d{4,}", i):
+            bad("身份与证据", f"编号 {i} 应为 JOB-四位流水，如 JOB-0001")
     for p in pending:
         for k in ("name", "app", "key", "situation", "question", "at"):
             if not p.get(k):
@@ -182,7 +186,7 @@ def run_checks(out: Path, inv: dict, repos: dict) -> dict:
         for x in p.get("at") or []:
             if x.get("source") not in source_ids | material_ids or not x.get("locator"):
                 bad("身份与证据", f"待定对象 {p.get('id')} 的位置须写已登记的来源和具体位置：{x}")
-    keys = Counter([task_source_key(t) for t in tasks] + [source_key(p.get("app"), p.get("key"), {}) for p in pending])
+    keys = Counter([task_source_key(t) for t in tasks] + [source_key(p.get("app"), p.get("key")) for p in pending])
     for k, n in keys.items():
         if n > 1:
             bad("身份与证据", f"来源标识重复：{k}")
@@ -223,6 +227,8 @@ def run_checks(out: Path, inv: dict, repos: dict) -> dict:
         for k in ("source", "path", "kind", "hash", "proves"):
             if not e.get(k):
                 bad("身份与证据", f"证据 {i} 缺少 {k}")
+        if e.get("kind") in ("登记", "配置") and not (e.get("symbol") or e.get("lines")):
+            bad("身份与证据", f"证据 {i} 是{e['kind']}，须用 symbol 写配置项键，或写行号，否则下游无法定位")
         if e.get("kind") and e["kind"] not in EVIDENCE_KINDS:
             bad("身份与证据", f"证据 {i} 的 kind 取值非法：{e['kind']}")
         if src not in source_ids | material_ids:
@@ -393,8 +399,8 @@ def task_row(t: dict) -> list:
 
 def render(out: Path, inv: dict, closure: dict) -> str:
     everything, findings = inv.get("tasks") or [], inv.get("findings") or []
-    tasks = [t for t in everything if t.get("timing") != TRIGGER_UNKNOWN]
-    unsure = [t for t in everything if t.get("timing") == TRIGGER_UNKNOWN]
+    tasks = [t for t in everything if t.get("timing") not in (TRIGGER_UNKNOWN, TRIGGER_REF)]
+    unsure = [t for t in everything if t.get("timing") in (TRIGGER_UNKNOWN, TRIGGER_REF)]
     stale = closure.get("records") != digest(inv)
     L = ["# 定时任务清单明细", "", "正式清单是 `Job.md`；这里是盘点过程的明细，供核对用。", ""]
     if stale:
@@ -408,7 +414,8 @@ def render(out: Path, inv: dict, closure: dict) -> str:
         ["定时任务（主表行数）", len(tasks)], *[[f"其中：{k}", timing.get(k, 0)] for k in TIMINGS[:2]],
         ["参数作用待判断，任务数可能变化", sum(t.get("param_role") == "待判断" for t in tasks)],
         ["调度计划", sum(len(t.get("plans") or []) for t in tasks)],
-        ["触发方式未知（不计入定时任务）", len(unsure)],
+        ["触发方式未知（不计入定时任务）", sum(t.get("timing") == TRIGGER_UNKNOWN for t in unsure)],
+        ["被其他流程引用触发（不计入定时任务）", sum(t.get("timing") == TRIGGER_REF for t in unsure)],
         ["代码入口", len({(t.get('app'), t.get('entry')) for t in tasks})],
         ["实际处理位置", len({t.get('target') for t in tasks if t.get('route') != '未核实'})],
         *[[f"用途：{p}", sum(t.get("purpose") == p for t in tasks)] for p in PURPOSES],
@@ -425,7 +432,7 @@ def render(out: Path, inv: dict, closure: dict) -> str:
     header = ["任务编号", "名称线索", "应用及代码仓", "入口", "分派参数", "实际处理位置", "用途", "定时依据情况", "依据"]
     L += table(header, [task_row(t) for t in tasks])
     if unsure:
-        L += ["触发方式未知，不计入定时任务，照常交付挖掘：", ""] + table(header, [task_row(t) for t in unsure])
+        L += ["触发方式未知或被引用触发，不计入定时任务，照常交付挖掘：", ""] + table(header, [task_row(t) for t in unsure])
     plans = [plan_row(t, p) for t in everything for p in t.get("plans") or []]
     if plans:
         L += ["调度计划：", ""]
@@ -521,7 +528,7 @@ def import_platform(out: Path, inv: dict, a) -> None:
 
 def add_pending(out: Path, inv: dict, searched: str) -> None:
     pending = inv.setdefault("pending", [])
-    used = [int(m[1]) for k in ("tasks", "pending", "retired") for x in inv.get(k) or [] if (m := re.fullmatch(r"Job-(\d+)", str(x.get("id"))))]
+    used = [int(m[1]) for k in ("tasks", "pending", "retired") for x in inv.get(k) or [] if (m := re.fullmatch(r"JOB-(\d+)", str(x.get("id"))))]
     apps = sorted({s.get("app") for s in inv.get("sources") or []})
     kinds = {m.get("id"): m.get("kind") for m in inv.get("materials") or []}
     n, added = max(used, default=0), 0
@@ -537,7 +544,7 @@ def add_pending(out: Path, inv: dict, searched: str) -> None:
             r["refs"] = [same["id"]]
             continue
         n, added = n + 1, added + 1
-        pid = f"Job-{n:04d}"
+        pid = f"JOB-{n:04d}"
         pending.append({"id": pid, "name": label.split(" ")[0], "app": apps[0] if len(apps) == 1 else "待核实", "key": key,
                         "situation": f"{kinds.get(r.get('material'))} {r.get('material')} {at}登记为“{label}”，代码中没有找到入口。{searched}",
                         "question": "是否已停用；没有停用的话，代码在哪个仓", "at": [{"source": r.get("material"), "locator": at}]})
@@ -546,7 +553,7 @@ def add_pending(out: Path, inv: dict, searched: str) -> None:
     print(f"登记 {added} 个待定对象")
 
 
-def job_md(inv: dict, closure: dict) -> str:
+def job_md(inv: dict, closure: dict, previous: list[dict]) -> str:
     """The task list in the common list format. Counts are mentions of a task by a source, not text hits."""
     tasks, pending = inv.get("tasks") or [], inv.get("pending") or []
     sources, materials = inv.get("sources") or [], inv.get("materials") or []
@@ -566,6 +573,8 @@ def job_md(inv: dict, closure: dict) -> str:
             rows.setdefault(x, []).append((r["material"], f"第 {r['row']} 行" if r.get("row") else part(r.get("item"))))
     mentions = Counter()
     objects_rows = []
+    questions = [(p["id"], p["question"]) for p in pending] + [(t["id"], t["question"]) for t in tasks if t.get("question")]
+    asked = {i: f"Q{n}" for n, (i, _) in enumerate(questions, 1)}
 
     def add(o: dict, key: str, places: list, choice: str, note: dict) -> None:
         listed = {s for s, _ in rows.get(o["id"], [])}
@@ -574,25 +583,37 @@ def job_md(inv: dict, closure: dict) -> str:
             mentions[s] += 1
         for s, _ in rows.get(o["id"], []):
             mentions[s] += 1
-        objects_rows.append([o["id"], "Job", o["name"], f"{o['app']}/{o.get('module') or o.get('repo') or '待核实'}", key,
+        objects_rows.append([o["id"], "Job", o["name"], o["app"] + (f"/{o['module']}" if o.get("module") else ""), key,
                              "；".join(f"{check[s]}@{part(at)}" for s, at in places), choice,
                              "；".join(f"{k}={part(v)}" for k, v in note.items() if v)])
 
     for t in tasks:
         cited = [evidence[e] for e in dict.fromkeys([*(t.get("evidence") or []), *(e for p in t.get("plans") or [] for e in p.get("evidence") or [])])]
-        places = [(t["repo"], f"{t['entry_path']}#{t['entry']}")]
+        config, places = [], [(t["repo"], f"{t['entry_path']}#{t['entry']}")]
         for e in cited:
             if (e["source"], e["path"], e.get("symbol")) != (t["repo"], t["entry_path"], t["entry"]):
                 anchor = e.get("symbol") or (f"L{e['lines']}" if e.get("lines") else "")
-                places.append((e["source"], e["path"] + (f"#{anchor}" if anchor else "")))
+                first = e["kind"] in ("登记", "配置", "平台导出") and not CODE_FILE.search(e["path"]) and CODE_FILE.search(t["entry_path"])
+                (config if first else places).append((e["source"], e["path"] + (f"#{anchor}" if anchor else "")))
         route = t["route"] if isinstance(t["route"], list) else [t["route"]]
         shared = {s["id"]: s["type"] for s in inv.get("shared_units") or []}
-        add(t, task_source_key(t), places, "纳入", {
-            "用途": t["purpose"], "触发方式": TRIGGER_LABELS[t["timing"]], "调度计划": f"{len(t.get('plans') or [])} 条",
+        add(t, task_source_key(t), config + places, "纳入", {
+            "用途": t["purpose"], "触发方式": TRIGGER_LABELS[t["timing"]], "名称来源": "" if re.search(r"[\u4e00-\u9fff]", t["name"]) else "只有技术名",
+            "其他任务名": "，".join(t.get("other_codes") or []),
             "参数作用": "待判断" if t.get("param_role") == "待判断" else "", "情况": t.get("situation"), "处理位置": t["target"], "派活方式": "，".join(route),
-            "其他入口": "，".join(t.get("other_entries") or []), "共用": "，".join(f"{shared[s]}/{s}" for s in t.get("shared_units") or [])})
+            "其他入口": "，".join(t.get("other_entries") or []), "共用": "，".join(f"{shared[s]}/{s}" for s in t.get("shared_units") or []),
+            "待决问题": asked.get(t["id"])})
     for p in pending:
-        add(p, source_key(p["app"], p["key"], {}), [(x["source"], x["locator"]) for x in p["at"]], "待定", {"情况": p["situation"]})
+        add(p, source_key(p["app"], p["key"]), [(x["source"], x["locator"]) for x in p["at"]], "待定",
+            {"implStatus": "待补充", "情况": p["situation"], "待决问题": asked[p["id"]]})
+    # a retired task keeps its row as 排除, so that its number can still be looked up
+    retired = {str(r.get("id")): r for r in inv.get("retired") or []}
+    kept = [o for o in previous if o["id"] in retired]
+    for o in kept:
+        r = retired[o["id"]]
+        at = [f"{check[e['source']]}@{part(e['path'] + ('#' + e['anchor'] if e['anchor'] else ''))}" for e in o["evidence"] if e["source"] in check]
+        note = {"原因": r.get("reason"), "指向": "，".join(r.get("to") or [])}
+        objects_rows.append([o["id"], "Job", o["name"], o["scope"], o["key"], "；".join(at), "排除", "；".join(f"{k}={part(v)}" for k, v in note.items() if v)])
     objects_rows.sort(key=lambda r: r[0])
 
     closed = closure["status"] == "范围内已闭合"
@@ -600,26 +621,26 @@ def job_md(inv: dict, closure: dict) -> str:
     waiting = {r["material"] for r in recs if not r.get("verdict")}
     S = []
     for s in sources:
-        text = f"报出 {mentions[s['id']]} 个任务"
+        text = f"命中 {mentions[s['id']]} 个任务" if mentions[s["id"]] else "未发现候选"
         if not closed:
             text += f"；清单尚未闭合：{failing or '有未解决的缺口，见待澄清项'}"
         S.append([check[s["id"]], f"{s['id']}（基线 {s['snapshot']}）", "已完成" if closed else "部分完成", text])
     for m in materials:
         S.append([check[m["id"]], f"{m['id']} {m['kind']}（{m.get('exported_at') or '日期未知'} 取得）", "部分完成" if m["id"] in waiting else "已完成",
-                  f"对应到任务 {mentions[m['id']]} 次" + ("；有记录没有结论" if m["id"] in waiting else "")])
+                  (f"命中 {mentions[m['id']]} 条" if mentions[m["id"]] else "未发现候选") + ("；有记录没有结论" if m["id"] in waiting else "")])
+    Q = [list(q) for q in questions]
     if not any(m.get("kind") == "平台任务清单" for m in materials):
-        S.append([f"S{len(S) + 1:02d}", "调度平台任务清单", "未执行", "没有取得调度平台的导出，不能反向核对代码中漏掉的任务"])
-
-    Q = [[p["id"], p["question"]] for p in pending] + [[t["id"], t["question"]] for t in tasks if t.get("question")]
+        S.append([f"S{len(S) + 1:02d}", "调度平台任务清单", "未执行", f"没有取得调度平台的导出，不能反向核对代码中漏掉的任务，见问题 Q{len(Q) + 1}"])
+        Q.append([S[-1][0], "能否取得调度平台的任务清单导出"])
     Q += [[g.get("affects") or "整个清单", f"{g['what']}" + (f"；需要：{g['need']}" if g.get("need") else "")] for g in inv.get("gaps") or []]
-    raw, cand = sum(mentions.values()) + invalid, len(objects_rows)
-    head = ["Job（定时任务）", "；".join(dict.fromkeys(f"{s['app']}/{s['id']}" for s in sources)),
+    raw, cand = sum(mentions.values()) + invalid + len(kept), len(objects_rows)
+    head = ["Job（定时任务）", "；".join(dict.fromkeys(str(s["app"]) for s in sources)),
             f"{len(S)} 项：" + "、".join(f"{x[0]}（{x[2]}）" for x in S),
-            f"原始命中 {raw} = 候选 {cand} + 去重合并 {raw - cand - invalid} + 无效剔除 {invalid}（按来源报出的任务计，不是文本命中数）",
-            f"候选 {cand} = 纳入 {len(tasks)} + 排除 0 + 待定 {len(pending)}"]
+            f"原始命中 {raw} = 候选 {cand} + 去重合并 {raw - cand - invalid} + 无效剔除 {invalid}（按来源报出的任务计，不是文本命中数" + (f"；含沿用上一版的停用任务 {len(kept)} 个" if kept else "") + "）",
+            f"候选 {cand} = 纳入 {len(tasks)} + 排除 {len(kept)} + 待定 {len(pending)}"]
     L = [TITLE, "", *md_table(["项", "值"], list(zip(HEAD_KEYS, head))), "", SECTIONS[0], "", *md_table(SOURCE_COLS, S), "",
          SECTIONS[1], "", *md_table(OBJECT_COLS, objects_rows), "", SECTIONS[2], "",
-         *md_table(QUESTION_COLS, [[f"Q{n:02d}", *q, "待处理"] for n, q in enumerate(Q, 1)] or [["—"] * 4])]
+         *md_table(QUESTION_COLS, [[f"Q{n}", *q, "待处理"] for n, q in enumerate(Q, 1)] or [["—"] * 4])]
     return "\n".join(L) + "\n"
 
 
@@ -628,13 +649,17 @@ def publish(out: Path, inv: dict, closure: dict) -> None:
         sys.exit("清单没有检查过，或检查后又有改动：先运行 check")
     if closure["status"] == "核验失败":
         sys.exit("清单核验失败，修复前不能发布")
-    text = job_md(inv, closure)
+    target = out / "Job.md"
+    previous = parse_job_md(target.read_text(encoding="utf-8"))[0]["objects"] if target.exists() else []
+    text = job_md(inv, closure, previous)
     data, notes = parse_job_md(text)  # the reader's own parser is the last check before anything is written
     now = {o["key"]: o["id"] for o in data["objects"]}
-    target = out / "Job.md"
-    if target.exists():
-        gone = {str(r.get("id")) for r in inv.get("retired") or []} | set(now.values())
-        for o in parse_job_md(target.read_text(encoding="utf-8"))[0]["objects"]:
+    entries = {t["id"]: (t["repo"], t["entry_path"], t["entry"]) for t in inv.get("tasks") or []}
+    notes += [f"{o['id']} 的入口会被读成 {o['entry_path']}#{o['entry']}，与记录不符，请调整证据" for o in data["objects"]
+              if o["id"] in entries and (o["repo"], o["entry_path"], o["entry"]) != entries[o["id"]]]
+    if previous:
+        gone = set(now.values())
+        for o in previous:
             if now.get(o["key"], o["id"]) != o["id"]:
                 notes.append(f"{o['key']} 上一版编号是 {o['id']}，须沿用")
             elif o["id"] not in gone:

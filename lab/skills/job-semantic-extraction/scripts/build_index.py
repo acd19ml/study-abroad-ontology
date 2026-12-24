@@ -11,7 +11,7 @@ from pathlib import Path
 import yaml
 
 from common import PURPOSES, all_docs, read_doc
-from contract import TRIGGER_UNKNOWN
+from contract import TRIGGER_REF, TRIGGER_UNKNOWN
 
 
 def main() -> None:
@@ -63,17 +63,17 @@ def main() -> None:
         banner += [f"> 已向清单侧反馈 {len(feedback)} 项，其中漏检 {sum(x['kind'] == '漏检' for x in feedback)} 项，见 [反馈](feedback.yaml)。", ""]
     rank = {p: i for i, p in enumerate(PURPOSES)}
     jobs.sort(key=lambda r: (rank.get(r["purpose"], len(rank)), str(r["id"])))
-    timed = [r for r in jobs if r["timing"] != TRIGGER_UNKNOWN]
-    unsure = [r for r in jobs if r["timing"] == TRIGGER_UNKNOWN]
+    timed = [r for r in jobs if r["timing"] not in (TRIGGER_UNKNOWN, TRIGGER_REF)]
+    unsure = [r for r in jobs if r["timing"] in (TRIGGER_UNKNOWN, TRIGGER_REF)]
 
     def rows(items):
         return ["| 任务 | 业务名 | 用途 | 是否在用 | 文档状态 | 进度 | 核对快照 |", "|---|---|---|---|---|---|---|"] + [
             f"| [{r['id']}]({r['link']}) | {r['name']} | {r['purpose']} | {r['in_use']} | {r['status']} | {r['progress']} | {r['checked']} |" for r in items]
 
     lines = ["# 定时任务语义索引", "", f"依据的清单指纹：`{state.get('inventory_fingerprint')}`", "", *banner,
-             f"定时任务 {len(timed)} 个，触发方式未知 {len(unsure)} 个，共享单元 {len(shared)} 个。", "", "## 任务", "", *rows(timed)]
+             f"定时任务 {len(timed)} 个，触发方式未知或被引用触发 {len(unsure)} 个，共享单元 {len(shared)} 个。", "", "## 任务", "", *rows(timed)]
     if unsure:
-        lines += ["", "## 触发方式未知", "", "已挖掘，但还不能确认是否按时间执行，不计入定时任务。", "", *rows(unsure)]
+        lines += ["", "## 触发方式未知或被引用触发", "", "已挖掘，但没有证据表明按时间执行，不计入定时任务。", "", *rows(unsure)]
     lines += ["", "## 共享单元", "", "| 单元 | 类型 | 业务名 | 文档状态 | 进度 | 核对快照 |", "|---|---|---|---|---|---|"]
     lines += [f"| [{r['id']}]({r['link']}) | {r['type']} | {r['name']} | {r['status']} | {r['progress']} | {r['checked']} |" for r in shared]
     missing = [u for u, v in progress.items() if v.get("status") != "已移出" and u not in deps]

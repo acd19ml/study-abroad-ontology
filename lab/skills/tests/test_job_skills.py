@@ -98,11 +98,11 @@ class Flow(unittest.TestCase):
         return {
             "sources": [{"id": r, "app": "library", "name": r, "location": r, "snapshot": snaps[r], "scope": "全部"} for r in ("app", "common")],
             "clocks": [{"repo": "app", "name": "公司平台", "status": "在用"}, {"repo": "common", "name": "默认时间登记", "status": "在用"}],
-            "tasks": [task("Job-0001", "shelfJob"), task("Job-0002", "bookJob")],
+            "tasks": [task("JOB-0001", "shelfJob"), task("JOB-0002", "bookJob")],
             "evidence": [{"id": "E-1", "source": "app", "path": "src/SyncEntry.java", "symbol": "SyncEntry#run", "lines": "2-3",
                           "hash": self.hash("app", "src/SyncEntry.java", "2-3"), "kind": "代码", "proves": "入口与分发"},
-                         {"id": "E-2", "source": "app", "path": "deploy/jobs.yaml", "hash": self.hash("app", "deploy/jobs.yaml"), "kind": "登记", "proves": "间隔与参数"}],
-            "findings": [{"id": "F-001", "at": "app", "how": "声明", "disposition": "关联任务", "refs": ["Job-0001", "Job-0002"], "reason": "读过代码",
+                         {"id": "E-2", "source": "app", "path": "deploy/jobs.yaml", "symbol": "jobs", "hash": self.hash("app", "deploy/jobs.yaml"), "kind": "登记", "proves": "间隔与参数"}],
+            "findings": [{"id": "F-001", "at": "app", "how": "声明", "disposition": "关联任务", "refs": ["JOB-0001", "JOB-0002"], "reason": "读过代码",
                           "covers": [{"rule": "*", "source": "app", "path": "src/*"}, {"rule": "R02", "source": "app", "path": "deploy/jobs.yaml"},
                                      {"rule": "R03", "source": "app", "path": "deploy/jobs.yaml"}]},
                          {"id": "F-002", "at": "app/lib", "how": "受阻", "disposition": "排除", "refs": [], "reason": "只是命令行工具",
@@ -128,7 +128,7 @@ class Flow(unittest.TestCase):
         must = ["ENG-PAGING", "ENG-LOSS", "ENG-STOP", "ENG-UNBOUNDED"]
         none = lambda codes: "\n".join(f"| {i} | x | 未发现 | 归 | 未发现 | 查过入口 |" for i in codes)
         head = "| 编号 | 项 | 内容 | 取法 | 置信度 | 证据 |\n|---|---|---|---|---|---|\n"
-        fm = {"unit_id": "Job-0001", "unit_type": "job", "names": {"业务名": "同步书架"}, "entry": "SyncEntry#run", "purpose": "技术支撑",
+        fm = {"unit_id": "JOB-0001", "unit_type": "job", "names": {"业务名": "同步书架"}, "entry": "SyncEntry#run", "purpose": "技术支撑",
               "timing": "时间触发关系已核实", "in_use": "未确认", "status": "完成", "shared_units": [],
               "run": {"run_id": "r1", "inventory_fingerprint": fp, "skill_version": "0.4", "model": "m", "sources": {"app": snap}},
               "evidence": [{"id": "E-1", "source": "app", "path": "src/ShelfSync.java", "symbol": "ShelfSync#sync", "lines": "4-4", "kind": "代码",
@@ -206,10 +206,10 @@ class Flow(unittest.TestCase):
         self.assertIn("自动对应 1 行", run(INV / "inventory.py", *args))
         self.assertIn("导入 0 行", run(INV / "inventory.py", *args))
         out = self.check(2)
-        self.assertIn("Job-0002 不在平台清单中", out)
+        self.assertIn("JOB-0002 不在平台清单中", out)
         self.assertIn("旧任务", out)
         recs = yaml.safe_load((self.inv / "_state/inventory.yaml").read_text(encoding="utf-8"))["reconcile"]
-        self.assertIn("没有这组计划参数：Job-0002", next(r["reason"] for r in recs if "补跑" in r["item"]))
+        self.assertIn("没有这组计划参数：JOB-0002", next(r["reason"] for r in recs if "补跑" in r["item"]))
 
     def test_several_plans_belong_to_one_task(self):
         inv = self.inventory()
@@ -218,7 +218,7 @@ class Flow(unittest.TestCase):
         inv["tasks"][1]["plans"].append({"key": "p3", "type": "未知", "description": "平台有登记，时间未知", "source": "平台导出",
                                          "environment": "未注明", "bindings": {"org": "east"}, "evidence": ["E-2"]})
         inv["materials"] = [{"id": "MAT-1", "kind": "平台任务清单", "location": "x", "exported_at": "2026-01-01"}]
-        inv["code_only"] = [{"task": "Job-0001", "whereabouts": "暂不能判断"}]
+        inv["code_only"] = [{"task": "JOB-0001", "whereabouts": "暂不能判断"}]
         self.save(inv)
         csv = self.root / "p.csv"
         csv.write_text("n,u,on\n" + "".join(f"{o},http://h/library/cb/sync?arg=bookJob&org={o},Y\n" for o in ("north", "south", "east")), encoding="utf-8")
@@ -260,16 +260,16 @@ class Flow(unittest.TestCase):
         inv["evidence"] += [{"id": "E-3", "source": "DB-1", "path": "source/lib/close_all.sql", "symbol": "lib.close_all", "kind": "过程源码",
                              "hash": self.hash("db", "source/lib/close_all.sql"), "proves": "入口"},
                             {"id": "E-4", "source": "DB-1", "path": "jobs.csv", "lines": "2-2", "hash": self.hash("db", "jobs.csv", "2-2"), "kind": "登记", "proves": "间隔"}]
-        inv["tasks"].append({"id": "Job-0003", "name": "close_all", "app": "library", "repo": "DB-1", "entry": "lib.close_all", "entry_path": "source/lib/close_all.sql",
+        inv["tasks"].append({"id": "JOB-0003", "name": "close_all", "app": "library", "repo": "DB-1", "entry": "lib.close_all", "entry_path": "source/lib/close_all.sql",
                              "dispatch": {}, "target": "lib.close_all", "route": "存储过程", "purpose": "业务", "timing": "时间触发关系已核实", "evidence": ["E-3", "E-4"],
                              "plans": [{"key": "7", "type": "固定频率", "expression": "interval '1 day'", "description": "每天", "source": "数据库登记",
                                         "environment": "测试", "enabled": True, "evidence": ["E-4"]}]})
-        inv["findings"].append({"id": "F-009", "at": "DB-1", "how": "登记", "disposition": "关联任务", "refs": ["Job-0003"], "reason": "库内作业",
+        inv["findings"].append({"id": "F-009", "at": "DB-1", "how": "登记", "disposition": "关联任务", "refs": ["JOB-0003"], "reason": "库内作业",
                                 "covers": [{"rule": "J16", "source": "DB-1", "path": "jobs.csv"}]})
         self.save(inv)
         self.check(0)
         run(SEM / "progress.py", "init", "--state", self.sem / "_state", "--list", self.publish(), "--repos", *self.repos)
-        self.assertIn("Job-0003", run(SEM / "progress.py", "next", "--state", self.sem / "_state"))
+        self.assertIn("JOB-0003", run(SEM / "progress.py", "next", "--state", self.sem / "_state"))
 
     def test_unknown_trigger_is_not_counted(self):
         inv = self.inventory()
@@ -287,7 +287,7 @@ class Flow(unittest.TestCase):
         self.assertIn("| 定时任务（主表行数） | 1 |", (self.inv / "inventory.md").read_text(encoding="utf-8"))
         state = self.sem / "_state"
         run(SEM / "progress.py", "init", "--state", state, "--list", self.inv / "Job.md")
-        self.assertIn("Job-0002", run(SEM / "progress.py", "next", "--state", state))  # still mined
+        self.assertIn("JOB-0002", run(SEM / "progress.py", "next", "--state", state))  # still mined
 
     def test_mining_only_needs_job_md(self):
         inv = self.inventory()
@@ -302,12 +302,12 @@ class Flow(unittest.TestCase):
         self.assertEqual(run(SEM / "progress.py", "next", "--state", state).count("待处理"), 2)
 
         listed, fp = self.listed(moved)
-        path = self.sem / "jobs/Job-0001.md"
+        path = self.sem / "jobs/JOB-0001.md"
         path.parent.mkdir(parents=True)
         path.write_text(self.doc(fp, listed["sources"][0]["snapshot"]), encoding="utf-8")
         rep = json.loads(run(SEM / "validate_doc.py", path, *repo_args))
         self.assertEqual((rep["errors"], rep["warnings"]), ([], []))
-        run(SEM / "progress.py", "done", "Job-0001", "--doc", path, "--state", state, *repo_args)
+        run(SEM / "progress.py", "done", "JOB-0001", "--doc", path, "--state", state, *repo_args)
         run(SEM / "progress.py", "feedback", "--out", self.sem, "--kind", "漏检", "--at", "app:src/X.java", "--text", "还有一个入口")
         run(SEM / "build_index.py", "--out", self.sem)
         index = (self.sem / "index.md").read_text(encoding="utf-8")
@@ -321,7 +321,7 @@ class Flow(unittest.TestCase):
         self.commit("app", "change")
         new = subprocess.run(["git", "-C", str(self.root / "app"), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
         repo = f"app={self.root / 'app'}@{new}"
-        self.assertIn("Job-0001", run(SEM / "impact.py", "affected", "--out", self.sem, "--repo", repo))
+        self.assertIn("JOB-0001", run(SEM / "impact.py", "affected", "--out", self.sem, "--repo", repo))
         reuse = yaml.safe_load(run(SEM / "impact.py", "reuse", "--doc", path, "--repo", repo))
         self.assertIn("RL-1", reuse["reusable"])
         self.assertIn("SUM-1", reuse["redo"])
@@ -342,17 +342,21 @@ class Flow(unittest.TestCase):
         pf.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
         inv["tasks"][0]["target"] = "otherTarget"
         inv["tasks"].pop()
-        inv["findings"][0]["refs"] = ["Job-0001"]
+        inv["findings"][0]["refs"] = ["JOB-0001"]
         self.save(inv)
         self.check(0)
-        self.assertIn("Job-0002 上一版有、这次没有", run(INV / "inventory.py", "publish", "--out", self.inv, code=1))
-        inv["retired"] = [{"id": "Job-0002", "reason": "代码已删除"}]
+        self.assertIn("JOB-0002 上一版有、这次没有", run(INV / "inventory.py", "publish", "--out", self.inv, code=1))
+        inv["retired"] = [{"id": "JOB-0002", "reason": "代码已删除"}]
         self.save(inv)
         self.check(0)
+        listed, _ = self.listed()
+        self.assertEqual([(o["id"], o["choice"]) for o in listed["objects"]], [("JOB-0001", "纳入"), ("JOB-0002", "排除")])
+        self.assertEqual(listed["objects"][1]["note"], {"原因": "代码已删除"})
+        self.listed()  # publishing again keeps the row
         self.assertEqual(run(SEM / "progress.py", "next", "--state", state), "")  # publishing alone changes nothing here
         run(SEM / "progress.py", "init", "--state", state, "--list", self.publish())
         units = yaml.safe_load(pf.read_text(encoding="utf-8"))["units"]
-        self.assertEqual({k: v["status"] for k, v in units.items()}, {"Job-0001": "待处理", "Job-0002": "已移出", "table-x": "完成"})
+        self.assertEqual({k: v["status"] for k, v in units.items()}, {"JOB-0001": "待处理", "JOB-0002": "已移出", "table-x": "完成"})
 
     def test_job_md_format(self):
         self.save(self.inventory())
@@ -360,14 +364,28 @@ class Flow(unittest.TestCase):
         text = self.publish().read_text(encoding="utf-8")
         self.assertIn("| 发现对账 | 原始命中 4 = 候选 2 + 去重合并 0 + 无效剔除 2（", text)
         self.assertIn("| 对象统计 | 候选 2 = 纳入 2 + 排除 0 + 待定 0 |", text)
-        self.assertIn("| Job-0001 | Job | shelfJob | library/app | library:sync?arg=shelfJob | S01@src/SyncEntry.java#SyncEntry#run；S01@deploy/jobs.yaml | 纳入 | 用途=技术支撑；触发方式=按时间（已核实）；", text)
-        self.assertIn("| — | — | — | — |", text)
+        self.assertIn("| JOB-0001 | Job | shelfJob | library | library:sync:arg=shelfJob | S01@deploy/jobs.yaml#jobs；S01@src/SyncEntry.java#SyncEntry#run | 纳入 | 用途=技术支撑；触发方式=按时间（已核实）；名称来源=只有技术名；", text)
+        self.assertIn("| Q1 | S03 | 能否取得调度平台的任务清单导出 | 待处理 |", text)
+
+    def test_configured_name_and_reference_job(self):
+        inv = self.inventory()
+        inv["tasks"][0].update(code="sync-shelf", other_codes=["sync-shelf-2"], name="同步书架")
+        inv["tasks"][1].update(timing="被其他流程引用触发", plans=[], situation="由关账流程调用")
+        self.save(inv)
+        self.check(0)
+        a, b = self.listed()[0]["objects"]
+        self.assertEqual((a["key"], a["note"]["其他任务名"], a["entry"]), ("library:sync-shelf", "sync-shelf-2", "SyncEntry#run"))
+        self.assertNotIn("名称来源", a["note"])
+        self.assertEqual((b["choice"], b["note"]["触发方式"], b["timing"]), ("纳入", "被引用（REF）", "被其他流程引用触发"))
+        del inv["evidence"][1]["symbol"]
+        self.save(inv)
+        self.assertIn("须用 symbol 写配置项键", self.check(1))
 
     def test_listed_but_not_in_code_is_pending(self):
         inv = self.inventory()
         inv["materials"] = [{"id": "MAT-1", "kind": "人工清单", "location": "x"}]
         inv["reconcile"] = [{"id": "CMP-1", "material": "MAT-1", "row": 30, "item": "第 30 行 旧任务 /library/cb/old|x", "refs": [], "verdict": "文档提及，代码待匹配", "reason": "搜不到"},
-                            {"id": "CMP-2", "material": "MAT-1", "row": 31, "item": "第 31 行 书架", "refs": ["Job-0001"], "verdict": "已对应", "reason": "一致"}]
+                            {"id": "CMP-2", "material": "MAT-1", "row": 31, "item": "第 31 行 书架", "refs": ["JOB-0001"], "verdict": "已对应", "reason": "一致"}]
         self.save(inv)
         self.assertIn("须登记为待定对象", self.check(2))
         run(INV / "inventory.py", "add-pending", "--out", self.inv, "--searched", "已在 app、common 两个仓搜索 old，没有命中")
@@ -377,13 +395,14 @@ class Flow(unittest.TestCase):
         self.assertIn("cb/old\\|x", text)  # a bar inside a cell never splits the row
         listed, _ = self.listed(self.inv / "Job.md")
         o = listed["objects"][2]
-        self.assertEqual((o["id"], o["choice"], o["evidence"][0]["path"]), ("Job-0003", "待定", "第 30 行"))
+        self.assertEqual((o["id"], o["choice"], o["evidence"][0]["path"]), ("JOB-0003", "待定", "第 30 行"))
+        self.assertEqual((o["note"]["implStatus"], o["note"]["待决问题"]), ("待补充", "Q1"))
         self.assertIn("人工清单 MAT-1 第 30 行登记为", o["note"]["情况"])
         self.assertIn("已在 app、common 两个仓搜索 old", o["note"]["情况"])
-        self.assertEqual(listed["questions"][0]["关联对象或检查项"], "Job-0003")
+        self.assertEqual(listed["questions"][0]["关联对象或检查项"], "JOB-0003")
         state = self.sem / "_state"
         self.assertIn("待定 1 个", run(SEM / "progress.py", "init", "--state", state, "--list", self.inv / "Job.md"))
-        self.assertNotIn("Job-0003", run(SEM / "progress.py", "next", "--state", state))
+        self.assertNotIn("JOB-0003", run(SEM / "progress.py", "next", "--state", state))
 
     def test_edited_job_md_is_still_read(self):
         self.save(self.inventory())
@@ -391,12 +410,12 @@ class Flow(unittest.TestCase):
         p = self.publish()
         good = p.read_text(encoding="utf-8")
         state = self.sem / "_state"
-        row = next(l for l in good.splitlines() if l.startswith("| Job-0002"))
+        row = next(l for l in good.splitlines() if l.startswith("| JOB-0002"))
         p.write_text(good.replace(row, row.replace("| 纳入 |", "| 排除 |")), encoding="utf-8")
         out = run(SEM / "progress.py", "init", "--state", state, "--list", p)
         self.assertIn("提醒：对象统计", out)
-        self.assertNotIn("Job-0002", run(SEM / "progress.py", "next", "--state", state))
-        for bad, why in ((good.replace("| Job-0002 | Job |", "| Job-0001 | Job |"), "对象 ID重复"), (good.replace("| 选择 |", "| 选 |"), "表头"),
+        self.assertNotIn("JOB-0002", run(SEM / "progress.py", "next", "--state", state))
+        for bad, why in ((good.replace("| JOB-0002 | Job |", "| JOB-0001 | Job |"), "对象 ID重复"), (good.replace("| 选择 |", "| 选 |"), "表头"),
                          (good.replace(row, row.replace("bookJob |", "book|Job |", 1)), "列"), (good.replace(row, row.replace("S01@", "S09@")), "检查项已登记")):
             p.write_text(bad, encoding="utf-8")
             self.assertIn(why, run(SEM / "progress.py", "init", "--state", state, "--list", p, code=1))

@@ -14,7 +14,7 @@ Commands:
   touch  --out DIR --checked name=snapshot ... [--skip UNIT...]
                                            record checked snapshots for done units in the progress manifest
   add-shared UNIT --type table --state DIR add a shared unit recognised while mining
-  feedback --out DIR --kind 漏检 --at 位置 --text 说明 [--task Job-0001]
+  feedback --out DIR --kind 漏检 --at 位置 --text 说明 [--task JOB-0001]
                                            append to feedback.yaml; the inventory itself is never edited here
   status --state DIR                       counts per status
 """

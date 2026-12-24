@@ -12,7 +12,6 @@ import os
 import re
 import subprocess
 from pathlib import Path
-from urllib.parse import unquote
 
 import yaml
 
@@ -20,8 +19,9 @@ PURPOSES = ["业务", "待判断", "技术支撑", "框架维护", "迁移"]  # 
 SHARED_TYPES = ["framework", "dispatcher", "base", "table"]  # processing order
 EVIDENCE_KINDS = {"代码", "注释", "登记", "配置", "表结构", "提交历史", "过程源码", "平台导出"}
 TRIGGER_UNKNOWN = "触发方式未知"  # handed over, but never counted as a scheduled task
-TIMINGS = ["时间触发关系已核实", "可调度实现已核实，时间未知", TRIGGER_UNKNOWN]
-TRIGGER_LABELS = dict(zip(TIMINGS, ("按时间（已核实）", "时间未知", "未知")))  # how Job.md words it
+TRIGGER_REF = "被其他流程引用触发"  # no period of its own; the metamodel still calls it a Job (category REF)
+TIMINGS = ["时间触发关系已核实", "可调度实现已核实，时间未知", TRIGGER_UNKNOWN, TRIGGER_REF]
+TRIGGER_LABELS = dict(zip(TIMINGS, ("按时间（已核实）", "时间未知", "未知", "被引用（REF）")))  # how Job.md words it
 CHOICES = ["纳入", "排除", "待定"]
 FEEDBACK_KINDS = ["漏检", "缺口得到解答", "粒度调整", "入口或归类有误"]
 SKIP_DIRS = {".git", ".svn", "target", "build", "node_modules"}
@@ -38,6 +38,7 @@ HEAD_KEYS = ["类型", "范围", "检查项", "发现对账", "对象统计"]
 SOURCE_COLS = ["检查项 ID", "来源别名与基线", "检查结果", "缺口或说明"]
 OBJECT_COLS = ["对象 ID", "类型", "名称", "所属范围", "来源标识", "证据位置", "选择", "备注"]
 QUESTION_COLS = ["问题 ID", "关联对象或检查项", "需要确认的事实", "处理结果"]
+CODE_FILE = re.compile(r"\.(java|kt|groovy|scala|cj|py|sh|sql|prc|pck|pkb|pks)$", re.I)
 SECTIONS = ["## 一、发现情况", "## 二、对象清单", "## 三、待澄清项"]
 
 
@@ -61,9 +62,9 @@ def part(v) -> str:
     return re.sub(r"\s+", " ", str(v)).strip().replace("；", "，")
 
 
-def source_key(app: str, name: str, dispatch: dict) -> str:
-    esc = lambda v: re.sub(r"[%&=；]", lambda m: "".join(f"%{b:02X}" for b in m[0].encode()), str(v))
-    return f"{app}:{name}" + ("?" + "&".join(f"{esc(k)}={esc(v)}" for k, v in sorted(dispatch.items())) if dispatch else "")
+def source_key(app: str, name: str, *scope: str) -> str:
+    """应用:主标识[:作用域]"""
+    return ":".join([str(app), str(name), *(s for s in scope if s)])
 
 
 def parse_job_md(text: str) -> tuple[dict, list[str]]:
@@ -110,12 +111,12 @@ def parse_job_md(text: str) -> tuple[dict, list[str]]:
     objects = []
     for r in table(OBJECT_COLS):
         i, where = r["对象 ID"], f"第 {r['line']} 行 {r['对象 ID']}"
-        if not re.fullmatch(r"Job-\d{4,}", i) or r["类型"] != "Job":
-            errors.append(f"{where}：对象 ID 应为 Job-四位流水，类型应为 Job")
+        if not re.fullmatch(r"JOB-\d{4,}", i) or r["类型"] != "Job":
+            errors.append(f"{where}：对象 ID 应为 JOB-四位流水，类型应为 Job")
         if r["选择"] not in CHOICES:
             errors.append(f"{where}：选择只能是 {'、'.join(CHOICES)}")
         evidence = []
-        for x in filter(None, r["证据位置"].split("；")):
+        for x in (r["证据位置"].split("；") if r["证据位置"] != "—" else []):
             m = re.fullmatch(r"(\S+?)@(.+)", x.strip())
             if not m or m[1] not in by_check:
                 errors.append(f"{where}：证据位置“{x}”应为 检查项@位置，且检查项已登记")
@@ -123,12 +124,11 @@ def parse_job_md(text: str) -> tuple[dict, list[str]]:
             path, _, anchor = m[2].partition("#")
             evidence.append({"source": by_check[m[1]]["id"], "path": path, "anchor": anchor})
         note = dict(x.split("=", 1) for x in r["备注"].split("；") if "=" in x)
-        key, _, query = r["来源标识"].partition("?")
-        first = evidence[0] if evidence else {}
+        # the schedule configuration comes first when there is one; the entry is the first code file
+        first = next((e for e in evidence if CODE_FILE.search(e["path"])), evidence[0] if evidence else {})
         if r["选择"] == "纳入" and not (first.get("anchor") and any(s["id"] == first.get("source") and s["snapshot"] for s in sources)):
-            errors.append(f"{where}：选择为纳入，第一条证据须指向有基线的来源中的入口（检查项@文件#入口）")
-        objects.append({"id": i, "name": r["名称"], "scope": r["所属范围"], "app": key.partition(":")[0], "key": r["来源标识"],
-                        "dispatch": {unquote(k): unquote(v) for k, _, v in (p.partition("=") for p in query.split("&") if p)},
+            errors.append(f"{where}：选择为纳入，证据位置中须有入口（检查项@代码文件#入口），且该检查项有基线")
+        objects.append({"id": i, "name": r["名称"], "scope": r["所属范围"], "app": r["来源标识"].partition(":")[0], "key": r["来源标识"],
                         "evidence": evidence, "repo": first.get("source"), "entry_path": first.get("path"), "entry": first.get("anchor"),
                         "choice": r["选择"], "note": note, "purpose": note.get("用途") if note.get("用途") in PURPOSES else "待判断",
                         "timing": next((t for t, label in TRIGGER_LABELS.items() if label == note.get("触发方式")), TRIGGER_UNKNOWN),
