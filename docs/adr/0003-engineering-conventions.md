@@ -58,4 +58,4 @@
 | 第 5 节 | 前端技术 | 架构设计第 1 节 |
 | 第 5 节 | 界面约定、原型迭代 | [界面约定](../ux/conventions.md) |
 | 第 6 节 | 运行记录与反馈 | 架构设计第 3 节 |
-| 第 7 节 | agent 分工 | [交付轨的 agent 分工](../agents/delivery-agents.md) |
+| 第 7 节 | agent 分工 | 原移入 `docs/agents/delivery-agents.md`，2026-12-24 删除；会话怎样分开见根目录 `AGENTS.md` |

@@ -59,8 +59,8 @@ scripts/env production start                           # http://localhost:5176�
 | `docs/adr/` | 技术提案层：已确认且难以回退的决定 |
 | `docs/design/` | 技术提案、架构设计、实现设计、模块详细设计；什么内容写在哪里见[目录说明](docs/design/README.md) |
 | `docs/research/` | 带出处的调研 |
-| `docs/ux/` | 界面约定；早期的页面地图和走查脚本（历史） |
-| `docs/agents/` | 技能配置：issue tracker、triage 标签、领域文档规则；交付轨的 agent 分工 |
+| `docs/ux/` | 界面约定 |
+| `docs/agents/` | 技能配置：issue tracker、triage 标签、领域文档规则 |
 | `docs/sources/` | 事实源：用户陈述的整理记录、合同条文索引 |
 | `docs/standard/revisions.md` | 实践标准（白皮书）的修订记录 |
 | `docs/standard/metamodel-alignment.md` | 历史：元模型对齐工作文档，白皮书、外部 v3 元模型、S2A 三层架构的对照与待定事项（Q-096） |
