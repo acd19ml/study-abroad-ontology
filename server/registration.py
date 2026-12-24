@@ -83,6 +83,7 @@ class Registry:
         self.shared: set[str] = set()  # 声明为共用的对象
         self.grants: Any = None  # 授权表（server.auth.grants.Grants）
         self.naming: dict[str, Callable] = {}  # 对象名称 -> fn(连接, 行) -> 显示的名称
+        self.hidden: list[Callable] = []  # 观测台要隐去的名称：fn(连接) -> {名称: 代号}
 
     def belongs(self, obj: str, column: str) -> None:
         """登记数据归属：obj 的 column 列是负责它的用户；能沿到一关系走到 obj 的对象随它归属（Q-278），其余的须用 shares 声明。"""
@@ -95,6 +96,10 @@ class Registry:
     def names(self, obj: str, fn: Callable) -> None:
         """登记 obj 的实例怎样显示名称 fn(连接, 行)；没有登记的按模型中的标识起名称。"""
         self.naming[obj] = fn
+
+    def hides(self, fn: Callable) -> None:
+        """登记观测台默认隐去的名称 fn(连接) -> {名称: 代号}；查看原文须写原因并留记录（NFR-13）。"""
+        self.hidden.append(fn)
 
     def provides(self, ext_id, way: str):
         """装饰器：登记扩展点的实现 fn(输入) -> 输出（Q-236）。way：实现方式，决定怎样测试（implementation.md 第 5 节）。"""
@@ -118,6 +123,7 @@ class Registry:
         r._handlers, r._splitters = dict(self._handlers), dict(self._splitters)
         r._extensions, r._gatherers = {**self._extensions, **fakes}, dict(self._gatherers)
         r.anchor, r.naming, r.shared, r.grants = self.anchor, dict(self.naming), set(self.shared), self.grants
+        r.hidden = list(self.hidden)
         return r
 
     def splits(self, activity_id):

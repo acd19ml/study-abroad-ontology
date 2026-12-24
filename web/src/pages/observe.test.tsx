@@ -78,15 +78,16 @@ test("a run detail shows unused nodes by default, costs per step, and replays up
   expect(screen.queryByTestId("gstep-3")).toBeNull();
 });
 
-test("revealing who asked needs a reason", async () => {
-  serve((m, p) => (p === "/api/runs/r1" ? [200, DETAIL] : p.endsWith("/reveal-advisor") ? [200, { actor: "c1", feedback_by: ["c1"] }] : [404, {}]));
+test("the original text and who asked are shown only after giving a reason", async () => {
+  serve((m, p) => (p === "/api/runs/r1" ? [200, DETAIL] : p.endsWith("/reveal-advisor") ? [200, { actor: "c1", feedback_by: ["c1"], original: { ...DETAIL, question: "甲某能递交吗" } }] : [404, {}]));
   page("/observe/runs/r1");
-  await userEvent.click(await screen.findByRole("button", { name: "查看身份" }));
+  await userEvent.click(await screen.findByRole("button", { name: "查看原文和身份" }));
   const ok = screen.getByRole("button", { name: /确\s*定/ });
   expect(ok.hasAttribute("disabled")).toBe(true);
   await userEvent.type(screen.getByLabelText("查看原因"), "联系核实");
   await userEvent.click(ok);
   expect(await screen.findByText(/提问人：c1/)).toBeTruthy();
+  expect(screen.getByRole("heading", { name: /甲某能递交吗/ })).toBeTruthy();  // 换成当时的原文
   expect(calls.find((c) => c.path.endsWith("/reveal-advisor"))!.body).toEqual({ reason: "联系核实" });
 });
 

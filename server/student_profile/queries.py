@@ -18,6 +18,16 @@ def shown_name(conn, s: dict) -> str:
     return f"{s['name']}（{s['created_on']} 建档）" if twin else s["name"]
 
 
+@reads("run")
+def codes(conn) -> dict[str, str]:
+    """观测台中代替学生姓名的代号（NFR-13）。建档没有成功的，姓名只在运行记录的输入里，也要隐去；同名的共用一个代号。"""
+    return dict(conn.execute("""
+        SELECT DISTINCT ON (name) name, '学生-' || left(id::text, 6) FROM (
+            SELECT name, id, 0 AS n, created_at AS at FROM student
+            UNION ALL SELECT request->'inputs'->>'姓名', id, 1, started_at FROM run WHERE activity_id = 'act.apply.create_student') x
+        WHERE trim(name) <> '' ORDER BY name, n, at""").fetchall())
+
+
 def same_name(conn, consultant, name: str) -> int:
     return conn.execute("SELECT count(*) FROM student WHERE responsible_consultant_id = %s AND name = %s", (consultant, name)).fetchone()[0]
 

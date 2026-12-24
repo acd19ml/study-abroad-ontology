@@ -45,5 +45,5 @@
 | [32](issues/32-roles-permissions.md) | 兼任顾问和运营的账号，补全权限设计 | resolved | 31 |
 | [33](issues/33-rbac.md) | 后端按授权表检查权限，页面按权限显示 | resolved | 32 |
 | [34](issues/34-model-without-roles.md) | 业务模型去掉角色，AA 采集系统角色和权限 | resolved | 33 |
-| [35](issues/35-mask-student-names.md) | 观测台隐去学生姓名（录入真实学生前） | ready-for-agent | 33 |
+| [35](issues/35-mask-student-names.md) | 观测台隐去学生姓名（录入真实学生前） | resolved | 33 |
 | [36](issues/36-accounts-and-roles.md) | 停用账号、越界访问留痕、按钮与区域按权限显示（录入真实学生前） | ready-for-agent | 35 |

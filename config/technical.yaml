@@ -36,7 +36,7 @@ interfaces:
   list_runs: 运行记录列表
   get_run: 一次运行的详情
   mark_run_wrong: 标记“答错了”
-  reveal_run_actor: 查看顾问身份，留访问记录
+  reveal_run_actor: 查看运行原文和顾问身份，留访问记录
 
 tables:
   app_user: 登录账号
@@ -51,7 +51,7 @@ tables:
   run: 运行记录
   run_feedback: “答错了”的标记
   role_change: 账号角色的变更记录
-  run_access: 查看顾问身份的访问记录
+  run_access: 查看运行原文和顾问身份的访问记录
   llm_call: 大模型调用的用量和费用
   conversation: 问 AI 的会话
   conversation_message: 会话中的问答

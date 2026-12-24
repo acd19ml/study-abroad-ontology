@@ -166,8 +166,9 @@ def test_revealing_who_acted_needs_a_reason_and_leaves_a_trace(app):
     assert op.post(f"/api/runs/{rid}/reveal-advisor", json={"reason": "  "}).status_code == 422
     assert cons.post(f"/api/runs/{rid}/reveal-advisor", json={"reason": "核实"}).status_code == 403
     r = op.post(f"/api/runs/{rid}/reveal-advisor", json={"reason": "联系核实答错的情况"})
-    assert r.json() == {"actor": "gate-consultant", "feedback_by": ["gate-consultant"]}
-    assert op.post(f"/api/runs/{old}/reveal-advisor", json={"reason": "核实"}).json() == {"actor": None, "feedback_by": []}
+    assert (r.json()["actor"], r.json()["feedback_by"]) == ("gate-consultant", ["gate-consultant"])
+    unknown = op.post(f"/api/runs/{old}/reveal-advisor", json={"reason": "核实"}).json()
+    assert (unknown["actor"], unknown["feedback_by"]) == (None, [])
     with psycopg.connect(app.state.db_url) as c:
         trace = c.execute("SELECT run_id::text, viewer_id::text, reason FROM run_access ORDER BY at").fetchall()
     assert trace == [(rid, user_id(app, "operator"), "联系核实答错的情况"), (old, user_id(app, "operator"), "核实")]
@@ -181,3 +182,30 @@ def test_the_list_offers_the_model_versions_and_activities_that_ran_and_filters_
     r = op.get("/api/runs?model_version=v2")
     assert ids(r) == [a] and ids(op.get("/api/runs?activity=act.t.close")) == [a] and ids(op.get("/api/runs?model_version=v1")) == [b]
     assert r.json()["options"] == {"model_versions": ["v2", "v1"], "activities": ["act.t.close"]}  # 选项不随筛选变少
+
+
+def test_registered_names_are_replaced_by_codes_until_the_original_is_asked_for_with_a_reason(app):
+    """默认隐去的名称由业务模块登记；查看原文须写原因，先留记录再返回（Q-298 第 6 项）。"""
+    app.state.registry.hides(lambda conn: {"甲某": "某人-1", "甲某某": "某人-2", "Li": "某人-3"})
+    _, op = login(TestClient(app), "consultant"), login(TestClient(app), "operator")
+    detail = {"status": "completed", "question": "甲某某 和甲 某的进度", "history": [{"question": "甲某呢", "answer": "Li 在 List 中"}],
+              "steps": [{"step": 1, "actor": "读取", "tool": "look", "args": {"甲某": "甲某"}}], "returns": {"t1": {"数据": ["甲某某"]}}}
+    rid = seed(app, kind="ask", detail=detail)
+    with psycopg.connect(app.state.db_url) as c:
+        c.execute("INSERT INTO run_feedback (run_id, user_id, verdict, note, idempotency_key) VALUES (%s, %s, 'wrong', '甲某不对', 'k')",
+                  (rid, user_id(app, "consultant")))
+
+    listed, d = op.get("/api/runs").json(), op.get(f"/api/runs/{rid}").json()
+    assert listed["runs"][0]["question"] == d["question"] == "某人-2 和某人-1的进度"
+    assert d["history"] == [{"question": "某人-1呢", "answer": "某人-3 在 List 中"}]  # 拉丁字母的名称按整词替换
+    assert d["steps"][0]["args"] == {"某人-1": "某人-1"} and d["returns"]["t1"]["数据"] == ["某人-2"]
+    assert d["feedback"][0]["note"] == "某人-1不对"
+    assert "甲某" not in json.dumps([listed, d], ensure_ascii=False)
+
+    refused = op.post(f"/api/runs/{rid}/reveal-advisor", json={"reason": " "})
+    assert refused.status_code == 422 and "甲某" not in refused.text
+    shown = op.post(f"/api/runs/{rid}/reveal-advisor", json={"reason": "核实"}).json()
+    assert shown["original"]["question"] == detail["question"] and shown["original"]["returns"] == detail["returns"]
+    with psycopg.connect(app.state.db_url) as c:
+        assert c.execute("SELECT count(*) FROM run_access WHERE run_id = %s", (rid,)).fetchone() == (1,)
+    assert op.get(f"/api/runs/{rid}").json()["question"] == d["question"]  # 再打开仍是代号

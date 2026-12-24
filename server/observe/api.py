@@ -1,7 +1,7 @@
 """观测台（模块设计 observe.md；Q-246、Q-247）。A 类，只读 run、llm_call，写 run_feedback、run_access。
 
 路由：运行列表与视图、运行详情（复盘只读当时的快照，不重新调用工具或模型）、“答错了”、查看身份。
-列表、详情、查看身份只给有权限的（授权表）；“答错了”只由提问本人标。默认输出不含用户 ID。
+列表、详情、查看身份只给有权限的（授权表）；“答错了”只由提问本人标。默认输出不含用户 ID，登记过的名称换成代号。
 """
 from __future__ import annotations
 
@@ -59,7 +59,7 @@ def mount(app) -> None:
 
     @api.post("/runs/{id}/reveal-advisor", operation_id="reveal_run_actor")
     def reveal(id: str, reason: str = Body("", embed=True), s=Depends(subject), c=Depends(conn)):
-        """查看这一运行是谁做的、谁反馈的（Q-246 第 4 项）：原因必填，先留痕再返回，同一事务。"""
+        """查看这一运行没有隐去名称的记录、是谁做的、谁反馈的（Q-246 第 4 项、Q-298 第 6 项）：原因必填，先留痕再返回，同一事务。"""
         if not reason.strip():
             return JSONResponse({"kind": "reason", "detail": "请写明查看原因"}, status_code=422)
         if not is_uuid(id):
@@ -72,4 +72,5 @@ def mount(app) -> None:
             c.execute("INSERT INTO run_access (run_id, viewer_id, reason) VALUES (%s, %s, %s)", (id, s.user_id, reason.strip()))
             by = [r[0] for r in c.execute("SELECT u.login FROM run_feedback f JOIN app_user u ON u.id = f.user_id"
                                           " WHERE f.run_id = %s ORDER BY f.created_at", (id,))]
-        return {"actor": row[0], "feedback_by": list(dict.fromkeys(by))}
+            shown = queries.original(c, id)
+        return {"actor": row[0], "feedback_by": list(dict.fromkeys(by)), "original": shown}

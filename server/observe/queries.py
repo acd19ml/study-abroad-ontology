@@ -1,9 +1,10 @@
-"""运行记录的查询（模块设计 observe.md）。只给运营；不含提问人身份。"""
+"""运行记录的查询（模块设计 observe.md）。只给运营；不含提问人身份，登记过的名称换成代号。"""
 from __future__ import annotations
 
 import json
 import uuid
 
+from server.observe.mask import mask_of
 from server.registration import SHARED
 from server.scope import NotVisible
 
@@ -32,6 +33,36 @@ def _hidden(c, run_ids) -> dict[str, object]:
     """这些运行中属于已隐藏会话的，及隐藏于何时（Q-246 第 2 项）。"""
     return dict(c.execute("SELECT m.run_id::text, v.hidden_at FROM conversation_message m JOIN conversation v ON v.id = m.conversation_id"
                           " WHERE m.run_id = ANY(%s::uuid[]) AND v.hidden", (list(run_ids),)).fetchall())
+
+
+def original(conn, id) -> dict:
+    """运行当时的记录，没有隐去名称；只给查询（隐去名称后）和写明原因的查看。"""
+    row = conn.execute("SELECT kind, activity_id, actor, via, request, outcome, detail, model_version, parent_run_id::text,"
+                    " started_at, duration_ms FROM run WHERE id = %s", (id,)).fetchone() if is_uuid(id) else None
+    if row is None:
+        raise NotVisible()
+    kind, activity_id, actor, via, request, outcome, detail, mv, parent, started, ms = row
+    calls = [dict(zip(("task", "model", "tokens_in", "tokens_out", "duration_ms", "cost", "retries", "outcome", "error", "at"), r))
+             for r in conn.execute("SELECT task, model, tokens_in, tokens_out, duration_ms, cost::float, retries, outcome, error, at"
+                                " FROM llm_call WHERE run_id = %s ORDER BY at, id", (id,))]
+    steps = detail.get("steps") if isinstance(detail.get("steps"), list) else []
+    pending = iter(calls)
+    steps = [{**st, "label": st.get("tool") or st.get("label"),
+              **({"cost": next(pending, {}).get("cost")} if st.get("actor") == "AI" else {})} for st in steps]
+    out = {**{k: v for k, v in detail.items() if k != "steps"},
+           "id": id, "kind": kind, "activity_id": activity_id, "actor": actor, "via": via, "request": request,
+           "outcome": outcome, "model_version": mv, "parent_run_id": parent, "started_at": started, "duration_ms": ms,
+           "steps": steps, "llm_calls": calls, "cost": sum(x["cost"] for x in calls),
+           "feedback": [dict(zip(("verdict", "note", "created_at"), r)) for r in conn.execute(
+               "SELECT verdict, note, created_at FROM run_feedback WHERE run_id = %s ORDER BY created_at", (id,))],
+           "conversation": [], "hidden": False, "hidden_at": None}
+    if kind == "ask":
+        out["conversation"] = [dict(zip(("question", "status", "run_id", "created_at"), r)) for r in conn.execute(
+            "SELECT question, status, run_id::text, created_at FROM conversation_message WHERE conversation_id ="
+            " (SELECT conversation_id FROM conversation_message WHERE run_id = %s) ORDER BY seq", (id,))]
+        hidden = _hidden(conn, [id])
+        out["hidden"], out["hidden_at"] = id in hidden, hidden.get(id)
+    return out
 
 
 def register(q) -> None:
@@ -73,33 +104,8 @@ def register(q) -> None:
         # 筛选的选项取全部运行中出现过的，不随当前筛选变少；版本按最近用过的在前
         versions = ctx.conn.execute("SELECT model_version FROM run GROUP BY 1 ORDER BY max(started_at) DESC").fetchall()
         activities = ctx.conn.execute("SELECT DISTINCT activity_id FROM run WHERE activity_id IS NOT NULL ORDER BY 1").fetchall()
-        return {"runs": out, "options": {"model_versions": [r[0] for r in versions], "activities": [r[0] for r in activities]}}
+        return {"runs": mask_of(q.registry, ctx.conn)(out), "options": {"model_versions": [r[0] for r in versions], "activities": [r[0] for r in activities]}}
 
     @q.query("run_detail", SHARED)
     def run_detail(ctx, id):
-        row = ctx.conn.execute("SELECT kind, activity_id, actor, via, request, outcome, detail, model_version, parent_run_id::text,"
-                        " started_at, duration_ms FROM run WHERE id = %s", (id,)).fetchone() if is_uuid(id) else None
-        if row is None:
-            raise NotVisible()
-        kind, activity_id, actor, via, request, outcome, detail, mv, parent, started, ms = row
-        calls = [dict(zip(("task", "model", "tokens_in", "tokens_out", "duration_ms", "cost", "retries", "outcome", "error", "at"), r))
-                 for r in ctx.conn.execute("SELECT task, model, tokens_in, tokens_out, duration_ms, cost::float, retries, outcome, error, at"
-                                    " FROM llm_call WHERE run_id = %s ORDER BY at, id", (id,))]
-        steps = detail.get("steps") if isinstance(detail.get("steps"), list) else []
-        pending = iter(calls)
-        steps = [{**st, "label": st.get("tool") or st.get("label"),
-                  **({"cost": next(pending, {}).get("cost")} if st.get("actor") == "AI" else {})} for st in steps]
-        out = {**{k: v for k, v in detail.items() if k != "steps"},
-               "id": id, "kind": kind, "activity_id": activity_id, "actor": actor, "via": via, "request": request,
-               "outcome": outcome, "model_version": mv, "parent_run_id": parent, "started_at": started, "duration_ms": ms,
-               "steps": steps, "llm_calls": calls, "cost": sum(x["cost"] for x in calls),
-               "feedback": [dict(zip(("verdict", "note", "created_at"), r)) for r in ctx.conn.execute(
-                   "SELECT verdict, note, created_at FROM run_feedback WHERE run_id = %s ORDER BY created_at", (id,))],
-               "conversation": [], "hidden": False, "hidden_at": None}
-        if kind == "ask":
-            out["conversation"] = [dict(zip(("question", "status", "run_id", "created_at"), r)) for r in ctx.conn.execute(
-                "SELECT question, status, run_id::text, created_at FROM conversation_message WHERE conversation_id ="
-                " (SELECT conversation_id FROM conversation_message WHERE run_id = %s) ORDER BY seq", (id,))]
-            hidden = _hidden(ctx.conn, [id])
-            out["hidden"], out["hidden_at"] = id in hidden, hidden.get(id)
-        return out
+        return mask_of(q.registry, ctx.conn)(original(ctx.conn, id))

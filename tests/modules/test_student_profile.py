@@ -99,3 +99,15 @@ def test_student_detail_groups_facts_by_category_with_corrections_and_source_tex
 
 def test_detail_of_a_missing_student_is_not_found(client):
     assert client.get("/api/students/00000000-0000-0000-0000-000000000000").status_code == 404
+
+
+def test_the_observatory_shows_a_code_instead_of_a_students_name(client):
+    """建成的和没建成的都隐去；建成的用同一个代号，便于把几次运行对上。"""
+    made = _id(_create(client, "周测甲"))
+    assert _create(client, "周测乙", status="没有这个取值").status_code == 422
+    operator = login(TestClient(client.app), "operator")
+    runs = operator.get("/api/runs").json()["runs"]
+    seen = [operator.get(f"/api/runs/{r['id']}").json() for r in runs]
+    names = [d["request"]["inputs"]["姓名"] for d in seen if (d["request"] or {}).get("inputs", {}).get("姓名")]
+    assert f"学生-{made[:6]}" in names and all(n.startswith("学生-") for n in names)
+    assert "周测" not in str(runs) + str(seen)

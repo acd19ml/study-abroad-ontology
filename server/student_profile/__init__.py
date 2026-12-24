@@ -29,6 +29,7 @@ def register(reg: Registry, projection, clock=None, llm_client=None, db_url=None
     clock = clock or _now
     reg.belongs("学生", "responsible_consultant_id")  # 每个顾问负责自己的学生（Q-278）
     reg.names("学生", queries.shown_name)
+    reg.hides(queries.codes)
     reg.gathers(EXTRACT)(extract.gather)
     reg.handles(EXTRACT)(extract.handler(clock))
     reg.provides(extract.TEMPLATE, ADAPTER)(extract.template_provider(db_url))

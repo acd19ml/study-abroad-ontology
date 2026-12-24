@@ -1092,7 +1092,7 @@ export interface paths {
         put?: never;
         /**
          * Reveal
-         * @description 查看这一运行是谁做的、谁反馈的（Q-246 第 4 项）：原因必填，先留痕再返回，同一事务。
+         * @description 查看这一运行没有隐去名称的记录、是谁做的、谁反馈的（Q-246 第 4 项、Q-298 第 6 项）：原因必填，先留痕再返回，同一事务。
          */
         post: operations["reveal_run_actor"];
         delete?: never;
