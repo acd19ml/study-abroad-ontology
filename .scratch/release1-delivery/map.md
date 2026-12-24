@@ -49,6 +49,6 @@
 | [36](issues/36-accounts-and-roles.md) | 停用账号、越界访问留痕、按钮与区域按权限显示（录入真实学生前） | resolved | 35 |
 | [37](issues/37-supervisor.md) | 主管角色：查看全部学生，修改仍限自己负责的 | resolved | 36 |
 | [38](issues/38-observe-fixes.md) | 观测台：修正走查发现的问题，默认只看 AI 运行 | resolved | 37 |
-| [39](issues/39-names-to-llm.md) | 发给大模型前学生姓名换成代号，显示时换回（录入真实学生前） | ready-for-agent | 40 |
-| [40](issues/40-english-name.md) | 学生的英文姓名（录入真实学生前） | ready-for-agent | — |
-| [41](issues/41-run-retention.md) | 运行记录的原文到期删除（录入真实学生前） | ready-for-agent | — |
+| [39](issues/39-names-to-llm.md) | 发给大模型前学生姓名换成代号，显示时换回（录入真实学生前） | needs-info（见 Q-302、Q-303） | 40 |
+| [40](issues/40-english-name.md) | 学生的英文姓名（录入真实学生前） | needs-info（见 Q-302、Q-303） | — |
+| [41](issues/41-run-retention.md) | 运行记录的原文到期删除（录入真实学生前） | needs-info（见 Q-302、Q-303） | — |

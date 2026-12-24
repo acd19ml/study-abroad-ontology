@@ -1,6 +1,6 @@
 # 39 发给大模型前学生姓名换成代号，显示时换回
 
-Status: ready-for-agent
+Status: needs-info
 Type: task
 Blocked by: 40
 出处：Q-302；`docs/design/architecture/data-protection.md` 第 3 节。录入真实学生前完成；设计文档经用户审阅后开始。
