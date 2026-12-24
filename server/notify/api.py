@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from server import auth
-from server.web import COOKIE, Forbidden
+from server.web import Forbidden
 
 HEARTBEAT = 15.0  # 秒：没有消息时发一行注释保持连接，并核对登录是否还有效
 QUEUE = 1000  # 一个连接积压超过这么多，改为让页面整个重新查询
@@ -32,7 +32,7 @@ def mount(app) -> None:
     # 不用公共的登录依赖：它会在整个连接期间占着一个数据库连接
     @state.entry.get("/changes", operation_id="changes")
     async def changes(request: Request):
-        token = request.cookies.get(COOKIE)
+        token = request.cookies.get(state.cookie)
         s = await run_in_threadpool(current, token)
         if s is None:
             return JSONResponse({"detail": "未登录"}, status_code=401)

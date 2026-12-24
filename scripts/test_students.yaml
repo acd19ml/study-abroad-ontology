@@ -1,0 +1,211 @@
+# 测试环境的虚构学生（Q-296）。人物、经历、成绩和稿件都是编的，与真实的人无关；项目来自项目知识库。
+# 按业务模型的取值和状态设计：每位学生停在一个要看的位置，steps 逐步执行业务活动走到那里。
+# scripts/env test students 经接口录入，录完列出模型中哪些取值、哪些业务活动没有用到。
+
+library:   # 顾问在项目知识库中做的核对和修正
+  - {school: 岭南大学, program: 人工智能与未来文学硕士, season: 2027-09, verify: true}
+  - {school: 香港城市大学, program: 文学硕士（整合营销传播）, season: 2027-09, correct: {item: ps_word_limit, value: "600"}, note: 网申系统中写明不超过 600 词（虚构）}
+
+students:
+- name: 沈一诺
+  consultant: trial
+  study_status: undergraduate
+  shows: 刚建档：只有口述的经历，粘贴的聊天记录提取出草稿，等顾问逐条确认；还没有申请
+  facts:
+    - {category: experience, source: student_verbal, content: 大二在校报做记者，写过 11 篇校园新闻，其中一篇食堂浪费的调查被市级媒体转载}
+    - {category: interest_motivation, source: student_verbal, content: 做食堂浪费的报道时发现数据比评论更能说服人，想学数据新闻}
+  paste: |
+    老师我补充一下实习的事。去年七月到九月我在本地一家报社的新媒体部实习，主要是给公众号做图表，用的 Excel 和 Flourish，一共做了 9 期。
+    有一期讲共享单车停放的，阅读量比平时高一倍左右，具体数字我得回去查。
+    另外大三上学期我和两个同学做过一个问卷，关于大学生看短视频新闻的习惯，收了 326 份，我负责设计问卷和写结论。
+    对了，每段经历我还要补充什么吗？
+
+- name: 陆子昂
+  consultant: trial
+  study_status: undergraduate
+  shows: 稿件检查：一篇超过词数上限，检查不合格；另一篇合格，等学生最终确认
+  facts:
+    - {category: grade, score_type: gpa, score_item: 均分, score: 84.6, source: student_file, content: 物流管理专业前三年均分 84.6（百分制）}
+    - {category: experience, source: student_verbal, content: 2026 年暑假在一家家电企业的仓储部实习，用 Excel 整理 3 个月的出入库记录，找出 2 个经常缺货的配件，建议提高安全库存}
+    - {category: experience, source: student_verbal, content: 大三课程项目用 Python 模拟校园快递站排队，把取件窗口从 2 个改为 3 个后平均等待时间减少约四成}
+  ielts: {module: Academic, listening: 7.0, reading: 7.5, writing: 6.0, speaking: 6.5, overall: 7.0, test: 12/SEP/2026, issue: 25/SEP/2026, number: 26XX000001TES001A}
+  applications:
+    - school: 香港理工大学
+      program: 全球供应链管理理学硕士学位/深造文凭
+      season: 2027-09
+      steps:
+        - ps: manual
+          body: |
+            I am a final-year logistics management student, and I became interested in supply chains when I saw how a missing part worth less than one yuan could stop a delivery.
+
+            Last summer I worked in the warehouse department of a home appliance manufacturer. My first task was simple: cleaning three months of inbound and outbound records in Excel. While doing this I noticed that two spare parts ran out again and again, although the total stock looked healthy. I listed the dates, compared them with the reorder points, and suggested raising the safety stock of these two items. My supervisor accepted the suggestion for a trial period.
+
+            At university I used Python to simulate the queue at our campus parcel station. The model showed that opening a third counter would cut the average waiting time by around forty percent. The project taught me to test an idea before spending money on it.
+
+            Within five years I hope to become a supply chain planner in a manufacturing company that sells across Asia. In the first two years I want to learn demand forecasting and inventory control in daily work. After that I plan to manage a small regional network, where I can balance cost, speed and risk. The programme will give me the analytical methods that I still lack, and Hong Kong is the right place to observe how regional trade really moves.
+    - school: 香港浸会大学
+      program: 商业管理理学硕士
+      season: 2027-09
+      steps:
+        - ps: manual
+          body: |
+            My interest in management began in a warehouse. During a summer placement at a home appliance manufacturer, I was asked to tidy three months of stock records. The numbers showed that two inexpensive spare parts were often missing, and that each shortage delayed a repair for several days. I proposed a higher safety stock for these parts, and I had to explain the reason to colleagues who had worked there for ten years.
+
+            The analysis took two days, but persuading people took two weeks. I realised that I could calculate an answer, yet I knew little about how an organisation decides to act on it. This is what I want to study.
+
+            My degree in logistics management has given me a basis in operations. I would now like to understand finance, people and strategy, so that I can see a problem from more than one side. After graduation I hope to join the operations team of a consumer goods company and take responsibility for a small process from beginning to end.
+        - student_review: true
+
+- name: 顾清和
+  consultant: trial
+  study_status: graduated
+  shows: 待递交：稿件已最终确认，清单逐项确认完，可以练习记录已递交
+  facts:
+    - {category: grade, score_type: gpa, score_item: 均分, score: 87.2, source: student_file, content: 广播电视学专业四年均分 87.2（百分制）}
+    - {category: experience, source: student_verbal, content: 毕业后在一家地方电视台的节目部工作一年，负责一档民生节目的选题会记录和嘉宾联络，参与了 26 期节目, correction: 毕业后在一家地方电视台的节目部工作一年，负责一档民生节目的嘉宾联络，参与了 26 期节目；选题会记录由另一位同事负责}
+    - {category: award_skill, source: student_verbal, content: 大三获校级短片比赛二等奖，会用 Premiere 和 DaVinci Resolve}
+  ielts: {module: Academic, listening: 7.5, reading: 7.5, writing: 6.5, speaking: 7.0, overall: 7.0, test: 18/JUL/2026, issue: 31/JUL/2026, number: 26XX000002TES002A}
+  applications:
+    - school: 香港浸会大学
+      program: 传媒管理社会科学硕士
+      season: 2027-09
+      steps:
+        - ps: manual
+          body: |
+            For one year after graduation I worked in the programme department of a local television station. I contacted guests for a daily life programme and took part in twenty-six episodes. The job looked small, but it placed me between the editors, who wanted a good story, and the business team, who wanted a stable audience.
+
+            One episode about neighbourhood canteens changed the way I see media work. The editors loved it, yet it was moved to a late slot because no sponsor could be found. The following week a shorter version on our social account reached far more viewers than the broadcast. Nobody in the room could explain clearly why this happened, or what we should do next time. I wanted to be able to answer that question.
+
+            My academic interests are therefore audience measurement and the management of content across platforms. My first degree in broadcasting taught me how to make a programme. I now hope to learn how a media organisation chooses, funds and evaluates what it makes. I would like to study how public service content can survive when attention moves to short video.
+
+            After the programme I plan to return to a regional broadcaster and work in content planning. My objective is modest but clear: to help useful local programmes find both an audience and a budget.
+        - student_review: true
+        - final: true
+        - materials_final: true
+        - send_checklist: true
+        - confirm: all
+
+- name: 江予安
+  consultant: trial
+  study_status: graduated
+  shows: 已递交：一个申请已递交；另一个曾误记已递交，改正后回到准备中
+  facts:
+    - {category: grade, score_type: gpa, score_item: 均分, score: 82.9, source: student_file, content: 酒店管理专业四年均分 82.9（百分制）}
+    - {category: grade, score_type: standardized_test, score_item: GMAT 总分, score: 625, source: student_file, content: GMAT 总分 625}
+    - {category: experience, source: student_verbal, content: 在一家度假酒店前厅部工作 14 个月，后 5 个月带 3 名新员工，把入住高峰的登记步骤从 7 步减为 5 步}
+  ielts: {module: Academic, listening: 7.0, reading: 6.5, writing: 6.5, speaking: 7.5, overall: 7.0, test: 08/AUG/2026, issue: 21/AUG/2026, number: 26XX000003TES003A}
+  applications:
+    - school: 香港理工大学
+      program: 环球酒店业管理理学硕士学位
+      season: 2027-09
+      steps:
+        - ps: manual
+          body: &hotel |
+            My name is Jiang Yu'an, and I have worked at the front office of a resort hotel for fourteen months. During the last five months I trained three new colleagues.
+
+            The busiest hour of our day was four in the afternoon. Guests who had travelled for half a day stood in line while we repeated questions they had already answered online. I wrote down each step of check-in and found that two of the seven steps only served our old paper archive. With the approval of my manager we removed them. The line became shorter, and the new colleagues learned the process faster.
+
+            This experience made me want to move from solving one problem at one desk to understanding how a whole hotel is run. My first degree gave me a foundation in service operations, but I have little knowledge of revenue management, of owners and brands, and of how a group works in several countries.
+
+            I chose this programme because it looks at hospitality as an international business. In the next few years I hope to become a front office manager, and later to take part in opening new hotels in Southeast Asia, where many of our guests already travel.
+        - student_review: true
+        - final: true
+        - materials_final: true
+        - send_checklist: true
+        - confirm: all
+        - submitted: true
+    - school: 香港理工大学
+      program: 酒店及旅游业管理硕士学位组合课程
+      season: 2027-09
+      steps:
+        - ps: student
+          body: *hotel
+        - final: true
+        - materials_final: true
+        - send_checklist: true
+        - confirm: all
+        - submitted: true
+        - correct_submitted: 学生只保存了网申草稿，还没有提交，记错了
+
+- name: 许望舒
+  consultant: trial
+  study_status: undergraduate
+  shows: 有方向的项目；清单确认了两项；学生又发来自改稿，PS 那一项的确认随之失效
+  facts:
+    - {category: experience, source: student_verbal, content: 大三起运营一个介绍城市旧书店的视频账号，独立完成拍摄和剪辑，共 42 条，粉丝约 6000}
+    - {category: interest_motivation, source: student_verbal, content: 发现观众的留言常常改变下一条视频的内容，想研究互动怎样影响创作}
+  ielts: {module: General Training, listening: 6.5, reading: 6.5, writing: 6.0, speaking: 6.5, overall: 6.5, test: 05/JUN/2026, issue: 18/JUN/2026, number: 26XX000004TES004A}
+  applications:
+    - school: 香港浸会大学
+      program: 传播学文学硕士
+      season: 2027-09
+      stream: Interactive Media Concentration
+      steps:
+        - ps: manual
+          body: |
+            I run a small video account about old bookshops in my city. In two years I have filmed and edited forty-two short videos by myself, and about six thousand people follow them.
+
+            At first I decided every topic alone. Then a viewer wrote that the owner of one shop had moved, and asked me to look for him. I followed the comment, found the new address, and the next video became the most discussed one on the account. Since then I have read the comments before I plan anything.
+
+            I would like to study this relationship in a more serious way. My academic interests are interactive storytelling and audience participation. My objective is to learn how to design media in which viewers are partners, and how to test whether their participation changes what they remember.
+        - student_review: true
+        - final: true
+        - materials_final: true
+        - send_checklist: true
+        - confirm: some
+        - ps: student
+          body: |
+            I run a small video account about old bookshops in my city. In two years I have filmed and edited forty-two short videos by myself, and about six thousand people follow them.
+
+            At first I decided every topic alone. Then a viewer wrote that the owner of one shop had moved, and asked me to look for him. I followed the comment, found the new address, and the next video became the most discussed one on the account. Since then I have read the comments before I plan anything, and I keep a notebook of the questions that viewers ask most often.
+
+            I would like to study this relationship in a more serious way. My academic interests are interactive storytelling and audience participation. My objective is to learn how to design media in which viewers are partners, and how to test whether their participation changes what they remember. After graduation I hope to produce interactive projects for museums and libraries.
+
+- name: 王雨桐
+  consultant: trial
+  study_status: undergraduate
+  shows: 同名学生之一（先建档，没有区分说明）；申请已放弃
+  facts:
+    - {category: experience, source: student_verbal, content: 大二参加数学建模校赛，负责写论文，获三等奖}
+  applications:
+    - school: 香港城市大学
+      program: 文学硕士（整合营销传播）
+      season: 2027-09
+      steps:
+        - abandon: true
+
+- name: 王雨桐
+  distinction: 英语专业
+  consultant: trial
+  study_status: graduated
+  shows: 同名学生之二；放弃后又恢复的申请；稿件因长度要求还没核对而停在待检查
+  facts:
+    - {category: experience, source: student_verbal, content: 毕业后在一家培训机构教初中英语两年，带过 4 个班，自己编了一套 30 页的听写练习}
+  ielts: {module: Academic, listening: 8.0, reading: 8.5, writing: 7.0, speaking: 7.5, overall: 8.0, test: 17/OCT/2026, issue: 30/OCT/2026, number: 26XX000005TES005A}
+  applications:
+    - school: 香港教育大学
+      program: 心理学（学校及社区）社会科学硕士
+      season: 2027-09
+      steps:
+        - ps: manual
+          body: |
+            I have taught English to lower secondary students for two years. In my second year I met a boy who could spell every word at home and none in class. I first thought he had not studied. Later I moved his dictation from the whole class to a quiet corner, and he wrote eighteen of twenty words correctly.
+
+            I changed the seat, but I could not explain why it worked. Since then I have wanted to understand anxiety in the classroom properly, not only by guessing.
+
+            After this degree I hope to work as a school support officer and to help teachers notice such children earlier.
+    - school: 岭南大学
+      program: 人工智能与未来文学硕士
+      season: 2027-09
+      steps:
+        - abandon: true
+        - restore: true
+
+- name: 沈一诺
+  consultant: trial2
+  study_status: graduated
+  shows: 另一位顾问的学生，与 trial 的学生同名；trial 登录时看不到，两边都不提示同名
+  facts:
+    - {category: experience, source: student_verbal, content: 在一家软件公司做测试工程师一年，写了 200 多条接口测试}
+  applications:
+    - {school: 香港理工大学, program: 全球供应链管理理学硕士学位/深造文凭, season: 2027-09, steps: []}

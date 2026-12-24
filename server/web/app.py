@@ -37,10 +37,14 @@ def _origins():
     return {o.strip() for o in raw.split(",") if o.strip()}
 
 
-def build(db_url: str, projection: Projection, registry: Registry, clock: Callable[[], datetime] | None = None, store: Store | None = None) -> FastAPI:
-    """store：Redis；不给则按没有配置处理。"""
+def build(db_url: str, projection: Projection, registry: Registry, clock: Callable[[], datetime] | None = None, store: Store | None = None,
+          environment: str | None = None) -> FastAPI:
+    """store：Redis；不给则按没有配置处理。environment：运行环境的名称，页面据此显示；Cookie 名带上它，
+    因为浏览器的 Cookie 不分端口，同一台机器上的两个环境会互相顶掉登录。"""
     app = FastAPI(title="semantic", docs_url=None, redoc_url=None)
     app.state.db_url, app.state.projection, app.state.registry = db_url, projection, registry
+    app.state.environment = environment
+    app.state.cookie = cookie = f"{COOKIE}_{environment}" if environment else COOKIE
     app.state.clock = clock or (lambda: datetime.now(timezone.utc))
     app.state.redis = store = store or Store(None)
     app.state.limits, app.state.notifier = Counters(store), Notifier(store)
@@ -64,7 +68,7 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
             yield c
 
     def subject(request: Request, c=Depends(conn)) -> auth.Subject:
-        s = auth.resolve(c, request.cookies.get(COOKIE), app.state.clock(), store)
+        s = auth.resolve(c, request.cookies.get(cookie), app.state.clock(), store)
         if s is None:
             raise HTTPException(401, "未登录")
         return s
@@ -87,17 +91,17 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
             return JSONResponse({"detail": "输错次数过多，请 15 分钟后再试"}, status_code=429)
         if token is None:
             return JSONResponse({"detail": "登录失败"}, status_code=401)
-        response.set_cookie(COOKIE, token, httponly=True, samesite="lax", secure=secure, max_age=int(auth.ABSOLUTE.total_seconds()))
+        response.set_cookie(cookie, token, httponly=True, samesite="lax", secure=secure, max_age=int(auth.ABSOLUTE.total_seconds()))
         return {"ok": True}
 
     @entry.delete("/session", status_code=204, operation_id="session_logout")
     def session_logout(request: Request, response: Response, c=Depends(conn)):
-        auth.logout(c, request.cookies.get(COOKIE), app.state.clock(), store)
-        response.delete_cookie(COOKIE)
+        auth.logout(c, request.cookies.get(cookie), app.state.clock(), store)
+        response.delete_cookie(cookie)
 
     @api.get("/me", operation_id="me")
     def me(s: auth.Subject = Depends(subject)):
-        return {"user_id": s.user_id, "login": s.login, "role": s.role}
+        return {"user_id": s.user_id, "login": s.login, "role": s.role, "environment": environment}
 
     @api.get("/projection/labels", operation_id="projection_labels")
     def labels(s: auth.Subject = Depends(subject)):

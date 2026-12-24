@@ -55,16 +55,18 @@ def _loop(st, h, batch_limit: int) -> None:
 
 
 def main() -> None:
+    from server import environment
     from server.main import create_app
-    st = create_app().state
+    st = create_app(environment=environment.check()).state
     h = handlers(st.projection, st.registry, st.task_kinds)
     threads = int(os.environ.get("WORKER_THREADS", THREADS))
     for _ in range(threads):
         threading.Thread(target=_loop, args=(st, h, max(1, threads - 1)), daemon=True).start()
     while True:
         try:
-            with psycopg.connect(st.db_url, autocommit=True) as c, c.transaction():
-                tasks.schedule_due(c, st.projection, st.clock(), since=tasks.installed_at(c))
+            if environment.runs_schedules(st.environment):
+                with psycopg.connect(st.db_url, autocommit=True) as c, c.transaction():
+                    tasks.schedule_due(c, st.projection, st.clock(), since=tasks.installed_at(c))
         except Exception:
             log.exception("登记定时任务出错，稍后继续")
         time.sleep(SCHEDULE_EVERY)

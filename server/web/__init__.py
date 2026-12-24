@@ -64,7 +64,7 @@ def command(request: Request, activity_id: str, target, inputs: dict, before=Non
     p: Projection = app.state.projection
     now = app.state.clock()
     with psycopg.connect(app.state.db_url) as c:  # 非自动提交：幂等记录与命令同一事务
-        s = auth.resolve(c, request.cookies.get(COOKIE), now, app.state.redis)
+        s = auth.resolve(c, request.cookies.get(app.state.cookie), now, app.state.redis)
         c.commit()
         if s is None:
             return JSONResponse({"detail": "未登录"}, status_code=401)

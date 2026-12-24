@@ -47,6 +47,7 @@ export function Shell({ me, logout }: { me: Me; logout: () => void }) {
   return (
     <div className="shell">
       <aside className="shell-side">
+        {me.environment === "test" && <div className="shell-env">测试环境 · 学生均为虚构</div>}
         {/* 运营组只对模型负责人显示，模型负责人看不到工作组（US-1906-AC1、Q-256） */}
         {isOwner(me) ? <>
           <div className="shell-group">运营</div>

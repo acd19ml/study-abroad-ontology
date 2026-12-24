@@ -32,6 +32,15 @@ uv run python -m scripts.dev_ask_fake                  # 后端（8000 端口，
 scripts/gate                                           # 合入门禁：全部测试与检查
 ```
 
+测试环境和生产环境（区别见[总架构](docs/design/architecture.md)第 8 节；配置、账号和日志在 `var/env/<环境>/`，不入库）：
+
+```bash
+scripts/env test start                                 # http://localhost:5175；另有 stop、status
+scripts/env test reset                                 # 重建测试环境，只保留项目知识库
+scripts/env test students                              # 录入虚构学生
+scripts/env production start                           # http://localhost:5176，上线前的本机实例
+```
+
 实践中发现的白皮书问题记入[实践标准修订记录](docs/standard/revisions.md)，采纳后成批写入白皮书。白皮书不再冻结，实践中碰到的问题经采纳后随时写入（Q-109，取代 Q-106 的冻结约定）。
 
 ## 目录

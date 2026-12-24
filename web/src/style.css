@@ -20,6 +20,7 @@ body { margin: 0; background: var(--bg); color: var(--text); -webkit-font-smooth
 .avatar::before { content: attr(data-initial); }
 li:nth-child(3n + 2) .avatar { background: #d8eedb; color: var(--green); }
 li:nth-child(3n) .avatar { background: #f6e3c8; color: var(--amber); }
+.shell-env { margin: 0 0 4px; padding: 5px 10px; border-radius: 6px; background: #f6e3c8; color: #7a4b00; font-size: 12px; font-weight: 600; }
 .shell-group { padding: 18px 10px 6px; font-size: 11px; font-weight: 600; color: var(--muted); }
 .shell-me { margin-top: auto; padding: 14px 4px 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .shell-me span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
