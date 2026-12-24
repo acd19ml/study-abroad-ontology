@@ -695,5 +695,8 @@ US-0607-AC3:
   - {at: obj.apply.student/区分说明, p: 有同名而没有区分说明的（先建档的一位），显示为“姓名（某日建档）”}
 US-0607-AC4:
   - nonmodel: 建档时列出同名学生供打开，属于界面
+US-0607-AC5:
+  - gap: 学生的英文姓名还没有写进模型，工单 40 编码前补（Q-302）
+  - nonmodel: 隐去姓名的做法属于工程实现，见数据保护设计
 BR-44:
   - {at: rule.apply.same_name_needs_distinction, p: 该顾问名下已有同名学生的，填写区分说明才能建立}
