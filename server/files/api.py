@@ -26,11 +26,12 @@ def mount(app, deps: files.Deps) -> None:
         if len(data) > files.max_bytes():
             return JSONResponse({"kind": "file_size", "detail": f"文件超过 {files.max_bytes() // (1024 * 1024)} MB"}, status_code=422)
         with c.transaction():
-            fid, tid = files.store(c, deps.data_dir, data, Path(name).name, ctype, s.user_id, vision)
+            fid, tid = files.store(c, deps.data_dir, data, Path(name).name, ctype, s.user_id, vision,
+                                   app.state.registry.grants.interfaces["upload_file"])
         return {"id": fid, "task": tid}
 
     q = app.state.query
-    mine = By(lambda ctx, id: files.visible(ctx.conn, ctx.scope, id))
+    mine = By(lambda ctx, id: ctx.file(id))
 
     @q.query("file_detail", mine)
     def detail(ctx, id):

@@ -27,6 +27,7 @@ docker compose up -d                                   # PostgreSQL 和 Redis
 export REDIS_URL=redis://127.0.0.1:63790/0              # 可以不设：没有 Redis 时页面在提交后和切回窗口时更新
 uv sync && (cd web && npm install)
 scripts/create-user <登录名> consultant                  # 建表并建登录账号（看观测台用 operator）
+scripts/set-roles <登录名> consultant,operator           # 变更角色，留记录，账号须重新登录
 uv run python -m scripts.dev_ask_fake                  # 后端（8000 端口，假模型，不产生费用）
 (cd web && npm run dev)                                # 前端 http://localhost:5173
 scripts/gate                                           # 合入门禁：全部测试与检查

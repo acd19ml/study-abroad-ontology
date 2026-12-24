@@ -12,6 +12,7 @@ from uuid import UUID
 import psycopg
 from fastapi import APIRouter, Body, Depends, FastAPI, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
+from fastapi.routing import APIRoute
 
 from server import auth, shapes, tasks
 from server.notify import Notifier
@@ -20,7 +21,7 @@ from server.query import Queries
 from server.redis import Store
 from server.redis.limits import Counters
 from server.registration import By, Registry
-from server.web import COOKIE, Forbidden, install_errors
+from server.web import COOKIE, install_errors
 
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 
@@ -56,7 +57,7 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
 
     @app.middleware("http")
     async def same_origin(request: Request, call_next):
-        """写请求须来自本站页面（auth.md 第 3 节）：Origin 或 Referer 属于登记的来源。"""
+        """写请求须来自本站页面（auth.md 第 8 节）：Origin 或 Referer 属于登记的来源。"""
         if request.method in UNSAFE and request.url.path.startswith("/api/"):
             origin = request.headers.get("origin") or "/".join(request.headers.get("referer", "").split("/")[:3])
             if origin not in allowed:
@@ -74,12 +75,13 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
         return s
 
     app.state.dep_conn, app.state.dep_subject = conn, subject
-    app.state.operator_routes = {"me", "projection_labels"}  # 只有运营角色的账号能用的接口，其余一律拒绝；观测台登记自己的
+    grants = registry.grants
 
     def scope(request: Request, s: auth.Subject = Depends(subject)):
-        """除登录外的接口都先登录；没有 consultant 角色的只能用登记过的（auth.md 第 2 节、Q-256），新加的接口默认不开放。"""
-        if not s.has(auth.CONSULTANT) and request.scope["route"].operation_id not in app.state.operator_routes:
-            raise Forbidden()
+        """除登录外的接口都先登录，再查入口权限（auth.md 第 5 节）；没有写明的在 finish 时就报错。"""
+        op = request.scope["route"].operation_id
+        if op not in grants.open:
+            grants.require(s, grants.interfaces.get(op), op)
 
     api, entry = APIRouter(prefix="/api", dependencies=[Depends(scope)]), APIRouter(prefix="/api")
 
@@ -101,7 +103,7 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
 
     @api.get("/me", operation_id="me")
     def me(s: auth.Subject = Depends(subject)):
-        return {"user_id": s.user_id, "login": s.login, "roles": s.roles, "environment": environment}
+        return {"user_id": s.user_id, "login": s.login, "roles": s.roles, "permissions": grants.permissions(s.roles), "environment": environment}
 
     @api.get("/projection/labels", operation_id="projection_labels")
     def labels(s: auth.Subject = Depends(subject)):
@@ -131,12 +133,20 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
         """任务状态（tasks.md 第 5 节）：页面据此轮询。错误只给摘要，规则拦截给规则 ID。"""
         return q.run("task_status", s, c, task_id=task_id)
 
+    def may_continue(s, c, task_id):
+        """用户发起的任务由谁继续，就按谁检查；继续成功后他是新的发起人。"""
+        if (needed := tasks.permission(c, str(task_id))) is not None:
+            grants.require(s, needed, "task")
+
     @api.post("/tasks/{task_id}/retry", operation_id="task_retry")
     def task_retry(task_id: UUID, s: auth.Subject = Depends(subject), c=Depends(conn)):
         """重试次数用完而失败的任务由人重试（tasks.md 第 3 节）。"""
         q.run("task_status", s, c, task_id=task_id)
-        if not tasks.retry(c, str(task_id)):
-            return JSONResponse({"kind": "not_failed", "detail": "这个任务不在失败状态"}, status_code=409)
+        may_continue(s, c, task_id)
+        with c.transaction():
+            if not tasks.retry(c, str(task_id)):
+                return JSONResponse({"kind": "not_failed", "detail": "这个任务不在失败状态"}, status_code=409)
+            tasks.hand_to(c, str(task_id), s.user_id)
         return {"id": str(task_id)}
 
     @api.post("/tasks/{task_id}/pasted-text", operation_id="task_pasted_text")
@@ -144,8 +154,10 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
                          c=Depends(conn)):
         """等待输入的任务收到用户粘贴的文字，由续办函数完成（tasks.md 第 2 节）。"""
         q.run("task_status", s, c, task_id=task_id)
+        may_continue(s, c, task_id)
         try:
             out = {"result": tasks.provide_input(c, str(task_id), text, app.state.resumers)}
+            tasks.hand_to(c, str(task_id), s.user_id)
             app.state.notifier.publish(c)
             return out
         except tasks.NotWaiting:
@@ -159,5 +171,6 @@ def finish(app: FastAPI) -> FastAPI:
     """各模块挂完路由后调用。"""
     app.include_router(app.state.entry)
     app.include_router(app.state.api)
+    app.state.registry.grants.check(interfaces=[r.operation_id or r.name for r in app.routes if isinstance(r, APIRoute)], queries=app.state.query.all())
     install_errors(app)
     return app

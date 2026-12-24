@@ -41,7 +41,7 @@ def mount(app, ask: Ask | None) -> None:
             raise web.NotVisible()
         return r
 
-    q = app.state.query
+    q, grants = app.state.query, app.state.registry.grants
 
     @q.query("conversation_list", OWN)
     def conversation_list(ctx):
@@ -90,8 +90,9 @@ def mount(app, ask: Ask | None) -> None:
     def locate(object: str, id: str, pages: str, s=Depends(subject), c=Depends(conn)):
         """对话中的对象在哪个页面看：pages 是有页面的对象编号（逗号分隔），返回自己或最近的一个。"""
         o = next((o for o in p.objects().values() if object in (o.name, o.id)), None)
-        found = o and q.context(s, c).at.home(o.name, id, set(pages.split(",")))
-        if found is None:
+        ctx = q.context(s, c)
+        found = o and ctx.at.home(o.name, id, set(pages.split(",")))
+        if found is None or not any(ctx.reads(x.name) for x in p.objects().values() if found["类型"] in (x.id, x.name)):
             raise web.NotVisible()
         return found
 
@@ -129,8 +130,8 @@ def mount(app, ask: Ask | None) -> None:
         history = [(asked, "\n\n".join(x["markdown"] for x in parts if x["type"] == "text")) for asked, parts in c.execute(
             "SELECT question, parts FROM conversation_message WHERE conversation_id = %s AND seq < %s AND status = 'completed'"
             " ORDER BY seq DESC LIMIT %s", (id, seq, HISTORY)).fetchall()[::-1]]
-        run = Run(ask, app.state.db_url, mid, rid, question, focus, history, p.version, describe, (s.user_id, s.role),
-                  context=app)
+        run = Run(ask, app.state.db_url, mid, rid, question, focus, history, p.version, describe,
+                  (s.user_id, grants.role_for(s.roles, grants.interfaces["ask"])), context=app, roles=s.roles)
         runs[mid] = run
         threading.Thread(target=run.execute, daemon=True, name=f"ask-{mid}").start()
         return subscribe(run)

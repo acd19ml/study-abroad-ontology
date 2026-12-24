@@ -5,9 +5,12 @@ from pathlib import Path
 import psycopg
 import pytest
 
-from server.activity import COMPUTE, ActivityRequest, Registry, Rejection, Writes, Row, invoke
+from server.activity import COMPUTE, ActivityRequest, Rejection, Writes, Row, invoke
+from server.auth import Subject
 from server.db.migrate import migrate
 from server.projection import Projection
+
+from .fake_app import Registry
 
 P = Projection.load(Path(__file__).with_name("fake_projection.json"), expect_version="fake-1")
 COMMON = "created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(), updated_by uuid, row_version int NOT NULL DEFAULT 1, model_version text NOT NULL DEFAULT ''"
@@ -241,7 +244,7 @@ def test_activity_on_a_member_locks_the_root_of_its_consistency_boundary(conn, e
     conn.execute("INSERT INTO item (id, box_id, weight) VALUES (1, 1, 1)")
     reg = Registry()
     reg.handles("act.t.label_item")(lambda ctx: Writes(rows=[Row("item", 1, {"label": "x"})]))
-    SYSTEM = ("00000000-0000-0000-0000-000000000000", "system")
+    SYSTEM = (None, "system")
     with psycopg.connect(empty_db) as other:
         other.execute("SELECT 1 FROM box WHERE id = 1 FOR UPDATE")
         conn.execute("SET lock_timeout = '200ms'")
@@ -466,10 +469,11 @@ def test_check_registry_finds_extensions_missing_from_the_projection():
 def test_availability_reports_permission_and_the_failed_precondition_without_writing(conn):
     """页面按钮可不可用（界面约定 Q-138）：按授权和前置条件判断，不执行、不留运行记录；不可用时给出拦下的规则或条件。"""
     from server.activity import available
-    assert available(P, conn, "act.t.seal", ("盒子", 1), CONSULTANT) == {"ok": True}
-    assert available(P, conn, "act.t.seal", ("盒子", 1), ("00000000-0000-0000-0000-000000000002", "operator")) == {
+    CAN = Subject("1", "", ("consultant",))
+    assert available(P, Registry(), conn, "act.t.seal", ("盒子", 1), CAN) == {"ok": True}
+    assert available(P, Registry(), conn, "act.t.seal", ("盒子", 1), Subject("2", "", ("operator",))) == {
         "ok": False, "kind": "permission"}
-    assert available(P, conn, "act.t.seal", ("盒子", 2), CONSULTANT) == {
+    assert available(P, Registry(), conn, "act.t.seal", ("盒子", 2), CAN) == {
         "ok": False, "kind": "precondition", "failed": ["盒子.颜色", "=", "红"]}
     assert one(conn, "SELECT count(*) FROM run") == (0,)
 

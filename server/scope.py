@@ -1,7 +1,7 @@
-"""数据范围（auth.md 第 2 节、Q-278）：一个用户能看到哪些对象。B 类。
+"""数据范围（auth.md 第 4 节、Q-278）：一个用户能看到哪些对象。B 类。
 
 数据归属由业务模块登记（Registry.belongs）：某对象的一列是负责它的用户。其他对象沿投影中的到一关系归到它；
-走不到的是共用资料。查询入口、业务活动入口、规则取数、文件和任务都用这一份。
+走不到的须由业务模块声明为共用（Registry.shares），否则应用不能启动。查询入口、业务活动入口、规则取数、文件和任务都用这一份。
 """
 from __future__ import annotations
 
@@ -10,6 +10,12 @@ from functools import cached_property
 import psycopg
 
 from server.projection import Projection
+
+
+def undeclared(p: Projection, anchor: tuple[str, str], shared: set[str]) -> list[str]:
+    """归属不明的对象：没有归属又没有声明共用，或两者都有；以及声明了不存在的对象。"""
+    free = {o for o in p.objects() if Scope(p, anchor, None).shared(o)}
+    return sorted(free ^ shared)
 
 
 class NotVisible(Exception):

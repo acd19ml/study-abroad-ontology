@@ -82,12 +82,12 @@ def _record(conn, p, req, outcome, detail, started, rid):
     """运行记录：actor 存角色，actor_id 存用户 ID（Q-246 第 4 项）；运行 ID 在执行前分配，处理函数里的大模型调用据此关联。"""
     conn.execute(
         "INSERT INTO run (id, kind, activity_id, actor, actor_id, via, request, outcome, detail, model_version, parent_run_id,"
-        " duration_ms) VALUES (%s, 'activity', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING",
+        " duration_ms, initiated_by) VALUES (%s, 'activity', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (id) DO NOTHING",
         (rid, req.activity_id, req.actor[1], req.actor[0], req.via,
          json.dumps({"target": req.target and [req.target[0], str(req.target[1])], "inputs": req.inputs}, ensure_ascii=False,
                     default=str),
          outcome, json.dumps(detail, ensure_ascii=False, default=str), p.version, req.run_id,
-         int((time.monotonic() - started) * 1000)))
+         int((time.monotonic() - started) * 1000), req.initiator))
     return rid
 
 
@@ -103,7 +103,7 @@ def task_handler(p: Projection, registry: Registry):
     def request(params):
         target = params.get("target")
         return ActivityRequest(params["activity_id"], tuple(target) if target else None, params.get("inputs", {}),
-                               SYSTEM, "policy" if params.get("event") else "schedule")
+                               SYSTEM, "policy" if params.get("event") else "schedule", initiator=params.get(tasks.INITIATOR))
 
     def gather_first(conn, params):
         """任务的取数步骤（tasks.run_one）：要拆分的任务没有。"""
@@ -144,7 +144,7 @@ def gather(p: Projection, registry: Registry, req: ActivityRequest, conn) -> Gat
         return None
     g = Gathered(str(uuid.uuid4()), time.monotonic())
     with _recorded(p, req, conn, g):
-        _allowed(conn, p, req, _scope(p, registry, req.actor))
+        _allowed(conn, p, registry, req, _scope(p, registry, req.actor, req.initiator))
         return replace(g, data=fn(HandlerContext(req, conn, p, registry)))
 
 
@@ -182,11 +182,11 @@ def _recorded(p, req, conn, g: Gathered):
         raise
 
 
-def available(p: Projection, conn, activity_id: str, target, actor, inputs: dict | None = None) -> dict:
+def available(p: Projection, registry: Registry, conn, activity_id: str, target, subject, inputs: dict | None = None) -> dict:
     """页面上的按钮能否点击（界面约定 Q-138）：只判断授权和前置条件，不执行、不写库、不留运行记录。
     约束要看写入的值，提交后才知道；页面按回执显示拦下的规则。"""
     a = p.activity(activity_id)
-    if actor[1] not in a.roles:
+    if not registry.grants.allows(subject.roles, registry.grants.activity(a.id)):
         return {"ok": False, "kind": "permission"}
     if a.pre is not None and target is not None:
         v = rules.check_pre(p, a.id, target, inputs or {}, conn)
@@ -302,17 +302,24 @@ def _remove(conn, p, a, root, removes) -> dict:
     return out
 
 
-def _scope(p, registry, actor) -> Scope | None:
-    """执行者的数据范围；系统执行时不限。"""
-    return Scope(p, registry.anchor, actor[0]) if actor[0] else None
+def _scope(p, registry, actor, initiator=None) -> Scope | None:
+    """执行者的数据范围；用户发起、后台执行的按发起人；策略和定时触发的不限。"""
+    user = actor[0] or initiator
+    return Scope(p, registry.anchor, user) if user else None
 
 
-def _allowed(conn, p, req, scope):
+def _may(registry, actor: Actor, activity_id: str) -> bool:
+    """用户凭角色的权限；后台进程只能执行授权表中列出的活动。"""
+    g = registry.grants
+    return g.allows((actor[1],), g.activity(activity_id)) if actor[0] else activity_id in g.system
+
+
+def _allowed(conn, p, registry, req, scope):
     """目标存在且在数据范围内、角色可执行、前置条件满足；否则抛 Rejection。"""
     a = p.activity(req.activity_id)
     if req.target is not None and not (scope.visible(conn, *req.target) if scope else _exists(conn, p, req.target)):
         raise Rejection("not_found", a.id)
-    if req.actor[1] not in a.roles:
+    if not _may(registry, req.actor, a.id):
         raise Rejection("permission", a.id)
     if a.pre is not None and req.target is None:
         raise ValueError(f"{a.id} 有前置条件，请求必须给出前置条件所指的实例")
@@ -328,8 +335,8 @@ def _invoke(p, registry, req, conn, g: Gathered) -> Receipt:
     a = p.activity(req.activity_id)
     with conn.transaction():
         root = _lock(conn, p, req.target)
-        scope = _scope(p, registry, req.actor)
-        _allowed(conn, p, req, scope)
+        scope = _scope(p, registry, req.actor, req.initiator)
+        _allowed(conn, p, registry, req, scope)
         handler = registry.get(a.id)
         writes = handler(HandlerContext(req, conn, p, registry, g.data))
         _check_scope(a, writes.rows)

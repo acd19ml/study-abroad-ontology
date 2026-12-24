@@ -10,7 +10,7 @@ from typing import Any, Callable
 from server import auth, files, rules, views
 from server.projection import Projection
 from server.query.instances import Instances
-from server.registration import OPERATOR, OWN, SHARED, By, Of, Registry, RegistryError, Within
+from server.registration import OWN, SHARED, By, Of, Registry, RegistryError, Within
 from server.scope import NotVisible, Scope
 
 __all__ = ["Context", "NotVisible", "Queries", "Query"]
@@ -36,7 +36,7 @@ class ScopeNotApplied(Exception):
 @dataclass(frozen=True)
 class Query:
     name: str
-    scope: Any  # Of、Within、By、SHARED、OWN、OPERATOR
+    scope: Any  # Of、Within、By、SHARED、OWN
     fn: Callable
     workbench: str | None = None  # 工作台事项的来源名称
 
@@ -68,9 +68,24 @@ class Context:
         if table is None:
             return True
         if table == "stored_file":
-            return files.visible(self.conn, self.scope, pk)
+            return self.file(pk)
         obj = self.p.object_of_table(table)
-        return obj is not None and self.scope.visible(self.conn, obj.name, pk)
+        return obj is not None and self.reads(obj.name) and self.scope.visible(self.conn, obj.name, pk)
+
+    def reads(self, obj: str) -> bool:
+        """当前用户有没有这类对象的查看权限。"""
+        return self.entry.grants.allows(self.subject.roles, self.entry.grants.objects.get(obj))
+
+    def require(self, obj: str) -> None:
+        self.entry.grants.require(self.subject, self.entry.grants.objects.get(obj), obj)
+
+    def may(self, activity_id: str) -> bool:
+        """当前用户有没有执行这个业务活动的权限。"""
+        return self.entry.grants.allows(self.subject.roles, self.entry.grants.activity(activity_id))
+
+    def file(self, pk) -> bool:
+        """能否看到这个文件：关联了业务数据的，还要有该数据的查看权限。"""
+        return files.visible(self.conn, self.scope, pk, self.reads)
 
     def one(self, obj: str, text: str) -> str:
         """按 id 或名称找到唯一的一个；没有的、有几个的结束本次查询，给出原因。"""
@@ -87,7 +102,7 @@ class Context:
         return activity_id in self.entry.registry.ids()
 
     def query(self, name: str, /, **params):
-        """执行另一个已登记的查询（可以在别的模块），范围照样检查。"""
+        """执行另一个已登记的查询（可以在别的模块），权限和范围照样检查。"""
         self.applied = True
         return self.entry.run(name, self.subject, self.conn, **params)
 
@@ -95,6 +110,7 @@ class Context:
 class Queries:
     def __init__(self, p: Projection, registry: Registry, clock):
         self.p, self.registry, self.clock = p, registry, clock
+        self.grants: auth.Grants = registry.grants
         self._queries: dict[str, Query] = {}
         self._views: dict[str, views.View] = {}
         self._components: dict[str, views.Component] = {}
@@ -104,7 +120,7 @@ class Queries:
 
     def query(self, name: str, scope=None, workbench: str | None = None):
         """装饰器：登记查询 fn(ctx, **参数)。workbench：它给出工作台事项，值为来源名称。"""
-        if scope not in (SHARED, OWN, OPERATOR) and not isinstance(scope, (Of, Within, By)):
+        if scope not in (SHARED, OWN) and not isinstance(scope, (Of, Within, By)):
             raise RegistryError(f"查询 {name} 没有登记数据范围")
         if name in self._queries:
             raise RegistryError(f"查询 {name} 重复登记")
@@ -163,8 +179,7 @@ class Queries:
     def run(self, name: str, subject, conn, /, **params):
         q = self._queries[name]
         ctx = self.context(subject, conn)
-        if q.scope == OPERATOR and not subject.has(auth.OPERATOR):
-            raise NotVisible()
+        self.grants.require(subject, self.grants.queries.get(name), name)
         if isinstance(q.scope, Of) and not ctx.scope.visible(conn, q.scope.obj, params[q.scope.param]):
             raise NotVisible()
         if isinstance(q.scope, By) and not q.scope.check(ctx, **params):
@@ -178,7 +193,7 @@ class Queries:
         """依次执行各模块登记的事项查询；某一来源失败时标明未取到，不显示成零（web.md 第 3 节）。"""
         items, missing = [], []
         for q in self._queries.values():
-            if q.workbench is None:
+            if q.workbench is None or not self.grants.allows(subject.roles, self.grants.queries.get(q.name)):
                 continue
             try:
                 items += self.run(q.name, subject, conn)

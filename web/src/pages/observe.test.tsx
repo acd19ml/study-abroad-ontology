@@ -22,8 +22,8 @@ function serve(handler: Handler) {
     return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
   });
 }
-const OP = { user_id: "u-op", login: "owner", roles: ["operator"] };
-const CONS = { user_id: "u-c", login: "c1", roles: ["consultant"] };
+const OP = { user_id: "u-op", login: "owner", roles: ["operator"], permissions: ["run:read"] };
+const CONS = { user_id: "u-c", login: "c1", roles: ["consultant"], permissions: ["workspace:read", "program:read", "student:read", "application:read"] };
 const page = (path: string) => render(
   <LabelsProvider value={labels}>
     <MemoryRouter initialEntries={[path]}>
@@ -130,7 +130,7 @@ test("the model owner sees the observatory only, the consultant sees the work pa
   expect(a.container.textContent).not.toContain("运营");
   expect(a.container.textContent).toContain("学生");
   a.unmount();
-  // 运营账号没有“工作”组，打开工作页面的地址也回到观测台（Q-256）
+  // 运营账号没有“工作”组，没有对应页面的地址回到观测台（Q-256）
   calls.length = 0;
   const b = shell(OP);
   expect(await screen.findByRole("link", { name: "观测台" })).toBeTruthy();

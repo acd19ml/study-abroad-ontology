@@ -19,10 +19,10 @@ def summary(ctx, a: dict) -> dict:
 
 
 def judgements(ctx, aid: str) -> list[dict]:
-    """每个已上线、作用于申请的活动现在能不能执行（当前用户的角色能做的）。"""
+    """每个已上线、作用于申请的活动现在能不能执行（当前用户有权限做的）。"""
     out = []
     for a in ctx.p.activities().values():
-        if a.object == APP and a.targeted and ctx.released(a.id) and ctx.subject.role in a.roles:
+        if a.object == APP and a.targeted and ctx.released(a.id) and ctx.may(a.id):
             said = judge.judge(ctx.p, a.id, lambda a=a: judge.real(ctx.p, (APP, aid), ctx.conn, scope=ctx.scope))
             out.append({"编号": a.id, "名称": ctx.p.labels()["elements"][a.id]["name"], **{k: x for k, x in said.items() if x}})
     return out

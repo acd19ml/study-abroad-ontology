@@ -163,7 +163,7 @@ def test_every_tool_of_the_assistant_reads_only_what_the_asker_may_see(two):
 
     class Run:
         def __init__(self, user):
-            self.actor, self.shown = (user, "consultant"), []
+            self.actor, self.roles, self.shown = (user, "consultant"), ("consultant",), []
 
         def touch(self, ids): ...
         def emit(self, kind, data): ...

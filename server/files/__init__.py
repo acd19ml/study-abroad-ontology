@@ -55,7 +55,7 @@ class Deps:
     ocr: Callable[[bytes, str, float], str | None] | None = None  # ocr(bytes, content_type, 剩余秒数) -> 文字，读不准时 None；没配置为 None（server.files.ocr，Q-239）
 
 
-def store(conn, data_dir: Path, data: bytes, name: str, content_type: str, user_id, vision: bool) -> tuple[str, str]:
+def store(conn, data_dir: Path, data: bytes, name: str, content_type: str, user_id, vision: bool, permission: str) -> tuple[str, str]:
     """存上传的文件（路径按内容哈希）、写 stored_file、登记解析任务。返回 (文件 ID, 任务 ID)。"""
     import hashlib
     sha = hashlib.sha256(data).hexdigest()
@@ -67,7 +67,7 @@ def store(conn, data_dir: Path, data: bytes, name: str, content_type: str, user_
     fid = str(conn.execute("INSERT INTO stored_file (path, file_name, content_type, size_bytes, sha256, uploaded_by)"
                            " VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
                            (str(rel), name, content_type, len(data), sha, user_id)).fetchone()[0])
-    tid = tasks.enqueue(conn, KIND, {"file": fid, "vision": vision}, f"{KIND}:{fid}", obj=("stored_file", fid))
+    tid = tasks.enqueue(conn, KIND, {"file": fid, "vision": vision}, f"{KIND}:{fid}", obj=("stored_file", fid), initiator=(user_id, permission))
     return fid, tid
 
 
@@ -78,14 +78,14 @@ def links(conn) -> list[tuple[str, str]]:
         WHERE k.contype = 'f' AND k.confrelid = 'stored_file'::regclass ORDER BY 1, 2""").fetchall()
 
 
-def visible(conn, scope, file_id) -> bool:
-    """能否看到这个文件（第 4 节）：关联到业务数据后随该数据的范围，关联之前只有上传人。"""
+def visible(conn, scope, file_id, reads=lambda obj: True) -> bool:
+    """reads(对象)：有没有这类对象的查看权限。能否看到这个文件（第 4 节）：关联到业务数据后随该数据的范围，关联之前只有上传人。"""
     linked = False
     for table, col in links(conn):
         obj = scope.p.object_of_table(table)
         pks = [r[0] for r in conn.execute(f'SELECT id FROM "{table}" WHERE "{col}" = %s', (file_id,))]
         linked = linked or bool(pks)
-        if obj and any(scope.visible(conn, obj.name, pk) for pk in pks):
+        if obj and reads(obj.name) and any(scope.visible(conn, obj.name, pk) for pk in pks):
             return True
     if linked:
         return False

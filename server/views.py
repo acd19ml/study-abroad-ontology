@@ -23,6 +23,7 @@ SIZE_LIMIT = 12000  # 一次返回的字数，超过时只给目录
 
 OK, NOT_FOUND, INVALID, SEVERAL, TOO_LONG = "正常", "没有找到", "参数错误", "多个候选", "内容过长"
 UNDEFINED, NOT_RELEASED, FAILED = "模型未定义", "功能未上线", "查询失败"
+DENIED = "没有权限"
 
 
 class Stop(Exception):
@@ -34,6 +35,10 @@ class Stop(Exception):
 
 def absent(conditions: dict | None = None, note: str | None = None) -> Stop:
     return Stop(NOT_FOUND, 使用的条件=conditions, 说明=note)
+
+
+def denied() -> Stop:
+    return Stop(DENIED, 说明="提问人没有查看这类数据的权限，未执行查询")
 
 
 def invalid(errors: list[dict]) -> Stop:

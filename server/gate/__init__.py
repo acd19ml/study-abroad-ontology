@@ -16,7 +16,6 @@ from server.projection import Projection
 
 ROOT = Path(__file__).resolve().parents[2]
 COMMON = {"id", "created_at", "updated_at", "updated_by", "row_version", "model_version", "status"}
-HTTP_ROLES = {"consultant", "operator"}
 
 
 @dataclass(frozen=True)
@@ -115,7 +114,7 @@ def classify(cur: dict, base: dict | None, p: Projection) -> list[Finding]:
             if aid not in p.activities():
                 continue
             now = cur["edges"].get(aid, [])
-            needs = "interface" if set(p.activity(aid).roles) & HTTP_ROLES else "handler"
+            needs = "interface" if any(x.startswith("interface") for x in was) else "handler"
             if any(x.startswith(needs) for x in was) and not any(x.startswith(needs) for x in now):
                 out.append(Finding("block", f"业务活动 {aid} 失去{'接口' if needs == 'interface' else '处理函数'}实现"))
     # 自动：节点变化照实记录

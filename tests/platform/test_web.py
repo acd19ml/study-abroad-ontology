@@ -6,12 +6,12 @@ from fastapi import Body, Depends, Request
 from fastapi.testclient import TestClient
 
 from server import web
-from server.registration import Registry, Row, Writes
+from server.registration import Row, Writes
 from server.db.migrate import migrate
 from server.main import login
 from server.web import app as web_app
 
-from .fake_app import P
+from .fake_app import P, Registry, grants
 from .test_mbt import SCHEMA
 
 
@@ -22,6 +22,7 @@ def client(empty_db):
         c.execute(SCHEMA)
         c.execute("INSERT INTO box (color, capacity, status) VALUES ('red', 10, 'open'), ('blue', 10, 'open'), ('red', 1, 'open')")
     reg = Registry()
+    reg.grants = grants(read=("box", "workbench_items", "task_status", "task_retry", "task_pasted_text"))
     reg.handles("act.t.seal")(lambda ctx: Writes(rows=[Row("box", ctx.request.target[1], {"note": "封"})]))
     reg.handles("act.t.resize")(lambda ctx: Writes(rows=[Row("box", ctx.request.target[1], {"capacity": ctx.request.inputs["容量"]})]))
     app = web_app.build(empty_db, P, reg)

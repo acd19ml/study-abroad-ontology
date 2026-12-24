@@ -6,11 +6,45 @@ from fastapi import Body, FastAPI, Header
 from fastapi import Path as PathParam
 from fastapi.responses import JSONResponse
 
-from server.activity import COMPUTE, ActivityRequest, Registry, Rejection, Row, Writes, invoke
+from server import registration
+from server.activity import COMPUTE, ActivityRequest, Rejection, Row, Writes, invoke
+from server.auth.grants import Grants
 from server.projection import Projection
 
 P = Projection.load(Path(__file__).with_name("fake_projection.json"), expect_version="fake-1")
 USERS = {"consultant": "00000000-0000-0000-0000-000000000001", "operator": "00000000-0000-0000-0000-000000000002"}
+
+
+class _Any(dict):
+    """假应用中查询和对象的名称随测试而定：都要同一个查看权限。"""
+    def get(self, key, default=None):
+        return "t:read"
+
+    def keys(self):
+        return _Every()
+
+
+class _Every(set):
+    def __rsub__(self, other):
+        return set()
+
+
+def grants(p=P, read=()) -> Grants:
+    """由假投影推出的授权表：consultant 能做假投影中归它的活动，并能查询；system 的只由后台执行。read：只要查看权限的接口。"""
+    acts = {i: set(a.raw.get("roles") or []) for i, a in p.activities().items()}
+    ops = {i.rpartition(".")[2]: f"t:{i.rpartition('.')[2]}" for i, r in acts.items() if "consultant" in r}
+    ops |= {i: "t:read" for i in read}
+    return Grants({**{x: x for x in ops.values()}, "t:read": "看", "t:runs": "看运行"},
+                  {"consultant": frozenset({*ops.values(), "t:read"}), "operator": frozenset({"t:runs"})}, ops, _Any(), _Any(),
+                  frozenset({"me", "session_login", "session_logout", "projection_labels"}), frozenset(i for i, r in acts.items() if "system" in r))
+
+
+def Registry() -> registration.Registry:
+    reg = registration.Registry()
+    reg.grants = grants()
+    return reg
+
+
 STATUS = {"permission": 403, "precondition": 409, "missing_info": 409, "constraint": 422}
 
 

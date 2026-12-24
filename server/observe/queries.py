@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import uuid
 
-from server.registration import OPERATOR
+from server.registration import SHARED
 from server.scope import NotVisible
 
 # 高费用阈值（元/运行，Q-246 第 3 项）：按运行类别配置，其余类别用缺省值；初值待实测，工单 11 重定
@@ -35,7 +35,7 @@ def _hidden(c, run_ids) -> dict[str, object]:
 
 
 def register(q) -> None:
-    @q.query("run_list", OPERATOR)
+    @q.query("run_list", SHARED)
     def run_list(ctx, view=None, kind=None, activity=None, model_version=None, since=None, until=None, min_cost=None, sort=None):
         where, args = ["true"], {"limits": json.dumps(COST_LIMITS), "default": COST_DEFAULT}
         if view:
@@ -75,7 +75,7 @@ def register(q) -> None:
         activities = ctx.conn.execute("SELECT DISTINCT activity_id FROM run WHERE activity_id IS NOT NULL ORDER BY 1").fetchall()
         return {"runs": out, "options": {"model_versions": [r[0] for r in versions], "activities": [r[0] for r in activities]}}
 
-    @q.query("run_detail", OPERATOR)
+    @q.query("run_detail", SHARED)
     def run_detail(ctx, id):
         row = ctx.conn.execute("SELECT kind, activity_id, actor, via, request, outcome, detail, model_version, parent_run_id::text,"
                         " started_at, duration_ms FROM run WHERE id = %s", (id,)).fetchone() if is_uuid(id) else None

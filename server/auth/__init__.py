@@ -12,6 +12,7 @@ from datetime import datetime, timedelta
 from argon2 import PasswordHasher
 from argon2.exceptions import VerificationError
 
+from server.auth.grants import Forbidden, Grants, GrantsError  # noqa: F401
 from server.redis import Store
 from server.redis.limits import Counters
 
@@ -19,7 +20,7 @@ ABSOLUTE = timedelta(hours=12)
 IDLE = timedelta(hours=2)
 CACHED = timedelta(minutes=5)  # 会话缓存多久；最后访问时间也最多这么久写一次
 WRONG_LIMIT, LOCKED = 5, timedelta(minutes=15)  # 15 分钟内输错 5 次，锁 15 分钟（Q-290）
-CONSULTANT, OPERATOR = ROLES = ("consultant", "operator")
+ROLES = ("consultant", "operator")
 _hasher = PasswordHasher()
 _DUMMY = _hasher.hash("no-such-user")  # 账号不存在时也做一次校验，失败耗时一致
 
@@ -30,14 +31,6 @@ class Subject:
     login: str
     roles: tuple[str, ...]
 
-    def has(self, role: str) -> bool:
-        return role in self.roles
-
-    @property
-    def role(self) -> str:
-        """执行业务活动和记入运行记录时用的角色：兼任的取 ROLES 中靠前的，业务活动只授权给它。"""
-        return CONSULTANT if self.has(CONSULTANT) else self.roles[0]
-
 
 def _key(store: Store, h: str) -> str:
     return store.key("session", "roles", h)  # 内容的格式变了就换键，升级前缓存的不再读
@@ -47,13 +40,34 @@ def _h(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def create_user(conn, login: str, roles: str | tuple[str, ...], password: str) -> str:
-    """roles：一个角色，或几个角色（权限为各角色之和，Q-297）。"""
+def _roles(roles: str | tuple[str, ...]) -> list[str]:
     asked = {roles} if isinstance(roles, str) else set(roles)
     if not asked or not asked <= set(ROLES):
         raise ValueError(f"角色只能是 {ROLES}")
+    return [r for r in ROLES if r in asked]
+
+
+def set_roles(conn, login: str, roles: str | tuple[str, ...], by: str, now: datetime, store: Store) -> None:
+    """变更角色：留记录，并撤销这个账号的全部会话，重新登录后按新的角色。by：操作人。"""
+    asked = _roles(roles)
+    with conn.transaction():
+        row = conn.execute("SELECT id, roles FROM app_user WHERE login = %s FOR UPDATE", (login,)).fetchone()
+        if row is None:
+            raise ValueError(f"没有账号 {login}")
+        conn.execute("UPDATE app_user SET roles = %s WHERE id = %s", (asked, row[0]))
+        conn.execute("INSERT INTO role_change (user_id, before, after, changed_by, changed_at) VALUES (%s, %s, %s, %s, %s)",
+                     (row[0], row[1], asked, by, now))
+        ended = conn.execute("UPDATE user_session SET revoked_at = %s WHERE user_id = %s AND revoked_at IS NULL RETURNING token_hash",
+                             (now, row[0])).fetchall()
+    for (h,) in ended:
+        store.delete(_key(store, h))
+
+
+def create_user(conn, login: str, roles: str | tuple[str, ...], password: str) -> str:
+    """roles：一个角色，或几个角色（权限为各角色之和，Q-297）。"""
+    asked = _roles(roles)
     return str(conn.execute("INSERT INTO app_user (login, password_hash, roles) VALUES (%s, %s, %s) RETURNING id",
-                            (login, _hasher.hash(password), [r for r in ROLES if r in asked])).fetchone()[0])
+                            (login, _hasher.hash(password), asked)).fetchone()[0])
 
 
 class Locked(Exception):

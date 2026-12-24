@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Callable
+from typing import Any, Callable
 
 from server.projection import Projection
 
@@ -20,6 +20,7 @@ class ActivityRequest:
     actor: Actor
     via: str  # page / control / policy / schedule
     run_id: str | None = None
+    initiator: str | None = None  # 用户发起、后台执行的：发起的用户，数据范围按他
 
 
 @dataclass(frozen=True)
@@ -79,11 +80,17 @@ class Registry:
         self._extensions: dict[str, Callable] = {}
         self._gatherers: dict[str, Callable] = {}
         self.anchor: tuple[str, str] | None = None  # (对象名称, 列)：数据归谁
+        self.shared: set[str] = set()  # 声明为共用的对象
+        self.grants: Any = None  # 授权表（server.auth.grants.Grants）
         self.naming: dict[str, Callable] = {}  # 对象名称 -> fn(连接, 行) -> 显示的名称
 
     def belongs(self, obj: str, column: str) -> None:
-        """登记数据归属：obj 的 column 列是负责它的用户；能沿到一关系走到 obj 的对象随它归属，其余的共用（Q-278）。"""
+        """登记数据归属：obj 的 column 列是负责它的用户；能沿到一关系走到 obj 的对象随它归属（Q-278），其余的须用 shares 声明。"""
         self.anchor = (obj, column)
+
+    def shares(self, *objs: str) -> None:
+        """声明共用的对象：不属于某个用户，有权限就能看。没有归属又没有声明的，应用不能启动（Q-298）。"""
+        self.shared |= set(objs)
 
     def names(self, obj: str, fn: Callable) -> None:
         """登记 obj 的实例怎样显示名称 fn(连接, 行)；没有登记的按模型中的标识起名称。"""
@@ -110,7 +117,7 @@ class Registry:
         r = Registry()
         r._handlers, r._splitters = dict(self._handlers), dict(self._splitters)
         r._extensions, r._gatherers = {**self._extensions, **fakes}, dict(self._gatherers)
-        r.anchor, r.naming = self.anchor, dict(self.naming)
+        r.anchor, r.naming, r.shared, r.grants = self.anchor, dict(self.naming), set(self.shared), self.grants
         return r
 
     def splits(self, activity_id):
@@ -155,9 +162,8 @@ class Registry:
 
 # ---------- 查询的数据范围 ----------
 
-SHARED = "共用"  # 登录的顾问都可以读
+SHARED = "共用"  # 有权限就可以读全部
 OWN = "仅本人"  # 只给当前用户自己的，由查询按用户过滤
-OPERATOR = "运营"
 
 
 @dataclass(frozen=True)

@@ -6,10 +6,10 @@ import pytest
 
 from server import auth
 from server.query import NotVisible, Queries, ScopeNotApplied
-from server.registration import OPERATOR, SHARED, By, Of, Registry, RegistryError, Within
+from server.registration import SHARED, By, Of, RegistryError, Within
 from server.scope import Scope
 
-from .fake_app import P
+from .fake_app import P, Registry
 
 SCHEMA = """
 CREATE TABLE box (id int PRIMARY KEY, color text, capacity int, status text NOT NULL DEFAULT 'open', note text, keeper text);
@@ -18,7 +18,7 @@ CREATE TABLE lid (id int PRIMARY KEY, box_id int NOT NULL UNIQUE REFERENCES box(
 INSERT INTO box (id, color, keeper) VALUES (1, 'red', 'a'), (2, 'blue', 'b');
 INSERT INTO item VALUES (11, 1, 3, 'x'), (21, 2, 4, 'y'), (22, 2, 5, 'z');
 """
-A, B, OP = (auth.Subject(u, "", (r,)) for u, r in (("a", "consultant"), ("b", "consultant"), ("o", auth.OPERATOR)))
+A, B, OP = (auth.Subject(u, "", (r,)) for u, r in (("a", "consultant"), ("b", "consultant"), ("o", "operator")))
 
 
 @pytest.fixture
@@ -96,13 +96,14 @@ def test_registering_needs_a_scope_and_a_new_name(q):
         q.query("shared", SHARED)
 
 
-def test_operator_queries_and_custom_checks(conn, q):
-    q.query("runs", OPERATOR)(lambda ctx: 1)
+def test_queries_without_the_permission_and_custom_checks(conn, q):
+    q.query("shared", SHARED)(lambda ctx: 1)
     q.query("own", By(lambda ctx, who: who == ctx.subject.user_id))(lambda ctx, who: who)
-    assert q.run("runs", OP, conn) == 1 and q.run("own", A, conn, who="a") == "a"
-    for name, subject, params in (("runs", A, {}), ("own", A, {"who": "b"})):
-        with pytest.raises(NotVisible):
-            q.run(name, subject, conn, **params)
+    with pytest.raises(auth.Forbidden):
+        q.run("shared", OP, conn)
+    assert q.run("shared", A, conn) == 1 and q.run("own", A, conn, who="a") == "a"
+    with pytest.raises(NotVisible):
+        q.run("own", A, conn, who="b")
 
 
 def test_the_workbench_merges_the_sources_and_names_the_ones_that_failed(conn, q):

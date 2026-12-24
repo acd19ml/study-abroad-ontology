@@ -13,6 +13,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from server import auth
+from server.auth import Forbidden
 from server.activity import invoke, Rejection
 from server.projection import Projection
 from server.registration import ActivityRequest, InputError
@@ -26,14 +27,10 @@ IDEMPOTENCY_TTL = timedelta(hours=24)
 NOT_VISIBLE = {"detail": "不存在或无权访问"}
 
 
-class Forbidden(Exception):
-    """这个角色不能用这个接口。"""
-
-
 def install_errors(app: FastAPI):
     @app.exception_handler(Forbidden)
     async def forbidden(request, exc):
-        return JSONResponse({"kind": "permission", "detail": "这个账号不能使用这项功能"}, status_code=403)
+        return JSONResponse({"kind": "permission", "permission": exc.permission, "detail": "这个账号没有使用这项功能的权限"}, status_code=403)
 
     @app.exception_handler(NotVisible)
     async def not_visible(request, exc):
@@ -68,6 +65,9 @@ def command(request: Request, activity_id: str, target, inputs: dict, before=Non
         c.commit()
         if s is None:
             return JSONResponse({"detail": "未登录"}, status_code=401)
+        grants = app.state.registry.grants
+        grants.require(s, grants.activity(activity_id), activity_id)
+        role = grants.role_for(s.roles, grants.activity(activity_id))
         key = request.headers.get("idempotency-key")
         digest = hashlib.sha256(json.dumps([activity_id, str(target), inputs], sort_keys=True, default=str).encode()).hexdigest()
         if key:
@@ -98,7 +98,7 @@ def command(request: Request, activity_id: str, target, inputs: dict, before=Non
             c.rollback()
             return stop
         try:
-            r = invoke(p, app.state.registry, ActivityRequest(activity_id, target, inputs, (s.user_id, s.role), "page"), c)
+            r = invoke(p, app.state.registry, ActivityRequest(activity_id, target, inputs, (s.user_id, role), "page"), c)
         except Rejection as ex:
             if key:  # 失败不留回执，同键可重试；拦截的运行记录照常保留
                 c.execute("DELETE FROM idempotency_key WHERE subject = %s AND method = %s AND path = %s AND key = %s",

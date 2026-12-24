@@ -19,17 +19,20 @@ from server import notify
 log = logging.getLogger(__name__)
 
 
-def enqueue(conn, kind: str, params: dict, idempotency_key: str, after=(), obj: tuple[str, object] | None = None) -> str:
+def enqueue(conn, kind: str, params: dict, idempotency_key: str, after=(), obj: tuple[str, object] | None = None,
+            initiator: tuple[str, str | None] | None = None) -> str:
+    """initiator：用户发起的任务给（用户 ID, 所用的权限），执行时按他检查；策略和定时登记的不给。"""
     row = conn.execute(
-        "INSERT INTO task (kind, params, idempotency_key, after_tasks, object_table, object_pk)"
-        " VALUES (%s, %s, %s, %s, %s, %s) ON CONFLICT (idempotency_key) DO NOTHING RETURNING id",
+        "INSERT INTO task (kind, params, idempotency_key, after_tasks, object_table, object_pk, initiated_by, permission)"
+        " VALUES (%s, %s, %s, %s, %s, %s, %s, %s) ON CONFLICT (idempotency_key) DO NOTHING RETURNING id",
         (kind, json.dumps(params, ensure_ascii=False, default=str), idempotency_key, list(after),
-         obj and obj[0], obj and str(obj[1]))).fetchone()
+         obj and obj[0], obj and str(obj[1]), *(initiator or (None, None)))).fetchone()
     if row is None:
         row = conn.execute("SELECT id FROM task WHERE idempotency_key = %s", (idempotency_key,)).fetchone()
     return str(row[0])
 
 
+INITIATOR = "initiator"  # 执行时放进参数，供业务活动入口取发起人
 LEASE = timedelta(minutes=5)
 BACKOFF = (timedelta(minutes=1), timedelta(minutes=5))  # 第 1、2 次重试前的等待；之后为“失败待处理”
 
@@ -40,6 +43,9 @@ class Task:
     kind: str
     params: dict
     attempts: int
+    initiator: str | None = None  # 发起的用户
+    permission: str | None = None
+    obj: tuple | None = None  # 所属的（表, 主键）
 
 
 class Blocked(Exception):
@@ -49,6 +55,14 @@ class Blocked(Exception):
     @property
     def blocked_by(self):
         return self.rule_id
+
+
+class Revoked(Blocked):
+    """发起人已没有权限，或看不到目标对象：任务停止，记缺少的权限。"""
+
+    def __init__(self, permission: str | None):
+        super().__init__(f"缺少权限 {permission}")
+        self.rule_id = permission
 
 
 class NeedsInput(Exception):
@@ -125,16 +139,18 @@ def claim(conn, now: datetime, lease: timedelta = LEASE, batch_limit: int | None
                           (SELECT count(*) FROM task r WHERE r.status = 'running' AND r.params->>'split' = t.params->>'split'),
                           t.run_after, t.created_at
                  LIMIT 1 FOR UPDATE SKIP LOCKED)
-               RETURNING id, kind, params, attempts""",
+               RETURNING id, kind, params, attempts, initiated_by, permission, object_table, object_pk""",
             {"now": now, "lease": now + lease, "limit": batch_limit}).fetchone()
-    return None if row is None else Task(str(row[0]), row[1], row[2], row[3])
+    return None if row is None else Task(str(row[0]), row[1], row[2], row[3], row[4] and str(row[4]), row[5], (row[6], row[7]) if row[6] else None)
 
 
 def run_one(conn, handlers: dict, now: datetime, lease=lambda t: nullcontext(), limit: timedelta | None = None, connect=None,
-            notifier: notify.Notifier | None = None, batch_limit: int | None = None) -> str | None:
+            notifier: notify.Notifier | None = None, batch_limit: int | None = None, authorize=None) -> str | None:
     """领取并执行一个任务，返回任务 ID；没有可执行的返回 None。lease(任务)：执行期间续约的上下文（keep_lease）。
     notifier：给出时，任务了结后发布它写入的变化和它自己的状态变化。
     limit：执行时限，到时记为失败并返回，不再等它；此时须给 connect()，任务在另一个线程中用自己的连接执行。
+
+    authorize(连接, 任务) -> bool：用户发起的任务，执行前和写入前各查一次发起人的权限和数据范围；不给时这类任务不执行。
 
     处理函数带 gather(conn, params) 的先在事务外取数，再以 handler(conn, params, 取到的结果) 在事务内写入。"""
     t = claim(conn, now, batch_limit=batch_limit)
@@ -142,13 +158,13 @@ def run_one(conn, handlers: dict, now: datetime, lease=lambda t: nullcontext(), 
         return None
     with lease(t):
         if limit is None:
-            _run(conn, handlers[t.kind], t, now, notifier)
+            _run(conn, handlers[t.kind], t, now, notifier, authorize)
         else:
-            _run_within(conn, connect, handlers[t.kind], t, now, limit, notifier)
+            _run_within(conn, connect, handlers[t.kind], t, now, limit, notifier, authorize)
     return t.id
 
 
-def _run_within(conn, connect, handler, t: Task, now: datetime, limit: timedelta, notifier) -> None:
+def _run_within(conn, connect, handler, t: Task, now: datetime, limit: timedelta, notifier, authorize=None) -> None:
     """线程不能强制结束：超时后断开它的数据库连接（未提交的回滚、锁释放），任务记为失败，执行名额让给下一个任务。"""
     own = connect()
     pid = own.info.backend_pid
@@ -156,7 +172,7 @@ def _run_within(conn, connect, handler, t: Task, now: datetime, limit: timedelta
     def work():
         try:
             with own:
-                _run(own, handler, t, now, notifier)
+                _run(own, handler, t, now, notifier, authorize)
         except psycopg.Error:
             log.warning("任务 %s 的数据库连接已断开", t.id)
     th = threading.Thread(target=work, daemon=True, name=f"task-{t.id}")
@@ -189,19 +205,28 @@ def _announce(conn, t: Task, notifier) -> None:
     notify.discard(conn)
 
 
-def _run(conn, handler, t: Task, now: datetime, notifier=None) -> None:
-    if not _execute(conn, handler, t, now):
+def _run(conn, handler, t: Task, now: datetime, notifier=None, authorize=None) -> None:
+    if not _execute(conn, handler, t, now, authorize):
         notify.discard(conn)  # 回滚了，写入的不算
     _announce(conn, t, notifier)
 
 
-def _execute(conn, handler, t: Task, now: datetime) -> bool:
+def _authorized(conn, t: Task, authorize) -> None:
+    if t.initiator and not (authorize and authorize(conn, t)):
+        log.warning("任务 %s 的发起人已没有权限 user=%s permission=%s", t.id, t.initiator, t.permission)
+        raise Revoked(t.permission)
+
+
+def _execute(conn, handler, t: Task, now: datetime, authorize=None) -> bool:
     """返回处理函数的写入是否提交。"""
+    params = {**t.params, INITIATOR: t.initiator} if t.initiator else t.params
     try:
+        _authorized(conn, t, authorize)
         gather = getattr(handler, "gather", None)
-        extra = (gather(conn, t.params),) if gather else ()
+        extra = (gather(conn, params),) if gather else ()
         with conn.transaction():
-            result = handler(conn, t.params, *extra)
+            _authorized(conn, t, authorize)
+            result = handler(conn, params, *extra)
             if not _close(conn, t, "status = 'done', result = %s", json.dumps(result, ensure_ascii=False, default=str)):
                 raise LeaseLost(t.id)
         return True
@@ -222,6 +247,17 @@ def retry(conn, task_id: str) -> bool:
     """人工重试一个重试次数用完而失败的任务：重新计次、立即可领取。不在失败状态的返回 False。"""
     return conn.execute("UPDATE task SET status = 'pending', attempts = 0, error = NULL, run_after = now(), updated_at = now()"
                         " WHERE id = %s AND status = 'failed' RETURNING id", (task_id,)).fetchone() is not None
+
+
+def permission(conn, task_id: str) -> str | None:
+    """用户发起的任务所用的权限；策略和定时登记的为空。"""
+    row = conn.execute("SELECT permission FROM task WHERE id = %s", (task_id,)).fetchone()
+    return row and row[0]
+
+
+def hand_to(conn, task_id: str, user_id: str) -> None:
+    """换发起人；策略和定时登记的任务没有发起人，不变。"""
+    conn.execute("UPDATE task SET initiated_by = %s, updated_at = now() WHERE id = %s AND initiated_by IS NOT NULL", (user_id, task_id))
 
 
 def _keep_record(conn, ex):

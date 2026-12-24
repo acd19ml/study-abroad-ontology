@@ -24,9 +24,9 @@ import psycopg
 
 from model import expr as X
 from server import rules
+from server.auth.grants import Grants
 from server.projection import Projection
 
-HTTP_ROLES = ("consultant", "operator")
 COMMON = {"id", "created_at", "updated_at", "updated_by", "row_version", "model_version"}
 PARAM, EVENT = rules.PARAM, rules.EVENT
 
@@ -653,13 +653,14 @@ def run(p: Projection, openapi: dict, db_url: str, call, registry=None) -> dict:
     """call(role, method, path, body) -> 响应（有 status_code、json()）。registry：给出时由系统执行的活动经任务处理函数
     执行、扩展点换成按签名生成的假实现（Q-236）。返回 {元素 ID: {status, details}}。"""
     report: dict[str, Result] = {}
+    grants = registry.grants if registry is not None else Grants.load()
     found = edges(openapi)
     queued = queued_ops(openapi)
     with psycopg.connect(db_url, autocommit=True) as conn:
         schema = Schema(conn)
         schema.choices = _choices(found)
         if "me" in found:
-            schema.user = call(HTTP_ROLES[0], *found["me"][:2], None).json()["user_id"]
+            schema.user = call(next(iter(grants.roles)), *found["me"][:2], None).json()["user_id"]
         tables = sorted({t for t in schema.cols if t not in ("schema_migrations", "run", "app_user", "stored_file", "control_draft", "llm_call",
                                                                     "user_session", "idempotency_key")})
         dom = Domain(p)
@@ -671,7 +672,7 @@ def run(p: Projection, openapi: dict, db_url: str, call, registry=None) -> dict:
             a = p.activity(aid)
             res = report[aid] = Result()
             short = a.id.rpartition(".")[2]
-            if not set(a.roles) & set(HTTP_ROLES) or (short in queued and registry is not None):
+            if grants.activity(aid) is None or (short in queued and registry is not None):
                 # 系统执行的活动（含人经接口发起、接口声明由任务执行的，Q-238）：经任务入口执行
                 if registry is None:
                     res.details.append("由后台任务以系统身份执行，经接口无法测试")
@@ -688,7 +689,7 @@ def run(p: Projection, openapi: dict, db_url: str, call, registry=None) -> dict:
                 res.details.append("缺实现边：OpenAPI 中没有对应的 operationId")
                 continue
             try:
-                _activity(p, a, edge, conn, schema, tables, dom, call, report)
+                _activity(p, a, edge, conn, schema, tables, dom, call, report, grants)
             except Unsolvable as ex:
                 res.details.append(f"无法准备数据：{ex}")
             except psycopg.Error as ex:
@@ -697,8 +698,9 @@ def run(p: Projection, openapi: dict, db_url: str, call, registry=None) -> dict:
                     "details": v.details} for k, v in report.items()}
 
 
-def _activity(p, a, edge, conn, schema, tables, dom, call, report):
+def _activity(p, a, edge, conn, schema, tables, dom, call, report, grants):
     res: Result = report[a.id]
+    role = grants.role_for(grants.roles, grants.activity(a.id))
     method, path, body_schema, titles = edge if len(edge) == 4 else (*edge, {})
     params = re.findall(r"{(\w+)}", path)
     if len(params) > 1:
@@ -779,7 +781,6 @@ def _activity(p, a, edge, conn, schema, tables, dom, call, report):
         if given is None:
             res.fail("求得的正例经求值器核对不满足前置条件（求解器问题）")
             continue
-        role = "consultant" if "consultant" in a.roles else a.roles[0]
         r, before, after = invoke_case(role, given, pk)
         if not 200 <= r.status_code < 300:
             res.fail(f"正例应放行，接口返回 {r.status_code}：{r.text[:200]}")
@@ -787,8 +788,8 @@ def _activity(p, a, edge, conn, schema, tables, dom, call, report):
             _post_checks(p, a, tobj, pk, before, after, res, report, conn)
             res.ok()
             _mark_policies(p, before, after, report)
-        for other in HTTP_ROLES:
-            if other in a.roles:
+        for other in grants.roles:
+            if grants.allows((other,), grants.activity(a.id)):
                 continue
             given2, pk2 = prepare(g, pre_true)
             r, *_ = invoke_case(other, given2, pk2)
@@ -799,7 +800,7 @@ def _activity(p, a, edge, conn, schema, tables, dom, call, report):
         given, pk = prepare(g, [(pre, False)])
         if given is None:
             continue
-        r, before, after = invoke_case("consultant", given, pk)
+        r, before, after = invoke_case(role, given, pk)
         if r.status_code != 409:
             res.fail(f"前置条件反例应拦下（409），接口返回 {r.status_code}；情景 {g}")
         elif before != after:
@@ -831,7 +832,7 @@ def _activity(p, a, edge, conn, schema, tables, dom, call, report):
             given, pk = prepare(g, conds)
             if given is None:
                 continue
-            r, before, after = invoke_case("consultant", given, pk)
+            r, before, after = invoke_case(role, given, pk)
             rule_res.exercised = True
             if c.get("scope") == "item":
                 item = given.get(f"参数.{c['param']}")
@@ -882,7 +883,7 @@ def _activity(p, a, edge, conn, schema, tables, dom, call, report):
             given, pk = prepare(g, pre_true)
             if given is None:
                 continue
-            r, before, after = invoke_case("consultant", given, pk)
+            r, before, after = invoke_case(role, given, pk)
             new = [t for k, t in after["task"].items() if k not in before["task"]]
             pres: Result = report[pol["id"]]
             if not 200 <= r.status_code < 300:

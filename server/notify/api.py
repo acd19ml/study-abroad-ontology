@@ -10,7 +10,6 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from server import auth
-from server.web import Forbidden
 
 HEARTBEAT = 15.0  # 秒：没有消息时发一行注释保持连接，并核对登录是否还有效
 QUEUE = 1000  # 一个连接积压超过这么多，改为让页面整个重新查询
@@ -22,6 +21,10 @@ def mount(app) -> None:
     def current(token):
         with psycopg.connect(state.db_url, autocommit=True) as c:
             return auth.resolve(c, token, state.clock(), state.redis)
+
+    def allowed(s):
+        grants = state.registry.grants
+        grants.require(s, grants.interfaces.get("changes"), "changes")
 
     def seen(subject, changes) -> list:
         """范围内的变化。"""
@@ -36,8 +39,7 @@ def mount(app) -> None:
         s = await run_in_threadpool(current, token)
         if s is None:
             return JSONResponse({"detail": "未登录"}, status_code=401)
-        if not s.has(auth.CONSULTANT):
-            raise Forbidden()
+        allowed(s)
         loop, queue = asyncio.get_running_loop(), asyncio.Queue()
         stop = state.notifier.subscribe(lambda x: loop.call_soon_threadsafe(queue.put_nowait, x))
 
@@ -48,7 +50,8 @@ def mount(app) -> None:
                     try:
                         found = [await asyncio.wait_for(queue.get(), HEARTBEAT)]
                     except TimeoutError:
-                        if await run_in_threadpool(current, token) is None:
+                        now = await run_in_threadpool(current, token)
+                        if now is None or now.roles != s.roles:  # 退出，或权限变了：断开，页面重新连接时再查
                             return
                         yield ": \n\n"
                         continue

@@ -33,7 +33,7 @@ def mount(app) -> None:
                      closed: bool | None = Query(None, title="批次已截止"),
                      s=Depends(app.state.dep_subject), c=Depends(app.state.dep_conn)):
         out = query("program_list", s, c, country=country, school=school, college=college, name=name, closed=closed)
-        out["actions"] = {RESYNC: available(p, c, RESYNC, None, (s.user_id, s.role))}
+        out["actions"] = {RESYNC: available(p, app.state.registry, c, RESYNC, None, s)}
         return out
 
     @api.get("/programs/sync", operation_id="sync_progress", responses=shapes.returns(returns.sync_progress()))
@@ -46,14 +46,14 @@ def mount(app) -> None:
         d = query("program_detail", s, c, id=id)
         if d is None:
             raise web.NotVisible()
-        actor = (s.user_id, s.role)
+        reg = app.state.registry
         for q in d["requirements"]:  # 每个实例上能做的业务活动（界面约定 Q-138），页面据此决定按钮可不可用
             target = (REQ, q["id"])
-            q["actions"] = {aid: available(p, c, aid, target, actor) for aid in (VERIFY_AI, CORRECT)}
+            q["actions"] = {aid: available(p, reg, c, aid, target, s) for aid in (VERIFY_AI, CORRECT)}
             for x in q["pending"]:
-                x["actions"] = {VERIFY_ITEM: available(p, c, VERIFY_ITEM, target, actor, {"要求项": x["item"]})}
+                x["actions"] = {VERIFY_ITEM: available(p, reg, c, VERIFY_ITEM, target, s, {"要求项": x["item"]})}
             for x in q["conflicts"]:
-                x["actions"] = {CONFIRM: available(p, c, CONFIRM, ("冲突记录", x["id"]), actor)}
+                x["actions"] = {CONFIRM: available(p, reg, c, CONFIRM, ("冲突记录", x["id"]), s)}
         return d
 
     @api.post("/programs/resync", operation_id="request_resync")

@@ -44,10 +44,10 @@ def mount(app) -> None:
     @api.get("/applications/{id}/ps", operation_id="ps_of_application", responses=shapes.returns(returns.ps_of_application(p)))
     def ps_of_application(id: UUID, s=Depends(subject), c=Depends(conn)):
         out = query("ps_of_application", s, c, id=id)
-        actor = (s.user_id, s.role)
-        out["actions"] = {aid: available(p, c, aid, (APP, str(id)), actor) for aid in APP_ACTIONS}
+        reg = app.state.registry
+        out["actions"] = {aid: available(p, reg, c, aid, (APP, str(id)), s) for aid in APP_ACTIONS}
         for v in out["versions"]:
-            v["actions"] = {aid: available(p, c, aid, (VERSION, str(v["id"])), actor) for aid in VERSION_ACTIONS}
+            v["actions"] = {aid: available(p, reg, c, aid, (VERSION, str(v["id"])), s) for aid in VERSION_ACTIONS}
         return out
 
     @api.get("/ps-versions/{id}", operation_id="ps_version_detail", responses=shapes.returns(returns.ps_version_detail(p)))

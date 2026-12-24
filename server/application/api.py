@@ -41,10 +41,10 @@ def mount(app) -> None:
     @api.get("/applications/{id}", operation_id="application_detail", responses=shapes.returns(returns.application_detail(p)))
     def application_detail(id: UUID, s=Depends(subject), c=Depends(conn)):
         d = query("application_detail", s, c, id=id)
-        actor = (s.user_id, s.role)
-        d["actions"] = {aid: available(p, c, aid, (APP, str(id)), actor) for aid in APP_ACTIONS}
+        reg = app.state.registry
+        d["actions"] = {aid: available(p, reg, c, aid, (APP, str(id)), s) for aid in APP_ACTIONS}
         for x in d["checklist"]:
-            x["actions"] = {aid: available(p, c, aid, (ITEM, x["id"]), actor) for aid in ITEM_ACTIONS}
+            x["actions"] = {aid: available(p, reg, c, aid, (ITEM, x["id"]), s) for aid in ITEM_ACTIONS}
         return d
 
     # 新建类活动：路径参数指项目（前置条件读“申请项目.分支选项”）；所选分支数由是否选了分支得出（一个项目只选一个分支）

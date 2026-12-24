@@ -137,11 +137,10 @@ class Tools:
     # ---------- 条件查询 ----------
 
     def object(self, name: str) -> ObjectSpec:
-        if self.p.has_object(name):
-            return self.p.object(name)
-        for o in self.p.objects().values():
-            if o.id and o.id == name:
-                return o
+        o = self.p.object(name) if self.p.has_object(name) else next((o for o in self.p.objects().values() if o.id and o.id == name), None)
+        if o is not None:
+            self.ctx.require(o.name)
+            return o
         if any(n["kind"] == "业务对象" and name in (n["name"], i) for i, n in self.s.nodes.items()):
             raise views.Stop(views.NOT_RELEASED, 说明=f"“{name}”在模型中有定义，功能还没有上线，没有数据")
         raise views.invalid([schema.error("对象", f"没有业务对象“{name}”", self.p.objects())])
@@ -161,6 +160,7 @@ class Tools:
         return self.own(o, tail or head, [], at)
 
     def own(self, o: ObjectSpec, name: str, path: list, at: str) -> Field:
+        self.ctx.require(o.name)
         if name in o.members:
             oid = self.obj_node(o.name)
             kind = next((self.s.nodes[m]["fields"].get("type") for m in self.s.members.get(oid or "", []) if self.s.nodes[m]["name"] == name), None)
@@ -311,7 +311,7 @@ class Tools:
         members |= {n: x for n, m in o.members.items() if m.list and (x := self.values(o, pk, Field([], o, n, member=m), []))}
         long = {n for n, x in members.items() if many and len(str(x)) > LONG}
         left |= long
-        linked = {r.name: ref for r in o.relations.values() if not r.many and not r.inverse
+        linked = {r.name: ref for r in o.relations.values() if not r.many and not r.inverse and self.ctx.reads(r.object)
                   and (ref := self.ctx.at.ref_or_none(r.object, row.get(r.column)))}
         facts = {f.ref.partition(".")[2]: self.fact(f, pk) or "信息不足" for f in self.facts_of(o.name)}
         return {"对象": self.ctx.at.ref(o.name, pk, row), "属性": {n: x for n, x in members.items() if n not in long},
@@ -353,7 +353,7 @@ class Tools:
             if not self.p.has_object(head) or not tail:
                 bad.append(schema.error(f"{at}.{k}.字段", "写成“对象.属性”或“对象.业务事实”", self.p.objects()))
                 continue
-            o = self.p.object(head)
+            o = self.object(head)
             facts = {f.ref: f for f in self.facts_of(head)}
             if ref not in facts and tail not in o.members:
                 have = [*(f"{head}.{m}" for m in o.members), *facts]
@@ -460,15 +460,16 @@ def build(q: Queries, semantic: Semantic, db_url: str) -> list[ToolSpec]:
             args = schema.drop_empty(args)
             if bad := schema.errors(params, args):
                 return views.invalid(bad).result
-            user, role = run.actor
             with psycopg.connect(db_url, options=f"-c statement_timeout={STATEMENT_TIMEOUT}") as c:
                 c.read_only = True
                 try:
-                    out = getattr(Tools(q, semantic, auth.Subject(user, "", (role,)), c), name)(args, run)
+                    out = getattr(Tools(q, semantic, auth.Subject(run.actor[0], "", run.roles), c), name)(args, run)
                 except views.Stop as s:
                     return s.result
                 except NotVisible:
                     return views.absent(args).result
+                except auth.Forbidden:
+                    return views.denied().result
             data: dict
             data, extra = out if isinstance(out, tuple) else (out, {})
             return data if "状态" in data and name == "run_query" else {"状态": views.OK, "数据": data, **extra}

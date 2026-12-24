@@ -1,0 +1,198 @@
+# 系统的授权表（docs/design/modules/auth.md 第 3、7 节）：后端按它检查，合入检查核对完整。
+# 权限编号“资源:操作”；interfaces 是接口的 operationId，queries 是查询入口登记的名称，objects 是查看它所需的业务对象。
+
+permissions:
+  "workspace:read":
+    name: 查看工作台
+    interfaces: [workbench_items, changes, locate_instance]
+  "program:read":
+    name: 查看学校、项目和要求
+    interfaces: [program_list, program_detail, sync_progress]
+    queries: [sync_progress, program_list, requirement_item_names, program_detail, program_items]
+    objects: [学校, 学校来源策略, 申请项目, 项目要求, 语言成绩要求, 文书要求, 最低申请条件项, 材料要求, 申请批次, 要求项出处, 待核对项, 手动修正记录, 冲突记录, 差异记录]
+  "program:request_resync":
+    name: 重新同步官网
+    interfaces: [request_resync]
+  "program:verify_ai_requirement":
+    name: 核对 AI 抽取的要求
+    interfaces: [verify_ai_requirement]
+  "program:verify_requirement_item":
+    name: 核对单项要求
+    interfaces: [verify_requirement_item]
+  "program:record_manual_correction":
+    name: 录入手动修正
+    interfaces: [record_manual_correction]
+  "program:confirm_conflict":
+    name: 人工确认冲突
+    interfaces: [confirm_conflict]
+  "student:read":
+    name: 查看学生和背景事实
+    interfaces: [student_list, student_detail, fact_extraction]
+    queries: [student_list, student_detail, fact_extraction, fact_draft_items]
+    objects: [学生, 背景原文, 背景事实, 更正记录]
+  "student:create_student":
+    name: 建立学生
+    interfaces: [create_student]
+  "student:record_background_fact":
+    name: 录入背景事实
+    interfaces: [record_background_fact]
+  "student:correct_background_fact":
+    name: 更正背景事实
+    interfaces: [correct_background_fact]
+  "student:extract_background_facts":
+    name: 提取背景事实
+    interfaces: [extract_background_facts, discard_fact_extraction]
+  "application:read":
+    name: 查看申请和材料清单
+    interfaces: [application_list, active_applications, application_detail]
+    queries: [application_list, application_detail, application_card, unsubmitted_applications, active_applications, application_items, application_summaries]
+    objects: [申请, 递交记录改正, 申请材料清单, 清单项]
+  "application:record_intention":
+    name: 记录选择意向
+    interfaces: [record_intention]
+  "application:change_target_round":
+    name: 改选目标批次
+    interfaces: [change_target_round]
+  "application:acknowledge_requirement_changes":
+    name: 知悉要求变化
+    interfaces: [acknowledge_requirement_changes]
+  "application:mark_other_materials_final":
+    name: 标记其他材料已定稿
+    interfaces: [mark_other_materials_final]
+  "application:unmark_other_materials_final":
+    name: 撤销其他材料已定稿
+    interfaces: [unmark_other_materials_final]
+  "application:send_checklist":
+    name: 发出申请材料清单
+    interfaces: [send_checklist]
+  "application:record_checklist_confirmation":
+    name: 记录清单项确认
+    interfaces: [record_checklist_confirmation]
+  "application:undo_checklist_confirmation":
+    name: 撤销清单项确认
+    interfaces: [undo_checklist_confirmation]
+  "application:replace_checklist_material":
+    name: 更换清单项材料
+    interfaces: [replace_checklist_material]
+  "application:record_submitted":
+    name: 记录已递交
+    interfaces: [record_submitted]
+  "application:correct_submitted":
+    name: 改正递交记录
+    interfaces: [correct_submitted]
+  "application:abandon_application":
+    name: 记录放弃
+    interfaces: [abandon_application]
+  "application:restore_application":
+    name: 恢复申请
+    interfaces: [restore_application]
+  "ps:read":
+    name: 查看稿件、比较版本、预览计数
+    interfaces: [ps_of_application, ps_version_detail, ps_version_diff, ps_preview]
+    queries: [ps_of_application, current_draft, ps_version_detail, ps_version_diff, ps_items]
+    objects: [PS 稿件, PS 版本, PS 回答]
+  "ps:upload_student_edit":
+    name: 上传学生自改稿
+    interfaces: [upload_student_edit]
+  "ps:upload_manual_draft":
+    name: 上传手动稿件
+    interfaces: [upload_manual_draft]
+  "ps:record_student_review":
+    name: 记录学生核对确认
+    interfaces: [record_student_review]
+  "ps:undo_student_review":
+    name: 撤销学生核对确认
+    interfaces: [undo_student_review]
+  "ps:record_final_confirmation":
+    name: 记录学生最终确认
+    interfaces: [record_final_confirmation]
+  "ps:undo_final_confirmation":
+    name: 撤销学生最终确认
+    interfaces: [undo_final_confirmation]
+  "conversation:use":
+    name: 使用问 AI
+    interfaces: [list_conversations, create_conversation, hide_conversation, conversation_messages, save_focus, ask, stop_answer, mark_run_wrong]
+    queries: [conversation_list, conversation_messages]
+  "file:upload":
+    name: 上传文件
+    interfaces: [upload_file]
+  "file:read":
+    name: 查看和下载文件
+    interfaces: [file_detail, file_content]
+    queries: [file_detail, file_content]
+  "task:read":
+    name: 查看任务进度
+    interfaces: [task_status]
+    queries: [task_status]
+  "task:retry":
+    name: 继续失败或等待输入的任务
+    interfaces: [task_retry, task_pasted_text]
+  "run:read":
+    name: 查看运行记录和当时的对话
+    interfaces: [list_runs, get_run]
+    queries: [run_list, run_detail]
+  "run:reveal_run_actor":
+    name: 查看运行属于哪位顾问
+    interfaces: [reveal_run_actor]
+
+roles:
+  consultant:
+    name: 顾问
+    permissions:
+      - "workspace:read"
+      - "program:read"
+      - "program:request_resync"
+      - "program:verify_ai_requirement"
+      - "program:verify_requirement_item"
+      - "program:record_manual_correction"
+      - "program:confirm_conflict"
+      - "student:read"
+      - "student:create_student"
+      - "student:record_background_fact"
+      - "student:correct_background_fact"
+      - "student:extract_background_facts"
+      - "application:read"
+      - "application:record_intention"
+      - "application:change_target_round"
+      - "application:acknowledge_requirement_changes"
+      - "application:mark_other_materials_final"
+      - "application:unmark_other_materials_final"
+      - "application:send_checklist"
+      - "application:record_checklist_confirmation"
+      - "application:undo_checklist_confirmation"
+      - "application:replace_checklist_material"
+      - "application:record_submitted"
+      - "application:correct_submitted"
+      - "application:abandon_application"
+      - "application:restore_application"
+      - "ps:read"
+      - "ps:upload_student_edit"
+      - "ps:upload_manual_draft"
+      - "ps:record_student_review"
+      - "ps:undo_student_review"
+      - "ps:record_final_confirmation"
+      - "ps:undo_final_confirmation"
+      - "conversation:use"
+      - "file:upload"
+      - "file:read"
+      - "task:read"
+      - "task:retry"
+  operator:
+    name: 运营
+    permissions:
+      - "run:read"
+      - "run:reveal_run_actor"
+
+# 不需要权限的接口
+public: [session_login]
+signed_in: [session_logout, me, projection_labels]
+
+# 允许后台进程以系统身份执行的业务活动
+system:
+  - act.apply.ai_extract_requirement
+  - act.apply.check_ps
+  - act.apply.extract_background_facts
+  - act.apply.query_requirement
+  - act.apply.recheck_ps
+  - act.apply.refresh_checklist_ps
+  - act.apply.sync_official_site

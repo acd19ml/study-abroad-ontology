@@ -9,10 +9,12 @@ import secrets
 from pathlib import Path
 from typing import Any
 
+from server.auth.grants import Grants
 from server.projection import Projection
 from server.redis import Store
 from server.redis.limits import Slots
 from server.registration import Registry, RegistryError
+from server.scope import undeclared
 from server.web import app as web_app
 
 PROJECTION = Path(__file__).with_name("projection") / "data" / "projection.json"
@@ -52,7 +54,12 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
         application.register(registry, projection, clock=clock)
         ps.register(registry, projection, clock=clock)
     if registry.anchor is None:
-        raise RegistryError("没有登记数据归属（Registry.belongs），不能按顾问限定范围")
+        raise RegistryError("没有登记数据归属（Registry.belongs），不能按用户限定范围")
+    if unclear := undeclared(projection, registry.anchor, registry.shared):
+        raise RegistryError(f"归属不明的业务对象：{unclear}（既没有归属也没有用 Registry.shares 声明，或两者都有）")
+    if registry.grants is None:
+        registry.grants = Grants.load()
+    registry.grants.check(objects=projection.objects(), activities=registry.ids())
     app = web_app.build(db_url, projection, registry, clock, store, environment)
     app.state.llm = llm_client
     app.state.data_dir = data_dir

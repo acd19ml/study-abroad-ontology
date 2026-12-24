@@ -56,10 +56,16 @@ def _one(conn, sql, *args):
     return conn.execute(sql, args).fetchone()
 
 
+# 学校和项目资料由所有顾问共用（Q-278、Q-298）
+SHARED_OBJECTS = ("学校", "学校来源策略", "申请项目", "项目要求", "语言成绩要求", "文书要求", "最低申请条件项", "材料要求", "申请批次",
+                  "要求项出处", "待核对项", "手动修正记录", "冲突记录", "差异记录")
+
+
 def register(reg: Registry, projection, fetch=None, clock=None, schools=None, snapshots=None, llm_client=None, data_dir=None) -> None:
     """fetch(url) -> html：默认联网抓取，测试换成录下的页面；clock() -> 带时区的当前时间。
     snapshots（page_store.Store）：记下每次取页，页面落在数据盘（Q-251）；不给则不记。
     llm_client、data_dir：没有解析规则的学校由 AI 抽取，答案存在数据盘，页面没变的不重复问。"""
+    reg.shares(*SHARED_OBJECTS)
     from server.program_knowledge import fetch as fetcher
     from server.program_knowledge import extracted, site, sync
     clock = clock or _now

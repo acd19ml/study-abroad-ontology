@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# 变更账号的角色：scripts/set-roles <登录名> <consultant|operator|consultant,operator>。留变更记录，并让这个账号重新登录（auth.md 第 7 节）。
+cd "$(dirname "$0")/.." && exec uv run python - "$@" <<'PY'
+import getpass, os, sys
+from datetime import datetime, timezone
+import psycopg
+sys.path.insert(0, ".")
+from server import auth
+from server.redis import Store
+if len(sys.argv) != 3 or not set(sys.argv[2].split(",")) <= set(auth.ROLES):
+    sys.exit("用法：scripts/set-roles <登录名> <consultant|operator|consultant,operator>")
+url = os.environ.get("DATABASE_URL", "postgresql://apply:apply-local@127.0.0.1:54329/apply")
+with psycopg.connect(url, autocommit=True) as c:
+    try:
+        auth.set_roles(c, sys.argv[1], tuple(sys.argv[2].split(",")), getpass.getuser(), datetime.now(timezone.utc), Store.from_env(url))
+    except ValueError as e:
+        sys.exit(str(e))
+print(f"{sys.argv[1]} 的角色改为 {sys.argv[2]}，须重新登录")
+PY

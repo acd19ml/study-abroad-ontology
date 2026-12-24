@@ -155,12 +155,13 @@ def mount(app) -> None:
             return JSONResponse({"kind": "input", "detail": "请粘贴文本或选择一个已上传的文件（二选一）"}, status_code=422)
         after, inputs = [], {"原文": text}
         if file is not None:
-            parse = queries.parse_task(c, file) if files.visible(c, q.scope(s), file) else None
+            parse = queries.parse_task(c, file) if q.context(s, c).file(file) else None
             if parse is None:
                 raise web.NotVisible()
             after, inputs = [parse], {"文件": str(file)}
         tid = tasks.enqueue(c, "activity", {"activity_id": EXTRACT, "target": ["学生", str(id)], "inputs": inputs},
-                            f"extract:{id}:{uuid.uuid4()}", after=after, obj=("student", str(id)))
+                            f"extract:{id}:{uuid.uuid4()}", after=after, obj=("student", str(id)),
+                            initiator=(s.user_id, app.state.registry.grants.activity(EXTRACT)))
         return {"task": tid}
 
     @api.get("/fact-extractions/{id}", operation_id="fact_extraction")

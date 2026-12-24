@@ -1,6 +1,7 @@
 // 页面外壳：左侧边栏（工作或运营导航、进行中的学生、当前账号）与路由（画板“R1”各页；发布 1 只放已做的页面）。
+import type { ReactNode } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { Button, Menu, Typography } from "antd";
+import { Button, Menu, Result, Typography } from "antd";
 import { useChanges, useGet } from "../data";
 import type { Application } from "../components/application";
 import { countItems, Workbench, type Data } from "./Workbench";
@@ -15,11 +16,27 @@ import { Ask } from "./Ask";
 import { Observe } from "./Observe";
 import { Open } from "./Open";
 import { RunDetail } from "./RunDetail";
-import { isConsultant, isOwner, type Me } from "../me";
+import { PermissionsProvider, type Me } from "../me";
 
 export type { Me };
 
-const WORK = [["/", "工作台"], ["/students", "学生"], ["/programs", "项目知识库"], ["/ask", "问 AI"]];
+/** 页面和它的入口权限（auth.md 3.5）：菜单和路由都用这一份。menu 是导航上的名称，没有的只能从别的页面进入。 */
+const PAGES: { path: string; needs: string; page: ReactNode; menu?: string; group?: "运营" }[] = [
+  { path: "/", needs: "workspace:read", page: <Workbench />, menu: "工作台" },
+  { path: "/students", needs: "student:read", page: <StudentList />, menu: "学生" },
+  { path: "/students/:id/:tab?", needs: "student:read", page: <StudentDetail /> },
+  { path: "/applications/:id", needs: "application:read", page: <ApplicationDetail /> },
+  { path: "/applications/:id/ps", needs: "ps:read", page: <PsDocument /> },
+  { path: "/programs", needs: "program:read", page: <ProgramList />, menu: "项目知识库" },
+  { path: "/programs/:id", needs: "program:read", page: <ProgramDetail /> },
+  { path: "/open", needs: "workspace:read", page: <Open /> },
+  { path: "/ask", needs: "conversation:use", page: <Ask />, menu: "问 AI" },
+  { path: "/ask/:cid", needs: "conversation:use", page: <Ask /> },
+  { path: "/observe", needs: "run:read", page: <Observe />, menu: "观测台", group: "运营" },
+  { path: "/observe/runs/:id", needs: "run:read", page: <RunDetail /> },
+];
+const NoPermission = () => <Result status="403" title="没有权限" subTitle="这个账号不能使用这个页面" />;
+
 const items = (rows: string[][], counts: Record<string, number> = {}) => rows.map(([to, name]) => ({ key: to, label: (
   <Link to={to}><NavIcon to={to} />{name}{counts[to] > 0 && <span className="nav-count">{counts[to]}</span>}</Link>) }));
 
@@ -34,27 +51,38 @@ function ActiveStudents({ path }: { path: string }) {
   </>;
 }
 
-/** 工作组的导航，带工作台的待处理数；顾问的页面接收变化通知。 */
-function WorkMenu({ at }: { at: string }) {
+/** 工作组的导航，带工作台的待处理数。 */
+function WorkMenu({ at, rows }: { at: string; rows: string[][] }) {
+  const todo = countItems(useGet<Data>(rows.some(([to]) => to === "/") ? "/api/workbench-items" : null) ?? null);
+  return <Menu mode="inline" selectedKeys={[at]} items={items(rows, { "/": todo })} />;
+}
+
+/** 接收变化通知。 */
+function Changes() {
   useChanges();
-  const todo = countItems(useGet<Data>("/api/workbench-items") ?? null);
-  return <Menu mode="inline" selectedKeys={[at]} items={items(WORK, { "/": todo })} />;
+  return null;
 }
 
 export function Shell({ me, logout }: { me: Me; logout: () => void }) {
   const path = useLocation().pathname;
-  const at = path.startsWith("/observe") ? "/observe" : path.startsWith("/applications") ? "/students" : WORK.slice(1).find(([to]) => path.startsWith(to))?.[0] ?? "/";
+  const may = (permission: string) => me.permissions.includes(permission);
+  const mine = PAGES.filter((x) => x.menu && may(x.needs));
+  const menu = (group?: string) => mine.filter((x) => x.group === group).map((x) => [x.path, x.menu!]);
+  const at = path.startsWith("/applications") ? "/students" : PAGES.find((x) => x.menu && x.path !== "/" && path.startsWith(x.path))?.path ?? "/";
+  const first = mine[0]?.path;
   return (
+    <PermissionsProvider value={me.permissions}>
     <div className="shell">
+      {may("workspace:read") && <Changes />}
       <aside className="shell-side">
         {me.environment === "test" && <div className="shell-env">测试环境 · 学生均为虚构</div>}
-        {/* 两组各按角色显示，兼任的两组都有（US-1906-AC1、Q-297） */}
-        {isConsultant(me) && <WorkMenu at={at} />}
-        {isOwner(me) && <>
+        {/* 两组各按权限显示，兼任的两组都有（US-1906-AC1、Q-297） */}
+        {menu().length > 0 && <WorkMenu at={at} rows={menu()} />}
+        {menu("运营").length > 0 && <>
           <div className="shell-group">运营</div>
-          <Menu mode="inline" selectedKeys={[at]} items={items([["/observe", "观测台"]])} />
+          <Menu mode="inline" selectedKeys={[at]} items={items(menu("运营"))} />
         </>}
-        {isConsultant(me) && <ActiveStudents path={path} />}
+        {may("application:read") && may("student:read") && <ActiveStudents path={path} />}
         <div className="shell-me">
           <Typography.Text type="secondary" title={me.login}>{me.login}</Typography.Text>
           <Button size="small" onClick={logout}>退出</Button>
@@ -62,25 +90,11 @@ export function Shell({ me, logout }: { me: Me; logout: () => void }) {
       </aside>
       <main className="shell-main">
         <Routes>
-          {isOwner(me) && <>
-            <Route path="/observe" element={<Observe />} />
-            <Route path="/observe/runs/:id" element={<RunDetail />} />
-          </>}
-          {isConsultant(me) && <>
-            <Route path="/" element={<Workbench />} />
-            <Route path="/students" element={<StudentList />} />
-            <Route path="/students/:id/:tab?" element={<StudentDetail />} />
-            <Route path="/applications/:id" element={<ApplicationDetail />} />
-            <Route path="/applications/:id/ps" element={<PsDocument />} />
-            <Route path="/programs" element={<ProgramList />} />
-            <Route path="/programs/:id" element={<ProgramDetail />} />
-            <Route path="/open" element={<Open />} />
-            <Route path="/ask" element={<Ask />} />
-            <Route path="/ask/:cid" element={<Ask />} />
-          </>}
-          <Route path="*" element={<Navigate to={isConsultant(me) ? "/" : "/observe"} />} />
+          {PAGES.filter((x) => x.path !== "/" || may(x.needs)).map((x) => <Route key={x.path} path={x.path} element={may(x.needs) ? x.page : <NoPermission />} />)}
+          <Route path="*" element={first ? <Navigate to={first} replace /> : <NoPermission />} />
         </Routes>
       </main>
     </div>
+    </PermissionsProvider>
   );
 }

@@ -37,7 +37,7 @@ RULES = """你是只读的业务助手，只根据工具返回作答，不编造
    这时本次回答到此为止：最多用一句话说明要选什么，不列各个对象的内容，等用户选定再答。
 5. 问题里的“这个”“他”等指代，按焦点对象和工具读到的关系确定：只有一个时直接用，并写明“指的是”哪一个（写引用标记）；
    有几个候选时按第 4 条给出选项；没有时直说没有找到，不猜。
-6. 工具返回开头的“状态”说明结果：没有找到，直说没有找到，不用常识补；功能未上线、模型未定义，按原因说明；查询失败是故障，不能说成没有数据；
+6. 工具返回开头的“状态”说明结果：没有找到，直说没有找到，不用常识补；功能未上线、模型未定义、没有权限，按原因说明；查询失败是故障，不能说成没有数据；
    参数错误，按可选值改正后再查；内容过长，指定需要的内容再查。返回“需要补充”的，写明缺什么、补上后才能判断。
 7. 列表没有全部列出时，说明共有多少条、只列出了一部分。能一次查到的不分几次查。"""
 
@@ -95,10 +95,10 @@ SHOWN = ("offer_choices", "show_component")  # 往回答中加一段的工具
 
 class Run:
     def __init__(self, ask: Ask, db_url: str, message_id: str, run_id: str, question: str, focus: list | None,
-                 history: list, version: str, describe: Callable[[list], dict], actor: tuple, context: Any = None):
+                 history: list, version: str, describe: Callable[[list], dict], actor: tuple, context: Any = None, roles: tuple = ()):
         self.ask, self.db_url, self.message_id, self.run_id = ask, db_url, message_id, run_id
         self.question, self.focus, self.history, self.version = question, focus or [], history, version
-        self.describe, self.actor, self.context = describe, actor, context
+        self.describe, self.actor, self.context, self.roles = describe, actor, context, roles
         self.focus_map = {f"f{k}": f for k, f in enumerate(self.focus, 1)}
         self.events: list[tuple[str, dict]] = []
         self.cond = threading.Condition()

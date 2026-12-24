@@ -11,9 +11,11 @@ from server import views
 from server.ask_ai import tools as T
 from server.projection import Projection
 from server.query import Queries
-from server.registration import SHARED, Registry
+from server.registration import SHARED
 from server.schema import errors
 from server.semantic import Semantic
+
+from .fake_app import Registry
 
 DATA = json.loads(Path(__file__).with_name("fake_projection.json").read_text(encoding="utf-8"))
 P = Projection.load(Path(__file__).with_name("fake_projection.json"), expect_version="fake-1")
@@ -47,7 +49,7 @@ INDEX = {"nodes": {
 
 
 class Run:
-    actor = (None, "consultant")
+    actor, roles = (None, "consultant"), ("consultant",)
 
     def __init__(self):
         self.events, self.touched, self.parts = [], [], []

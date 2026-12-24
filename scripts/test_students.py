@@ -132,10 +132,12 @@ def report(db, p: Projection) -> None:
                 missing = [v for k, v in m.values.items() if k not in seen]
                 print(f"  {name}.{m.name}：{len(m.values) - len(missing)}/{len(m.values)}" + (f"，没有：{'、'.join(missing)}" if missing else ""))
     from server import application, ps, student_profile
-    acts = [a for a in (*student_profile.ACTIVITIES, *application.ACTIVITIES, *ps.ACTIVITIES) if "consultant" in p.activity(a).raw["roles"]]
+    from server.auth.grants import Grants
+    grants = Grants.load()
+    acts = [a for a in (*student_profile.ACTIVITIES, *application.ACTIVITIES, *ps.ACTIVITIES) if grants.activity(a) is not None]
     names = p.labels()["elements"]
     left = [names[a]["name"] for a in acts if a.rsplit(".", 1)[-1] not in used and a not in used]
-    print(f"\n业务活动（学生、申请、稿件）：顾问执行的 {len(acts)} 个中用了 {len(acts) - len(left)} 个" + (f"，没用：{'、'.join(left)}" if left else ""))
+    print(f"\n业务活动（学生、申请、稿件）：人执行的 {len(acts)} 个中用了 {len(acts) - len(left)} 个" + (f"，没用：{'、'.join(left)}" if left else ""))
 
 
 def run(env: dict, accounts: Path) -> None:
