@@ -1,6 +1,6 @@
-# 元模型标准
+# 业务语义模型的编写约定
 
-元模型定义业务语义模型允许有哪些节点、字段、关系和约束，唯一定义在 [`metamodel.yaml`](metamodel.yaml)，可读的表格见[元模型表格](../docs/design/generated/metamodel.md)。本文说明文件组织、书写约定和校验。设计理由、构建流程和消费方式见[语义模型架构](../docs/design/architecture/semantic-model.md)。
+元模型定义业务语义模型允许有哪些节点、字段、关系和约束，唯一定义在 [`metamodel.yaml`](metamodel.yaml)，可读的表格见[元模型表格](../docs/design/generated/metamodel.md)。该不该建模、写成哪种节点、何时修改元模型，见[元模型标准](../docs/standards/metamodel.md)，修改前先读。本文说明文件组织、书写约定和校验。设计理由、构建流程和消费方式见[语义模型架构](../docs/design/architecture/semantic-model.md)。
 
 ## 1. 文件
 
@@ -93,8 +93,8 @@ python3 model/validate.py
 | 扩展点 | 声明完整，与总架构第 10 节一致 |
 | 需求覆盖 | 范围内的需求条目都对应到元素，或说明不属于业务定义 |
 
-没有活动写入的对象、属性或多对多关系以提示列出，不计为错误；推迟到以后发布的在 `pending.yaml` 登记。验收问题与元素的依据对应存放在 `evals/golden/`，与题目分开；校验脚本统计其覆盖率。
+写法相同的条件出现在多个元素中，没有活动写入的对象、属性或多对多关系，以提示列出，不计为错误；推迟到以后发布的在 `pending.yaml` 登记。验收问题与元素的依据对应存放在 `evals/golden/`，与题目分开；校验脚本统计其覆盖率。
 
 ## 6. 修改元模型
 
-修改 `metamodel.yaml`，运行 `python3 model/metamodel.py` 重新生成表格；需要时修改投影生成脚本和读取投影的程序。只有现有节点不能表达业务含义时才修改元模型。
+条件见[元模型标准](../docs/standards/metamodel.md)第 4 节。修改 `metamodel.yaml`，运行 `python3 model/metamodel.py` 重新生成表格；需要时修改投影生成脚本和读取投影的程序。

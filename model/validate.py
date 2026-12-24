@@ -245,6 +245,11 @@ def check_exprs(els):
                     err("受限表达式", f"{name}.when_check 引用了模型中没有的概念 {ref}")
         except X.ExprError as ex:
             err("受限表达式", f"{name}.when_check：{ex}")
+    by_element = {e["id"]: [e[k] for k in ("check", "expr", "pre_check", "when_check") if e.get(k) is not None]
+                  + [t["when_check"] for t in (e.get("states") or {}).get("transitions", []) if t.get("when_check")] for e in els.values()}
+    same = X.repeated(by_element)
+    if same:
+        warnings.append(f"相同的条件写在多个元素中，按元模型标准判断是否合并（{len(same)}）：" + "；".join("、".join(x) for x in same))
     implemented = {x.get("implements") for x in els.values() if x["_type"] == "extension"}
     by_ext = sorted(set(text_only) & implemented)
     text_only = [t for t in text_only if t not in implemented]

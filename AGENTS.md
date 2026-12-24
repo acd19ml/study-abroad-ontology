@@ -12,7 +12,7 @@
 | 2 需求 | 写成用户故事、验收标准、业务规则、非功能需求 | [PRD](docs/requirements/product-requirements-v0.1.md)；新术语先进 `GLOSSARY.md` | 每条可检验、有出处；读者只看 PRD 就知道要什么 |
 | 3 排期 | 排进某次发布，或写明不做的理由 | PRD 第 8 节 | 没有未排期的需求；范围由用户确认 |
 | 4 原型 | 有新页面或新操作时，先让用户走查 | `proto/` 分支上的原型；走查意见回到第 1 步 | 用户走查通过 |
-| 5 业务语义模型 | 列出变更、影响和关键例子，确认后再改 | `model/`；登记 `model/coverage.yaml` | `model/validate.py` 无错误；规则在例子上算对 |
+| 5 业务语义模型 | 先读[元模型标准](docs/standards/metamodel.md)，按它判断写成什么、要不要改元模型；列出变更、影响和关键例子，确认后再改 | `model/`；登记 `model/coverage.yaml` | `model/validate.py` 无错误；规则在例子上算对 |
 | 6 验收问题 | 需要 AI 理解或判断的能力才出题，另开会话 | `evals/golden/` | 用户确认标准答案 |
 | 7 设计 | 先与用户讨论，再写文档 | `docs/design/`，分工见其 [README](docs/design/README.md) | 覆盖本次全部验收标准；用户审阅通过 |
 | 8 工单与编码 | 建工单，先写失败的测试再实现 | `.scratch/release1-delivery/`；`server/`、`web/`、`tests/` | 验收标准逐条有测试或走查证明；`scripts/gate` 通过 |
@@ -32,6 +32,7 @@
 | PRD | 要什么、为什么、怎样算做到、何时发布 | 接口、表、技术做法 |
 | `GLOSSARY.md` | 业务术语的唯一定义 | 需求、规则 |
 | `docs/adr/` | 已确认且难以回退的决定；正文写后不改 | 日常设计 |
+| `docs/standards/` | 各类内容的核心问题、判断原则、边界判例；改动该类内容前必须先读 | 进度、讨论过程 |
 | `docs/design/` | 怎样实现，以及理由 | 进度、讨论过程、白皮书和外部文章的引用 |
 | `.scratch/` 工单 | 任务、进度、完成情况；格式见 `docs/agents/` | 新的需求或设计决定 |
 | `docs/standard/revisions.md` | 白皮书（根目录 HTML）的问题和修订建议；用户采纳后才改白皮书 | 本产品的需求 |

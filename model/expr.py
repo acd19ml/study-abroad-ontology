@@ -77,6 +77,35 @@ def refs_value(v, scope) -> list:
     return []
 
 
+# ---------- 重复 ----------
+
+def repeated(exprs: dict[str, list]) -> list[list[str]]:
+    """元素编号 -> 它的条件和口径；返回写法完全相同的组合条件（不含单个比较）出现在哪些元素中，每组编号升序。
+    同一组元素的外层条件已重复时，不再列其中的内层条件。只比较写法，写成相反条件的查不出来。"""
+    import json
+    where: dict[str, set[str]] = {}
+    inside: dict[str, set[str]] = {}  # 条件 -> 包含它的外层条件
+
+    def walk(c, owner, outer):
+        if isinstance(c, dict):
+            if {"all", "any", "exists", "every"} & set(c) and set(c) != {"exists"}:
+                key = json.dumps(c, ensure_ascii=False, sort_keys=True)
+                where.setdefault(key, set()).add(owner)
+                inside.setdefault(key, set()).update(outer)
+                outer = (*outer, key)
+            for x in c.values():
+                walk(x, owner, outer)
+        elif isinstance(c, list):
+            for x in c:
+                walk(x, owner, outer)
+
+    for owner, items in exprs.items():
+        for c in items:
+            walk(c, owner, ())
+    return sorted(sorted(ids) for key, ids in where.items()
+                  if len(ids) > 1 and not any(where[o] == ids for o in inside[key]))
+
+
 # ---------- 求值 ----------
 
 class Situation:

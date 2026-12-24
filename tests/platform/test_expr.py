@@ -19,3 +19,23 @@ def test_a_date_compares_with_an_iso_date_text():
     given = {"申请.目标批次": ROUND, "参数.今天": "2026-12-21"}
     assert X.holds3(WHEN, X.Situation3(given, {})) is True
     assert X.compare(date(2026, 12, 20), ">=", "2026-12-21") is False
+
+
+def test_repeated_finds_the_same_condition_in_different_elements():
+    both = {"all": [["甲.一", "=", "是"], ["甲.二", "已录入"]]}
+    found = X.repeated({
+        "a": [{"cases": [{"when": {"any": [both, ["甲.三", "=", "是"]]}, "value": "是"}], "else": "否"}],
+        "b": [both, both],
+        "c": [["甲.一", "=", "是"]],
+    })
+    assert found == [["a", "b"]]
+
+
+def test_repeated_reports_only_the_outermost_condition():
+    inner = {"every": "甲.项", "then": ["项.日期", "已录入"]}
+    outer = {"all": [{"exists": "甲.项"}, inner]}
+    assert X.repeated({"a": [outer], "b": [{"any": [outer, ["甲.三", "=", "是"]]}]}) == [["a", "b"]]
+
+
+def test_repeated_ignores_a_single_comparison():
+    assert X.repeated({"a": [["甲.一", "=", "是"]], "b": [["甲.一", "=", "是"]]}) == []
