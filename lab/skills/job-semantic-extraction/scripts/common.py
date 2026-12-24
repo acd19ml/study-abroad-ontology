@@ -11,7 +11,7 @@ from pathlib import Path
 import yaml
 
 from contract import (EVIDENCE_KINDS, PURPOSES, SHARED_TYPES, content_hash, git_changed,  # noqa: F401
-                      parse_repo_args, read_source)
+                      parse_repo_args, read_source, split_row)
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
 REFERENCES = SKILL_DIR / "references"
@@ -61,15 +61,6 @@ def write_doc(path: str | Path, fm: dict, body: str) -> None:
     tmp = Path(str(path) + ".writing")
     tmp.write_text(f"---\n{head}\n---\n{body}", encoding="utf-8")
     os.replace(tmp, path)
-
-
-def split_row(line: str) -> list[str]:
-    s = line.strip()
-    if s.startswith("|"):
-        s = s[1:]
-    if s.endswith("|"):
-        s = s[:-1]
-    return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", s)]
 
 
 def _tables(body: str, header: list[str]):

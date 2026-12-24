@@ -52,8 +52,11 @@ def main() -> None:
     (out / "_state" / "dependency-index.yaml").write_text(
         yaml.safe_dump(deps, allow_unicode=True, sort_keys=True), encoding="utf-8")
 
-    banner = [] if state.get("discovery_status") == "范围内已闭合" else [
-        f"> **清单不完整（{state.get('discovery_status', '未检查')}）。** 本索引只覆盖入口已核实的任务，缺口见 `_state/handoff.yaml` 的 gaps。", ""]
+    banner = []
+    if state.get("unfinished_checks"):
+        banner += ["> **这不一定是全部任务。** 清单中没有完成的检查项：", *(f"> - {x}" for x in state["unfinished_checks"]), ""]
+    if any((state.get("not_mined") or {}).values()):
+        banner += [f"> 清单中另有待定 {state['not_mined']['待定']} 个、排除 {state['not_mined']['排除']} 个，没有抽取，见 `_state/Job.md`。", ""]
     fb = out / "feedback.yaml"
     feedback = (yaml.safe_load(fb.read_text(encoding="utf-8")) or []) if fb.exists() else []
     if feedback:

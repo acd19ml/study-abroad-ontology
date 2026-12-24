@@ -2,8 +2,8 @@
 """Progress manifest for resumable runs (_state/progress.yaml). See references/incremental.md.
 
 Commands:
-  init   --state DIR --handoff FILE [--only-purpose 业务 ...] [--repos name=path ...]
-                                           pin a published handoff; unchanged units keep their status
+  init   --state DIR --list Job.md [--only-purpose 业务 ...] [--repos name=path ...]
+                                           copy the task list and take the 纳入 rows; unchanged units keep their status
   next   --state DIR [--max-fail 3]        list units to process, shared units first, then by purpose
   start  UNIT --state DIR                  mark in progress
   done   UNIT --doc PATH --state DIR [--repos name=path ...]
@@ -14,7 +14,7 @@ Commands:
   touch  --out DIR --checked name=snapshot ... [--skip UNIT...]
                                            record checked snapshots for done units in the progress manifest
   add-shared UNIT --type table --state DIR add a shared unit recognised while mining
-  feedback --out DIR --kind 漏检 --at 位置 --text 说明 [--task T-001]
+  feedback --out DIR --kind 漏检 --at 位置 --text 说明 [--task Job-0001]
                                            append to feedback.yaml; the inventory itself is never edited here
   status --state DIR                       counts per status
 """
@@ -27,7 +27,7 @@ from pathlib import Path
 import yaml
 
 from common import read_doc
-from contract import (FEEDBACK_KINDS, PURPOSES, SHARED_TYPES, digest, load_handoff, parse_repo_args, snapshot,
+from contract import (FEEDBACK_KINDS, PURPOSES, SHARED_TYPES, digest, parse_job_md, parse_repo_args, snapshot,
                       write_yaml)
 
 PENDING, RUNNING, DONE, PARTIAL, FAILED, RETIRED, FILTERED = "待处理", "进行中", "完成", "部分完成", "失败", "已移出", "筛选排除"
@@ -57,32 +57,38 @@ def order_key(item):
     return (len(SHARED_TYPES), PURPOSES.index(p) if p in PURPOSES else len(PURPOSES), uid)
 
 
-KEY_FIELDS = ("app", "repo", "entry", "dispatch", "target", "route", "plans", "timing")
+KEY_FIELDS = ("key", "repo", "entry_path", "entry", "evidence", "timing", "note")
 
 
-def sync(data: dict, state: str, handoff_file: str, only: list[str], repos: dict) -> str:
-    """Pin a published handoff and sync units with it. Later releases do not affect this run until init is run again."""
-    new = load_handoff(handoff_file)
+def pinned(state: str) -> dict | None:
+    p = Path(state) / "Job.md"
+    return parse_job_md(p.read_text(encoding="utf-8"))[0] if p.exists() else None
+
+
+def sync(data: dict, state: str, list_file: str, only: list[str], repos: dict) -> str:
+    """Copy Job.md and sync units with it. Later changes to the original do not affect this run until init is run again."""
+    text = Path(list_file).read_text(encoding="utf-8")
+    new, notes = parse_job_md(text)
     for s in new["sources"]:
-        if s["id"] in repos and snapshot(repos[s["id"]][0]) != s["snapshot"]:
-            sys.exit(f"{s['id']} 的本地代码与交接快照 {s['snapshot']} 不一致")
-    pinned = Path(state) / "handoff.yaml"
-    old = {t["id"]: t for t in (load_handoff(pinned)["tasks"] if pinned.exists() else [])}
+        if s["snapshot"] and s["id"] in repos and snapshot(repos[s["id"]][0]) != s["snapshot"]:
+            sys.exit(f"{s['id']} 的本地代码与 Job.md 的基线 {s['snapshot']} 不一致")
+    before = pinned(state)
+    old = {t["id"]: t for t in before["objects"]} if before else {}
+    tasks = {t["id"]: t for t in new["objects"] if t["choice"] == "纳入"}
     units, added, changed = data["units"], 0, []
-    wanted = {s["id"]: {"type": s["type"]} for s in new["shared_units"]}
-    wanted |= {t["id"]: {"type": "job", "purpose": t["purpose"]} for t in new["tasks"]}
+    wanted = {uid: {"type": kind} for t in tasks.values() for kind, uid in t["shared"]}
+    wanted |= {i: {"type": "job", "purpose": t["purpose"]} for i, t in tasks.items()}
     for uid, info in wanted.items():
         if uid not in units:
             units[uid] = {"status": PENDING, "fails": 0}
             added += 1
         u = units[uid]
-        u.update(info, origin="handoff")
+        u.update(info, origin="list")
         if u["status"] == RETIRED:
             u["status"] = PENDING
         if info["type"] != "job":
             continue
-        task = next(t for t in new["tasks"] if t["id"] == uid)
-        if uid in old and any(old[uid].get(k) != task.get(k) for k in KEY_FIELDS):
+        if uid in old and any(old[uid][k] != tasks[uid][k] for k in KEY_FIELDS):
             changed.append(uid)
             u.update(status=PENDING, fails=0)
         if only and info["purpose"] not in only:
@@ -90,13 +96,18 @@ def sync(data: dict, state: str, handoff_file: str, only: list[str], repos: dict
                 u["status"] = FILTERED
         elif u["status"] == FILTERED:
             u["status"] = PENDING
-    gone = [uid for uid, u in units.items() if uid not in wanted and u.get("origin") == "handoff" and u["status"] != RETIRED]
+    gone = [uid for uid, u in units.items() if uid not in wanted and u.get("origin") == "list" and u["status"] != RETIRED]
     for uid in gone:
         units[uid]["status"] = RETIRED
-    data["inventory_fingerprint"], data["discovery_status"] = new["fingerprint"], new["status"]
-    write_yaml(pinned, new)
-    return (f"交接 {new['fingerprint']}（{new['status']}）：新增 {added} 个单元，移出 {len(gone)} 个，"
-            f"清单内容有变需重做 {len(changed)} 个 {changed or ''}，共 {len(units)} 个")
+    data["inventory_fingerprint"] = digest(text)
+    data["unfinished_checks"] = [f"{s['id']}（{s['result']}）：{s['note']}" for s in new["sources"] if s["result"] != "已完成"]
+    data["not_mined"] = {c: sum(t["choice"] == c for t in new["objects"]) for c in ("待定", "排除")}
+    Path(state).mkdir(parents=True, exist_ok=True)
+    (Path(state) / "Job.md").write_text(text, encoding="utf-8")
+    return "\n".join([f"Job.md {data['inventory_fingerprint']}：新增 {added} 个单元，移出 {len(gone)} 个，"
+                      f"清单内容有变需重做 {len(changed)} 个 {changed or ''}，共 {len(units)} 个；"
+                      f"不抽取：待定 {data['not_mined']['待定']} 个，排除 {data['not_mined']['排除']} 个",
+                      *(f"提醒：{n}" for n in notes), *(f"未完成的检查项：{x}" for x in data["unfinished_checks"])])
 
 
 def main() -> None:
@@ -105,7 +116,7 @@ def main() -> None:
     ap.add_argument("units", nargs="*")
     ap.add_argument("--state")
     ap.add_argument("--only-purpose", nargs="*", default=[], choices=PURPOSES)
-    ap.add_argument("--handoff")
+    ap.add_argument("--list")
     ap.add_argument("--type", choices=SHARED_TYPES)
     ap.add_argument("--kind", choices=FEEDBACK_KINDS)
     ap.add_argument("--at", default="")
@@ -149,9 +160,9 @@ def main() -> None:
 
     data = load(a.state)
     if a.cmd == "init":
-        if not a.handoff:
-            ap.error("init 需要 --handoff")
-        msg = sync(data, a.state, a.handoff, a.only_purpose, parse_repo_args(a.repos))
+        if not a.list:
+            ap.error("init 需要 --list <Job.md>")
+        msg = sync(data, a.state, a.list, a.only_purpose, parse_repo_args(a.repos))
         save(a.state, data)
         print(msg)
     elif a.cmd == "add-shared":
@@ -180,13 +191,13 @@ def main() -> None:
         if fm.get("unit_id") != uid:
             sys.exit(f"文档的 unit_id 是 {fm.get('unit_id')}，不是 {uid}")
         if (fm.get("run") or {}).get("inventory_fingerprint") != data.get("inventory_fingerprint"):
-            sys.exit("文档的清单指纹与本轮固定的交接文件不一致")
-        handoff = load_handoff(Path(a.state) / "handoff.yaml")
-        for s in handoff["sources"]:
+            sys.exit("文档记录的清单指纹与本轮使用的 Job.md 不一致，应为 " + str(data.get("inventory_fingerprint")) + "")
+        listed = pinned(a.state)
+        for s in listed["sources"]:
             used = ((fm.get("run") or {}).get("sources") or {}).get(s["id"])
-            if used not in (None, s["snapshot"]):
-                sys.exit(f"文档使用的 {s['id']} 快照与交接文件不一致")
-        for t in handoff["tasks"]:
+            if s["snapshot"] and used not in (None, s["snapshot"]):
+                sys.exit(f"文档使用的 {s['id']} 快照与 Job.md 的基线不一致")
+        for t in listed["objects"]:
             if t["id"] == uid and t["entry"] != fm.get("entry"):
                 sys.exit(f"文档入口与清单不一致，应为 {t['entry']}；清单有误时用 feedback 反馈")
             if t["id"] == uid and t["timing"] != fm.get("timing"):

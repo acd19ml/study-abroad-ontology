@@ -6,17 +6,17 @@
 
 ```yaml
 ---
-unit_id: T-001                       # 与进度清单一致
+unit_id: Job-0001                     # 与进度清单一致
 unit_type: job                       # job | table | dispatcher | base | framework
 names: {业务名: 〈…〉, 登记名: 〈…〉}
-entry: 〈类#方法〉                    # 仅任务，与清单一致
+entry: 〈类#方法〉                    # 仅任务，与清单一致：按时间（已核实）→ 时间触发关系已核实；时间未知 → 可调度实现已核实，时间未知；未知 → 触发方式未知
 purpose: 业务                        # 仅任务：业务 | 待判断 | 技术支撑 | 框架维护 | 迁移
 timing: 时间触发关系已核实           # 仅任务，与清单一致
 in_use: 未确认                       # 仅任务：在用 | 疑似停用 | 未确认
 status: 完成                         # 完成 | 部分完成（缺来源）
 run:
   run_id: 〈运行编号〉
-  inventory_fingerprint: 〈交接文件指纹〉
+  inventory_fingerprint: 〈Job.md 的指纹，init 时输出〉
   skill_version: "0.4"
   model: 〈模型〉
   sources: {repo-a: 〈快照〉}

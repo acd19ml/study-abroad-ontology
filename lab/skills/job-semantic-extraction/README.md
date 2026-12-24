@@ -1,13 +1,13 @@
 # job-semantic-extraction（给维护者看）
 
-- skill 版本：0.4（交接契约版本 2）
-- 依据《定时任务语义抽取 skill 设计方案》v0.15 的业务语义挖掘部分。
-- 发现任务的部分已移到 `job-inventory`，两者只通过交接文件衔接，见 [references/handoff.md](references/handoff.md)。
+- skill 版本：0.5
+- 依据《定时任务语义抽取 skill 设计方案》v0.16 的业务语义挖掘部分。
+- 发现任务的部分已移到 `job-inventory`，两者只通过 `Job.md` 衔接，见 [references/handoff.md](references/handoff.md)。
 
 | 文件 | 作用 |
 |---|---|
-| `scripts/contract.py` | 交接契约和公共函数，与另一 skill 中的副本完全相同 |
-| `scripts/progress.py` | 固定交接文件、管理进度、记录反馈 |
+| `scripts/contract.py` | `Job.md` 的生成与解析、公共函数，与另一 skill 中的副本完全相同 |
+| `scripts/progress.py` | 解析 `Job.md`、管理进度、记录反馈 |
 | `scripts/validate_doc.py` | 文档校验；第一档检查项从 `extension-dims.md` 读取 |
 | `scripts/impact.py` | 证据哈希、受影响单元、可沿用结论 |
 | `scripts/build_index.py` | 生成索引 |
@@ -15,6 +15,11 @@
 | `references/doc-template.md` | 文档格式；改动时同步 `scripts/common.py` 和 `validate_doc.py` |
 
 测试：`python -m unittest discover -s lab/skills/tests`。
+
+## 0.5 的变化
+
+- 改为解析 `Job.md`，不再读取 `handoff/*.yaml`；`progress.py init` 的参数由 `--handoff` 改为 `--list`。
+- 任务编号改为 `Job-0001`。清单不再携带时间，抽取时按证据位置读原文。
 
 ## 0.4 的变化
 
@@ -31,7 +36,7 @@
 
 ## 验证情况
 
-- **已测试**：虚构小系统上，规则、参数表、关系表和必答项的校验，只凭交接文件初始化、文档校验、完成标记、反馈、索引、按片段判断影响和沿用结论、换用新清单、拒绝被改动的交接文件。
+- **已测试**：虚构小系统上，规则、参数表、关系表和必答项的校验，只凭 `Job.md` 初始化、文档校验、完成标记、反馈、索引、按片段判断影响和沿用结论、换用新清单、人工改动后的 `Job.md` 照常解析、结构损坏时报出行号。
 - **未验证**：没有在真实代码上运行；没有由 Agent 按 `SKILL.md` 完整挖过一个任务；9 节模板和结论标记没有用真实样例校准；同一产出目录不支持多个进程同时写。
 - **没有实现**：存储过程的结构解析器。
 

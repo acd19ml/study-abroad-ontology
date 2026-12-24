@@ -1,25 +1,28 @@
 """Handoff contract between job-inventory and job-semantic-extraction, plus source helpers.
 
-The two skills run independently and share only the published handoff file. This module is copied
+The two skills run independently and share only Job.md, the published task list. This module is copied
 verbatim into both skills so that each can be installed alone; lab/skills/tests checks the copies
-are identical. Fields are described in references/handoff.md.
+are identical. The format is described in references/handoff.md.
 """
 from __future__ import annotations
 
 import hashlib
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
+from urllib.parse import unquote
 
 import yaml
 
-CONTRACT_VERSION = 2
 PURPOSES = ["业务", "待判断", "技术支撑", "框架维护", "迁移"]  # processing order
 SHARED_TYPES = ["framework", "dispatcher", "base", "table"]  # processing order
 EVIDENCE_KINDS = {"代码", "注释", "登记", "配置", "表结构", "提交历史", "过程源码", "平台导出"}
 TRIGGER_UNKNOWN = "触发方式未知"  # handed over, but never counted as a scheduled task
-STATUSES = {"范围内已闭合", "尚未闭合"}  # a failed inventory is never published
+TIMINGS = ["时间触发关系已核实", "可调度实现已核实，时间未知", TRIGGER_UNKNOWN]
+TRIGGER_LABELS = dict(zip(TIMINGS, ("按时间（已核实）", "时间未知", "未知")))  # how Job.md words it
+CHOICES = ["纳入", "排除", "待定"]
 FEEDBACK_KINDS = ["漏检", "缺口得到解答", "粒度调整", "入口或归类有误"]
 SKIP_DIRS = {".git", ".svn", "target", "build", "node_modules"}
 
@@ -28,19 +31,127 @@ def digest(data) -> str:
     return hashlib.sha1(json.dumps(data, ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()[:12]
 
 
-def handoff_fingerprint(handoff: dict) -> str:
-    return digest({k: v for k, v in handoff.items() if k not in ("fingerprint", "published_at")})
+# ---------- Job.md ----------
+
+TITLE = "# 清单 · Job（定时任务）"
+HEAD_KEYS = ["类型", "范围", "检查项", "发现对账", "对象统计"]
+SOURCE_COLS = ["检查项 ID", "来源别名与基线", "检查结果", "缺口或说明"]
+OBJECT_COLS = ["对象 ID", "类型", "名称", "所属范围", "来源标识", "证据位置", "选择", "备注"]
+QUESTION_COLS = ["问题 ID", "关联对象或检查项", "需要确认的事实", "处理结果"]
+SECTIONS = ["## 一、发现情况", "## 二、对象清单", "## 三、待澄清项"]
 
 
-def load_handoff(path: str | Path) -> dict:
-    h = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
-    if h.get("contract_version") != CONTRACT_VERSION:
-        raise SystemExit(f"交接契约版本是 {h.get('contract_version')}，本 skill 支持 {CONTRACT_VERSION}")
-    if h.get("status") not in STATUSES:
-        raise SystemExit(f"交接文件的发现状态不可用：{h.get('status')}")
-    if h.get("fingerprint") != handoff_fingerprint(h):
-        raise SystemExit("交接文件内容与指纹不一致，可能被改动过")
-    return h
+def md_row(cells) -> str:
+    return "| " + " | ".join(re.sub(r"\s+", " ", str(c)).strip().replace("|", "\\|") or "—" for c in cells) + " |"
+
+
+def md_table(header: list[str], rows: list) -> list[str]:
+    return [md_row(header), "|" + "---|" * len(header), *(md_row(r) for r in rows)]
+
+
+def split_row(line: str) -> list[str]:
+    s = line.strip()
+    s = s[1:] if s.startswith("|") else s
+    s = s[:-1] if s.endswith("|") and not s.endswith("\\|") else s
+    return [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", s)]
+
+
+def part(v) -> str:
+    """A value inside a cell that is itself a list separated by '；'."""
+    return re.sub(r"\s+", " ", str(v)).strip().replace("；", "，")
+
+
+def source_key(app: str, name: str, dispatch: dict) -> str:
+    esc = lambda v: re.sub(r"[%&=；]", lambda m: "".join(f"%{b:02X}" for b in m[0].encode()), str(v))
+    return f"{app}:{name}" + ("?" + "&".join(f"{esc(k)}={esc(v)}" for k, v in sorted(dispatch.items())) if dispatch else "")
+
+
+def parse_job_md(text: str) -> tuple[dict, list[str]]:
+    """Job.md -> ({sources, objects, questions, head}, notes). Unusable structure raises SystemExit.
+
+    People may edit the file. A total that no longer adds up is therefore only a note; a table that
+    cannot be read reliably, or an object to be mined without a code location, stops the reader.
+    """
+    lines = text.lstrip("\ufeff").splitlines()
+    errors, notes = [], []
+
+    def table(header: list[str]) -> list[dict]:
+        at = [i for i, l in enumerate(lines) if l.lstrip().startswith("|") and split_row(l) == header]
+        if len(at) != 1:
+            errors.append(f"表头“{' | '.join(header)}”应出现一次，实际 {len(at)} 次")
+            return []
+        rows = []
+        for n in range(at[0] + 2, len(lines)):
+            if not lines[n].lstrip().startswith("|"):
+                break
+            cells = split_row(lines[n])
+            if len(cells) != len(header):
+                errors.append(f"第 {n + 1} 行有 {len(cells)} 列，应为 {len(header)} 列；单元格中的竖线须写成 \\|")
+            elif any(c != "—" for c in cells):
+                rows.append(dict(zip(header, cells), line=n + 1))
+        return rows
+
+    if not lines or lines[0].strip() != TITLE:
+        errors.append(f"第一行应为“{TITLE}”")
+    head = {r["项"]: r["值"] for r in table(["项", "值"])}
+    if list(head) != HEAD_KEYS:
+        errors.append(f"文件头应依次为 {HEAD_KEYS}")
+    if [l.strip() for l in lines if l.startswith("## ")] != SECTIONS:
+        errors.append(f"章节应依次为 {SECTIONS}")
+    sources = []
+    for r in table(SOURCE_COLS):
+        alias = r["来源别名与基线"]
+        base = re.search(r"（基线 ([^）]+)）", alias)
+        sources.append({"check": r["检查项 ID"], "id": re.split(r"[\s（]", alias)[0], "snapshot": base and base[1],
+                        "result": r["检查结果"], "note": r["缺口或说明"]})
+    by_check = {s["check"]: s for s in sources}
+    if len(by_check) != len(sources):
+        errors.append("检查项 ID 重复")
+    objects = []
+    for r in table(OBJECT_COLS):
+        i, where = r["对象 ID"], f"第 {r['line']} 行 {r['对象 ID']}"
+        if not re.fullmatch(r"Job-\d{4,}", i) or r["类型"] != "Job":
+            errors.append(f"{where}：对象 ID 应为 Job-四位流水，类型应为 Job")
+        if r["选择"] not in CHOICES:
+            errors.append(f"{where}：选择只能是 {'、'.join(CHOICES)}")
+        evidence = []
+        for x in filter(None, r["证据位置"].split("；")):
+            m = re.fullmatch(r"(\S+?)@(.+)", x.strip())
+            if not m or m[1] not in by_check:
+                errors.append(f"{where}：证据位置“{x}”应为 检查项@位置，且检查项已登记")
+                continue
+            path, _, anchor = m[2].partition("#")
+            evidence.append({"source": by_check[m[1]]["id"], "path": path, "anchor": anchor})
+        note = dict(x.split("=", 1) for x in r["备注"].split("；") if "=" in x)
+        key, _, query = r["来源标识"].partition("?")
+        first = evidence[0] if evidence else {}
+        if r["选择"] == "纳入" and not (first.get("anchor") and any(s["id"] == first.get("source") and s["snapshot"] for s in sources)):
+            errors.append(f"{where}：选择为纳入，第一条证据须指向有基线的来源中的入口（检查项@文件#入口）")
+        objects.append({"id": i, "name": r["名称"], "scope": r["所属范围"], "app": key.partition(":")[0], "key": r["来源标识"],
+                        "dispatch": {unquote(k): unquote(v) for k, _, v in (p.partition("=") for p in query.split("&") if p)},
+                        "evidence": evidence, "repo": first.get("source"), "entry_path": first.get("path"), "entry": first.get("anchor"),
+                        "choice": r["选择"], "note": note, "purpose": note.get("用途") if note.get("用途") in PURPOSES else "待判断",
+                        "timing": next((t for t, label in TRIGGER_LABELS.items() if label == note.get("触发方式")), TRIGGER_UNKNOWN),
+                        "shared": [tuple(x.split("/", 1)) for x in note.get("共用", "").split("，") if x.split("/", 1)[0] in SHARED_TYPES and "/" in x]})
+    for f in ("id", "key"):
+        seen = [o[f] for o in objects]
+        dup = sorted({x for x in seen if seen.count(x) > 1})
+        if dup:
+            errors.append(f"{'对象 ID' if f == 'id' else '来源标识'}重复：{dup}")
+    questions = table(QUESTION_COLS)
+    if errors:
+        raise SystemExit("Job.md 无法可靠解析：\n  " + "\n  ".join(errors))
+
+    n = {c: sum(o["choice"] == c for o in objects) for c in CHOICES}
+    want = f"候选 {len(objects)} = 纳入 {n['纳入']} + 排除 {n['排除']} + 待定 {n['待定']}"
+    if head["对象统计"] != want:
+        notes.append(f"对象统计写的是“{head['对象统计']}”，按表格应为“{want}”")
+    m = re.match(r"原始命中 (\d+) = 候选 (\d+) \+ 去重合并 (\d+) \+ 无效剔除 (\d+)", head["发现对账"])
+    if not m or int(m[1]) != sum(map(int, m.groups()[1:])) or int(m[2]) != len(objects):
+        notes.append(f"发现对账不成立：{head['发现对账']}")
+    asked = " ".join(q["关联对象或检查项"] for q in questions)
+    notes += [f"{o['id']} 为待定，但没有待澄清项" for o in objects if o["choice"] == "待定" and o["id"] not in asked]
+    return {"head": head, "sources": sources, "objects": objects, "questions": questions}, notes
 
 
 def write_yaml(path: str | Path, data) -> None:

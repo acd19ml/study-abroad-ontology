@@ -1,6 +1,6 @@
 # 清单记录格式
 
-`_state/inventory.yaml` 由 Agent 填写，`scripts/inventory.py` 检查并渲染成 `inventory.md`。不要手改 `inventory.md` 和 `handoff/`。
+`_state/inventory.yaml` 由 Agent 填写，`scripts/inventory.py` 检查后生成正式清单 `Job.md`（格式见 [handoff.md](handoff.md)）和明细 `inventory.md`。盘点结果有误时改记录再重新生成，不直接改这两个文件。
 
 ```yaml
 sources:
@@ -10,9 +10,10 @@ materials:                       # 没有就省略
 clocks:                          # 每个仓至少一条，没认出时钟也要写
   - {repo: repo-a, name: 〈时钟〉, status: 在用, evidence: [E-001]}
 tasks:
-  - id: T-001
-    name: 〈名称线索〉
+  - id: Job-0001
+    name: 〈业务名；没有时写技术名〉
     app: 〈应用〉
+    module: 〈业务对象或模块，不清楚就省略〉
     repo: repo-a
     entry: 〈类#方法〉
     register: 〈注册名、Bean 名或作业类全名，用于和平台清单对应〉
@@ -24,26 +25,31 @@ tasks:
     route: 分发                  # 可写列表，表示依次经过
     purpose: 业务
     timing: 时间触发关系已核实
+    situation: 〈具体情况〉        # 时间或触发方式没弄清、参数作用待判断时必填
+    question: 〈需要谁确认什么〉    # 有就写，会进入待澄清项
     plans:                       # 一条计划一项；完全没有线索写 []
       - {key: PLAN-1, type: cron, expression: "0 0 2 * * ?", description: 〈含义、适用范围〉, timezone: 〈有依据才写〉,
          source: 仓内声明, environment: 〈平台导出必填〉, enabled: true, bindings: {org: "A"}, evidence: [E-002]}
     shared_units: [dispatcher-x]
     evidence: [E-001, E-002]
+pending:                         # 知道有这个任务，但没有代码可读
+  - {id: Job-0002, name: 〈名称〉, app: 〈应用；不清楚写待核实〉, key: 〈登记地址或注册名〉,
+     situation: 〈具体情况〉, question: 〈需要确认什么〉, at: [{source: MAT-001, locator: 第 30 行}]}
 evidence:
   - {id: E-001, source: repo-a, path: 〈文件〉, symbol: 〈类#方法〉, lines: "40-52", kind: 代码, hash: 〈inventory.py hash〉, proves: 〈证明什么〉, quote: 〈关键原文〉}
 findings:
-  - {id: F-001, at: 〈位置〉, how: 〈怎么发现的〉, disposition: 关联任务, refs: [T-001], reason: 〈理由〉, hits: [H-…]}
+  - {id: F-001, at: 〈位置〉, how: 〈怎么发现的〉, disposition: 关联任务, refs: [Job-0001], reason: 〈理由〉, hits: [H-…]}
   - {id: F-002, at: 〈目录〉, how: 反查, disposition: 排除, refs: [], reason: 〈理由〉, covers: [{rule: R03, source: repo-a, path: "src/test/*"}]}
 reconcile:
-  - {id: CMP-001, material: MAT-001, item: 〈原记录〉, refs: [T-001], verdict: 已对应, reason: 〈依据〉}   # 导入时用 --keep-col 保留的列在 fields 中
+  - {id: CMP-001, material: MAT-001, item: 〈原记录〉, refs: [Job-0001], verdict: 已对应, reason: 〈依据〉}   # 导入时用 --keep-col 保留的列在 fields 中
 code_only:                       # 有平台清单时，清单中没有的任务
-  - {task: T-002, whereabouts: 暂不能判断, reason: ""}
+  - {task: Job-0003, whereabouts: 暂不能判断, reason: ""}
 shared_units:
   - {id: dispatcher-x, type: dispatcher}
 gaps:
   - {id: G-001, what: 〈缺什么〉, affects_set: true, affects: 〈影响哪些〉, need: 〈需要什么〉}
 retired:
-  - {id: T-009, reason: 已拆分, to: [T-010, T-011]}
+  - {id: Job-0009, reason: 已拆分, to: [Job-0010, Job-0011]}
 checks:
   机制检查: {result: 通过, note: 〈查了什么〉}
   关系展开: {result: 受阻, note: 〈卡在哪里〉}
@@ -71,6 +77,10 @@ checks:
 
 ## 说明
 
+- `situation` 要让没看过代码的人也能接着查，写三件事：看到了什么、查过哪里、缺什么。例如“收到平台消息后执行；仓内没有时间声明，已查 deploy 和全部配置；缺平台侧的触发配置”。不写“待确认”这类空话。
+- 处置为“有安排但入口未核实”或“待核实”的发现，都要在 `pending` 中登记对象，写入 `refs`。
+- 任务清单（人工整理的或平台导出的）中有、代码里找不到的，对账结论写“文档提及，代码待匹配”，再用 `inventory.py add-pending --searched "〈查过哪些仓、怎么查的〉"` 批量登记。
+- 上一版 `Job.md` 中有、这次没有的任务，代码找不到了就登记到 `pending`；已拆分、归并或确认停用的写入 `retired`。没有交代时不能发布。
 - 任务编号一旦使用就不改、不复用。入口移动后仍是同一任务的，保留编号；拆分或归并的旧编号写入 `retired`。
 - 每个任务至少有一条证据指向 `entry_path`。
 - 同一段程序按不同组织、天数或批量运行：一个任务，多条计划。计划中一次运行遍历全部组织：一条计划，不展开。
