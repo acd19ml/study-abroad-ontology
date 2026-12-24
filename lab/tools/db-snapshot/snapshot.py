@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Take a read-only snapshot of an openGauss database for the job skills. See README.md.
+"""Take a read-only snapshot of a GaussDB database for the job skills. See README.md.
 
 Commands:
   fetch --config FILE --out DIR [--db DB-1 ...]   write DIR/<编号>-<指纹>/ for every configured database
@@ -154,7 +154,7 @@ def connect(d: dict):
     try:
         import psycopg2
     except ImportError:
-        raise RuntimeError("没有安装 psycopg2；openGauss 默认的 sha256 认证须用 openGauss 官方提供的 psycopg2") from None
+        raise RuntimeError("没有安装 psycopg2；须用 GaussDB 驱动包中自带的 psycopg2，通用版本不支持它的 sha256 认证") from None
     password = os.environ.get(d["password_env"])
     if not password:
         raise RuntimeError(f"环境变量 {d['password_env']} 没有设置")
@@ -217,7 +217,7 @@ class Reader:
                         opened = True
                     cur.execute(DEFINITION, (oid,))
                     row = cur.fetchone()
-                    out[oid] = row[-1] if row else None  # openGauss returns (headerlines, definition)
+                    out[oid] = row[-1] if row else None  # GaussDB returns (headerlines, definition)
                 except Exception as e:
                     out[oid] = e
                     self.rollback(cur)

@@ -26,7 +26,7 @@ class Fake:
         self.data = {
             "FROM pg_catalog.pg_class c\n  JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid\n  WHERE n.nspname = 'pg_catalog'":
                 [(t, c) for t, cs in COLS.items() for c in cs],
-            "SELECT version()": [("openGauss 3.1.1", "d")], "has_schema_privilege": [("lib", True)], "pg_roles WHERE": [(False, False)],
+            "SELECT version()": [("GaussDB Kernel", "d")], "has_schema_privilege": [("lib", True)], "pg_roles WHERE": [(False, False)],
             "has_table_privilege": [(0,)],
             "gs_package g": [(9, "lib", "shelf_pkg", "PACKAGE shelf_pkg", "PROCEDURE close_all IS\nv_pwd varchar(20) := 'abc123';\nBEGIN END", None)],
             "pg_proc p": [(1, "lib", "run_task", "task_id text", "p", 0), (2, "lib", "calc", "a int", "f", 0),

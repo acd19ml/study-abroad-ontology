@@ -1,11 +1,11 @@
 # 数据库快照工具
 
-从 openGauss 只读取得存储过程源码、库内定时作业和任务配置，存成固定的快照，供 `metagraph-job-inventory` 和 `metagraph-job-extract` 使用。这是可选工具：不配置时，两个 skill 照常运行，走存储过程的任务标为部分完成。设计依据见[设计方案](../../designs/定时任务语义抽取skill设计方案.md) 3.3。
+从 GaussDB 只读取得存储过程源码、库内定时作业和任务配置，存成固定的快照，供 `metagraph-job-inventory` 和 `metagraph-job-extract` 使用。这是可选工具：不配置时，两个 skill 照常运行，走存储过程的任务标为部分完成。设计依据见[设计方案](../../designs/定时任务语义抽取skill设计方案.md) 3.3。
 
 ## 使用
 
-1. 申请只有读取权限的专用账号，优先用测试库或备库。需要目标 schema 的 USAGE 权限，任务配置表的 SELECT 权限；能否读到 `PG_JOB` 取决于库的设置。
-2. 安装 PyYAML 和 psycopg2。openGauss 默认的 sha256 认证要用 openGauss 官方提供的 psycopg2，通用版本可能登录不上。
+1. 申请只有读取权限的专用账号，优先用测试库或备库。需要目标 schema 的 USAGE 权限，任务配置表的 SELECT 权限；读取库内定时作业还要 `PG_JOB` 和 `PG_JOB_PROC` 的读取授权，没有时记为缺口，不影响其他内容。
+2. 安装 PyYAML 和 psycopg2。psycopg2 用 GaussDB 驱动包（文件名形如 `GaussDB-Kernel_…_Python.tar.gz`）中自带的，版本与数据库对应；通用版本不支持 GaussDB 的 sha256 认证，可能登录不上。不要为此把数据库改成 MD5 认证。
 3. 把 `config.example.yaml` 复制到不受 Git 管理的位置，填写后把 `enabled` 改为 `true`。密码放在环境变量里。
 4. 运行：
 
@@ -32,6 +32,6 @@ python snapshot.py find --snapshot <快照目录>/DB-1-<指纹> 包名.过程名
 
 ## 验证情况
 
-- **已测试**：`python -m unittest discover -s lab/tools/db-snapshot`，使用模拟连接。另在临时 PostgreSQL 16 上，按 openGauss 公开文档补建 `GS_PACKAGE`、`PG_JOB`、`PG_JOB_PROC` 后跑通一次，确认了查询语法、只读拦截、超时和权限警告。
-- **未验证**：没有连接过 openGauss。各版本系统表的差异、普通账号能看到多少源码、包内过程的标识、官方驱动的登录，都要在目标环境确认。
+- **已测试**：`python -m unittest discover -s lab/tools/db-snapshot`，使用模拟连接。另在临时 PostgreSQL 16 上，按公开文档补建 `GS_PACKAGE`、`PG_JOB`、`PG_JOB_PROC` 后跑通一次，确认了查询语法、只读拦截、超时和权限警告。
+- **未验证**：没有连接过 GaussDB。各版本系统表的差异、普通账号能看到多少源码、包内过程的标识、官方驱动的登录，都要在目标环境确认。
 - **未实现**：运行情况汇总（`run_summary`）。
