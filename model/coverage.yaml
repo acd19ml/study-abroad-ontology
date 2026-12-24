@@ -557,6 +557,10 @@ US-1801-AC3:
   - {at: cap.apply.ai_assistant, p: 超出范围明确说明“未覆盖”}
 US-1801-AC4:
   - nonmodel: 验收指标，由评测（evals/）承载，不是业务语义
+US-1801-AC5:
+  - nonmodel: 回答的呈现方式，属于问 AI 的设计
+US-1801-AC6:
+  - nonmodel: 回答的完整性要求，属于问 AI 的设计
 US-1802-AC1:
   - {at: cap.apply.ai_assistant, p: 代查、代操作在业务系统建成后提供}
 US-1802-AC2:
