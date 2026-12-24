@@ -11,7 +11,7 @@
 | 1 事实 | 记下用户的原话、结论和依据 | `docs/scenarios/first-scenario/questions.md`；原始陈述放 `docs/sources/` | 用户说的和 Agent 推断的分开写，推断标“待确认” |
 | 2 需求 | 写成用户故事、验收标准、业务规则、非功能需求 | [PRD](docs/requirements/product-requirements-v0.1.md)；新术语先进 `GLOSSARY.md` | 每条可检验、有出处；读者只看 PRD 就知道要什么 |
 | 3 排期 | 排进某次发布，或写明不做的理由 | PRD 第 8 节 | 没有未排期的需求；范围由用户确认 |
-| 4 原型 | 有新页面或新操作时，先让用户走查 | 设计稿；走查意见回到第 1 步 | 用户走查通过 |
+| 4 原型 | 有新页面或新操作时，先让用户走查 | `proto/` 分支上的原型；走查意见回到第 1 步 | 用户走查通过 |
 | 5 业务语义模型 | 列出变更、影响和关键例子，确认后再改 | `model/`；登记 `model/coverage.yaml` | `model/validate.py` 无错误；规则在例子上算对 |
 | 6 验收问题 | 需要 AI 理解或判断的能力才出题，另开会话 | `evals/golden/` | 用户确认标准答案 |
 | 7 设计 | 先与用户讨论，再写文档 | `docs/design/`，分工见其 [README](docs/design/README.md) | 覆盖本次全部验收标准；用户审阅通过 |
