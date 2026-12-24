@@ -30,6 +30,9 @@ permissions:
     interfaces: [student_list, student_detail, fact_extraction]
     queries: [student_list, student_detail, fact_extraction, fact_draft_items]
     objects: [学生, 背景原文, 背景事实, 更正记录]
+  "student:read_all":
+    name: 查看全部学生及其申请、稿件和文件，不限自己负责的
+    all_data: true  # 有这项权限的，查看时不按负责关系过滤；修改始终按负责关系
   "student:create_student":
     name: 建立学生
     interfaces: [create_student]
@@ -182,6 +185,15 @@ roles:
     permissions:
       - "run:read"
       - "run:reveal_run_actor"
+  supervisor:
+    name: 主管
+    permissions:
+      - "student:read"
+      - "student:read_all"
+      - "application:read"
+      - "ps:read"
+      - "file:read"
+      - "program:read"
 
 # 不需要权限的接口
 public: [session_login]

@@ -13,7 +13,7 @@ import { ActivityButton, RejectionNote, type Rejected } from "../model/actions";
 export const STUDENT = "obj.apply.student";
 const CREATE = "act.apply.create_student";
 
-type Row = { id: string; name: string; shown_name: string; created_on: string; study_status: string; responsible_consultant: string; applications: number | null };
+type Row = { id: string; name: string; shown_name: string; created_on: string; study_status: string; responsible_consultant: string; applications: number | null; editable?: boolean };
 
 export function StudentList() {
   const data = useGet<{ students: Row[] }>("/api/students");
@@ -23,7 +23,7 @@ export function StudentList() {
   const [rejected, setRejected] = useState<Rejected | null>(null);
   const [form] = Form.useForm();
   const named = Form.useWatch<string | undefined>("name", form)?.trim();
-  const same = named ? (rows ?? []).filter((r) => r.name === named) : [];
+  const same = named ? (rows ?? []).filter((r) => r.name === named && r.editable !== false) : [];
   const statuses = useLabels().members[`${STUDENT}/study_status`]?.values ?? {};
 
   const create = async () => {

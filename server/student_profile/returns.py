@@ -11,4 +11,5 @@ def student_detail(p, columns: tuple) -> dict:
     return x.of("学生", "id", "name", "distinction", "created_on", "study_status", "row_version", shown_name=s.text("显示的名称：有同名学生时带区分说明或建档日期"), responsible_consultant=s.text("负责顾问的登录名"),
                 facts=s.rows("按类别分组的背景事实", s.fields(category=x.member(FACT, "category"), facts=s.rows(FACT, fact))),
                 source_texts=s.rows(SOURCE, x.of(SOURCE, "id", "pasted_at", "text", "source", file=s.maybe(s.text("上传文件的 id")))),
+                editable=s.flag("由当前用户负责，可以修改"),
                 drafts=s.rows("还没确认的提取草稿", s.mapping("提取草稿")))

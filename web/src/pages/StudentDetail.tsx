@@ -7,7 +7,7 @@ import { Alert, Button, Card, Collapse, Empty, Input, List, Segmented, Select, R
 import { post, upload as send } from "../api";
 import { useGet } from "../data";
 import { useUrl } from "../url";
-import { Only, useCan, useMay } from "../me";
+import { Editable, Only, ViewOnly, useCan, useMay } from "../me";
 import { ElementName, MemberLabel, MemberValue, useLabels } from "../model/labels";
 import { AskButton } from "../ask/AskButton";
 import { ActivityButton, RejectionNote, type Rejected } from "../model/actions";
@@ -31,7 +31,7 @@ type Fact = Record<string, unknown> & {
 };
 type SourceText = { id: string; pasted_at: string; text: string; source: string; file: string | null };
 type Detail = {
-  id: string; name: string; shown_name: string; created_on: string; study_status: string; responsible_consultant: string;
+  id: string; name: string; shown_name: string; created_on: string; study_status: string; responsible_consultant: string; editable?: boolean;
   facts: { category: string; facts: Fact[] }[]; source_texts: SourceText[]; drafts: { id: string; created_at: string }[];
 };
 type Item = {
@@ -62,9 +62,9 @@ export function StudentDetail() {
   const go = (to: string, name: string) => <Link to={studentPath(d.id, to)}><Button tabIndex={-1}>{name}</Button></Link>;
 
   return (
-    <PageFrame title={d.shown_name} subtitle={<><MemberValue object={STUDENT} member="study_status" value={d.study_status} /> · <MemberLabel
+    <Editable when={d.editable}><PageFrame title={d.shown_name} subtitle={<><MemberValue object={STUDENT} member="study_status" value={d.study_status} /> · <MemberLabel
       object={STUDENT} member="created_on" /> {d.created_on} · <MemberLabel object={STUDENT} member="responsible_consultant" /> {d.responsible_consultant}</>}
-      actions={<><AskButton object="obj.apply.student" id={d.id} name={d.shown_name} />
+      actions={<><ViewOnly when={d.editable} /><AskButton object="obj.apply.student" id={d.id} name={d.shown_name} />
         {tab !== "background" && <Only activity={EXTRACT}>{go("background", "录入背景与成绩")}</Only>}
         {tab !== "applications" && <Only activity={INTENTION} permission="application:read">{go("applications", "添加申请项目")}</Only>}</>}
       tabs={<StudentTabs studentId={d.id} active={tab} />}>
@@ -72,7 +72,7 @@ export function StudentDetail() {
         : tab === "documents" ? <StudentDocuments studentId={d.id} />
         : tab === "background" ? <Background d={d} />
         : <StudentOverview studentId={d.id} facts={d.facts} drafts={d.drafts.length} />}
-    </PageFrame>
+    </PageFrame></Editable>
   );
 }
 

@@ -19748,6 +19748,48 @@
     "permission:run:reveal_run_actor"
    ],
    [
+    "system_role:supervisor",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:application:read"
+   ],
+   [
+    "system_role:supervisor",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:file:read"
+   ],
+   [
+    "system_role:supervisor",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:program:read"
+   ],
+   [
+    "system_role:supervisor",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:ps:read"
+   ],
+   [
+    "system_role:supervisor",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:student:read"
+   ],
+   [
+    "system_role:supervisor",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:student:read_all"
+   ],
+   [
     "term.apply.t01",
     "对应",
     "maps_to",
@@ -29019,6 +29061,16 @@
     "owner": null,
     "refs": []
    },
+   "permission:student:read_all": {
+    "aliases": [],
+    "fields": {
+     "code": "student:read_all"
+    },
+    "kind": "权限",
+    "name": "查看全部学生及其申请、稿件和文件，不限自己负责的",
+    "owner": null,
+    "refs": []
+   },
    "permission:student:record_background_fact": {
     "aliases": [],
     "fields": {
@@ -31472,6 +31524,16 @@
     "owner": null,
     "refs": []
    },
+   "system_role:supervisor": {
+    "aliases": [],
+    "fields": {
+     "code": "supervisor"
+    },
+    "kind": "系统角色",
+    "name": "主管",
+    "owner": null,
+    "refs": []
+   },
    "term.apply.t01": {
     "aliases": [
      "学生"
@@ -33268,5 +33330,5 @@
    ]
   }
  ],
- "version": "model-v0+44b0790+dirty"
+ "version": "model-v0+21dc1e9"
 }

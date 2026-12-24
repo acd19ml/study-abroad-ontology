@@ -6,7 +6,7 @@ import { Alert, Card, Checkbox, DatePicker, Descriptions, Empty, Input, Modal, S
 import { AskButton } from "../ask/AskButton";
 import { post } from "../api";
 import { useGet } from "../data";
-import { Only, useCan } from "../me";
+import { Editable, Only, ViewOnly, useCan } from "../me";
 import { ElementName, MemberLabel, MemberValue } from "../model/labels";
 import { APP, AppStatus, DraftTag, RoundWindow, type Application, type Round } from "../components/application";
 import { localTime } from "../model/time";
@@ -27,7 +27,7 @@ const F = { window: "fact.apply.round_window", ready: "fact.apply.ready_to_submi
 type Item = { id: string; kind: string; material: string; final_version: string | null; final_version_no: number | null;
   confirmed_on: string | null; actions: Record<string, Availability> };
 type Offered = { material: string; necessity: string | null; note: string | null; school_wide: boolean };
-type Detail = Application & { materials?: Offered[]; row_version: number; rounds: Round[]; checklist: Item[]; checklist_sent: boolean;
+type Detail = Application & { editable?: boolean; materials?: Offered[]; row_version: number; rounds: Round[]; checklist: Item[]; checklist_sent: boolean;
   submit_corrections: { corrected_at: string; reason: string }[]; actions: Record<string, Availability> };
 
 export function ApplicationDetail() {
@@ -49,9 +49,9 @@ export function ApplicationDetail() {
   const base = `/api/applications/${d.id}`;
 
   return (
-    <PageFrame title={`${d.student_name} · ${d.school_name} ${d.program_name}`}
+    <Editable when={d.editable}><PageFrame title={`${d.student_name} · ${d.school_name} ${d.program_name}`}
       subtitle={<Space size={4} wrap>{d.season} · <MemberValue object={APP} member="selected_stream" value={d.selected_stream} /> · <ElementName id="rel.apply.application_targets_round" /> <RoundWindow round={d.target_round} window={d.round_window} /></Space>}
-      actions={<><AppStatus status={d.status} ready={d.ready_to_submit} />
+      actions={<><ViewOnly when={d.editable} /><AppStatus status={d.status} ready={d.ready_to_submit} />
         <AskButton object="obj.apply.application" id={d.id} name={`${d.student_name} · ${d.program_name}`} />
         <More d={d} run={run} /></>}
       tabs={<StudentTabs studentId={d.student_id} active="applications" />}>
@@ -76,7 +76,7 @@ export function ApplicationDetail() {
             <ul style={{ margin: 0, paddingLeft: 20 }}>{d.submit_corrections.map((c) => <li key={c.corrected_at}>{localTime(c.corrected_at)} {c.reason}</li>)}</ul>
           </Card>)}
       </>} />
-    </PageFrame>
+    </PageFrame></Editable>
   );
 }
 

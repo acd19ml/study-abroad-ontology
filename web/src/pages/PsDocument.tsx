@@ -8,7 +8,7 @@ import { Alert, Button, Card, Descriptions, Empty, Input, List, type MenuProps, 
 import { post, upload as send } from "../api";
 import { useGet } from "../data";
 import { useUrl } from "../url";
-import { Only, useCan, useMay } from "../me";
+import { Editable, Only, ViewOnly, useCan, useMay } from "../me";
 import { settled, type Task } from "./TaskProgress";
 import { ElementName, MemberLabel, MemberValue } from "../model/labels";
 import { ActivityButton, MoreMenu, RejectionNote, type Availability, type Rejected } from "../model/actions";
@@ -31,7 +31,7 @@ type Answer = { seq: number; answer_text: string; word_count: number };
 type OverLimit = { value: string; basis: Record<string, unknown>; computed_at?: string } | null;
 type VersionRow = { id: string; version_no: number; origin: string; language: string; status: string; word_count: number;
   char_count: number; student_reviewed_on: string | null; created_at: string; is_current: boolean; actions: Record<string, Availability> };
-type Overview = { document: string | null; next: Next | null; versions: VersionRow[]; actions: Record<string, Availability> };
+type Overview = { editable?: boolean; document: string | null; next: Next | null; versions: VersionRow[]; actions: Record<string, Availability> };
 type Version = Omit<VersionRow, "is_current" | "actions"> & { body: string; answers: Answer[]; over_limit: OverLimit; file: { id: string; name: string } | null };
 type Preview = { language: string; word_count: number; char_count: number; answers: Answer[]; over_limit: OverLimit };
 type Change = { op: "equal" | "delete" | "insert"; text: string };
@@ -59,10 +59,10 @@ export function PsDocument() {
   if (o === null) return <Empty description="没有这个申请" />;
   const shown = o.versions.find((v) => v.id === open);
   return (
-    <PageFrame title="PS 稿件"
+    <Editable when={o.editable}><PageFrame title="PS 稿件"
       subtitle={app && <><span>{app.student_name} · {app.school_name} {app.program_name}</span> · {app.season} · <Link
         to={`/applications/${id}`}>申请详情</Link> · <Link to={`/programs/${app.program_id}`}>项目要求</Link></>}
-      actions={<>{app && <RoundWindow round={app.target_round} window={app.round_window} />}
+      actions={<><ViewOnly when={o.editable} />{app && <RoundWindow round={app.target_round} window={app.round_window} />}
         <AskButton object="obj.apply.application" id={id!} name={app ? `${app.student_name} · ${app.program_name}` : undefined} /></>}>
       <Card size="small">
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
@@ -80,10 +80,10 @@ export function PsDocument() {
         </div>
         <RejectionNote r={rejected} />
       </Card>
-      {uploading && mayUpload && <UploadCard appId={id!} actions={o.actions} onUploaded={uploaded}
+      {uploading && mayUpload && o.editable !== false && <UploadCard appId={id!} actions={o.actions} onUploaded={uploaded}
         onClose={o.versions.length ? () => setUploading(false) : undefined} />}
       {shown && <VersionView key={shown.id} row={shown} versions={o.versions} />}
-    </PageFrame>
+    </PageFrame></Editable>
   );
 }
 

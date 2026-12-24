@@ -142,7 +142,7 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
     @api.post("/tasks/{task_id}/retry", operation_id="task_retry")
     def task_retry(task_id: UUID, s: auth.Subject = Depends(subject), c=Depends(conn)):
         """重试次数用完而失败的任务由人重试（tasks.md 第 3 节）。"""
-        q.run("task_status", s, c, task_id=task_id)
+        q.own("task_status", s, c, task_id=task_id)
         may_continue(s, c, task_id)
         with c.transaction():
             if not tasks.retry(c, str(task_id)):
@@ -154,7 +154,7 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
     def task_pasted_text(task_id: UUID, text: str = Body(embed=True, min_length=1), s: auth.Subject = Depends(subject),
                          c=Depends(conn)):
         """等待输入的任务收到用户粘贴的文字，由续办函数完成（tasks.md 第 2 节）。"""
-        q.run("task_status", s, c, task_id=task_id)
+        q.own("task_status", s, c, task_id=task_id)
         may_continue(s, c, task_id)
         try:
             out = {"result": tasks.provide_input(c, str(task_id), text, app.state.resumers)}

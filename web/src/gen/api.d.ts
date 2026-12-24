@@ -2538,6 +2538,8 @@ export interface operations {
                             /** 上传文件的 id */
                             file: string | null;
                         }[];
+                        /** 由当前用户负责，可以修改 */
+                        editable: boolean;
                         /** 还没确认的提取草稿 */
                         drafts: {
                             [key: string]: unknown;
@@ -3173,6 +3175,8 @@ export interface operations {
                             /** 同步时间 */
                             synced_at: string | null;
                         }[];
+                        /** 由当前用户负责，可以修改 */
+                        editable: boolean;
                         /** 可以做的操作：元素编号 -> 现在能不能做 */
                         actions: {
                             [key: string]: {
@@ -3767,6 +3771,8 @@ export interface operations {
                             /** 页面中的部分 */
                             part: string | null;
                         } | null;
+                        /** 由当前用户负责，可以修改 */
+                        editable: boolean;
                         /** 可以做的操作：元素编号 -> 现在能不能做 */
                         actions: {
                             [key: string]: {

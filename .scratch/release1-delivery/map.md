@@ -47,3 +47,4 @@
 | [34](issues/34-model-without-roles.md) | 业务模型去掉角色，AA 采集系统角色和权限 | resolved | 33 |
 | [35](issues/35-mask-student-names.md) | 观测台隐去学生姓名（录入真实学生前） | resolved | 33 |
 | [36](issues/36-accounts-and-roles.md) | 停用账号、越界访问留痕、按钮与区域按权限显示（录入真实学生前） | resolved | 35 |
+| [37](issues/37-supervisor.md) | 主管角色：查看全部学生，修改仍限自己负责的 | resolved | 36 |

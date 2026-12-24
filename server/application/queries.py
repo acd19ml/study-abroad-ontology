@@ -259,6 +259,7 @@ def register(q) -> None:
         d = card(ctx, d)
         d["materials"] = [] if d["checklist_sent"] else offered_materials(ctx.conn, id)
         d["requirement_changes"] = unseen_changes(ctx.conn, id)
+        d["editable"] = ctx.mine(APP, id)
         if not ctx.can("current_draft"):
             d["checklist"] = [{**i, "final_version": None, "final_version_no": None} for i in d["checklist"]]
         return d
@@ -288,7 +289,7 @@ def register(q) -> None:
         """还没递交的申请，供各模块的工作台事项。"""
         return [titled(ctx, a) for a in list_applications(ctx.conn, ctx.within(APP, "a")) if not_submitted(ctx, a)]
 
-    @q.query("active_applications", Within(APP))
+    @q.query("active_applications", Within(APP, own=True))
     def active_applications(ctx):
         """工作台“进行中的申请”：还没递交的，目标批次先截止的在前，没有截止日期的在后。"""
         out = [card(ctx, a) for a in unsubmitted_applications(ctx)]

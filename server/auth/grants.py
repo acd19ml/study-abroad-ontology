@@ -46,6 +46,7 @@ class Grants:
     objects: dict[str, str]
     open: frozenset[str] = field(default_factory=frozenset)  # 不需要权限的接口
     system: frozenset[str] = field(default_factory=frozenset)  # 后台进程可以执行的业务活动
+    everything: frozenset[str] = field(default_factory=frozenset)  # 有其中一项的，查看时不按归属过滤
 
     @classmethod
     def load(cls, path: Path = CONFIG) -> "Grants":
@@ -61,13 +62,19 @@ class Grants:
         if unused := sorted(names.keys() - given):
             raise GrantsError(f"没有角色拥有的权限：{unused}")
         g = cls(names, roles, _index(raw, "interfaces"), _index(raw, "queries"), _index(raw, "objects"),
-                frozenset(raw["public"]) | frozenset(raw["signed_in"]), frozenset(raw["system"]))
+                frozenset(raw["public"]) | frozenset(raw["signed_in"]), frozenset(raw["system"]),
+                frozenset(code for code, p in raw["permissions"].items() if p.get("all_data")))
         if both := sorted(g.open & g.interfaces.keys()):
             raise GrantsError(f"接口既写了权限，又列为不需要权限：{both}")
         return g
 
     def allows(self, roles: Iterable[str], permission: str | None) -> bool:
         return permission is not None and any(permission in self.roles.get(r, ()) for r in roles)
+
+    def sees_all(self, roles: Iterable[str]) -> bool:
+        """查看时是否不按归属过滤（auth.md 第 4 节）。只用于读，写入始终按归属。"""
+        roles = tuple(roles)
+        return any(self.allows(roles, p) for p in self.everything)
 
     def permissions(self, roles: Iterable[str]) -> list[str]:
         """按授权表中的次序。"""

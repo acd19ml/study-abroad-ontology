@@ -22,9 +22,14 @@ class NotVisible(Exception):
     """不在数据范围内的对象与不存在的对象，对外给出相同结果。"""
 
 
+class NotYours(Exception):
+    """看得到，但归别人负责，不能修改。"""
+
+
 class Scope:
-    def __init__(self, p: Projection, anchor: tuple[str, str] | None, user_id: str | None):
-        self.p, self.anchor, self.user_id = p, anchor, user_id
+    """everything：不按归属过滤，只在查看时用；修改用缺省的，按归属。"""
+    def __init__(self, p: Projection, anchor: tuple[str, str] | None, user_id: str | None, everything: bool = False):
+        self.p, self.anchor, self.user_id, self.everything = p, anchor, user_id, everything
 
     @cached_property
     def _next(self) -> dict[str, tuple[str, str]]:
@@ -50,7 +55,7 @@ class Scope:
 
     def where(self, obj: str, alias: str) -> tuple[str, list]:
         """限定 obj 的行的 SQL 条件与参数；alias 是它的表在查询中的别名。共用的对象不限定。"""
-        if self.anchor is None or self.shared(obj):
+        if self.anchor is None or self.everything or self.shared(obj):
             return "true", []
         if obj == self.anchor[0]:
             return f'{alias}."{self.anchor[1]}" = %s', [self.user_id]

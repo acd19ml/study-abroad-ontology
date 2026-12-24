@@ -9,8 +9,18 @@ FACT_COLS = ("id", "fact_no", "category", "score_type", "content", "score_item",
              "report_number", "test_module", "source", "provenance", "row_version")
 
 
-def shown_name(conn, s: dict) -> str:
-    """页面和问 AI 中显示的学生名称（Q-294）：有区分说明的加上；没有而同一顾问名下有同名学生的，加建档日期。"""
+@reads("app_user")
+def shown_name(conn, s: dict, everyone: bool = False) -> str:
+    """页面和问 AI 中显示的学生名称（Q-294）：有区分说明的加上；没有而同一顾问名下有同名学生的，加建档日期。
+    everyone：看的人能查看全部学生，别的顾问名下有同名的，再加负责顾问（Q-300）。"""
+    name = _own_name(conn, s)
+    other = conn.execute("SELECT u.login FROM student a JOIN app_user u ON u.id = a.responsible_consultant_id WHERE a.id = %s AND EXISTS"
+                         " (SELECT 1 FROM student b WHERE b.name = a.name AND b.responsible_consultant_id <> a.responsible_consultant_id)",
+                         (s["id"],)).fetchone() if everyone else None
+    return f"{name} · {other[0]} 负责" if other else name
+
+
+def _own_name(conn, s: dict) -> str:
     if s["distinction"]:
         return f"{s['name']}（{s['distinction']}）"
     twin = conn.execute("SELECT EXISTS (SELECT 1 FROM student a JOIN student b ON b.name = a.name AND b.id <> a.id"
@@ -87,14 +97,16 @@ def register(q, extract: str, categories: list[str]) -> None:
     @q.query("student_list", Within(STUDENT))
     def students(ctx):
         out = student_list(ctx.conn, ctx.within(STUDENT, "s"))
+        mine, args = ctx.entry.scope(ctx.subject, own=True).where(STUDENT, "s")
+        ids = {str(i) for (i,) in ctx.conn.execute(f"SELECT s.id FROM student s WHERE {mine}", args)}
         counted = ctx.can("application_list")
-        return {"students": [{**s, "shown_name": ctx.at.name(STUDENT, s), "applications": s["applications"] if counted else None} for s in out["students"]]}
+        return {"students": [{**s, "shown_name": ctx.at.name(STUDENT, s), "applications": s["applications"] if counted else None, "editable": str(s["id"]) in ids} for s in out["students"]]}
 
     @q.query("student_detail", Of(STUDENT))
     def detail(ctx, id):
         d = student_detail(ctx.conn, id, categories)
         assert d is not None  # 入口已确认存在
-        d["shown_name"] = ctx.at.name(STUDENT, d)
+        d["shown_name"], d["editable"] = ctx.at.name(STUDENT, d), ctx.mine(STUDENT, id)
         d["drafts"] = [x for x in control.pending(ctx.conn, extract) if x["object_pk"] == str(id)]
         return d
 

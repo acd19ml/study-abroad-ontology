@@ -34,4 +34,5 @@ def application_detail(p) -> dict:
                     checklist=s.rows("清单各项", item), checklist_sent=s.flag("清单是否已发出"),
                     submit_corrections=s.rows("递交改正记录", x.of("递交记录改正", "corrected_at", "reason")),
                     materials=s.rows("发出清单前可以选的材料", offered),
-                    requirement_changes=s.rows("还没知悉的要求变化", x.of("差异记录", "item", "old_value", "new_value", "synced_at")), actions=s.ACTIONS)
+                    requirement_changes=s.rows("还没知悉的要求变化", x.of("差异记录", "item", "old_value", "new_value", "synced_at")),
+                    editable=s.flag("由当前用户负责，可以修改"), actions=s.ACTIONS)

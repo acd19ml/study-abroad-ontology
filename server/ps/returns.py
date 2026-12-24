@@ -9,7 +9,7 @@ def ps_of_application(p) -> dict:
     x = s.Shapes(p)
     return s.fields("申请的 PS", document=s.maybe(s.text("PS 文档 id")),
                     versions=s.rows("各版本，新的在前", x.of(VERSION, *COLUMNS, is_current=s.flag("是不是当前版本"), actions=s.ACTIONS)),
-                    next=s.NEXT, actions=s.ACTIONS)
+                    next=s.NEXT, editable=s.flag("由当前用户负责，可以修改"), actions=s.ACTIONS)
 
 
 def ps_version_detail(p) -> dict:

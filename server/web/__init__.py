@@ -18,7 +18,7 @@ from server.auth import Forbidden
 from server.activity import invoke, refuse, Rejection
 from server.projection import Projection
 from server.registration import ActivityRequest, InputError
-from server.scope import NotVisible
+from server.scope import NotVisible, NotYours
 
 COOKIE = "session"
 STATUS = {"permission": 403, "precondition": 409, "missing_info": 409, "constraint": 422}
@@ -26,6 +26,7 @@ IDEMPOTENCY_TTL = timedelta(hours=24)
 
 
 NOT_VISIBLE = {"detail": "不存在或无权访问"}
+NOT_YOURS = {"kind": "not_yours", "detail": "只能查看：这项数据由其他人负责"}
 log = logging.getLogger("server.access")
 
 
@@ -40,6 +41,11 @@ def install_errors(app: FastAPI):
         log.warning("不存在或不在数据范围内 user=%s where=%s ids=%s", getattr(request.state, "user_id", None),
                     getattr(request.scope.get("route"), "operation_id", None), {k: str(v)[:64] for k, v in request.path_params.items()})
         return JSONResponse(NOT_VISIBLE, status_code=404)
+
+
+    @app.exception_handler(NotYours)
+    async def not_yours(request, exc):
+        return JSONResponse(NOT_YOURS, status_code=403)
 
 
 def _message(p: Projection, element_id):
@@ -90,11 +96,12 @@ def command(request: Request, activity_id: str, target, inputs: dict, before=Non
                 if old[0] != digest:
                     return JSONResponse({"kind": "idempotency", "detail": "同一幂等键用于不同参数"}, status_code=409)
                 return JSONResponse(old[2], status_code=old[1])
-        if target is not None and not app.state.query.scope(s).visible(c, *target):
+        if target is not None and not app.state.query.scope(s, own=True).visible(c, *target):
             c.rollback()
-            refuse(p, req, c)
+            seen = app.state.query.scope(s).visible(c, *target)
+            refuse(p, req, c, "permission" if seen else "not_found")
             c.commit()
-            return JSONResponse(NOT_VISIBLE, status_code=404)
+            return JSONResponse(NOT_YOURS, status_code=403) if seen else JSONResponse(NOT_VISIBLE, status_code=404)
         expected = request.headers.get("if-match")
         if expected is not None and target is not None:
             table = p.object(target[0]).table

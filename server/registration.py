@@ -82,7 +82,7 @@ class Registry:
         self.anchor: tuple[str, str] | None = None  # (对象名称, 列)：数据归谁
         self.shared: set[str] = set()  # 声明为共用的对象
         self.grants: Any = None  # 授权表（server.auth.grants.Grants）
-        self.naming: dict[str, Callable] = {}  # 对象名称 -> fn(连接, 行) -> 显示的名称
+        self.naming: dict[str, Callable] = {}  # 对象名称 -> fn(连接, 行, 是否查看全部) -> 显示的名称
         self.hidden: list[Callable] = []  # 观测台要隐去的名称：fn(连接) -> {名称: 代号}
 
     def belongs(self, obj: str, column: str) -> None:
@@ -94,7 +94,7 @@ class Registry:
         self.shared |= set(objs)
 
     def names(self, obj: str, fn: Callable) -> None:
-        """登记 obj 的实例怎样显示名称 fn(连接, 行)；没有登记的按模型中的标识起名称。"""
+        """登记 obj 的实例怎样显示名称 fn(连接, 行, 是否查看全部)；没有登记的按模型中的标识起名称。"""
         self.naming[obj] = fn
 
     def hides(self, fn: Callable) -> None:
@@ -187,8 +187,9 @@ class By:
 
 @dataclass(frozen=True)
 class Within:
-    """列表和计数：查询须把范围条件（ctx.within）加入 SQL。"""
+    """列表和计数：查询须把范围条件（ctx.within）加入 SQL。own：只列自己负责的，能查看全部的人也一样（待办类）。"""
     obj: str
+    own: bool = False
 
 
 def reads(*tables: str):

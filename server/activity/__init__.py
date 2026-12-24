@@ -158,11 +158,11 @@ def invoke(p: Projection, registry: Registry, req: ActivityRequest, conn, gather
             return _invoke(p, registry, req, conn, g)  # 事务已回滚，重试 1 次，仍失败上抛
 
 
-def refuse(p: Projection, req: ActivityRequest, conn) -> None:
-    """目标不存在或不在数据范围内，没有进入 invoke 就拒绝的：同样留下运行记录。"""
+def refuse(p: Projection, req: ActivityRequest, conn, kind: str = "not_found") -> None:
+    """目标不存在、不在数据范围内或归别人负责，没有进入 invoke 就拒绝的：同样留下运行记录。"""
     try:
         with _recorded(p, req, conn, Gathered(str(uuid.uuid4()), time.monotonic())):
-            raise Rejection("not_found", req.activity_id)
+            raise Rejection(kind, req.activity_id)
     except Rejection:
         pass
 
@@ -197,6 +197,8 @@ def available(p: Projection, registry: Registry, conn, activity_id: str, target,
     a = p.activity(activity_id)
     if not registry.grants.allows(subject.roles, registry.grants.activity(a.id)):
         return {"ok": False, "kind": "permission"}
+    if target is not None and registry.grants.sees_all(subject.roles) and not Scope(p, registry.anchor, subject.user_id).visible(conn, *target):
+        return {"ok": False, "kind": "permission"}  # 能查看全部的人看到的，归别人负责的不能改
     if a.pre is not None and target is not None:
         v = rules.check_pre(p, a.id, target, inputs or {}, conn)
         if v.result == "no":

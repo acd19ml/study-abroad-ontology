@@ -326,3 +326,98 @@ def test_a_role_that_only_reads_sees_the_same_and_can_change_nothing(two, grante
         if method != "GET" and op not in ("session_logout", "ps_preview"):  # 预览只计数，不保存
             status, text = _call(two.mine, method, re.sub(r"{\w+}", two.sid, path), body)
             assert status == 403 and json.loads(text)["kind"] == "permission", (op, status)
+
+
+@pytest.fixture
+def chief(two):
+    """兼任顾问、运营和主管，名下没有学生（Q-300）。"""
+    auth.create_user(two.db, "chief", ("consultant", "operator", "supervisor"), "pw-chief-local-1")
+    t = TestClient(two.app, headers={"origin": "http://testserver"})
+    t.post("/api/session", json={"login": "chief", "password": "pw-chief-local-1"}).raise_for_status()
+    return t
+
+
+OWN_ONLY = {"list_conversations", "conversation_messages", "workbench_items", "active_applications"}
+
+
+def test_a_supervisor_reads_every_students_data_but_the_work_to_do_stays_with_who_is_responsible(two, chief):
+    pages, ids = _readable(two), two.private()
+    for op, at in pages:
+        status, text = _call(chief, "GET", at, None)
+        if op == "conversation_messages" or at.endswith(two.loose) or f"/{two.loose}/" in at:
+            assert status == 404, op  # 别人的会话、还没关联到学生的文件仍只有本人能看
+        elif op in OWN_ONLY:
+            assert status == 200 and not [t for i, t in ids.items() if i in text], op
+        elif op == "task_status":
+            assert status in (200, 404)
+        else:
+            assert status == 200, (op, at, status, text[:200])
+    assert [s["id"] for s in chief.get("/api/students").json()["students"]] == [two.sid]
+
+
+def test_a_supervisor_changes_nothing_of_the_students_others_are_responsible_for(two, chief):
+    tables = [o.table for o in two.p.objects().values()] + ["control_draft", "task", "stored_file", "conversation", "conversation_message"]
+
+    def state():
+        return {t: two.db.execute(f'SELECT md5(coalesce(string_agg(x::text, chr(10) ORDER BY x::text), \'\')) FROM "{t}" x').fetchone() for t in tables}
+    mine, before, refused = two.private(), state(), set()
+    for op, method, path, params, body in _routes(two.app):
+        if method == "GET" or not params or op in ("reveal_run_actor", "mark_run_wrong"):  # 运营复盘用，不按学生归属
+            continue
+        for i in mine:
+            status, text = _call(chief, method, re.sub(r"{\w+}", i, path), body)
+            assert status in (403, 404), (op, mine[i], status, text[:200])
+            if status == 403:
+                assert json.loads(text)["kind"] == "not_yours", (op, text)
+                refused.add(op)
+    assert state() == before
+    assert two.db.execute("SELECT count(*) FROM run WHERE activity_id = 'act.apply.record_submitted' AND outcome = 'rejected' AND detail::text LIKE '%permission%'").fetchone()[0]
+    assert refused >= {"send_checklist", "record_submitted", "record_background_fact", "correct_background_fact", "extract_background_facts",
+                       "discard_fact_extraction", "upload_manual_draft", "record_final_confirmation", "undo_checklist_confirmation", "task_retry"}
+    r = chief.post(f"/api/programs/{two.pid}/applications", json={"student": two.sid, "season": "2027-09"})
+    assert r.status_code == 404 and state()["application"] == before["application"]  # 请求体里引用别人的学生
+
+
+def test_the_pages_know_which_students_a_supervisor_may_only_look_at(two, chief):
+    own = chief.post("/api/students", json={"name": "主管自己的学生", "study_status": "graduated"}).json()["written"]["student"][0]
+    assert {s["id"]: s["editable"] for s in chief.get("/api/students").json()["students"]} == {two.sid: False, own: True}
+    assert [chief.get(f"/api/students/{i}").json()["editable"] for i in (two.sid, own)] == [False, True]
+    assert two.mine.get(f"/api/students/{two.sid}").json()["editable"] is True
+    for at in (f"/api/applications/{two.aid}", f"/api/applications/{two.aid}/ps"):
+        d = chief.get(at).json()
+        assert d["editable"] is False and two.mine.get(at).json()["editable"] is True
+        said = [a for x in [d, *d.get("checklist", []), *d.get("versions", [])] for a in x["actions"].values()]
+        assert said and {a.get("kind") for a in said} == {"permission"}
+    fact = chief.post(f"/api/students/{own}/background-facts", json={"category": "experience", "content": "实习", "source": "student_verbal"})
+    assert fact.status_code == 200, fact.text  # 自己负责的照常能改
+
+
+def test_the_assistant_of_a_supervisor_reads_all_students_and_tells_the_same_names_apart(two, chief):
+    namesake = chief.post("/api/students", json={"name": NAME, "study_status": "graduated"}).json()["written"]["student"][0]
+    specs = {t.name: t for t in T.build(two.app.state.query, two.app.state.semantic, two.url)}
+    me = chief.get("/api/me").json()["user_id"]
+
+    class Run:
+        actor, roles = (me, "consultant"), ("consultant", "operator", "supervisor")
+        def touch(self, ids): ...
+        def emit(self, kind, data): ...
+
+    def ask(query, **args):
+        return specs["run_query"].fn({"查询": query, "参数": args}, Run())
+    d = ask("申请详情", 申请=two.aid)
+    assert d["状态"] == "正常" and d["数据"]["活动判断"] == []  # 看得到，但没有他能做的
+    both = json.dumps(ask("学生详情", 学生=NAME), ensure_ascii=False)
+    assert two.sid in both and namesake in both and "gate-consultant" in both and "chief" in both
+    names = {s["shown_name"] for s in chief.get("/api/students").json()["students"]}
+    assert len(names) == 2
+    assert [s["shown_name"] for s in two.mine.get("/api/students").json()["students"]] == [NAME]  # 顾问看不出别处有同名的
+
+
+def test_a_supervisor_alone_may_only_look(two):
+    auth.create_user(two.db, "only-chief", "supervisor", "pw-chief-local-2")
+    t = TestClient(two.app, headers={"origin": "http://testserver"})
+    t.post("/api/session", json={"login": "only-chief", "password": "pw-chief-local-2"}).raise_for_status()
+    assert t.get(f"/api/applications/{two.aid}").status_code == 200 and t.get("/api/runs").status_code == 403
+    for op, method, path, _, body in _routes(two.app):
+        if method != "GET" and op not in ("session_logout", "ps_preview"):
+            assert _call(t, method, re.sub(r"{\w+}", two.sid, path), body)[0] == 403, op

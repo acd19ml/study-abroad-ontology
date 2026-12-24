@@ -37,6 +37,8 @@ const RUN = { id: "r1", kind: "ask", activity_id: null, actor: "x", via: "page",
   question: "问题", parts: [], steps: [], llm_calls: [], feedback: [], conversation: [] };
 
 let asked: string[] = [];
+let others = false; // 打开的学生归别人负责
+beforeEach(() => { others = false; });
 function open(path: string, permissions: string[], ps = permissions.includes("ps:read"), versions: unknown[] = [VERSION]) {
   asked = [];
   const answer: Record<string, unknown> = {
@@ -47,7 +49,7 @@ function open(path: string, permissions: string[], ps = permissions.includes("ps
   vi.stubGlobal("fetch", async (r: Request) => {
     const p = new URL(r.url).pathname;
     asked.push(p);
-    return new Response(JSON.stringify(answer[p] ?? {}), { status: p in answer ? 200 : 404, headers: { "content-type": "application/json" } });
+    return new Response(JSON.stringify({ ...(answer[p] as object ?? {}), ...(others && { editable: false }) }), { status: p in answer ? 200 : 404, headers: { "content-type": "application/json" } });
   });
   const pages: [string, ReactElement][] = [["/", <Workbench />], ["/students", <StudentList />], ["/students/:id/:tab?", <StudentDetail />], ["/applications/:id", <ApplicationDetail />],
     ["/applications/:id/ps", <PsDocument />], ["/observe/runs/:id", <RunDetail />]];
@@ -137,4 +139,15 @@ test("retrying what a sync missed needs its permission", async () => {
   reader.unmount();
   shown([...FULL, "program:request_resync"]);
   await userEvent.click(screen.getByRole("button", { name: "重试这些" }));
+});
+
+test.each(PAGES.slice(0, 4))("%s of a student someone else is responsible for offers no operation but asking", async (path, ready, operations) => {
+  const mine = [...FULL, "student:read_all"];
+  others = true;
+  open(path, mine);
+  await waitFor(() => expect(screen.queryAllByText(ready).length).toBeGreaterThan(0));
+  expect(screen.getByText("只能查看")).toBeTruthy();
+  for (const o of operations.filter((x) => !x.test("问AI"))) expect(buttons().filter((b) => o.test(b)), String(o)).toEqual([]);
+  expect(buttons().some((b) => b.includes("问AI"))).toBe(true);
+  expect(document.querySelector("input[type=file]")).toBeNull();
 });

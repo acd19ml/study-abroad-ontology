@@ -39,7 +39,7 @@ def mount(app) -> None:
             d = control.get(p, c, draft)
         except control.NotFound:
             raise web.NotVisible()
-        q.visible(s, c, *d["target"])
+        q.writable(s, c, *d["target"])
         if obj and str(d["target"][1]) not in {str(x) for x in rules.reach(p, (obj, str(pk)), "学生", c)}:
             raise web.NotVisible()
         return d
@@ -124,7 +124,7 @@ def mount(app) -> None:
                                test_module: Module | None = Body(None, embed=True, title="考试类别"),
                                draft: UUID | None = Body(None, embed=True), item: int | None = Body(None, embed=True),
                                s=Depends(subject), c=Depends(conn)):
-        q.visible(s, c, "学生", id)
+        q.writable(s, c, "学生", id)
         inputs = {"类别": category, "内容": content, "来源": source, "出处": provenance, "成绩类型": score_type, "成绩项": score_item,
                   "分值": score, "考试日期": test_date, "签发日期": report_issue_date, "成绩单编号": report_number,
                   "考试类别": test_module}
@@ -140,7 +140,7 @@ def mount(app) -> None:
                                 score: float | None = Body(None, embed=True, title="分值"),
                                 draft: UUID | None = Body(None, embed=True), item: int | None = Body(None, embed=True),
                                 s=Depends(subject), c=Depends(conn)):
-        q.visible(s, c, FACT, id)
+        q.writable(s, c, FACT, id)
         inputs = {"内容": content, "出处": provenance, "分值": score}
         if (src := source_of(s, c, draft, FACT, id, "SELECT student_id FROM background_fact WHERE id = %s", id)) is not None:
             inputs[SOURCE] = src
@@ -150,12 +150,12 @@ def mount(app) -> None:
     def extract_background_facts(id: UUID = Path(title="学生"), text: str | None = Body(None, embed=True, title="原文"),
                                  file: UUID | None = Body(None, embed=True, title="文件"), s=Depends(subject), c=Depends(conn)):
         """粘贴文本或已上传的文件（二选一），登记提取任务；文件等解析任务完成后再提取（任务依赖）。返回任务 ID。"""
-        q.visible(s, c, "学生", id)
+        q.writable(s, c, "学生", id)
         if (text is None or not text.strip()) == (file is None):
             return JSONResponse({"kind": "input", "detail": "请粘贴文本或选择一个已上传的文件（二选一）"}, status_code=422)
         after, inputs = [], {"原文": text}
         if file is not None:
-            parse = queries.parse_task(c, file) if q.context(s, c).file(file) else None
+            parse = queries.parse_task(c, file) if q.context(s, c, own=True).file(file) else None
             if parse is None:
                 raise web.NotVisible()
             after, inputs = [parse], {"文件": str(file)}

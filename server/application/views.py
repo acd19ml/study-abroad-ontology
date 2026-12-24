@@ -20,7 +20,9 @@ def summary(ctx, a: dict) -> dict:
 
 def judgements(ctx, aid: str) -> list[dict]:
     """每个已上线、作用于申请的活动现在能不能执行（当前用户有权限做的）。"""
-    out = []
+    out: list[dict] = []
+    if not ctx.mine(APP, aid):
+        return out  # 归别人负责，只能查看
     for a in ctx.p.activities().values():
         if a.object == APP and a.targeted and ctx.released(a.id) and ctx.may(a.id):
             said = judge.judge(ctx.p, a.id, lambda a=a: judge.real(ctx.p, (APP, aid), ctx.conn, scope=ctx.scope))

@@ -38,7 +38,7 @@ class Instances:
         """按模型中的标识起名称：成员取值、到一关联的对方名称、“关联.成员”路径，依次用“ · ”连接。
         业务模块登记了名称写法的对象按登记的写。"""
         if obj in self.naming:
-            return self.naming[obj](self.conn, row)
+            return self.naming[obj](self.conn, row, self.scope.everything)
         return " · ".join(self._parts(self.p.object(obj), row, depth)) or None
 
     def _parts(self, o: ObjectSpec, row: dict, depth: int = 0) -> list[str]:
@@ -95,7 +95,7 @@ class Instances:
         if self.scope.visible(self.conn, obj, text):
             return [text]
         words, o = text.lower().split(), self.p.object(obj)
-        parts = {r["id"]: self._parts(o, r) + ([self.naming[obj](self.conn, r)] if obj in self.naming else []) for r in self.all(obj)}
+        parts = {r["id"]: self._parts(o, r) + ([self.naming[obj](self.conn, r, self.scope.everything)] if obj in self.naming else []) for r in self.all(obj)}
         same = [pk for pk, xs in parts.items() if text in xs]
         return same or [pk for pk, xs in parts.items() if words and all(w in " ".join(xs).lower() for w in words)]
 

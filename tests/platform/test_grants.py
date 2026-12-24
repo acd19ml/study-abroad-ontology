@@ -65,7 +65,7 @@ def test_the_table_names_nothing_the_system_no_longer_has(empty_db):
 # ---------- 验收矩阵（auth.md 9.1）：期望结果依据 PRD 手写，不从授权表读取 ----------
 
 BOTH = ("consultant", "operator")
-WHO = {"顾问": ("consultant",), "运营": ("operator",), "两者": BOTH}
+WHO = {"顾问": ("consultant",), "运营": ("operator",), "两者": BOTH, "主管": ("supervisor",), "三者": (*BOTH, "supervisor")}
 
 
 @pytest.fixture
@@ -88,7 +88,7 @@ def add_student(t, name="林一"):
 
 
 @pytest.mark.parametrize("who, students, programs, ask, runs", [
-    ("顾问", True, True, True, False), ("运营", False, False, False, True), ("两者", True, True, True, True)])
+    ("顾问", True, True, True, False), ("运营", False, False, False, True), ("两者", True, True, True, True)])  # 主管见下一个测试
 def test_what_each_kind_of_account_may_do(site, who, students, programs, ask, runs):
     t = site.state.sign_in("x", WHO[who])
     other = add_student(login(TestClient(site), "consultant")).json()["written"]["student"][0]
@@ -196,3 +196,13 @@ def test_changing_roles_is_recorded_and_ends_the_sessions(empty_db, store, tmp_p
         assert c.execute("SELECT user_id::text, before, after, changed_by FROM account_change").fetchall() == [(uid, ["consultant"], ["operator"], "root")]
         with pytest.raises(ValueError):
             auth.set_roles(c, "nobody-" + uuid.uuid4().hex, ("operator",), "root", datetime.now(timezone.utc), store)
+
+
+@pytest.mark.parametrize("who, changes, runs", [("主管", False, False), ("三者", True, True)])
+def test_a_supervisor_looks_at_every_student(site, who, changes, runs):
+    t = site.state.sign_in("x", WHO[who])
+    other = add_student(login(TestClient(site), "consultant")).json()["written"]["student"][0]
+    assert t.get(f"/api/students/{other}").status_code == 200 and t.get("/api/programs").status_code == 200
+    assert t.post(f"/api/students/{other}/background-facts", json={"category": "experience", "content": "x", "source": "student_verbal"}).status_code == 403
+    assert (add_student(t, "林二").status_code == 200) is changes
+    assert (t.get("/api/runs").status_code == 200) is runs

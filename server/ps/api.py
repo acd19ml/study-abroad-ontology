@@ -38,7 +38,7 @@ def mount(app) -> None:
     @api.post("/applications/{id}/ps/previews", operation_id="ps_preview")
     def ps_preview(id: UUID, body: str = Body(embed=True, min_length=1), s=Depends(subject), c=Depends(conn)):
         """上传前预览：不写库（Q-210）。"""
-        app.state.query.visible(s, c, APP, id)
+        app.state.query.writable(s, c, APP, id)
         return preview.preview(p, c, id, body, p.fact_by_id(OVER_LIMIT).values)
 
     @api.get("/applications/{id}/ps", operation_id="ps_of_application", responses=shapes.returns(returns.ps_of_application(p)))
