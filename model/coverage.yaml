@@ -71,7 +71,7 @@ US-0401-AC8:
 US-0401-AC9:
   - {at: obj.apply.application_round, p: 一个项目的申请往往分为多个批次}
   - {at: obj.apply.application_round/滚动录取, p: 官网写“额满即止”等、没有固定截止的为是}
-US-0401-AC11:
+US-0401-AC12:
   - gap: 只有申请批次标明适用哪类申请人；学费、入学条件等其他要求项怎样区分，查清各校官网后提出模型变更（Q-306）
 US-0401-AC10:
   - {at: obj.apply.program/项目代码, p: 学校给项目的代码}
@@ -712,5 +712,7 @@ US-0607-AC5:
   - nonmodel: 隐去姓名的做法属于工程实现，见数据保护设计
 US-0607-AC6:
   - gap: 学生身份、改正身份的活动和受影响的申请还没有写进模型，与英文姓名一起提出模型变更（Q-306）
+BR-45:
+  - gap: 模型改动已确认，与代码同一次提交（Q-307）
 BR-44:
   - {at: rule.apply.same_name_needs_distinction, p: 该顾问名下已有同名学生的，填写区分说明才能建立}
