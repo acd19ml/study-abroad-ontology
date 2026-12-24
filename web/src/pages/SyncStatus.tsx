@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Alert, Button, Card, Progress, Typography } from "antd";
 import { post } from "../api";
 import { useGet } from "../data";
+import { Only } from "../me";
 
 export type Sync = {
   started_at: string; finished_at: string | null; running: boolean; seconds: number;
@@ -40,7 +41,7 @@ export function SyncStatus({ s }: { s: Sync | null | undefined }) {
   if (s.failures.length === 0) return null;
   return (
     <Alert type="warning" showIcon style={{ marginBottom: 16 }} data-testid="sync-failed" message={`上次同步有 ${s.failures.length} 项没有取到，其余已更新`}
-      action={<Button size="small" loading={busy} onClick={retry}>重试这些</Button>}
+      action={<Only permission="task:retry" activity="act.apply.request_resync"><Button size="small" loading={busy} onClick={retry}>重试这些</Button></Only>}
       description={<div className="sync-failures">{s.failures.map((f) => (
         <div key={f.task}>{f.school_name} · {f.program_name ?? "项目列表"}：{f.reason ?? "没有说明"}</div>))}</div>} />);
 }

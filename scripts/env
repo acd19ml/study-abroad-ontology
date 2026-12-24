@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 本机的测试环境与生产环境（architecture.md 第 8 节）：
 #   scripts/env <test|production> init|start|stop|status      建立、启动、停止、查看
+#   scripts/env <test|production> account <操作> <登录名> …    管理账号，操作见 scripts/account
 #   scripts/env test students                                  录入虚构学生（scripts/test_students.yaml）
 #   scripts/env test reset                                     删掉测试环境的全部数据，用项目知识库重建
 cd "$(dirname "$0")/.." && exec uv run python -m scripts.environments "$@"

@@ -1,6 +1,6 @@
 // 业务活动的按钮与拦截说明（B 类：不写业务内容；docs/ux/conventions.md 第 1 节，Q-138）。
 // 没有权限的不显示（auth.md 3.5）；前置条件是否满足由后端给出（接口返回的 actions），页面不另写判断；提交后被拦下时按回执显示规则名称。
-import { Alert, Button, Tooltip, type ButtonProps } from "antd";
+import { Alert, Button, Dropdown, Tooltip, type ButtonProps, type MenuProps } from "antd";
 import { useMay } from "../me";
 import { ElementName } from "./labels";
 
@@ -24,6 +24,13 @@ export function activityItem(id: string, actions: Record<string, Availability> |
   const off = a !== undefined && !a.ok;
   if (off && a.kind === "permission") return null;
   return { key: id, disabled: off, danger, onClick, label: <><ElementName id={id} />{off && `（${WHY[a.kind ?? ""] ?? a.kind}）`}</> };
+}
+
+/** “更多”菜单：没有剩下任何一项时不显示。 */
+export function MoreMenu({ items, ...rest }: { items: NonNullable<MenuProps["items"]> } & Omit<ButtonProps, "children">) {
+  const left = items.filter((x) => x !== null);
+  if (!left.length) return null;
+  return <Dropdown menu={{ items: left }} trigger={["click"]}><Button {...rest}>更多 ▾</Button></Dropdown>;
 }
 
 /** 提交被拦下：显示拦下的规则（或活动）名称和说明。 */

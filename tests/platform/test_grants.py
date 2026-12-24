@@ -193,6 +193,6 @@ def test_changing_roles_is_recorded_and_ends_the_sessions(empty_db, store, tmp_p
         assert t.get("/api/me").status_code == 200  # 已进缓存
         auth.set_roles(c, "x", ("operator",), "root", datetime.now(timezone.utc), store)
         assert t.get("/api/me").status_code == 401
-        assert c.execute("SELECT user_id::text, before, after, changed_by FROM role_change").fetchall() == [(uid, ["consultant"], ["operator"], "root")]
+        assert c.execute("SELECT user_id::text, before, after, changed_by FROM account_change").fetchall() == [(uid, ["consultant"], ["operator"], "root")]
         with pytest.raises(ValueError):
             auth.set_roles(c, "nobody-" + uuid.uuid4().hex, ("operator",), "root", datetime.now(timezone.utc), store)

@@ -128,9 +128,14 @@ def students(name: str) -> None:
     test_students.run(settings(name), VAR / name / "accounts.txt")
 
 
-COMMANDS = {f.__name__: f for f in (init, start, stop, status, reset, students)}
+def account(name: str) -> None:
+    from scripts import accounts
+    accounts.run(sys.argv[3:], settings(name))
+
+
+COMMANDS = {f.__name__: f for f in (init, start, stop, status, reset, students, account)}
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3 or sys.argv[1] not in ENVS or sys.argv[2] not in COMMANDS:
+    if len(sys.argv) < 3 or sys.argv[1] not in ENVS or sys.argv[2] not in COMMANDS or (len(sys.argv) > 3 and sys.argv[2] != "account"):
         sys.exit(f"用法：scripts/env <{'|'.join(ENVS)}> <{'|'.join(COMMANDS)}>")
     COMMANDS[sys.argv[2]](sys.argv[1])

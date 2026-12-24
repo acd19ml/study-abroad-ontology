@@ -158,6 +158,15 @@ def invoke(p: Projection, registry: Registry, req: ActivityRequest, conn, gather
             return _invoke(p, registry, req, conn, g)  # 事务已回滚，重试 1 次，仍失败上抛
 
 
+def refuse(p: Projection, req: ActivityRequest, conn) -> None:
+    """目标不存在或不在数据范围内，没有进入 invoke 就拒绝的：同样留下运行记录。"""
+    try:
+        with _recorded(p, req, conn, Gathered(str(uuid.uuid4()), time.monotonic())):
+            raise Rejection("not_found", req.activity_id)
+    except Rejection:
+        pass
+
+
 @contextmanager
 def _recorded(p, req, conn, g: Gathered):
     """其间的大模型调用记到这次运行上；没有成功的，留下运行记录再上抛。"""

@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { Alert, Button, Card, Empty, Segmented, Table, Tag, Typography } from "antd";
 import { post } from "../api";
 import { useGet } from "../data";
+import { Only, useCan } from "../me";
 import { useUrl } from "../url";
 import { MemberValue } from "../model/labels";
 import { localDay as day } from "../model/time";
@@ -84,7 +85,8 @@ export function Workbench() {
   const found = useGet<Data>("/api/workbench-items");
   const [{ tab = "全部" }, setUrl] = useUrl();
   const [rejected, setRejected] = useState<Rejected | null>(null);
-  const active = useGet<{ applications: Application[] }>("/api/active-applications");
+  const applications = useCan()("application:read");
+  const active = useGet<{ applications: Application[] }>(applications ? "/api/active-applications" : null);
   const apps = active === undefined ? null : active?.applications ?? [];
   // 记到页面上看到的最近一条：看的时候又同步出来的新变化不会被一并点掉（Q-260）
   const acknowledge = async (g: Group) => {
@@ -97,7 +99,7 @@ export function Workbench() {
   const shown = all.filter((g) => tab === "全部" || KINDS[g.category].tab === tab);
   return (
     <PageFrame title="工作台" subtitle={<>{new Date().toLocaleDateString("zh-CN", { month: "long", day: "numeric" })}
-      {apps && ` · ${new Set(apps.map((a) => a.student_id)).size} 位学生 · ${apps.length} 个进行中的申请`}</>}>
+      {applications && apps && ` · ${new Set(apps.map((a) => a.student_id)).size} 位学生 · ${apps.length} 个进行中的申请`}</>}>
       {data.missing_sources.length > 0 && (
         <Alert type="warning" showIcon message={`部分来源未取到：${data.missing_sources.join("、")}`} />
       )}
@@ -109,17 +111,18 @@ export function Workbench() {
             { title: "学生 · 项目", width: 280, render: (_, g) => g.title },
             { title: "", width: 110, align: "right", render: (_, g) => <>
               <Link to={g.link} className={URGENT.has(KINDS[g.category].color) ? "row-action row-action-main" : "row-action"}>{KINDS[g.category].action}</Link>
-              {g.category === "requirement_changed" && <Button size="small" type="link" onClick={() => acknowledge(g)}>已知悉</Button>}</> },
+              {g.category === "requirement_changed" && <Only activity="act.apply.acknowledge_requirement_changes"><Button size="small" type="link" onClick={() => acknowledge(g)}>已知悉</Button></Only>}</> },
           ]} />
         <RejectionNote r={rejected} />
       </Card>
-      <ActiveApplications apps={apps} />
+      {applications && <ActiveApplications apps={apps} />}
     </PageFrame>
   );
 }
 
 /** 进行中的申请：还没递交的，后端已按目标批次的截止日期排好。 */
 function ActiveApplications({ apps }: { apps: Application[] | null }) {
+  const ps = useCan()("ps:read");
   return (
     <Card title="进行中的申请 · 按目标批次的截止日期"
       extra={<Typography.Text type="secondary">已放弃的不在这里，可在学生详情中恢复</Typography.Text>}>
@@ -127,8 +130,8 @@ function ActiveApplications({ apps }: { apps: Application[] | null }) {
         locale={{ emptyText: <Empty description="没有进行中的申请" /> }} columns={[
           { title: "学生 · 项目", render: (_, a) => <Link to={a.link}>{a.title}</Link> },
           { title: "申请状态", width: 110, render: (_, a) => <AppStatus status={a.status} ready={a.ready_to_submit} /> },
-          { title: "PS 当前版本", width: 220, render: (_, a) => <DraftTag v={a.draft} /> },
-          { title: "下一步（只是建议）", render: (_, a) => <NextStep next={a.next} /> },
+          ...(ps ? [{ title: "PS 当前版本", width: 220, render: (_: unknown, a: Application) => <DraftTag v={a.draft} /> },
+            { title: "下一步（只是建议）", render: (_: unknown, a: Application) => <NextStep next={a.next} /> }] : []),
           { title: "目标批次（学校当地日期）", width: 320, render: (_, a) => <TargetRound a={a} /> },
         ]} />
     </Card>

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from datetime import timedelta
 
 import psycopg
@@ -14,7 +15,7 @@ from fastapi.responses import JSONResponse
 
 from server import auth
 from server.auth import Forbidden
-from server.activity import invoke, Rejection
+from server.activity import invoke, refuse, Rejection
 from server.projection import Projection
 from server.registration import ActivityRequest, InputError
 from server.scope import NotVisible
@@ -25,6 +26,7 @@ IDEMPOTENCY_TTL = timedelta(hours=24)
 
 
 NOT_VISIBLE = {"detail": "不存在或无权访问"}
+log = logging.getLogger("server.access")
 
 
 def install_errors(app: FastAPI):
@@ -34,6 +36,9 @@ def install_errors(app: FastAPI):
 
     @app.exception_handler(NotVisible)
     async def not_visible(request, exc):
+        """不存在的和不在数据范围内的，对用户一样；日志留下是谁、哪个接口、哪个编号，不含业务数据（auth.md 第 7 节）。"""
+        log.warning("不存在或不在数据范围内 user=%s where=%s ids=%s", getattr(request.state, "user_id", None),
+                    getattr(request.scope.get("route"), "operation_id", None), {k: str(v)[:64] for k, v in request.path_params.items()})
         return JSONResponse(NOT_VISIBLE, status_code=404)
 
 
@@ -68,6 +73,7 @@ def command(request: Request, activity_id: str, target, inputs: dict, before=Non
         grants = app.state.registry.grants
         grants.require(s, grants.activity(activity_id), activity_id)
         role = grants.role_for(s.roles, grants.activity(activity_id))
+        req = ActivityRequest(activity_id, target, inputs, (s.user_id, role), "page")
         key = request.headers.get("idempotency-key")
         digest = hashlib.sha256(json.dumps([activity_id, str(target), inputs], sort_keys=True, default=str).encode()).hexdigest()
         if key:
@@ -86,6 +92,8 @@ def command(request: Request, activity_id: str, target, inputs: dict, before=Non
                 return JSONResponse(old[2], status_code=old[1])
         if target is not None and not app.state.query.scope(s).visible(c, *target):
             c.rollback()
+            refuse(p, req, c)
+            c.commit()
             return JSONResponse(NOT_VISIBLE, status_code=404)
         expected = request.headers.get("if-match")
         if expected is not None and target is not None:
@@ -98,7 +106,7 @@ def command(request: Request, activity_id: str, target, inputs: dict, before=Non
             c.rollback()
             return stop
         try:
-            r = invoke(p, app.state.registry, ActivityRequest(activity_id, target, inputs, (s.user_id, role), "page"), c)
+            r = invoke(p, app.state.registry, req, c)
         except Rejection as ex:
             if key:  # 失败不留回执，同键可重试；拦截的运行记录照常保留
                 c.execute("DELETE FROM idempotency_key WHERE subject = %s AND method = %s AND path = %s AND key = %s",

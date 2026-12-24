@@ -50,7 +50,7 @@ tables:
   site_snapshot: 抓取到的官网页面和抓取结果
   run: 运行记录
   run_feedback: “答错了”的标记
-  role_change: 账号角色的变更记录
+  account_change: 账号的变更记录（角色、停用、恢复、重置密码）
   run_access: 查看运行原文和顾问身份的访问记录
   llm_call: 大模型调用的用量和费用
   conversation: 问 AI 的会话

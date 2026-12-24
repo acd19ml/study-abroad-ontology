@@ -87,7 +87,8 @@ def register(q, extract: str, categories: list[str]) -> None:
     @q.query("student_list", Within(STUDENT))
     def students(ctx):
         out = student_list(ctx.conn, ctx.within(STUDENT, "s"))
-        return {"students": [{**s, "shown_name": ctx.at.name(STUDENT, s)} for s in out["students"]]}
+        counted = ctx.can("application_list")
+        return {"students": [{**s, "shown_name": ctx.at.name(STUDENT, s), "applications": s["applications"] if counted else None} for s in out["students"]]}
 
     @q.query("student_detail", Of(STUDENT))
     def detail(ctx, id):

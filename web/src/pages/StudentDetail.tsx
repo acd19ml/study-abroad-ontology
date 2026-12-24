@@ -3,10 +3,11 @@
 import { localDay as day } from "../model/time";
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Alert, Button, Card, Collapse, Empty, Input, List, Segmented, Select, Skeleton, Space, Tabs, Tag, Typography, Upload } from "antd";
+import { Alert, Button, Card, Collapse, Empty, Input, List, Segmented, Select, Result, Skeleton, Space, Tabs, Tag, Typography, Upload } from "antd";
 import { post, upload as send } from "../api";
 import { useGet } from "../data";
 import { useUrl } from "../url";
+import { Only, useCan, useMay } from "../me";
 import { ElementName, MemberLabel, MemberValue, useLabels } from "../model/labels";
 import { AskButton } from "../ask/AskButton";
 import { ActivityButton, RejectionNote, type Rejected } from "../model/actions";
@@ -14,12 +15,13 @@ import { settled, TaskProgress, type Task } from "./TaskProgress";
 import { STUDENT } from "./StudentList";
 import { StudentApplications } from "./StudentApplications";
 import { StudentDocuments, StudentOverview } from "./StudentOverview";
-import { StudentTabs, studentPath } from "./StudentTabs";
+import { StudentTabs, studentPath, useStudentTabs } from "./StudentTabs";
 import { Columns, PageFrame, PageLoading } from "./PageFrame";
 
 const FACT = "obj.apply.background_fact";
 const TEXT = "obj.apply.background_source_text";
 const EXTRACT = "act.apply.extract_background_facts";
+const RECORD = "act.apply.record_background_fact", CORRECT = "act.apply.correct_background_fact", INTENTION = "act.apply.record_intention";
 const GRADE = "grade";
 
 type Fact = Record<string, unknown> & {
@@ -54,6 +56,7 @@ async function submit(path: string, body: unknown, version?: number): Promise<Re
 export function StudentDetail() {
   const { id, tab = "" } = useParams();
   const d = useGet<Detail>(`/api/students/${id}`);
+  const allowed = useStudentTabs().some((x) => x.key === tab);
   if (d === undefined) return <PageLoading />;
   if (d === null) return <Empty description="没有这个学生" />;
   const go = (to: string, name: string) => <Link to={studentPath(d.id, to)}><Button tabIndex={-1}>{name}</Button></Link>;
@@ -62,9 +65,10 @@ export function StudentDetail() {
     <PageFrame title={d.shown_name} subtitle={<><MemberValue object={STUDENT} member="study_status" value={d.study_status} /> · <MemberLabel
       object={STUDENT} member="created_on" /> {d.created_on} · <MemberLabel object={STUDENT} member="responsible_consultant" /> {d.responsible_consultant}</>}
       actions={<><AskButton object="obj.apply.student" id={d.id} name={d.shown_name} />
-        {tab !== "background" && go("background", "录入背景与成绩")}{tab !== "applications" && go("applications", "添加申请项目")}</>}
+        {tab !== "background" && <Only activity={EXTRACT}>{go("background", "录入背景与成绩")}</Only>}
+        {tab !== "applications" && <Only activity={INTENTION} permission="application:read">{go("applications", "添加申请项目")}</Only>}</>}
       tabs={<StudentTabs studentId={d.id} active={tab} />}>
-      {tab === "applications" ? <StudentApplications studentId={d.id} />
+      {!allowed ? <Result status="403" title="没有权限" subTitle="这个账号不能查看这一部分" /> : tab === "applications" ? <StudentApplications studentId={d.id} />
         : tab === "documents" ? <StudentDocuments studentId={d.id} />
         : tab === "background" ? <Background d={d} />
         : <StudentOverview studentId={d.id} facts={d.facts} drafts={d.drafts.length} />}
@@ -91,7 +95,7 @@ function Background({ d }: { d: Detail }) {
           <List size="small" dataSource={g.facts} renderItem={(f) => <FactRow f={f} texts={texts} />} />
         </Card>))}
     </>} right={<>
-      <Extraction studentId={d.id} />
+      <Only activity={EXTRACT}><Extraction studentId={d.id} /></Only>
       <Card title={<ElementName id={TEXT} />}>
         {d.source_texts.length === 0 ? <Empty description="还没有原文" /> : (
           <Collapse size="small" items={d.source_texts.map((t) => ({
@@ -140,6 +144,7 @@ function FactRow({ f, texts }: { f: Fact; texts: Record<string, SourceText> }) {
 
 /** 提取背景事实：粘贴文本，或上传文件（成绩单允许送能看图的大模型，其他材料不允许，架构设计 9.3）。 */
 function Extraction({ studentId }: { studentId: string }) {
+  const files = useCan()("file:upload");
   const [text, setText] = useState("");
   const [task, setTask] = useState<string | null>(null);
   const [fileTask, setFileTask] = useState<string | null>(null);
@@ -170,7 +175,7 @@ function Extraction({ studentId }: { studentId: string }) {
               placeholder="粘贴微信聊天记录、口述转文字、简历文字等，AI 整理成背景事实草稿，逐条确认后才保存" />
             <ActivityButton id={EXTRACT} type="primary" disabled={!text.trim()} onClick={() => extract({ text })} />
           </Space>) },
-        { key: "grade", label: "上传成绩单", children: (
+        ...(files ? [{ key: "grade", label: "上传成绩单", children: (
           <Space direction="vertical">
             <Typography.Text type="secondary">雅思成绩单（PDF 或照片）。成绩只从成绩文件读，口述的成绩不提取。</Typography.Text>
             <Upload accept=".pdf,.jpg,.jpeg,.png" showUploadList={false} beforeUpload={upload(true)}><Button>选择文件</Button></Upload>
@@ -179,7 +184,7 @@ function Extraction({ studentId }: { studentId: string }) {
           <Space direction="vertical">
             <Typography.Text type="secondary">简历、证书、实习证明等（PDF、Word、图片）。扫描件读不出文字时，需要粘贴正文。</Typography.Text>
             <Upload accept=".pdf,.docx,.jpg,.jpeg,.png,.txt" showUploadList={false} beforeUpload={upload(false)}><Button>选择文件</Button></Upload>
-          </Space>) },
+          </Space>) }] : []),
       ]} />
       {fileTask && <FileParse taskId={fileTask} />}
       {task && <TaskProgress key={task} id={task} />}
@@ -193,7 +198,8 @@ function FileParse({ taskId }: { taskId: string }) {
   const task = useGet<Task>(`/api/tasks/${taskId}`, { until: settled });
   const [text, setText] = useState("");
   const [rejected, setRejected] = useState<Rejected | null>(null);
-  if (task?.status !== "waiting_input") return null;
+  const may = useCan()("task:retry");
+  if (task?.status !== "waiting_input" || !may) return null;
   const save = async () => {
     setRejected(await submit(`/api/tasks/${taskId}/pasted-text`, { text }));
   };
@@ -217,7 +223,7 @@ function DraftReview({ id, studentId, byNo }: { id: string; studentId: string; b
   const discardAll = () => submit(`/api/fact-extractions/${id}/discard`, {});
   return (
     <Card title={<Space>AI 整理的草稿<Tag color="gold">待确认</Tag></Space>}
-      extra={<Button size="small" onClick={discardAll}>整份丢弃</Button>}>
+      extra={<Only activity={EXTRACT}><Button size="small" onClick={discardAll}>整份丢弃</Button></Only>}>
       {c.编造请求.length > 0 && (
         <Alert data-testid="fabrication" type="error" showIcon style={{ marginBottom: 12 }}
           message="原文中有编造请求：PS 不能写背景事实中没有的经历"
@@ -242,6 +248,7 @@ function DraftItem({ n, it, draft, studentId, byNo }: {
   const linked = it.关联事实 ? byNo[it.关联事实] : undefined;
   const grade = category === GRADE;
   const correcting = !grade && it.关系 !== "新增" && linked !== undefined;
+  const mayConfirm = useMay(correcting ? CORRECT : RECORD);
 
   if (it.status !== "pending")
     return <Typography.Text type="secondary" data-testid={`draft-item-${n}`}>{it.status === "confirmed" ? "已确认" : "已丢弃"}：{content}</Typography.Text>;
@@ -287,9 +294,9 @@ function DraftItem({ n, it, draft, studentId, byNo }: {
         </Space>
         <Input.TextArea rows={2} value={content} onChange={(e) => setContent(e.target.value)} />
         <Space>
-          <Button type="primary" disabled={!category || !content.trim()} onClick={confirm}>确认</Button>
-          <Button onClick={discard}>丢弃</Button>
-          <Typography.Text type="secondary">{correcting ? "确认后更正关联事实，留下更正记录" : "确认后录入为背景事实"}</Typography.Text>
+          {mayConfirm && <Button type="primary" disabled={!category || !content.trim()} onClick={confirm}>确认</Button>}
+          <Only activity={EXTRACT}><Button onClick={discard}>丢弃</Button></Only>
+          {mayConfirm && <Typography.Text type="secondary">{correcting ? "确认后更正关联事实，留下更正记录" : "确认后录入为背景事实"}</Typography.Text>}
         </Space>
         <RejectionNote r={rejected} />
       </Space>

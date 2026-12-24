@@ -6,6 +6,7 @@ import { Button, Card, Empty, Select, Table, Typography } from "antd";
 import { Columns } from "./PageFrame";
 import { post } from "../api";
 import { useGet } from "../data";
+import { Only } from "../me";
 import { ElementName, MemberLabel } from "../model/labels";
 import { RejectionNote, type Rejected } from "../model/actions";
 import { APP, AppStatus, RoundWindow, type Application } from "../components/application";
@@ -34,8 +35,12 @@ export function StudentApplications({ studentId }: { studentId: string }) {
   );
 }
 
-/** 添加申请项目（记录选择意向）：学生的“申请”标签和申请详情的右栏共用；onDone 得到新申请的 ID。 */
-export function NewApplication({ studentId, onDone }: { studentId: string; onDone?: (id?: string) => void }) {
+type Adding = { studentId: string; onDone?: (id?: string) => void };
+
+/** 添加申请项目（记录选择意向）：学生的“申请”标签和申请详情的右栏共用；onDone 得到新申请的 ID。要能记录，也要能看项目。 */
+export const NewApplication = (x: Adding) => <Only activity={INTENTION} permission="program:read"><AddApplication {...x} /></Only>;
+
+function AddApplication({ studentId, onDone }: Adding) {
   const programs = (useGet<ProgramGroup>("/api/programs")?.groups ?? []).flatMap((g) => g.schools.flatMap((s) =>
     s.programs.map((p) => ({ value: p.id, label: `${s.school_name} · ${p.program_name}` }))));
   const [program, setProgram] = useState<string | null>(null);

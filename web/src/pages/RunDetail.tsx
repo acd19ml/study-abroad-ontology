@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router-dom";
 import { Button, Card, Collapse, Descriptions, Empty, Input, List, Modal, Space, Table, Tag, Typography } from "antd";
 import { post } from "../api";
 import { useGet } from "../data";
+import { Only } from "../me";
 import { Columns, PageFrame } from "./PageFrame";
 import { Graph, type Selection } from "../ask/Graph";
 import { stepsOf, type GraphData, type SavedStep } from "../ask/Inspector";
@@ -43,7 +44,7 @@ export function RunDetail() {
   };
   return (
     <PageFrame title={d.question ?? d.activity_id ?? d.id} subtitle={<><Link to="/observe">观测台</Link> › {KIND[d.kind] ?? d.kind} · {when(d.started_at)}</>}
-      actions={<><Tag color={sc}>{sn}</Tag><Button size="small" onClick={() => setAsking(true)}>查看原文和身份</Button></>}>
+      actions={<><Tag color={sc}>{sn}</Tag><Only permission="run:reveal_run_actor"><Button size="small" onClick={() => setAsking(true)}>查看原文和身份</Button></Only></>}>
       <Card size="small">
         <Descriptions size="small" column={4} items={[
           { key: "ms", label: "耗时", children: d.duration_ms == null ? "—" : `${d.duration_ms} ms` },

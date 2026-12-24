@@ -2,6 +2,7 @@
 import { Button, Tag } from "antd";
 import { post } from "../api";
 import { useGet } from "../data";
+import { Only } from "../me";
 
 export type Task = { id: string; status: string; attempts: number; error: string | null; run_id?: string | null; subtasks?: { total: number; done: number; failed: number } };
 const NAME: Record<string, [string, string]> = {
@@ -16,6 +17,6 @@ export function TaskProgress({ id }: { id: string }) {
   const [name, color] = NAME[t.status] ?? [t.status, "default"];
   return (
     <div>后台任务 <Tag color={color}>{name}</Tag>{t.subtasks && <span>{t.subtasks.done}/{t.subtasks.total}{t.subtasks.failed > 0 && `，失败 ${t.subtasks.failed}`}</span>}{t.error && <span>{t.error}</span>}
-      {t.status === "failed" && !t.subtasks && <Button size="small" type="link" onClick={() => post(`/api/tasks/${id}/retry`)}>重试</Button>}</div>
+      {t.status === "failed" && !t.subtasks && <Only permission="task:retry"><Button size="small" type="link" onClick={() => post(`/api/tasks/${id}/retry`)}>重试</Button></Only>}</div>
   );
 }

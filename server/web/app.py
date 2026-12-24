@@ -72,6 +72,7 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
         s = auth.resolve(c, request.cookies.get(cookie), app.state.clock(), store)
         if s is None:
             raise HTTPException(401, "未登录")
+        request.state.user_id = s.user_id  # 拒绝时写日志用
         return s
 
     app.state.dep_conn, app.state.dep_subject = conn, subject

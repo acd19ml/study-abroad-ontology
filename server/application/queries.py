@@ -259,12 +259,14 @@ def register(q) -> None:
         d = card(ctx, d)
         d["materials"] = [] if d["checklist_sent"] else offered_materials(ctx.conn, id)
         d["requirement_changes"] = unseen_changes(ctx.conn, id)
+        if not ctx.can("current_draft"):
+            d["checklist"] = [{**i, "final_version": None, "final_version_no": None} for i in d["checklist"]]
         return d
 
     def card(ctx, a: dict) -> dict:
         """一份申请在列表、详情、工作台和对话中都有的内容：业务事实、当前稿件、下一步、离目标批次截止还有几天。"""
-        a = {**titled(ctx, a), **facts(ctx, a["id"]), "draft": ctx.query("current_draft", application=a["id"])}
-        a["next"] = step_of(ctx, a)
+        a = {**titled(ctx, a), **facts(ctx, a["id"]), "draft": ctx.query("current_draft", application=a["id"]) if ctx.can("current_draft") else None}
+        a["next"] = step_of(ctx, a) if ctx.can("current_draft") else None  # 下一步取决于稿件，看不到稿件就不给
         today, closes = today_of(ctx.p, (APP, a["id"]), ctx.conn), (a["target_round"] or {}).get("closes_on")
         a["days_left"] = (date.fromisoformat(closes) - today).days if today and closes else None
         a["next_round"] = next_round(ctx.conn, a["id"], today) if a["round_window"] == "已截止" else None
@@ -302,7 +304,7 @@ def register(q) -> None:
                 out.append({"source": "application", "category": "checklist_unconfirmed", "name": "清单待确认", "about": [APP, a["id"]],
                             "note": f"还有 {len(waiting)} 项没确认：{'、'.join(waiting)}", "kind": CONFIRM, "record": a["id"], "at": at,
                             "title": a["title"], "link": a["link"], "data": {"waiting": waiting}})
-            if changes := unseen_changes(ctx.conn, a["id"]):
+            if ctx.can("requirement_item_names") and (changes := unseen_changes(ctx.conn, a["id"])):
                 said = ctx.query("requirement_item_names", items=[x["item"] for x in changes])
                 out.append({"source": "application", "category": "requirement_changed", "name": "要求有变化", "about": [APP, a["id"]],
                             "note": "；".join(f"{said[x['item']]}：{x['old_value'] or '无'} → {x['new_value'] or '无'}" for x in changes),

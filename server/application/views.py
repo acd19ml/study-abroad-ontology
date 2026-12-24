@@ -55,14 +55,15 @@ def register(q) -> None:
             (*SUMMARY, "所选分支", "未达标原因", "可选批次", "材料清单", "清单是否已发出", "要求变化", "活动判断"), maps={"申请": "id"})
     def detail(ctx, args):
         d = ctx.query("application_detail", id=args["申请"])
-        names = ctx.query("requirement_item_names", items=[x["item"] for x in d["requirement_changes"]])
+        changes = d["requirement_changes"] if ctx.can("requirement_item_names") else []
+        names = ctx.query("requirement_item_names", items=[x["item"] for x in changes]) if changes else {}
         return {**summary(ctx, d), "所选分支": d["selected_stream"] or None, "未达标原因": d["ineligible_reason"],
                 "可选批次": [ctx.at.values(ROUND, r, ("批次名称", "开放日期", "截止日期", "滚动录取")) for r in d["rounds"]],
                 "材料清单": [{**ctx.at.values("清单项", i, ("材料", "清单项类型")), "最终版本": ctx.at.ref_or_none("PS 版本", i["final_version"]),
                           "客户确认日期": i["confirmed_on"]} for i in d["checklist"]],
                 "清单是否已发出": "是" if d["checklist_sent"] else "否",
                 "要求变化": [{"要求项": names[x["item"]], "原值": x["old_value"], "新值": x["new_value"], "日期": x["synced_at"]}
-                         for x in d["requirement_changes"]],
+                         for x in changes],
                 "活动判断": judgements(ctx, d["id"])}
 
     @q.query("application_summaries", Within(APP))

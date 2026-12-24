@@ -218,3 +218,111 @@ def test_every_tool_of_the_assistant_reads_only_what_the_asker_may_see(two):
     count = {"对象": "申请", "分组": "状态"}
     assert '"数量": 1' in ask(me, "filter_objects", count)[1] and "数量" not in ask(two.other_id, "filter_objects", count)[1]
     assert used == set(specs)  # 新加的工具要在这里核对
+
+
+def test_reaching_for_another_consultants_data_leaves_a_trace(two, caplog):
+    """命令记入运行记录，查询记入应用日志；返回仍与不存在时一样（auth.md 第 7 节、Q-299）。"""
+    ids = two.private()
+    sid, aid = (next(i for i, t in ids.items() if t == x) for x in ("student", "application"))
+    who = two.other.get("/api/me").json()["user_id"]
+    rejected = "SELECT actor_id::text, request->'target'->>1, detail->>'kind' FROM run WHERE outcome = 'rejected' AND activity_id = %s"
+    record = "act.apply.send_checklist"
+    before = two.db.execute(rejected, (record,)).fetchall()
+    for target in (aid, ANY_ID):
+        assert two.other.post(f"/api/applications/{target}/send-checklist", json={}, headers={"idempotency-key": "k-" + target}).status_code == 404
+    assert two.db.execute(rejected + " ORDER BY started_at", (record,)).fetchall()[len(before):] == [(who, aid, "not_found"), (who, ANY_ID, "not_found")]
+
+    with caplog.at_level("WARNING", logger="server.access"):
+        assert two.other.get(f"/api/students/{sid}").status_code == 404
+    [said] = [r.getMessage() for r in caplog.records if r.name == "server.access"]
+    assert who in said and sid in said and "student_detail" in said and NAME not in said
+
+
+READS = ["program:read", "student:read", "application:read", "ps:read", "file:read", "task:read", "conversation:use", "workspace:read"]
+HIDES_WHOLE = {"file_detail", "file_content", "task_status", "locate_instance"}  # 随所属对象：看不了对象就当作不存在
+
+
+@pytest.fixture
+def granted(two):
+    """改动这个应用里顾问角色的权限，相当于另设一个角色。"""
+    roles = two.app.state.registry.grants.roles
+    full = roles["consultant"]
+    yield lambda permissions: roles.__setitem__("consultant", frozenset(permissions)), full
+    roles["consultant"] = full
+
+
+def _readable(two) -> dict[tuple[str, str], str]:
+    """(接口, 地址) -> 甲用全部权限读到的内容。"""
+    ids, found = [*two.private(), two.pid, two.rid], {}
+    objects = {o.table: o.name for o in two.p.objects().values()}
+    table = two.private()
+    for op, method, path, params, _ in _routes(two.app):
+        if method != "GET":
+            continue
+        for i in ids if params else [""]:
+            if "object" in params and table.get(i) not in objects:
+                continue
+            at = re.sub(r"{\w+}", i, path.replace("{object}", objects.get(table.get(i, ""), "")))
+            status, text = _call(two.mine, "GET", at, None)
+            if status == 200:
+                found[op, at] = text
+    return found
+
+
+def test_without_one_reading_permission_only_that_part_is_missing(two, granted):
+    """汇总几种资源的查询缺一项权限时只省去那一部分，不拒绝整页（auth.md 3.4）。"""
+    grant, full = granted
+    g, pages = two.app.state.registry.grants, _readable(two)
+    drafts = [i for i, t in two.private().items() if t in ("ps_version", "ps_document")]
+    assert {op for op, _ in pages} >= {"application_detail", "ps_of_application", "student_detail", "workbench_items", "active_applications"}
+    for lost in READS:
+        grant(full - {lost})
+        for op, at in pages:
+            status, text = _call(two.mine, "GET", at, None)
+            if g.interfaces.get(op) == lost:
+                assert status == 403, (lost, op)
+            else:
+                assert status == 200 or (status == 404 and op in HIDES_WHOLE), (lost, op, at, status, text[:200])
+                if lost == "ps:read" and op not in HIDES_WHOLE | {"list_runs"}:
+                    assert not [i for i in drafts if i in text], op
+        if lost != "workspace:read":
+            assert two.mine.get("/api/workbench-items").json()["missing_sources"] == [], lost  # 没有权限的来源不算没取到
+    grant(full - {"application:read"})
+    assert [s["applications"] for s in two.mine.get("/api/students").json()["students"]] == [None]
+
+
+def test_the_assistant_answers_without_the_part_the_asker_may_not_read(two, granted):
+    grant, full = granted
+    g, q = two.app.state.registry.grants, two.app.state.query
+    run_query = next(t for t in T.build(q, two.app.state.semantic, two.url) if t.name == "run_query")
+    me = two.mine.get("/api/me").json()["user_id"]
+
+    class Run:
+        actor, roles = (me, "consultant"), ("consultant",)
+        def touch(self, ids): ...
+        def emit(self, kind, data): ...
+
+    of = {"学生": two.sid, "申请": two.aid, "版本": two.vid, "项目": two.pid}
+    asks = [(v, {k: of[k] for k in v.schema["required"]}) for v in q.catalogue().values() if {*v.schema["required"]} <= set(of)]
+    def state(v, args):  # noqa: E306
+        return run_query.fn({"查询": v.name, "参数": dict(args)}, Run())["状态"]
+    before = {v.name: state(v, args) for v, args in asks}
+    assert {"学生详情", "申请详情"} <= {n for n, s in before.items() if s == "正常"}
+    for lost in ("program:read", "application:read", "ps:read"):
+        grant(full - {lost})
+        for v, args in asks:
+            needs = g.interfaces.get(v.operation)
+            assert needs is not None, v.operation
+            assert (state(v, args) == "没有权限") is (needs == lost), (lost, v.name, state(v, args))
+
+
+def test_a_role_that_only_reads_sees_the_same_and_can_change_nothing(two, granted):
+    grant, full = granted
+    pages = {k: v for k, v in _readable(two).items() if k[0] not in ("list_conversations", "conversation_messages")}
+    grant(p for p in full if p.endswith(":read"))
+    for op, at in pages:
+        assert _call(two.mine, "GET", at, None)[0] == 200, op
+    for op, method, path, _, body in _routes(two.app):
+        if method != "GET" and op not in ("session_logout", "ps_preview"):  # 预览只计数，不保存
+            status, text = _call(two.mine, method, re.sub(r"{\w+}", two.sid, path), body)
+            assert status == 403 and json.loads(text)["kind"] == "permission", (op, status)

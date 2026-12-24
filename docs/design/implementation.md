@@ -78,7 +78,7 @@
 | `run_feedback` | “答错了” | 运行 ID、反馈人、说明 |
 | `llm_call` | 大模型调用的用量与费用，属运行记录（`llm` 第 4 节）；另起连接写入，调用方回滚也保留 | 运行 ID、任务类别、模型、输入输出 token、耗时、费用、重试次数、结果 |
 | `conversation`、`conversation_message` | 问 AI 的会话与消息 | 会话存所属用户与最近选定的焦点（可空）。消息保留发送时焦点、回答快照、引用关系和运行 ID（Q-221） |
-| `role_change` | 账号角色的变更记录，只追加（[auth](modules/auth.md) 第 7 节） | 账号、变更前后的角色、操作人、时间 |
+| `account_change` | 账号的变更记录，只追加（[auth](modules/auth.md) 第 7 节） | 账号、操作（变更角色、停用、恢复、重置密码）、变更前后的角色、操作人、时间 |
 | `run_access` | 查看运行原文和顾问身份的访问记录（NFR-13） | 运行 ID、查看人、理由、时间 |
 | `site_snapshot` | 抓取到的官网页面及抓取结果（Q-251） | 见 [program_knowledge](modules/program_knowledge.md) |
 | `idempotency_key` | 命令接口的幂等键 | 键、接口、回执、过期时间 |

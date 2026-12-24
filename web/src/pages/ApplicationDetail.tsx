@@ -2,14 +2,15 @@
 // 能否执行由接口给出的 actions 决定，名称、取值名称从模型标签取（界面约定 Q-138）。
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Alert, Button, Card, Checkbox, DatePicker, Descriptions, Dropdown, Empty, Input, Modal, Select, Space, Table, Tag, Typography } from "antd";
+import { Alert, Card, Checkbox, DatePicker, Descriptions, Empty, Input, Modal, Select, Space, Table, Tag, Typography } from "antd";
 import { AskButton } from "../ask/AskButton";
 import { post } from "../api";
 import { useGet } from "../data";
+import { Only, useCan } from "../me";
 import { ElementName, MemberLabel, MemberValue } from "../model/labels";
 import { APP, AppStatus, DraftTag, RoundWindow, type Application, type Round } from "../components/application";
 import { localTime } from "../model/time";
-import { ActivityButton, RejectionNote, activityItem, type Availability, type Rejected } from "../model/actions";
+import { ActivityButton, MoreMenu, RejectionNote, activityItem, type Availability, type Rejected } from "../model/actions";
 import { Columns, PageFrame, PageLoading } from "./PageFrame";
 import { NewApplication } from "./StudentApplications";
 import { StudentTabs, studentPath } from "./StudentTabs";
@@ -59,7 +60,7 @@ export function ApplicationDetail() {
         <Progress d={d} run={run} />
         <Checklist d={d} hint={hint} run={run} />
       </>} right={<>
-        <PsSummary d={d} />
+        <Only permission="ps:read"><PsSummary d={d} /></Only>
         <Card title="材料定稿">
           <Descriptions size="small" column={1} items={[
             { key: "final", label: <MemberLabel object={APP} member="other_materials_final" />,
@@ -125,7 +126,7 @@ function More({ d, run }: { d: Detail; run: Run }) {
   };
   const id = open === "round" ? A.change : open === "abandon" ? A.abandon : A.correct;
   return <>
-    <Dropdown menu={{ items }} trigger={["click"]}><Button>更多 ▾</Button></Dropdown>
+    <MoreMenu items={items} />
     <Modal open={open !== null} title={<ElementName id={id} />} okText="确定" cancelText="取消" onCancel={() => setOpen(null)} onOk={submit}
       okButtonProps={{ disabled: (open === "round" && !round) || (open === "correct" && !reason.trim()), danger: open === "abandon" }}>
       {open === "round" && <Select aria-label="批次" style={{ width: "100%" }} placeholder="选择批次" value={round} onChange={setRound}
@@ -161,30 +162,31 @@ function Choose({ d, run }: { d: Detail; run: Run }) {
 /** 申请材料清单：发出后逐项或一次记下客户确认，可撤销；PS 以外的项可更换材料。最下面是记录递交。 */
 function Checklist({ d, hint, run }: { d: Detail; hint: string | null; run: Run }) {
   const [on, setOn] = useState<string | null>(null);
+  const versions = useCan()("ps:read");
   const pending = d.checklist.filter((i) => !i.confirmed_on);
   const confirm = (items: string[]) => run(`/api/applications/${d.id}/checklist-confirmations`, { items, confirmed_on: on });
   const name = <ElementName id="obj.apply.material_checklist" />;
   return (
     <Card title={d.checklist_sent ? <>{name} · 已确认 {d.checklist.length - pending.length} / {d.checklist.length}</> : name}
-      extra={d.checklist_sent && pending.length > 0 && <Space wrap>
+      extra={d.checklist_sent && pending.length > 0 && <Only activity={A.confirm}><Space wrap>
         <DatePicker size="small" placeholder="确认日期（默认今天）" onChange={(_, s) => setOn((s as string) || null)} />
-        <ActivityButton id={A.confirm} actions={d.actions} size="small" onClick={() => confirm([])}>客户确认了全部</ActivityButton></Space>}>
+        <ActivityButton id={A.confirm} actions={d.actions} size="small" onClick={() => confirm([])}>客户确认了全部</ActivityButton></Space></Only>}>
       {hint && <Alert type="warning" showIcon message={hint} style={{ marginBottom: 12 }} />}
       {!d.checklist_sent ? (
         <Choose key={d.id} d={d} run={run} />
       ) : <Table size="small" rowKey="id" pagination={false} dataSource={d.checklist} columns={[
         { title: <MemberLabel object={ITEM} member="material" />, render: (_, i: Item) =>
           <Space><MemberValue object={ITEM} member="kind" value={i.kind} tag />{i.material}</Space> },
-        { title: "最终版本", width: 92, render: (_, i: Item) => i.final_version_no
-          ? <Link to={`/applications/${d.id}/ps`}>第 {i.final_version_no} 稿</Link> : <Typography.Text type="secondary">—</Typography.Text> },
+        ...(versions ? [{ title: "最终版本", width: 92, render: (_: unknown, i: Item) => i.final_version_no
+          ? <Link to={`/applications/${d.id}/ps`}>第 {i.final_version_no} 稿</Link> : <Typography.Text type="secondary">—</Typography.Text> }] : []),
         { title: <MemberLabel object={ITEM} member="confirmed_on" />, width: 124, render: (_, i: Item) =>
           <MemberValue object={ITEM} member="confirmed_on" value={i.confirmed_on} /> },
         { title: "", align: "right", render: (_, i: Item) => !i.confirmed_on
           ? <ActivityButton id={A.confirm} actions={d.actions} type="primary" size="small" aria-label={`客户已确认 ${i.material}`} onClick={() => confirm([i.id])}>客户已确认</ActivityButton>
-          : <Dropdown trigger={["click"]} menu={{ items: [
+          : <MoreMenu size="small" aria-label={`更多 ${i.material}`} items={[
             activityItem(A.undo, i.actions, () => run(`/api/checklist-items/${i.id}/undo-confirmation`)),
             ...(i.kind !== "ps" ? [activityItem(A.replace, i.actions, () => run(`/api/checklist-items/${i.id}/replace-material`))] : []),
-          ] }}><Button size="small" aria-label={`更多 ${i.material}`}>更多 ▾</Button></Dropdown> },
+          ]} /> },
       ]} />}
       {d.status === "preparing" && <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8, marginTop: 12, flexWrap: "wrap" }}>
         {d.checklist_sent && pending.length > 0 && <Typography.Text type="secondary">还有 {pending.length} 项没确认，记不了已递交</Typography.Text>}

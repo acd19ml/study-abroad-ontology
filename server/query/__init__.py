@@ -83,6 +83,10 @@ class Context:
         """当前用户有没有执行这个业务活动的权限。"""
         return self.entry.grants.allows(self.subject.roles, self.entry.grants.activity(activity_id))
 
+    def can(self, name: str) -> bool:
+        """当前用户能不能用这个已登记的查询。汇总几种资源时先问它：没有权限的部分省去，不拒绝整个查询（auth.md 3.4）。"""
+        return self.entry.grants.allows(self.subject.roles, self.entry.grants.queries.get(name))
+
     def file(self, pk) -> bool:
         """能否看到这个文件：关联了业务数据的，还要有该数据的查看权限。"""
         return files.visible(self.conn, self.scope, pk, self.reads)
@@ -197,6 +201,8 @@ class Queries:
                 continue
             try:
                 items += self.run(q.name, subject, conn)
+            except auth.Forbidden:  # 要用到的另一种资源没有权限：没有这类事项，不算没取到
+                continue
             except Exception:
                 missing.append(q.workbench)
         return {"items": items, "missing_sources": missing}

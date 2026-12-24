@@ -7,17 +7,19 @@ import { PageFrame } from "./PageFrame";
 import { post } from "../api";
 import { useGet } from "../data";
 import { ElementName, MemberLabel, MemberValue, useLabels } from "../model/labels";
+import { useCan } from "../me";
 import { ActivityButton, RejectionNote, type Rejected } from "../model/actions";
 
 export const STUDENT = "obj.apply.student";
 const CREATE = "act.apply.create_student";
 
-type Row = { id: string; name: string; shown_name: string; created_on: string; study_status: string; responsible_consultant: string; applications: number };
+type Row = { id: string; name: string; shown_name: string; created_on: string; study_status: string; responsible_consultant: string; applications: number | null };
 
 export function StudentList() {
   const data = useGet<{ students: Row[] }>("/api/students");
   const rows = data === undefined ? null : data?.students ?? [];
   const [open, setOpen] = useState(false);
+  const counted = useCan()("application:read");
   const [rejected, setRejected] = useState<Rejected | null>(null);
   const [form] = Form.useForm();
   const named = Form.useWatch<string | undefined>("name", form)?.trim();
@@ -42,7 +44,7 @@ export function StudentList() {
         { title: <MemberLabel object={STUDENT} member="study_status" />, key: "status", width: 140,
           render: (_, r) => <MemberValue object={STUDENT} member="study_status" value={r.study_status} /> },
         { title: <MemberLabel object="obj.apply.student" member="responsible_consultant" />, dataIndex: "responsible_consultant", width: 140 },
-        { title: "申请数", dataIndex: "applications", width: 90 },
+        ...(counted ? [{ title: "申请数", dataIndex: "applications", width: 90 }] : []),
       ]} /></Card>
       <Modal open={open} title={<ElementName id={CREATE} />} okText="确定" cancelText="取消"
         onOk={create} onCancel={() => { setOpen(false); setRejected(null); }} destroyOnHidden>
@@ -53,7 +55,7 @@ export function StudentList() {
           {same.length > 0 && <>
             <Alert type="warning" showIcon style={{ marginBottom: 16 }} message="你名下已有同名学生" description={<>
               {same.map((r) => <div key={r.id}><Link to={`/students/${r.id}`}>打开{r.shown_name}</Link> · {r.created_on} 建档 · <MemberValue
-                object={STUDENT} member="study_status" value={r.study_status} /> · {r.applications} 个申请</div>)}
+                object={STUDENT} member="study_status" value={r.study_status} />{counted && ` · ${r.applications} 个申请`}</div>)}
               <div>不是同一个人时，填写下面一项再继续。</div></>} />
             <Form.Item name="distinction" label={<MemberLabel object={STUDENT} member="distinction" />} rules={[{ required: true, whitespace: true }]}
               extra="如“浙大新闻”，不要写证件号">

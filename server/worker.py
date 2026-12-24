@@ -30,9 +30,9 @@ def handlers(projection, registry, extra: dict | None = None) -> dict:
 
 
 def authorizer(projection, registry):
-    """用户发起的任务：发起人现在是否仍有这项权限，并能看到任务所属的对象。"""
+    """用户发起的任务：发起人的账号没有停用、现在仍有这项权限，并能看到任务所属的对象。"""
     def check(conn, t: tasks.Task) -> bool:
-        row = conn.execute("SELECT roles FROM app_user WHERE id = %s", (t.initiator,)).fetchone()
+        row = conn.execute("SELECT roles FROM app_user WHERE id = %s AND disabled_at IS NULL", (t.initiator,)).fetchone()
         if row is None or not registry.grants.allows(row[0], t.permission):
             return False
         if t.obj is None:

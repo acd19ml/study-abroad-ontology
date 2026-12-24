@@ -4,13 +4,14 @@
 import { AskButton } from "../ask/AskButton";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { Alert, Button, Card, Descriptions, Dropdown, Empty, Input, List, type MenuProps, Radio, Select, Skeleton, Space, Tag, Typography, Upload } from "antd";
+import { Alert, Button, Card, Descriptions, Empty, Input, List, type MenuProps, Radio, Select, Skeleton, Space, Tag, Typography, Upload } from "antd";
 import { post, upload as send } from "../api";
 import { useGet } from "../data";
 import { useUrl } from "../url";
+import { Only, useCan, useMay } from "../me";
 import { settled, type Task } from "./TaskProgress";
 import { ElementName, MemberLabel, MemberValue } from "../model/labels";
-import { ActivityButton, RejectionNote, type Availability, type Rejected } from "../model/actions";
+import { ActivityButton, MoreMenu, RejectionNote, type Availability, type Rejected } from "../model/actions";
 import { DraftStatus, nextPath, RoundWindow, type Application, type Next } from "../components/application";
 import { Basis } from "../components/draft";
 import { localTime } from "../model/time";
@@ -38,7 +39,8 @@ type Change = { op: "equal" | "delete" | "insert"; text: string };
 export function PsDocument() {
   const { id } = useParams();
   const o = useGet<Overview>(`/api/applications/${id}/ps`, { until: (x) => x.versions.every((v) => v.status !== "pending_check") });
-  const app = useGet<Application>(`/api/applications/${id}`) ?? null;
+  const applications = useCan()("application:read"), mayUpload = useMayUpload();
+  const app = useGet<Application>(applications ? `/api/applications/${id}` : null) ?? null;
   const [url, setUrl] = useUrl();
   const open = url.version ?? o?.versions[0]?.id; // 没有选过的，看当前这一稿
   const setOpen = (vid: string) => setUrl({ version: vid });
@@ -73,12 +75,12 @@ export function PsDocument() {
                 object={VERSION} member="status" value={v.status} />{v.student_reviewed_on && " · 学生已核对"}</small>
             </Button>))}
           <span style={{ flex: 1 }} />
-          <NextStep next={o.next} app={app} current={o.versions[0]} upload={() => setUploading(true)} run={run} />
+          {applications && <NextStep next={o.next} app={app} current={o.versions[0]} upload={() => setUploading(true)} run={run} />}
           <More shown={shown} actions={o.actions} upload={() => setUploading(true)} run={run} />
         </div>
         <RejectionNote r={rejected} />
       </Card>
-      {uploading && <UploadCard appId={id!} actions={o.actions} onUploaded={uploaded}
+      {uploading && mayUpload && <UploadCard appId={id!} actions={o.actions} onUploaded={uploaded}
         onClose={o.versions.length ? () => setUploading(false) : undefined} />}
       {shown && <VersionView key={shown.id} row={shown} versions={o.versions} />}
     </PageFrame>
@@ -87,13 +89,20 @@ export function PsDocument() {
 
 type Run = (vid: string, path: string) => void;
 
+/** 两种上传有一种的权限就能上传新稿。 */
+const useMayUpload = () => {
+  const student = useMay(A.student), manual = useMay(A.manual);
+  return student || manual;
+};
+
 /** 顶部唯一的下一步（US-0711-AC4）：文字和到哪里做由后端给出，只是建议；在本页做的给按钮，去别的页面做的给链接。 */
 function NextStep({ next, app, current, upload, run }: { next: Next | null; app: Application | null; current?: VersionRow; upload: () => void; run: Run }) {
+  const mayUpload = useMayUpload();
   if (!next || !app) return next ? null : <Typography.Text type="secondary">申请已递交或已放弃，没有下一步</Typography.Text>;
   const act = (aid: string, path: string, name: string) => (
     <ActivityButton id={aid} actions={current!.actions} type="primary" onClick={() => run(current!.id, path)}>{name}</ActivityButton>);
   const here = () => {
-    if (current?.status === "check_failed") return <Button type="primary" onClick={upload}>上传新稿</Button>;
+    if (current?.status === "check_failed") return mayUpload ? <Button type="primary" onClick={upload}>上传新稿</Button> : null;
     if (current?.status !== "check_passed") return null; // 没有稿件时上传表已经展开；待检查的由系统自动检查
     return current.student_reviewed_on ? act(A.final, "record-final-confirmation", "学生已定稿") : act(A.review, "record-student-review", "学生已核对");
   };
@@ -104,16 +113,19 @@ function NextStep({ next, app, current, upload, run }: { next: Next | null; app:
 /** 其余操作：对正在看的这一稿记录或撤销；能不能做由接口给出。 */
 function More({ shown, actions, upload, run }: { shown?: VersionRow; actions: Record<string, Availability>; upload: () => void; run: Run }) {
   const off = (x?: Availability) => x !== undefined && !x.ok;
-  const item = (aid: string, path: string, name: string) => ({ key: aid, label: name, disabled: off(shown!.actions[aid]), onClick: () => run(shown!.id, path) });
-  const items: MenuProps["items"] = [
-    ...(shown ? [{ key: "v", type: "group" as const, label: `第 ${shown.version_no} 稿`, children: [
+  const mayUpload = useMayUpload();
+  const item = (aid: string, path: string, name: string) => shown!.actions[aid]?.kind === "permission" ? null
+    : { key: aid, label: name, disabled: off(shown!.actions[aid]), onClick: () => run(shown!.id, path) };
+  const ofShown = !shown ? [] : [
       shown.student_reviewed_on ? item(A.unreview, "undo-student-review", "撤销学生核对") : item(A.review, "record-student-review", "学生已核对"),
       shown.status === "student_final_confirmed" ? item(A.unfinal, "undo-final-confirmation", "撤销学生定稿")
         : item(A.final, "record-final-confirmation", "学生已定稿"),
-    ] }] : []),
-    { key: "upload", label: "上传新稿", disabled: off(actions[A.student]) && off(actions[A.manual]), onClick: upload },
+  ].filter((x) => x !== null);
+  const items: NonNullable<MenuProps["items"]> = [
+    ...(ofShown.length ? [{ key: "v", type: "group" as const, label: `第 ${shown!.version_no} 稿`, children: ofShown }] : []),
+    ...(mayUpload ? [{ key: "upload", label: "上传新稿", disabled: off(actions[A.student]) && off(actions[A.manual]), onClick: upload }] : []),
   ];
-  return <Dropdown menu={{ items }} trigger={["click"]}><Button>更多 ▾</Button></Dropdown>;
+  return <MoreMenu items={items} />;
 }
 
 /** 上传：选文件（解析出正文）或直接粘贴，顾问核对正文后先预览，再按来源上传。 */
@@ -121,7 +133,8 @@ function UploadCard({ appId, actions, onUploaded, onClose }: { onClose?: () => v
   const [body, setBody] = useState("");
   const [file, setFile] = useState<string | null>(null);
   const [parsing, setParsing] = useState(false);
-  const [origin, setOrigin] = useState(A.student);
+  const allowed = [useMay(A.student) && A.student, useMay(A.manual) && A.manual].filter((x) => x !== false);
+  const [origin, setOrigin] = useState(allowed[0]);
   const [pv, setPv] = useState<Preview | null>(null);
   const [rejected, setRejected] = useState<Rejected | null>(null);
 
@@ -160,11 +173,11 @@ function UploadCard({ appId, actions, onUploaded, onClose }: { onClose?: () => v
     <Card title="上传新稿" extra={onClose && <Button type="link" size="small" onClick={onClose}>收起</Button>}>
       <Space direction="vertical" style={{ width: "100%" }}>
         <Space wrap>
-          <Radio.Group value={origin} onChange={(e) => setOrigin(e.target.value)} options={[A.student, A.manual].map((x) => ({
+          <Radio.Group value={origin} onChange={(e) => setOrigin(e.target.value)} options={allowed.map((x) => ({
             value: x, label: <ElementName id={x} />, disabled: actions[x] && !actions[x].ok }))} />
-          <Upload accept=".pdf,.docx,.txt,.jpg,.jpeg,.png" showUploadList={false} beforeUpload={pick}>
+          <Only permission="file:upload"><Upload accept=".pdf,.docx,.txt,.jpg,.jpeg,.png" showUploadList={false} beforeUpload={pick}>
             <Button loading={parsing}>选择文件</Button>
-          </Upload>
+          </Upload></Only>
           <Typography.Text type="secondary">只上传英文稿；读出的正文先在下面核对，也可以直接粘贴。</Typography.Text>
         </Space>
         <Input.TextArea aria-label="正文" rows={8} value={body} onChange={(e) => { setBody(e.target.value); setPv(null); }}

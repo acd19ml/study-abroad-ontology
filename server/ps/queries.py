@@ -107,7 +107,7 @@ def register(q, over_limit: str, voided: tuple[str, str]) -> None:
 
     @q.query("ps_of_application", Of(APP))
     def of_application(ctx, id):
-        return {**ps_of(ctx.conn, id), "next": ctx.query("application_card", id=id)["next"]}
+        return {**ps_of(ctx.conn, id), "next": ctx.query("application_card", id=id)["next"] if ctx.can("application_card") else None}
 
     @q.query("current_draft", Of(APP, "application"))
     def draft(ctx, application):

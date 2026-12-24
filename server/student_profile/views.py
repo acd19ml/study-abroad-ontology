@@ -20,4 +20,4 @@ def register(q) -> None:
                  for g in d["facts"]}
         return {STUDENT: ctx.at.ref(STUDENT, sid), **ctx.at.values(STUDENT, d, ("建档日期", "学业状态")), "负责顾问": d["responsible_consultant"],
                 FACT: {k: x for k, x in facts.items() if not asked or k in asked},
-                "申请": ctx.query("application_summaries", student=sid)}
+                "申请": ctx.query("application_summaries", student=sid) if ctx.can("application_summaries") else None}
