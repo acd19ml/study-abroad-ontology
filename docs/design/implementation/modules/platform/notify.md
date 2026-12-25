@@ -1,6 +1,6 @@
 # 模块详细设计：`notify` 变化通知
 
-- 状态：随工单 29 编写。
+- 状态：编码时编写。
 - 依据：[后端架构](../../../architecture/backend.md) 7.1、第 9 节，[前端架构](../../../architecture/frontend.md)第 4 节，[ADR 0008](../../../../adr/0008-redis.md)，Q-287、Q-288。
 
 ## 1. 职责

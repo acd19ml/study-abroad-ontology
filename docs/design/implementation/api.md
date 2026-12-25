@@ -8,7 +8,7 @@
 
 ### 2.1 通用约定
 
-- 接口路径统一带前缀 `/api`，本节列出的路径都相对于它（工单 05）。
+- 接口路径统一带前缀 `/api`，本节列出的路径都相对于它。
 - 每个业务活动一个命令接口，按活动命名、挂在所属资源下（`POST /applications/{id}/record-submitted`），不做通用的活动接口；请求是活动的输入和参数（字段名用成员编号），请求头带幂等键。
 - 成功：返回回执——状态转换、写入的成员编号、产生的事件、模型版本。
 - 失败：
@@ -20,13 +20,13 @@
   | 没有权限 | 403 | 缺少的权限编号 |
   | 看得到，但由其他人负责 | 403 | 说明只能查看（Q-300） |
   | 未登录 | 401 | — |
-  | 目标实例不存在 | 404 | 与越权访问同样的返回（入口统一判断，工单 06） |
+  | 目标实例不存在 | 404 | 与越权访问同样的返回（入口统一判断） |
   | 请求字段格式不对 | 422 | `kind: input` 或框架的校验错误 |
 
 - 查询不按页面层层嵌套，用关联查询（`/applications?student=`）；可按关系展开；事实随对象返回。
 - 每个接口对应一个权限，编号和授权见 [auth](modules/platform/auth.md) 第 3 节。
 - 耗时操作（上传解析、提取、重新同步）返回任务 ID，完成后经变化通知刷新页面（[ADR 0008](../../adr/0008-redis.md)），`GET /tasks/{id}` 供查询状态（Q-194、Q-287）。
-- 基于模型的测试依赖的约定（工单 04，`server/mbt`）：命令的 `operationId` 为活动 ID 的名称部分；拦截的返回体带 `kind`、`activity_id`、`failed`（前置条件时）、`rule_id`（约束时）；成功回执带 `flags`（提示、交人工的规则）；请求体中对应活动参数的字段，以 OpenAPI 的 `title` 写参数名称（如 `Body(title=…)`），执行器据此填入参数；参数的取值范围写成内联的 enum（带 `title`），执行器从中取值；路径参数的 `title` 写所指实例的对象名称（如指向“项目要求”），执行器据此准备目标（工单 06）。应用由 `server/main.py` 提供 `create_app(db_url)`（`app.state.projection`、`app.state.registry`）和测试登录 `login(client, role)`（工单 05）。
+- 基于模型的测试依赖的约定（`server/mbt`）：命令的 `operationId` 为活动 ID 的名称部分；拦截的返回体带 `kind`、`activity_id`、`failed`（前置条件时）、`rule_id`（约束时）；成功回执带 `flags`（提示、交人工的规则）；请求体中对应活动参数的字段，以 OpenAPI 的 `title` 写参数名称（如 `Body(title=…)`），执行器据此填入参数；参数的取值范围写成内联的 enum（带 `title`），执行器从中取值；路径参数的 `title` 写所指实例的对象名称（如指向“项目要求”），执行器据此准备目标。应用由 `server/main.py` 提供 `create_app(db_url)`（`app.state.projection`、`app.state.registry`）和测试登录 `login(client, role)`。
 - 模型中逻辑工具对应的 8 个查询接口声明返回结构（`server/shapes.py`、各模块的 `returns.py`）：字段的名称、类型和取值从投影取，只用于说明，不过滤返回；测试核对实际返回与说明一致。
 - 接口不按页面定制；接口版本随模型版本整体发布，不另设 v2。
 
@@ -97,7 +97,7 @@
 
 `GET /workbench-items`：汇总项目要求有变化、冲突待确认、AI 抽取待核对、逐项待核对（Q-215）、解析失败待处理、待递交等事项。偏离“查询不按页面定制”，理由：这些事项分散在多个对象上，工作台需要一次取齐（Q-199）。
 
-`GET /active-applications`：工作台“进行中的申请”。还没递交的申请，按目标批次的截止日期排序，没有截止日期的在后；每条带当前稿件、下一步（代号，说法由页面写，只是建议）、目标批次窗口、剩余天数，目标批次已截止时带还没截止的最早一批（工单 14）。
+`GET /active-applications`：工作台“进行中的申请”。还没递交的申请，按目标批次的截止日期排序，没有截止日期的在后；每条带当前稿件、下一步（代号，说法由页面写，只是建议）、目标批次窗口、剩余天数，目标批次已截止时带还没截止的最早一批。
 
 ### 2.9 F8 问 AI
 
@@ -106,7 +106,7 @@
 
 **第 4 批（Q-222，按 Q-226 修订，已审阅）**
 
-- 另有 `GET /conversations/{id}/messages` 取历史、`PUT /conversations/{id}/focus` 保存焦点、`POST /conversations/{id}/messages/{message_id}/stop` 停止、`DELETE /conversations/{id}` 隐藏会话。`GET /instances/{object}/{id}/home` 找到对话中的对象在哪个页面看（自己没有页面的，沿到一关联找最近的一个；工单 18）。断线续传、继续和重新回答见[问 AI 的执行](modules/ask_ai/ask-ai-run.md)。
+- 另有 `GET /conversations/{id}/messages` 取历史、`PUT /conversations/{id}/focus` 保存焦点、`POST /conversations/{id}/messages/{message_id}/stop` 停止、`DELETE /conversations/{id}` 隐藏会话。`GET /instances/{object}/{id}/home` 找到对话中的对象在哪个页面看（自己没有页面的，沿到一关联找最近的一个）。断线续传、继续和重新回答见[问 AI 的执行](modules/ask_ai/ask-ai-run.md)。
 - `conversation` 存所属用户与当前焦点；`conversation_message` 存问题、发送时焦点、模型版本、回答各部分的最终内容、状态、运行 ID；工具返回与引用解析结果记在 `run`。不涉及业务表。
 - 按 NFR-13 建议补 `POST /runs/{id}/reveal-advisor`，仅供运营在联系核实时查看顾问身份，由 [observe](modules/platform/observe.md) 追加访问记录后才返回身份。
 
