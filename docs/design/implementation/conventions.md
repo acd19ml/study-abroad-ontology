@@ -4,7 +4,7 @@
 
 ## 3. 迁移
 
-迁移语句按 `model/migrations/` 的迁移声明编写（ADR 0002），不使用比对数据库自动生成迁移的工具。
+第一个模型版本发布以前，迁移直接手写；发布以后，迁移语句按 `model/migrations/` 的迁移声明编写（ADR 0002、0009）。不使用比对数据库自动生成迁移的工具。
 
 ## 4. 工程工具
 
@@ -36,7 +36,7 @@ tests/
   platform/            平台机制，使用不含业务内容的假投影
   db/                  迁移与数据表明细
 config/                  学校配置、登记的外发地址、无法测试元素的交代
-migrations/              按 model/migrations/ 的迁移声明手写的迁移
+migrations/              手写的迁移
 ```
 
 业务模块：`program_knowledge`、`student_profile`、`application`、`ps`；平台模块见架构设计 6.1。

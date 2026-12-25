@@ -91,6 +91,8 @@ US-0402-AC6:
   - nonmodel: 待核对原因的写法和取得要求的页面范围，由学校配置和解析规则决定（Q-252）
 US-0402-AC7:
   - nonmodel: 待办列给谁属于工作台的查询范围（Q-290）
+US-0402-AC8:
+  - nonmodel: 待核对项的原因类别还没有写入业务语义模型，随工单 46 建模后改为对应的元素（Q-321）
 US-0402-AC5:
   - {at: act.apply.verify_requirement_item, p: 确认原值或更正}
   - {at: act.apply.verify_requirement_item, p: 只解除选定项}

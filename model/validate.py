@@ -22,7 +22,7 @@ import metamodel  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MODEL = ROOT / "model" / "contexts"
 PRD = ROOT / "docs" / "requirements" / "product-requirements-v0.1.md"
-QUESTIONS = ROOT / "docs" / "scenarios" / "first-scenario" / "questions.md"
+QUESTIONS = [ROOT / "docs" / "scenarios" / "first-scenario" / n for n in ("questions.md", "questions-archive.md")]
 GOLDEN = ROOT / "evals" / "golden" / "dev-v0.3.yaml"
 EVIDENCE = ROOT / "evals" / "golden" / "evidence-dev-v0.3.yaml"
 METAMODEL = ROOT / "model" / "metamodel.yaml"
@@ -893,7 +893,7 @@ def main():
 
     # 出处存在
     prd = PRD.read_text(encoding="utf-8")
-    qtext = QUESTIONS.read_text(encoding="utf-8")
+    qtext = "\n".join(p.read_text(encoding="utf-8") for p in QUESTIONS)
     for e in els.values():
         for r in e.get("refs", []):
             r = str(r)
@@ -909,7 +909,7 @@ def main():
             elif re.match(r"^BR-\d+$", r) and f"| {r} |" not in prd:
                 err("出处", f"{e['id']} 的出处 {r} 在 PRD 中不存在")
             elif re.match(r"^Q-\d+$", r) and f"## {r}：" not in qtext and f"## {r}:" not in qtext:
-                err("出处", f"{e['id']} 的出处 {r} 在 questions.md 中不存在")
+                err("出处", f"{e['id']} 的出处 {r} 在 questions.md 及其归档中不存在")
 
     # 9 锚点覆盖：按目标能力决定是否适用（白皮书 5.8）；当前目标能力只到读模型（Q-106），不检查
     warnings.append("锚点覆盖：目标能力只到读模型（Q-106），未检查")
