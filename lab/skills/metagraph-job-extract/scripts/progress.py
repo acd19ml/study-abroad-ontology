@@ -116,7 +116,8 @@ def stable_codes(data: dict, uid: str, doc: str) -> dict:
     task = TaskDoc(doc)
     new = {"任务": [task.fields["code"]] if "code" in task.fields else [], "规则": sorted(task.rules),
            **{kind: [str(r.get(ROWS[f][0])) for r in rows(task.fields, f)]
-              for kind, f in (("计划", "scheduling"), ("数据操作", "dataOperations"), ("异常", "potentialIssues"))}}
+              for kind, f in (("计划", "scheduling"), ("实体", "relatedEntities"), ("配置", "relatedConfigurations"),
+                              ("数据操作", "dataOperations"), ("异常", "potentialIssues"))}}
     for other, u in data["units"].items():
         if other != uid and set((u.get("codes") or {}).get("任务", [])) & set(new["任务"]):
             sys.exit(f"任务编码 {new['任务'][0]} 已被 {other} 使用")

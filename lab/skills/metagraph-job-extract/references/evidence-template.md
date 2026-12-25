@@ -17,7 +17,8 @@ status: 完成                         # 完成 | 部分完成（缺来源）
 run:
   run_id: 〈运行编号〉
   inventory_fingerprint: 〈Job.md 的指纹，init 时输出〉
-  skill_version: "0.7"
+  skill_version: "0.8"
+  standard_version: "0.2"             # 按哪一版标准写的，见 standard-changes.yaml
   model: 〈模型〉
   sources: {repo-a: 〈快照〉}
 shared_units: [dispatcher-x]
@@ -36,7 +37,7 @@ evidence:
 
 | 编号 | 位置 | 内容 | 取法 | 核实状态 | 证据 |
 |---|---|---|---|---|---|
-| SEL-EDGE | 第二章；RULE_LIB_INVOICE_DUE | 到期时间等于启动时刻的，本次处理 | 归 | 已核实 | E-02 |
+| SEL-EDGE | 第七章；RULE_LIB_INVOICE_DUE | 到期时间等于启动时刻的，本次处理 | 归 | 已核实 | E-02 |
 | Q-91ab3e | scheduling.send-invoice-north.timeZone | 时区由部署环境决定 | 归 | 待核实 | 缺部署配置 |
 
 **位置**指向标准文档，多个用“；”分隔：
@@ -44,13 +45,15 @@ evidence:
 | 写法 | 指什么 |
 |---|---|
 | `description` | 主类字段 |
-| `dataOperations.<code>`、`potentialIssues.<problemKey>` | 一项数据操作或异常 |
+| `relatedEntities.<code>`、`relatedConfigurations.<configKey>`、`dataOperations.<code>`、`potentialIssues.<problemKey>`，可加 `.字段` | 一个实体、一项配置、数据操作或异常，也指它在正文中的那一节 |
 | `scheduling.<scheduleKey>`，可加 `.字段` | 一条计划或其中一个字段 |
 | `parameters.<code>`，可加 `.字段` | 一个参数或其中一个字段 |
-| `第二章`、`步骤 4.1`、`RULE_…` | 正文章节、步骤、规则 |
+| `第七章`、`第十四章` | 没有小节的章 |
+| `2.1`、`11.1`、`13.3` | 第二、十一、十三章的小节 |
+| `步骤 9.1`、`RULE_…` | 步骤、规则 |
 | `—` | 标准文档中没有写到；只用于“未发现”和“不适用” |
 
-标准文档中的名称、描述、别名、产品、业务对象、任务类型、载体、开关，以及每条计划、每个参数、每项数据操作、每项异常、每章、每个步骤和每条规则，至少有一条事实指向它。没有已知计划时，用一条位置为 `scheduling` 的事实说明；没有可列的异常时，同样用位置 `potentialIssues` 说明查过哪里。
+标准文档中的名称、描述、别名、产品、业务对象、任务类型、载体、开关，以及每条计划、每个参数、每个实体、每项配置、每项数据操作、每项异常、上表中的各章和小节、每个步骤和每条规则，至少有一条事实指向它。`scheduling`、`relatedEntities`、`relatedConfigurations`、`potentialIssues` 为空时，各用一条位置为该字段的事实说明是“未发现”还是“待核实”。
 
 | 列 | 取值 |
 |---|---|
@@ -62,9 +65,9 @@ evidence:
 
 | 源任务 | 关系 | 目标 | 条件 | 适用计划 | 依据位置 | 证据 |
 |---|---|---|---|---|---|---|
-| TASK_LIB_SEND_INVOICE | WRITES | 寄送安排 | 有收件地址 | 全部 | 步骤 4.2 | E-06 |
+| TASK_LIB_SEND_INVOICE | WRITES | Invoice.status | 有收件地址 | 全部 | 步骤 9.1 | E-06 |
 
-关系取值：READS、WRITES、CALLS、TRIGGERS、DEPENDS_ON、SUPPORTS，成立条件见 [job-procedure.md](job-procedure.md)。适用计划写“全部”或 `scheduleKey`。目标优先用已登记的编码；查不到时写已知线索并注明“编码待核实”。没有时写“没有对外关系”和查找范围。
+关系取值：READS、WRITES、CALLS、TRIGGERS、DEPENDS_ON、SUPPORTS，成立条件见 [job-procedure.md](job-procedure.md)。适用计划写“全部”或 `scheduleKey`。READS、WRITES 的目标须已登记在 `relatedEntities` 中，可以加 `.属性`。目标优先用已登记的编码；查不到时写已知线索并注明“编码待核实”。没有时写“没有对外关系”和查找范围。
 
 ### 3 未核实与冲突
 
@@ -125,9 +128,10 @@ evidence:
 | 步骤 | STP | 证据符号 |
 | 业务规则 | RL | 证据符号 + 条件字段 |
 | 状态变化 | ST | 表名 + 起始状态 + 目标状态 + 触发方 |
+| 实体 | ENT | 表名 |
 | 数据操作 | OP | 对象 + 读写删 + 证据符号 |
 | 外部交互 | EX | 对方系统 + 接口或主题 |
-| 配置影响 | CF | 配置键 |
+| 关联配置 | CF | 配置键 + 字段 |
 | 其他失败 | IS | 类别 + 错误码或日志特征 |
 | 未知项 | Q | 所针对的位置 |
 | 其他发现 | OT | 主题词 + 证据符号 |

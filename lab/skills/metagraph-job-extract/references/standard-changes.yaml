@@ -1,0 +1,65 @@
+# 标准每次改版的登记，按时间排列。scripts/impact.py 据此判断旧文档要重做什么。
+# kind：写法（要查的内容不变）、换位置（内容查过，写到新位置）、增加内容（以前没查过）、改变口径（同一问题的判断标准变了）
+# questions：受影响的问题；strategies：受影响的策略；redo：须重做的结论，写结论编号或位置的开头，只有“改变口径”要写
+- version: "0.1"
+  date: 2026-12-21
+  changes: []
+- version: "0.1-20261224"
+  date: 2026-12-24
+  changes:
+    - what: 增加任务类型 category，取自清单的触发方式
+      kind: 换位置
+      questions: [触发方式]
+      strategies: []
+    - what: 增加数据操作 dataOperations，内容来自读写关系和失败影响
+      kind: 换位置
+      questions: [结果和关系, 失败]
+      strategies: []
+    - what: 增加载体 carrier 和装配开关 switchConfig
+      kind: 增加内容
+      questions: [处理对象, 参数和配置]
+      strategies: [规则从哪里找]
+    - what: 增加异常诊断 potentialIssues，补查数据状态、谁在推进、能否人工干预
+      kind: 增加内容
+      questions: [失败]
+      strategies: [怎样不漏]
+    - what: SQL 筛选条件也是规则，须逐条登记去向
+      kind: 改变口径
+      questions: [处理对象, 过程和规则]
+      strategies: [规则从哪里找, 怎样不漏]
+      redo: [SEL-, RULE_, 步骤, 第二章]
+- version: "0.2"
+  date: 2026-12-25
+  changes:
+    - what: 结构化信息由文件头改为第一章的 YAML 代码块
+      kind: 写法
+      questions: []
+      strategies: []
+    - what: 七章改为十四章，位置随之变化。旧第一、二、三、四、五、六、七章依次对应第二、七、八、九、十一、十二和十三、十四章，步骤 4.x 改为 9.x
+      kind: 写法
+      questions: []
+      strategies: []
+    - what: 取消 content 和 usage 字段，内容移到第三、四、十、十二章，每一项单独成节并按固定要点写全
+      kind: 换位置
+      questions: [计划, 参数和配置, 结果和关系, 失败]
+      strategies: [怎样不漏]
+    - what: 重跑相关的四项从异常处理中分出，写入第十三章的四个小节
+      kind: 换位置
+      questions: [失败]
+      strategies: []
+    - what: 状态变化改为一次变化一节，写明触发方、条件、生效时点和后续影响
+      kind: 换位置
+      questions: [结果和关系]
+      strategies: []
+    - what: 增加关联实体与表 relatedEntities
+      kind: 增加内容
+      questions: [处理对象, 结果和关系]
+      strategies: [代码追到哪里, 实体和表从哪里找, 怎样不漏]
+    - what: 增加关联配置 relatedConfigurations，含匹配方式、未配置和配错的影响
+      kind: 增加内容
+      questions: [参数和配置, 失败]
+      strategies: [配置从哪里找, 怎样不漏]
+    - what: 规则用到配置的，补上对 configKey 的引用
+      kind: 增加内容
+      questions: [过程和规则]
+      strategies: [规则从哪里找]

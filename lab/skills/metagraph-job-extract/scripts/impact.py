@@ -6,9 +6,11 @@ Commands:
            content hash for an evidence entry
   affected --out DIR --repo name=path@commit ...
            units whose code evidence or shared dependencies changed (YAML)
-  reuse    --doc OLD_RECORD --repo name=path@commit ... [--skill-version V]
-           evidence file of a task, or a shared document: conclusion ids whose evidence is unchanged (safe to keep verbatim);
-           nothing is reusable when --skill-version differs from the document's
+  standard --out DIR
+           units written under an older standard, and what to convert, move, look up or redo in each (YAML)
+  reuse    --doc OLD_RECORD --repo name=path@commit ...
+           evidence file of a task, or a shared document: conclusion ids safe to keep, that is, their evidence is
+           unchanged and no later standard changed how they are judged (references/standard-changes.yaml)
 
 For non-Git source trees, use --repo name=path without a commit.
 """
@@ -19,8 +21,8 @@ from pathlib import Path
 
 import yaml
 
-from common import (UNPROVEN, all_records, content_hash, evidence_ids, git_changed,
-                    parse_conclusions, parse_repo_args, read_doc, read_source)
+from common import (REFERENCES, UNPROVEN, all_records, content_hash, evidence_ids, git_changed,
+                    parse_conclusions, parse_repo_args, read_doc, read_source, split_list)
 
 
 class Checker:
@@ -57,6 +59,36 @@ def old_sources(fm: dict) -> dict:
     return merged
 
 
+def pending_changes(fm: dict) -> list[dict]:
+    """Changes to the standard made after the version this record follows; a record without a version predates them all."""
+    if fm.get("unit_type") != "job":
+        return []
+    versions = yaml.safe_load((REFERENCES / "standard-changes.yaml").read_text(encoding="utf-8"))
+    known = [v["version"] for v in versions]
+    used = (fm.get("run") or {}).get("standard_version", known[0])
+    if used not in known:
+        raise SystemExit(f"{fm.get('unit_id')}：标准版本 {used} 没有登记在 standard-changes.yaml 中")
+    return [c for v in versions[known.index(used) + 1:] for c in v["changes"]]
+
+
+def rejudged(conclusion: dict, changes: list[dict]) -> bool:
+    marks = tuple(m for c in changes for m in c.get("redo", []))
+    return any(x.startswith(marks) for x in (conclusion["id"], *split_list(conclusion["at"]))) if marks else False
+
+
+def cmd_standard(a) -> None:
+    units = {}
+    for p in all_records(a.out):
+        fm, body = read_doc(p)
+        if changes := pending_changes(fm):
+            units[fm["unit_id"]] = {
+                "转换": [c["what"] for c in changes if c["kind"] == "写法"],
+                "整理": [c["what"] for c in changes if c["kind"] == "换位置"],
+                "补查": [c["what"] for c in changes if c["kind"] == "增加内容"],
+                "重做": [c["id"] for c in parse_conclusions(body) if rejudged(c, changes)]}
+    print(yaml.safe_dump(units, allow_unicode=True, sort_keys=False))
+
+
 def cmd_affected(a, checker: Checker) -> None:
     affected: dict[str, list[str]] = {}
     docs = {}
@@ -87,14 +119,10 @@ def cmd_reuse(a, checker: Checker) -> None:
     fm, body = read_doc(a.doc)
     deps, srcs = {str(e.get("id")): e for e in fm.get("evidence") or []}, old_sources(fm)
     reusable, redo = [], []
-    if a.skill_version and (fm.get("run") or {}).get("skill_version") != a.skill_version:
-        # During explicit re-extraction, avoid mixing interpretations from different versions.
-        print(yaml.safe_dump({"reusable": [], "redo": [c["id"] for c in parse_conclusions(body)],
-                              "note": "skill 版本变化，不复用"}, allow_unicode=True, sort_keys=False))
-        return
+    changes = pending_changes(fm)
     for c in parse_conclusions(body):
         refs = evidence_ids(c["evidence"])
-        if c["state"] in UNPROVEN or not refs:
+        if c["state"] in UNPROVEN or not refs or rejudged(c, changes):
             redo.append(c["id"])
             continue
         entries = [deps.get(r) for r in refs]
@@ -108,13 +136,12 @@ def cmd_reuse(a, checker: Checker) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["hash", "affected", "reuse"])
+    ap.add_argument("cmd", choices=["hash", "standard", "affected", "reuse"])
     ap.add_argument("--repo", nargs="*", default=[])
     ap.add_argument("--commit")
     ap.add_argument("--path")
     ap.add_argument("--lines")
     ap.add_argument("--out")
-    ap.add_argument("--skill-version")
     ap.add_argument("--doc")
     a = ap.parse_args()
 
@@ -123,6 +150,10 @@ def main() -> None:
         if text is None:
             raise SystemExit(f"找不到 {a.path}")
         print(content_hash(text, a.lines))
+        return
+
+    if a.cmd == "standard":
+        cmd_standard(a)
         return
 
     checker = Checker(parse_repo_args(a.repo))

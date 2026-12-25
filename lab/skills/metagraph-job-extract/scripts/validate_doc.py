@@ -22,13 +22,14 @@ from common import (CONDITION_HEADER, EVIDENCE_KINDS, GAP_HEADER, METHOD_VALUES,
                     parse_conclusions, parse_evidence_table, parse_repo_args, read_doc, read_source, record_path,
                     split_list, table_rows, tier1_codes)
 from contract import TIMINGS, TRIGGER_REF, TRIGGER_UNKNOWN
-from standard import TaskDoc, rows
+from standard import STANDARD_VERSION, TaskDoc, rows
 
 TRIGGERS = ("定时任务", "常驻线程", "handler", "人工接口")
 MUST_FACTS = ["SEL-TIME", "SEL-EDGE", "SEL-NULL", "SEL-RECHECK", "IS-ENTRY", "IS-SILENT", "IS-STALL",
               "RE-SCOPE", "RE-ALLOWED", "RE-AUTO", "RE-EFFECT"]
 MUST_CHECKS = ["ENG-PAGING", "ENG-LOSS", "ENG-STOP", "ENG-UNBOUNDED"]
 
+CONFIG_READ = re.compile(r"@Value\b|lookup|\bget\w*(?:Config|Property|Param|Switch)\w*\(", re.I)
 SQL_CONDITION = re.compile(r"\b(?:where|having|exists)\b|\bjoin\b", re.I)
 
 
@@ -65,16 +66,17 @@ def check_task(task: TaskDoc, fm: dict, body: str, conclusions: list[dict], erro
     plans = [str(p.get("scheduleKey")) for p in rows(task.fields, "scheduling")]
     if not plans and fm.get("timing") == TIMINGS[0]:
         errors.append("清单写明按时间触发已核实，scheduling 不能为空")
-    if not plans and not any(c["at"] == "scheduling" and c["state"] in UNPROVEN for c in facts):
-        errors.append("scheduling 没有计划时，须有一条位置为 scheduling 的事实，写明计划未知或查过没有")
+    for name, label in (("scheduling", "计划"), ("relatedEntities", "实体和表"), ("relatedConfigurations", "配置"), ("potentialIssues", "异常")):
+        if not rows(task.fields, name) and not any(c["at"] == name and c["state"] in UNPROVEN for c in facts):
+            errors.append(f"{name} 为空时，须有一条位置为 {name} 的事实，写明{label}未知，或查过哪里没有")
 
     category, timing = task.fields.get("category"), fm.get("timing")
     if category and (timing == TRIGGER_UNKNOWN or (category == "REF") != (timing == TRIGGER_REF)):
         errors.append(f"category 为 {category}，与清单的触发方式“{timing}”不一致；触发方式未知时省略 category")
     if not category and timing != TRIGGER_UNKNOWN and "category" not in open_facts:
         warnings.append("清单已写明触发方式，标准文档没有 category")
-    if not rows(task.fields, "potentialIssues") and not any(c["at"] == "potentialIssues" for c in facts):
-        warnings.append("没有 potentialIssues，也没有事实说明查过没有")
+    if (fm.get("run") or {}).get("standard_version") != STANDARD_VERSION:
+        errors.append(f"run.standard_version 须为当前标准版本 {STANDARD_VERSION}")
 
     pointed: set[str] = set()
     for c in facts:
@@ -109,7 +111,10 @@ def check_task(task: TaskDoc, fm: dict, body: str, conclusions: list[dict], erro
         errors.append("第 2 节缺少关系表；确实没有时写“没有对外关系”和查找范围")
     if any(r["关系"] in ("READS", "WRITES") for _, r in relations) and not rows(task.fields, "dataOperations"):
         errors.append("第 2 节有 READS 或 WRITES，标准文档须写 dataOperations")
+    names = {str(e.get(f)) for e in rows(task.fields, "relatedEntities") for f in ("code", "entityName", "entityCode", "tableName") if e.get(f)}
     for _, r in relations:
+        if r["关系"] in ("READS", "WRITES") and not any(r["目标"] == n or r["目标"].startswith(n + ".") for n in names):
+            errors.append(f"关系 {r['关系']} {r['目标']}：目标没有在 relatedEntities 中登记")
         where = f"关系 {r['关系']} {r['目标']}"
         if r["源任务"] != task.fields.get("code"):
             errors.append(f"{where}：源任务须为本任务的 code")
@@ -143,7 +148,7 @@ def validate(path: str, repos: dict) -> dict:
     for p in {Path(path), record}:
         if not p.exists():
             return {"errors": [f"缺少文件 {p}"], "warnings": [], "stats": {}}
-        if not read_doc(p)[0]:
+        if p == record and not read_doc(p)[0]:
             return {"errors": [f"{p} 缺少 YAML 文件头"], "warnings": [], "stats": {}}
         if m := re.search(r"〈[^〉\n]*〉", p.read_text(encoding="utf-8")):
             errors.append(f"{p.name} 中还有没替换的模板占位：{m[0]}")
@@ -211,6 +216,7 @@ def validate(path: str, repos: dict) -> dict:
                    for c in tier1_codes() + MUST_CHECKS if not has_code(by_form["check"], c)]
         for where, cell in check_task(TaskDoc(path), fm, body, conclusions, errors, warnings):
             cite(where, cell, True)
+    configured = {i for c in conclusions if "relatedConfigurations" in c["at"] for i in evidence_ids(c["evidence"])}
     mapped = {i for _, c in table_rows(body, CONDITION_HEADER) for i in evidence_ids(c["证据"])}
 
     # evidence blocks: one row each in the basis section, unique location, real content
@@ -244,6 +250,8 @@ def validate(path: str, repos: dict) -> dict:
             errors.append(f"{loc}：文件中找不到符号 {d.get('symbol')}")
         if d.get("hash") and content_hash(text, d.get("lines")) != d["hash"]:
             errors.append(f"{loc}：hash 与快照内容不一致（用 impact.py hash 重新计算）")
+        if is_job and i not in configured and CONFIG_READ.search(cut(text, d.get("lines"))):
+            warnings.append(f"{loc}：片段中像是读取了配置，但没有支持任何 relatedConfigurations；纯技术配置可以忽略")
         if is_job and i not in mapped and SQL_CONDITION.search(cut(text, d.get("lines"))):
             warnings.append(f"{loc}：片段中像是有 SQL 条件，但没有出现在查询条件对照表中")
 

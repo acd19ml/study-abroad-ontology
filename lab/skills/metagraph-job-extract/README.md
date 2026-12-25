@@ -1,7 +1,7 @@
 # metagraph-job-extract（给维护者看）
 
-- skill 版本：0.7
-- 依据《定时任务语义抽取 skill 设计方案》v0.22 的业务语义挖掘部分。
+- skill 版本：0.8
+- 依据《定时任务语义抽取 skill 设计方案》v0.23 的业务语义挖掘部分。
 - 发现任务的部分已移到 `metagraph-job-inventory`，两者只通过 `Job.md` 衔接，见 [references/handoff.md](references/handoff.md)。
 
 | 文件 | 作用 |
@@ -10,13 +10,22 @@
 | `scripts/progress.py` | 解析 `Job.md`、管理进度、记录反馈 |
 | `scripts/standard.py` | 标准文档的字段、枚举、章节和规则写法 |
 | `scripts/validate_doc.py` | 把标准文档和证据文件放在一起校验；第一档检查项从 `extension-dims.md` 读取 |
-| `scripts/impact.py` | 证据哈希、受影响单元、可沿用结论 |
+| `scripts/impact.py` | 证据哈希、代码变化影响的单元、标准改版的重做范围、可沿用结论 |
 | `scripts/build_index.py` | 生成索引和可导入的关系列表 `relations.csv` |
 | `scripts/search_writers.py`、`scripts/extract_comments.py`、`scripts/stable_id.py` | 查写入方、取注释、算编号 |
 | `references/doc-template.md` | 标准文档格式；改动时同步 `scripts/standard.py` |
+| `references/where-to-look.md` | 规则、配置、实体和表从哪里找 |
+| `references/standard-changes.yaml` | 标准每次改版的登记，`impact.py` 据此判断重做范围 |
 | `references/evidence-template.md` | 证据文件格式；改动时同步 `scripts/common.py` 和 `validate_doc.py` |
 
 测试：`python -m unittest discover -s lab/skills/tests`。
+
+## 0.8 的变化
+
+- 按标准 V0.2 改写文档结构：没有文件头，第一章是 YAML 代码块，正文由七章改为十四章。
+- YAML 列表的每一项在对应章节单独成节，编码、名称、顺序一致，并写全固定要点，由脚本检查。`content`、`usage` 字段取消，内容写在小节中。
+- 新增 `relatedEntities`、`relatedConfigurations`，新增对应的查找策略。实体、数据操作、关系和开关互相核对。
+- 证据文件记录 `standard_version`。`impact.py standard` 按改动类型列出要转换、整理、补查和重做的部分；`reuse` 不再因 skill 版本不同而全部重做，`--skill-version` 参数取消。
 
 ## 0.7 的变化
 
@@ -31,7 +40,6 @@
 - 证据、关系、缺口和技术检查移到同名的证据文件，用“位置”指向标准文档。“置信度”改为“核实状态”，“待采集”改为“待核实”。
 - 关系改用标准编码，增加 SUPPORTS，并汇总为 `relations.csv`。
 - 旧文档不能通过新校验，需要重新挖掘。
-- 标准还是评审稿，改版时先改 `scripts/standard.py` 和 `doc-template.md`。
 
 ## 0.5 的变化
 
@@ -57,4 +65,4 @@
 - **未验证**：没有在真实代码上运行；没有由 Agent 按 `SKILL.md` 完整挖过一个任务；标准格式和证据文件没有用真实样例校准；同一产出目录不支持多个进程同时写。
 - **没有实现**：存储过程的结构解析器。
 
-计划缺时区或启用状态、缺任务类型或异常诊断、正文出现代码标识、证据片段像 SQL 却不在对照表中，只报警告，不拦截。对照表漏抄了某个条件，脚本查不出来。结论是否真的被证据支持，脚本判断不了，靠复核。
+计划缺时区或启用状态、缺任务类型、正文出现代码标识、证据片段像 SQL 却不在对照表中、像读配置却没有登记，只报警告，不拦截。对照表漏抄了某个条件，脚本查不出来。没有写进证据的表和配置，脚本也查不出来。旧文档的格式转换由 Agent 做，没有自动转换脚本。结论是否真的被证据支持，脚本判断不了，靠复核。
