@@ -31,7 +31,7 @@
 | 类别 | 模块 |
 |---|---|
 | 业务模块 | [`student_profile` 学生与背景事实](modules/business/student_profile.md)、[`program_knowledge` 项目知识库](modules/business/program_knowledge.md)、[`application` 申请与递交](modules/business/application.md)、[`ps` PS 稿件](modules/business/ps.md) |
-| 问 AI | [`ask_ai`](modules/ask_ai/ask_ai.md)、[执行](modules/ask_ai/ask-ai-run.md)、[回答协议](modules/ask_ai/ask-ai-answer.md)、[工具与查询](modules/ask_ai/agent-tools.md)、[`semantic` 语义服务](modules/ask_ai/semantic.md) |
+| 问 AI | [`ask_ai`](modules/ask_ai/ask_ai.md)、[执行](modules/ask_ai/ask-ai-run.md)、[上下文压缩](modules/ask_ai/ask-ai-compaction.md)、[回答协议](modules/ask_ai/ask-ai-answer.md)、[工具与查询](modules/ask_ai/agent-tools.md)、[`semantic` 语义服务](modules/ask_ai/semantic.md) |
 | 平台模块 | [`activity` 业务活动入口](modules/platform/activity.md)、[`rules` 规则与事实](modules/platform/rules.md)、[`projection` 投影](modules/platform/projection.md)、[`query` 查询入口](modules/platform/query.md)、[`control` 控制层](modules/platform/control.md)、[`tasks` 任务](modules/platform/tasks.md)、[`notify` 变化通知](modules/platform/notify.md)、[`files` 文件](modules/platform/files.md)、[`llm` 大模型调用](modules/platform/llm.md)、[`observe` 运行观测](modules/platform/observe.md)、[`auth` 登录与权限](modules/platform/auth.md)、[`web` 接口层](modules/platform/web.md) |
 
 ## 7. 文档怎样跟上代码（Q-264）

@@ -31,6 +31,7 @@ implementation/    具体怎样实现
 | 有哪些角色和权限，各能访问哪些数据 | [auth](implementation/modules/platform/auth.md) |
 | 问 AI 有哪些工具和查询，参数、返回和出错怎样处理 | [工具与查询](implementation/modules/ask_ai/agent-tools.md) |
 | 问 AI 的上下文怎样组成，失败怎样重试和继续，留下什么记录 | [问 AI 的执行](implementation/modules/ask_ai/ask-ai-run.md) |
+| 会话变长以后怎样压缩上下文 | [上下文压缩](implementation/modules/ask_ai/ask-ai-compaction.md) |
 | 问 AI 的回答由谁产生、怎样引用 | [回答协议](implementation/modules/ask_ai/ask-ai-answer.md) |
 | 表的列、约束，状态怎样转换 | [数据表明细](implementation/generated/data-tables.md)、[状态机](implementation/generated/states.md)，由脚本生成，不手改 |
 | 模型允许有哪些节点、字段和关系 | [元模型表格](implementation/generated/metamodel.md)，由脚本生成，不手改 |

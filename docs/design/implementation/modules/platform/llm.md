@@ -26,7 +26,7 @@ def classify(error) -> Fault                                            # 失败
 - 后台 AI 活动的返回不还原：写入的是事实内容，不需要姓名。
 - 接口出错时，应用日志只写状态码和错误类型，不写返回正文：正文可能复述请求内容。
 
-配置来自环境变量：`LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL`（缺省模型）、`LLM_MODEL_<任务类别>`、`LLM_PRICE_IN`/`LLM_PRICE_OUT`（每百万 token，元）、`LLM_ALERT`、`LLM_TIMEOUT`。没配时出口为空：兜底链跳过看图，AI 活动由调用方处理。发布 1 提取与看图都用 DeepSeek（Q-238）。
+配置来自环境变量：`LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL`（缺省模型）、`LLM_MODEL_<任务类别>`、`LLM_PRICE_IN`/`LLM_PRICE_OUT`（每百万 token，元）、`LLM_ALERT`、`LLM_TIMEOUT`、`LLM_CONTEXT`（模型的上下文长度，token；问 AI 据此计算已用占比和压缩时机，用于问 AI 时必须配置）。没配时出口为空：兜底链跳过看图，AI 活动由调用方处理。发布 1 提取与看图都用 DeepSeek（Q-238）。
 
 ## 4. 用量与费用
 
