@@ -16,16 +16,16 @@ US-0103-AC2:
 US-0103-AC3:
   - {at: cap.apply.presales, p: 没有往届录取案例不影响建议和投递}
 US-0103-AC4:
-  - gap: 签约前初步匹配在后续发布，轮到该发布时深入建模（Q-174，OQ-31）
+  - gap: 签约前初步匹配在发布 3，轮到该发布时深入建模（Q-174、Q-318）
 US-0103-AC5:
   - {at: obj.apply.school/国家或地区, p: 签约前匹配按它筛选}
   - gap: 差距的口径未定（OQ-30），轮到该发布时深入建模
 US-0103-AC6:
-  - gap: 签约前初步匹配在后续发布，轮到该发布时深入建模（Q-174，OQ-31）
+  - gap: 签约前初步匹配在发布 3，轮到该发布时深入建模（Q-174、Q-318）
 US-0103-AC7:
-  - gap: 签约前初步匹配在后续发布，轮到该发布时深入建模（Q-174，OQ-31）
+  - gap: 签约前初步匹配在发布 3，轮到该发布时深入建模（Q-174、Q-318）
 US-0103-AC8:
-  - gap: 签约前初步匹配在后续发布，轮到该发布时深入建模（Q-174，OQ-31）
+  - gap: 签约前初步匹配在发布 3，轮到该发布时深入建模（Q-174、Q-318）
 US-0403-AC6:
   - {at: act.apply.acknowledge_requirement_changes, p: 这些变化不再列为待办}
   - nonmodel: 待办列在工作台，属于界面
@@ -525,7 +525,7 @@ US-1703-AC4:
 US-1801-AC1:
   - {at: cap.apply.ai_assistant, p: 回答附上依据，依据只来自业务知识，不编造}
 US-1801-AC2:
-  - {at: cap.apply.ai_assistant, p: 第一版只读}
+  - {at: cap.apply.ai_assistant, p: 代查业务数据，只读}
 US-1801-AC3:
   - {at: cap.apply.ai_assistant, p: 超出范围明确说明“未覆盖”}
 US-1801-AC4:
@@ -535,7 +535,7 @@ US-1801-AC5:
 US-1801-AC6:
   - nonmodel: 回答的完整性要求，属于问 AI 的设计
 US-1802-AC1:
-  - {at: cap.apply.ai_assistant, p: 代查、代操作在业务系统建成后提供}
+  - {at: cap.apply.ai_assistant, p: 代操作在后续发布提供}
 US-1802-AC2:
   - nonmodel: 规则由系统强制执行是实现方式，由语义服务的动作检查承载，不是模型内容
 US-1802-AC3:
@@ -726,7 +726,7 @@ US-0401-AC22:
 US-0401-AC23:
   - {at: obj.apply.pending_requirement_item, p: 记为“官网没写”，不列为待核对}
 US-0504-AC8:
-  - gap: 签约前初步匹配在后续发布，轮到该发布时深入建模（Q-174，OQ-31）
+  - gap: 签约前初步匹配在发布 3，轮到该发布时深入建模（Q-174、Q-318）
 US-0504-AC9:
   - {at: fact.apply.round_window, p: 所有批次都已截止时为本申请季已截止}
 US-0603-AC10:
@@ -751,3 +751,11 @@ US-1101-AC11:
   - nonmodel: 发出前勾选属于界面；清单项由发出时写入（Q-274）
 US-1101-AC12:
   - nonmodel: 照录文字和没有材料要求时的提示属于界面和工程实现（Q-241）
+US-1806-AC1:
+  - {at: cap.apply.ai_assistant, p: 代查业务数据}
+US-1806-AC2:
+  - nonmodel: 预先判断由语义服务按业务活动的前置条件和规则计算，不是模型内容
+US-1806-AC3:
+  - nonmodel: 数据范围由权限设计实现，不是模型内容
+US-1806-AC4:
+  - {at: cap.apply.ai_assistant, p: 代查业务数据，只读}

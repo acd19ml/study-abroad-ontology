@@ -194,6 +194,6 @@ capabilities:
 - id: cap.apply.ai_assistant
   name: AI 业务助手
   status: active
-  description: 问规则、问操作（第一版只读）；代查、代操作在业务系统建成后提供（E18）
+  description: 问规则、问操作、代查业务数据，只读；代操作在后续发布提供（E18）
   boundary: 回答附上依据，依据只来自业务知识，不编造；超出范围明确说明“未覆盖”。代操作按各业务活动的执行等级（US-1802-AC3、Q-142）
-  refs: [US-1801, US-1802, Q-142]
+  refs: [US-1801, US-1802, US-1806, Q-142]
