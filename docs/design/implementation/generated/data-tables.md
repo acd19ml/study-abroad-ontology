@@ -1,6 +1,6 @@
 # 数据表明细（发布 1）
 
-> 本文件由 `python3 model/tables.py` 从 BA-L1 生成，不手改。映射规则、模型之外的表、偏离与待确认见[实现设计](../implementation.md)第 1 节。
+> 本文件由 `python3 model/tables.py` 从 BA-L1 生成，不手改。映射规则、模型之外的表、偏离与待确认见[数据表](../data-tables.md)。
 
 - 每张业务表另有通用列：`id uuid PK`、`created_at`、`updated_at`、`updated_by`、`row_version`（乐观锁）、`model_version`；子表、事实表同样带通用列，关联表只有两侧外键。
 - 可空：身份成员不可空；外键按关系基数，终点为 0..1 的可空；模型写了“为空时”的成员可空；其余不可空（Q-204）。

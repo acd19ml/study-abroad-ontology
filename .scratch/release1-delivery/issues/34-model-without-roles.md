@@ -3,7 +3,7 @@
 Status: resolved
 Type: task
 Blocked by: 33
-出处：Q-298；`docs/design/modules/auth.md`。
+出处：Q-298；`docs/design/implementation/modules/platform/auth.md`。
 
 - [x] 元模型：去掉“角色”；活动加“执行方式”，属性加“直接录入”和“用户”类型，“由…确认”“由…选定”指向业务术语；AA 加“系统角色”“权限”及其关系。
 - [x] 语义模型架构 2.3 的关系图与元模型同时改（测试核对两者一致，所以没有先改图）。

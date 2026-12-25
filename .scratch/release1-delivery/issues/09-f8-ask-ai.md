@@ -5,7 +5,7 @@ Type: task
 Blocked by: 08
 出处：Q-230。记录：2026-12-20。
 
-`ask_ai`、`semantic`：按[回答协议](../../../docs/design/modules/ask-ai-answer.md)（Q-226）实现：系统卡片、比较表、`offer_choices`、行内引用解析与“无依据”、SSE 事件、停止、焦点、会话。
+`ask_ai`、`semantic`：按[回答协议](../../../docs/design/implementation/modules/ask_ai/ask-ai-answer.md)（Q-226）实现：系统卡片、比较表、`offer_choices`、行内引用解析与“无依据”、SSE 事件、停止、焦点、会话。
 
 ## 完成条件
 - 协议测试（假模型、假工具）全部通过（协议第 8 节）。

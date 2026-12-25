@@ -1,8 +1,8 @@
 # 前端架构
 
 - 状态：用户已审阅（2026-12-23）。
-- 上层：[总架构](../architecture.md)的“系统全景”。
-- 下层：页面和交互约定见 [docs/ux](../../ux/conventions.md)，接口见[实现设计](../implementation.md)第 2 节，回答中的组件见[回答协议](../modules/ask-ai-answer.md)。
+- 上层：[总架构](overview.md)的“系统全景”。
+- 下层：页面和交互约定见 [docs/ux](../../ux/conventions.md)，接口见[实现设计](../implementation/api.md)第 2 节，回答中的组件见[回答协议](../implementation/modules/ask_ai/ask-ai-answer.md)。
 - 依据：Q-138、Q-280、Q-287，NFR-12。
 
 ## 1. 目标与约束
@@ -114,7 +114,7 @@ sequenceDiagram
 
 | 内容 | 位置 | 说明 |
 |---|---|---|
-| 能进入哪些页面 | 后端返回权限，前端据此显示菜单和路由 | 每个页面写明一个入口权限，见 [auth](../modules/auth.md) 3.5；数据仍由后端逐个接口检查 |
+| 能进入哪些页面 | 后端返回权限，前端据此显示菜单和路由 | 每个页面写明一个入口权限，见 [auth](../implementation/modules/platform/auth.md) 3.5；数据仍由后端逐个接口检查 |
 | 能否执行、原因 | 后端 | 前端按返回结果启用或禁用按钮 |
 | 派生结果：剩余天数、待递交 | 后端 | 前端不重复计算 |
 | “下一步”的文字和对应对象 | 后端 | 页面和 AI 使用同一句 |

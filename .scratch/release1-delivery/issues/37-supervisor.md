@@ -3,7 +3,7 @@
 Status: resolved
 Type: task
 Blocked by: 36
-出处：Q-300；`docs/design/modules/auth.md` 第 2、4、5 节。
+出处：Q-300；`docs/design/implementation/modules/platform/auth.md` 第 2、4、5 节。
 
 - [x] 授权表增加权限 `student:read_all` 和角色 `supervisor`。
 - [x] 有这项权限的，列表、详情、文件和问 AI 能读全部学生；工作台和进行中的申请仍只列自己负责的。

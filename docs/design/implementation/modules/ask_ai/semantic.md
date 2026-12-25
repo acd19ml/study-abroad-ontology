@@ -1,11 +1,11 @@
 # 模块详细设计：`semantic` 语义服务
 
 - 状态：用户已审阅（2026-12-20，Q-222、Q-226）。
-- 依据：[PRD](../../requirements/product-requirements-v0.1.md) F8、NFR-10，Q-135、Q-177、Q-192、Q-219。
+- 依据：[PRD](../../../../requirements/product-requirements-v0.1.md) F8、NFR-10，Q-135、Q-177、Q-192、Q-219。
 
 ## 1. 职责与接口
 
-从[投影](projection.md)读取当前版本的元素、成员、别名、出处与关系，供问 AI 的查定义工具使用。实例值由 [ask_ai](ask_ai.md) 的查数据工具读取。工具、页面和推理图按同一组编号识别同一个定义。
+从[投影](../platform/projection.md)读取当前版本的元素、成员、别名、出处与关系，供问 AI 的查定义工具使用。实例值由 [ask_ai](ask_ai.md) 的查数据工具读取。工具、页面和推理图按同一组编号识别同一个定义。
 
 | 模块接口 | 输入与返回 |
 |---|---|

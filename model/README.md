@@ -1,6 +1,6 @@
 # 业务语义模型的编写约定
 
-元模型定义业务语义模型允许有哪些节点、字段、关系和约束，唯一定义在 [`metamodel.yaml`](metamodel.yaml)，可读的表格见[元模型表格](../docs/design/generated/metamodel.md)。该不该建模、写成哪种节点、何时修改元模型，见[元模型标准](../docs/standards/metamodel.md)，修改前先读。本文说明文件组织、书写约定和校验。设计理由、构建流程和消费方式见[语义模型架构](../docs/design/architecture/semantic-model.md)。
+元模型定义业务语义模型允许有哪些节点、字段、关系和约束，唯一定义在 [`metamodel.yaml`](metamodel.yaml)，可读的表格见[元模型表格](../docs/design/implementation/generated/metamodel.md)。该不该建模、写成哪种节点、何时修改元模型，见[元模型标准](../docs/standards/metamodel.md)，修改前先读。本文说明文件组织、书写约定和校验。设计理由、构建流程和消费方式见[语义模型架构](../docs/design/architecture/semantic-model.md)。
 
 ## 1. 文件
 
@@ -32,7 +32,7 @@
 
 ## 2. 编号
 
-编号写作 `类型前缀.上下文.名称`，小写英文和下划线；限界上下文和价值流只有前两段。启用后不改、不复用。各类节点的前缀见[元模型表格](../docs/design/generated/metamodel.md)；对象关系的前缀是 `rel`。
+编号写作 `类型前缀.上下文.名称`，小写英文和下划线；限界上下文和价值流只有前两段。启用后不改、不复用。各类节点的前缀见[元模型表格](../docs/design/implementation/generated/metamodel.md)；对象关系的前缀是 `rel`。
 
 记录属性、状态和取值没有独立的编号，用所属对象内唯一的 `key` 标识，写法为 `obj.apply.ps_version/word_count`、`obj.apply.ps_version/status=check_passed`（[ADR 0002](../docs/adr/0002-stable-member-keys-and-evolution.md)）。
 

@@ -1,7 +1,7 @@
 """从 BA-L1 推出发布 1 的数据表明细与物理 ER 图（实现设计第 1 节的映射规则，Q-200～Q-204）。
 
 用法：
-    python3 model/tables.py          # 重新生成 docs/design/generated/data-tables.md
+    python3 model/tables.py          # 重新生成 docs/design/implementation/generated/data-tables.md
     python3 model/tables.py --check  # 只核对生成结果与仓库中的文件一致
 
 模型成员的类型、可空、取值约束都从 objects.yaml 读出；本文件只写表的范围、
@@ -16,7 +16,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 OBJECTS = ROOT / "model/contexts/apply/objects.yaml"
-OUT = ROOT / "docs/design/generated/data-tables.md"
+OUT = ROOT / "docs/design/implementation/generated/data-tables.md"
 
 # ---------- 类型映射（实现设计第 1 节） ----------
 SCALAR = {"文本": "text", "日期": "date", "时间": "timestamptz", "枚举": "text"}
@@ -309,7 +309,7 @@ def mermaid(tables, group):
 
 def render(tables, objs):
     out = ["# 数据表明细（发布 1）", "",
-           "> 本文件由 `python3 model/tables.py` 从 BA-L1 生成，不手改。映射规则、模型之外的表、偏离与待确认见[实现设计](../implementation.md)第 1 节。", "",
+           "> 本文件由 `python3 model/tables.py` 从 BA-L1 生成，不手改。映射规则、模型之外的表、偏离与待确认见[数据表](../data-tables.md)。", "",
            f"- 每张业务表另有通用列：{COMMON}；子表、事实表同样带通用列，关联表只有两侧外键。",
            "- 可空：身份成员不可空；外键按关系基数，终点为 0..1 的可空；模型写了“为空时”的成员可空；其余不可空（Q-204）。",
            "- 枚举列和状态列带 CHECK 约束，取值为模型的取值编号。",

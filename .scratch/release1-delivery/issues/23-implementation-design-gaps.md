@@ -9,7 +9,7 @@ Blocked by: —
 
 ## 范围
 - [x] 1. 工程约定（`implementation.md` 5.2）按附录 E.6 补“工具”和“测试”两列。
-- [x] 2.（已写入 [agent-tools.md](../../../docs/design/modules/agent-tools.md)；Q-289。实现在工单 25）工具与 agent 运行时的设计：工具粒度、描述模板、每个工具的输入输出，以及参数错误、结果太多、查不到时怎么处理。查询与组件的做法已定（Q-280），其余先与用户讨论，写入 `modules/agent-tools.md`。
+- [x] 2.（已写入 [agent-tools.md](../../../docs/design/implementation/modules/ask_ai/agent-tools.md)；Q-289。实现在工单 25）工具与 agent 运行时的设计：工具粒度、描述模板、每个工具的输入输出，以及参数错误、结果太多、查不到时怎么处理。查询与组件的做法已定（Q-280），其余先与用户讨论，写入 `modules/agent-tools.md`。
 - [x]（文档代码在工单 24 实现）3. 逐个模块补状态与异常（`semantic`、`control`、`files` 没有专门一节），并核对文档与代码。已知不一致：`auth.md` 写了按负责顾问限定数据范围和统一的 `authorize` 接口，代码都没有；`ask_ai.md` 又写“工具不另按人过滤”。数据范围改为发布 1 实现（Q-278，工单 24），两份文档按实现结果统一。
 - [x] 4. `implementation.md` 开头写明对应的 BA-L1 版本和目标能力，补待确认一节；编码后能从代码读出的内容按第 7 节的规则处理。
 - [x] 5. 按 Q-279 整理架构文档，每步经用户审阅，先于第 1～4 项：

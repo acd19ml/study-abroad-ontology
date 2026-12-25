@@ -1,8 +1,8 @@
 # agent 架构
 
 - 状态：用户已审阅（2026-12-23）；第 9 节可观测待审阅（2026-12-24）。
-- 上层：[总架构](../architecture.md)的“系统全景”；业务语义模型见[语义模型架构](semantic-model.md)，查询、写入和后台任务见[后端架构](backend.md)。
-- 下层：问 AI 的执行流程见 [ask_ai](../modules/ask_ai.md)，回答格式见[回答协议](../modules/ask-ai-answer.md)，语义检索接口见 [semantic](../modules/semantic.md)，大模型调用见 [llm](../modules/llm.md)，AI 产出的确认见 [control](../modules/control.md)。工具的参数、返回和错误处理见[工具与查询](../modules/agent-tools.md)。
+- 上层：[总架构](overview.md)的“系统全景”；业务语义模型见[语义模型架构](semantic-model.md)，查询、写入和后台任务见[后端架构](backend.md)。
+- 下层：问 AI 的执行流程见 [ask_ai](../implementation/modules/ask_ai/ask_ai.md)，回答格式见[回答协议](../implementation/modules/ask_ai/ask-ai-answer.md)，语义检索接口见 [semantic](../implementation/modules/ask_ai/semantic.md)，大模型调用见 [llm](../implementation/modules/platform/llm.md)，AI 产出的确认见 [control](../implementation/modules/platform/control.md)。工具的参数、返回和错误处理见[工具与查询](../implementation/modules/ask_ai/agent-tools.md)。
 - 依据：Q-278～Q-282、Q-286、Q-289，NFR-04、NFR-07、NFR-09、NFR-11～14，Q-301、Q-302。
 
 ## 1. 目标与约束
@@ -173,7 +173,7 @@ sequenceDiagram
 | 失败恢复 | 每完成一步就保存；按失败的来源决定是否重试；继续之前核对数据没有变化；大模型服务或某个工具连续失败时暂停调用 |
 | 无法回答 | 区分三种原因：无数据、模型未定义、功能未上线；不用常识补充业务事实 |
 
-上下文、限额、失败恢复和记录的详细设计见 [ask-ai-run](../modules/ask-ai-run.md)。
+上下文、限额、失败恢复和记录的详细设计见 [ask-ai-run](../implementation/modules/ask_ai/ask-ai-run.md)。
 
 性能与费用目标，发布验收时按实测调整：
 
@@ -250,7 +250,7 @@ WHERE status = :status            -- 大模型提交的条件，参数化
 
 ### 7.3 执行隔离
 
-agent 只能调用已注册的函数，不能执行代码、访问文件系统或任意网址，因此发布 1 不需要沙箱。引入可执行脚本的 skill 时，须先提供沙箱。文件解析由后台任务在子进程中执行，见 [files](../modules/files.md)。
+agent 只能调用已注册的函数，不能执行代码、访问文件系统或任意网址，因此发布 1 不需要沙箱。引入可执行脚本的 skill 时，须先提供沙箱。文件解析由后台任务在子进程中执行，见 [files](../implementation/modules/platform/files.md)。
 
 ## 8. 评测
 
@@ -300,7 +300,7 @@ flowchart LR
 - 工作流没有推理步骤，记录输入、每次模型调用、产出和人的修改。
 - 推理循环每完成一步就写入，用于恢复运行；工作流在运行结束时写入。失败和中途停止的同样保留。
 
-存储结构见 [ask-ai-run](../modules/ask-ai-run.md)第 5 节，接口和页面见 [observe](../modules/observe.md)。
+存储结构见 [ask-ai-run](../implementation/modules/ask_ai/ask-ai-run.md)第 5 节，接口和页面见 [observe](../implementation/modules/platform/observe.md)。
 
 ### 9.2 指标
 

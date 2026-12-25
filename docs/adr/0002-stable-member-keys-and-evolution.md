@@ -1,7 +1,7 @@
 # 0002 成员稳定编号与模型演进
 
 - 状态：已采纳（2026-12-14，用户：“采纳 C39、C40，改写白皮书并起草编号”）
-- 白皮书依据：v3.9 的 5.4（成员稳定编号）、7.6（模型演进）、5.8 与 7.3 的校验；修订记录 C39、C40。草案见 [stable-ids-and-evolution-draft.md](../standard/stable-ids-and-evolution-draft.md)。
+- 白皮书依据：v3.9 的 5.4（成员稳定编号）、7.6（模型演进）、5.8 与 7.3 的校验；修订记录 C39、C40。草案见 stable-ids-and-evolution-draft.md（已删除，见提交 `55adf08`）。
 
 ## 决定
 

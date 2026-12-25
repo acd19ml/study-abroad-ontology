@@ -1,8 +1,8 @@
 # 问 AI 的执行：上下文、失败与重试、运行记录
 
 - 状态：待用户审阅（2026-12-24）。
-- 依据：[PRD](../../requirements/product-requirements-v0.1.md) US-1804、US-1901、NFR-13、NFR-15、NFR-19；Q-306、Q-308～Q-310。
-- 分工：本文写一问从开始到结束怎样执行、怎样恢复、留下什么记录。接口和工具见 [ask_ai](ask_ai.md)，回答的组成和流式事件见[回答协议](ask-ai-answer.md)，错误分类和费用见 [llm](llm.md)，查看记录见 [observe](observe.md)。
+- 依据：[PRD](../../../../requirements/product-requirements-v0.1.md) US-1804、US-1901、NFR-13、NFR-15、NFR-19；Q-306、Q-308～Q-310。
+- 分工：本文写一问从开始到结束怎样执行、怎样恢复、留下什么记录。接口和工具见 [ask_ai](ask_ai.md)，回答的组成和流式事件见[回答协议](ask-ai-answer.md)，错误分类和费用见 [llm](../platform/llm.md)，查看记录见 [observe](../platform/observe.md)。
 
 ## 1. 名词
 
@@ -130,7 +130,7 @@ flowchart TD
 
 ### 4.1 处理方式
 
-失败的种类由 [llm](llm.md) 和工具适配层判定，推理循环按种类处理：
+失败的种类由 [llm](../platform/llm.md) 和工具适配层判定，推理循环按种类处理：
 
 | 来源 | 种类 | 处理 |
 |---|---|---|
@@ -190,7 +190,7 @@ stateDiagram-v2
 
 ### 4.5 断线
 
-回答在网页进程的后台线程中执行，页面断线不影响执行。事件按顺序编号，暂存在 Redis Streams 中（[后端架构](../architecture/backend.md)第 9 节）。页面重连时带上最后收到的编号，后端从下一个事件开始发送。
+回答在网页进程的后台线程中执行，页面断线不影响执行。事件按顺序编号，暂存在 Redis Streams 中（[后端架构](../../../architecture/backend.md)第 9 节）。页面重连时带上最后收到的编号，后端从下一个事件开始发送。
 
 - 重连间隔依次为 1、2、4、8 秒，之后每次 8 秒；连续 6 次失败后停止，提示回答仍在后台继续，可以手动重连。
 - 刷新页面时先取已保存的会话，再从对应的编号接着接收。
@@ -222,7 +222,7 @@ stateDiagram-v2
 
 现有每问的记录约 5～17 KB。按每人每天 200 问的上限、保存 180 天计算，每人最多约 600 MB，用现有的 PostgreSQL 保存。
 
-保存期限和到期删除的内容见[数据保护](../architecture/data-protection.md)第 5 节。
+保存期限和到期删除的内容见[数据保护](../../../architecture/data-protection.md)第 5 节。
 
 ## 6. 指标
 

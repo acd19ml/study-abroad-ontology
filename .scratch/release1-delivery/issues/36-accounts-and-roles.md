@@ -3,7 +3,7 @@
 Status: resolved
 Type: task
 Blocked by: 35
-出处：Q-299；`docs/design/modules/auth.md` 3.6、第 4、7 节。
+出处：Q-299；`docs/design/implementation/modules/platform/auth.md` 3.6、第 4、7 节。
 
 排期：录入真实学生前完成。
 

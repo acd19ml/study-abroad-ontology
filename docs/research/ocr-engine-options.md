@@ -1,7 +1,7 @@
 # OCR 引擎选型调研：境内、2 核 4G、无 GPU 的上传文件解析
 
 - 日期：2026-12-21
-- 目的：Q-239 决定不选 tesseract，要求按需求另找 OCR 方式。在虚构扫描样本上，tesseract 5（chi_sim+eng）有中文错字，还把成绩单上的 7.5 读成“7-5”。本文对照一手资料比较本地 OCR 引擎、境内云 OCR，以及“不用 OCR、直接交能看图的大模型”三条路，供用户选定。约束来自项目文档：服务器在境内，2 核 4G，无 GPU，内存要与 Web、worker、PostgreSQL 共用；数据不出境；兜底链是“文字层 → OCR → 能看图的大模型 → 顾问粘贴正文”；能看图的大模型只收成绩单和稿件图片（[P1](../design/architecture.md) 第 53 行、9.3；[P2](../scenarios/first-scenario/questions.md) Q-239）。
+- 目的：Q-239 决定不选 tesseract，要求按需求另找 OCR 方式。在虚构扫描样本上，tesseract 5（chi_sim+eng）有中文错字，还把成绩单上的 7.5 读成“7-5”。本文对照一手资料比较本地 OCR 引擎、境内云 OCR，以及“不用 OCR、直接交能看图的大模型”三条路，供用户选定。约束来自项目文档：服务器在境内，2 核 4G，无 GPU，内存要与 Web、worker、PostgreSQL 共用；数据不出境；兜底链是“文字层 → OCR → 能看图的大模型 → 顾问粘贴正文”；能看图的大模型只收成绩单和稿件图片（[P1](../design/architecture/overview.md) 第 53 行、9.3；[P2](../scenarios/first-scenario/questions.md) Q-239）。
 - 性质：外部资料调研，不是本项目的事实源。文中标“推断”的是本文作者的判断，未经用户确认。
 - 读取方式说明：GitHub 仓库许可证和发布日期来自 GitHub REST API（`gh api repos/<repo>`、`/releases`）。PyPI 版本、依赖和 wheel 体积来自 PyPI JSON API（`pypi.org/pypi/<包>/json`，取 cp312 manylinux x86_64 的 wheel）。网页经抓取工具读取，引文以原页面为准，个别可能有轻微出入。均为 2026-12-21 读取。本文没有安装或运行任何引擎，所有速度和精度数字都是官方在其硬件上测得的，不是本项目服务器上的实测。
 
@@ -33,7 +33,7 @@
 | S22 | 腾讯云文字识别服务条款（最近更新 2026-11-25） | [cloud.tencent.com/document/product/301/96890](https://cloud.tencent.com/document/product/301/96890) | 已读 |
 | S23 | 百度智能云文字识别：免费额度与计费方式说明 | [ai.baidu.com/ai-doc/OCR/fk3h7xu7h](https://ai.baidu.com/ai-doc/OCR/fk3h7xu7h) | 已读 |
 | S24 | 阿里云百炼：文字提取（Qwen-OCR） | [help.aliyun.com/zh/model-studio/qwen-vl-ocr](https://help.aliyun.com/zh/model-studio/qwen-vl-ocr) | 已读 |
-| P1 | 本项目架构设计 | [docs/design/architecture.md](../design/architecture.md) | 项目文档 |
+| P1 | 本项目架构设计 | [docs/design/architecture/overview.md](../design/architecture/overview.md) | 项目文档 |
 | P2 | 本项目访谈记录 Q-239 | [questions.md](../scenarios/first-scenario/questions.md) | 项目文档 |
 
 **未能访问或未查到的来源**
@@ -167,7 +167,7 @@
 ## 4. 不用 OCR，非看图文件也直接交能看图的大模型
 
 - 项目已有的事实：DeepSeek 看图在同一批虚构样本上逐字正确，约 ¥0.001 一张（任务说明；P2 Q-239）。
-- **冲突**：架构 9.3 写明“发给能看图的大模型的图片只限成绩单和稿件”（[P1](../design/architecture.md) 第 397 行），出口表也写着“能看图的大模型只收成绩单和稿件图片”（P1 第 53 行）。简历、获奖证书、实习证明若不经 OCR 直接送大模型，就违反这条规则。另外，大模型出口在发送前要“去掉身份证号等与任务无关的标识”（P1 9.3）。文本可以先去标识再发送，图片没法在发送前去标识，这正是看图只限两类材料的原因（推断）。
+- **冲突**：架构 9.3 写明“发给能看图的大模型的图片只限成绩单和稿件”（[P1](../design/architecture/overview.md) 第 397 行），出口表也写着“能看图的大模型只收成绩单和稿件图片”（P1 第 53 行）。简历、获奖证书、实习证明若不经 OCR 直接送大模型，就违反这条规则。另外，大模型出口在发送前要“去掉身份证号等与任务无关的标识”（P1 9.3）。文本可以先去标识再发送，图片没法在发送前去标识，这正是看图只限两类材料的原因（推断）。
 - **推断**：这条路在精度和成本上最好，但要改的是用户已确认的数据边界，不是技术选型。如果用户愿意放宽，要先在 `questions.md` 记录决定，改架构 9.3 和出口表，再改兜底链。不放宽的话，OCR 这一步就必须由本地引擎或境内云 OCR 承担。
 
 ## 5. 对照表

@@ -5,7 +5,7 @@ How the engineering skills should consume this repo's domain documentation when 
 ## 本项目约定
 
 - 代码在 `server/`、`web/`，业务语义模型在 `model/`，没有 `src/`。`GLOSSARY.md` 是业务术语的唯一定义处，PRD 引用它。
-- 用户的访谈结论记 `docs/scenarios/first-scenario/questions.md`，白皮书修订记 `docs/standard/revisions.md`，不要在 ADR 中重复。
+- 用户的访谈结论记 `docs/scenarios/first-scenario/questions.md`，白皮书修订记 `docs/whitepaper/revisions.md`，不要在 ADR 中重复。
 - `docs/adr/` 只记用户已确认且难以回退的技术提案层决定；架构设计、实现设计在 `docs/design/`（Q-166）。
 - 完整规则见根目录 `AGENTS.md`。
 

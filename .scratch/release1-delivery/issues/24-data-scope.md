@@ -12,7 +12,7 @@ Blocked by: —
 - 跨模块读表只写在 `queries.py`：现在 `application`、`program_knowledge`、`ps` 的处理函数和接口文件中也有，移过去并登记。`application` 引用 `student_profile` 代码的一处去掉。
 - 依赖方向：接口公共功能与应用组装分开；`observe` 不再引用 `ask_ai`。加合入检查，下层引用上层、业务模块互相引用时报错。
 - 不在范围内的与不存在的返回相同结果，计数和列表也不透露。
-- 文件：关联到学生前只有上传人能看，关联后只有负责顾问能看；解析任务的查询和粘贴正文同样检查（[files](../../../docs/design/modules/files.md) 第 4 节）。
+- 文件：关联到学生前只有上传人能看，关联后只有负责顾问能看；解析任务的查询和粘贴正文同样检查（[files](../../../docs/design/implementation/modules/platform/files.md) 第 4 节）。
 - 工作台上项目资料的待办：待核对项给有学生正在申请该项目的顾问；冲突和同步失败给所有顾问（Q-290）。
 - 不做：交接、协作、组织层级。
 

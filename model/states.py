@@ -1,7 +1,7 @@
 """从 BA-L1 生成状态转换表与 Mermaid 状态图（实现设计模块详细设计引用，Q-208）。
 
 用法：
-    python3 model/states.py          # 重新生成 docs/design/generated/states.md
+    python3 model/states.py          # 重新生成 docs/design/implementation/generated/states.md
     python3 model/states.py --check  # 只核对生成结果与仓库中的文件一致
 """
 from __future__ import annotations
@@ -13,7 +13,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 CTX = ROOT / "model/contexts/apply"
-OUT = ROOT / "docs/design/generated/states.md"
+OUT = ROOT / "docs/design/implementation/generated/states.md"
 # 发布 1 的业务活动之外的转换标为“不在发布 1”（与架构设计第 10 节一致）
 NOT_R1 = {"act.apply.draft_ps": "发布 2", "act.apply.revise_ps": "发布 2"}
 

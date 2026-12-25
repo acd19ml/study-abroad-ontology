@@ -101,7 +101,7 @@ def app_checks():
     try:
         migrate(url)
         app = app_main.create_app(url)
-        gaps = docs.interfaces((ROOT / "docs/design/implementation.md").read_text(encoding="utf-8"), app.openapi())
+        gaps = docs.interfaces((ROOT / "docs/design/implementation/api.md").read_text(encoding="utf-8"), app.openapi())
         report("实现设计的接口清单与代码一致", not gaps, "\n".join(gaps))
         p = app.state.projection
         cur = collect(p, app.openapi(), app.state.registry.ids(), url)

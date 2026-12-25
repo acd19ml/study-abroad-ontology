@@ -1,5 +1,5 @@
 # 元模型：业务语义模型允许有哪些节点、字段、关系和约束（Q-284）。
-# 字段与关系的可读表格由 model/metamodel.py 生成到 docs/design/generated/metamodel.md，不手改生成的文件。
+# 字段与关系的可读表格由 model/metamodel.py 生成到 docs/design/implementation/generated/metamodel.md，不手改生成的文件。
 #
 # 节点 nodes
 #   name 名称；cell 所在的格（领域-环节）；source 来源：authored 人工编写 / collected 从代码或数据库采集

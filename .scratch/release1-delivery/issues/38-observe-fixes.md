@@ -3,7 +3,7 @@
 Status: resolved
 Type: task
 Blocked by: 37
-出处：Q-301；US-1901-AC1、AC2，NFR-13；`docs/design/modules/observe.md`。
+出处：Q-301；US-1901-AC1、AC2，NFR-13；`docs/design/implementation/modules/platform/observe.md`。
 
 - [x] “模型调用”不超出右栏，窗口 1440 宽时整页不横向滚动；显示出错和重试。
 - [x] 回答和工具返回中的账号名换成代号（工单 37 起，同名学生的名称后带负责顾问）。

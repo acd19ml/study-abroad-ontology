@@ -1,4 +1,4 @@
-"""读取元模型 model/metamodel.yaml，核对它自身，并生成可读的表格 docs/design/generated/metamodel.md。
+"""读取元模型 model/metamodel.yaml，核对它自身，并生成可读的表格 docs/design/implementation/generated/metamodel.md。
 
 violations() 检查模型内容是否符合元模型：只用定义过的字段和关系，类型、数量和终点符合定义；由 validate.py 调用。
 
@@ -18,7 +18,7 @@ import expr as X  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "model/metamodel.yaml"
-OUT = ROOT / "docs/design/generated/metamodel.md"
+OUT = ROOT / "docs/design/implementation/generated/metamodel.md"
 CONTEXTS = ROOT / "model/contexts"
 # 模型文件的分节 -> 节点；对象关系是边（relations、maps），规则的节点由 use 决定
 SECTIONS = {"contexts": "context", "value_streams": "value_stream", "flows": "flow", "capabilities": "capability",
@@ -307,8 +307,8 @@ def render(m: dict) -> str:
                 *(f"| {r['name']} | {names(r['to'])} | {r['meaning']} | {r.get('not_here', '')} | {r['example']} |" for r in rs)]
 
     out = ["# 元模型：节点、字段和关系", "",
-           "由 `model/metamodel.py` 从 [`model/metamodel.yaml`](../../../model/metamodel.yaml) 生成，不手改。"
-           "结构和理由见[语义模型架构](../architecture/semantic-model.md)，书写约定见[编写约定](../../../model/README.md)。", "",
+           "由 `model/metamodel.py` 从 [`model/metamodel.yaml`](../../../../model/metamodel.yaml) 生成，不手改。"
+           "结构和理由见[语义模型架构](../../architecture/semantic-model.md)，书写约定见[编写约定](../../../../model/README.md)。", "",
            "## 1. 节点", "", "有编号前缀的节点共有的字段：", *field_table(m["common"])]
     for c, meaning in m["cells"].items():
         out += ["", f"### {c}：{meaning}"]

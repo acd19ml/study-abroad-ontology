@@ -1,7 +1,7 @@
 # 技术提案：发布 1
 
 - 状态：已批准（2026-12-18，用户：“同意”，Q-179）；2026-12-20 修订（Q-197，见修订记录）。
-- 层级：技术提案只写方向和约束，不写组件、接口和字段；结构写在[架构设计](architecture.md)，落地写在[实现设计](implementation.md)。章节参照 [技术提案与架构设计写法调研](../research/technical-proposal-and-architecture-docs.md) 第 4.1 节。
+- 层级：技术提案只写方向和约束，不写组件、接口和字段；结构写在[架构设计](../architecture/overview.md)，落地写在[实现设计](../implementation/README.md)。章节参照 [技术提案与架构设计写法调研](../../research/technical-proposal-and-architecture-docs.md) 第 4.1 节。
 
 ## 摘要
 
@@ -79,7 +79,7 @@
    - 还没有解析规则的新学校，先由 AI 抽取一次，每项标“AI 抽取 · 待核对”，顾问核对；之后补写该校的规则。
 5. **大模型**：按任务选模型（问 AI、提取背景事实、读成绩单、新学校的要求抽取），接口可替换；每类任务用金标比较后由用户挑选，提案不写具体型号。
 6. **确定性优先，文件不拒收**：稿件计数按 BR-40 用代码计算；大模型只用于理解和抽取类任务。文件解析按成本从低到高兜底，前一步不可用时由代码转下一步：文字层 → OCR → 能看图的大模型 → 顾问粘贴正文；成绩单先按模板解析，不行再交给大模型提取（Q-193）。
-7. **agent 运行时采用现成的库，不自己写**：外面包一层项目自己的接口，以后可以换框架或改为自写；两个后台 AI 活动直接调用大模型，不走 agent 循环（Q-195，[ADR 0006](../adr/0006-agent-runtime-langchain.md)）。
+7. **agent 运行时采用现成的库，不自己写**：外面包一层项目自己的接口，以后可以换框架或改为自写；两个后台 AI 活动直接调用大模型，不走 agent 循环（Q-195，[ADR 0006](../../adr/0006-agent-runtime-langchain.md)）。
 
 ## 备选方案及放弃理由
 
@@ -93,7 +93,7 @@
 | Go 后端 + Python agent | 两个后端服务，判断规则的程序要各写一份，结论可能不一致 |
 | 由 AI 搜索官网、读网页取得要求 | 结果不确定、难复现；用户要求能用确定性代码就不用大模型 |
 | 认不出的文件拒收，请顾问重传 | 用户要求不拒收，用代码兜底（Q-193） |
-| agent 运行时用 DeepSeek Harness、Deep Agents，或自己写循环 | 见 ADR 0006 和 [agent 运行时框架调研](../research/agent-runtime-frameworks.md)；自写循环保留为后备 |
+| agent 运行时用 DeepSeek Harness、Deep Agents，或自己写循环 | 见 ADR 0006 和 [agent 运行时框架调研](../../research/agent-runtime-frameworks.md)；自写循环保留为后备 |
 
 ## 安全与隐私
 
@@ -128,7 +128,7 @@
 
 - 发布 1 从空库开始，没有要迁移的数据。
 - `model/`、`evals/golden/` 与技术栈无关，不受影响；其中判断规则和校验模型的程序由后端直接使用。
-- [ADR 0003](../adr/0003-engineering-conventions.md) 的代码三种来源和规则继续适用。
+- [ADR 0003](../../adr/0003-engineering-conventions.md) 的代码三种来源和规则继续适用。
 
 ## 验证方式
 
@@ -163,9 +163,9 @@
 
 ## 由此产生的架构决策记录
 
-- [ADR 0004 后端技术栈与部署形态](../adr/0004-backend-stack-and-deployment.md)
-- [ADR 0006 “问 AI”的 agent 运行时](../adr/0006-agent-runtime-langchain.md)
-- [ADR 0007 业务语义模型](../adr/0007-business-semantic-model.md)
+- [ADR 0004 后端技术栈与部署形态](../../adr/0004-backend-stack-and-deployment.md)
+- [ADR 0006 “问 AI”的 agent 运行时](../../adr/0006-agent-runtime-langchain.md)
+- [ADR 0007 业务语义模型](../../adr/0007-business-semantic-model.md)
 
 ## 修订记录
 

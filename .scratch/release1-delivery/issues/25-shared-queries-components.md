@@ -6,7 +6,7 @@ Blocked by: 23、24、28、29
 出处：Q-280（用户：“同意”）。排在工单 11 之前。记录：2026-12-23。
 
 ## 范围
-- 工具改为 8 个，参数、返回、错误处理和工具说明按[工具与查询](../../../docs/design/modules/agent-tools.md)实现（Q-289）；系统提示加入由模型生成的查询目录和对象名称。
+- 工具改为 8 个，参数、返回、错误处理和工具说明按[工具与查询](../../../docs/design/implementation/modules/ask_ai/agent-tools.md)实现（Q-289）；系统提示加入由模型生成的查询目录和对象名称。
 - 固定的“查数据”工具；数据范围由工单 24 的检查统一加上（[agent 架构](../../../docs/design/architecture/agent.md)第 4 节）。
 - 预定义查询写成模型中的逻辑工具（Q-284），先做 8 个：项目列表（含搜索）、项目详情、学生详情、申请列表、申请详情、申请的 PS、PS 版本详情、工作台待办。
 - 查询接口声明返回结构，参数标业务名称（现在 OpenAPI 里返回都是空的，`country`、`school` 等没有业务名称）；构建时采集为接口和物理工具，写入投影。
@@ -31,7 +31,7 @@ Blocked by: 23、24、28、29
 
 2026-12-23 完成。
 
-- 工具：8 个，按[工具与查询](../../../docs/design/modules/agent-tools.md)实现（`server/ask_ai/tools.py`）。预定义查询写成模型中的逻辑工具（`model/contexts/apply/queries.yaml`），由各业务模块的 `views.py` 登记，与页面共用同一个查询函数。
+- 工具：8 个，按[工具与查询](../../../docs/design/implementation/modules/ask_ai/agent-tools.md)实现（`server/ask_ai/tools.py`）。预定义查询写成模型中的逻辑工具（`model/contexts/apply/queries.yaml`），由各业务模块的 `views.py` 登记，与页面共用同一个查询函数。
 - 业务组件：`web/src/components/` 中的申请、项目要求、项目列表，页面和对话用同一个；数据由服务端填入并随回答保存，标明时间，附“查看最新”。“下一步”由后端返回，`web/src/pages/steps.ts` 已删除。
 - 项目搜索：页面和问 AI 共用 `GET /api/programs`；项目库页增加“批次”筛选。
 - 返回结构：8 个查询接口在 OpenAPI 中声明，名称和取值取自投影，测试核对实际返回。

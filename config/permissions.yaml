@@ -1,4 +1,4 @@
-# 系统的授权表（docs/design/modules/auth.md 第 3、7 节）：后端按它检查，合入检查核对完整。
+# 系统的授权表（docs/design/implementation/modules/platform/auth.md 第 3、7 节）：后端按它检查，合入检查核对完整。
 # 权限编号“资源:操作”；interfaces 是接口的 operationId，queries 是查询入口登记的名称，objects 是查看它所需的业务对象。
 
 permissions:

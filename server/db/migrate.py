@@ -1,6 +1,6 @@
 """按文件名顺序执行 migrations/ 下的 SQL，已执行的记在 schema_migrations 中，重复执行无副作用。
 
-迁移手写（实现设计第 3 节、ADR 0002）：初始迁移按 docs/design/generated/data-tables.md 转写，
+迁移手写（实现设计第 3 节、ADR 0002）：初始迁移按 docs/design/implementation/generated/data-tables.md 转写，
 此后的变更按 model/migrations/ 的迁移声明编写。不比对数据库自动生成迁移。
 """
 from pathlib import Path

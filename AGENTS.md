@@ -14,21 +14,21 @@
 | 4 设计 | 按下表从上到下，只做回答为“是”的 | 见下表 | 见下表 |
 | 5 编码 | 先写失败的测试再实现 | `server/`、`web/`、`tests/` | 验收标准逐条有测试或走查证明；`scripts/gate` 通过；改了提示词、工具或业务定义的，在独立会话重跑评测 |
 | 6 验收 | 用户在浏览器走查；发布验收另开会话 | 工单、PRD 第 8 节 | 用户通过 |
-| 7 回写方法 | 判断这次有没有内容应写入白皮书，见“白皮书” | `docs/standard/revisions.md` | 有的已登记，没有的在工单中写“无” |
+| 7 回写方法 | 判断这次有没有内容应写入白皮书，见“白皮书” | `docs/whitepaper/revisions.md` | 有的已登记，没有的在工单中写“无” |
 
 ### 影响判断
 
 | 问题 | 是，则做 | 写到哪里 | 完成标准 |
 |---|---|---|---|
-| 方向或技术选型变了？ | 技术提案；难以回退的另写 ADR | `docs/design/technical-proposal-release1.md`、`docs/adr/` | 备选方案和放弃理由写明，用户批准 |
+| 方向或技术选型变了？ | 技术提案；难以回退的另写 ADR | `docs/design/proposal/technical-proposal-release1.md`、`docs/adr/` | 备选方案和放弃理由写明，用户批准 |
 | 有新页面或新操作？ | 原型 | `proto/` 分支；走查意见回到第 1 步 | 用户走查通过 |
 | 业务定义变了？ | 业务语义模型；表达不了时先改元模型 | `model/`、`model/coverage.yaml` | 先列变更、影响和关键例子给用户确认；`model/validate.py` 无错误 |
 | 需要 AI 理解或判断？ | 验收问题，另开会话 | `evals/golden/` | 用户确认标准答案 |
-| 部件、协作、部署或安全边界变了？ | 总架构，或语义模型、前端、后端、agent、数据保护架构 | `docs/design/architecture.md`、`docs/design/architecture/` | 用户审阅通过 |
-| 对外提供的操作或查询变了？ | 接口初版 | `docs/design/implementation.md` | 支持原型的全部操作 |
-| 存储的数据变了？ | 数据表初版，写明已有数据怎样迁移 | 同上 | 满足接口的查询和写入 |
+| 部件、协作、部署或安全边界变了？ | 总架构，或语义模型、前端、后端、agent、数据保护架构 | `docs/design/architecture/`，总架构为 `overview.md` | 用户审阅通过 |
+| 对外提供的操作或查询变了？ | 接口初版 | `docs/design/implementation/api.md` | 支持原型的全部操作 |
+| 存储的数据变了？ | 数据表初版，写明已有数据怎样迁移 | `docs/design/implementation/data-tables.md` | 满足接口的查询和写入 |
 | 有新表或新职责？ | 判断是否拆模块；接口和表随后定稿 | `docs/design/architecture/backend.md` | 每张表只由一个模块写入 |
-| 模块内部的流程、状态或出错处理变了？ | 模块详细设计 | `docs/design/modules/` | 覆盖本次全部验收标准，用户审阅通过 |
+| 模块内部的流程、状态或出错处理变了？ | 模块详细设计 | `docs/design/implementation/modules/` | 覆盖本次全部验收标准，用户审阅通过 |
 
 - 设计先与用户讨论，再写文档。
 - 默认改已有模块；新表不属于任何已有模块，且只靠公共接口就能协作时，才拆新模块。
@@ -56,9 +56,9 @@
 | `GLOSSARY.md` | 业务术语的唯一定义 | 需求、规则 |
 | `docs/adr/` | 已确认且难以回退的决定；正文写后不改 | 日常设计 |
 | `docs/standards/` | 各类内容的核心问题、判断原则、边界判例；改动该类内容前必须先读。已有[需求](docs/standards/requirements.md)、[架构](docs/standards/architecture.md)、[接口](docs/standards/interfaces.md)、[数据表](docs/standards/data-tables.md)、[模块](docs/standards/modules.md)、[元模型](docs/standards/metamodel.md)、[语义挖掘](docs/standards/semantic-mining.md)、[语义消费](docs/standards/semantic-consumption.md) | 进度、讨论过程 |
-| `docs/design/` | 怎样实现，以及理由 | 进度、讨论过程、白皮书和外部文章的引用 |
+| `docs/design/` | 怎样实现，以及理由；从抽象到具体分 `proposal/`、`architecture/`、`implementation/` 三层，见[目录](docs/design/README.md) | 进度、讨论过程、白皮书和外部文章的引用 |
 | `.scratch/` 工单 | 任务、进度、完成情况；格式见 `docs/agents/` | 新的需求或设计决定 |
-| `docs/standard/revisions.md` | 白皮书的问题和修订建议 | 本产品的需求 |
+| `docs/whitepaper/revisions.md` | 白皮书的问题和修订建议 | 本产品的需求 |
 
 - 事实只来自用户的陈述和用户提供的材料（合同 V3）。与文档不一致时，以用户最新的陈述为准。
 - `external-docs/` 和 Git 标签 `archive/pre-prd` 只供参考，不作依据；不使用 `/Users/mac/workspace/留学申请/` 的材料。

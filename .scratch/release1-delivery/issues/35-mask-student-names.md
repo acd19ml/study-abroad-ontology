@@ -3,7 +3,7 @@
 Status: resolved
 Type: task
 Blocked by: 33
-出处：Q-298；`docs/design/modules/auth.md`。
+出处：Q-298；`docs/design/implementation/modules/platform/auth.md`。
 
 排期：录入真实学生前完成。
 

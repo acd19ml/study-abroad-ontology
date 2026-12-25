@@ -1,7 +1,7 @@
 # 0007 业务含义写成业务语义模型，页面、后端和 agent 共用
 
 - 状态：已采纳（2026-12-23，用户确认根本原因并同意写入，Q-282）
-- 来源：[技术提案](../design/technical-proposal-release1.md)“为什么需要业务语义模型”。
+- 来源：[技术提案](../design/proposal/technical-proposal-release1.md)“为什么需要业务语义模型”。
 
 ## 决定
 

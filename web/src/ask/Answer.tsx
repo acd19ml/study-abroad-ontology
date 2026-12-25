@@ -1,4 +1,4 @@
-// 一问的回答（回答协议 docs/design/modules/ask-ai-answer.md 第 2～4 节）：系统推送的卡片、比较表、点选组件，模型的文字段。
+// 一问的回答（回答协议 docs/design/implementation/modules/ask_ai/ask-ai-answer.md 第 2～4 节）：系统推送的卡片、比较表、点选组件，模型的文字段。
 // 文字中的 [[n]] 换成引用到的值（行内微组件），长的换成写着来源的小标签，指上去看内容；解析不到的标“无依据”。不渲染模型给的 HTML。
 import type { ReactNode } from "react";
 import { Card, Collapse, Descriptions, Popover, Progress, Radio, Space, Table, Tag, Typography } from "antd";

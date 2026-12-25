@@ -3,7 +3,7 @@
 Status: resolved
 Type: task
 Blocked by: 32
-出处：Q-298；`docs/design/modules/auth.md`。
+出处：Q-298；`docs/design/implementation/modules/platform/auth.md`。
 
 - [x] `config/permissions.yaml`：角色、权限、接口、允许系统执行的活动；启动和合入时核对完整。
 - [x] 接口层、业务活动入口、查询入口（含内部查询和 AI 工具）按授权表检查，不再读投影中的登录角色。

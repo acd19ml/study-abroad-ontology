@@ -120,7 +120,7 @@ scripts/env production start                       # 生产环境的本机实例
 scripts/gate                                       # 提交前的全部测试与检查
 ```
 
-测试环境和生产环境从本机导出的项目知识库建立，配置、账号和日志在 `var/env/<环境>/`，都不入库。两个环境的区别见[总架构](docs/design/architecture.md)第 8 节。
+测试环境和生产环境从本机导出的项目知识库建立，配置、账号和日志在 `var/env/<环境>/`，都不入库。两个环境的区别见[总架构](docs/design/architecture/overview.md)第 8 节。
 
 </details>
 
@@ -131,9 +131,9 @@ scripts/gate                                       # 提交前的全部测试与
 | 本体怎样设计、怎样被系统使用 | [语义模型架构](docs/design/architecture/semantic-model.md) |
 | 模型长什么样 | [`model/`](model/README.md) |
 | AI 怎样查询、判断和引用 | [agent 架构](docs/design/architecture/agent.md) |
-| 系统由什么组成 | [总架构](docs/design/architecture.md)、[设计文档目录](docs/design/README.md) |
+| 系统由什么组成 | [总架构](docs/design/architecture/overview.md)、[设计文档目录](docs/design/README.md) |
 | 产品要解决哪些问题 | [产品需求文档](docs/requirements/product-requirements-v0.1.md)、[业务术语表](GLOSSARY.md) |
-| 这套方法怎样用到别的业务 | [实践标准（白皮书）](业务语义模型驱动的%20Agent%20友好开发实践标准.html)、[修订记录](docs/standard/revisions.md) |
+| 这套方法怎样用到别的业务 | [实践标准（白皮书）](业务语义模型驱动的%20Agent%20友好开发实践标准.html)、[修订记录](docs/whitepaper/revisions.md) |
 | 每个决定的来龙去脉 | [访谈与决定记录](docs/scenarios/first-scenario/questions.md) |
 
 ## 当前状态

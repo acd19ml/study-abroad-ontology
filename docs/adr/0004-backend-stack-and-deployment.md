@@ -1,7 +1,7 @@
 # 0004 后端技术栈与部署形态
 
 - 状态：已采纳（2026-12-18，用户：“同意”，Q-179）
-- 来源：[技术提案（发布 1）](../design/technical-proposal-release1.md)。本文只记其中难以回退的决定，理由、备选和代价见提案。
+- 来源：[技术提案（发布 1）](../design/proposal/technical-proposal-release1.md)。本文只记其中难以回退的决定，理由、备选和代价见提案。
 
 ## 决定
 
@@ -15,4 +15,4 @@
 
 - 现有 `backend/`（Go）和 `app/` 重写，不迁移数据。
 - [ADR 0003](0003-engineering-conventions.md) 的代码三种来源和规则继续适用，举例中的 Go 随之改为 Python。
-- [架构设计（草稿）](../design/architecture.md)中的“后端用 Go，agent 侧用 Python”被取代，第 9 步重写。
+- [架构设计（草稿）](../design/architecture/overview.md)中的“后端用 Go，agent 侧用 Python”被取代，第 9 步重写。

@@ -1,13 +1,13 @@
 # 数据保护
 
 - 状态：待用户审阅（2026-12-24）。
-- 上层：[总架构](../architecture.md)第 9 节。
-- 下层：角色、权限和数据范围见 [auth](../modules/auth.md)，发送前的替换见 [llm](../modules/llm.md)，运行记录的查看见 [observe](../modules/observe.md)，文件见 [files](../modules/files.md)。
+- 上层：[总架构](overview.md)第 9 节。
+- 下层：角色、权限和数据范围见 [auth](../implementation/modules/platform/auth.md)，发送前的替换见 [llm](../implementation/modules/platform/llm.md)，运行记录的查看见 [observe](../implementation/modules/platform/observe.md)，文件见 [files](../implementation/modules/platform/files.md)。
 - 依据：NFR-07、NFR-11～14，Q-140、Q-179、Q-298、Q-301、Q-302。
 
 ## 1. 目标与范围
 
-本文说明学生资料和账号信息在系统中经过哪些环节，每个环节怎样保护，保存多久。谁能访问哪些数据由权限决定，见 [auth](../modules/auth.md)。
+本文说明学生资料和账号信息在系统中经过哪些环节，每个环节怎样保护，保存多久。谁能访问哪些数据由权限决定，见 [auth](../implementation/modules/platform/auth.md)。
 
 | 约束 | 设计 |
 |---|---|
@@ -97,7 +97,7 @@ flowchart LR
 | 归因的说明 | 随运行记录的原文 | 可能提到学生，一起删除 |
 | 归因的结论（停在哪一层、问题类型、影响）、考题 | 长期保留 | 不含学生资料；考题中的资料为虚构 |
 | 系统提示和工具定义 | 长期保留 | 不含学生资料 |
-| 官网页面、抽取结果的运行 | 同运行记录 | 官网快照另按[项目知识库](../modules/program_knowledge.md)处理 |
+| 官网页面、抽取结果的运行 | 同运行记录 | 官网快照另按[项目知识库](../implementation/modules/business/program_knowledge.md)处理 |
 | 查看原文的记录、账号变更记录 | 长期保留 | 不含学生资料 |
 | 应用日志 | 随服务器日志轮转 | 不含学生资料 |
 

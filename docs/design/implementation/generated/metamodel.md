@@ -1,6 +1,6 @@
 # 元模型：节点、字段和关系
 
-由 `model/metamodel.py` 从 [`model/metamodel.yaml`](../../../model/metamodel.yaml) 生成，不手改。结构和理由见[语义模型架构](../architecture/semantic-model.md)，书写约定见[编写约定](../../../model/README.md)。
+由 `model/metamodel.py` 从 [`model/metamodel.yaml`](../../../../model/metamodel.yaml) 生成，不手改。结构和理由见[语义模型架构](../../architecture/semantic-model.md)，书写约定见[编写约定](../../../../model/README.md)。
 
 ## 1. 节点
 

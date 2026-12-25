@@ -1,8 +1,8 @@
 # 语义模型架构
 
 - 状态：用户已审阅（2026-12-23），角色和权限部分 2026-12-24 审阅（Q-298）。
-- 上层：[总架构](../architecture.md)的“系统全景”；引入业务语义模型的理由见[技术提案](../technical-proposal-release1.md)。
-- 下层：节点、字段和关系的明细见[元模型表格](../generated/metamodel.md)，写法和校验见[编写约定](../../../model/README.md)，发布格式见 [projection](../modules/projection.md)，检索接口见 [semantic](../modules/semantic.md)。
+- 上层：[总架构](overview.md)的“系统全景”；引入业务语义模型的理由见[技术提案](../proposal/technical-proposal-release1.md)。
+- 下层：节点、字段和关系的明细见[元模型表格](../implementation/generated/metamodel.md)，写法和校验见[编写约定](../../../model/README.md)，发布格式见 [projection](../implementation/modules/platform/projection.md)，检索接口见 [semantic](../implementation/modules/ask_ai/semantic.md)。
 - 依据：Q-282～Q-284、Q-298，NFR-02、NFR-04、NFR-09、NFR-10。
 
 ## 1. 目标与边界
@@ -55,7 +55,7 @@ flowchart TB
 
 判断只属于业务，与系统怎样实现无关，所以 L2 只有 BA。部署信息（服务、运行环境）暂不建模。
 
-全部节点、字段、类型和关系见[元模型表格](../generated/metamodel.md)。
+全部节点、字段、类型和关系见[元模型表格](../implementation/generated/metamodel.md)。
 
 ### 2.2 BA 与 AA、IA 的边界
 
@@ -156,7 +156,7 @@ flowchart LR
 - **业务术语 对应** 任意一个业务节点；
 - **条件引用**：业务活动、策略、状态、业务事实和各类规则，指向其表达式用到的记录属性、状态、业务事实和业务对象。
 
-每种关系的含义、数量和填写位置见[元模型表格](../generated/metamodel.md)。
+每种关系的含义、数量和填写位置见[元模型表格](../implementation/generated/metamodel.md)。
 
 | 关系的来源 | 示例 |
 |---|---|
@@ -197,11 +197,11 @@ flowchart LR
 
 - **BA 不设角色。** 岗位与系统角色不是一一对应，还因人而异；在 BA 中另写一份，会与系统的授权不一致。
 - **AA 如实记录。** 系统角色和权限从系统的授权配置采集，不手写。系统的授权改变后重新采集。
-- **权限由系统判断。** 后端按自己的授权表检查，不读取语义模型中的权限，见 [auth](../modules/auth.md)。
+- **权限由系统判断。** 后端按自己的授权表检查，不读取语义模型中的权限，见 [auth](../implementation/modules/platform/auth.md)。
 
 查询“哪些角色能记录已递交”，沿关系得到：业务活动 → 接口 ← 权限 ← 系统角色。“我现在能不能做”由后端回答，因为还取决于当前用户、数据范围和前置条件。
 
-元模型目前只支持基于角色的访问控制（用户、角色、权限）。角色继承和数据范围没有对应的节点，数据范围写在 [auth](../modules/auth.md) 第 4 节。
+元模型目前只支持基于角色的访问控制（用户、角色、权限）。角色继承和数据范围没有对应的节点，数据范围写在 [auth](../implementation/modules/platform/auth.md) 第 4 节。
 
 ## 3. 构建
 

@@ -1,7 +1,7 @@
 # 问 AI 的回答协议（发布 1）
 
 - 状态：按探针结果收缩（Q-224、Q-226），随第 4 批经用户审阅（2026-12-20）。上一版（AI 自由组合五种组件、逐句校验业务值）的全文见 Git 历史 3384688。
-- 依据：[PRD](../../requirements/product-requirements-v0.1.md) US-1801～1805、US-1901、NFR-10～14；Q-132～136、Q-192、Q-213、Q-220、Q-221、Q-224、Q-226；[ADR 0006](../../adr/0006-agent-runtime-langchain.md)；[架构设计](../architecture.md) 7.2、9.5。
+- 依据：[PRD](../../../../requirements/product-requirements-v0.1.md) US-1801～1805、US-1901、NFR-10～14；Q-132～136、Q-192、Q-213、Q-220、Q-221、Q-224、Q-226；[ADR 0006](../../../../adr/0006-agent-runtime-langchain.md)；[架构设计](../../../architecture/overview.md) 7.2、9.5。
 
 ## 1. 原则：谁产生什么
 
