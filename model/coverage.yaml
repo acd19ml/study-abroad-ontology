@@ -36,18 +36,12 @@ US-0504-AC7:
   - gap: 批次已有“适用申请人”；学生的身份（本地或非本地）还没有写进模型，原型走查后与英文姓名一起提出模型变更（Q-304、Q-306）
 US-0504-AC6:
   - {at: rel.apply.application_targets_round, p: 建立申请时默认为还没截止的最早一批，顾问可以改选}
-  - {at: fact.apply.round_window, p: 所有批次都已截止时为本申请季已截止}
   - {at: act.apply.change_target_round, p: 改选同一项目同一申请季的另一批次}
 US-0401-AC1:
   - {at: obj.apply.requirement_item_source/来源页面, p: 要求只能来自学校官网}
   - {at: "GLOSSARY:项目知识库（项目要求库）", p: 结构化保存学校官网项目要求}
 US-0401-AC2:
-  - {at: act.apply.query_requirement, p: 沿该校预先指定的链接路径发现的官网页面}
-  - {at: act.apply.query_requirement, p: 不由 AI 自由搜索}
   - nonmodel: 每校一份 YAML 随代码部署和不提供配置界面见实现设计 1.7（Q-214）
-  - {at: act.apply.query_requirement, p: 缺少才去这些官网页面查找}
-  - {at: act.apply.query_requirement, p: 下次先查知识库}
-  - nonmodel: 入库与使用的先后顺序属于工程实现，PRD 明确不作规定
 US-0401-AC3:
   - {at: obj.apply.program_requirement, p: 某项目某申请季}
 US-0401-AC4:
@@ -56,18 +50,14 @@ US-0401-AC4:
   - {at: act.apply.query_requirement, p: 各分支的要求按官网如实记录，不预先判断分支之间是否有差别}
 US-0401-AC5:
   - {at: obj.apply.program_requirement/PS 写作要点, p: 保留顺序和条件}
-  - {at: obj.apply.program_requirement/PS 作答方式, p: 按要点分别作答}
   - {at: obj.apply.program_requirement/PS 提交方式, p: 单独上传文档}
   - {at: obj.apply.program_requirement/PS 附带要求, p: 在末尾附视频链接}
-  - {at: "GLOSSARY:PS 写作要求", p: 每个项目一篇 PS，按要点顺序作答}
 US-0401-AC6:
   - {at: act.apply.query_requirement, p: 说法不一时按学校来源策略取值}
   - {at: obj.apply.school_source_policy, p: 每所学校单独确定}
-  - {at: obj.apply.requirement_item_source/核实日期, p: 最近一次在官网核实的日期}
 US-0401-AC8:
   - {at: obj.apply.school/国家或地区, p: 项目知识库列表按它分组}
   - nonmodel: 列表页的分组、显示哪些列和排序属于界面（Q-229）
-  - {at: obj.apply.school/学校简称, p: 按简称查找学校时用}
 US-0401-AC9:
   - {at: obj.apply.application_round, p: 一个项目的申请往往分为多个批次}
   - {at: obj.apply.application_round/滚动录取, p: 官网写“额满即止”等、没有固定截止的为是}
@@ -76,13 +66,6 @@ US-0401-AC12:
 US-0401-AC10:
   - {at: obj.apply.program/项目代码, p: 学校给项目的代码}
   - {at: obj.apply.program_requirement/学费, p: 金额与计费方式}
-  - {at: obj.apply.program_requirement/语言成绩是否需要, p: 官网写明不要求语言成绩的如实记}
-  - {at: obj.apply.language_score_requirement, p: 每种考试一条}
-  - {at: obj.apply.document_requirement, p: 发布 1 只展示，并作为材料列入申请材料清单，不起草、不检查}
-  - {at: obj.apply.requirement_material/份数, p: 要求递交的份数}
-  - {at: obj.apply.requirement_material/是否必交, p: 选交}
-  - {at: obj.apply.requirement_material/说明, p: 对这份材料的说明}
-  - {at: obj.apply.pending_requirement_item, p: 记为“官网没写”，不列为待核对}
 US-0401-AC11:
   - {at: obj.apply.program_requirement/全校一般入学要求, p: 与项目自己的最低申请条件同时适用}
   - {at: obj.apply.program/官网页面集合, p: 用户补充的优先}
@@ -247,15 +230,6 @@ US-0603-AC7:
 US-0603-AC8:
   - nonmodel: 已撤销（Q-188），口述的成绩不提取，见 rule.apply.score_needs_file
 US-0603-AC9:
-  - {at: act.apply.extract_background_facts, p: 读考试类别、听说读写四个单项和总分、考试日期、签发日期、成绩单编号}
-  - {at: act.apply.extract_background_facts, p: 姓名、出生日期、证件号等个人信息不读}
-  - {at: act.apply.extract_background_facts, p: 提取字段逐步扩展}
-  - {at: obj.apply.background_fact/成绩单编号, p: 网申时由顾问填写}
-  - {at: act.apply.extract_background_facts, p: 同一成绩项只留一条，以最近上传的为准}
-  - {at: obj.apply.background_fact/分值, p: 同一成绩项只保留当前值}
-  - {at: obj.apply.background_source_text/原始文件, p: 成绩文件只保留当前一份}
-  - {at: act.apply.extract_background_facts, p: 新成绩单考试日期更早或总分没提高的标“可能传错了文件”}
-  - {at: obj.apply.background_fact/考试日期, p: 同一份成绩单读出的各条成绩记相同的值}
   - {at: obj.apply.background_source_text/原始文件, p: 如雅思成绩单 PDF}
 US-0603-AC2:
   - {at: "GLOSSARY:背景事实", p: 录入即为已确认事实，不需要学生逐条核对}
@@ -337,7 +311,6 @@ US-0705-AC4:
   - {at: act.apply.upload_student_edit, p: 学生确认这一稿不需要再改，它就作为最终稿}
 US-0705-AC5:
   - {at: act.apply.upload_student_edit, p: 作为新版本上传并注明学生自改}
-  - {at: act.apply.upload_manual_draft, p: 只用于发布 1，发布 2 有了 AI 起草后撤掉}
 US-0705-AC6:
   - {at: rule.apply.student_edit_content_hint, p: 交顾问判断，不拦住}
   - {at: rule.apply.student_edit_content_hint, p: 只有规则检查（如字数）不通过才拦住}
@@ -722,3 +695,59 @@ BR-45:
   - gap: 模型改动已确认，与代码同一次提交（Q-307）
 BR-44:
   - {at: rule.apply.same_name_needs_distinction, p: 该顾问名下已有同名学生的，填写区分说明才能建立}
+US-0401-AC13:
+  - {at: act.apply.query_requirement, p: 沿该校预先指定的链接路径发现的官网页面}
+  - {at: act.apply.query_requirement, p: 不由 AI 自由搜索}
+US-0401-AC16:
+  - {at: act.apply.query_requirement, p: 缺少才去这些官网页面查找}
+  - {at: act.apply.query_requirement, p: 下次先查知识库}
+US-0401-AC14:
+  - nonmodel: 怎样读取官网属于工程实现，见项目知识库模块设计
+US-0401-AC15:
+  - {at: act.apply.ai_extract_requirement, p: 待核对}
+US-0401-AC17:
+  - {at: obj.apply.program_requirement/PS 附带要求, p: 在末尾附视频链接}
+US-0401-AC18:
+  - {at: obj.apply.program_requirement/PS 作答方式, p: 按要点分别作答}
+  - {at: "GLOSSARY:PS 写作要求", p: 每个项目一篇 PS，按要点顺序作答}
+US-0401-AC19:
+  - {at: obj.apply.requirement_item_source/核实日期, p: 最近一次在官网核实的日期}
+US-0401-AC20:
+  - {at: obj.apply.school/学校简称, p: 按简称查找学校时用}
+US-0401-AC21:
+  - {at: obj.apply.application_round, p: 一个项目的申请往往分为多个批次}
+US-0401-AC22:
+  - {at: obj.apply.program_requirement/语言成绩是否需要, p: 官网写明不要求语言成绩的如实记}
+  - {at: obj.apply.language_score_requirement, p: 每种考试一条}
+  - {at: obj.apply.document_requirement, p: 发布 1 只展示，并作为材料列入申请材料清单，不起草、不检查}
+  - {at: obj.apply.requirement_material/份数, p: 要求递交的份数}
+  - {at: obj.apply.requirement_material/是否必交, p: 选交}
+  - {at: obj.apply.requirement_material/说明, p: 对这份材料的说明}
+US-0401-AC23:
+  - {at: obj.apply.pending_requirement_item, p: 记为“官网没写”，不列为待核对}
+US-0504-AC8:
+  - gap: 签约前初步匹配在后续发布，轮到该发布时深入建模（Q-174，OQ-31）
+US-0504-AC9:
+  - {at: fact.apply.round_window, p: 所有批次都已截止时为本申请季已截止}
+US-0603-AC10:
+  - {at: act.apply.extract_background_facts, p: 读考试类别、听说读写四个单项和总分、考试日期、签发日期、成绩单编号}
+  - {at: act.apply.extract_background_facts, p: 姓名、出生日期、证件号等个人信息不读}
+  - {at: act.apply.extract_background_facts, p: 提取字段逐步扩展}
+  - {at: obj.apply.background_fact/成绩单编号, p: 网申时由顾问填写}
+  - {at: obj.apply.background_fact/考试日期, p: 同一份成绩单读出的各条成绩记相同的值}
+US-0603-AC11:
+  - {at: act.apply.extract_background_facts, p: 同一成绩项只留一条，以最近上传的为准}
+  - {at: obj.apply.background_fact/分值, p: 同一成绩项只保留当前值}
+  - {at: obj.apply.background_source_text/原始文件, p: 成绩文件只保留当前一份}
+US-0603-AC12:
+  - {at: act.apply.extract_background_facts, p: 新成绩单考试日期更早或总分没提高的标“可能传错了文件”}
+US-0603-AC13:
+  - nonmodel: 说明发布 1 不包含的内容（OQ-33）
+US-0607-AC7:
+  - gap: 改正身份的活动和受影响的申请还没有写进模型（Q-306）
+US-0705-AC11:
+  - {at: act.apply.upload_manual_draft, p: 只用于发布 1，发布 2 有了 AI 起草后撤掉}
+US-1101-AC11:
+  - nonmodel: 发出前勾选属于界面；清单项由发出时写入（Q-274）
+US-1101-AC12:
+  - nonmodel: 照录文字和没有材料要求时的提示属于界面和工程实现（Q-241）

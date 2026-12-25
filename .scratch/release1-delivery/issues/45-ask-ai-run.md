@@ -29,6 +29,8 @@ Blocked by: 40、39
 
 `model/contexts/apply/queries.yaml` 的逻辑工具“学生详情”“PS 版本详情”，返回内容各增加“活动判断”，与“申请详情”相同。BA 不变。
 
+价值层 `cap.apply.ai_assistant`（`value.yaml`）的说明仍写“代查、代操作在业务系统建成后提供”，改为“问规则、问操作、代查业务数据，只读；代操作在后续发布提供”，`model/coverage.yaml` 中 US-1802-AC1 的短语同步（Q-317，待用户确认）。
+
 ## 设计
 
 - [问 AI 的执行](../../../docs/design/implementation/modules/ask_ai/ask-ai-run.md)
