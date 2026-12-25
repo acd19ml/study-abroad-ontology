@@ -29,7 +29,7 @@ import yaml
 from common import is_task_doc, read_doc, record_path
 from contract import (FEEDBACK_KINDS, PURPOSES, SHARED_TYPES, digest, parse_job_md, parse_repo_args, snapshot,
                       write_yaml)
-from standard import ROWS, TaskDoc, rows
+from standard import LISTS, TaskDoc, rows
 
 PENDING, RUNNING, DONE, PARTIAL, FAILED, RETIRED, FILTERED = "待处理", "进行中", "完成", "部分完成", "失败", "已移出", "筛选排除"
 
@@ -115,16 +115,29 @@ def stable_codes(data: dict, uid: str, doc: str) -> dict:
     """Codes others refer to. The task code must be unique; codes that disappear are reported, not blocked."""
     task = TaskDoc(doc)
     new = {"任务": [task.fields["code"]] if "code" in task.fields else [], "规则": sorted(task.rules),
-           **{kind: [str(r.get(ROWS[f][0])) for r in rows(task.fields, f)]
+           **{kind: [str(r.get(LISTS[f][0])) for r in rows(task.fields, f)]
               for kind, f in (("计划", "scheduling"), ("实体", "relatedEntities"), ("配置", "relatedConfigurations"),
                               ("数据操作", "dataOperations"), ("异常", "potentialIssues"))}}
     for other, u in data["units"].items():
         if other != uid and set((u.get("codes") or {}).get("任务", [])) & set(new["任务"]):
             sys.exit(f"任务编码 {new['任务'][0]} 已被 {other} 使用")
+        if other != uid and u.get("doc") and Path(u["doc"]).resolve() == Path(doc).resolve():
+            sys.exit(f"文件 {Path(doc).name} 已被 {other} 使用；任务名称须能区分这两个任务")
     for kind, old in (data["units"][uid].get("codes") or {}).items():
         if gone := sorted(set(old) - set(new[kind])):
             print(f"提醒：上一版的{kind}编码 {gone} 不见了。含义没变就沿用旧编码；确实合并、拆分或废止的，在运行汇总写明去向")
     return new
+
+
+def archive(state: str, old: str | None, new: str) -> None:
+    """jobs/ and evidence/ hold one version of each task; an earlier one moves to _state/history."""
+    if not old or Path(old).resolve() == Path(new).resolve():
+        return
+    for p in (Path(old), record_path(old)):
+        if p.exists():
+            to = Path(state) / "history" / p.parent.name / p.name
+            to.parent.mkdir(parents=True, exist_ok=True)
+            p.replace(to)
 
 
 def main() -> None:
@@ -223,6 +236,7 @@ def main() -> None:
         u.pop("last_checked", None)
         if is_task_doc(a.doc):
             u["codes"] = stable_codes(data, uid, a.doc)
+            archive(a.state, u.get("doc"), a.doc)
         u.update(status=PARTIAL if str(fm.get("status", "")).startswith("部分完成") else DONE, doc=str(a.doc), run=fm.get("run"), reason="")
         save(a.state, data)
         print(f"{uid} {u['status']}")

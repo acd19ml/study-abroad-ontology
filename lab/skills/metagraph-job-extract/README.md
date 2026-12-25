@@ -1,19 +1,20 @@
 # metagraph-job-extract（给维护者看）
 
-- skill 版本：0.9
-- 依据《定时任务语义抽取 skill 设计方案》v0.24 的业务语义挖掘部分。
+- skill 版本：1.0
+- 依据《定时任务语义抽取 skill 设计方案》v0.25 的业务语义挖掘部分。
 - 发现任务的部分已移到 `metagraph-job-inventory`，两者只通过 `Job.md` 衔接，见 [references/handoff.md](references/handoff.md)。
 
 | 文件 | 作用 |
 |---|---|
 | `scripts/contract.py` | `Job.md` 的生成与解析、公共函数，与另一 skill 中的副本完全相同 |
 | `scripts/progress.py` | 解析 `Job.md`、管理进度、记录反馈 |
-| `scripts/standard.py` | 标准文档的字段、枚举、章节和规则写法 |
+| `scripts/standard.py` | 解析标准文档的表格，检查章节、字段、枚举、规则写法和各章是否一致 |
 | `scripts/validate_doc.py` | 把标准文档和证据文件放在一起校验；第一档检查项从 `extension-dims.md` 读取 |
 | `scripts/impact.py` | 证据哈希、代码变化影响的单元、标准改版的重做范围、可沿用结论 |
 | `scripts/build_index.py` | 生成索引、可导入的关系列表 `relations.csv` 和表清单 `entities.csv` |
+| `scripts/code_size.py` | 统计追踪过的方法的代码规模 |
 | `scripts/search_writers.py`、`scripts/extract_comments.py`、`scripts/stable_id.py` | 查写入方、取注释、算编号 |
-| `references/doc-template.md` | 标准文档格式；改动时同步 `scripts/standard.py` |
+| `references/doc-template.md` | 标准文档格式和完整样例，测试会校验样例；改动时同步 `scripts/standard.py` |
 | `references/concepts.md` | 每个概念是什么、不是什么、从哪来、怎么认 |
 | `references/concept-check.yaml`、`scripts/concept_check.py` | 开工前的理解检查 |
 | `references/where-to-look.md` | 规则、配置、实体和表从哪里找 |
@@ -21,6 +22,18 @@
 | `references/evidence-template.md` | 证据文件格式；改动时同步 `scripts/common.py` 和 `validate_doc.py` |
 
 测试：`python -m unittest discover -s lab/skills/tests`。
+
+## 1.0 的变化
+
+起因：一份实际产出格式基本合格，但表名是 Java 类名，规则写成“取决于 DAO 实现”，流程引擎没有展开。旧脚本只查格式和缺口登记，拦不住这些。
+
+- 按标准 V0.4 改用企业 S2A 通用模板的章节，不再有 YAML；`standard.py` 改为从固定表头的 Markdown 表格读取。文件名改为 `S2A-TASK-任务名称-版本.md`，换版本时旧文件移到 `_state/history/`。
+- 新增代码架构、规则目录、消费指引、证据与待核；关系移进标准文档，证据文件由六节减为四节。
+- 同一应用内必须追到 SQL 和流程节点。推给代码的说法、类名当表名直接报错。
+- 缺口必须写原因，只有五类原因和“存在冲突”可用；写“缺来源”时，已提供的仓和已存在的文件不算缺。
+- 标准文档中的代码位置必须落在引用的证据片段内。
+- 新增必答项 IS-MIDWAY（程序中断后停在中间状态），理解检查由 12 题增加到 16 题。
+- 旧文档不能通过新校验，直接重新挖掘。
 
 ## 0.9 的变化
 
@@ -70,8 +83,8 @@
 
 ## 验证情况
 
-- **已测试**：虚构小系统上，标准字段、章节、规则、证据位置、关系、缺口和必答项的校验，只凭 `Job.md` 初始化、文档校验、完成标记、反馈、索引、按片段判断影响和沿用结论、换用新清单、人工改动后的 `Job.md` 照常解析、结构损坏时报出行号。
+- **已测试**：虚构小系统上，标准字段、章节、规则、证据位置、关系、缺口和必答项的校验，样例通过校验、推给代码的话和类名表名被拦住、缺口原因、代码位置与证据片段对应、代码规模、只凭 `Job.md` 初始化、文档校验、完成标记、反馈、索引、按片段判断影响和沿用结论、换用新清单、人工改动后的 `Job.md` 照常解析、结构损坏时报出行号。
 - **未验证**：没有在真实代码上运行；没有由 Agent 按 `SKILL.md` 完整挖过一个任务；标准格式和证据文件没有用真实样例校准；同一产出目录不支持多个进程同时写。
 - **没有实现**：存储过程的结构解析器。
 
-计划缺时区或启用状态、缺任务类型、正文出现代码标识、证据片段像 SQL 却不在对照表中、像读配置却没有登记，只报警告，不拦截。对照表漏抄了某个条件，脚本查不出来。没有写进证据的表和配置，脚本也查不出来。旧文档的格式转换由 Agent 做，没有自动转换脚本。结论是否真的被证据支持，脚本判断不了，靠复核。
+计划缺时区或启用状态、缺任务类型、正文出现代码标识、有释放锁没有加锁、“处理中”之类的状态没有出口、证据片段像 SQL 却不在对照表中、像读配置却没有登记，只报警告，不拦截。对照表漏抄了某个条件，脚本查不出来。没有写进证据的表和配置，脚本也查不出来。旧文档的格式转换由 Agent 做，没有自动转换脚本。结论是否真的被证据支持，脚本判断不了，靠复核。

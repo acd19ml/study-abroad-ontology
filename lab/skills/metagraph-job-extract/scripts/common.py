@@ -22,15 +22,16 @@ EVIDENCE_KINDS = EVIDENCE_KINDS | {REGISTRY}
 CHECK_HEADER = ["编号", "项", "内容", "取法", "核实状态", "证据"]  # technical checks and shared units
 FACT_HEADER = ["编号", "位置", "内容", "取法", "核实状态", "证据"]  # facts of a task; 位置 points into the task document
 EVIDENCE_HEADER = ["证据编号", "支持什么", "位置", "关键原文"]
-RELATION_HEADER = ["源任务", "关系", "目标", "条件", "适用计划", "依据位置", "证据"]
-GAP_HEADER = ["编号", "位置", "缺什么", "不能给出的结论", "向哪里核对"]
+GAP_HEADER = ["编号", "位置", "原因", "待核项"]  # 待核项 repeats an item of the list in chapter 14 of the task document
 CONDITION_HEADER = ["证据", "条件原文", "业务含义", "去向"]  # every query condition and where it went
 METHOD_VALUES = {"抄", "转", "推", "归", "生", "约定"}
 STATES = {"已核实", "待核实", "存在冲突", "不适用", "未发现"}  # 未发现: looked, not there; 待核实: cannot tell yet
 UNPROVEN = {"未发现", "待核实"}
-RELATIONS = ["READS", "WRITES", "CALLS", "TRIGGERS", "DEPENDS_ON", "SUPPORTS"]
+# the only reasons for leaving something open; everything else is in the code and has to be read
+REASONS = {"平台登记", "环境取值", "登记资料", "业务含义", "存在冲突"}
+NO_SOURCE = "缺来源"  # written 缺来源：<仓或文件>
 
-RECORD_HEADINGS = ["## 1 事实与依据", "## 2 关系", "## 3 未核实与冲突", "## 4 技术检查", "## 5 原始标识", "## 6 证据明细"]
+RECORD_HEADINGS = ["## 1 事实与依据", "## 2 未核实与冲突", "## 3 技术检查", "## 4 证据明细"]
 SHARED_HEADINGS = ["## 1 概要", "## 2 内容", "## 3 被哪些任务引用", "## 4 仍未核实的内容", "## 5 依据区"]
 INLINE_MARKER = re.compile(
     r"〔编号\s*([^｜〕]+?)\s*｜取法\s*([^｜〕]+?)\s*｜核实状态\s*([^｜〕]+?)\s*｜证据\s*([^〕]+?)\s*〕"

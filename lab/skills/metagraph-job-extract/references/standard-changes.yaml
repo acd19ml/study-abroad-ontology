@@ -85,3 +85,49 @@
       questions: [参数和配置]
       strategies: [配置从哪里找]
       redo: [relatedConfigurations]
+- version: "0.4"
+  date: 2026-12-25
+  changes:
+    - what: 改用 S2A 通用模板的章节，取消 YAML 和原来的十四章；文件名改为 S2A-TASK-任务名称-版本
+      kind: 写法
+      questions: []
+      strategies: []
+    - what: 数据处理范围、步骤和规则、状态变化、异常、重跑、结果都移到 04 章；数据操作移到 3.3，关联配置移到 10.2
+      kind: 换位置
+      questions: [计划, 参数和配置, 处理对象, 过程和规则, 结果和关系, 失败]
+      strategies: []
+    - what: 关系、待核项和关键证据写进标准文档的 10.1 和 14 章，证据文件由六节改为四节
+      kind: 换位置
+      questions: [结果和关系]
+      strategies: []
+    - what: 增加 05 章代码架构，含入口、分层、关键类、调用链和代码规模
+      kind: 增加内容
+      questions: [代码架构]
+      strategies: [代码追到哪里]
+    - what: 增加规则目录和消费指引，由已有结论整理
+      kind: 换位置
+      questions: [消费指引]
+      strategies: []
+    - what: 增加业务粒度、表之间的关系和其他处理方
+      kind: 增加内容
+      questions: [处理对象]
+      strategies: [实体和表从哪里找]
+    - what: 每个问题写明会不会报错、能否自己恢复；必查程序中断后停在中间状态的数据
+      kind: 增加内容
+      questions: [失败]
+      strategies: [怎样不漏]
+    - what: 同一应用内必须追到 SQL 和流程节点，规则写出具体条件、临界值、空值和未命中的去向
+      kind: 改变口径
+      questions: [处理对象, 过程和规则]
+      strategies: [代码追到哪里, 规则从哪里找, 怎样不漏]
+      redo: [SEL-, RULE_, 步骤, 第七章]
+    - what: 表名须是真实的表，Java 类名不能代替；状态写原值和含义
+      kind: 改变口径
+      questions: [处理对象, 结果和关系]
+      strategies: [实体和表从哪里找]
+      redo: [relatedEntities, dataOperations, "11."]
+    - what: 未核实只用于平台登记、环境取值、登记资料、业务含义和源码不在手里
+      kind: 改变口径
+      questions: [处理对象, 过程和规则, 失败]
+      strategies: [怎样不漏]
+      redo: [IS-, RE-, potentialIssues]

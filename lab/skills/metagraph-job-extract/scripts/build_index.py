@@ -11,9 +11,9 @@ from pathlib import Path
 
 import yaml
 
-from common import PURPOSES, RELATION_HEADER, all_records, read_doc, table_rows
+from common import PURPOSES, all_records, read_doc
 from contract import TRIGGER_REF, TRIGGER_UNKNOWN
-from standard import TaskDoc, rows as items_of
+from standard import ASSETS, TaskDoc, rows as items_of
 
 
 def main() -> None:
@@ -30,7 +30,7 @@ def main() -> None:
 
     jobs, shared, deps, relations, tables = [], [], {}, [], []
     for p in all_records(out):
-        fm, body = read_doc(p)
+        fm, _ = read_doc(p)
         uid = fm.get("unit_id")
         deps[uid] = fm.get("evidence") or []
         names = fm.get("names") or {}
@@ -47,13 +47,14 @@ def main() -> None:
             doc = out / "jobs" / p.name
             if not doc.exists():
                 raise SystemExit(f"{p} 没有对应的 {doc}")
-            task = TaskDoc(doc).fields
+            parsed = TaskDoc(doc)
+            task = parsed.fields
             row.update(purpose=fm.get("purpose", ""), timing=fm.get("timing", ""), in_use=fm.get("in_use", ""), link=f"jobs/{p.name}",
                        proof=p.relative_to(out).as_posix(), code=task.get("code", ""), name=task.get("name", ""),
                        app=task.get("applicationCode", ""), plans=len(items_of(task, "scheduling")))
-            relations += [r for _, r in table_rows(body, RELATION_HEADER)]
-            tables += [{"表名": e.get("tableName"), "业务名称": e.get("entityName"), "实体编码": e.get("entityCode") or "待匹配", "任务编码": task.get("code"),
-                        "清单编号": uid, "读写": e.get("access"), "作用": "；".join(e.get("roles") or []), "扩展表": "；".join(e.get("extensionTables") or [])}
+            relations += parsed.relations
+            tables += [{"表名": e["tableName"], "业务名称": e["名称"], "实体编码": e["entityCode"] or "待匹配", "任务编码": task.get("code"),
+                        "清单编号": uid, "读写": e["读写"], "主实体": e["主实体"], "作用": e["角色与识别依据"]}
                        for e in items_of(task, "relatedEntities")]
             jobs.append(row)
         else:
@@ -65,12 +66,12 @@ def main() -> None:
         yaml.safe_dump(deps, allow_unicode=True, sort_keys=True), encoding="utf-8")
 
     with (out / "relations.csv").open("w", encoding="utf-8", newline="") as f:  # edges for import, one per row
-        w = csv.DictWriter(f, RELATION_HEADER)
+        w = csv.DictWriter(f, ASSETS)
         w.writeheader()
         w.writerows(relations)
 
     with (out / "entities.csv").open("w", encoding="utf-8", newline="") as f:  # tables of all tasks, to be matched with an entity list
-        w = csv.DictWriter(f, ["表名", "业务名称", "实体编码", "任务编码", "清单编号", "读写", "作用", "扩展表"])
+        w = csv.DictWriter(f, ["表名", "业务名称", "实体编码", "任务编码", "清单编号", "读写", "主实体", "作用"])
         w.writeheader()
         w.writerows(sorted(tables, key=lambda r: (str(r["表名"]), str(r["清单编号"]))))
 

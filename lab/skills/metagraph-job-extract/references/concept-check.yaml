@@ -1,18 +1,18 @@
 # 理解检查的题目和答案，由 scripts/concept_check.py 使用。作答前不要打开本文件。
-- q: SQL 写着 from inv.stock_reservation r，代码里还有一个 ReservationEntity 类，没有实体清单。entityCode 填什么？
-  options: {A: ReservationEntity, B: StockReservation, C: 省略}
+- q: SQL 写着 from inv.stock_reservation r，代码里还有一个 ReservationEntity 类，没有实体清单。实体编码填什么？
+  options: {A: ReservationEntity, B: StockReservation, C: 待匹配}
   answer: C
-  why: 实体编码只能取自实体清单。类名和由表名改写的名字都是推算，省略即待匹配
-- q: 任务同时更新订单主表和它的扩展表，relatedEntities 写几行？
-  options: {A: 一行，扩展表写进 extensionTables, B: 两行, C: 只写主表，不提扩展表}
+  why: 实体编码只能取自实体清单。类名和由表名改写的名字都是推算，写“待匹配”
+- q: 任务同时更新订单主表和它的扩展表，08 章怎样登记？
+  options: {A: 主表登记一行，扩展表列入支撑表, B: 两张都当作主实体登记, C: 只写主表，不提扩展表}
   answer: A
   why: 扩展表算在主表里，但要写出来
-- q: 任务按分类编码 DEMO_CHANNEL 查出一组明细，用第 1 个扩展属性与来源系统比较，命中才继续。configKey 填什么？
+- q: 任务按分类编码 DEMO_CHANNEL 查出一组明细，用第 1 个扩展属性与来源系统比较，命中才继续。配置键填什么？
   options: {A: 命中的那条明细的编码, B: DEMO_CHANNEL, C: 第 1 个扩展属性的名字}
   answer: B
-  why: 快码的 configKey 写分类编码，扩展属性的含义写进 valueRange
+  why: 快码的配置键写分类编码，扩展属性的含义写在“怎样匹配”下
 - q: 代码里写死了 if (days > 30)，30 应该写在哪里？
-  options: {A: relatedConfigurations, B: parameters, C: 规则}
+  options: {A: 关联配置, B: 任务参数, C: 规则}
   answer: C
   why: 不发版不能改的是常量，写在规则里
 - q: 调度声明里写着 arg=NORTH，入口把它解析成组织后用来选数。它是什么？
@@ -28,22 +28,38 @@
   answer: B
   why: 去掉它，处理的数据会变，所以是规则
 - q: 主要处理的是订单头表。没有业务对象清单，businessObject 填什么？
-  options: {A: 订单头表的表名, B: 省略，并在业务目的中说明处理的是订单, C: OrderHeader}
+  options: {A: 订单头表的表名, B: （空），并在说明中写明处理的是订单, C: OrderHeader}
   answer: B
   why: 业务对象是实体的上一级，编码只能取自登记资料
 - q: 任务只读取快码表来判断是否放行。这张表登记在哪里？
-  options: {A: relatedEntities, B: relatedConfigurations, C: 两处都写}
+  options: {A: 核心实体, B: 关联配置, C: 两处都写}
   answer: B
   why: 只读取的快码、参数表是配置。任务本身就是维护它的，才登记为关联表
 - q: 重试超过 5 次的记录不再被选中，也不报错。怎样处理？
-  options: {A: 写进 potentialIssues, B: 属于正常结束，不用写, C: 只写在规则里}
+  options: {A: 写进问题一览, B: 属于正常结束，不用写, C: 只写在规则里}
   answer: A
   why: 该处理却停住了，业务会来问。规则写次数上限，异常写停住的后果
-- q: DAO 的查询写着 select * from StockLocator，仓里另有映射文件，说明它对应 inv.stock_locator。tableName 填什么？
+- q: DAO 的查询写着 select * from StockLocator，仓里另有映射文件，说明它对应 inv.stock_locator。表名填什么？
   options: {A: StockLocator, B: inv.stock_locator, C: "object:StockLocator"}
   answer: B
   why: 找到了映射就写真实表名。找不到映射时才写 object:StockLocator
-- q: 任务调用另一个服务的接口，对方内部会更新库存表。库存表要不要登记？
+- q: 任务调用另一个应用的接口，对方内部会更新库存表。库存表要不要登记？
   options: {A: 要，任务间接改了它, B: 不要，关系里写 CALLS}
   answer: B
   why: 只登记本任务直接读写的表，对方内部由对应资产维护
+- q: 取数方法是 TaskDao.findWaiting，参数和返回值都是 TaskProcessVO，对应的 Mapper XML 就在仓里。表名填什么？
+  options: {A: "object:TaskProcessVO", B: 打开 Mapper XML 抄 SQL 里的表名, C: 写未核实}
+  answer: B
+  why: VO 是 Java 类名。SQL 在手里就要读，object 只用于查询语句里写的就是对象名、又没有映射的情况
+- q: 查询条件写在 DAO 对应的 XML 里，XML 在仓里，但你还没有打开。规则怎样写？
+  options: {A: 写“具体条件取决于 DAO 实现”, B: 写未核实并列入待核清单, C: 打开 XML，把每个条件写成规则}
+  answer: C
+  why: 读者看不到代码。未核实只用于代码里查不到或源码不在手里的内容
+- q: 任务按流程名称启动流程引擎，流程定义和节点代码都在同一个应用里。追到哪里为止？
+  options: {A: 追到启动流程的那一行, B: 展开到每个节点的查询和写入, C: 写明流程名称即可}
+  answer: B
+  why: 同一个应用内必须追到底，只有调用别的应用才停
+- q: 任务先把记录改为“处理中”，处理完再改为“完成”。程序在中间被重启，下次只取“待处理”的。要写什么？
+  options: {A: 记录会停在处理中，写进问题一览, B: 重启后会继续，不用写, C: 只写状态变化}
+  answer: A
+  why: 中间状态没有出口，不报错也不会自己恢复，业务会来问
