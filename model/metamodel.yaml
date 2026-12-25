@@ -2,7 +2,7 @@
 # 字段与关系的可读表格由 model/metamodel.py 生成到 docs/design/implementation/generated/metamodel.md，不手改生成的文件。
 #
 # 节点 nodes
-#   name 名称；cell 所在的格（领域-环节）；source 来源：authored 人工编写 / collected 从代码或数据库采集
+#   name 名称；cell 所在的格（架构层面-环节）；source 来源：authored 人工编写 / collected 从代码或数据库采集
 #   id 编号的写法；when 同一编号前缀下用哪个字段区分类型；owner 不单独编号的成员所属的节点
 #   说明：definition 定义；include_when 怎样判断是；exclude 不包括什么；example 例子
 #   fields：type 见 types；required 是否必填；required_when 何时必填 {字段: [取值]}，null 表示该字段未填，“关系.字段”表示所连节点的字段

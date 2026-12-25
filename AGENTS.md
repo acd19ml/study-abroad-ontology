@@ -38,12 +38,7 @@
 
 ### 白皮书
 
-白皮书（根目录 HTML）是可以修订的方法论框架。同时满足以下两条的，登记为修订建议：
-
-1. 换一个项目或业务仍然成立，不是本产品的需求、设计或技术选型。
-2. 白皮书没有写、写错了，或照着做会漏掉、做错。
-
-登记时写明位置、问题、修订内容和实践依据；还没有实践过的注明“未验证”。用户采纳后才改白皮书：内容并入正文，升版本号，核对所有的图（Q-090）。
+白皮书（根目录 HTML）是可以修订的方法论框架。登记修订建议或修改正文前，先读[白皮书标准](docs/standards/whitepaper.md)：换一个项目仍成立的做法、企业落地的难点和概念的定义才写；用户采纳并审阅全文后才改正文。
 
 ## 文档的边界
 
@@ -55,10 +50,10 @@
 | PRD | 要什么、为什么、怎样算做到、何时发布 | 接口、表、技术做法 |
 | `GLOSSARY.md` | 业务术语的唯一定义 | 需求、规则 |
 | `docs/adr/` | 已确认且难以回退的决定；正文写后不改 | 日常设计 |
-| `docs/standards/` | 各类内容的核心问题、判断原则、边界判例；改动该类内容前必须先读。已有[需求](docs/standards/requirements.md)、[架构](docs/standards/architecture.md)、[接口](docs/standards/interfaces.md)、[数据表](docs/standards/data-tables.md)、[模块](docs/standards/modules.md)、[元模型](docs/standards/metamodel.md)、[语义挖掘](docs/standards/semantic-mining.md)、[语义消费](docs/standards/semantic-consumption.md) | 进度、讨论过程 |
+| `docs/standards/` | 各类内容的核心问题、判断原则、边界判例；改动该类内容前必须先读。已有[需求](docs/standards/requirements.md)、[架构](docs/standards/architecture.md)、[接口](docs/standards/interfaces.md)、[数据表](docs/standards/data-tables.md)、[模块](docs/standards/modules.md)、[元模型](docs/standards/metamodel.md)、[语义挖掘](docs/standards/semantic-mining.md)、[语义消费](docs/standards/semantic-consumption.md)、[白皮书](docs/standards/whitepaper.md) | 进度、讨论过程 |
 | `docs/design/` | 怎样实现，以及理由；从抽象到具体分 `proposal/`、`architecture/`、`implementation/` 三层，见[目录](docs/design/README.md) | 进度、讨论过程、白皮书和外部文章的引用 |
 | `.scratch/` 工单 | 任务、进度、完成情况；格式见 `docs/agents/` | 新的需求或设计决定 |
-| `docs/whitepaper/revisions.md` | 白皮书的问题和修订建议 | 本产品的需求 |
+| `docs/whitepaper/` | `revisions.md` 写白皮书的问题和修订建议，`next-version.md` 放已同意、待写入的内容 | 本产品的需求 |
 
 - 事实只来自用户的陈述和用户提供的材料（合同 V3）。与文档不一致时，以用户最新的陈述为准。
 - `external-docs/` 和 Git 标签 `archive/pre-prd` 只供参考，不作依据；不使用 `/Users/mac/workspace/留学申请/` 的材料。
