@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build index.md, relations.csv and _state/dependency-index.yaml from the finished documents.
+"""Build index.md, relations.csv, entities.csv and _state/dependency-index.yaml from the finished documents.
 
 Usage: python build_index.py --out <产出目录>
 """
@@ -28,7 +28,7 @@ def main() -> None:
         state = yaml.safe_load(pp.read_text(encoding="utf-8")) or {}
         progress = state.get("units", {})
 
-    jobs, shared, deps, relations = [], [], {}, []
+    jobs, shared, deps, relations, tables = [], [], {}, [], []
     for p in all_records(out):
         fm, body = read_doc(p)
         uid = fm.get("unit_id")
@@ -52,6 +52,9 @@ def main() -> None:
                        proof=p.relative_to(out).as_posix(), code=task.get("code", ""), name=task.get("name", ""),
                        app=task.get("applicationCode", ""), plans=len(items_of(task, "scheduling")))
             relations += [r for _, r in table_rows(body, RELATION_HEADER)]
+            tables += [{"表名": e.get("tableName"), "业务名称": e.get("entityName"), "实体编码": e.get("entityCode") or "待匹配", "任务编码": task.get("code"),
+                        "清单编号": uid, "读写": e.get("access"), "作用": "；".join(e.get("roles") or []), "扩展表": "；".join(e.get("extensionTables") or [])}
+                       for e in items_of(task, "relatedEntities")]
             jobs.append(row)
         else:
             row.update(type=fm.get("unit_type", ""))
@@ -66,7 +69,14 @@ def main() -> None:
         w.writeheader()
         w.writerows(relations)
 
+    with (out / "entities.csv").open("w", encoding="utf-8", newline="") as f:  # tables of all tasks, to be matched with an entity list
+        w = csv.DictWriter(f, ["表名", "业务名称", "实体编码", "任务编码", "清单编号", "读写", "作用", "扩展表"])
+        w.writeheader()
+        w.writerows(sorted(tables, key=lambda r: (str(r["表名"]), str(r["清单编号"]))))
+
     banner = []
+    if unmatched := {r["表名"] for r in tables if r["实体编码"] == "待匹配"}:
+        banner += [f"> 有 {len(unmatched)} 张表的实体编码待匹配，见 [表清单](entities.csv)。", ""]
     if state.get("unfinished_checks"):
         banner += ["> **这不一定是全部任务。** 清单中没有完成的检查项：", *(f"> - {x}" for x in state["unfinished_checks"]), ""]
     if any((state.get("not_mined") or {}).values()):

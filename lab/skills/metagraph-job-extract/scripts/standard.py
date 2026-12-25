@@ -1,4 +1,4 @@
-"""The task document format: ScheduledTask of the enterprise semantic standard (V0.2 review draft).
+"""The task document format: ScheduledTask of the enterprise semantic standard (V0.3 review draft).
 
 Chapter 1 holds the structured data as one YAML block; the other chapters expand it, one section per listed item.
 Rules are described in references/doc-template.md; keep the two in sync.
@@ -12,7 +12,7 @@ import yaml
 
 from common import _tables
 
-STANDARD_VERSION = "0.2"
+STANDARD_VERSION = "0.3"
 # field -> (type, required)
 MAIN = {"code": ("text", True), "name": ("text", True), "nameEn": ("text", False), "description": ("text", True),
         "aliases": ("texts", False), "tags": ("texts", False), "productCode": ("text", False),
@@ -26,18 +26,18 @@ SCHEDULING = {"scheduleKey": ("text", True), "scheduleType": ("text", True), "sc
               "enabled": ("bool", False), "parameterBindings": ("map", False)}
 PARAMETERS = {"code": ("text", True), "name": ("text", True), "description": ("text", True), "dataType": ("text", True),
               "required": ("bool", False), "defaultValue": ("any", False), "valueRange": ("text", False)}
-ENTITIES = {"code": ("text", True), "entityName": ("text", True), "entityCode": ("text", False), "tableName": ("text", False),
+ENTITIES = {"tableName": ("text", True), "entityName": ("text", True), "entityCode": ("text", False), "extensionTables": ("texts", False),
             "roles": ("texts", True), "access": ("text", True), "keyAttributes": ("texts", False), "description": ("text", True)}
 CONFIGURATIONS = {"configKey": ("text", True), "configName": ("text", True), "configType": ("text", True), "applicableScope": ("text", False),
                   "valueRange": ("text", True), "description": ("text", True), "misconfigurationImpact": ("text", True), "pageCode": ("text", False)}
 LOGIC = {"logicKey": ("text", True), "logicName": ("text", True), "description": ("text", True), "tags": ("texts", False)}
-DATA_OPERATIONS = {"code": ("text", True), "name": ("text", True), "entity": ("text", True), "action": ("text", True),
+DATA_OPERATIONS = {"code": ("text", True), "name": ("text", True), "tableName": ("text", True), "action": ("text", True),
                    "description": ("text", True), "tags": ("texts", False)}
 ISSUES = {"problemKey": ("text", True), "problemName": ("text", True), "errorCode": ("text", False), "description": ("text", True), "tags": ("texts", False)}
 # list field -> (its key, fields of one row, field holding the title, chapter, points every section must cover)
 ROWS = {"scheduling": ("scheduleKey", SCHEDULING, None, "三", ("启动时间", "处理范围", "生效情况")),
         "parameters": ("code", PARAMETERS, "name", "四", ("作用", "取值", "不传时")),
-        "relatedEntities": ("code", ENTITIES, "entityName", "五", ("在任务中的作用", "用到的数据", "与其他数据的关系")),
+        "relatedEntities": ("tableName", ENTITIES, "entityName", "五", ("在任务中的作用", "用到的数据", "与其他数据的关系")),
         "relatedConfigurations": ("configKey", CONFIGURATIONS, "configName", "六", ("控制什么", "怎样匹配", "各取值的结果", "未配置或配错")),
         "dataOperations": ("code", DATA_OPERATIONS, "name", "十", ("实体与操作", "操作条件", "频次", "失败影响")),
         "potentialIssues": ("problemKey", ISSUES, "problemName", "十二", ("现象", "发生条件", "错误码", "数据状态", "怎么处理"))}
@@ -46,6 +46,7 @@ ENUMS = {("scheduling", "scheduleType"): ("CRON", "FIXED_RATE", "FIXED_DELAY", "
          ("relatedEntities", "access"): ("READ", "WRITE", "READ_WRITE"),
          ("relatedConfigurations", "configType"): ("LOOKUP", "VALUE_LIST", "CONFIG_ITEM", "OTHER"),
          ("dataOperations", "action"): ("READ", "INSERT", "UPDATE", "DELETE")}
+TABLE = re.compile(r"(?:object:\S+|[^\sA-Z]+)")  # object:X while only the object name of a query is known
 CATEGORIES = ("PERIOD", "REF")
 TYPES = {"text": (str, "文本；数字、日期等须加引号"), "texts": (list, "文本列表"), "rows": (list, "列表"),
          "map": (dict, "键值对象"), "bool": (bool, "true 或 false")}
@@ -231,7 +232,7 @@ class TaskDoc:
         errors += self.check_body()
 
         known = {str(r.get(row[0])) for n, row in ROWS.items() for r in rows(self.fields, n)}
-        known |= {x for r in rows(self.fields, "relatedEntities") for x in (*IDENTIFIER.findall(str(r.get("tableName"))), str(r.get("entityCode")), *(r.get("keyAttributes") or []))}
+        known |= {x for r in rows(self.fields, "relatedEntities") for x in (*IDENTIFIER.findall(f"{r.get('tableName')} {r.get('extensionTables')}"), str(r.get("entityCode")), *(r.get("keyAttributes") or []))}
         raw = {n for i, lv, t in self.heads for n in range(i, i + 1 + len(self.section(i, lv).splitlines()))
                if t == ATTRIBUTE_HEAD or (lv == 1 and t.split("、")[0] in RAW_CHAPTERS)}
         texts = [("description", self.fields.get("description")), ("processingLogic.description", self.logic.get("description")),
@@ -245,11 +246,11 @@ class TaskDoc:
     def check_links(self, open_positions: set[str]) -> list[str]:
         """Entities, operations, configurations and the switch must agree with each other."""
         errors, used = [], {}
-        entities = {e.get("code"): e for e in rows(self.fields, "relatedEntities")}
+        entities = {e.get("tableName"): e for e in rows(self.fields, "relatedEntities")}
         for o in rows(self.fields, "dataOperations"):
-            used.setdefault(o.get("entity"), set()).add("READ" if o.get("action") == "READ" else "WRITE")
-            if o.get("entity") and o["entity"] not in entities:
-                errors.append(f"dataOperations.{o.get('code')}.entity：{o['entity']} 没有在 relatedEntities 中登记")
+            used.setdefault(o.get("tableName"), set()).add("READ" if o.get("action") == "READ" else "WRITE")
+            if o.get("tableName") and o["tableName"] not in entities:
+                errors.append(f"dataOperations.{o.get('code')}.tableName：{o['tableName']} 没有在 relatedEntities 中登记")
         for code, e in entities.items():
             at = f"relatedEntities.{code}"
             done = used.get(code, set())
@@ -257,8 +258,10 @@ class TaskDoc:
                 errors.append(f"{at}：没有对应的 dataOperations")
             elif e.get("access") and set(re.findall("READ|WRITE", e["access"])) != done:
                 errors.append(f"{at}.access：与 dataOperations 中的读写不一致")
-            if not e.get("entityCode") and not e.get("tableName") and not {f"{at}.entityCode", f"{at}.tableName"} & open_positions:
-                errors.append(f"{at}：实体编码和表名都没有，须在证据文件写明缺口")
+            if not TABLE.fullmatch(str(code)):
+                errors.append(f"{at}：表名统一用小写，不含空格；只知道查询中的对象名时写 object:对象名")
+            if str(code).startswith("object:") and f"{at}.tableName" not in open_positions:
+                errors.append(f"{at}：还没有查到表名，须在证据文件写明缺口（位置 {at}.tableName）")
         switch = str(self.fields.get("switchConfig") or "")
         if switch and not any(str(c.get("configKey")) in switch for c in rows(self.fields, "relatedConfigurations")):
             errors.append("switchConfig 中的开关没有在 relatedConfigurations 中登记")

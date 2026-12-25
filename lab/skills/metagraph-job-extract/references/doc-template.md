@@ -1,8 +1,8 @@
 # 标准文档 jobs/<清单编号>.md
 
-格式来自企业《定时任务业务语义标准》（V0.2 评审稿）。第一章是结构化信息，用 YAML 写结论；其余各章逐条展开。字段名、枚举和标题照写，不增加标准之外的内容。证据写在同名的证据文件中，见 [evidence-template.md](evidence-template.md)。
+格式来自企业《定时任务业务语义标准》（V0.3 评审稿）。第一章是结构化信息，用 YAML 写结论；其余各章逐条展开。字段名、枚举和标题照写，不增加标准之外的内容。证据写在同名的证据文件中，见 [evidence-template.md](evidence-template.md)。
 
-`scripts/standard.py` 按本文件校验，改动时两边同步，并登记到 [standard-changes.yaml](standard-changes.yaml)。
+`scripts/standard.py` 按本文件校验，各字段的含义和来源见 [concepts.md](concepts.md)。改动时两边同步，并登记到 [standard-changes.yaml](standard-changes.yaml)。
 
 ## YAML 与章节的对应
 
@@ -11,7 +11,7 @@
 | 主类字段 | 二 | 固定四节，后两节按字段有无 | — |
 | `scheduling` | 三 | `## 3.1 【scheduleKey】短名` | 启动时间、处理范围、生效情况 |
 | `parameters` | 四 | `## 4.1 【code】name` | 作用、取值、不传时 |
-| `relatedEntities` | 五 | `## 5.1 【code】entityName` | 在任务中的作用、用到的数据、与其他数据的关系 |
+| `relatedEntities` | 五 | `## 5.1 【tableName】entityName` | 在任务中的作用、用到的数据、与其他数据的关系 |
 | `relatedConfigurations` | 六 | `## 6.1 【configKey】configName` | 控制什么、怎样匹配、各取值的结果、未配置或配错 |
 | `processingLogic` | 七、八、九 | 第九章 `## 9.1 步骤名称` | — |
 | `dataOperations` | 十 | `## 10.1 【code】name` | 实体与操作、操作条件、频次、失败影响 |
@@ -37,10 +37,10 @@ nameEn: Schedule Invoice Delivery    # 已登记的英文名
 description: 每天为到了寄送日的待寄发票安排寄送，没有地址的跳过并等待补充   # 必填。目的、触发方式、范围、关键条件、结果和必要的例外
 aliases: [发票寄送]                   # 已确认的简称、旧名、调度配置中的显示名
 tags: [发票, 寄送]
-productCode: LIB_PRODUCT
+productCode: LIB_PRODUCT              # 只取自登记资料，没有就省略
 applicationCode: LIB                  # 必填。承担业务处理的应用，不是调度平台
-businessObject: Invoice               # 分不出主次时不写
-taskType: BILLING                     # 没有统一字典时不写；不写 CRON 或框架名
+businessObject: BO_INVOICE            # 业务对象编码，不是实体编码或表名；只取自登记资料，没有就省略
+taskType: BILLING                     # 只取自企业的分类字典，没有就省略；不写 CRON 或框架名
 category: PERIOD                      # PERIOD 按周期执行；REF 没有自己的周期，由其他流程触发。触发方式未知就省略并写缺口
 carrier: 发票表，待寄送的由本任务处理，已作废的由运维页面处理   # 任务数据在哪，凭什么区分各处理方
 switchConfig: lib.invoice.send.enabled，默认打开；关闭后发票不再寄出   # 开关键、默认值、关闭的业务后果、牵连的其他业务
@@ -61,17 +61,17 @@ parameters:                           # 任务真正用到的输入
     required: false                   # 规则明确时写
     defaultValue: ALL                 # 固定默认值，保留类型；算出来的写在正文
     valueRange: 组织编码，或 ALL 代表全部
-relatedEntities:                      # 直接读写的业务数据
-  - code: ENT_INVOICE                 # 必填。ENT_对象
-    entityName: 发票                  # 必填
-    entityCode: Invoice               # 已登记的编码；查不到省略并写缺口
-    tableName: lib_invoice            # 实际表名；查不到省略并写缺口
+relatedEntities:                      # 直接读写的业务数据表，一张主表一项
+  - tableName: lib.invoice            # 必填。SQL 中的实际表名，小写，有 schema 就带上；只知道对象名时写 object:对象名
+    entityName: 发票                  # 必填。依次取登记名称、表注释、代码注释，都没有时归纳
+    entityCode: Invoice               # 只取自实体清单；没有清单或没匹配上就省略，不用类名代替
+    extensionTables: [lib.invoice_ext]    # 随主表读写的扩展表，不单独成项
     roles: [TARGET, CRITERIA, RESULT] # 必填。TARGET、CRITERIA、RESULT、REFERENCE
     access: READ_WRITE                # 必填。READ、WRITE、READ_WRITE，与 dataOperations 一致
-    keyAttributes: [status, address]
+    keyAttributes: [status, address]  # 数据库字段名
     description: 本任务挑选并更新的对象   # 必填
 relatedConfigurations:                # 会改变是否处理、处理哪些或怎样处理的配置
-  - configKey: lib.invoice.send.enabled   # 必填。真实的键，不写常量名
+  - configKey: lib.invoice.send.enabled   # 必填。真实的键，不写常量名；快码写分类编码
     configName: 发票寄送开关           # 必填
     configType: CONFIG_ITEM           # 必填。LOOKUP、VALUE_LIST、CONFIG_ITEM、OTHER
     applicableScope: 全局             # 有依据才写；按多个维度匹配时写全
@@ -87,13 +87,13 @@ processingLogic:
 dataOperations:                       # 对一个实体的一种读、写或删为一项
   - code: OP_READ_INVOICE             # 必填。OP_动作_对象
     name: 读取待寄发票                # 必填
-    entity: ENT_INVOICE               # 必填。引用 relatedEntities
+    tableName: lib.invoice            # 必填。引用 relatedEntities
     action: READ                      # 必填。READ、INSERT、UPDATE、DELETE
     description: 选出待寄送的发票      # 必填
     tags: [发票]
   - code: OP_UPDATE_INVOICE
     name: 更新发票寄送状态
-    entity: ENT_INVOICE
+    tableName: lib.invoice
     action: UPDATE
     description: 把有地址的发票改为已安排
 potentialIssues:                      # 一种能识别的问题为一项
@@ -144,9 +144,9 @@ potentialIssues:                      # 一种能识别的问题为一项
 
 # 五、关联实体与表
 
-## 5.1 【ENT_INVOICE】发票
+## 5.1 【lib.invoice】发票
 
-**在任务中的作用**　任务挑选并更新的对象，存放在 lib_invoice 表。
+**在任务中的作用**　任务挑选并更新的对象，一条记录是一张发票。
 
 **用到的数据**　状态用来挑选，地址用来判断能否寄送，处理后更新状态。
 
@@ -209,7 +209,7 @@ flowchart LR
 
 | 实体编码 | 实体名称 | 属性编码 | 属性名称 | 属性类型 | 参与说明 |
 |---|---|---|---|---|---|
-| Invoice | 发票 | address | 收件地址 | String | 不能为空 |
+| Invoice | 发票 |  | 收件地址（address） | String | 不能为空 |
 
 # 十、数据操作
 
@@ -281,6 +281,7 @@ flowchart LR
 
 - 没有标“必填”的字段，不适用或没有依据就整行省略，不写“未知”“无”。
 - 必填内容查不到时也省略，在证据文件中把该位置写成“待核实”并列入缺口，状态写“部分完成（缺来源）”。类型未知不写 OTHER。
+- 产品、业务对象、任务业务类型和实体编码只能取自登记资料，填了就必须有“登记资料”类证据；没有就省略，不算缺必填内容。
 - 正文的固定要点不能省，查不到写“未核实”和缺什么。按需的要点没有内容就不写：限制条件、优先级、其他处理方、当前值与维护位置。
 - 计划缺时区或启用状态时，证据文件写明缺口，如位置 `scheduling.send-invoice-north.timeZone`。
 - 不同环境或版本的计划分开写。无法判断是不是同一条时，保留两条并标“存在冲突”。
@@ -295,6 +296,6 @@ flowchart LR
 - “适用条件”“规则内容”“规则结果”必填，结果要分别写命中和未命中。
 - SQL 的筛选条件也是规则，写在选数步骤下，见 [where-to-look.md](where-to-look.md)。
 - 判断、公式和例外只写在规则中，其他章节引用规则编码。用到配置的，写出 `configKey`。
-- “关联实体属性”不涉及就省略整节；编码查不到留空。
+- “关联实体属性”不涉及就省略整节；实体编码和属性编码只取自登记资料，没有就留空，数据库字段名写在属性名称后的括号里。
 
 正文用业务语言。类名、状态原值和方法名写到证据文件第 5 节。可以出现原值的只有：YAML 中的字段、各项的编码、第五章的表名、第六章的配置键、第十二章的错误码和“关联实体属性”中的编码。

@@ -1,0 +1,49 @@
+# 理解检查的题目和答案，由 scripts/concept_check.py 使用。作答前不要打开本文件。
+- q: SQL 写着 from inv.stock_reservation r，代码里还有一个 ReservationEntity 类，没有实体清单。entityCode 填什么？
+  options: {A: ReservationEntity, B: StockReservation, C: 省略}
+  answer: C
+  why: 实体编码只能取自实体清单。类名和由表名改写的名字都是推算，省略即待匹配
+- q: 任务同时更新订单主表和它的扩展表，relatedEntities 写几行？
+  options: {A: 一行，扩展表写进 extensionTables, B: 两行, C: 只写主表，不提扩展表}
+  answer: A
+  why: 扩展表算在主表里，但要写出来
+- q: 任务按分类编码 DEMO_CHANNEL 查出一组明细，用第 1 个扩展属性与来源系统比较，命中才继续。configKey 填什么？
+  options: {A: 命中的那条明细的编码, B: DEMO_CHANNEL, C: 第 1 个扩展属性的名字}
+  answer: B
+  why: 快码的 configKey 写分类编码，扩展属性的含义写进 valueRange
+- q: 代码里写死了 if (days > 30)，30 应该写在哪里？
+  options: {A: relatedConfigurations, B: parameters, C: 规则}
+  answer: C
+  why: 不发版不能改的是常量，写在规则里
+- q: 调度声明里写着 arg=NORTH，入口把它解析成组织后用来选数。它是什么？
+  options: {A: 参数, B: 配置, C: 计划}
+  answer: A
+  why: 启动时传入并被使用的是参数，这条计划的取值写在 parameterBindings
+- q: 查询条件是 create_time < now() - 3，业务上叫“超过 3 天算超期”。它是什么？
+  options: {A: 一条计划, B: 一条规则, C: 一项配置}
+  answer: B
+  why: 它决定处理哪些数据，不决定任务什么时候启动
+- q: 查询带着 status = 'W'，程序里没有对应的 if。要不要写成规则？
+  options: {A: 不用，它只是查询条件, B: 要}
+  answer: B
+  why: 去掉它，处理的数据会变，所以是规则
+- q: 主要处理的是订单头表。没有业务对象清单，businessObject 填什么？
+  options: {A: 订单头表的表名, B: 省略，并在业务目的中说明处理的是订单, C: OrderHeader}
+  answer: B
+  why: 业务对象是实体的上一级，编码只能取自登记资料
+- q: 任务只读取快码表来判断是否放行。这张表登记在哪里？
+  options: {A: relatedEntities, B: relatedConfigurations, C: 两处都写}
+  answer: B
+  why: 只读取的快码、参数表是配置。任务本身就是维护它的，才登记为关联表
+- q: 重试超过 5 次的记录不再被选中，也不报错。怎样处理？
+  options: {A: 写进 potentialIssues, B: 属于正常结束，不用写, C: 只写在规则里}
+  answer: A
+  why: 该处理却停住了，业务会来问。规则写次数上限，异常写停住的后果
+- q: DAO 的查询写着 select * from StockLocator，仓里另有映射文件，说明它对应 inv.stock_locator。tableName 填什么？
+  options: {A: StockLocator, B: inv.stock_locator, C: "object:StockLocator"}
+  answer: B
+  why: 找到了映射就写真实表名。找不到映射时才写 object:StockLocator
+- q: 任务调用另一个服务的接口，对方内部会更新库存表。库存表要不要登记？
+  options: {A: 要，任务间接改了它, B: 不要，关系里写 CALLS}
+  answer: B
+  why: 只登记本任务直接读写的表，对方内部由对应资产维护

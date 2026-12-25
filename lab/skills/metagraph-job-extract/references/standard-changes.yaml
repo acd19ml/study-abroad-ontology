@@ -63,3 +63,25 @@
       kind: 增加内容
       questions: [过程和规则]
       strategies: [规则从哪里找]
+- version: "0.3"
+  date: 2026-12-25
+  changes:
+    - what: 关联实体以表名为标识，取消自编的 code；dataOperations 的 entity 改为 tableName
+      kind: 写法
+      questions: []
+      strategies: []
+    - what: 实体指登记过的业务主表，编码只能取自登记资料；没有登记资料的省略，视为待匹配
+      kind: 改变口径
+      questions: [处理对象, 结果和关系]
+      strategies: [实体和表从哪里找]
+      redo: [relatedEntities]
+    - what: 业务对象、产品、任务业务类型只能取自登记资料，不填实体编码或自编的值
+      kind: 改变口径
+      questions: [概要]
+      strategies: []
+      redo: [businessObject, productCode, taskType]
+    - what: 快码的 configKey 写分类编码
+      kind: 改变口径
+      questions: [参数和配置]
+      strategies: [配置从哪里找]
+      redo: [relatedConfigurations]

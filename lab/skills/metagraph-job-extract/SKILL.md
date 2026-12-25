@@ -16,6 +16,7 @@ description: 解析定时任务清单 Job.md，逐个任务读代码，按企业
 | 任务清单 | `Job.md` |
 | 代码仓 | 与 `Job.md` 中的基线一致；含公共组件仓 |
 | 存储过程源码（可选） | `Job.md`“发现情况”中登记过的数据库快照或离线导出，用同一份 |
+| 登记资料（可选） | 实体、业务对象、应用和产品、页面清单，有哪份用哪份，固定一份副本并在 `run.sources` 登记。都没有也能运行：相应编码省略，实体编码待匹配 |
 | 筛选（可选） | 只挖某几类用途，默认全部 |
 
 每个任务产出两份同名文件：
@@ -25,18 +26,20 @@ description: 解析定时任务清单 Job.md，逐个任务读代码，按企业
 | `jobs/<清单编号>.md` | 标准文档：第一章是 YAML 结构化信息，其余十三章逐条展开 | [references/doc-template.md](references/doc-template.md) |
 | `evidence/<清单编号>.md` | 证据文件：每条事实的依据、关系、缺口和技术检查 | [references/evidence-template.md](references/evidence-template.md) |
 
-产出目录另有 `index.md`、`relations.csv`、`shared/`、`runs/`、`feedback.yaml` 和 `_state/`，与清单的产出目录分开。脚本需要 Python 3、PyYAML、git。
+产出目录另有 `index.md`、`relations.csv`、`entities.csv`（全部表及实体匹配情况）、`shared/`、`runs/`、`feedback.yaml` 和 `_state/`，与清单的产出目录分开。脚本需要 Python 3、PyYAML、git。
 
 ## 步骤
 
-1. **固定清单**：`python scripts/progress.py init --state <产出目录>/_state --list <Job.md> --repos <仓库编号>=<路径> ... [--only-purpose 业务]`。
+1. **弄清概念**：读 [references/concepts.md](references/concepts.md)，再运行 `python scripts/concept_check.py` 作答并用 `--answers` 判分。作答前不看 `concept-check.yaml`。
+   完成标准：全部答对。
+2. **固定清单**：`python scripts/progress.py init --state <产出目录>/_state --list <Job.md> --repos <仓库编号>=<路径> ... [--only-purpose 业务]`。
    只取“选择”为“纳入”的任务。`Job.md` 会复制到 `_state/Job.md`，之后只读这一份。输出中的提醒和未完成的检查项记入运行汇总。在 `runs/<运行编号>.md` 写下清单指纹、代码快照、skill 版本、模型和运行类型。续跑、代码变化或标准改版时再读 [references/incremental.md](references/incremental.md)。
    完成标准：`python scripts/progress.py next --state ...` 列出的就是本次要做的单元。
-2. **共用单元**：按 `next` 的顺序逐个处理，内容见 [references/shared-units.md](references/shared-units.md)。
+3. **共用单元**：按 `next` 的顺序逐个处理，内容见 [references/shared-units.md](references/shared-units.md)。
    完成标准：`next` 中不再有共用单元。
-3. **任务**：按 `next` 的顺序逐个处理，业务任务在前。一次只做一个任务，步骤见 [references/job-procedure.md](references/job-procedure.md)。
+4. **任务**：按 `next` 的顺序逐个处理，业务任务在前。一次只做一个任务，步骤见 [references/job-procedure.md](references/job-procedure.md)。
    完成标准：`next` 没有输出。
-4. **收尾**：`python scripts/build_index.py --out <产出目录>`，补全运行汇总：完成、部分完成、失败的单元及原因，反馈项，清单待澄清项对结论的影响。
+5. **收尾**：`python scripts/build_index.py --out <产出目录>`，补全运行汇总：完成、部分完成、失败的单元及原因，反馈项，清单待澄清项对结论的影响，实体编码待匹配的表有多少张。
    完成标准：向用户说明各状态数量；清单有未完成的检查项或待定对象时，说明这不一定是全部任务。
 
 ## 单元循环
@@ -64,4 +67,5 @@ description: 解析定时任务清单 Job.md，逐个任务读代码，按企业
 10. 发现漏掉的任务、需要拆分或归并的任务、错误的入口，用 `progress.py feedback` 记录，继续当前任务。不改清单，不自行新增任务。
 11. 规则不只来自 `if else`。SQL 的筛选、关联、更新前提、去重和取数上限凡影响处理哪些数据或结果的，都写成规则，并在证据文件的查询条件对照表中逐条登记。见 [references/where-to-look.md](references/where-to-look.md)。
 12. 任务直接读写的实体和表、影响处理行为的配置必须登记；一项都没有时写明查过哪里。配置的当前值没有环境依据就写“未核实”。
-13. 产物中不写密钥、个人信息和业务数据；联系方式只写角色。
+13. 分清来源：实体编码、业务对象、产品和任务业务类型只取自登记资料，不从类名、表名推算；代码里的 Entity、BO 类不是实体，也不是业务对象。
+14. 产物中不写密钥、个人信息和业务数据；联系方式只写角色。

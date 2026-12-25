@@ -17,6 +17,8 @@ from contract import (EVIDENCE_KINDS, PURPOSES, SHARED_TYPES, content_hash, git_
 SKILL_DIR = Path(__file__).resolve().parent.parent
 REFERENCES = SKILL_DIR / "references"
 
+REGISTRY = "登记资料"  # lists handed over from the asset catalogue; the only proof for codes the code base does not hold
+EVIDENCE_KINDS = EVIDENCE_KINDS | {REGISTRY}
 CHECK_HEADER = ["编号", "项", "内容", "取法", "核实状态", "证据"]  # technical checks and shared units
 FACT_HEADER = ["编号", "位置", "内容", "取法", "核实状态", "证据"]  # facts of a task; 位置 points into the task document
 EVIDENCE_HEADER = ["证据编号", "支持什么", "位置", "关键原文"]

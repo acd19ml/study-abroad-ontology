@@ -1,7 +1,7 @@
 # metagraph-job-extract（给维护者看）
 
-- skill 版本：0.8
-- 依据《定时任务语义抽取 skill 设计方案》v0.23 的业务语义挖掘部分。
+- skill 版本：0.9
+- 依据《定时任务语义抽取 skill 设计方案》v0.24 的业务语义挖掘部分。
 - 发现任务的部分已移到 `metagraph-job-inventory`，两者只通过 `Job.md` 衔接，见 [references/handoff.md](references/handoff.md)。
 
 | 文件 | 作用 |
@@ -11,14 +11,23 @@
 | `scripts/standard.py` | 标准文档的字段、枚举、章节和规则写法 |
 | `scripts/validate_doc.py` | 把标准文档和证据文件放在一起校验；第一档检查项从 `extension-dims.md` 读取 |
 | `scripts/impact.py` | 证据哈希、代码变化影响的单元、标准改版的重做范围、可沿用结论 |
-| `scripts/build_index.py` | 生成索引和可导入的关系列表 `relations.csv` |
+| `scripts/build_index.py` | 生成索引、可导入的关系列表 `relations.csv` 和表清单 `entities.csv` |
 | `scripts/search_writers.py`、`scripts/extract_comments.py`、`scripts/stable_id.py` | 查写入方、取注释、算编号 |
 | `references/doc-template.md` | 标准文档格式；改动时同步 `scripts/standard.py` |
+| `references/concepts.md` | 每个概念是什么、不是什么、从哪来、怎么认 |
+| `references/concept-check.yaml`、`scripts/concept_check.py` | 开工前的理解检查 |
 | `references/where-to-look.md` | 规则、配置、实体和表从哪里找 |
 | `references/standard-changes.yaml` | 标准每次改版的登记，`impact.py` 据此判断重做范围 |
 | `references/evidence-template.md` | 证据文件格式；改动时同步 `scripts/common.py` 和 `validate_doc.py` |
 
 测试：`python -m unittest discover -s lab/skills/tests`。
+
+## 0.9 的变化
+
+- 按标准 V0.3 补概念说明和开工前的理解检查。
+- 实体改为“登记过的业务主表”：代码只负责找到表，实体编码从登记资料匹配。`relatedEntities` 以 `tableName` 为标识，`dataOperations.entity` 改为 `tableName`。
+- 新增可选输入“登记资料”和同名的证据类型。产品、业务对象、任务业务类型、实体编码没有这类证据就不能填，由脚本检查。
+- 目前没有实体清单，实体编码全部待匹配，汇总在 `entities.csv`。拿到清单后批量回填的脚本还没有做。
 
 ## 0.8 的变化
 

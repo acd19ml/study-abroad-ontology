@@ -17,7 +17,7 @@ import re
 import sys
 from pathlib import Path
 
-from common import (CONDITION_HEADER, EVIDENCE_KINDS, GAP_HEADER, METHOD_VALUES, PURPOSES, RECORD_HEADINGS, RELATION_HEADER, RELATIONS,
+from common import (CONDITION_HEADER, EVIDENCE_KINDS, GAP_HEADER, METHOD_VALUES, PURPOSES, RECORD_HEADINGS, REGISTRY, RELATION_HEADER, RELATIONS,
                     SHARED_HEADINGS, SHARED_TYPES, STATES, UNPROVEN, content_hash, evidence_ids, is_task_doc,
                     parse_conclusions, parse_evidence_table, parse_repo_args, read_doc, read_source, record_path,
                     split_list, table_rows, tier1_codes)
@@ -47,6 +47,12 @@ def cut(text: str, lines: str | None) -> str:
         return text
     a, b = (int(x) for x in str(lines).split("-"))
     return "\n".join(text.splitlines()[a - 1:b])
+
+
+def registered(task: TaskDoc) -> list[str]:
+    """Positions whose value can only come from a registry, never from reading code."""
+    out = [f for f in ("productCode", "businessObject", "taskType") if task.fields.get(f)]
+    return out + [f"relatedEntities.{e.get('tableName')}.entityCode" for e in rows(task.fields, "relatedEntities") if e.get("entityCode")]
 
 
 def check_task(task: TaskDoc, fm: dict, body: str, conclusions: list[dict], errors: list[str], warnings: list[str]) -> list[tuple[str, str]]:
@@ -111,7 +117,7 @@ def check_task(task: TaskDoc, fm: dict, body: str, conclusions: list[dict], erro
         errors.append("第 2 节缺少关系表；确实没有时写“没有对外关系”和查找范围")
     if any(r["关系"] in ("READS", "WRITES") for _, r in relations) and not rows(task.fields, "dataOperations"):
         errors.append("第 2 节有 READS 或 WRITES，标准文档须写 dataOperations")
-    names = {str(e.get(f)) for e in rows(task.fields, "relatedEntities") for f in ("code", "entityName", "entityCode", "tableName") if e.get(f)}
+    names = {str(e.get(f)) for e in rows(task.fields, "relatedEntities") for f in ("entityName", "entityCode", "tableName") if e.get(f)}
     for _, r in relations:
         if r["关系"] in ("READS", "WRITES") and not any(r["目标"] == n or r["目标"].startswith(n + ".") for n in names):
             errors.append(f"关系 {r['关系']} {r['目标']}：目标没有在 relatedEntities 中登记")
@@ -202,6 +208,8 @@ def validate(path: str, repos: dict) -> dict:
             errors.append(f"{where}：证据为空（未发现写查过哪里，待核实写缺什么，不适用写理由）")
         refs = cite(where, c["evidence"], c["state"] in ("已核实", "存在冲突") and c["method"] not in ("生", "约定"))
         kinds = {evidence[r].get("kind") for r in refs if r in evidence}
+        if kinds == {REGISTRY} and not re.match(r"(code|name|nameEn|aliases|productCode|applicationCode|businessObject|taskType|relatedEntities|relatedConfigurations|RULE_)", c["at"]):
+            errors.append(f"{where}：登记资料只能支持编码、名称和归属，不能支持处理逻辑")
         if kinds == {"平台导出"} and not (re.match(r"A\d|F1", c["id"]) or c["at"].startswith(("scheduling", "aliases"))):
             errors.append(f"{where}：平台导出只能支持登记、时间和启停，不能支持处理逻辑")
         if c["content"].strip("。") == "未发现" and c["state"] != "未发现":
@@ -210,11 +218,14 @@ def validate(path: str, repos: dict) -> dict:
             errors.append(f"{where}：状态迁移未写明触发方（{'/'.join(TRIGGERS)}）")
 
     if is_job:
+        task = TaskDoc(path)
+        proven = {p for c in conclusions if any(evidence[r].get("kind") == REGISTRY for r in evidence_ids(c["evidence"]) if r in evidence) for p in split_list(c["at"])}
+        errors += [f"标准文档的 {p} 只能取自登记资料，不能从代码推算；没有登记资料就省略" for p in registered(task) if p not in proven]
         by_form = {f: {c["id"] for c in conclusions if c["form"] == f} for f in ("fact", "check")}
         errors += [f"第 1 节缺少必答项：{c}" for c in MUST_FACTS if not has_code(by_form["fact"], c)]
         errors += [f"第 4 节缺少检查项：{c}（查过没有写“未发现”，缺来源写“待核实”）"
                    for c in tier1_codes() + MUST_CHECKS if not has_code(by_form["check"], c)]
-        for where, cell in check_task(TaskDoc(path), fm, body, conclusions, errors, warnings):
+        for where, cell in check_task(task, fm, body, conclusions, errors, warnings):
             cite(where, cell, True)
     configured = {i for c in conclusions if "relatedConfigurations" in c["at"] for i in evidence_ids(c["evidence"])}
     mapped = {i for _, c in table_rows(body, CONDITION_HEADER) for i in evidence_ids(c["证据"])}

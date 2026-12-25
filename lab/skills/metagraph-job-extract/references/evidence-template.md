@@ -17,8 +17,8 @@ status: 完成                         # 完成 | 部分完成（缺来源）
 run:
   run_id: 〈运行编号〉
   inventory_fingerprint: 〈Job.md 的指纹，init 时输出〉
-  skill_version: "0.8"
-  standard_version: "0.2"             # 按哪一版标准写的，见 standard-changes.yaml
+  skill_version: "0.9"
+  standard_version: "0.3"             # 按哪一版标准写的，见 standard-changes.yaml
   model: 〈模型〉
   sources: {repo-a: 〈快照〉}
 shared_units: [dispatcher-x]
@@ -27,7 +27,7 @@ evidence:
 ---
 ```
 
-`kind` 取值：代码、注释、登记、配置、表结构、提交历史、过程源码、平台导出。平台导出只能支持时间、登记和启停，并须加 `environment`（环境）和 `captured_at`（取得日期）。哈希用 `python scripts/impact.py hash --repo <路径> --path <文件> --lines 40-46 [--commit <快照>]` 计算。
+`kind` 取值：代码、注释、登记、配置、表结构、提交历史、过程源码、平台导出、登记资料。登记资料是实体、业务对象、应用和产品、页面等清单，只能支持编码、名称和归属。平台导出只能支持时间、登记和启停，并须加 `environment`（环境）和 `captured_at`（取得日期）。哈希用 `python scripts/impact.py hash --repo <路径> --path <文件> --lines 40-46 [--commit <快照>]` 计算。
 
 ## 章节
 
@@ -45,7 +45,7 @@ evidence:
 | 写法 | 指什么 |
 |---|---|
 | `description` | 主类字段 |
-| `relatedEntities.<code>`、`relatedConfigurations.<configKey>`、`dataOperations.<code>`、`potentialIssues.<problemKey>`，可加 `.字段` | 一个实体、一项配置、数据操作或异常，也指它在正文中的那一节 |
+| `relatedEntities.<tableName>`、`relatedConfigurations.<configKey>`、`dataOperations.<code>`、`potentialIssues.<problemKey>`，可加 `.字段` | 一个实体、一项配置、数据操作或异常，也指它在正文中的那一节 |
 | `scheduling.<scheduleKey>`，可加 `.字段` | 一条计划或其中一个字段 |
 | `parameters.<code>`，可加 `.字段` | 一个参数或其中一个字段 |
 | `第七章`、`第十四章` | 没有小节的章 |
@@ -65,9 +65,9 @@ evidence:
 
 | 源任务 | 关系 | 目标 | 条件 | 适用计划 | 依据位置 | 证据 |
 |---|---|---|---|---|---|---|
-| TASK_LIB_SEND_INVOICE | WRITES | Invoice.status | 有收件地址 | 全部 | 步骤 9.1 | E-06 |
+| TASK_LIB_SEND_INVOICE | WRITES | lib.invoice.status | 有收件地址 | 全部 | 步骤 9.1 | E-06 |
 
-关系取值：READS、WRITES、CALLS、TRIGGERS、DEPENDS_ON、SUPPORTS，成立条件见 [job-procedure.md](job-procedure.md)。适用计划写“全部”或 `scheduleKey`。READS、WRITES 的目标须已登记在 `relatedEntities` 中，可以加 `.属性`。目标优先用已登记的编码；查不到时写已知线索并注明“编码待核实”。没有时写“没有对外关系”和查找范围。
+关系取值：READS、WRITES、CALLS、TRIGGERS、DEPENDS_ON、SUPPORTS，成立条件见 [job-procedure.md](job-procedure.md)。适用计划写“全部”或 `scheduleKey`。READS、WRITES 的目标须已登记在 `relatedEntities` 中，可以加 `.属性`。目标优先用已登记的编码，没有就用表名；查不到时写已知线索并注明“编码待核实”。没有时写“没有对外关系”和查找范围。
 
 ### 3 未核实与冲突
 
