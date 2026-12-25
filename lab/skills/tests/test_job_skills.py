@@ -151,7 +151,8 @@ class Flow(unittest.TestCase):
                 + table(["步骤", "名称", "处理内容（条件、动作、结果）", "关键规则/依据", "代码位置"], ["STEP_01", "更新书架", "逐个检查，未关闭的更新缓存", "RULE_LIB_SHELF_OPEN", "ShelfSync.java:4"])
                 + "**规则正文**\n\n#### STEP_01 的规则\n\n##### 【RULE_LIB_SHELF_OPEN】关闭的书架不处理\n\n"
                 + table(["属性", "内容"], ["规则分类", "CONSTRAINT"], ["代码位置", "ShelfSync.java:4"])
-                + "**适用条件**　每个书架。\n\n**规则内容**　书架没有关闭。\n\n**补充口径**　没有空值。\n\n**规则结果**　未关闭的更新缓存；已关闭的跳过。\n\n### 四、业务状态变化\n\n"
+                + "**适用条件**　每个书架。\n\n**规则内容**　书架没有关闭。\n\n**关联实体**\n\n"
+                + table(["实体（表名）", "属性（字段）"], ["书架缓存（lib.shelf_cache）", "关闭标记（`closed`）"]) + "**补充口径**　没有空值。\n\n**规则结果**　未关闭的更新缓存；已关闭的跳过。\n\n### 四、业务状态变化\n\n"
                 + table(["业务实体", "状态属性", "原状态", "触发特性或事件", "生效条件", "目标状态", "业务影响"],
                         ["书架缓存", "fresh", "N 旧", "STEP_01 更新书架", "RULE_LIB_SHELF_OPEN", "Y 新", "读者看到最新信息"])
                 + "### 五、特殊场景与异常处理\n\n"
@@ -181,7 +182,7 @@ class Flow(unittest.TestCase):
         proof = lambda i, path, symbol, lines: {"id": i, "source": "app", "path": path, "symbol": symbol, "lines": lines, "kind": "代码", "hash": self.hash("app", path, lines)}
         fm = {"unit_id": "JOB-0001", "unit_type": "job", "code": "TASK_LIB_SYNC_SHELF", "entry": "SyncEntry#run", "purpose": "技术支撑",
               "timing": "时间触发关系已核实", "in_use": "未确认", "status": "完成", "shared_units": [],
-              "run": {"run_id": "r1", "inventory_fingerprint": fp, "skill_version": "1.0", "standard_version": "0.4", "model": "m", "sources": {"app": snap}},
+              "run": {"run_id": "r1", "inventory_fingerprint": fp, "skill_version": "1.1", "standard_version": "0.5", "model": "m", "sources": {"app": snap}},
               "evidence": [proof("E-1", "src/ShelfSync.java", "ShelfSync#sync", "4-4"), proof("E-2", "src/ShelfSync.java", "ShelfSync#sync", "5-5"),
                            proof("E-3", "src/SyncEntry.java", "SyncEntry#run", "2-3")]}
         facts = [("FLD-name", "name；description；04章一；04章六；状态.fresh.N 旧→Y 新", "更新书架缓存", "归", "已核实", "E-2"),
@@ -573,7 +574,18 @@ class Flow(unittest.TestCase):
             ("lib.shelf_cache", "object:ShelfCacheVO", "是程序里的类名"),
             ("书架没有关闭。", "具体条件取决于 DAO 实现。", "把问题推给了代码"),
             ("书架没有关闭。", "具体查询条件待核实。", "把问题推给了代码"),
-            ("书架没有关闭。", "关闭的含义未核实。", "RULE_LIB_SHELF_OPEN 写了未核实"),
+            ("没有空值。", "关闭的含义未核实。", "RULE_LIB_SHELF_OPEN 写了未核实"),
+            # a rule reads as a business sentence and names what it is about
+            ("书架没有关闭。", "1. 书架没有关闭。\n2. 书架有编号。", "须写成完整的句子"),
+            ("书架没有关闭。", "书架没有关闭（`closed`）。", "规则内容有代码写法"),
+            ("书架没有关闭。", "书架的 closed 为否。", "规则内容有代码写法“closed”"),
+            ("书架没有关闭。", "书架状态 = 0。", "规则内容有代码写法“=”"),
+            ("书架没有关闭。", "书架的 shelf_state 为 0。", "规则内容有代码写法“shelf_state”"),
+            ("书架没有关闭。", "书架状态为 0，含义待核实。", "规则内容不写“待核实”"),
+            ("| 书架缓存（lib.shelf_cache） | 关闭标记（`closed`） |", "| 书架（lib.shelf） | 关闭标记（`closed`） |", "lib.shelf 没有在 08 章登记"),
+            ("| 书架缓存（lib.shelf_cache） | 关闭标记（`closed`） |", "| 书架（lib.shelf_cache） | 关闭标记（`closed`） |", "与 08 章“书架缓存”不一致"),
+            ("| 书架缓存（lib.shelf_cache） | 关闭标记（`closed`） |", "| 书架缓存（lib.shelf_cache） | 关闭标记 |", "须写成“属性名称"),
+            ("| 实体（表名） | 属性（字段） |", "| 实体 | 属性 |", "关联实体须用表头为"),
             ("| 代码位置 | ShelfSync.java:4 |", "| 代码位置 | ShelfSync |", "须写成“文件:行”"),
             ("更新缓存 | RULE_LIB_SHELF_OPEN | ShelfSync.java:4 |", "更新缓存 | RULE_LIB_SHELF_OPEN | ShelfSync.java:40 |", "没有对应的证据片段"),
             ("SyncEntry.run（", "OtherEntry.run（", "入口方法与清单的入口不一致"),
@@ -595,10 +607,12 @@ class Flow(unittest.TestCase):
             ("| RE-AUTO | 重跑.会不会自动重试 | 未发现 | 归 | 未发现 |", "| RE-AUTO | 重跑.会不会自动重试 | 未发现 | 归 | 待核实 |", "“待核实”只用于缺来源"),
             ("code: TASK_LIB_SYNC_SHELF", "code: TASK_OTHER", "code 与标准文档不一致"),
             ("；potentialIssues.ISSUE_STALE", "", "“potentialIssues.ISSUE_STALE”没有对应的事实"),
-            ("standard_version: '0.4'", "standard_version: '0.1'", "须为当前标准版本"),
-            ("| 证据 | 条件原文 |", "| 证据 | 原文 |", "缺少查询条件对照表"),
+            ("standard_version: '0.5'", "standard_version: '0.1'", "须为当前标准版本"),
+            ("| 证据 | 条件原文 |", "| 证据 | 原文 |", "缺少规则依据对照表"),
             ("| 跳过关闭的书架 | RULE_LIB_SHELF_OPEN |", "| 跳过关闭的书架 | RULE_NONE |", "去向须为"),
             ("| 跳过关闭的书架 | RULE_LIB_SHELF_OPEN |", "| 跳过关闭的书架 | 不是规则： |", "去向须为"),
+            ("| 跳过关闭的书架 | RULE_LIB_SHELF_OPEN |", "| 跳过关闭的书架 | 不是规则：测试理由 |", "RULE_LIB_SHELF_OPEN 在规则依据对照表中没有依据"),
+            ("| 跳过关闭的书架 | RULE", "| 待核实：关闭指什么 | RULE", "含义查不到时写"),
         ]
         for which, cases in (("doc", in_doc), ("record", in_record)):
             for old, new, why in cases:
@@ -606,7 +620,7 @@ class Flow(unittest.TestCase):
                     self.assertIn(why, "\n".join(report(**{which: [(old, new)]})["errors"]))
 
         # a rule may stay open only when the source is really missing, never because the platform or the environment decides
-        unsure = {"doc": [("书架没有关闭。", "关闭的含义未核实。")],
+        unsure = {"doc": [("没有空值。", "关闭的含义未核实。")],
                   "record": [("| 关闭的跳过 | 归 | 已核实 | E-1 |", "| 关闭的跳过 | 归 | 待核实 | E-1；缺说明 |"),
                              ("| 平台登记 | 间隔的单位 |\n", "| 平台登记 | 间隔的单位 |\n| Q-2 | RULE_LIB_SHELF_OPEN | 环境取值 | 间隔的单位 |\n")]}
         self.assertIn("写在代码里", "\n".join(report(**unsure)["errors"]))
@@ -614,6 +628,15 @@ class Flow(unittest.TestCase):
         self.assertEqual(report(**unsure)["errors"], [])
         unsure["record"][1] = (unsure["record"][1][0], unsure["record"][1][1].replace("业务含义", "缺来源：platform"))
         self.assertEqual(report(doc=unsure["doc"], record=unsure["record"] + [("status: 完成", "status: 部分完成（缺来源）")])["errors"], [])
+
+        # a value whose meaning nobody knows: the rule keeps the value, the basis table and chapter 14 say what is missing
+        unknown = [("| 跳过关闭的书架 | RULE", "| 待核实：间隔的单位 | RULE"), ("| 平台登记 | 间隔的单位 |\n", "| 平台登记 | 间隔的单位 |\n| Q-2 | RULE_LIB_SHELF_OPEN | 业务含义 | 间隔的单位 |\n")]
+        self.assertEqual(report(record=unknown)["errors"], [])
+        self.assertEqual(report(doc=[("**关联实体**\n\n| 实体（表名） | 属性（字段） |\n| --- | --- |\n| 书架缓存（lib.shelf_cache） | 关闭标记（`closed`） |", "**关联实体**　不涉及实体，只检查任务参数。")])["errors"], [])
+        basis = "| E-1 | shelf.closed | 跳过关闭的书架 |"
+        noticed = "\n".join(report(record=[(basis, "| E-1 | s.open_flag = 1 | 开放标记为 1 |")], doc=[("| 书架已关闭 | 跳过 |", "| closed = 1 | 跳过 |")])["warnings"])
+        for want in ("字段 open_flag 没有出现在", "写了 closed，对照表的条件原文中没有", "像是只翻译了字段名和取值", "06 章 RULE_LIB_SHELF_OPEN 的触发条件有表达式"):
+            self.assertIn(want, noticed)
 
         lost = [("| scheduleExpression | `period: 60` |\n", "")]  # allowed only while the gap is on record
         self.assertEqual(report(doc=lost)["errors"], [])
@@ -694,10 +717,14 @@ class Flow(unittest.TestCase):
         path = self.sem / "evidence/S2A-TASK-书架缓存自动更新-V1.0.md"
 
         def written_under(version):
-            self.write_unit(self.task_doc(), record.replace("standard_version: '0.4'", f"standard_version: '{version}'"))
+            self.write_unit(self.task_doc(), record.replace("standard_version: '0.5'", f"standard_version: '{version}'"))
             return yaml.safe_load(run(SEM / "impact.py", "standard", "--out", self.sem)), yaml.safe_load(run(SEM / "impact.py", "reuse", "--doc", path, *repo))
-        plan, reuse = written_under("0.4")
+        plan, reuse = written_under("0.5")
         self.assertEqual(plan, {})
+        self.assertIn("RL-1", reuse["reusable"])
+        plan, reuse = written_under("0.4")  # wording and meanings only: nothing already judged is judged again
+        self.assertTrue(any("业务含义" in x for x in plan["JOB-0001"]["补查"]))
+        self.assertFalse(plan["JOB-0001"].get("重做"))
         self.assertIn("RL-1", reuse["reusable"])
         plan, reuse = written_under("0.3")  # reading to the end: rules, tables and failures are judged again
         self.assertTrue({"RL-1", "OP-1", "RE-AUTO"} <= set(plan["JOB-0001"]["重做"]))

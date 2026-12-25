@@ -30,6 +30,10 @@ MUST_FACTS = ["SEL-TIME", "SEL-EDGE", "SEL-NULL", "SEL-RECHECK", "IS-ENTRY", "IS
 MUST_CHECKS = ["ENG-PAGING", "ENG-LOSS", "ENG-STOP", "ENG-UNBOUNDED"]
 
 CONFIG_READ = re.compile(r"@Value\b|lookup|\bget\w*(?:Config|Property|Param|Switch)\w*\(", re.I)
+# a field compared in SQL; Java conditions name variables, so they are not looked at
+COMPARED = re.compile(r"(?:\b\w+\.)?\b([a-z]\w*)\s*(?:[<>=!]|\b(?:in|is|like|between|not)\b)", re.I)
+JAVA = re.compile(r"==|&&|\|\||\w\(|\bif\b")
+ECHO = re.compile(r"(?:为|是|等于)\s*[`'\"“]?(?:\d+|[A-Z]{1,2})[`'\"”]?。?")  # “状态为 0”: a translation, not a meaning
 SQL_CONDITION = re.compile(r"\b(?:where|having|exists)\b|\bjoin\b", re.I)
 
 
@@ -112,10 +116,52 @@ def check_locations(task: TaskDoc, facts: list[dict], evidence: dict, errors: li
                 errors.append(f"{at} 的代码位置 {name}:{a} 没有对应的证据片段")
 
 
+def check_basis(task: TaskDoc, body: str, open_facts: dict[str, str], errors: list[str], warnings: list[str]) -> list[tuple[str, str]]:
+    """The rule basis table: every rule rests on code quoted here, and every meaning is found or listed as missing."""
+    cites, quoted = [], {c: [] for c in task.rules}
+    text = section(body, RECORD_HEADINGS[2])
+    basis = table_rows(text, CONDITION_HEADER)
+    if not basis and "没有规则依据" not in text:
+        errors.append("第 3 节缺少规则依据对照表；任务确实没有条件、计算和赋值时写“没有规则依据”和查找范围")
+    gaps = {g["待核项"]: g for _, g in table_rows(section(body, RECORD_HEADINGS[1]), GAP_HEADER)}
+    plain = lambda x: x.replace("_", "").lower()
+    for n, c in basis:
+        where, raw, meaning = f"规则依据“{c['条件原文'] or n}”", c["条件原文"], c["业务含义"]
+        cites.append((where, c["证据"]))
+        if not all(c.values()):
+            errors.append(f"{where}：每一列都要填")
+            continue
+        aside = re.match(r"(不是规则|缺来源)：\S", c["去向"])
+        to = [] if aside else split_list(c["去向"])
+        if set(to) - set(task.rules):
+            errors.append(f"{where}：去向须为标准文档中的规则编码，或“不是规则：理由”“缺来源：仓或文件”")
+            continue
+        for r in to:
+            quoted[r].append(plain(raw))
+        if "待核实" in meaning or "未核实" in meaning:
+            gap = gaps.get(meaning.removeprefix("待核实："))
+            if not meaning.startswith("待核实：") or not gap or gap["原因"].partition("：")[0] not in ("业务含义", "登记资料", NO_SOURCE) or set(to) - set(split_list(gap["位置"])):
+                errors.append(f"{where}：含义查不到时写“待核实：待核项”，待核项列入第 2 节，位置含该规则，原因为业务含义、登记资料或缺来源")
+        elif ECHO.search(meaning):
+            warnings.append(f"{where}：业务含义“{meaning}”像是只翻译了字段名和取值；查不到含义的写“待核实：待核项”")
+        if to and not JAVA.search(raw):
+            known = {plain(f) for r in to for v in task.rule_entities(r)[0].values() for f in v}
+            if lost := [f for f in COMPARED.findall(raw.strip("`")) if plain(f) not in known and f.lower() not in ("and", "or", "not", "where", "exists")]:
+                warnings.append(f"{where}：字段 {'、'.join(dict.fromkeys(lost))} 没有出现在 {'、'.join(to)} 的关联实体中")
+    for r, raws in quoted.items():
+        if not raws:
+            if r not in open_facts:
+                errors.append(f"{r} 在规则依据对照表中没有依据；把它的条件、公式或赋值原文登记进去")
+            continue
+        if lost := [f for v in task.rule_entities(r)[0].values() for f in v if not any(plain(f) in x for x in raws)]:
+            warnings.append(f"{r} 的关联实体写了 {'、'.join(lost)}，对照表的条件原文中没有")
+    return cites
+
+
 def check_task(task: TaskDoc, fm: dict, body: str, conclusions: list[dict], evidence: dict, repos: dict,
                errors: list[str], warnings: list[str]) -> list[tuple[str, str]]:
     """The task document against the standard, and the evidence file against the task document.
-    Returns the (where, evidence cell) pairs of the condition table."""
+    Returns the (where, evidence cell) pairs of the rule basis table."""
     facts = [c for c in conclusions if c["form"] == "fact"]
     positions = task.positions()
     open_facts = {p: c["state"] for c in facts if c["state"] in ("待核实", "存在冲突") for p in split_list(c["at"])}
@@ -160,20 +206,7 @@ def check_task(task: TaskDoc, fm: dict, body: str, conclusions: list[dict], evid
         if not any(p == a or p.startswith(a + ".") for p in pointed for a in accepted):
             errors.append(f"标准文档的“{what}”没有对应的事实与依据")
     check_locations(task, facts, evidence, errors)
-
-    cites = []
-    text = section(body, RECORD_HEADINGS[2])
-    conditions = table_rows(text, CONDITION_HEADER)
-    if not conditions and "没有查询条件" not in text:
-        errors.append("第 3 节缺少查询条件对照表；确实没有时写“没有查询条件”和查找范围")
-    for n, c in conditions:
-        where = f"查询条件“{c['条件原文'] or n}”"
-        if not all(c.values()):
-            errors.append(f"{where}：每一列都要填")
-        elif not re.match(r"(不是规则|缺来源)：\S", c["去向"]) and set(split_list(c["去向"])) - set(task.rules):
-            errors.append(f"{where}：去向须为标准文档中的规则编码，或“不是规则：理由”“缺来源：仓或文件”")
-        cites.append((where, c["证据"]))
-    return cites
+    return check_basis(task, body, open_facts, errors, warnings)
 
 
 def validate(path: str, repos: dict) -> dict:
@@ -296,7 +329,7 @@ def validate(path: str, repos: dict) -> dict:
         if is_job and i not in configured and CONFIG_READ.search(cut(text, d.get("lines"))):
             warnings.append(f"{loc}：片段中像是读取了配置，但没有支持任何 relatedConfigurations；纯技术配置可以忽略")
         if is_job and i not in mapped and SQL_CONDITION.search(cut(text, d.get("lines"))):
-            warnings.append(f"{loc}：片段中像是有 SQL 条件，但没有出现在查询条件对照表中")
+            warnings.append(f"{loc}：片段中像是有 SQL 条件，但没有出现在规则依据对照表中")
 
     stats = {"conclusions": len(conclusions), "evidence": len(evidence),
              "pending": sum(c["state"] == "待核实" for c in conclusions)}

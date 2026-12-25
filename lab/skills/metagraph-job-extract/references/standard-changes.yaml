@@ -131,3 +131,22 @@
       questions: [处理对象, 过程和规则, 失败]
       strategies: [怎样不漏]
       redo: [IS-, RE-, potentialIssues]
+- version: "0.5"
+  date: 2026-12-25
+  changes:
+    - what: 规则内容写成完整的业务句子，不编号，不出现字段名和表达式；适用条件、规则结果、规则目录、概述和步骤说明也用业务语言
+      kind: 写法
+      questions: []
+      strategies: []
+    - what: 每条规则增加关联实体，写明涉及的实体和属性，从原来的条件和 08 章整理
+      kind: 换位置
+      questions: [过程和规则]
+      strategies: [实体和表从哪里找]
+    - what: 每个条件的取值都要查业务含义，查不到的写“待核实”并列入待核清单
+      kind: 增加内容
+      questions: [处理对象, 过程和规则]
+      strategies: [业务含义从哪里找, 怎样不漏]
+    - what: 查询条件对照表改为规则依据对照表，程序中的判断、计算和赋值也要登记
+      kind: 增加内容
+      questions: [过程和规则]
+      strategies: [规则从哪里找, 怎样不漏]

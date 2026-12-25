@@ -1,4 +1,4 @@
-"""The task document format: the S2A general template, filled in as the ScheduledTask standard (V0.4 review draft) says.
+"""The task document format: the S2A general template, filled in as the ScheduledTask standard (V0.5 review draft) says.
 
 The document is plain Markdown and is the only product, so its tables are the structured data: headers are fixed.
 Rules are described in references/doc-template.md; keep the two in sync.
@@ -10,7 +10,7 @@ from pathlib import Path
 
 from common import _tables, split_list
 
-STANDARD_VERSION = "0.4"
+STANDARD_VERSION = "0.5"
 EMPTY = "（空）"
 
 # chapter -> (title, required); numbers never shift. 07, 09, 11 and 12 do not apply to scheduled tasks
@@ -33,6 +33,7 @@ OPERATIONS = ["顺序", "code", "操作", "表", "动作", "操作条件", "频�
 SCOPE = ["要点", "内容"]
 STEPS = ["步骤", "名称", "处理内容（条件、动作、结果）", "关键规则/依据", "代码位置"]
 RULE = ["属性", "内容"]
+RULE_ENTITIES = ["实体（表名）", "属性（字段）"]
 STATES = ["业务实体", "状态属性", "原状态", "触发特性或事件", "生效条件", "目标状态", "业务影响"]
 ISSUES = ["problemKey", "问题", "会不会报错", "影响范围", "能否自己恢复"]
 RERUN = ["问题", "回答"]
@@ -76,7 +77,7 @@ RELATIONS = ("READS", "WRITES", "CALLS", "TRIGGERS", "DEPENDS_ON", "SUPPORTS")
 PROOF_STATES = ("已核实", "待核实", "存在冲突", "不适用")
 RULE_ATTRS = {"规则分类": {"VALIDATION", "CONSTRAINT", "CALCULATION", "ASSIGNMENT"},
               "规则颗粒度": {"ATTRIBUTE", "ENTITY", "ACTIVITY", "OTHER"}, "适用范围": {"STANDARD", "TENANT"}, "标签": None, "代码位置": None}
-RULE_PARTS = ["适用条件", "规则内容", "补充口径", "规则结果", "错误信息与算例"]
+RULE_PARTS = ["适用条件", "规则内容", "关联实体", "补充口径", "规则结果", "错误信息与算例"]
 
 UNKNOWN_WORDS = {"未知", "待核实", "待采集", "待确认", "未核实", "不详", "无", "-", "—", "N/A", "TBD", "UNKNOWN"}
 UNSURE = re.compile(r"待核实|未核实")
@@ -88,6 +89,12 @@ STATE_VALUE = re.compile(r"[\w.'-]+\s+\S.*|新建前无记录|删除后无记录
 LOCATION = re.compile(r"([\w.$-]+\.[A-Za-z]+):(\d+)(?:-(\d+))?")
 IDENTIFIER = re.compile(r"\b(?:[a-z]+(?:[A-Z][a-z0-9]+)+|[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]+)+|\w+_\w+)\b")
 CODE = re.compile(r"\b(?:RULE|STEP|ISSUE|OP)_[A-Z0-9_]*[A-Z0-9]\b")
+# what a rule says in business words: no expression, no name taken from the code
+EXPRESSION = re.compile(r"[<>=!]=?|\b(?:is\s+(?:not\s+)?null|not\s+in|exists)\b", re.I)
+CODE_NAME = re.compile(r"(?<![\w.])(?:[a-z][a-z0-9]*(?:[_.][A-Za-z0-9]+)+|[a-z]+(?:[A-Z][a-z0-9]*)+|[A-Z][a-z0-9]+(?:[A-Z][a-z0-9]+)+)(?!\w)")
+LISTED = re.compile(r"^\s*(?:\d+\s*[.、)）]|[-*+]\s|[（(]\d+[)）]|\|)", re.M)
+NO_ENTITY = re.compile(r"不涉及实体，\S")
+WHOLE = "整个实体"
 ITEM_HEAD = re.compile(r"【(.+?)】\s*(\S.*)")
 RULE_HEAD = re.compile(r"【(RULE_[A-Z0-9_]+)】\s*(\S.*)")
 STEP_RULES = re.compile(r"(STEP_\d{2}) 的规则")
@@ -278,6 +285,32 @@ class TaskDoc:
     def attrs(self, rule: str) -> dict:
         return {c[0]: c[1] if len(c) > 1 else "" for _, c in _tables(self.rules[rule][1], RULE)}
 
+    def rule_entities(self, rule: str) -> tuple[dict[str, list[str]], list[str]]:
+        """table -> fields the rule uses (none when it is about the entity as a whole), and what is wrong with the table."""
+        text, out, errors = points(self.rules[rule][1]).get("关联实体", ""), {}, []
+        names = {e["tableName"]: e["名称"] for e in rows(self.fields, "relatedEntities")}
+        found = [c for _, c in _tables(text, RULE_ENTITIES)]
+        if text and not found and not NO_ENTITY.match(text):
+            errors.append(f"关联实体须用表头为“{' | '.join(RULE_ENTITIES)}”的表；确实没有时写“不涉及实体，……”并说明判断的是什么")
+        for cells in found:
+            m = re.fullmatch(r"([^（]+)（`?([^`（）]+)`?）", cells[0])
+            if not m or len(cells) != 2:
+                errors.append(f"关联实体“{cells[0]}”须写成“实体名称（表名）”，每行两列")
+                continue
+            if m[2] in out:
+                errors.append(f"关联实体 {m[2]} 重复，一个实体写一行")
+            out[m[2]] = []
+            if m[2] not in self.tables():
+                errors.append(f"关联实体 {m[2]} 没有在 08 章登记；快码和参数表是配置，写在补充口径中并引用配置键")
+            elif names.get(m[2], m[1]) != m[1]:
+                errors.append(f"关联实体 {m[2]} 的名称“{m[1]}”与 08 章“{names[m[2]]}”不一致")
+            for x in [] if cells[1] == WHOLE else cells[1].split("、"):
+                if a := re.fullmatch(r"[^（`]+（`([^`]+)`）", x.strip()):
+                    out[m[2]].append(a[1])
+                else:
+                    errors.append(f"关联实体 {m[2]} 的属性“{x.strip()}”须写成“属性名称（`字段`）”，与具体属性无关时写“{WHOLE}”")
+        return out, errors
+
     # ---------- checks ----------
 
     def check(self, open_positions: set[str]) -> tuple[list[str], list[str], bool]:
@@ -303,11 +336,15 @@ class TaskDoc:
         known = {str(r.get(key)) for n, (key, *_) in LISTS.items() for r in rows(self.fields, n)}
         prose = [("01 章", self.fields["description"]), ("04 章一", self.part("04", "一")), ("04 章六", self.part("04", "六")),
                  *((r["步骤"], r["名称"] + r["处理内容（条件、动作、结果）"]) for r in self.steps),
-                 *((c, x) for c, (_, x) in self.rules.items()), *((c, x) for c, (_, x) in self.sections["potentialIssues"].items())]
+                 *((c, "\n".join(v for k, v in points(x).items() if k not in ("规则内容", "关联实体"))) for c, (_, x) in self.rules.items()), *((c, x) for c, (_, x) in self.sections["potentialIssues"].items())]
         for where, text in prose:
             text = LOCATION.sub("", re.sub(r"`[^`]*`", "", text))
             if raw := [x for x in IDENTIFIER.findall(text) if x not in known and not x.startswith(("RULE_", "TASK_", "STEP_", "ISSUE_", "OP_"))]:
                 warnings.append(f"{where}有代码标识 {raw[:3]}，应换成业务说法；须写原值的加反引号")
+        told = [(f"{c} 的{k}", points(x).get(k, "")) for c, (_, x) in self.rules.items() for k in ("适用条件", "规则结果")]
+        told += [(f"06 章 {r['规则编码']} 的{k}", r[k]) for r in self.catalogue for k in ("触发条件", "触发结果")]
+        told += [("04 章一", " ".join(self.scope.values())), *((r["步骤"], r["处理内容（条件、动作、结果）"]) for r in self.steps)]
+        warnings += [f"{where}有表达式“{m[0]}”，应换成业务说法" for where, text in told if (m := EXPRESSION.search(text))]
         return errors, warnings, missing
 
     def check_layout(self) -> list[str]:
@@ -487,6 +524,18 @@ class TaskDoc:
         errors += [f"缺少“**{p}**”" for p in need if not got.get(p)]
         if (order := [p for p in got if p in RULE_PARTS]) != [p for p in RULE_PARTS if p in order]:
             errors.append(f"正文的顺序须为 {'、'.join(RULE_PARTS)}")
+        used, found = self.rule_entities(code)
+        said, fields = got.get("规则内容", ""), {x for v in used.values() for x in v}
+        errors += found
+        if LISTED.search(said):
+            errors.append("规则内容须写成完整的句子，不用序号、列表和表格")
+        raw = ["`"] if "`" in said else []
+        raw += [m[0] for r in (EXPRESSION, CODE_NAME) if (m := r.search(said))]
+        raw += [x for x in sorted(fields) if re.search(rf"(?<![\w]){re.escape(x)}(?![\w])", said)]
+        if raw:
+            errors.append(f"规则内容有代码写法“{raw[0]}”，须换成业务语言；字段写在关联实体中，条件原文写在证据文件的规则依据对照表中")
+        if UNSURE.search(said):
+            errors.append("规则内容不写“待核实”；写出已知的条件和原值，缺什么写在补充口径、对照表和 14 章")
         return errors
 
     def check_links(self) -> list[str]:
