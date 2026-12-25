@@ -65,7 +65,7 @@
 
 ## 5. 取舍
 
-与[架构标准](architecture.md)第 5 节相同。
+与[架构标准](architecture.md)第 6 节相同。
 
 ## 6. 边界判例
 

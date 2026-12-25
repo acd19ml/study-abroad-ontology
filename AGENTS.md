@@ -20,11 +20,11 @@
 
 | 问题 | 是，则做 | 写到哪里 | 完成标准 |
 |---|---|---|---|
-| 方向或技术选型变了？ | 技术提案；难以回退的另写 ADR | `docs/design/proposal/technical-proposal-release1.md`、`docs/adr/` | 备选方案和放弃理由写明，用户批准 |
+| 目标、约束或总体技术路线变了？ | 技术提案；难以回退的另写 ADR | `docs/design/proposal/technical-proposal-release1.md`、`docs/adr/` | 备选方案和放弃理由写明，用户批准 |
 | 有新页面或新操作？ | 原型 | `proto/` 分支；走查意见回到第 1 步 | 用户走查通过 |
 | 业务定义变了？ | 业务语义模型；表达不了时先改元模型 | `model/`、`model/coverage.yaml` | 先列变更、影响和关键例子给用户确认；`model/validate.py` 无错误 |
 | 需要 AI 理解或判断？ | 验收问题，另开会话 | `evals/golden/` | 用户确认标准答案 |
-| 部件、协作、部署或安全边界变了？ | 总架构，或语义模型、前端、后端、agent、数据保护架构 | `docs/design/architecture/`，总架构为 `overview.md` | 用户审阅通过 |
+| 部件、协作、部署、安全边界或技术选型变了？ | 难以回退的选型另写 ADR；总架构，或语义模型、前端、后端、agent、数据保护架构 | `docs/design/architecture/`，总架构为 `overview.md` | 用户审阅通过 |
 | 对外提供的操作或查询变了？ | 接口初版 | `docs/design/implementation/api.md` | 支持原型的全部操作 |
 | 存储的数据变了？ | 数据表初版，写明已有数据怎样迁移 | `docs/design/implementation/data-tables.md` | 满足接口的查询和写入 |
 | 有新表或新职责？ | 判断是否拆模块；接口和表随后定稿 | `docs/design/architecture/backend.md` | 每张表只由一个模块写入 |
@@ -50,7 +50,7 @@
 | PRD | 要什么、为什么、怎样算做到、何时发布 | 接口、表、技术做法 |
 | `GLOSSARY.md` | 业务术语的唯一定义 | 需求、规则 |
 | `docs/adr/` | 已确认且难以回退的决定；正文写后不改 | 日常设计 |
-| `docs/standards/` | 各类内容的核心问题、判断原则、边界判例；改动该类内容前必须先读。已有[需求](docs/standards/requirements.md)、[架构](docs/standards/architecture.md)、[接口](docs/standards/interfaces.md)、[数据表](docs/standards/data-tables.md)、[模块](docs/standards/modules.md)、[元模型](docs/standards/metamodel.md)、[语义挖掘](docs/standards/semantic-mining.md)、[语义消费](docs/standards/semantic-consumption.md)、[白皮书](docs/standards/whitepaper.md) | 进度、讨论过程 |
+| `docs/standards/` | 各类内容的核心问题、判断原则、边界判例；改动该类内容前必须先读。已有[需求](docs/standards/requirements.md)、[技术提案](docs/standards/proposal.md)、[架构](docs/standards/architecture.md)、[接口](docs/standards/interfaces.md)、[数据表](docs/standards/data-tables.md)、[模块](docs/standards/modules.md)、[元模型](docs/standards/metamodel.md)、[语义挖掘](docs/standards/semantic-mining.md)、[语义消费](docs/standards/semantic-consumption.md)、[白皮书](docs/standards/whitepaper.md) | 进度、讨论过程 |
 | `docs/design/` | 怎样实现，以及理由；从抽象到具体分 `proposal/`、`architecture/`、`implementation/` 三层，见[目录](docs/design/README.md) | 进度、讨论过程、白皮书和外部文章的引用 |
 | `.scratch/` 工单 | 任务、进度、完成情况；格式见 `docs/agents/` | 新的需求或设计决定 |
 | `docs/whitepaper/` | `revisions.md` 写白皮书的问题和修订建议，`next-version.md` 放已同意、待写入的内容 | 本产品的需求 |
