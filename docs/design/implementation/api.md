@@ -102,7 +102,7 @@
 ### 2.9 F8 问 AI
 
 - `POST /conversations` 新建会话；`GET /conversations` 只返回自己的会话（Q-136）。
-- `POST /conversations/{id}/messages`（问题、对话焦点）：SSE 返回推理、回答两类内容，结束事件带运行 ID（Q-198）。事件为推理步骤、系统结果卡片、比较表、选择组件、按段解析过引用的 AI 文字、进度和结束（[回答协议](modules/ask_ai/ask-ai-answer.md)第 4 节，Q-226）。
+- `POST /conversations/{id}/messages`（问题、对话焦点、改过的筛选）：SSE 返回推理、回答两类内容，结束事件带运行 ID（Q-198）。事件为推理步骤、系统结果卡片、比较表、选择组件、按段解析过引用的 AI 文字、进度和结束（[回答协议](modules/ask_ai/ask-ai-answer.md)第 4 节，Q-226）。
 
 **第 4 批（Q-222，按 Q-226 修订，已审阅）**
 

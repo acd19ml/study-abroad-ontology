@@ -136,7 +136,7 @@ flowchart LR
 | `tasks` 任务 | 任务表、租约、重试、定时调度 | `task` |
 | `notify` 变化通知 | 发布和订阅对象变化，推送给浏览器（7.1） | — |
 | `redis` Redis 访问 | 统一出口：超时、降级、会话缓存、限流（第 9 节） | — |
-| `observe` 运行观测 | 运行记录与反馈的写入和查询 | `run`、`run_feedback`、`run_access` |
+| `observe` 运行观测 | 运行记录与反馈的写入和查询 | `run`、`run_step`、`llm_prompt`、`run_feedback`、`run_access` |
 | `page_store` 网页快照 | 保存抓取到的官网页面及抓取结果（Q-251） | `site_snapshot` |
 | `auth` 登录与权限 | 账号、会话、授权表、权限检查 | `app_user`、`user_session` |
 | `web` 接口层 | 登录身份、来源检查、幂等键、错误转换等接口公共功能 | `idempotency_key` |

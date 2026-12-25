@@ -55,5 +55,6 @@
 | [42](issues/42-repeated-conditions.md) | 业务语义模型按元模型标准整理：重复的条件、关系（上线前） | ready-for-agent | — |
 | [43](issues/43-system-inventories.md) | 由代码生成各模块的清单（上线前） | ready-for-agent | — |
 | [44](issues/44-tidy-documents.md) | 按标准整理现有文档，检查 PRD（上线前） | ready-for-agent | 43 |
+| [45](issues/45-ask-ai-run.md) | 问 AI：继续与重试、完整判断、会话中的变化（上线前） | needs-info（待走查和审阅） | 40、39 |
 
-原定上线后的需求改到上线前（Q-304）。范围已确认，原型走查已通过（Q-305、Q-306），学生身份与英文姓名的业务语义模型变更已确认并在分支 `model/student-identity` 验证（Q-307），与代码同一次提交；第 6 步经用户同意跳过；现在讨论设计，失败与重试（Q-308）、上下文与缓存（Q-309）已定，运行记录（Q-310）已定，设计文档 `docs/design/implementation/modules/ask_ai/ask-ai-run.md` 待用户审阅；US-1801-AC5、AC6（Q-312）的设计待讨论；设计确认后再建工单。
+原定上线后的需求改到上线前（Q-304）。范围已确认，原型走查已通过（Q-305、Q-306），学生身份与英文姓名的业务语义模型变更已确认并在分支 `model/student-identity` 验证（Q-307），与代码同一次提交；第 6 步经用户同意跳过；现在讨论设计，失败与重试（Q-308）、上下文与缓存（Q-309）已定，运行记录（Q-310）已定，设计文档 `docs/design/implementation/modules/ask_ai/ask-ai-run.md` 待用户审阅；回答前检查全部规则、影响范围、会话中的变化已定（Q-314），见工单 45；归因和提问统计的设计待讨论。
