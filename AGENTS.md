@@ -55,7 +55,7 @@
 | PRD | 要什么、为什么、怎样算做到、何时发布 | 接口、表、技术做法 |
 | `GLOSSARY.md` | 业务术语的唯一定义 | 需求、规则 |
 | `docs/adr/` | 已确认且难以回退的决定；正文写后不改 | 日常设计 |
-| `docs/standards/` | 各类内容的核心问题、判断原则、边界判例；改动该类内容前必须先读。已有[需求](docs/standards/requirements.md)、[架构](docs/standards/architecture.md)、[元模型](docs/standards/metamodel.md)、[语义挖掘](docs/standards/semantic-mining.md)、[语义消费](docs/standards/semantic-consumption.md) | 进度、讨论过程 |
+| `docs/standards/` | 各类内容的核心问题、判断原则、边界判例；改动该类内容前必须先读。已有[需求](docs/standards/requirements.md)、[架构](docs/standards/architecture.md)、[接口](docs/standards/interfaces.md)、[数据表](docs/standards/data-tables.md)、[元模型](docs/standards/metamodel.md)、[语义挖掘](docs/standards/semantic-mining.md)、[语义消费](docs/standards/semantic-consumption.md) | 进度、讨论过程 |
 | `docs/design/` | 怎样实现，以及理由 | 进度、讨论过程、白皮书和外部文章的引用 |
 | `.scratch/` 工单 | 任务、进度、完成情况；格式见 `docs/agents/` | 新的需求或设计决定 |
 | `docs/standard/revisions.md` | 白皮书的问题和修订建议 | 本产品的需求 |
