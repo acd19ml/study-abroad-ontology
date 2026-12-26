@@ -41,6 +41,16 @@ interfaces:
   list_runs: 运行记录列表
   get_run: 一次运行的详情
   mark_run_wrong: 标记“答错了”
+  evaluate_run: 抽查一次回答的对错
+  save_attribution: 确认答错的原因停在哪一层，或归入同类
+  save_exam: 确认考题的标准答案
+  recheck_answer: 改正后用原来的问题再问一次
+  mark_fixed: 标为已改正，或撤销
+  attribution_list: 答错的回答及其处理状态
+  question_stats: 各类问题的提问数、耗时、费用和答不了的原因
+  notice_list: 需要模型负责人处理的事
+  run_thread: 一次运行所在的整段对话，只读
+  my_feedback: 自己标过“答错了”的回答后来怎样了
   reveal_run_actor: 查看运行原文和顾问身份，留访问记录
 
 tables:
@@ -54,7 +64,9 @@ tables:
   stored_file: 上传文件的元数据，文件存在数据盘
   site_snapshot: 抓取到的官网页面和抓取结果
   run: 运行记录
-  run_feedback: “答错了”的标记
+  run_evaluation: 对运行的评价，包括“答错了”、抽查和程序检查
+  run_attribution: 答错的运行停在哪一层、怎样改正
+  exam_case: 由答错的运行写成的考题
   account_change: 账号的变更记录（角色、停用、恢复、重置密码）
   run_access: 查看运行原文和顾问身份的访问记录
   run_step: 问 AI 每一步的输入、输出和状态，用于继续和排查

@@ -117,8 +117,8 @@ permissions:
     interfaces: [undo_final_confirmation]
   "conversation:use":
     name: 使用问 AI
-    interfaces: [list_conversations, create_conversation, hide_conversation, conversation_messages, save_focus, ask, resume_answer, rerun_answer, answer_events, conversation_compaction, stop_answer, mark_run_wrong]
-    queries: [conversation_list, conversation_messages, conversation_compaction]
+    interfaces: [list_conversations, create_conversation, hide_conversation, conversation_messages, save_focus, ask, resume_answer, rerun_answer, answer_events, conversation_compaction, stop_answer, mark_run_wrong, my_feedback]
+    queries: [my_feedback, conversation_list, conversation_messages, conversation_compaction]
   "file:upload":
     name: 上传文件
     interfaces: [upload_file]
@@ -135,8 +135,11 @@ permissions:
     interfaces: [task_retry, task_pasted_text]
   "run:read":
     name: 查看运行记录和当时的对话
-    interfaces: [list_runs, get_run]
-    queries: [run_list, run_detail]
+    interfaces: [list_runs, get_run, run_thread, question_stats, attribution_list, notice_list]
+    queries: [run_list, run_detail, run_thread, question_stats, attribution_list, notice_list]
+  "run:improve":
+    name: 抽查、归因和写考题
+    interfaces: [evaluate_run, save_attribution, save_exam, recheck_answer, mark_fixed]
   "run:reveal_run_actor":
     name: 查看运行属于哪位顾问
     interfaces: [reveal_run_actor]
@@ -188,6 +191,7 @@ roles:
     name: 运营
     permissions:
       - "run:read"
+      - "run:improve"
       - "run:reveal_run_actor"
   supervisor:
     name: 主管

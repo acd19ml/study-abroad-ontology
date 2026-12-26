@@ -119,7 +119,7 @@ def test_every_route_with_an_id_answers_another_consultant_as_if_it_did_not_exis
     assert checked > 500
     # 甲自己都能读到：上面的 404 是因为不在范围内，不是因为 ID 用错了地方
     assert seen == {op for op, method, _, params, _ in _routes(two.app) if params and method == "GET"} - {
-        "program_detail", "get_run", "answer_events", "conversation_compaction"}  # 后两个要两种 ID，另有测试
+        "program_detail", "get_run", "run_thread", "answer_events", "conversation_compaction"}  # 后两个要两种 ID，另有测试
 
 
 def test_lists_and_counts_do_not_show_another_consultants_data(two):
@@ -321,7 +321,7 @@ def test_the_assistant_answers_without_the_part_the_asker_may_not_read(two, gran
 
 def test_a_role_that_only_reads_sees_the_same_and_can_change_nothing(two, granted):
     grant, full = granted
-    pages = {k: v for k, v in _readable(two).items() if k[0] not in ("list_conversations", "conversation_messages")}
+    pages = {k: v for k, v in _readable(two).items() if k[0] not in ("list_conversations", "conversation_messages", "my_feedback")}
     grant(p for p in full if p.endswith(":read"))
     for op, at in pages:
         assert _call(two.mine, "GET", at, None)[0] == 200, op
@@ -365,7 +365,7 @@ def test_a_supervisor_changes_nothing_of_the_students_others_are_responsible_for
         return {t: two.db.execute(f'SELECT md5(coalesce(string_agg(x::text, chr(10) ORDER BY x::text), \'\')) FROM "{t}" x').fetchone() for t in tables}
     mine, before, refused = two.private(), state(), set()
     for op, method, path, params, body in _routes(two.app):
-        if method == "GET" or not params or op in ("reveal_run_actor", "mark_run_wrong"):  # 运营复盘用，不按学生归属
+        if method == "GET" or not params or op in ("reveal_run_actor", "mark_run_wrong", "evaluate_run", "save_attribution", "save_exam", "recheck_answer", "mark_fixed"):  # 运营复盘用，不按学生归属
             continue
         for i in mine:
             status, text = _call(chief, method, re.sub(r"{\w+}", i, path), body)

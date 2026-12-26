@@ -371,7 +371,7 @@ def test_a_tool_error_goes_back_to_the_model_without_making_a_card(make):
 def run_detail(app, evs):
     from server.observe.queries import original
     with psycopg.connect(app.state.db_url) as c:
-        return original(c, evs[-1][1]["run_id"])
+        return original(c, evs[-1][1]["run_id"], app.state.topics)
 
 
 def test_at_the_step_limit_tools_are_refused_and_the_model_answers_with_what_it_has(make):

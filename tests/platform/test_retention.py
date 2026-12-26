@@ -74,7 +74,8 @@ def test_a_run_marked_wrong_is_kept_until_its_cause_is_settled(app):
     rid = seed(app, "ask", detail=ASKED, at=OLD)
     login(TestClient(app), "consultant")
     with psycopg.connect(app.state.db_url) as c:
-        c.execute("INSERT INTO run_feedback (run_id, user_id, verdict, idempotency_key) VALUES (%s, %s, 'wrong', 'k')", (rid, user_id(app, "consultant")))
+        c.execute("INSERT INTO run_evaluation (run_id, user_id, source, criterion, passed) VALUES (%s, %s, 'asker', '结论正确', false)", (rid, user_id(app, "consultant")))
+        c.execute("INSERT INTO run_attribution (run_id) VALUES (%s)", (rid,))
     run_daily(app)
     assert "甲某" in stored(app, rid)[2]
 

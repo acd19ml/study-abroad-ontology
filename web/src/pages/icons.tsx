@@ -6,6 +6,7 @@ const PATHS: Record<string, ReactNode> = {
   "/students": <><circle cx="10" cy="7" r="3" /><path d="M4 17c1-3 3.5-4.5 6-4.5s5 1.5 6 4.5" /></>,
   "/programs": <><rect x="3" y="4" width="4" height="12" rx="1" /><rect x="8" y="4" width="4" height="12" rx="1" /><path d="M13.5 5.2l3-.8 2.6 10.6-3 .8z" /></>,
   "/ask": <path d="M10 3l1.6 4.4L16 9l-4.4 1.6L10 15l-1.6-4.4L4 9l4.4-1.6z" />,
+  "/feedback": <path d="M4 4h12v9H9l-3 3v-3H4zM7.5 8.5h5" />,
   "/observe": <path d="M3 15l4-5 3 3 3-6 4 8M3 17h14" />,
 };
 export const NavIcon = ({ to }: { to: string }) => <svg className="nav-icon" viewBox="0 0 20 20" aria-hidden>{PATHS[to]}</svg>;

@@ -13,9 +13,15 @@ import { StudentDetail } from "./StudentDetail";
 import { ApplicationDetail } from "./ApplicationDetail";
 import { PsDocument } from "./PsDocument";
 import { Ask } from "./Ask";
+import { Attributions } from "./Attributions";
+import { MyFeedback } from "./MyFeedback";
 import { Observe } from "./Observe";
+import { NOTICES, type Notice } from "./ObserveTabs";
 import { Open } from "./Open";
+import { Questions } from "./Questions";
 import { RunDetail } from "./RunDetail";
+import { Spot } from "./Spot";
+import { Thread } from "./Thread";
 import { PermissionsProvider, type Me } from "../me";
 
 export type { Me };
@@ -32,8 +38,13 @@ const PAGES: { path: string; needs: string; page: ReactNode; menu?: string; grou
   { path: "/open", needs: "workspace:read", page: <Open /> },
   { path: "/ask", needs: "conversation:use", page: <Ask />, menu: "问 AI" },
   { path: "/ask/:cid", needs: "conversation:use", page: <Ask /> },
+  { path: "/feedback", needs: "conversation:use", page: <MyFeedback />, menu: "我的反馈" },
   { path: "/observe", needs: "run:read", page: <Observe />, menu: "观测台", group: "运营" },
+  { path: "/observe/questions", needs: "run:read", page: <Questions /> },
+  { path: "/observe/spot", needs: "run:read", page: <Spot /> },
+  { path: "/observe/attributions", needs: "run:read", page: <Attributions /> },
   { path: "/observe/runs/:id", needs: "run:read", page: <RunDetail /> },
+  { path: "/observe/runs/:id/thread", needs: "run:read", page: <Thread /> },
 ];
 const NoPermission = () => <Result status="403" title="没有权限" subTitle="这个账号不能使用这个页面" />;
 
@@ -55,6 +66,12 @@ function ActiveStudents({ path }: { path: string }) {
 function WorkMenu({ at, rows }: { at: string; rows: string[][] }) {
   const todo = countItems(useGet<Data>(rows.some(([to]) => to === "/") ? "/api/workbench-items" : null) ?? null);
   return <Menu mode="inline" selectedKeys={[at]} items={items(rows, { "/": todo })} />;
+}
+
+/** 运营组的导航，观测台带需要处理的通知数。 */
+function ModelMenu({ at, rows }: { at: string; rows: string[][] }) {
+  const notices = useGet<{ items: Notice[] }>(NOTICES)?.items?.length ?? 0;
+  return <Menu mode="inline" selectedKeys={[at]} items={items(rows, { "/observe": notices })} />;
 }
 
 /** 接收变化通知。 */
@@ -80,7 +97,7 @@ export function Shell({ me, logout }: { me: Me; logout: () => void }) {
         {menu().length > 0 && <WorkMenu at={at} rows={menu()} />}
         {menu("运营").length > 0 && <>
           <div className="shell-group">运营</div>
-          <Menu mode="inline" selectedKeys={[at]} items={items(menu("运营"))} />
+          <ModelMenu at={at} rows={menu("运营")} />
         </>}
         {may("application:read") && may("student:read") && <ActiveStudents path={path} />}
         <div className="shell-me">

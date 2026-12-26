@@ -222,3 +222,23 @@ ins.diff-add { background: var(--green-soft); text-decoration: none !important; 
 .ask-ring { display: inline-flex; align-items: center; gap: 5px; } .ask-ring circle { fill: none; stroke: rgb(0 0 0 / .12); stroke-width: 2.5; } .ask-ring .on { stroke: var(--accent); }
 .ask-usage dl { margin: 0; min-width: 200px; } .ask-usage dl > div { display: flex; justify-content: space-between; gap: 24px; padding: 3px 0; } .ask-usage dt { color: var(--muted); } .ask-usage dd { margin: 0; font-variant-numeric: tabular-nums; }
 .ask-compacted { margin-top: 8px; padding: 12px 16px; border-radius: 10px; background: rgb(0 0 0 / .03); color: var(--text-2); font-size: 13px; } .ask-compacted h4 { margin: 12px 0 6px; } .ask-compacted h4 small { margin-left: 8px; color: var(--muted); font-weight: 400; } .ask-compacted ul { margin: 4px 0 8px; padding-left: 20px; }
+
+/* 观测台：问题分析、抽查、归因、逐步回看 */
+.tip { border-bottom: 1px dotted currentColor; cursor: help; }
+.look { color: #c05600; font-weight: 600; cursor: help; }
+.look-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #c05600; }
+.reasons { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.reason { text-align: left; padding: 10px 12px; border: 1px solid rgb(0 0 0 / .08); border-radius: 10px; background: none; font: inherit; cursor: pointer; }
+.reason.on { border-color: #0a64d6; background: #f0f6ff; }
+.spot { display: flex; gap: 16px; align-items: flex-start; padding: 10px 0; }
+.spot + .spot { border-top: 1px solid rgb(0 0 0 / .06); }
+.spot-main { flex: 1; min-width: 0; }
+.thread-answer { margin-top: 8px; overflow-wrap: anywhere; }
+.thread-answer > :last-child { margin-bottom: 0; }
+.thread-here { outline: 2px solid #0a64d6; }
+.replay { margin-bottom: 12px; }
+.replay-bar { display: flex; align-items: center; gap: 10px; }
+.replay-bar .ant-slider { flex: 1; }
+.replay-io { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+.replay-io > div { min-width: 0; }
+.replay-box { max-height: 220px; overflow: auto; }

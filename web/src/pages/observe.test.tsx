@@ -41,7 +41,7 @@ const ROW = { id: "r1", kind: "ask", activity_id: null, actor: "consultant", via
   question: "能递交吗", hidden: true, hidden_at: null };
 
 test("the run list switches views and opens a run", async () => {
-  serve((m, p) => (p === "/api/runs/r1" ? [200, DETAIL] : [200, { runs: p.includes("view=overreach") ? [ROW] : [] }]));
+  serve((m, p) => (p === "/api/runs/r1" ? [200, DETAIL] : p.startsWith("/api/runs") ? [200, { runs: p.includes("view=overreach") ? [ROW] : [] }] : [200, { items: [] }]));
   page("/observe");
   await userEvent.click(await screen.findByRole("tab", { name: "越界" }));
   const row = await screen.findByText("能递交吗");
@@ -50,7 +50,7 @@ test("the run list switches views and opens a run", async () => {
   expect(within(tr).getByText("¥0.2500")).toBeTruthy();
   expect(within(tr).getByText("偏高")).toBeTruthy();
   expect(within(tr).getByText("已删除会话")).toBeTruthy();
-  expect(screen.getByRole("tab", { name: "答错了（归因在线下）" })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "答错了" })).toBeTruthy();
   await userEvent.click(within(tr).getByRole("link", { name: "能递交吗" }));
   expect(await screen.findByText("学校写错了")).toBeTruthy();  // 进入详情
 });
@@ -63,7 +63,7 @@ const DETAIL = { ...ROW, cost: 0.03, question: "能递交吗", history: [{ quest
           { step: 2, actor: "系统", tool: "judge", label: "judge", ms: 5, elements: ["n1"], ret: "t1", args: {} },
           { step: 3, actor: "读取", tool: "look", label: "look", ms: 5, elements: ["n2"], ret: "t2", args: {} },
           { step: 4, actor: "AI", tool: null, label: "写回答", ms: 20, cost: 0.02, elements: [] }],
-  llm_calls: [], feedback: [{ verdict: "wrong", note: "学校写错了", created_at: "2026-12-21T08:10:00Z" }],
+  llm_calls: [], feedback: [{ source: "asker", passed: false, note: "学校写错了", created_at: "2026-12-21T08:10:00Z" }],
   conversation: [{ question: "先问", status: "completed", run_id: "r0", created_at: "x" }, { question: "能递交吗", status: "completed", run_id: "r1", created_at: "y" }] };
 
 test("a run detail shows unused nodes by default, costs per step, and replays up to a step", async () => {
@@ -73,7 +73,9 @@ test("a run detail shows unused nodes by default, costs per step, and replays up
   expect(screen.getByTestId("gstep-4").textContent).toContain("¥0.0200");
   expect(screen.getByText("学校写错了")).toBeTruthy();
   expect(screen.getByText("先答")).toBeTruthy();
-  await userEvent.click(screen.getByRole("button", { name: "回放到第 2 步" }));
+  await userEvent.click(screen.getByRole("button", { name: "从第 1 步看" }));
+  await userEvent.click(screen.getByRole("button", { name: "下一步" }));
+  expect(screen.getByTestId("replay").textContent).toContain("第 2 / 4 步");
   expect(screen.queryByTestId("gnode-n2")).toBeNull();
   expect(screen.queryByTestId("gstep-3")).toBeNull();
 });
@@ -111,7 +113,6 @@ test("the asker marks an answer wrong with a note, once", async () => {
   expect(await screen.findByText("已反馈")).toBeTruthy();
   const post = calls.find((c) => c.method === "POST")!;
   expect(post.body).toEqual({ note: "学校写错了" });
-  expect(post.headers.get("idempotency-key")).toBeTruthy();
 });
 
 test("an answer marked before still shows as marked", async () => {
@@ -136,8 +137,7 @@ test("the model owner sees the observatory only, the consultant sees the work pa
   const b = shell(OP);
   expect(await screen.findByRole("link", { name: "观测台" })).toBeTruthy();
   for (const name of ["工作台", "学生", "项目知识库", "问 AI"]) expect(screen.queryByRole("link", { name })).toBeNull();
-  expect(b.container.textContent).toContain("归因在线下");
-  expect(calls.every((c) => c.path.startsWith("/api/runs"))).toBe(true);
+  expect(calls.every((c) => ["/api/runs", "/api/notices", "/api/attributions"].some((p) => c.path.startsWith(p)))).toBe(true);
 });
 
 test("the sidebar counts the pending rows of the workbench, one per object and category", async () => {
@@ -155,7 +155,7 @@ test("runs can be narrowed to a model version and to a business activity", async
   await userEvent.click(await screen.findByTitle("v2"));
   await userEvent.click(screen.getByRole("combobox", { name: "业务活动" }));
   await userEvent.click(await screen.findByTitle("act.t.close"));
-  await waitFor(() => expect(calls.at(-1)!.path).toBe("/api/runs?view=ai&activity=act.t.close&model_version=v2"));
+  await waitFor(() => expect(calls.some((c) => c.path === "/api/runs?view=ai&activity=act.t.close&model_version=v2")).toBe(true));
 });
 
 const SUMMARY = { runs: 863, ai_runs: 4, wrong: 1, overreach: 2, cost: 2.6858,
@@ -165,7 +165,7 @@ test("the list opens on the AI runs, and its figures come from the server for ev
   serve(() => [200, { runs: [ROW], summary: SUMMARY }]);
   const { container } = page("/observe");
   await screen.findByText("能递交吗");
-  expect(calls[0].path).toBe("/api/runs?view=ai");
+  expect(calls.find((c) => c.path.startsWith("/api/runs"))!.path).toBe("/api/runs?view=ai");
   const kpis = container.querySelector(".kpis")!.textContent!;
   expect(kpis).toContain("863");
   expect(kpis).toContain("¥2.6858");

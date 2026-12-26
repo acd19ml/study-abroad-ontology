@@ -7,7 +7,9 @@ from fastapi.testclient import TestClient
 from server.db.migrate import migrate
 from server.main import create_app, login
 
-OPEN = {("GET", "/api/me"), ("GET", "/api/projection/labels"), ("GET", "/api/runs"), ("GET", "/api/runs/{id}"),
+OPEN = {("GET", "/api/me"), ("GET", "/api/projection/labels"), ("GET", "/api/runs"), ("GET", "/api/runs/{id}"), ("GET", "/api/runs/{id}/thread"),
+        ("GET", "/api/questions"), ("GET", "/api/attributions"), ("GET", "/api/notices"), ("POST", "/api/runs/{id}/evaluation"), ("PUT", "/api/runs/{id}/attribution"),
+        ("PUT", "/api/runs/{id}/exam"), ("POST", "/api/runs/{id}/recheck"), ("POST", "/api/runs/{id}/fix"),
         ("POST", "/api/runs/{id}/reveal-advisor"), ("POST", "/api/session"), ("DELETE", "/api/session")}
 ANY_ID = "00000000-0000-0000-0000-000000000009"
 

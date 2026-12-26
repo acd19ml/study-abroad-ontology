@@ -116,7 +116,7 @@ def test_a_refusal_names_the_missing_permission_and_is_logged_without_business_d
 
 
 def test_me_gives_the_permissions(site):
-    assert site.state.sign_in("op", "operator").get("/api/me").json()["permissions"] == ["run:read", "run:reveal_run_actor"]
+    assert site.state.sign_in("op", "operator").get("/api/me").json()["permissions"] == ["run:read", "run:improve", "run:reveal_run_actor"]
 
 
 # ---------- 用户发起的后台任务 ----------

@@ -36,7 +36,7 @@ from server.llm.faults import Failed, Fault
 from server.mask import Mask, restore
 from server.observe import steps as record
 from server.observe.steps import ANSWER, DECIDE
-from server.views import Stop
+from server.views import FAILED, INVALID, LIMITED, OK, PAUSED, REPEATED, Stop
 
 log = logging.getLogger(__name__)
 
@@ -131,10 +131,9 @@ class Call:
             self._run.emit(kind, data)
 
 
-OK, INVALID, FAILED = "正常", "参数错误", "查询失败"  # 返回中的“状态”（agent-tools.md 第 5 节）
-REPEATED, PAUSED, LIMITED = "重复调用", "暂停使用", "已达到上限"
 TIMEOUT, BROKEN = "超时", "出错"  # 工具失败的种类
 SHOWN = ("offer_choices", "show_component")  # 往回答中加一段的工具
+SEEN = ("text", "card", "component", "choices", "table")  # 用户能看到的回答内容
 MODEL, TOOL, SELF = "大模型服务", "查询工具", "本系统"  # 失败的来源
 STOP_CALLING = "暂停调用"
 RESUME, RERUN = "resume", "rerun"
@@ -157,17 +156,20 @@ class Asked:
 
 
 class Run:
-    def __init__(self, ask: Ask, db_url: str, message_id: str, run_id: str, question: str, focus: list | None,
+    def __init__(self, ask: Ask, db_url: str, message_id: str | None, run_id: str, question: str, focus: list | None,
                  asked: Asked, version: str, describe: Callable[[list], dict], actor: tuple, context: Any = None, roles: tuple = (),
                  mask: Mask | None = None, shown: dict[str, str] | None = None, resume: bool = False, again: bool = False,
-                 shrink: Callable[[str, Callable, Callable], Asked | None] | None = None, publish: Callable[[int, str, dict], None] | None = None):
+                 shrink: Callable[[str, Callable, Callable], Asked | None] | None = None, publish: Callable[[int, str, dict], None] | None = None,
+                 recheck_of: str | None = None):
         """mask：把名称换成代号。shown：代号 -> 名称，提问人有权查看的。resume：从 run_id 停下的步骤继续。again：重新回答，页面上还有原来的内容。publish：另发一份事件，供断线后续传。
-        shrink(原因, 检查, 开始时)：需要时压缩较早的问答，返回新的前文。"""
+        shrink(原因, 检查, 开始时)：需要时压缩较早的问答，返回新的前文。
+        recheck_of：核对改正结果时再问一次，值为原来的运行；没有 message_id，不写会话。"""
         self.ask, self.db_url, self.message_id, self.run_id = ask, db_url, message_id, run_id
         self.question, self.focus, self.asked, self.version = question, focus or [], asked, version
         self.describe, self.actor, self.context, self.roles = describe, actor, context, roles
         self.focus_map = {f"f{k}": f for k, f in enumerate(self.focus, 1)}
         self.mask, self.allowed, self.publish, self.shrink = mask or Mask({}), dict(shown or {}), publish, shrink
+        self.recheck_of = recheck_of
         self.events: list[tuple[str, dict]] = []
         self.cond = threading.Condition()
         self.finished = False
@@ -189,6 +191,8 @@ class Run:
         self.record = record.Recorder(self.db_url, self.run_id)
         self.chat = self.ask.chat_for(self.run_id)
         self.started = self.ask.clock()
+        self.first_ms: int | None = None  # 用户看到第一段回答用了多久
+        self.spent = 0  # 继续时，以前用掉的毫秒
         self.deadline = self.started + self.ask.total
         self.parts: list[dict] = []
         self.returns: dict[str, dict] = {}
@@ -229,6 +233,8 @@ class Run:
     def emit(self, kind: str, data: dict) -> None:
         if self.replaying:
             return
+        if kind in SEEN and self.first_ms is None:
+            self.first_ms = self.spent + int((self.ask.clock() - self.started) * 1000)
         with self.cond:
             # 已发的不再改写：存一份副本，之后对卡片、表格的增补不影响已发事件
             data = json.loads(json.dumps({**data, "message": self.message_id}, ensure_ascii=False, default=str))
@@ -483,6 +489,11 @@ class Run:
         used |= {c["ref"] for c in self.citations if c["ok"] and c["ref"] in self.graph_nodes}
         return {"nodes": [{**n, "used": n["id"] in used} for n in self.graph_nodes.values()], "edges": self.graph_edges}
 
+    def _used(self) -> bool:
+        """回答用到了正常的返回：引用了它，或由它生成了卡片、选择、组件。"""
+        cited = {c["ref"].split(".")[0] for c in self.citations if c["ok"]} | {p["return"] for p in self.parts if p["type"] == "card"}
+        return any(ok and (tid in cited or tool in SHOWN) for tid, tool, ok, _ in self.uses)
+
     def _collect(self, v) -> None:
         """返回中出现的对象（含相连的）都可供点选。"""
         if isinstance(v, dict):
@@ -640,7 +651,7 @@ class Run:
             msgs += self._replay(prompt, definitions)
         else:
             self.record.begin(self.message_id, self.actor, self.mask({"question": self.question, "focus": self.focus}), self.version, prompt,
-                              definitions, self._llm(), self.asked.compaction and self.asked.compaction[0])
+                              definitions, self._llm(), self.asked.compaction and self.asked.compaction[0], self.recheck_of)
         # 工具只在 wrap_tool_call 中执行；这里登记名称和定义，供框架分派
         tools = [StructuredTool.from_function(func=lambda **_: "", name=t.name, description=t.description, args_schema=t.params) for t in self.ask.tools]
         agent = create_agent(self.ask.model or FakeListChatModel(responses=[]), tools=tools, system_prompt=prompt, middleware=[Steps()])
@@ -653,11 +664,12 @@ class Run:
         """由保存的步骤恢复消息：重做查询，与保存的返回不同时抛出 Changed；中断时还没有返回的工具调用在这里执行。"""
         from langchain_core.messages import AIMessage, ToolMessage
         with psycopg.connect(self.db_url) as c:
-            row = c.execute("SELECT prompt_id, llm, resumable FROM run WHERE id = %s", (self.run_id,)).fetchone()
+            row = c.execute("SELECT prompt_id, llm, resumable, coalesce(duration_ms, 0), (detail->>'first_ms')::int FROM run WHERE id = %s", (self.run_id,)).fetchone()
             last = c.execute("SELECT l.request_hash FROM llm_call l JOIN run_step s ON s.id = l.step_id WHERE l.run_id = %s AND s.status <> 'done' ORDER BY l.at DESC LIMIT 1", (self.run_id,)).fetchone()
             rows = c.execute("SELECT kind, name, input, output, status, elements FROM run_step WHERE run_id = %s ORDER BY seq", (self.run_id,)).fetchall()
         if row is None or not row[2] or row[:2] != (record.prompt_id(prompt, definitions), self._llm()):
             raise Changed()
+        self.spent, self.first_ms = row[3:]
         self.record.reopen()
         out: list = []
         owed: dict[str, dict] = {}  # 已要求、还没有返回的工具调用
@@ -712,14 +724,14 @@ class Run:
         # 工具返回带着业务表的原值（日期、UUID、小数），存之前都转成 JSON 能表示的
         plain = lambda v: json.loads(json.dumps(v, ensure_ascii=False, default=str))  # noqa: E731
         failed = failure and f"{failure['step']}：{failure['kind']}"
-        detail = {**detail, "status": status, "failed_step": failed, "failure": failure, "question": self.question, "focus": self.focus}
+        detail = {**detail, "status": status, "failed_step": failed, "failure": failure, "first_ms": self.first_ms, "question": self.question, "focus": self.focus}
         ms = int((self.ask.clock() - self.started) * 1000)
         answered = self.mask(ctx.answer_text(plain(parts), status == "stopped")) if status != "failed" else None
         with psycopg.connect(self.db_url) as c, c.transaction():
             c.execute("UPDATE conversation_message SET status = %s, parts = %s, failed_step = %s, failure = %s, run_id = %s, sent_question = %s, sent_answer = %s,"
                       " finished_at = now() WHERE id = %s", (status, Jsonb(plain(parts)), failed, failure and Jsonb(failure), self.run_id, self.asked.question,
                                                             answered, self.message_id))
-            record.close(c, self.run_id, status != "failed", self.mask(plain(detail)), ms, bool(failure and RESUME in failure["actions"]))
+            record.close(c, self.run_id, status != "failed", self.mask(plain(detail)), ms, bool(failure and RESUME in failure["actions"]), self._used())
 
     def _finish(self, status: str, failure: dict | None) -> None:
         """保存并结束。存不下时记为失败、不带回答再存一次；无论如何都发结束事件，不让这一问停在“生成中”。"""

@@ -25,6 +25,7 @@ SIZE_LIMIT = 12000  # 一次返回的字数，超过时只给目录
 OK, NOT_FOUND, INVALID, SEVERAL, TOO_LONG = "正常", "没有找到", "参数错误", "多个候选", "内容过长"
 UNDEFINED, NOT_RELEASED, FAILED = "模型未定义", "功能未上线", "查询失败"
 DENIED = "没有权限"
+REPEATED, PAUSED, LIMITED = "重复调用", "暂停使用", "已达到上限"  # 没有执行的调用
 
 
 class Stop(Exception):

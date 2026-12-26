@@ -18505,6 +18505,13 @@
     "允许",
     "permits",
     "调用它需要的权限",
+    "interface:my_feedback"
+   ],
+   [
+    "permission:conversation:use",
+    "允许",
+    "permits",
+    "调用它需要的权限",
     "interface:rerun_answer"
    ],
    [
@@ -18676,6 +18683,48 @@
     "interface:upload_student_edit"
    ],
    [
+    "permission:run:improve",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:evaluate_run"
+   ],
+   [
+    "permission:run:improve",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:mark_fixed"
+   ],
+   [
+    "permission:run:improve",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:recheck_answer"
+   ],
+   [
+    "permission:run:improve",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:save_attribution"
+   ],
+   [
+    "permission:run:improve",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:save_exam"
+   ],
+   [
+    "permission:run:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:attribution_list"
+   ],
+   [
     "permission:run:read",
     "允许",
     "permits",
@@ -18688,6 +18737,27 @@
     "permits",
     "调用它需要的权限",
     "interface:list_runs"
+   ],
+   [
+    "permission:run:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:notice_list"
+   ],
+   [
+    "permission:run:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:question_stats"
+   ],
+   [
+    "permission:run:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:run_thread"
    ],
    [
     "permission:run:reveal_run_actor",
@@ -20081,6 +20151,13 @@
     "grants",
     "拥有它的系统角色",
     "permission:workspace:read"
+   ],
+   [
+    "system_role:operator",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:run:improve"
    ],
    [
     "system_role:operator",
@@ -25264,6 +25341,14 @@
     "owner": null,
     "refs": []
    },
+   "interface:attribution_list": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "attribution_list",
+    "owner": null,
+    "refs": []
+   },
    "interface:change_target_round": {
     "aliases": [],
     "fields": {},
@@ -25352,6 +25437,14 @@
     "owner": null,
     "refs": []
    },
+   "interface:evaluate_run": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "evaluate_run",
+    "owner": null,
+    "refs": []
+   },
    "interface:extract_background_facts": {
     "aliases": [],
     "fields": {},
@@ -25424,6 +25517,14 @@
     "owner": null,
     "refs": []
    },
+   "interface:mark_fixed": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "mark_fixed",
+    "owner": null,
+    "refs": []
+   },
    "interface:mark_other_materials_final": {
     "aliases": [],
     "fields": {},
@@ -25437,6 +25538,22 @@
     "fields": {},
     "kind": "接口",
     "name": "mark_run_wrong",
+    "owner": null,
+    "refs": []
+   },
+   "interface:my_feedback": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "my_feedback",
+    "owner": null,
+    "refs": []
+   },
+   "interface:notice_list": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "notice_list",
     "owner": null,
     "refs": []
    },
@@ -25485,6 +25602,22 @@
     "fields": {},
     "kind": "接口",
     "name": "ps_version_diff",
+    "owner": null,
+    "refs": []
+   },
+   "interface:question_stats": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "question_stats",
+    "owner": null,
+    "refs": []
+   },
+   "interface:recheck_answer": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "recheck_answer",
     "owner": null,
     "refs": []
    },
@@ -25589,6 +25722,30 @@
     "fields": {},
     "kind": "接口",
     "name": "reveal_run_actor",
+    "owner": null,
+    "refs": []
+   },
+   "interface:run_thread": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "run_thread",
+    "owner": null,
+    "refs": []
+   },
+   "interface:save_attribution": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "save_attribution",
+    "owner": null,
+    "refs": []
+   },
+   "interface:save_exam": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "save_exam",
     "owner": null,
     "refs": []
    },
@@ -29573,6 +29730,16 @@
     },
     "kind": "权限",
     "name": "上传学生自改稿",
+    "owner": null,
+    "refs": []
+   },
+   "permission:run:improve": {
+    "aliases": [],
+    "fields": {
+     "code": "run:improve"
+    },
+    "kind": "权限",
+    "name": "抽查、归因和写考题",
     "owner": null,
     "refs": []
    },
@@ -33968,5 +34135,5 @@
    ]
   }
  ],
- "version": "model-v0+a8cbd36+dirty"
+ "version": "model-v0+6720f03"
 }

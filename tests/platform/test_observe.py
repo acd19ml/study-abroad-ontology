@@ -52,17 +52,17 @@ def test_the_four_views_pick_the_runs_the_model_owner_needs_to_look_at(app):
     failed_ask = seed(app, kind="ask", outcome="error", detail={"status": "failed", "unsupported": 0}, at="2026-12-03")
     overreach = seed(app, kind="ask", detail={"status": "completed", "unsupported": 2}, at="2026-12-04")
     stopped_over = seed(app, kind="ask", detail={"status": "stopped", "unsupported": 1}, at="2026-12-05")
-    cheap_ask = seed(app, kind="ask", detail={"status": "completed", "unsupported": 0}, cost=0.19, actor_id=me, at="2026-12-06")
-    dear_ask = seed(app, kind="ask", detail={"status": "completed", "unsupported": 0}, cost=0.21, at="2026-12-07")
+    cheap_ask = seed(app, kind="ask", detail={"status": "completed", "unsupported": 0}, cost=0.04, actor_id=me, at="2026-12-06")
+    dear_ask = seed(app, kind="ask", detail={"status": "completed", "unsupported": 0}, cost=0.06, at="2026-12-07")
     dear_bg = seed(app, cost=0.03, at="2026-12-08")
     with psycopg.connect(app.state.db_url) as c:
-        c.execute("INSERT INTO run_feedback (run_id, user_id, verdict, idempotency_key) VALUES (%s, %s, 'wrong', 'k')",
+        c.execute("INSERT INTO run_evaluation (run_id, user_id, source, criterion, passed) VALUES (%s, %s, 'asker', '结论正确', false)",
                   (cheap_ask, me))
 
     assert set(ids(op.get("/api/runs"))) == {plain, failed_act, failed_ask, overreach, stopped_over, cheap_ask, dear_ask, dear_bg}
     assert ids(op.get("/api/runs?view=failed")) == [failed_ask, failed_act]  # 新的在前
     assert ids(op.get("/api/runs?view=overreach")) == [stopped_over, overreach]
-    assert ids(op.get("/api/runs?view=costly")) == [dear_bg, dear_ask]  # 按类别的阈值：问 AI ¥0.2，其他 ¥0.02
+    assert ids(op.get("/api/runs?view=costly")) == [dear_bg, dear_ask]  # 问 AI 按问题类型的标准，没有列出的 ¥0.05；其他 ¥0.02
     assert ids(op.get("/api/runs?view=wrong")) == [cheap_ask]
     assert ids(op.get("/api/runs?sort=cost"))[:3] == [dear_ask, cheap_ask, dear_bg]
     assert ids(op.get("/api/runs?kind=ask&since=2026-12-05&until=2026-12-06")) == [cheap_ask, stopped_over]
@@ -70,7 +70,7 @@ def test_the_four_views_pick_the_runs_the_model_owner_needs_to_look_at(app):
     rows = {x["id"]: x for x in op.get("/api/runs").json()["runs"]}
     assert {i for i, x in rows.items() if x["costly"]} == {dear_bg, dear_ask}  # 列表中也标出
     assert rows[stopped_over]["status"] == "stopped" and rows[overreach]["unsupported"] == 2
-    assert rows[cheap_ask]["cost"] == pytest.approx(0.19) and rows[cheap_ask]["feedback"] == 1
+    assert rows[cheap_ask]["cost"] == pytest.approx(0.04) and rows[cheap_ask]["feedback"] == 1
     assert rows[cheap_ask]["actor"] == "consultant"
     assert me not in json.dumps(op.get("/api/runs").json())  # 默认不给身份
 
@@ -149,7 +149,7 @@ def test_a_question_starts_before_its_tools_run(empty_db):
         assert c.execute("SELECT started_at FROM run WHERE kind = 'ask'").fetchone()[0] < seen[0]
 
 
-def test_only_the_asker_marks_a_finished_answer_wrong_once_per_key(app):
+def test_only_the_asker_marks_a_finished_answer_wrong(app):
     cons, op = login(TestClient(app), "consultant"), login(TestClient(app), "operator")
     other = TestClient(app, headers={"origin": "http://testserver"})
     with psycopg.connect(app.state.db_url, autocommit=True) as c:
@@ -162,21 +162,18 @@ def test_only_the_asker_marks_a_finished_answer_wrong_once_per_key(app):
     failed = seed(app, kind="ask", outcome="error", detail={"status": "failed"}, actor_id=me)
     activity = seed(app, actor_id=me)
 
-    def mark(client, rid, key="k1", note=None):
-        return client.post(f"/api/runs/{rid}/feedback", json={"note": note}, headers={"idempotency-key": key})
+    def mark(client, rid, note=None):
+        return client.post(f"/api/runs/{rid}/feedback", json={"note": note})
     first = mark(cons, done, note="学校写错了")
     assert first.status_code == 200
-    assert mark(cons, done, note="学校写错了").json() == first.json()  # 同一幂等键不重复记
-    assert mark(cons, done, key="k2").status_code == 200
-    assert mark(cons, stopped, key="k5").status_code == 200
-    assert mark(cons, stopped).status_code == 409  # 同一幂等键用于别的运行
-    assert mark(cons, failed, key="k6").status_code == 409
-    assert mark(cons, activity, key="k7").status_code == 422
-    assert mark(other, done, key="k3").status_code == 404  # 别人的运行与不存在的结果相同
-    assert mark(op, done, key="k4").status_code == 403
-    assert cons.post(f"/api/runs/{done}/feedback", json={}).status_code == 422  # 没有幂等键
+    assert mark(cons, done, note="学校写错了").json() == first.json()  # 再标一次不重复记
+    assert mark(cons, stopped).status_code == 200
+    assert mark(cons, failed).status_code == 409
+    assert mark(cons, activity).status_code == 422
+    assert mark(other, done).status_code == 404  # 别人的运行与不存在的结果相同
+    assert mark(op, done).status_code == 403
     fb = op.get(f"/api/runs/{done}").json()["feedback"]
-    assert [(x["verdict"], x["note"]) for x in fb] == [("wrong", "学校写错了"), ("wrong", None)]
+    assert [(x["source"], x["passed"], x["note"]) for x in fb] == [("asker", False, "学校写错了")]
 
 
 def test_revealing_who_acted_needs_a_reason_and_leaves_a_trace(app):
@@ -203,7 +200,8 @@ def test_the_list_offers_the_model_versions_and_activities_that_ran_and_filters_
         c.execute("UPDATE run SET model_version = 'v2', activity_id = 'act.t.close' WHERE id = %s", (a,))
     r = op.get("/api/runs?model_version=v2")
     assert ids(r) == [a] and ids(op.get("/api/runs?activity=act.t.close")) == [a] and ids(op.get("/api/runs?model_version=v1")) == [b]
-    assert r.json()["options"] == {"model_versions": ["v2", "v1"], "activities": ["act.t.close"]}  # 选项不随筛选变少
+    options = r.json()["options"]
+    assert {k: options[k] for k in ("model_versions", "activities")} == {"model_versions": ["v2", "v1"], "activities": ["act.t.close"]}  # 选项不随筛选变少
 
 
 def test_registered_names_are_replaced_by_codes_until_the_original_is_asked_for_with_a_reason(app):
@@ -215,7 +213,7 @@ def test_registered_names_are_replaced_by_codes_until_the_original_is_asked_for_
     with psycopg.connect(app.state.db_url) as c:
         c.execute("INSERT INTO run_step (run_id, seq, kind, actor, name, input, output, status) VALUES (%s, 1, 'tool', '读取', 'look', %s, %s, 'done')",
                   (rid, Jsonb({"args": {"甲某": "甲某"}}), Jsonb({"tid": "t1", "return": {"数据": ["甲某某"]}})))
-        c.execute("INSERT INTO run_feedback (run_id, user_id, verdict, note, idempotency_key) VALUES (%s, %s, 'wrong', '甲某不对', 'k')",
+        c.execute("INSERT INTO run_evaluation (run_id, user_id, source, criterion, passed, note) VALUES (%s, %s, 'asker', '结论正确', false, '甲某不对')",
                   (rid, user_id(app, "consultant")))
 
     listed, d = op.get("/api/runs").json(), op.get(f"/api/runs/{rid}").json()
@@ -255,7 +253,7 @@ def test_the_summary_counts_every_matching_run_not_only_the_listed_ones(app, mon
                   " VALUES (%s, 'u', 'm', 0, 0, 9, 0, 3, 'error', 'HTTP 500')", (b,))
         c.execute("INSERT INTO llm_call (run_id, task, model, tokens_in, tokens_out, duration_ms, cost, attempt, outcome)"
                   " VALUES (%s, 't', 'm', 10, 20, 5, 0.2, 1, 'ok')", (a,))
-        c.execute("INSERT INTO run_feedback (run_id, user_id, verdict, idempotency_key) VALUES (%s, %s, 'wrong', 'k')", (a, user_id(app, "operator")))
+        c.execute("INSERT INTO run_evaluation (run_id, user_id, source, criterion, passed) VALUES (%s, %s, 'asker', '结论正确', false)", (a, user_id(app, "operator")))
     r = op.get("/api/runs?since=2026-12-01&until=2026-12-31").json()
     s = r["summary"]
     assert len(r["runs"]) == 1

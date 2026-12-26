@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import threading
+from uuid import UUID
 
 import psycopg
 from fastapi import Body, Depends, Header
@@ -17,8 +18,9 @@ from server import schema, views, web
 from server.ask_ai import compaction, context
 from server.ask_ai.runtime import Ask, Asked, Run, new_ids
 from server.ask_ai.stream import Events
+from server.auth import Subject
 from server.mask import mask_of, restore, visible
-from server.observe import steps
+from server.observe import cases, steps
 from server.redis import Unavailable
 from server.registration import OWN
 
@@ -66,7 +68,7 @@ def mount(app, ask: Ask | None) -> None:
         (focus,) = own(ctx.conn, id, ctx.subject)
         rows = ctx.conn.execute("SELECT m.id::text, m.question, m.focus, m.filters, m.status, m.parts, m.run_id::text, m.failed_step, m.failure, m.created_at,"
                                 " CASE WHEN r.expired_at IS NULL THEN r.detail->'graph' END,"
-                                " EXISTS (SELECT 1 FROM run_feedback f WHERE f.run_id = m.run_id AND f.user_id = %s), r.expired_at IS NOT NULL"
+                                " EXISTS (SELECT 1 FROM run_evaluation f WHERE f.run_id = m.run_id AND f.source = 'asker' AND f.user_id = %s), r.expired_at IS NOT NULL"
                                 " FROM conversation_message m LEFT JOIN run r ON r.id = m.run_id"
                                 " WHERE m.conversation_id = %s ORDER BY m.seq", (ctx.subject.user_id, id)).fetchall()
         keys = ("id", "question", "focus", "filters", "status", "parts", "run_id", "failed_step", "failure", "created_at", "graph", "marked_wrong", "expired")
@@ -294,6 +296,43 @@ def mount(app, ask: Ask | None) -> None:
     @api.post("/conversations/{id}/messages/{message_id}/rerun", operation_id="rerun_answer")
     def rerun(id: str, message_id: str, idempotency_key: str | None = Header(None), s=Depends(subject), c=Depends(conn)):
         return again(c, s, id, message_id, idempotency_key, "rerun")
+
+    @api.post("/runs/{id}/recheck", operation_id="recheck_answer")
+    def recheck(id: UUID, s=Depends(subject), c=Depends(conn)):
+        """改正后用原来的问题再问一次（observe.md 3.5；US-1902-AC9）：按原提问人的权限查询，不写会话，结果在观测台看。"""
+        run_id, key = str(id), f"recheck:{id}"
+        try:
+            with c.transaction():
+                if not cases.ready(c, run_id):
+                    raise web.NotVisible()
+        except cases.Refused as no:
+            return JSONResponse({"kind": no.kind, "detail": no.detail}, status_code=no.status)
+        if ask is None:
+            return JSONResponse({"kind": "unavailable", "detail": "问 AI 还没配置大模型"}, status_code=503)
+        row = c.execute("SELECT m.conversation_id::text, m.seq, m.question, m.focus, m.sent_question, r.compaction_id::text, r.expired_at IS NOT NULL, u.id::text, u.login, u.roles, u.disabled_at"
+                        " FROM run r JOIN conversation_message m ON m.run_id = r.id JOIN app_user u ON u.id = r.actor_id WHERE r.id = %s", (run_id,)).fetchone()
+        if row is None or row[6]:
+            return JSONResponse({"kind": "expired", "detail": "原来的提问已删除，不能再问"}, status_code=409)
+        cid, seq, question, focus, sent, used, _, uid, name, roles, off = row
+        who = Subject(uid, name, tuple(roles))
+        if off or not any(grants.allows((r,), grants.interfaces["ask"]) for r in roles):
+            return JSONResponse({"kind": "no_asker", "detail": "提问人的账号已停用或不能再提问，无法按其权限再问"}, status_code=409)
+        if key in runs or c.execute("SELECT 1 FROM run WHERE recheck_of = %s AND outcome IS NULL", (run_id,)).fetchone():
+            return JSONResponse({"kind": "busy", "detail": "正在回答"}, status_code=409)
+        mask, actor = mask_of(app.state.registry, c), (uid, grants.role_for(roles, grants.interfaces["ask"]))
+        before = used and c.execute("SELECT id::text, until_seq, message FROM conversation_compaction WHERE id = %s", (used,)).fetchone()
+        history, _ = context.history(c, cid, seq, mask, before[1] if before else 0)
+        run = Run(ask, app.state.db_url, None, new_ids()[1], question, focus, Asked(sent, history, (before[0], before[2]) if before else None), p.version, describe, actor,
+                  context=app, roles=who.roles, mask=mask, shown=visible(app.state.registry, c, q.scope(who)), recheck_of=run_id)
+        runs[key] = run
+
+        def work():
+            try:
+                run.execute()
+            finally:
+                runs.pop(key, None)
+        threading.Thread(target=work, daemon=True, name=key).start()
+        return {"run_id": run.run_id}
 
     @api.get("/conversations/{id}/messages/{message_id}/events", operation_id="answer_events")
     def after_disconnect(id: str, message_id: str, after: int = 0, s=Depends(subject), c=Depends(conn)):

@@ -13,6 +13,8 @@ from typing import Any
 import psycopg
 from psycopg.types.json import Jsonb
 
+from server.answer_text import answer_text
+from server.observe import evaluation
 from server.version import app_version
 
 DECIDE, ANSWER = "决定下一步", "写回答"
@@ -28,15 +30,16 @@ class Recorder:
     def __init__(self, db_url: str, run_id: str):
         self.db_url, self.run_id = db_url, run_id
 
-    def begin(self, message_id: str, actor: tuple, request: dict, version: str, system: str, tools: list, llm: str | None,
-              compaction: str | None = None) -> None:
+    def begin(self, message_id: str | None, actor: tuple, request: dict, version: str, system: str, tools: list, llm: str | None,
+              compaction: str | None = None, recheck_of: str | None = None) -> None:
+        """recheck_of：核对改正结果时再问一次，值为原来的运行。"""
         pid = prompt_id(system, tools)
         with psycopg.connect(self.db_url) as c, c.transaction():
             c.execute("INSERT INTO llm_prompt (id, system, tools) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING", (pid, system, Jsonb(tools)))
-            c.execute("INSERT INTO run (id, kind, actor, actor_id, via, request, detail, model_version, message_id, prompt_id, llm, app_version, compaction_id, started_at)"
-                      " VALUES (%s, 'ask', %s, %s, 'page', %s, %s, %s, %s, %s, %s, %s, %s, clock_timestamp())",
-                      (self.run_id, actor[1], actor[0], Jsonb(request), Jsonb({"status": "generating", "question": request.get("question")}), version,
-                       message_id, pid, llm, app_version(), compaction))
+            c.execute("INSERT INTO run (id, kind, actor, actor_id, via, request, detail, model_version, message_id, prompt_id, llm, app_version, compaction_id, recheck_of, started_at)"
+                      " VALUES (%s, 'ask', %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, clock_timestamp())",
+                      (self.run_id, actor[1], actor[0], "recheck" if recheck_of else "page", Jsonb(request), Jsonb({"status": "generating", "question": request.get("question")}), version,
+                       message_id, pid, llm, app_version(), compaction, recheck_of))
 
     def compacted(self, compaction: str | None) -> None:
         """回答中途压缩了前文：改用新的压缩记录。"""
@@ -62,10 +65,10 @@ class Recorder:
                       (status, Jsonb(output), elements, ms, name, step))
 
 
-def background(conn, run_id: str, kind: str, actor: tuple, version: str, request: dict) -> None:
+def background(conn, run_id: str, kind: str, actor: tuple, version: str, request: dict, via: str = "page") -> None:
     """不是回答问题、但也请求大模型的运行，如压缩上下文：费用要能查到。"""
     conn.execute("INSERT INTO run (id, kind, actor, actor_id, via, request, detail, model_version, app_version, started_at)"
-                 " VALUES (%s, %s, %s, %s, 'page', %s, '{\"status\": \"generating\"}', %s, %s, clock_timestamp())", (run_id, kind, actor[1], actor[0], Jsonb(request), version, app_version()))
+                 " VALUES (%s, %s, %s, %s, %s, %s, '{\"status\": \"generating\"}', %s, %s, clock_timestamp())", (run_id, kind, actor[1], actor[0], via, Jsonb(request), version, app_version()))
 
 
 def context_tokens(conn, run_ids: list[str]) -> dict[str, tuple[int, int]]:
@@ -86,8 +89,11 @@ def consumption(conn, conversation: str) -> dict:
     return dict(zip((*keys, "rounds", "steps"), (*row, *count)))
 
 
-def close(conn, run_id: str, ok: bool, detail: dict, ms: int, resumable: bool) -> None:
-    """写运行的终态；与消息的终态在同一事务。继续过的，耗时累加。"""
+def close(conn, run_id: str, ok: bool, detail: dict, ms: int, resumable: bool, used: bool = True) -> None:
+    """写运行的终态和程序检查的结果；与消息的终态在同一事务。继续过的，耗时累加。used：回答用到了正常的返回；没有用到的记下答不了的原因。"""
+    evaluation.check(conn, run_id)
+    if not used and detail.get("status") == "completed":
+        detail = {**detail, "unanswered": evaluation.unanswered(conn, run_id)}
     conn.execute("UPDATE run SET outcome = %s, detail = %s, duration_ms = coalesce(duration_ms, 0) + %s, resumable = %s WHERE id = %s",
                  ("ok" if ok else "error", Jsonb(detail), ms, resumable, run_id))
 
@@ -97,6 +103,18 @@ def interrupt(conn, reason: str) -> None:
     conn.execute("UPDATE run_step SET status = 'interrupted' WHERE status = 'running'")
     conn.execute("UPDATE run SET outcome = 'error', resumable = true, detail = detail || jsonb_build_object('status', 'failed', 'failed_step', %s::text)"
                  " WHERE kind IN ('ask', 'compaction') AND outcome IS NULL", (reason,))
+
+
+def answer(sent: str | None, parts: list | None) -> str | None:
+    """一问的回答，按发送的形式。较早的没有保存，由回答的各部分组成。"""
+    return sent if sent is not None or not parts else answer_text(parts)
+
+
+def history(conn, run_id: str) -> list[tuple[str, str]]:
+    """当时带上的前文：在它之前、已完成和已停止的问答，按发送的形式。"""
+    rows = conn.execute("SELECT coalesce(h.sent_question, h.question), h.sent_answer, h.parts FROM conversation_message h JOIN conversation_message m"
+                        " ON m.conversation_id = h.conversation_id AND h.seq < m.seq WHERE m.run_id = %s AND h.status IN ('completed', 'stopped') ORDER BY h.seq", (run_id,)).fetchall()
+    return [(q, answer(sent, parts) or "") for q, sent, parts in rows]
 
 
 def returned(output: dict | None) -> Any:
@@ -125,7 +143,8 @@ def saved(conn, run_ids: list[str]) -> dict[str, dict]:
             " WHERE run_id = ANY(%s::uuid[]) ORDER BY run_id, seq", (run_ids,)):
         tool, o = kind == "tool", output or {}
         out[rid]["steps"].append({"step": seq, "actor": actor, "tool": name if tool else None, "label": name, "args": (input or {}).get("args") if tool else None,
-                                  "ret": o.get("tid"), "ms": ms, "elements": elements, "status": status, "returned": o.get("status"),
+                                  "ret": o.get("tid"), "ms": ms, "elements": elements, "status": status, "returned": o.get("status"), "said": None if tool else o.get("content"),
+                                  "asked": None if tool else [c["name"] for c in o.get("calls") or []],
                                   "tokens": o.get("usage"), "cost": sum(x["cost"] for x in sends.get(sid, [])) if not tool else None, "sends": sends.get(sid, [])})
         if o.get("tid"):
             out[rid]["returns"][o["tid"]] = returned(o)

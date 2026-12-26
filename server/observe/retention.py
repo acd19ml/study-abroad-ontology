@@ -1,6 +1,6 @@
 """运行记录到期删除（数据保护设计第 5 节）。每日任务：满期的运行只留下面列出的指标，其余删除。
 
-标了“答错了”的不删。留什么写成清单：以后新增的内容不在清单中，到期时默认删除。
+答错的在归因确认之前不删。留什么写成清单：以后新增的内容不在清单中，到期时默认删除。
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ DAYS = 180
 BATCH = 500
 
 DETAIL = {
-    "ask": ("status", "unsupported", "unbacked", "limited", "graph"),
+    "ask": ("status", "unsupported", "unbacked", "limited", "graph", "first_ms", "unanswered"),
     "activity": ("kind", "rule_id", "failed", "missing", "error", "transition", "events", "tasks", "policies_disabled", "withheld"),
     "file_parse": ("step",),
 }
@@ -49,12 +49,14 @@ def expire(conn, now) -> int:
     n, before = 0, now - timedelta(days=days())
     while rows := conn.execute(
             "SELECT id, kind, request, detail FROM run r WHERE expired_at IS NULL AND started_at < %s"
-            " AND NOT EXISTS (SELECT 1 FROM run_feedback WHERE run_id = r.id) ORDER BY started_at LIMIT %s FOR UPDATE", (before, BATCH)).fetchall():
+            " AND NOT EXISTS (SELECT 1 FROM run_attribution WHERE run_id = r.id AND confirmed_at IS NULL) ORDER BY started_at LIMIT %s FOR UPDATE", (before, BATCH)).fetchall():
         for rid, kind, request, detail in rows:
             request, detail = indicators(kind, request, detail or {})
             conn.execute("UPDATE run SET resumable = false, request = %s, detail = %s, expired_at = %s WHERE id = %s", (Jsonb(request), Jsonb(detail), now, rid))
         conn.execute("UPDATE run_step SET input = NULL, output = jsonb_strip_nulls(jsonb_build_object('status', output->'status', 'usage', output->'usage'))"
                      " WHERE run_id = ANY(%s)", ([r[0] for r in rows],))
+        conn.execute("UPDATE run_evaluation SET note = NULL WHERE source <> 'program' AND run_id = ANY(%s)", ([r[0] for r in rows],))
+        conn.execute("UPDATE run_attribution SET draft = NULL, note = NULL, change = NULL WHERE run_id = ANY(%s)", ([r[0] for r in rows],))
         # 以前的错误说明可能复述请求内容，只留错误类型
         conn.execute(r"UPDATE llm_call SET error = substring(error FROM '^\w+( HTTP \d+)?') WHERE error IS NOT NULL AND run_id = ANY(%s)", ([r[0] for r in rows],))
         n += len(rows)

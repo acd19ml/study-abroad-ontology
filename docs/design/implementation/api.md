@@ -125,9 +125,24 @@
 
 ### 2.10 F9 观测与反馈
 
-- `POST /runs/{id}/feedback`：顾问标“答错了”。
-- `GET /runs?type=&view=&from=`、`GET /runs/{id}`：运营查看轨迹、评价、费用。
-- 第 4 批（Q-222，已审阅）：按 NFR-13 补 `POST /runs/{id}/reveal-advisor`，仅供运营在核实时查看含学生姓名的原文和顾问身份。由 [observe](modules/platform/observe.md) 在该运行下追加访问记录，记录成功才返回。
+规则见 [observe](modules/platform/observe.md)。除前两项外只给模型负责人。运行不存在和看不到的结果相同，都是 404；状态不允许的返回 409 和原因。
+
+| 接口 | 用途 |
+|---|---|
+| `POST /runs/{id}/feedback` | 提问人标“答错了”，说明可不填。重复提交只更新说明 |
+| `GET /my-feedback` | 自己标过的回答：状态和结论 |
+| `GET /runs?view=&type=&since=&until=` | 运行列表和合计。`view=spot&batch=` 取抽查的一批，同一时段每次相同 |
+| `GET /runs/{id}` | 一次运行的步骤、请求、费用、评价和归因 |
+| `GET /runs/{id}/thread` | 所在的整段对话，只读，每问带各次运行 |
+| `POST /runs/{id}/reveal-advisor` | 核实时查看含姓名的原文和提问人，必须写原因；访问记录写成功才返回 |
+| `POST /runs/{id}/evaluation` | 抽查的判断；答错必须写错在哪里 |
+| `PUT /runs/{id}/attribution` | 确认归因，或归入同类 |
+| `PUT /runs/{id}/exam` | 确认考题；先确认归因 |
+| `POST /runs/{id}/recheck` | 用原问题再问一次，返回新的运行 ID；由 `ask_ai` 提供 |
+| `POST /runs/{id}/fix` | 标为已改正，或撤销 |
+| `GET /questions?since=&until=` | 提问统计：各类型的合计、答不了的、可能没有解决的 |
+| `GET /attributions` | 归因列表和各状态的数量 |
+| `GET /notices` | 需要处理的通知：费用、余额、密钥、内容过长 |
 
 ### 2.11 投影
 

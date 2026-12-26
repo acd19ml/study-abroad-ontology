@@ -41,7 +41,7 @@ def _both(surname: str, given: str) -> str:
 
 
 # 取值是程序内部代码的字段，不当作账号名
-STRUCTURE = {"id", "kind", "type", "actor", "via", "outcome", "status", "tool", "label", "task", "model", "model_version", "source", "verdict"}
+STRUCTURE = {"id", "kind", "type", "actor", "via", "outcome", "status", "tool", "label", "task", "model", "model_version", "source", "layer", "drafted", "impact", "behavior", "state", "clue", "topic"}
 
 
 def _alone(text: str, start: int, end: int) -> bool:
