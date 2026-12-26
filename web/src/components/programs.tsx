@@ -43,7 +43,7 @@ export function ProgramTable({ rows, brief = false }: { rows: ProgramRow[]; brie
   );
 }
 
-type Listed = { programs: (ProgramRow & { school_name: string; region: string })[]; total: number; filters: Record<string, unknown> };
+export type Listed = { programs: (ProgramRow & { school_name: string; region: string })[]; total: number; filters: Record<string, unknown> };
 /** 按同样的条件打开项目知识库；学校、学院换成页面左栏的写法。 */
 export function listPath({ programs, filters }: Listed): string {
   const only = (k: "region" | "school_name" | "college") => (new Set(programs.map((p) => p[k])).size === 1 ? programs[0][k] : null);

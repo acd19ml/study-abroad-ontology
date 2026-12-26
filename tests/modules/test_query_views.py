@@ -216,3 +216,17 @@ def test_the_query_interfaces_answer_what_their_documentation_says(env):  # noqa
             assert out["checklist"] and out["next_round"] and out["requirement_changes"]
             assert shape["properties"]["status"]["title"] == "状态" and "准备中" in shape["properties"]["status"]["description"]
     db.close()
+
+
+def test_a_student_and_a_draft_also_say_what_can_be_done_now(env, ask):  # noqa: F811
+    aid, _, _ = env.application(**LIMIT)
+    vid, sid = env.draft(aid), env.get("/students")["students"][0]["id"]
+    acts = {x["编号"]: x for x in ask("学生详情", 学生=sid)["数据"]["活动判断"]}
+    record = acts["act.apply.record_background_fact"]
+    assert record["判定"] == "允许" and "rule.apply.score_needs_file" in [x["编号"] for x in record["提交时检查"]]
+    assert "act.apply.create_student" not in acts  # 已经建好的学生不再新建
+    assert "提交时检查" not in acts["act.apply.correct_student"]  # 这个活动不填同名时的区分说明
+    versions = {x["编号"]: x for x in ask("PS 版本详情", 版本=vid)["数据"]["活动判断"]}
+    confirm = versions["act.apply.record_final_confirmation"]
+    assert confirm["判定"] in ("允许", "拒绝") and "提交时检查" not in confirm
+    assert ask("学生详情", ask.other, 学生=sid)["状态"] == "没有找到"

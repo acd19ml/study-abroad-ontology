@@ -155,10 +155,10 @@ class Queries:
         """模型中这项所需信息的取值，按模型的次序。"""
         return next(n["values"] for n in self._tools[operation]["needs"] if n["name"] == need)
 
-    def component(self, name: str, key: str, takes: dict, objects: tuple, required: tuple = ()):
+    def component(self, name: str, key: str, takes: dict, objects: tuple, required: tuple = (), filters: dict | None = None):
         """装饰器：登记对话中能显示的业务组件 fn(ctx, 参数) -> (组件的数据, 摘要)。"""
         def deco(fn):
-            self._components[name] = views.Component(name, key, takes, required, objects, fn)
+            self._components[name] = views.Component(name, key, takes, required, objects, fn, filters or {})
             return fn
         return deco
 

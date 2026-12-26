@@ -108,7 +108,7 @@ def register(q) -> None:
         keep = {"requirements": latest, "sections": [{"name": s, "items": sorted(item_keys(ctx.p, s))} for s in shown]}
         return {**d, **keep}, f"{ctx.at.ref(PROGRAM, d['id'])['名称']}，{latest[0]['season'] if latest else '还没有要求'}：{'、'.join(shown)}"
 
-    @q.component("项目列表", "programs", {"筛选": {**v.params(LIST_PARAMS), "description": "与查询“项目列表”的参数相同"}}, (PROGRAM,))
+    @q.component("项目列表", "programs", {"筛选": {**v.params(LIST_PARAMS), "description": "与查询“项目列表”的参数相同"}}, (PROGRAM,), filters=FILTERS)
     def table(ctx, args):
         asked = args.get("筛选") or {}
         rows = found(ctx, asked)

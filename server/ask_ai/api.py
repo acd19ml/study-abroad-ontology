@@ -13,7 +13,7 @@ from fastapi import Body, Depends, Header
 from fastapi.responses import JSONResponse, StreamingResponse
 from psycopg.types.json import Jsonb
 
-from server import web
+from server import schema, views, web
 from server.ask_ai import compaction, context
 from server.ask_ai.runtime import Ask, Asked, Run, new_ids
 from server.ask_ai.stream import Events
@@ -64,12 +64,12 @@ def mount(app, ask: Ask | None) -> None:
     @q.query("conversation_messages", OWN)
     def message_list(ctx, id):
         (focus,) = own(ctx.conn, id, ctx.subject)
-        rows = ctx.conn.execute("SELECT m.id::text, m.question, m.focus, m.status, m.parts, m.run_id::text, m.failed_step, m.failure, m.created_at,"
+        rows = ctx.conn.execute("SELECT m.id::text, m.question, m.focus, m.filters, m.status, m.parts, m.run_id::text, m.failed_step, m.failure, m.created_at,"
                                 " CASE WHEN r.expired_at IS NULL THEN r.detail->'graph' END,"
                                 " EXISTS (SELECT 1 FROM run_feedback f WHERE f.run_id = m.run_id AND f.user_id = %s), r.expired_at IS NOT NULL"
                                 " FROM conversation_message m LEFT JOIN run r ON r.id = m.run_id"
                                 " WHERE m.conversation_id = %s ORDER BY m.seq", (ctx.subject.user_id, id)).fetchall()
-        keys = ("id", "question", "focus", "status", "parts", "run_id", "failed_step", "failure", "created_at", "graph", "marked_wrong", "expired")
+        keys = ("id", "question", "focus", "filters", "status", "parts", "run_id", "failed_step", "failure", "created_at", "graph", "marked_wrong", "expired")
         out: list[dict] = [dict(zip(keys, r)) for r in rows]
         done = steps.saved(ctx.conn, [m["run_id"] for m in out if m["run_id"] and not m["expired"]])
         back = visible(app.state.registry, ctx.conn, ctx.scope)  # 步骤取自运行记录，里面是代号
@@ -137,7 +137,8 @@ def mount(app, ask: Ask | None) -> None:
 
     @api.post("/conversations/{id}/messages", operation_id="ask")
     def send(id: str, question: str = Body(embed=True, min_length=1), focus: list | None = Body(None, embed=True),
-             idempotency_key: str | None = Body(None, embed=True), s=Depends(subject), c=Depends(conn)):
+             filters: dict | None = Body(None, embed=True), idempotency_key: str | None = Body(None, embed=True), s=Depends(subject), c=Depends(conn)):
+        """filters：在上一个回答的组件上改过的筛选 {part: 组件编号, values: 条件}。"""
         own(c, id, s)
         if len(question) > LONGEST:
             return JSONResponse({"kind": "too_long", "detail": f"问题最多 {LONGEST} 字，超出 {len(question) - LONGEST} 字"}, status_code=422)
@@ -147,18 +148,46 @@ def mount(app, ask: Ask | None) -> None:
                 return replay(c, old[0])
         if refused := over(s):
             return refused
+        try:
+            narrowed = filtered(c, s, id, filters) if filters else None
+        except views.Stop as stop:
+            return JSONResponse({"kind": "filters", "detail": "；".join(e["原因"] for e in stop.result["错误"])}, status_code=422)
         mid, rid = new_ids()
         try:
             with c.transaction():
                 seq = c.execute("SELECT coalesce(max(seq), 0) + 1 FROM conversation_message WHERE conversation_id = %s",
                                 (id,)).fetchone()[0]
                 c.execute("INSERT INTO conversation_message (id, conversation_id, seq, question, focus, model_version, status, run_id,"
-                          " idempotency_key) VALUES (%s, %s, %s, %s, %s, %s, 'generating', %s, %s)",
-                          (mid, id, seq, question, Jsonb(focus) if focus else None, p.version, rid, idempotency_key))
+                          " idempotency_key, filters) VALUES (%s, %s, %s, %s, %s, %s, 'generating', %s, %s, %s)",
+                          (mid, id, seq, question, Jsonb(focus) if focus else None, p.version, rid, idempotency_key, Jsonb(narrowed) if narrowed else None))
                 c.execute("UPDATE conversation SET updated_at = now() WHERE id = %s", (id,))
         except psycopg.errors.UniqueViolation:
             return JSONResponse({"kind": "busy", "detail": "上一问还在生成，先停止再发问"}, status_code=409)
         return start(c, s, id, mid)
+
+    def filtered(c, s, cid: str, given: dict) -> dict:
+        """核对筛选属于会话的最后一次回答，按提问人的权限重新查询，得到条数。页面只传条件，不传结果。"""
+        def wrong(why):
+            return views.invalid([views.error("filters", why)])
+        last = c.execute("SELECT parts FROM conversation_message WHERE conversation_id = %s ORDER BY seq DESC LIMIT 1", (cid,)).fetchone()
+        part = next((x for x in (last[0] if last else None) or [] if x["type"] == "component" and x.get("id") and x["id"] == given.get("part")), None)
+        component = part and next((x for x in q.components().values() if x.key == part["component"]), None)
+        values = given.get("values")
+        if not component or not component.filters or not isinstance(values, dict):
+            raise wrong("筛选不属于最后一次回答")
+        names = {key: name for name, key in component.filters.items()}
+        if unknown := [k for k in values if k not in names]:
+            raise wrong(f"没有这个条件：{'、'.join(unknown)}")
+        asked = {names[k]: x for k, x in values.items() if x not in (None, "")}
+        if bad := schema.errors(component.takes["筛选"], asked):
+            raise views.invalid(bad)
+        try:
+            said = component.fn(q.context(s, c), {"筛选": asked})[1]
+        except views.Stop as stop:
+            if stop.result["状态"] != views.NOT_FOUND:
+                raise
+            said = "没有符合条件的"
+        return {"component": component.name, "filters": views.shown(asked), "summary": said}
 
     def over(s):
         """没有配置，或超过提问次数：不执行。"""
@@ -175,13 +204,14 @@ def mount(app, ask: Ask | None) -> None:
         """执行已写入的一问：组成发送的内容，交给后台线程。"""
         compact = compactor
         assert ask is not None and compact is not None
-        question, focus, seq, rid, sent, used = c.execute("SELECT m.question, m.focus, m.seq, m.run_id::text, m.sent_question, r.compaction_id::text"
+        question, focus, narrowed, seq, rid, sent, used = c.execute("SELECT m.question, m.focus, m.filters, m.seq, m.run_id::text, m.sent_question, r.compaction_id::text"
                                                           " FROM conversation_message m LEFT JOIN run r ON r.id = m.run_id WHERE m.id = %s", (mid,)).fetchone()
         mask, actor = mask_of(app.state.registry, c), (s.user_id, grants.role_for(s.roles, grants.interfaces["ask"]))
         now = compaction.latest(c, cid) if not how.get("resume") else used and c.execute("SELECT id::text, until_seq, message FROM conversation_compaction WHERE id = %s", (used,)).fetchone()
         history, seen = context.history(c, cid, seq, mask, now[1] if now else 0)
         if sent is None:
             notes = [x for t in context.types_of(focus) if t not in seen and (x := ask.describe_type(t))]
+            notes += [context.filters_text(narrowed)] if narrowed else []
             sent = mask(context.question_text(question, focus, notes))
             c.execute("UPDATE conversation_message SET sent_question = %s WHERE id = %s", (sent, mid))
         events.clear(mid)

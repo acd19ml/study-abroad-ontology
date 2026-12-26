@@ -15,11 +15,11 @@ def register(q) -> None:
 
     @q.view("ps_version_detail", v.params({"版本": v.text("PS 版本 id，来自“申请的 PS”"),
                                            "含正文": v.flag("可选，默认 false。只有回答需要稿件原文时填 true")}, ("版本",)),
-            ("版本", "申请", *MEMBERS, "是否超长", "各回答", "正文"), maps={"版本": "id"}, own=("含正文",))
+            ("版本", "申请", *MEMBERS, "是否超长", "各回答", "正文", "活动判断"), maps={"版本": "id"}, own=("含正文",))
     def detail(ctx, args):
         d, whole = ctx.query("ps_version_detail", id=args["版本"]), args.get("含正文")
         over = d["over_limit"]
         return {"版本": ctx.at.ref(VERSION, d["id"]), "申请": ctx.at.ref(APP, d["application_id"]), **ctx.at.values(VERSION, d, MEMBERS),
                 "是否超长": over and {"结果": over["value"], "依据": over["basis"]},
                 "各回答": [ctx.at.values("PS 回答", x, ("序号", "词数", *(["回答正文"] if whole else []))) for x in d["answers"]],
-                **({"正文": d["body"]} if whole else {})}
+                **({"正文": d["body"]} if whole else {}), "活动判断": v.judgements(ctx, VERSION, d["id"])}

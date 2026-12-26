@@ -120,8 +120,22 @@ class Tools:
             found += [(e[4], e[1], "引用了") for e in self.s.out.get(i, [])]
         if way != "引用了":
             found += [(e[0], e[3] or e[1], "被引用") for e in self.s.inc.get(i, [])]
-        run.touch([i, *(x for x, _, _ in found)])
-        return {**self.label(i), "关系": [{**self.label(x), "关系": said, "方向": d} for x, said, d in dict.fromkeys(found)]}
+        every = [{**self.label(x), "关系": said, "方向": d} for x, said, d in dict.fromkeys(found)]
+        for key in ("关系", "类别"):
+            have = dict.fromkeys(x[key] for x in every)
+            if args.get(key) and args[key] not in have:
+                raise views.invalid([schema.error(key, f"没有“{args[key]}”", have)])
+        asked = [x for x in every if all(x[k] == args[k] for k in ("关系", "类别") if args.get(k))]
+        if len(asked) > views.LIST_LIMIT and not (args.get("关系") or args.get("类别")):
+            run.touch([i])
+            groups = Counter((x["方向"], x["关系"], x["类别"]) for x in asked)
+            return {**self.label(i), "按类": [{"方向": d, "关系": said, "类别": k, "数量": n} for (d, said, k), n in groups.items()]}, {
+                "共": len(asked), "说明": "相连的元素较多，用“关系”“类别”指定要列哪一类"}
+        start = args.get("从第几条") or 1
+        shown = asked[start - 1:start - 1 + views.LIST_LIMIT]
+        run.touch([i, *(x["编号"] for x in shown)])
+        left = start - 1 + len(shown) < len(asked)
+        return {**self.label(i), "关系": shown}, {"共": len(asked), "已列出": len(shown), **({"说明": f"还没有列完，接着从第 {start + len(shown)} 条开始列"} if left else {})}
 
     def node(self, i: str) -> dict:
         if i not in self.s.nodes:
@@ -292,13 +306,13 @@ class Tools:
         if group:
             counts = Counter(v for k, pk in enumerate(pks, 1) if self.progress(run, k, len(pks)) for v in dict.fromkeys(self.values(o, pk, group, [None])))
             return {"分组": [{"取值": EMPTY if v is None else str(v), "数量": n} for v, n in counts.most_common()]}, {"共": len(pks)}
-        shown = pks[:views.LIST_LIMIT]
+        some = pks[:views.LIST_LIMIT]
         left: set[str] = set()
-        rows = [self.show(o, pk, len(shown) > 1, left) for pk in shown]
+        rows = views.fitting([views.shown(self.show(o, pk, len(some) > 1, left)) for pk in some])
         run.touch([f.id for f in self.facts_of(o.name)])
-        out = views.listed(views.Listing(pks, lambda pk: {}), {k: v for k, v in args.items()}, ["条件"]) if len(pks) > len(shown) else {"共": len(pks), "已列出": len(pks)}
+        out = {"共": len(pks), "已列出": len(rows), **(views.partial(args, ["条件"]) if len(rows) < len(pks) else {})}
         notes = [out.pop("说明", None), f"内容较长、没有列出的属性：{'、'.join(sorted(left))}；按 id 只查一个对象时列出" if left else None]
-        return {"列表": views.shown(rows)}, {**{k: v for k, v in out.items() if k not in ("状态", "数据")}, **({"说明": "；".join(x for x in notes if x)} if any(notes) else {})}
+        return {"列表": rows}, {**{k: v for k, v in out.items() if k not in ("状态", "数据")}, **({"说明": "；".join(x for x in notes if x)} if any(notes) else {})}
 
     @staticmethod
     def progress(run, done: int, total: int) -> bool:
@@ -371,7 +385,7 @@ class Tools:
     def text_rules(self, element_id: str) -> list[dict]:
         """只有文字、没有表达式的规则：系统不求值，交给大模型按文字理解。"""
         return [{"编号": i, "名称": n["name"], "条件": f.get("condition"), "结果": f.get("result")} for i, n in self.s.nodes.items()
-                if (f := n["fields"]) and n["kind"] == "规则" and f.get("check") is None and f.get("result") != "allow"
+                if (f := n["fields"]) and n["kind"] == "规则" and f.get("check") is None and f.get("result") != "allow" and not f.get("enforced_by")
                 and element_id in ([f.get("applies_to")] if isinstance(f.get("applies_to"), str) else f.get("applies_to") or [])]
 
     def assume_activity(self, i: str, given: dict, inputs: dict, run):
@@ -490,8 +504,10 @@ def build(q: Queries, semantic: Semantic, db_url: str) -> list[ToolSpec]:
         tool("read_definition", "读取一个元素的完整定义。已知元素编号、需要含义或规则内容时用。不知道编号时先用 search_definition。"
              "返回含义、内容、来源；业务活动另含是否已上线、哪些系统角色能执行。", {"编号": views.text("可选。元素编号；属性写“对象编号/属性名”。不填时返回业务能力和价值流的目录")}),
         tool("explore_relations", "列出与一个元素相连的元素。问某条规则或属性影响哪些内容、某个活动依据什么时用。只说明定义之间的关系，"
-             "不含业务数据。返回相连元素的编号、名称和关系。",
-             {"编号": views.text("元素编号"), "方向": views.text("引用了：它引用的元素；被引用：引用它的元素", ("引用了", "被引用", "全部"))}, ("编号", "方向")),
+             "不含业务数据。相连的元素超过 20 个时只返回各类的数量，再按关系和类别列出。返回相连元素的编号、名称和关系，以及总数。",
+             {"编号": views.text("元素编号"), "方向": views.text("引用了：它引用的元素；被引用：引用它的元素", ("引用了", "被引用", "全部")),
+              "关系": views.text("可选。只列这种关系，取自返回的“按类”"), "类别": views.text("可选。只列这类元素，取自返回的“按类”"),
+              "从第几条": {"type": "integer", "minimum": 1, "description": "可选。一类超过 20 条时，从这一条开始列"}}, ("编号", "方向")),
         tool("filter_objects", "按条件列出一类对象，或分组计数。没有合适的预定义查询时用。有对应的预定义查询时改用 run_query。"
              "返回对象的名称、属性、相连的对象和业务事实，或各组的数量。",
              {"对象": views.text("业务对象名称，见系统提示"),

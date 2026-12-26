@@ -1,7 +1,7 @@
 """按参数结构（JSON Schema 的一部分）校验大模型给的参数。B 类。
 
 同一份结构既交给大模型，也用来校验（agent-tools.md 第 3 节）。只支持用到的写法：type、properties、required、
-additionalProperties、items、enum、minItems。不符合的逐条返回参数、原因和可选值，不抛异常。
+additionalProperties、items、enum、minItems、minimum。不符合的逐条返回参数、原因和可选值，不抛异常。
 """
 from __future__ import annotations
 
@@ -21,6 +21,8 @@ def errors(schema: dict, value, at: str = "") -> list[dict]:
             return [error(at or "参数", f"应为{name}")]
     if "enum" in schema and value not in schema["enum"]:
         return [error(at or "参数", f"没有取值“{value}”", schema["enum"])]
+    if kind == "integer" and value < schema.get("minimum", value):
+        return [error(at or "参数", f"不能小于 {schema['minimum']}")]
     out: list[dict] = []
     if kind == "object":
         props = schema.get("properties", {})

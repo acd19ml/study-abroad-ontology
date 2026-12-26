@@ -63,6 +63,7 @@ queries:
     - { name: 负责顾问, meaning: 负责这个学生的顾问的账号 }
     - { name: 背景事实, from: obj.apply.background_fact }
     - { name: 申请, meaning: 每条的内容与“申请列表”相同 }
+    - { name: 活动判断, meaning: 每个作用于学生的活动现在能否执行、哪个条件不满足、提交时还要检查什么 }
 
 - id: tool.apply.application_list
   name: 申请列表
@@ -112,7 +113,7 @@ queries:
     - { name: 材料清单, from: obj.apply.checklist_item }
     - { name: 清单是否已发出, meaning: 申请材料清单是否已经发给客户 }
     - { name: 要求变化, from: obj.apply.requirement_change }
-    - { name: 活动判断, meaning: 每个作用于申请的活动现在能否执行、哪个条件不满足 }
+    - { name: 活动判断, meaning: 每个作用于申请的活动现在能否执行、哪个条件不满足、提交时还要检查什么 }
 
 - id: tool.apply.ps_of_application
   name: 申请的 PS
@@ -149,6 +150,7 @@ queries:
     - { name: 是否超长, from: PS 版本.是否超长 }
     - { name: 各回答, from: obj.apply.ps_answer }
     - { name: 正文, from: PS 版本.正文 }
+    - { name: 活动判断, meaning: 每个作用于 PS 版本的活动现在能否执行、哪个条件不满足、提交时还要检查什么 }
 
 - id: tool.apply.workbench_items
   name: 工作台待办

@@ -504,3 +504,32 @@ test("a value without a source shows the mark right after it", async () => {
   page("/ask/c1");
   expect((await screen.findByTestId("cite-1")).parentElement!.textContent).toBe("学费 9,000 元无依据。");
 });
+
+test("filters changed on the last answer are shown above the question box, sent once, and kept on the question", async () => {
+  const row = (id: string, school: string, college: string) => ({ id, program_name: `项目${id}`, college, season: "2027-09", next_deadline: null, all_closed: false, pending: 0, school });
+  const rows = [row("1", "甲校", "商学院"), row("2", "乙校", "文学院")];
+  const list = (xs: typeof rows) => ({ groups: [{ region: "香港", schools: xs.map((x) => ({ school_name: x.school, programs: [x] })) }], actions: {} });
+  const part = (id: string) => ({ type: "component", id, component: "programs", name: "项目列表", at: "2026-12-26T00:00:00Z",
+    data: { programs: rows.map((r) => ({ ...r, school_name: r.school, region: "香港" })), total: 2, filters: {} } });
+  const m = (id: string, more = {}) => ({ id, question: `问${id}`, status: "completed", parts: [part("k1")], focus: null, run_id: `r${id}`, ...more });
+  let messages = [m("m1"), m("m2")];
+  serve((method, p, body) => {
+    if (p.startsWith("/api/programs")) return [200, list(p.includes("%E4%B9%99") ? [rows[1]] : rows)];
+    if (method === "POST" && p.endsWith("/messages")) {
+      messages = [...messages, m("m3", { filters: { component: "项目列表", filters: { 学校: "乙校" }, summary: "1 个项目" } })];
+      return new Response(sse([["end", { message: "m3", status: "completed" }]]), { headers: { "content-type": "text/event-stream" } });
+    }
+    return saved(messages)(method, p, body);
+  });
+  page("/ask/c1");
+  await waitFor(() => expect(screen.getAllByTestId("component-programs")).toHaveLength(2));
+  expect(screen.getAllByRole("combobox", { name: "学校" })).toHaveLength(1);  // 只有最后一次回答能改
+  await userEvent.click(screen.getByRole("combobox", { name: "学校" }));
+  await userEvent.click(await screen.findByText("乙校", { selector: ".ant-select-item-option-content" }));
+  const chip = await screen.findByText("范围：项目列表 · 学校：乙校");
+  await waitFor(() => expect(within(screen.getAllByTestId("component-programs")[1]).queryByText("项目1")).toBeNull());
+  await userEvent.type(screen.getByLabelText("问题"), "这些里面哪个最早{enter}");
+  await waitFor(() => expect(calls.find((c) => c.method === "POST" && c.path.endsWith("/messages"))?.body).toMatchObject({ filters: { part: "k1", values: { school: "乙校" } } }));
+  expect(await screen.findByText("按屏幕上的范围：项目列表 · 学校：乙校")).toBeTruthy();
+  await waitFor(() => expect(chip.isConnected).toBe(false));
+});

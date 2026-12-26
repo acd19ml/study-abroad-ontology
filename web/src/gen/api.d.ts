@@ -1036,7 +1036,10 @@ export interface paths {
         /** Messages */
         get: operations["conversation_messages"];
         put?: never;
-        /** Send */
+        /**
+         * Send
+         * @description filters：在上一个回答的组件上改过的筛选 {part: 组件编号, values: 条件}。
+         */
         post: operations["ask"];
         delete?: never;
         options?: never;
@@ -1227,6 +1230,10 @@ export interface components {
             question: string;
             /** Focus */
             focus?: unknown[] | null;
+            /** Filters */
+            filters?: {
+                [key: string]: unknown;
+            } | null;
             /** Idempotency Key */
             idempotency_key?: string | null;
         };

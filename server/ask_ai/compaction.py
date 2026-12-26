@@ -254,11 +254,11 @@ class Compactor:
     def _asked(self, conn, cid: str, until: int, coded) -> str:
         """用户的原话、当时的对象和系统判定；超过比例的去掉最早的。"""
         lines = []
-        for seq, at, focus, q, parts in conn.execute("SELECT seq, created_at, focus, question, parts FROM conversation_message WHERE conversation_id = %s AND seq <= %s"
+        for seq, at, focus, narrowed, q, parts in conn.execute("SELECT seq, created_at, focus, filters, question, parts FROM conversation_message WHERE conversation_id = %s AND seq <= %s"
                                                      " AND status IN ('completed', 'stopped') ORDER BY seq", (cid, until)):
             about = "、".join(str(f.get("名称") or f.get("id")) for f in focus or [])
             judged = "；".join(context.card_text(p) for p in parts if p["type"] == "card")
-            lines.append("｜".join(x for x in (f"第 {seq} 问", f"{local(at):%Y-%m-%d %H:%M}", about and f"对象：{about}", " ".join(q.split()), judged and f"系统判定：{judged}") if x))
+            lines.append("｜".join(x for x in (f"第 {seq} 问", f"{local(at):%Y-%m-%d %H:%M}", about and f"对象：{about}", narrowed and context.filters_text(narrowed), " ".join(q.split()), judged and f"系统判定：{judged}") if x))
         lines, most, dropped = [coded(x) for x in lines], (self.limit or 0) * self.policy.asked, 0
         while len(lines) > 1 and sum(map(len, lines)) > most:
             lines.pop(0)

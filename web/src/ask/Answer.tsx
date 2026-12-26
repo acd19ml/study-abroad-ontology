@@ -15,7 +15,7 @@ export type Part =
   | { type: "card"; card: string; category: string; metric: string; object: Record<string, unknown> | null; value: unknown; basis: Record<string, unknown> }
   | { type: "table"; table: string; category: string; metric: string; rows: { card: string; object: Record<string, unknown> | null }[] }
   | { type: "choices"; object_type: string; instances: Instance[]; note?: string }
-  | { type: "component"; component: string; name: string; data: unknown; at: string }
+  | { type: "component"; id?: string; component: string; name: string; data: unknown; at: string }
   | { type: "text"; para: number; markdown: string; refs: Ref[] };
 export type Step = { step: number; actor: string; node: string; status: string; args?: unknown; ret?: string };
 
@@ -147,12 +147,18 @@ function TextView({ t, steps, name, onCite }: { t: Extract<Part, { type: "text" 
 }
 
 /** 业务组件由页面给出（平台不认识业务内容）：显示的是回答当时的数据，要看现在的去页面。 */
-export type Components = Record<string, { view: (data: any) => ReactNode; path: (data: any) => string }>;
-function ComponentView({ p, components }: { p: Extract<Part, { type: "component" }>; components: Components }) {
+export type Components = Record<string, { view: (data: any) => ReactNode; path: (data: any) => string; filters?: Record<string, string>;
+  edit?: (data: any, onChange: (values: Record<string, unknown>) => void) => ReactNode }>;
+/** 用户在一个组件上改过的筛选；下一问带上它。 */
+export type Narrowed = { part: string; component: string; name: string; values: Record<string, unknown> };
+/** 筛选的一句话，写法与后端保存的相同。 */
+export const narrowedText = (filters: Record<string, unknown>) =>
+  Object.entries(filters).filter(([, v]) => v != null && v !== "").map(([k, v]) => `${k}：${v === true ? "是" : v === false ? "否" : v}`).join(" · ") || "全部";
+function ComponentView({ p, components, onNarrow }: { p: Extract<Part, { type: "component" }>; components: Components; onNarrow?: (n: Narrowed) => void }) {
   const c = components[p.component];
   return (
     <section data-testid={`component-${p.component}`} aria-label={p.name} style={{ maxWidth: 760 }}>
-      {c ? c.view(p.data) : <Typography.Text type="secondary">这个版本不能显示“{p.name}”</Typography.Text>}
+      {c?.edit && onNarrow && p.id ? c.edit(p.data, (values) => onNarrow({ part: p.id!, component: p.component, name: p.name, values })) : c ? c.view(p.data) : <Typography.Text type="secondary">这个版本不能显示“{p.name}”</Typography.Text>}
       <Typography.Text type="secondary" style={{ fontSize: 12 }}>{localTime(p.at)}的数据{c && <> · <a href={c.path(p.data)} target="_blank" rel="noreferrer">查看最新</a></>}</Typography.Text>
     </section>
   );
@@ -166,9 +172,9 @@ export function Process({ steps, onOpen }: { steps: GStep[]; onOpen: () => void 
   return <button type="button" className="ask-process" onClick={onOpen}><span>{text}</span><i aria-hidden>›</i></button>;
 }
 
-export function Answer({ parts, steps, nodes, progress, status, onChoose, chosen, names, onCite, components = {} }: {
+export function Answer({ parts, steps, nodes, progress, status, onChoose, chosen, names, onCite, onNarrow, components = {} }: {
   parts: Part[]; steps?: GStep[]; nodes?: GNode[]; progress?: { done: number; total: number } | null; status: string;
-  components?: Components; onChoose?: (i: Instance) => void; chosen?: string[]; names: Record<string, string>; onCite?: (para: number, n: number) => void;
+  components?: Components; onChoose?: (i: Instance) => void; chosen?: string[]; names: Record<string, string>; onCite?: (para: number, n: number) => void; onNarrow?: (n: Narrowed) => void;
 }) {
   const name = useNames(nodes, { ...instancesIn(parts), ...names });
   const cards = Object.fromEntries(parts.filter((p) => p.type === "card").map((p) => [(p as { card: string }).card, p])) as Record<string, Extract<Part, { type: "card" }>>;
@@ -178,7 +184,7 @@ export function Answer({ parts, steps, nodes, progress, status, onChoose, chosen
       {parts.map((p, k) => {
         if (p.type === "card") return <CardView key={k} c={p} names={names} />;
         if (p.type === "table") return <TableView key={k} t={p} cards={cards} names={names} />;
-        if (p.type === "component") return <ComponentView key={k} p={p} components={components} />;
+        if (p.type === "component") return <ComponentView key={k} p={p} components={components} onNarrow={onNarrow} />;
         if (p.type === "choices") return (
           <Card key={k} size="small" data-testid="choices" title={p.note ?? "选一个"} className="ask-choices">
             <Radio.Group value={p.instances.find((i) => chosen?.includes(i.id))?.id ?? null} disabled={!onChoose}

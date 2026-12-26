@@ -13,6 +13,7 @@ from typing import Any, Callable
 
 from server import schema
 from server.calendar_day import local
+from server.rules import judge
 from server.schema import error
 from server.scope import NotVisible
 
@@ -99,6 +100,7 @@ class Component:
     required: tuple
     objects: tuple  # 显示的业务对象
     fn: Callable
+    filters: dict = field(default_factory=dict)  # “筛选”的参数名称 -> 页面用的名称；空的不能在对话中改
 
 
 def size(v) -> int:
@@ -144,11 +146,36 @@ def answer(view: View, ctx, args: dict) -> dict:
     return {"状态": OK, "数据": out}
 
 
+def judgements(ctx, obj: str, pk) -> list[dict]:
+    """每个已上线、作用于这个对象、当前用户有权限做的活动，现在能不能执行、还要注意什么（agent-tools.md 第 5.4 节）。"""
+    if not ctx.mine(obj, pk):
+        return []  # 归别人负责，只能查看
+    names = ctx.p.labels()["elements"]
+    return [{"编号": a.id, "名称": names[a.id]["name"], **{k: x for k, x in said.items() if x}} for a in ctx.p.activities().values()
+            if a.target == obj and (a.targeted or a.object != obj) and ctx.released(a.id) and ctx.may(a.id)
+            and (said := judge.available(ctx.p, a.id, lambda: judge.real(ctx.p, (obj, pk), ctx.conn, scope=ctx.scope)))]
+
+
+def fitting(rows: list, more: dict | None = None) -> list:
+    """放得下的前几条：条数和字数都不超过上限，至少一条，每条都完整。"""
+    used, some = size(more or {}), []
+    for r in rows[:LIST_LIMIT]:
+        used += size(r)
+        if some and used > SIZE_LIMIT:
+            break
+        some.append(r)
+    return some
+
+
 def listed(out: Listing, conditions: dict, filters: list[str]) -> dict:
     if not out.rows:
         return absent(conditions).result
-    some = [shown(out.make(r)) for r in out.rows[:LIST_LIMIT]]
-    r = {"状态": OK, "数据": {**shown(out.more), "列表": some}, "共": len(out.rows), "已列出": len(some)}
-    if len(some) < len(out.rows):
-        r |= {"使用的条件": conditions, "可用的筛选": filters, "说明": "没有全部列出，请缩小条件或说明只列出一部分"}
-    return r
+    more = shown(out.more)
+    some = fitting([shown(out.make(r)) for r in out.rows[:LIST_LIMIT]], more)
+    r = {"状态": OK, "数据": {**more, "列表": some}, "共": len(out.rows), "已列出": len(some)}
+    return r | (partial(conditions, filters) if len(some) < len(out.rows) else {})
+
+
+def partial(conditions: dict, filters: list[str]) -> dict:
+    """没有全部列出时附上的内容。"""
+    return {"使用的条件": conditions, "可用的筛选": filters, "说明": "没有全部列出，请缩小条件或说明只列出一部分"}

@@ -18,18 +18,6 @@ def summary(ctx, a: dict) -> dict:
             "下一步": a["next"] and a["next"]["text"]}
 
 
-def judgements(ctx, aid: str) -> list[dict]:
-    """每个已上线、作用于申请的活动现在能不能执行（当前用户有权限做的）。"""
-    out: list[dict] = []
-    if not ctx.mine(APP, aid):
-        return out  # 归别人负责，只能查看
-    for a in ctx.p.activities().values():
-        if a.object == APP and a.targeted and ctx.released(a.id) and ctx.may(a.id):
-            said = judge.judge(ctx.p, a.id, lambda a=a: judge.real(ctx.p, (APP, aid), ctx.conn, scope=ctx.scope))
-            out.append({"编号": a.id, "名称": ctx.p.labels()["elements"][a.id]["name"], **{k: x for k, x in said.items() if x}})
-    return out
-
-
 def register(q) -> None:
     orders = [name for name, (_, check) in q.p.orders().items() if check["among"] == APP]
     states = q.p.object(APP).members["状态"]
@@ -66,7 +54,7 @@ def register(q) -> None:
                 "清单是否已发出": "是" if d["checklist_sent"] else "否",
                 "要求变化": [{"要求项": names[x["item"]], "原值": x["old_value"], "新值": x["new_value"], "日期": x["synced_at"]}
                          for x in changes],
-                "活动判断": judgements(ctx, d["id"])}
+                "活动判断": v.judgements(ctx, APP, d["id"])}
 
     @q.query("application_summaries", Within(APP))
     def summaries(ctx, student):

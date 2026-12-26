@@ -44,8 +44,10 @@ INDEX = {"nodes": {
     "obj.t.box/color": node("记录属性", "颜色", "obj.t.box", type="枚举"),
     "obj.t.box/capacity": node("记录属性", "容量", "obj.t.box", type="数值"),
     "obj.t.crate": node("业务对象", "木箱"),
-    "fact.t.overweight": node("业务事实", "超重")},
-    "edges": [["act.t.seal", "属于", "capability", "包括的活动", "cap.t.pack"]]}
+    "fact.t.overweight": node("业务事实", "超重"),
+    "obj.t.many": node("业务对象", "枢纽"), **{f"rule.t.m{k}": node("规则", f"第{k}条") for k in range(48)}},
+    "edges": [["act.t.seal", "属于", "capability", "包括的活动", "cap.t.pack"],
+              *(["rule.t.m%d" % k, "作用于", "applies_to", "约束" if k < 45 else "计算", "obj.t.many"] for k in range(48))]}
 
 
 class Run:
@@ -195,12 +197,12 @@ def test_grouping_counts_by_attribute_fact_or_related_attribute(tools):
 def test_a_long_result_tells_the_total_and_a_long_text_is_left_out_by_name(tools, empty_db):
     with psycopg.connect(empty_db, autocommit=True) as c:
         c.execute("INSERT INTO item SELECT g, 3, 1, 'x' FROM generate_series(100, 169) g")
-        c.execute("UPDATE box SET note = repeat('长', 500) WHERE id = 3")
+        c.execute("UPDATE box SET note = repeat('长', 300) WHERE id = 3")
     r = tools("filter_objects", 对象="物品", 条件=where(("盒子.id", "等于", "3")))
     assert (len(r["数据"]["列表"]), r["已列出"], r["共"]) == (20, 20, 70) and r["可用的筛选"]
     r = tools("filter_objects", 对象="盒子")
     assert "备注" in r["说明"] and "备注" not in r["数据"]["列表"][2]["属性"]
-    assert len(tools("filter_objects", 对象="盒子", 条件=where(("id", "等于", "3")))["数据"]["列表"][0]["属性"]["备注"]) == 500
+    assert len(tools("filter_objects", 对象="盒子", 条件=where(("id", "等于", "3")))["数据"]["列表"][0]["属性"]["备注"]) == 300
 
 
 # ---------- 假设判断 ----------
@@ -284,3 +286,32 @@ def test_an_instance_leads_to_the_nearest_instance_that_has_a_page(tools, empty_
         at = tools.q.context(Subject("", "", ("consultant",)), c).at
         assert at.home("物品", "21", {"盒子"}) == {"类型": "obj.t.box", "id": "2"} == at.home("盒子", "2", {"盒子"})
         assert at.home("盒子", "2", {"没有的"}) is None and at.home("物品", "99", {"盒子"}) is None
+
+
+# ---------- 分次列出与长度 ----------
+
+def test_many_relations_give_the_counts_first_and_then_every_one_exactly_once(tools):
+    first = tools("explore_relations", 编号="obj.t.many", 方向="全部")
+    groups = first["数据"]["按类"]
+    assert "关系" not in first["数据"] and first["共"] == sum(g["数量"] for g in groups) == 48
+    seen = []
+    for g in groups:
+        start = 1
+        while start:
+            out = tools("explore_relations", 编号="obj.t.many", 方向=g["方向"], 关系=g["关系"], 类别=g["类别"], 从第几条=start)
+            seen += [(x["编号"], x["关系"]) for x in out["数据"]["关系"]]
+            start = start + out["已列出"] if "说明" in out else None
+        assert out["共"] == g["数量"]
+    assert len(seen) == len(set(seen)) == 48
+    wrong = tools("explore_relations", 编号="obj.t.many", 方向="全部", 类别="没有的")
+    assert wrong["状态"] == "参数错误" and "规则" in wrong["错误"][0]["可选值"]
+    assert tools("explore_relations", 编号="obj.t.many", 方向="全部", 从第几条=0)["状态"] == "参数错误"
+
+
+def test_a_list_that_is_too_long_drops_whole_rows_and_keeps_the_total(tools, monkeypatch):
+    whole = tools("filter_objects", 对象="盒子")
+    monkeypatch.setattr(views, "SIZE_LIMIT", views.size(whole["数据"]["列表"][:2]) - 2)
+    out = tools("filter_objects", 对象="盒子")
+    assert (out["共"], out["已列出"]) == (3, 2) and out["数据"]["列表"] == whole["数据"]["列表"][:2] and "没有全部列出" in out["说明"]
+    monkeypatch.setattr(views, "SIZE_LIMIT", 10)
+    assert tools("filter_objects", 对象="盒子")["数据"]["列表"] == whole["数据"]["列表"][:1]  # 至少一条，不截断

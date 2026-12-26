@@ -27,6 +27,11 @@ def question_text(question: str, focus: list | None, notes: list[str] = ()) -> s
     return "\n\n".join([*out, *notes])
 
 
+def filters_text(filters: dict) -> str:
+    """这一问带上的筛选：条件和条数。结果不写，需要时由大模型用这些条件查询。"""
+    return f"用户在上一个回答的“{filters['component']}”中改了筛选，按这些条件问：{json.dumps(filters['filters'], ensure_ascii=False)}（{filters['summary']}）"
+
+
 def answer_text(parts: list, stopped: bool = False) -> str:
     """回答：引用换成实际的值，系统判定、比较表、组件和选项各附一段文字摘要。"""
     cards = {p["card"]: p for p in parts if p["type"] == "card"}

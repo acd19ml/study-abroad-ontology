@@ -6,7 +6,7 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert, Button, Card, Empty, Input, Popconfirm, Select, Space, Tag, Typography } from "antd";
 import { get, post } from "../api";
 import { refresh, useGet } from "../data";
-import { Answer, ObjectRef, Process, type Instance, type Part, type Step } from "../ask/Answer";
+import { Answer, narrowedText, ObjectRef, Process, type Instance, type Narrowed, type Part, type Step } from "../ask/Answer";
 import { Inspector, stepsOf, type Focus, type GraphData, type SavedStep } from "../ask/Inspector";
 import { readEvents } from "../ask/stream";
 import { Compacted, Failed, MeterLine, Notice, Working, type Failure, type Meter, type Reconnect, type Retry } from "../ask/Live";
@@ -14,7 +14,7 @@ import { AnswerFooter } from "../ask/Feedback";
 import { COMPONENTS } from "../components";
 
 type Conv = { id: string; title: string | null; updated_at: string };
-type Message = { id: string; question: string; status: string; parts: Part[]; focus: Instance[] | null; failed_step?: string | null; failure?: Failure | null;
+type Message = { id: string; question: string; status: string; parts: Part[]; focus: Instance[] | null; filters?: { component: string; filters: Record<string, unknown> } | null; failed_step?: string | null; failure?: Failure | null;
   queued?: string | null; compacting?: boolean; retry?: Retry | null;
   run_id?: string | null; marked_wrong?: boolean; expired?: boolean; steps?: (Step | SavedStep)[]; graph?: GraphData | null; progress?: { done: number; total: number } | null };
 // 侧栏看哪一问：key 为消息 ID，生成中为 "live"；follow 表示跟随最新一问（手动切换后不再跳转，Q-134）
@@ -39,6 +39,7 @@ export function Ask() {
   const [live, setLive] = useState<Message | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [extra, setExtra] = useState<Extra>({});
+  const [narrowed, setNarrowed] = useState<Narrowed | null>(null);  // 最后一次回答中改过的筛选，随下一问带上
   const [net, setNet] = useState<Reconnect | null>(null);
   const reading = useRef<AbortController | null>(null);  // 正在接收的回答；换会话时停止接收，回答照常在后台生成
   const liveRef = useRef<Message | null>(null);
@@ -76,7 +77,7 @@ export function Ask() {
     }
   }, []);
   useEffect(() => {
-    setLive(null); setNotice(null); setNet(null); setExtra({}); showSide(null);
+    setLive(null); setNotice(null); setNet(null); setExtra({}); setNarrowed(null); showSide(null);
     if (!cid) { setMessages([]); setFocus([]); return; }
     let left = false;
     void loadMessages(cid).then((m) => {
@@ -148,11 +149,13 @@ export function Ask() {
       id = d.id;
     }
     setNotice(null);
-    begin({ id: "", question: q, status: "generating", parts: [], focus, steps: [] });
+    const filters = narrowed && { component: narrowed.name, filters: named(narrowed) };
+    begin({ id: "", question: q, status: "generating", parts: [], focus, filters, steps: [] });
     setToEnd((n) => n + 1);
     setQuestion("");
     const r = await json("POST", `/api/conversations/${id}/messages`,
-      { question: q, focus: focus.length ? focus : null, idempotency_key: crypto.randomUUID() });
+      { question: q, focus: focus.length ? focus : null, filters: narrowed && { part: narrowed.part, values: narrowed.values }, idempotency_key: crypto.randomUUID() });
+    if (r.ok) setNarrowed(null);
     if (!r.ok) {
       const d = await r.json().catch(() => ({}));
       setLive(null);
@@ -253,10 +256,12 @@ export function Ask() {
             <div key={`${m.id || k}-q`} className="ask-asked">
               <strong className="ask-question">{m.question}</strong>
               {(m.focus ?? []).length > 0 && <Space size={4} wrap>{m.focus!.map((f) => <Tag key={f.id}><ObjectRef o={f} names={names} /></Tag>)}</Space>}
+              {m.filters && <Tag>按屏幕上的范围：{m.filters.component} · {narrowedText(m.filters.filters)}</Tag>}
             </div>,
             <div key={`${m.id || k}-a`} className="ask-answer">
               <Answer components={COMPONENTS} parts={m.parts} steps={stepsOf(m.steps)} nodes={m.graph?.nodes} progress={m.progress} status={m.status}
                 names={names} chosen={focus.map((f) => f.id)}
+                onNarrow={m !== live && k === all.length - 1 ? setNarrowed : undefined}
                 onChoose={(i) => { saveFocus([i]); setQuestion((q) => q || m.question); }}
                 onCite={(para, n) => openSide(keyOf(m), "basis", { para, n })} />
               {m === live ? generating && !net?.lost && <Working steps={stepsOf(m.steps)} nodes={m.graph?.nodes} parts={m.parts} names={names}
@@ -279,6 +284,7 @@ export function Ask() {
             {focus.length === 0 ? <Typography.Text type="secondary">无</Typography.Text> : focus.map((f) => (
               <Tag key={f.id} closable onClose={() => saveFocus(focus.filter((x) => x.id !== f.id))}><ObjectRef o={f} names={names} /></Tag>
             ))}
+            {narrowed && <Tag closable onClose={() => setNarrowed(null)}>范围：{narrowed.name} · {narrowedText(named(narrowed))}</Tag>}
           </Space>
           <div className="ask-send">
             <Input.TextArea aria-label="问题" autoSize={{ minRows: 1, maxRows: 6 }} value={question}
@@ -306,6 +312,9 @@ export function Ask() {
     </div>
   );
 }
+
+/** 改过的筛选换成业务名称。 */
+const named = (n: Narrowed) => Object.fromEntries(Object.entries(n.values).map(([k, v]) => [COMPONENTS[n.component]?.filters?.[k] ?? k, v]));
 
 /** 会话按最近更新分成今天、最近七天、更早；接口已按时间倒序。 */
 function periods(convs: Conv[]): [string, Conv[]][] {
