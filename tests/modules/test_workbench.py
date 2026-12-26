@@ -123,8 +123,11 @@ def test_changes_after_the_application_was_made_are_listed_once_per_application_
     assert _items(env, "requirement_changed") == []
 
 
+ACTIVE = "/applications?unsubmitted=true&mine=true&order=closing"  # 工作台的“进行中的申请”
+
+
 def _row(env, aid):
-    return next(a for a in env.get("/active-applications")["applications"] if a["id"] == aid)
+    return next(a for a in env.get(ACTIVE)["applications"] if a["id"] == aid)
 
 
 def test_the_next_step_follows_the_application_from_first_draft_to_submission(env):  # noqa: F811
@@ -152,7 +155,7 @@ def test_the_next_step_follows_the_application_from_first_draft_to_submission(en
     env.post(f"/applications/{aid}/checklist-confirmations")
     assert step() == ("记录已递交", 2)
     env.post(f"/applications/{aid}/record-submitted")
-    assert env.get("/active-applications")["applications"] == []
+    assert env.get(ACTIVE)["applications"] == []
     assert env.get(f"/applications/{aid}/ps")["next"] is None
 
 
@@ -167,7 +170,7 @@ def test_active_applications_come_in_the_order_their_target_round_closes(env):  
                    for n, (d, r) in enumerate(rounds, 1)]
             env.post(f"/applications/{aid}/change-target-round", {"target_round": str(ids[0])})
             made[aid] = name
-    rows = env.get("/active-applications")["applications"]
+    rows = env.get(ACTIVE)["applications"]
     assert [made[a["id"]] for a in rows] == ["已截止", "晚", "滚动"]
     assert [a["round_window"] for a in rows] == ["已截止", "开放中", "滚动录取"]
     assert rows[0]["next_round"]["closes_on"] == "2027-01-31" and rows[1]["next_round"] is None

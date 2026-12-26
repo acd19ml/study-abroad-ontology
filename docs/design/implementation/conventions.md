@@ -39,7 +39,7 @@ config/                  学校配置、登记的外发地址、无法测试元�
 migrations/              手写的迁移
 ```
 
-业务模块：`program_knowledge`、`student_profile`、`application`、`ps`；平台模块见架构设计 6.1。
+业务模块：`program_knowledge`、`student_profile`、`application`、`ps`；平台模块见[后端架构](../architecture/backend.md)第 5 节。
 
 ### 5.2 BA-L1 元素到技术产物的默认对应
 

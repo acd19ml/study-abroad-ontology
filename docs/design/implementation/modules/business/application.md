@@ -1,28 +1,14 @@
 # 模块详细设计：`application` 申请与递交
 
 - 状态：用户已审阅（2026-12-20，Q-210）。
-- 类别：A 类（按设计编写）。
-- 依据：架构设计 6.1；实现设计第 2.5 节；[数据表明细](../../generated/data-tables.md)；[状态机](../../generated/states.md)“申请”；BA-L1 能力 `cap.apply.submission`、`cap.apply.school_planning`。
+- 依据：[PRD](../../../../requirements/product-requirements-v0.1.md) US-0504、US-1101～US-1103；业务能力 `cap.apply.submission`、`cap.apply.school_planning`；状态转换见[状态机](../../generated/states.md)“申请”。
 - 清单：[入口、处理、数据、出口、配置](../../generated/inventory.md#application)，由代码生成。
 
 ## 1. 职责
 
-申请的建立、目标批次、申请材料清单与客户确认、递交、放弃与恢复。写入 `application`、`application_submit_correction`、`material_checklist`、`checklist_item`。
+申请的建立、目标批次、申请材料清单与客户确认、递交、放弃与恢复。
 
-| 业务活动 | 发起 | 接口 |
-|---|---|---|
-| `act.apply.record_intention` 记录选择意向 | 顾问 | `POST /applications` |
-| `act.apply.change_target_round` 改选目标批次 | 顾问 | `POST /applications/{id}/change-target-round` |
-| `act.apply.acknowledge_requirement_changes` 知悉要求变化 | 顾问 | `POST /applications/{id}/acknowledge-requirement-changes` |
-| `act.apply.mark_other_materials_final` / `unmark_other_materials_final` | 顾问 | `POST /applications/{id}/mark-other-materials-final`、`/unmark-other-materials-final` |
-| `act.apply.send_checklist` 发出申请材料清单 | 顾问 | `POST /applications/{id}/send-checklist` |
-| `act.apply.record_checklist_confirmation` 记录清单项确认 | 顾问 | `POST /applications/{id}/checklist-confirmations` |
-| `act.apply.undo_checklist_confirmation` 撤销清单项确认 | 顾问 | `POST /checklist-items/{id}/undo-confirmation` |
-| `act.apply.replace_checklist_material` 更换清单项材料 | 顾问 | `POST /checklist-items/{id}/replace-material` |
-| `act.apply.refresh_checklist_ps` 更新清单中的 PS 项 | 策略：PS 版本已生成、已最终确认、最终确认失效 | 无 |
-| `act.apply.record_submitted` 记录已递交 | 顾问 | `POST /applications/{id}/record-submitted` |
-| `act.apply.correct_submitted` 改正递交记录 | 顾问 | `POST /applications/{id}/correct-submitted` |
-| `act.apply.abandon_application` / `restore_application` | 顾问 | `POST /applications/{id}/abandon`、`/restore` |
+除“更新清单中的 PS 项”外都由顾问发起。更新清单中的 PS 项由策略在 PS 版本已生成、已最终确认、最终确认失效时登记为后台任务。
 
 ## 2. 处理函数
 

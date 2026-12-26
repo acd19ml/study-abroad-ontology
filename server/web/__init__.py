@@ -23,6 +23,7 @@ from server.scope import NotVisible, NotYours
 COOKIE = "session"
 STATUS = {"permission": 403, "precondition": 409, "missing_info": 409, "constraint": 422}
 IDEMPOTENCY_TTL = timedelta(hours=24)
+FORGET = "forget_receipts"
 
 
 NOT_VISIBLE = {"detail": "不存在或无权访问"}
@@ -56,6 +57,13 @@ def _message(p: Projection, element_id):
 def _key(x):
     """主键转文本；关联表的一行以两端给出。"""
     return {k: str(v) for k, v in x.items()} if isinstance(x, dict) else str(x)
+
+
+def forget_receipts(clock):
+    """每日任务：删除过期的幂等键和回执。"""
+    def run(conn, params, gathered=None):
+        return {"deleted": conn.execute("DELETE FROM idempotency_key WHERE expires_at < %s", (clock(),)).rowcount}
+    return run
 
 
 def _receipt(r):

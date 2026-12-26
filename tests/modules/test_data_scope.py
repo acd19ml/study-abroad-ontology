@@ -134,7 +134,7 @@ def test_lists_and_counts_do_not_show_another_consultants_data(two):
         mine = _call(two.mine, method, path, None)[1]
         if any(i in mine for i in ids):
             told.add(op)
-    assert told >= {"student_list", "application_list", "active_applications", "workbench_items", "list_conversations"}
+    assert told >= {"student_list", "application_list", "workbench_items", "list_conversations"}
     items = {c: c.get("/api/workbench-items").json() for c in (two.mine, two.other)}
     assert two.other.get("/api/students").json()["students"] == [] and items[two.other]["items"] == []
     assert "requirement_pending" in {x["category"] for x in items[two.mine]["items"]}  # 只有甲有学生在申请这个项目（Q-290）
@@ -277,7 +277,7 @@ def test_without_one_reading_permission_only_that_part_is_missing(two, granted):
     grant, full = granted
     g, pages = two.app.state.registry.grants, _readable(two)
     drafts = [i for i, t in two.private().items() if t in ("ps_version", "ps_document")]
-    assert {op for op, _ in pages} >= {"application_detail", "ps_of_application", "student_detail", "workbench_items", "active_applications"}
+    assert {op for op, _ in pages} >= {"application_detail", "ps_of_application", "student_detail", "workbench_items"}
     for lost in READS:
         grant(full - {lost})
         for op, at in pages:
@@ -340,7 +340,12 @@ def chief(two):
     return t
 
 
-OWN_ONLY = {"list_conversations", "conversation_messages", "workbench_items", "active_applications"}
+OWN_ONLY = {"list_conversations", "conversation_messages", "workbench_items"}
+
+
+def test_the_applications_list_can_be_limited_to_ones_own(two, chief):
+    seen = lambda c, more="": [a["student_id"] for a in c.get(f"/api/applications{more}").json()["applications"]]  # noqa: E731
+    assert two.sid in seen(chief) and two.sid in seen(two.mine, "?mine=true") and seen(chief, "?mine=true") == []
 
 
 def test_a_supervisor_reads_every_students_data_but_the_work_to_do_stays_with_who_is_responsible(two, chief):

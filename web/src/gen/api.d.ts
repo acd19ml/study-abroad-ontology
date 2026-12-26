@@ -489,23 +489,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/active-applications": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Active Applications */
-        get: operations["active_applications"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/applications/{id}/acknowledge-requirement-changes": {
         parameters: {
             query?: never;
@@ -530,7 +513,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Application List */
+        /**
+         * Application List
+         * @description unsubmitted：只取还没递交的；mine：只取自己负责的；order=closing：按目标批次的截止日期排，没有截止日期的在后。
+         */
         get: operations["application_list"];
         put?: never;
         post?: never;
@@ -3152,26 +3138,6 @@ export interface operations {
             };
         };
     };
-    active_applications: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
     acknowledge_requirement_changes: {
         parameters: {
             query?: never;
@@ -3212,6 +3178,9 @@ export interface operations {
             query?: {
                 student?: string | null;
                 status?: string | null;
+                unsubmitted?: boolean;
+                mine?: boolean;
+                order?: "closing" | null;
             };
             header?: never;
             path?: never;

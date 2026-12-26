@@ -77,7 +77,7 @@ function serve(items: unknown[], applications: unknown[]) {
   vi.stubGlobal("fetch", async (input: Request) => {
     const path = new URL(input.url).pathname;
     if (input.method === "POST") { calls.push({ path, body: await input.json() }); items = []; }
-    const data = path === "/api/active-applications" ? { applications } : { items, missing_sources: [] };
+    const data = path === "/api/applications" ? { applications } : { items, missing_sources: [] };
     return new Response(JSON.stringify(data), { status: 200, headers: { "content-type": "application/json" } });
   });
   render(<LabelsProvider value={labels}><MemoryRouter><Workbench /></MemoryRouter></LabelsProvider>);

@@ -74,6 +74,17 @@ def test_same_idempotency_key_returns_the_original_receipt_and_conflicts_on_othe
     assert c.post("/api/boxes/1/resize", json={"capacity": 30}, headers={"idempotency-key": "k1"}).status_code == 409
 
 
+def test_receipts_past_their_time_are_deleted_and_the_rest_are_kept(client):
+    c, st = login(client, "consultant"), client.app.state
+    c.post("/api/boxes/1/resize", json={"capacity": 20}, headers={"idempotency-key": "old"}).raise_for_status()
+    c.post("/api/boxes/1/resize", json={"capacity": 21}, headers={"idempotency-key": "new"}).raise_for_status()
+    with psycopg.connect(st.db_url, autocommit=True) as db:
+        db.execute("UPDATE idempotency_key SET expires_at = now() - interval '1 hour' WHERE key = 'old'")
+        (kind,) = st.daily_kinds
+        st.task_kinds[kind](db, {})
+        assert db.execute("SELECT key FROM idempotency_key").fetchall() == [("new",)]
+
+
 def test_rejected_command_leaves_no_receipt_so_the_key_can_be_retried(client):
     c = login(client, "consultant")
     assert c.post("/api/boxes/1/resize", json={"capacity": 200}, headers={"idempotency-key": "k2"}).status_code == 422

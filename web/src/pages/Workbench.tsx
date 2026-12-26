@@ -86,7 +86,7 @@ export function Workbench() {
   const [{ tab = "全部" }, setUrl] = useUrl();
   const [rejected, setRejected] = useState<Rejected | null>(null);
   const applications = useCan()("application:read");
-  const active = useGet<{ applications: Application[] }>(applications ? "/api/active-applications" : null);
+  const active = useGet<{ applications: Application[] }>(applications ? "/api/applications?unsubmitted=true&mine=true&order=closing" : null);
   const apps = active === undefined ? null : active?.applications ?? [];
   // 记到页面上看到的最近一条：看的时候又同步出来的新变化不会被一并点掉（Q-260）
   const acknowledge = async (g: Group) => {

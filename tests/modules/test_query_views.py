@@ -67,7 +67,7 @@ def test_students_of_the_same_name_are_told_apart_the_same_way_on_pages_and_in_a
     first = env.get("/students")["students"][0]
     env.post("/students", {"name": first["name"], "study_status": "graduated", "distinction": "浙大新闻"})
     shown = f"{first['name']}（{first['created_on']} 建档）"
-    assert env.get(f"/applications/{aid}")["student_name"] == shown == env.get("/active-applications")["applications"][0]["student_name"]
+    assert env.get(f"/applications/{aid}")["student_name"] == shown == env.get("/applications?unsubmitted=true")["applications"][0]["student_name"]
     out = ask("学生详情", 学生=first["name"])
     assert out["状态"] == "多个候选" and {x["名称"] for x in out["候选"]} == {shown, f"{first['name']}（浙大新闻）"}
     assert ask("学生详情", 学生=f"{first['name']}（浙大新闻）")["数据"]["学业状态"] == "已毕业"  # 照候选的名称再问，找到唯一的一位
@@ -166,7 +166,7 @@ def test_components_carry_what_the_page_shows_and_a_summary_for_the_model(env, a
     aid, _, pid = env.application(**LIMIT)
     ctx = env.app.state.query.context(auth.Subject(str(ask.db.execute("SELECT id FROM app_user WHERE 'consultant' = ANY(roles)").fetchone()[0]), "", ("consultant",)), ask.db)
     shown = {n: c.fn(ctx, a) for (n, c), a in zip(env.app.state.query.components().items(), ({"id": pid, "内容": ["PS 要求"]}, {"筛选": {"学校": "香港浸会大学"}}, {"id": aid}))}
-    page = env.get("/active-applications")["applications"][0]
+    page = env.get("/applications?unsubmitted=true")["applications"][0]
     data, said = shown["申请"]
     assert json.loads(json.dumps(data, default=str)) == page and page["next"]["text"] in said
     data, said = shown["项目要求"]

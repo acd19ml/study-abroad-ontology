@@ -54,10 +54,10 @@ class Context:
     def now(self):
         return self.entry.clock()
 
-    def within(self, obj: str, alias: str) -> tuple[str, list]:
-        """加入 SQL 的范围条件与参数。"""
+    def within(self, obj: str, alias: str, mine: bool = False) -> tuple[str, list]:
+        """加入 SQL 的范围条件与参数。mine：只取自己负责的。"""
         self.applied = True
-        return self.scope.where(obj, alias)
+        return (self.entry.scope(self.subject, own=True) if mine else self.scope).where(obj, alias)
 
     def fact(self, fact_id: str, target, given: dict | None = None) -> str | None:
         """业务事实的取值；口径读到的关联实例也只取范围内的。given：另给的“对象.成员”取值，此时按口径现算。"""

@@ -1,22 +1,14 @@
 # 模块详细设计：`ps` PS 稿件
 
 - 状态：用户已审阅（2026-12-20，Q-210）。
-- 类别：A 类（按设计编写）；扩展点在 `server/ps/extensions/`（C 类）。
-- 依据：架构设计 6.1、7.1；实现设计第 2.6 节；[数据表明细](../../generated/data-tables.md)；[状态机](../../generated/states.md)“PS 版本”；BA-L1 能力 `cap.apply.writing`。
+- 依据：[PRD](../../../../requirements/product-requirements-v0.1.md) US-0703、US-0705、US-0706、US-0708、US-0711；业务能力 `cap.apply.writing`；状态转换见[状态机](../../generated/states.md)“PS 版本”。
 - 清单：[入口、处理、数据、出口、配置](../../generated/inventory.md#ps)，由代码生成。
 
 ## 1. 职责
 
-PS 稿件的版本、计数与长度检查、学生核对与最终确认。写入 `ps_document`、`ps_version`、`ps_answer`、`fact_ps_over_limit`，其他模块不写这些表。
+PS 稿件的版本、计数与长度检查、学生核对与最终确认。
 
-| 业务活动 | 发起 | 接口 |
-|---|---|---|
-| `act.apply.upload_student_edit` 上传学生自改稿 | 顾问 | `POST /applications/{id}/ps/student-edits` |
-| `act.apply.upload_manual_draft` 上传手动稿件 | 顾问 | `POST /applications/{id}/ps/manual-drafts` |
-| `act.apply.check_ps` 检查 PS | 策略：计数已记录 → 检查 PS | 无 |
-| `act.apply.recheck_ps` 重新检查 PS | 策略：要求已变化、要求已核对、申请已恢复 → 重新检查 PS | 无 |
-| `act.apply.record_student_review` / `undo_student_review` | 顾问 | `POST /ps-versions/{id}/record-student-review`、`/undo-student-review` |
-| `act.apply.record_final_confirmation` / `undo_final_confirmation` | 顾问 | `POST /ps-versions/{id}/record-final-confirmation`、`/undo-final-confirmation` |
+上传稿件、记录和撤销学生的确认由顾问发起。检查 PS 由策略在计数记录后登记；要求已变化、要求已核对或申请已恢复时，由策略登记重新检查。
 
 ## 2. 处理函数
 
@@ -61,11 +53,11 @@ PS 的业务活动先锁申请行、再锁 PS 稿件行（顺序固定，避免�
 | `GET /ps-versions/{id}/diff?against=` | 与另一版本的差异：按词比较（Python `difflib`），默认与上一版比；返回 `{against, changes: [{op: equal/delete/insert, text}]}`，保留分段，第一版 `against` 为空；页面总是从旧稿比到新稿 |
 | `POST /applications/{id}/ps/previews` | 上传前的预览：输入正文（文件解析结果，顾问可先改），按适用要求给出识别的语言、切分的回答、计数和是否超长的预判（与检查同一口径，`rules.compute` 以计数为给定值）；不写库（Q-210） |
 
-预览归本模块而不归 `files`：切分回答要按项目要求的写作要点，属于业务内容，`files`（B 类）不能做。
+预览归本模块而不归 `files`：切分回答要按项目要求的写作要点，属于业务内容，平台模块不能含业务内容。
 
 ## 4. 扩展点
 
-声明在 BA-L1 的 PS 版本上（Q-211），签名、含义和出错处理以模型为准，这里只写位置和测试。预览（`preview.py`，A 类）调用后两个扩展点。
+声明在 BA-L1 的 PS 版本上（Q-211），签名、含义和出错处理以模型为准，这里只写位置和测试。预览（`preview.py`）调用后两个扩展点。
 
 | 扩展点 | 位置 | 手写测试 |
 |---|---|---|

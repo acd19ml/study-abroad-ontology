@@ -221,7 +221,7 @@ stateDiagram-v2
 
 | 表 | 增加的内容 |
 |---|---|
-| `conversation_message` | 按发送形式保存的问题和回答；发送时带上的筛选条件（[ask_ai](ask_ai.md)第 9.2 节）；`run_id` 指向最近一次运行 |
+| `conversation_message` | 按发送形式保存的问题和回答；发送时带上的筛选条件（[ask_ai](ask_ai.md)第 6.2 节）；`run_id` 指向最近一次运行 |
 | `run` | 所属的一问；系统提示和工具定义的编号；使用的压缩记录；是否可以继续；程序版本 |
 | `conversation_compaction`（新） | 见[上下文压缩](ask-ai-compaction.md)第 7 节 |
 | `run_step`（新） | 所属运行、序号、种类（模型请求、工具调用）、输入、输出、状态（进行中、完成、失败、中断）、涉及的模型元素、开始时间、耗时 |

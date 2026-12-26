@@ -9,7 +9,7 @@
 | 模块 | 入口 | 处理 | 数据 | 出口 | 配置 |
 |---|---|---|---|---|---|
 | [activity](#activity) | 0 | 0 | 1 | 0 | 0 |
-| [application](#application) | 17 | 22 | 4 | 0 | 0 |
+| [application](#application) | 16 | 21 | 4 | 0 | 0 |
 | [ask_ai](#ask_ai) | 13 | 3 | 4 | 0 | 0 |
 | [auth](#auth) | 0 | 0 | 4 | 0 | 1 |
 | [calendar_day](#calendar_day) | 0 | 0 | 0 | 0 | 1 |
@@ -30,7 +30,7 @@
 | [student_profile](#student_profile) | 9 | 11 | 5 | 0 | 0 |
 | [tasks](#tasks) | 0 | 0 | 1 | 0 | 0 |
 | [version](#version) | 0 | 0 | 0 | 0 | 1 |
-| [web](#web) | 8 | 1 | 1 | 0 | 2 |
+| [web](#web) | 9 | 2 | 1 | 0 | 2 |
 | [worker](#worker) | 1 | 0 | 0 | 0 | 2 |
 
 ## activity
@@ -49,10 +49,9 @@
 |---|---|---|---|---|---|
 | `abandon_application` | 记录放弃 | POST /applications/{id}/abandon | 顾问 | id | application.api.mount.abandon_application |
 | `acknowledge_requirement_changes` | 知悉要求变化 | POST /applications/{id}/acknowledge-requirement-changes | 顾问 | id、seen_until | application.api.mount.acknowledge_requirement_changes |
-| `active_applications` | 工作台和学生概览的列表，与查询“申请列表”同一内容，只取进行中的 | GET /active-applications | 顾问、主管 | — | application.api.mount.active_applications |
 | `applicant_type_impact` | 改学生身份前列出受影响的申请，适用与否按业务事实“适用于该学生”求值，不写入 | GET /students/{id}/applicant-type-impact | 顾问、主管 | id、applicant_type | application.api.mount.applicant_type_impact |
 | `application_detail` | 申请详情 | GET /applications/{id} | 顾问、主管 | id | application.api.mount.application_detail |
-| `application_list` | 申请列表 | GET /applications | 顾问、主管 | student、status | application.api.mount.application_list |
+| `application_list` | 申请列表 | GET /applications | 顾问、主管 | student、status、unsubmitted、mine、order | application.api.mount.application_list |
 | `change_target_round` | 改选目标批次 | POST /applications/{id}/change-target-round | 顾问 | id、target_round | application.api.mount.change_target_round |
 | `correct_submitted` | 改正递交记录 | POST /applications/{id}/correct-submitted | 顾问 | id、reason | application.api.mount.correct_submitted |
 | `mark_other_materials_final` | 标记其他材料已定稿 | POST /applications/{id}/mark-other-materials-final | 顾问 | id | application.api.mount.mark_other_materials_final |
@@ -83,7 +82,6 @@
 | `act.apply.send_checklist` | 发出申请材料清单 | 业务活动 | 接口 send_checklist | application、ps_document、ps_version、requirement_material | checklist_item | application.register.send_checklist |
 | `act.apply.undo_checklist_confirmation` | 撤销清单项确认 | 业务活动 | 接口 undo_checklist_confirmation | — | checklist_item | application.register.undo_confirmation |
 | `act.apply.unmark_other_materials_final` | 撤销其他材料已定稿 | 业务活动 | 接口 unmark_other_materials_final | — | application | application.register.unmark_final |
-| `active_applications` | 工作台“进行中的申请”：还没递交的，目标批次先截止的在前，没有截止日期的在后 | 查询 | 接口 active_applications | application、application_round、checklist_item、material_checklist、program、ps_version、school、student | — | application.queries.register.active_applications |
 | `applicant_type_impact` | 学生身份改为另一种时受影响的申请（模块设计第 3 节）：只读，不改申请 | 查询 | 接口 applicant_type_impact | application、application_round、program、school、student | — | application.queries.register.applicant_type_impact |
 | `application_card` | 一个申请的状态、材料和下一步，供其他查询和对话使用 | 查询 | application.views 使用、ps.queries 使用 | application、application_round、checklist_item、material_checklist、program、ps_version、school、student | — | application.queries.register.one |
 | `application_detail` | 申请详情 | 查询 | 接口 application_detail | application、application_round、application_submit_correction、checklist_item、material_checklist、program、ps_version、requirement_change、requirement_item_source、requirement_material、school、student | — | application.queries.register.detail |
@@ -499,17 +497,17 @@
 | `scripts/account` | 管理登录账号（auth.md 第 7 节）：scripts/account create\|roles\|disable\|enable\|reset-password <登录名> [角色[,角色]] | 命令 | 部署和开发人员 | — | scripts/account |
 | `scripts/accounts.py` | 账号管理（auth.md 第 7 节）：建账号、变更角色、停用、恢复、重置密码 | 命令 | 部署和开发人员 | — | scripts/accounts.py |
 | `scripts/audit_official_sync.py` | 在一次性本地 PostgreSQL 库上验收官网同步（模块设计 2.0，Q-251）：走生产同一条管线（只用 HTTP）， | 命令 | 部署和开发人员 | — | scripts/audit_official_sync.py |
-| `scripts/check_leak.py` | 泄题检查（docs/design/architecture/overview.md 第 4 节，白皮书 10.7）：答题方能看到的内容里不得出现金标 | 命令 | 部署和开发人员 | — | scripts/check_leak.py |
+| `scripts/check_leak.py` | 泄题检查（docs/design/architecture/overview.md 第 4 节）：答题方能看到的内容里不得出现金标 | 命令 | 部署和开发人员 | — | scripts/check_leak.py |
 | `scripts/check_no_business.py` | 检查“读模型运行的代码”中没有业务内容（ADR 0003 第 1 节） | 命令 | 部署和开发人员 | — | scripts/check_no_business.py |
-| `scripts/dev_ask_fake.py` | 本地走查问 AI 用：假模型 + 真实工具 + 开发库，不调用大模型、不产生费用（工单 09 第 4 段） | 命令 | 部署和开发人员 | — | scripts/dev_ask_fake.py |
+| `scripts/dev_ask_fake.py` | 本地走查问 AI 用：假模型 + 真实工具 + 开发库，不调用大模型、不产生费用 | 命令 | 部署和开发人员 | — | scripts/dev_ask_fake.py |
 | `scripts/env` | 本机的测试环境与生产环境（architecture.md 第 8 节）： | 命令 | 部署和开发人员 | — | scripts/env |
 | `scripts/environments.py` | 本机的测试环境与生产环境：各有自己的数据库、文件目录、账号、端口和进程，配置在 var/env/<环境>/（不入库） | 命令 | 部署和开发人员 | — | scripts/environments.py |
 | `scripts/export_exams.py` | 导出确认过的考题（observe.md 3.4）：uv run python scripts/export_exams.py 目录 | 命令 | 部署和开发人员 | — | scripts/export_exams.py |
-| `scripts/gate` | 合入门禁：一条命令跑完全部检查，任一拦截即退出非零（工单 04） | 命令 | 部署和开发人员 | — | scripts/gate |
-| `scripts/gate.py` | 合入门禁（白皮书 7.3、9.7；工单 04） | 命令 | 部署和开发人员 | — | scripts/gate.py |
-| `scripts/install-hooks` | 把合入门禁装进本地提交前钩子（本项目不接持续集成，工单 04） | 命令 | 部署和开发人员 | — | scripts/install-hooks |
+| `scripts/gate` | 合入门禁：一条命令跑完全部检查，任一拦截即退出非零 | 命令 | 部署和开发人员 | — | scripts/gate |
+| `scripts/gate.py` | 合入门禁 | 命令 | 部署和开发人员 | — | scripts/gate.py |
+| `scripts/install-hooks` | 把合入门禁装进本地提交前钩子（本项目不接持续集成） | 命令 | 部署和开发人员 | — | scripts/install-hooks |
 | `scripts/inventory.py` | 生成各模块的清单：uv run python scripts/inventory.py [--check] | 命令 | 部署和开发人员 | — | scripts/inventory.py |
-| `scripts/record_extraction_samples.py` | 录“AI 提取背景事实”的评测样例（工单 07，Q-238）：对 tests/modules/data/extraction/inputs.json 中的虚构文本各调用一次大模型， | 命令 | 部署和开发人员 | — | scripts/record_extraction_samples.py |
+| `scripts/record_extraction_samples.py` | 录“AI 提取背景事实”的评测样例（Q-238）：对 tests/modules/data/extraction/inputs.json 中的虚构文本各调用一次大模型， | 命令 | 部署和开发人员 | — | scripts/record_extraction_samples.py |
 
 ### scripts 的配置
 
@@ -582,6 +580,7 @@
 
 | 编号 | 作用 | 形式 | 谁能触发 | 输入 | 位置 |
 |---|---|---|---|---|---|
+| `forget_receipts` | 删除过期的幂等键和回执 | 定时：每天 | 系统 | — | web.forget_receipts.run |
 | `me` | 当前登录者，页面显示用 | GET /me | 所有人 | — | web.app.build.me |
 | `projection_labels` | 页面显示的业务名称和取值名称 | GET /projection/labels | 所有人 | — | web.app.build.labels |
 | `session_login` | 登录 | POST /session | 所有人 | login、password | web.app.build.session_login |
@@ -595,6 +594,7 @@
 
 | 编号 | 作用 | 形式 | 由谁引起 | 读 | 写 | 位置 |
 |---|---|---|---|---|---|---|
+| `forget_receipts` | 删除过期的幂等键和回执 | 后台任务 | 每天 | — | idempotency_key | web.forget_receipts.run |
 | `task_status` | 后台任务的进度 | 查询 | 接口 task_status | task | — | web.app.build.status_of |
 
 ### web 的数据

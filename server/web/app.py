@@ -21,7 +21,7 @@ from server.query import Queries
 from server.redis import Store
 from server.redis.limits import Counters
 from server.registration import By, Registry
-from server.web import COOKIE, install_errors
+from server.web import COOKIE, FORGET, forget_receipts, install_errors
 
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
 
@@ -50,8 +50,8 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
     app.state.redis = store = store or Store(None)
     app.state.limits, app.state.notifier = Counters(store), Notifier(store)
     app.state.query = q = Queries(projection, registry, app.state.clock)
-    app.state.daily_kinds = set()  # 其中每天执行一次的
-    app.state.task_kinds = {}  # 各模块登记的任务类别 -> 处理函数（执行者另起时一并加载）
+    app.state.task_kinds = {FORGET: forget_receipts(app.state.clock)}  # 各模块登记的任务类别 -> 处理函数（执行者另起时一并加载）
+    app.state.daily_kinds = {FORGET}  # 其中每天执行一次的
     app.state.resumers = {}  # 任务类别 -> 等待输入后的续办函数（tasks.md 第 2 节）
     allowed = _origins()
     secure = os.environ.get("APP_COOKIE_SECURE", "0") == "1"

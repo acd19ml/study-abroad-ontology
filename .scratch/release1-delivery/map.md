@@ -54,7 +54,7 @@
 | [41](issues/41-run-retention.md) | 运行记录的原文到期删除（录入真实学生前） | resolved（待走查） | — |
 | [42](issues/42-repeated-conditions.md) | 业务语义模型按元模型标准整理：重复的条件、关系（上线前） | resolved（待审阅；评测重跑在 11） | — |
 | [43](issues/43-system-inventories.md) | 由代码生成各模块的清单（上线前） | resolved | — |
-| [44](issues/44-tidy-documents.md) | 按标准整理现有文档，检查 PRD（上线前） | ready-for-agent | 43 |
+| [44](issues/44-tidy-documents.md) | 按标准整理现有文档，检查 PRD（上线前） | resolved（待用户看对照） | — |
 | [45](issues/45-ask-ai-run.md) | 问 AI：继续与重试、完整判断、会话中的变化（上线前） | resolved（待走查；评测重跑在 11） | 40、39 |
 | [46](issues/46-pending-items-by-cause.md) | 待核对项按原因分给不同的人处理（上线前） | needs-info（待确认业务定义） | — |
 | [47](issues/47-evaluation-attribution.md) | 评价记录、抽查、归因与考题、提问统计（上线前） | resolved（待走查；数值待确认） | 41、45 |

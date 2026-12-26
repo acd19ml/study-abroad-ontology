@@ -29,18 +29,16 @@ def mount(app) -> None:
     Who = Literal[tuple(p.object("学生").members["学生身份"].values)]
     run, query = web.command, app.state.query.run
 
-    @api.get("/active-applications", operation_id="active_applications")
-    def active_applications(s=Depends(subject), c=Depends(conn)):
-        return query("active_applications", s, c)
-
     @api.post("/applications/{id}/acknowledge-requirement-changes", operation_id="acknowledge_requirement_changes")
     def acknowledge_requirement_changes(request: Request, id: UUID = Path(title=APP),
                                         seen_until: datetime = Body(embed=True, title="看到的最近一条变化")):
         return run(request, ACK_CHANGES, (APP, str(id)), {"看到的最近一条变化": seen_until.isoformat()})
 
     @api.get("/applications", operation_id="application_list", responses=shapes.returns(returns.application_list(p)))
-    def application_list(student: UUID | None = Query(None, title="学生"), status: str | None = Query(None, title="状态"), s=Depends(subject), c=Depends(conn)):
-        return query("application_list", s, c, student=student, status=status)
+    def application_list(student: UUID | None = Query(None, title="学生"), status: str | None = Query(None, title="状态"),
+                         unsubmitted: bool = False, mine: bool = False, order: Literal["closing"] | None = None, s=Depends(subject), c=Depends(conn)):
+        """unsubmitted：只取还没递交的；mine：只取自己负责的；order=closing：按目标批次的截止日期排，没有截止日期的在后。"""
+        return query("application_list", s, c, student=student, status=status, unsubmitted=unsubmitted, mine=mine, order=order)
 
     @api.get("/applications/{id}", operation_id="application_detail", responses=shapes.returns(returns.application_detail(p)))
     def application_detail(id: UUID, s=Depends(subject), c=Depends(conn)):

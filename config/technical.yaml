@@ -11,7 +11,6 @@ interfaces:
   projection_labels: 页面显示的业务名称和取值名称
   locate_instance: 从对话打开对象所在的页面
   # 汇总和辅助，内容来自已有的查询
-  active_applications: 工作台和学生概览的列表，与查询“申请列表”同一内容，只取进行中的
   student_list: 学生页的列表；对话中按名称查用“学生详情”，按条件查用按条件列出对象的工具
   applicant_type_impact: 改学生身份前列出受影响的申请，适用与否按业务事实“适用于该学生”求值，不写入
   ps_preview: 上传稿件前预览切分和计数，不写入
@@ -93,6 +92,7 @@ columns:
 tasks:  # 后台任务的类别
   file_parse: 解析上传的文件，读出文字
   draft_attribution: 由大模型起草答错的原因和考题，等人确认
+  forget_receipts: 删除过期的幂等键和回执
   expire_runs: 删除满保存期的运行内容，只留数字
 
 caches:  # Redis 中的数据，都能重建

@@ -69,12 +69,12 @@ test("a server error keeps what is on the screen", async () => {
 
 test("an expired session leads back to the login page", async () => {
   replies["/api/me"] = [200, { user_id: "u", login: "gu", roles: ["consultant"], permissions: ["workspace:read", "application:read"] }];
-  replies["/api/active-applications"] = [200, { applications: [] }];
+  replies["/api/applications"] = [200, { applications: [] }];
   replies["/api/workbench-items"] = [200, { items: [], missing_sources: [] }];
   replies["/api/projection/labels"] = [200, { elements: {}, members: {} }];
   render(<App />);
   await screen.findByText("gu");
-  replies = Object.fromEntries(["/api/me", "/api/active-applications", "/api/workbench-items", "/api/projection/labels"].map((p) => [p, [401, {}]]));
+  replies = Object.fromEntries(["/api/me", "/api/applications", "/api/workbench-items", "/api/projection/labels"].map((p) => [p, [401, {}]]));
   change();
   await screen.findByRole("button", { name: /登\s*录/ }, soon);
 });

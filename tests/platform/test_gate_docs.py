@@ -19,3 +19,12 @@ def test_a_matching_list_reports_nothing_whatever_the_parameters_are_called():
 
 def test_an_interface_the_code_does_not_have_is_reported():
     assert docs.interfaces(DOC.replace("`GET /boxes/{id}`", "`GET /lids/{id}`"), SPEC) == ["代码没有：GET /lids/{}"]
+
+
+def test_broken_links_are_reported_and_progress_is_hinted(tmp_path):
+    (tmp_path / "proposal").mkdir()
+    a, b = tmp_path / "a.md", tmp_path / "proposal/b.md"
+    a.write_text("见 [b](proposal/b.md#x)、[没有](c.md)、[网页](https://localhost/x)\n```\n[代码](d.md) 工单 7\n```\n工单 12 做完", encoding="utf-8")
+    b.write_text("写入 box_table，见 `GET /boxes`", encoding="utf-8")
+    assert docs.links([a, b], tmp_path) == ["a.md:1: 链接无效 c.md"]
+    assert docs.hints([a, b], tmp_path) == ["a.md:5: 工单 12", "proposal/b.md:1: box_table", "proposal/b.md:1: `GET /"]

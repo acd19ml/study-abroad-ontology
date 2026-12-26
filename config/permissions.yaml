@@ -50,8 +50,8 @@ permissions:
     interfaces: [extract_background_facts, discard_fact_extraction]
   "application:read":
     name: 查看申请和材料清单
-    interfaces: [application_list, active_applications, application_detail, applicant_type_impact]
-    queries: [application_list, application_detail, application_card, unsubmitted_applications, active_applications, applicant_type_impact, application_items, application_summaries]
+    interfaces: [application_list, application_detail, applicant_type_impact]
+    queries: [application_list, application_detail, application_card, unsubmitted_applications, applicant_type_impact, application_items, application_summaries]
     objects: [申请, 递交记录改正, 申请材料清单, 清单项]
   "application:record_intention":
     name: 记录选择意向

@@ -36,7 +36,7 @@ def run_daily(app) -> None:
     with psycopg.connect(st.db_url, autocommit=True) as c:
         tasks.schedule_daily(c, st.daily_kinds, NOW)
         tasks.schedule_daily(c, st.daily_kinds, NOW)  # 一天只登记一次
-    assert worker.drain(st.db_url, st.projection, st.registry, lambda: datetime.now(timezone.utc) + timedelta(minutes=1), extra=st.task_kinds) == 1
+    assert worker.drain(st.db_url, st.projection, st.registry, lambda: datetime.now(timezone.utc) + timedelta(minutes=1), extra=st.task_kinds) == len(st.daily_kinds)
 
 
 def stored(app, rid):

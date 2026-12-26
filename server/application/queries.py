@@ -275,8 +275,11 @@ def changed_since_update(conn, aid) -> bool:
 
 def register(q) -> None:
     @q.query("application_list", Within(APP))
-    def application_list(ctx, student=None, status=None):
-        return {"applications": [card(ctx, a) for a in list_applications(ctx.conn, ctx.within(APP, "a"), student, status)]}
+    def application_list(ctx, student=None, status=None, unsubmitted=False, mine=False, order=None):
+        """unsubmitted：只取还没递交的；mine：只取自己负责的；order 为 closing 时目标批次先截止的在前，没有截止日期的在后。"""
+        found = [a for a in list_applications(ctx.conn, ctx.within(APP, "a", mine), student, status) if not unsubmitted or not_submitted(ctx, a)]
+        out = [card(ctx, a) for a in found]
+        return {"applications": sorted(out, key=lambda a: ((a["target_round"] or {}).get("closes_on") or "9999", a["title"])) if order else out}
 
     @q.query("application_detail", Of(APP))
     def detail(ctx, id):
@@ -334,12 +337,6 @@ def register(q) -> None:
     def unsubmitted_applications(ctx):
         """还没递交的申请，供各模块的工作台事项。"""
         return [titled(ctx, a) for a in list_applications(ctx.conn, ctx.within(APP, "a")) if not_submitted(ctx, a)]
-
-    @q.query("active_applications", Within(APP, own=True))
-    def active_applications(ctx):
-        """工作台“进行中的申请”：还没递交的，目标批次先截止的在前，没有截止日期的在后。"""
-        out = [card(ctx, a) for a in unsubmitted_applications(ctx)]
-        return {"applications": sorted(out, key=lambda a: ((a["target_round"] or {}).get("closes_on") or "9999", a["title"]))}
 
     @q.query("application_items", Within(APP), workbench="application")
     def items(ctx):

@@ -43,7 +43,7 @@ function open(path: string, permissions: string[], ps = permissions.includes("ps
   asked = [];
   const answer: Record<string, unknown> = {
     "/api/students": { students: [{ ...STUDENT, applications: permissions.includes("application:read") ? 3 : null }] }, "/api/students/s1": STUDENT, "/api/fact-extractions/d1": DRAFT,
-    "/api/applications": { applications: [app(ps)] }, "/api/active-applications": { applications: [app(ps)] }, "/api/applications/a1": app(ps),
+    "/api/applications": { applications: [app(ps)] }, "/api/applications/a1": app(ps),
     "/api/applications/a1/ps": { document: "d", next: app(ps).next, versions, actions: denied }, "/api/ps-versions/v1": VERSION, "/api/ps-versions/v1/diff": { against: null, changes: [] },
     "/api/workbench-items": { items: [CHANGED], missing_sources: [] }, "/api/programs": { groups: [] }, "/api/runs/r1": RUN };
   vi.stubGlobal("fetch", async (r: Request) => {

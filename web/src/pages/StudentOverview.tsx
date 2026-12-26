@@ -19,7 +19,7 @@ const useApplications = (studentId: string, can = true) => {
 export function StudentOverview({ studentId, facts, drafts }: { studentId: string; facts: { category: string; facts: unknown[] }[]; drafts: number }) {
   const can = useCan(), applications = can("application:read"), ps = can("ps:read");
   const apps = useApplications(studentId, applications);
-  const active = (useGet<{ applications: Application[] }>(applications ? "/api/active-applications" : null)?.applications ?? []).filter((a) => a.student_id === studentId);
+  const active = useGet<{ applications: Application[] }>(applications ? `/api/applications?student=${studentId}&unsubmitted=true&order=closing` : null)?.applications ?? [];
   const by = new Map<string, number>();
   for (const a of apps ?? []) by.set(a.status, (by.get(a.status) ?? 0) + 1);
   const due = active.filter((a) => a.days_left != null && a.days_left >= 0).sort((a, b) => a.days_left! - b.days_left!)[0];

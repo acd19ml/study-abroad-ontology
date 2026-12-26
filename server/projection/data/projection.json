@@ -18327,13 +18327,6 @@
     "允许",
     "permits",
     "调用它需要的权限",
-    "interface:active_applications"
-   ],
-   [
-    "permission:application:read",
-    "允许",
-    "permits",
-    "调用它需要的权限",
     "interface:applicant_type_impact"
    ],
    [
@@ -25215,14 +25208,6 @@
     "fields": {},
     "kind": "接口",
     "name": "acknowledge_requirement_changes",
-    "owner": null,
-    "refs": []
-   },
-   "interface:active_applications": {
-    "aliases": [],
-    "fields": {},
-    "kind": "接口",
-    "name": "active_applications",
     "owner": null,
     "refs": []
    },
@@ -34018,5 +34003,5 @@
    ]
   }
  ],
- "version": "model-v0+6720f03+dirty"
+ "version": "model-v0+8e433f8"
 }

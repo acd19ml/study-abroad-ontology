@@ -1,4 +1,4 @@
-"""录“AI 提取背景事实”的评测样例（工单 07，Q-238）：对 tests/modules/data/extraction/inputs.json 中的虚构文本各调用一次大模型，
+"""录“AI 提取背景事实”的评测样例（Q-238）：对 tests/modules/data/extraction/inputs.json 中的虚构文本各调用一次大模型，
 把回答原样存为 <id>.json，自动测试回放它们，不调用真实接口。会花钱：改提示词后经用户同意再重录。
 
 运行：LLM_BASE_URL=… LLM_API_KEY=… LLM_MODEL=… uv run python scripts/record_extraction_samples.py [样例 ID …]

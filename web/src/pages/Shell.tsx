@@ -53,7 +53,7 @@ const items = (rows: string[][], counts: Record<string, number> = {}) => rows.ma
 
 /** 进行中的学生：有还没递交的申请的，按最近的截止日期排（接口已排好） */
 function ActiveStudents({ path }: { path: string }) {
-  const rows = useGet<{ applications: Application[] }>("/api/active-applications")?.applications ?? [];
+  const rows = useGet<{ applications: Application[] }>("/api/applications?unsubmitted=true&mine=true&order=closing")?.applications ?? [];
   const students = [...new Map(rows.map((r) => [r.student_id, r.student_name]))];
   if (!students.length) return null;
   return <>

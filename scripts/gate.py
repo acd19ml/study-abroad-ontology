@@ -1,4 +1,4 @@
-"""合入门禁（白皮书 7.3、9.7；工单 04）。一条命令跑完全部检查，任一拦截即退出非零。
+"""合入门禁。一条命令跑完全部检查，任一拦截即退出非零。
 
 本项目没有持续集成服务：由本地运行和提交前钩子（scripts/install-hooks）调用。未启用的检查报“未启用”，不报通过。
 """
@@ -74,10 +74,28 @@ def main():
     hits = text.outbound(targets, text.registered_hosts())
     report("外发地址已登记", not hits, "\n".join(hits))
 
+    documents()
+
     if cur is not None and not blocked:
         BASELINE.parent.mkdir(parents=True, exist_ok=True)
         BASELINE.write_text(json.dumps(cur, ensure_ascii=False, indent=1), encoding="utf-8")
     return 1 if blocked else 0
+
+
+def documents():
+    """需求和设计文档（docs/standards/ 各标准的“检查方式”）。提示不拦截，由人判断。"""
+    import check_prd
+    from server.gate import docs
+    written = sorted([*(ROOT / "docs").rglob("*.md"), *ROOT.glob("*.md"), *(ROOT / "model").glob("*.md")])
+    broken = docs.links(written, ROOT)
+    report("文档的相对链接有效", not broken, "\n".join(broken))
+    asked = ROOT / "docs/scenarios/first-scenario"
+    wrong, long = check_prd.check((ROOT / "docs/requirements/product-requirements-v0.1.md").read_text(encoding="utf-8"),
+                            "\n".join((asked / f).read_text(encoding="utf-8") for f in ("questions.md", "questions-archive.md")))
+    report("需求的编号、出处、排期和引用", not wrong, "\n".join(wrong))
+    hints = long + docs.hints([f for f in written if "docs/design/" in f.as_posix() and "/generated/" not in f.as_posix()], ROOT)
+    if hints:
+        print(f"提示    文档 {len(hints)} 处，由人判断\n        " + "\n        ".join(hints[:20]))
 
 
 def app_checks():
