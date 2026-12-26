@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 root=$PWD commit=$(git rev-parse --short "${1:-HEAD}") out=${2:-$PWD/var/release} platform=${PLATFORM:-linux/amd64}
 work=$(mktemp -d)
-trap 'git -C "$root" worktree remove --force "$work/src" 2>/dev/null || true; rm -rf "$work"' EXIT
+trap 'cd "$root"; git -C "$root" worktree remove --force "$work/src" 2>/dev/null || true; rm -rf "$work"' EXIT
 git worktree add --quiet --detach "$work/src" "$commit"
 cd "$work/src"
 python="$root/.venv/bin/python"
