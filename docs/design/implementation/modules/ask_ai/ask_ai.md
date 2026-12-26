@@ -10,7 +10,7 @@
 | `POST /conversations`、`GET /conversations` | 新建时可带页面对象作为焦点；列出本人未隐藏的会话 |
 | `PUT /conversations/{id}/focus` | 保存下次提问的焦点（对象类型与实例 ID，或空） |
 | `GET /conversations/{id}/messages` | 会话焦点、各问的问题、发送时焦点、保存的回答和状态 |
-| `POST /conversations/{id}/messages` | 问题、焦点、改过的筛选、幂等键；返回 SSE（协议第 4 节）。已有生成中的问题时拒绝，不排队；焦点与会话保存的不同时拒绝（第 9.3 节） |
+| `POST /conversations/{id}/messages` | 问题、焦点、改过的筛选、幂等键；返回 SSE（协议第 4 节）。问题超过长度上限时拒绝；已有生成中的问题时拒绝，不排队；焦点与会话保存的不同时拒绝（第 9.3 节） |
 | `POST /conversations/{id}/messages/{message_id}/stop` | 停止当前生成 |
 | `DELETE /conversations/{id}` | 本人隐藏会话；观测台据此显示“顾问已删除” |
 | `GET /instances/{object}/{id}/home` | 对话中的对象在哪个页面看：自己，或沿到一关联最近的、有页面的那个 |
