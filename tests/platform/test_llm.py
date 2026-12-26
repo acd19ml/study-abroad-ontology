@@ -342,3 +342,10 @@ def test_cached_input_and_off_peak_hours_have_their_own_price():
     day, night = datetime(2027, 1, 10, 4, 0, tzinfo=timezone.utc), datetime(2027, 1, 10, 16, 0, tzinfo=timezone.utc)  # 北京时间 12:00、24:00
     assert c.cost(1_000_000, 0, 400_000, day) == pytest.approx(0.6 * 2 + 0.4 * 0.5)
     assert c.cost(1_000_000, 0, None, night) == pytest.approx(1.0)
+
+
+def test_settings_left_blank_count_as_not_set():
+    """Compose 把没填的配置传成空字符串。"""
+    given = {"LLM_BASE_URL": "http://llm.test/v1", "LLM_API_KEY": "k", "LLM_MODEL": "m"}
+    blank = dict.fromkeys(["LLM_PRICE_IN", "LLM_PRICE_OUT", "LLM_PRICE_IN_CACHED", "LLM_PRICE_PERIODS", "LLM_CONTEXT", "LLM_ALERT", "LLM_TIMEOUT"], "")
+    assert llm.Config.from_env({**given, **blank}) == llm.Config.from_env(given)

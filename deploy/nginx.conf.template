@@ -15,7 +15,7 @@ server {
   add_header X-Content-Type-Options nosniff always;
   add_header X-Frame-Options DENY always;
   add_header Referrer-Policy same-origin always;
-  # 上传上限与 FILES_MAX_BYTES 相同，超过的由程序说明原因
+  # 略大于 FILES_MAX_BYTES，超过上限的由程序说明原因
   client_max_body_size 25m;
   root /usr/share/nginx/html;
 
@@ -29,6 +29,7 @@ server {
     proxy_buffering off;
     proxy_read_timeout 1h;
   }
-  location /assets/ { expires 1y; add_header Cache-Control "public, immutable"; }
-  location / { try_files $uri /index.html; add_header Cache-Control "no-cache"; }
+  # 用 expires 而不是 add_header：location 里写了 add_header，上面的安全响应头就不生效
+  location /assets/ { expires 1y; }
+  location / { try_files $uri /index.html; expires -1; }
 }

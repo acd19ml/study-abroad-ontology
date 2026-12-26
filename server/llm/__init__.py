@@ -88,6 +88,7 @@ class Config:
         """LLM_BASE_URL、LLM_API_KEY、LLM_MODEL（缺省模型）、LLM_MODEL_<任务类别大写>、LLM_PRICE_IN/OUT/IN_CACHED、
         LLM_PRICE_PERIODS（00:30-08:30=0.5，逗号分隔）、LLM_CONTEXT、LLM_SILENCE、LLM_ALERT、LLM_TIMEOUT。
         没配地址或密钥时返回 None：没有大模型可调，兜底链跳过这一步，调用方另行处理。"""
+        env = {k: v for k, v in env.items() if v}  # 留空等于没有配置
         if not env.get("LLM_BASE_URL") or not env.get("LLM_API_KEY") or not env.get("LLM_MODEL"):
             return None
         models = {"default": env["LLM_MODEL"]}

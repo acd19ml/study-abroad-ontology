@@ -12,7 +12,7 @@ python="$root/.venv/bin/python"
 "$python" model/projection.py --check
 "$python" model/projection.py >/dev/null
 model=$("$python" -c 'import json; print(json.load(open("server/projection/data/projection.json"))["version"])')
-case "$model" in *dirty*) echo "模型版本带有未提交的改动：$model" >&2; exit 1 ;; esac
+case "$model" in *dirty*) echo "模型版本带有未提交的改动：${model}" >&2; exit 1 ;; esac
 images=()
 for target in app nginx backup; do
   docker build --quiet --platform "$platform" --target $target -t "semantic-$target:$commit" \
@@ -26,5 +26,5 @@ done
 mkdir -p "$out"
 docker save "${images[@]}" | gzip > "$out/semantic-$commit.tar.gz"
 tar -czf "$out/deploy-$commit.tar.gz" deploy/compose.yml deploy/env.example deploy/README.md
-echo "程序 $commit，模型 $model"
+echo "程序 ${commit}，模型 ${model}"
 ls -lh "$out"/*"$commit"*
