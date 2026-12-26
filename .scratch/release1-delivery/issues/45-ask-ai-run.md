@@ -3,7 +3,7 @@
 Status: ready-for-agent
 Type: task
 Blocked by: 40、39
-出处：Q-306、Q-308～Q-310、Q-312、Q-314～Q-316、Q-322～Q-325；US-1801-AC5～AC7，US-1804-AC3、AC4、AC9～AC20，US-1805-AC11、AC13～AC15。
+出处：Q-306、Q-308～Q-310、Q-312、Q-314～Q-316、Q-322～Q-326；US-1801-AC5～AC7，US-1804-AC3、AC4、AC9～AC20，US-1805-AC11、AC13～AC15。
 用户 2026-12-26 要求设计和开发由 Agent 连续进行（Q-325）；原型走查仍由用户逐处反馈，意见到时再改页面。
 
 ## 影响判断
@@ -34,7 +34,7 @@ Blocked by: 40、39
 ## 设计
 
 - [问 AI 的执行](../../../docs/design/implementation/modules/ask_ai/ask-ai-run.md)
-- [工具与查询](../../../docs/design/implementation/modules/ask_ai/agent-tools.md)第 3.3、5.4 节
+- [工具与查询](../../../docs/design/implementation/modules/ask_ai/agent-tools.md)第 3.3、5.3～5.5 节
 - [ask_ai](../../../docs/design/implementation/modules/ask_ai/ask_ai.md)第 9 节
 - 原型：分支 `proto/before-launch`
 
@@ -47,6 +47,7 @@ Blocked by: 40、39
 - [ ] 具体值没有依据的标记与计数。
 - [ ] 活动判断按规则归类；申请、学生、PS 版本都返回。
 - [ ] 查关系分类计数与分次列出。
+- [ ] 工具返回的总长度上限；重复调用、暂停使用、已达到上限三种状态。
 - [ ] 回答规则：先直接回答，只说业务；结论与前文不同时说明是什么变了。
 - [ ] 组件上可以改筛选，并随下一问发送；每一问按本页显示的对象执行。
 - [ ] 步骤在开始时写入；运行记录程序版本。
