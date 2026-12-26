@@ -526,7 +526,8 @@ flowchart TB
 | 数据表明细一致 | `python3 model/tables.py --check`：数据表明细与 BA-L1 一致（Q-204） | — |
 | Python 类型检查 | `pyright`（基本级别，查 `server/` 与门禁脚本） | — |
 | 前端接口类型与后端一致 | 由后端接口现生成一份，与入库的 `web/src/gen/api.d.ts` 比较 | — |
-| 接口清单一致 | [实现设计](../implementation/api.md)第 2 节列出的接口与代码生成的 OpenAPI 一致，两边多出的都拦下 | — |
+| 接口文档 | [接口](../implementation/api.md)提到的接口都在代码中 | — |
+| 各模块的清单 | [清单](../implementation/generated/inventory.md)与代码一致：每张表只由一个模块写入；每个处理都有入口用到；每项配置都有代码读取；每个条目有对应的业务元素，或写明用途；后端架构的模块表与代码目录、写入的表一致 | QS-2 |
 | 无法测试的元素都有交代 | 基于模型的测试测不到的元素，在 `config/untestable.yaml` 中写明由哪项测试覆盖，或本发布没有的原因；交代过期也拦下 | — |
 | 状态机一致 | `python3 model/states.py --check`：状态机与 BA-L1 一致（Q-208） | — |
 | 投影一致 | 投影与模型一致、同一提交重算结果一致（Q-208） | — |

@@ -3,6 +3,7 @@
 - 状态：用户已审阅（2026-12-20，Q-222、Q-226）。
 - 上层：[agent 架构](../../../architecture/agent.md)第 9 节（记录层次、指标）、[数据保护](../../../architecture/data-protection.md)。
 - 依据：[PRD](../../../../requirements/product-requirements-v0.1.md) F9、US-1901、US-1906、NFR-13，[架构设计](../../../architecture/overview.md) 9.5、QS-3，Q-126、Q-136、Q-170、Q-176、Q-219、Q-221。
+- 清单：[入口、处理、数据、出口、配置](../../generated/inventory.md#observe)，由代码生成。
 
 ## 1. 写入边界
 

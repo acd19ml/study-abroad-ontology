@@ -252,6 +252,11 @@ class Llm:
         return Usage(model, sent.tokens_in, sent.tokens_out, sent.ms, cost, attempt - 1)
 
 
+def forget(conn, run_ids: list) -> None:
+    """运行满保存期后调用。以前的错误说明可能复述请求内容，只留错误类型。"""
+    conn.execute(r"UPDATE llm_call SET error = substring(error FROM '^\w+( HTTP \d+)?') WHERE error IS NOT NULL AND run_id = ANY(%s)", (run_ids,))
+
+
 def _cached(usage: dict) -> int | None:
     """命中缓存的输入 token；服务方没有返回时为空，不当作 0。"""
     v = usage.get("prompt_cache_hit_tokens")

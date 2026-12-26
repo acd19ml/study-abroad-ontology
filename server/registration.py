@@ -119,6 +119,10 @@ class Registry:
     def extension(self, ext_id):
         return self._extensions.get(ext_id)
 
+    def implementations(self) -> dict[str, Callable]:
+        """业务活动编号 -> 处理函数。"""
+        return dict(self._handlers)
+
     def extension_ids(self) -> list[str]:
         return sorted(self._extensions)
 

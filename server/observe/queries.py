@@ -110,6 +110,7 @@ def original(conn, id, topics) -> dict:
 def register(q, state) -> None:
     @q.query("run_list", SHARED)
     def run_list(ctx, view=None, kind=None, activity=None, model_version=None, since=None, until=None, min_cost=None, sort=None, type=None, batch=1):
+        """运行记录的列表，按条件筛选。"""
         where, args = ["true"], {**state.topics.args(), "default": COST_DEFAULT}
         if view:
             where.append(VIEWS[view])
@@ -158,4 +159,5 @@ def register(q, state) -> None:
 
     @q.query("run_detail", SHARED)
     def run_detail(ctx, id):
+        """一次运行的详情，名称为代号。"""
         return mask_of(q.registry, ctx.conn)(original(ctx.conn, id, state.topics))

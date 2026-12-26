@@ -711,7 +711,7 @@ class Run:
         """改为重新回答：建立新的运行。"""
         self.resume = False
         with psycopg.connect(self.db_url) as c, c.transaction():
-            c.execute("UPDATE run SET outcome = 'error', detail = jsonb_set(detail, '{status}', '\"failed\"') WHERE id = %s", (self.run_id,))
+            record.abandon(c, self.run_id)
             self.run_id = str(uuid.uuid4())
             c.execute("UPDATE conversation_message SET run_id = %s, model_version = %s WHERE id = %s", (self.run_id, self.version, self.message_id))
         self._clear()

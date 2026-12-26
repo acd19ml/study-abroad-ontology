@@ -10,6 +10,8 @@ from datetime import timedelta
 
 from psycopg.types.json import Jsonb
 
+from server import llm
+
 KIND = "expire_runs"
 DAYS = 180
 BATCH = 500
@@ -57,8 +59,7 @@ def expire(conn, now) -> int:
                      " WHERE run_id = ANY(%s)", ([r[0] for r in rows],))
         conn.execute("UPDATE run_evaluation SET note = NULL WHERE source <> 'program' AND run_id = ANY(%s)", ([r[0] for r in rows],))
         conn.execute("UPDATE run_attribution SET draft = NULL, note = NULL, change = NULL WHERE run_id = ANY(%s)", ([r[0] for r in rows],))
-        # 以前的错误说明可能复述请求内容，只留错误类型
-        conn.execute(r"UPDATE llm_call SET error = substring(error FROM '^\w+( HTTP \d+)?') WHERE error IS NOT NULL AND run_id = ANY(%s)", ([r[0] for r in rows],))
+        llm.forget(conn, [r[0] for r in rows])
         n += len(rows)
     return n
 

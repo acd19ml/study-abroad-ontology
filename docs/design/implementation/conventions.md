@@ -76,7 +76,7 @@ migrations/              手写的迁移
 - A 类在 `server/<业务模块>/`（`extensions/` 除外），可以出现元素 ID 和成员编号。
 - B 类在 `server/<平台模块>/`，不得出现元素 ID、成员编号、成员名称、业务术语（“B 类无业务”检查按目录判断）。
 - C 类在 `server/<业务模块>/extensions/`。
-- 生成的文件（`docs/design/implementation/generated/data-tables.md`、`docs/design/implementation/generated/states.md`、投影）不手改；不从模型生成代码（ADR 0003 第 2 节），`schema.py` 手写，由测试与数据表明细核对。
+- 生成的文件（`docs/design/implementation/generated/data-tables.md`、`docs/design/implementation/generated/states.md`、`docs/design/implementation/generated/inventory.md`、投影）不手改；不从模型生成代码（ADR 0003 第 2 节），`schema.py` 手写，由测试与数据表明细核对。
 
 ### 5.4 手写测试范围
 

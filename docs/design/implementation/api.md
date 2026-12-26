@@ -4,7 +4,9 @@
 
 ## 2. 接口（定稿，Q-198、Q-199、Q-207）
 
-接口以 BA-L1 的业务活动和对象为底稿，结合原型的页面任务，按逻辑关联组织；模块划分后定稿（Q-207）。路由按模块分组：2.3 `program_knowledge`、2.4 `student_profile`、2.5 `application`、2.6 `ps`、2.7 `files`、2.8 `web`、2.9 `ask_ai`、2.10 `observe`、2.2 `auth`、2.11 `projection`。只覆盖发布 1，不为发布 2 预留。编码时用 FastAPI 从代码生成 OpenAPI 并入库，本地检查比对与本节一致。
+有哪些接口、谁能用、输入什么、对应哪个业务活动，见由代码生成的[各模块的清单](generated/inventory.md)。本节写从清单看不出的内容：通用约定，以及各接口承诺的行为和理由。
+
+接口以业务活动和对象为底稿，结合页面任务组织，按模块分组。
 
 ### 2.1 通用约定
 
@@ -34,66 +36,35 @@
 
 `POST /session` 登录；`DELETE /session` 退出；`GET /me` 当前用户、角色与权限（架构设计 9.2）。
 
-### 2.3 F1 项目要求
+### 2.3 项目知识库
 
-| 接口 | BA-L1 |
-|---|---|
-| `GET /programs?country=&school=&college=&name=&closed=`（页面搜索与问 AI 共用）；`GET /programs/{id}`（各申请季、分支的要求，手动修正、冲突、差异、逐项出处与待核对项） | `obj.apply.program`、`obj.apply.program_requirement` 等 |
-| `GET /programs/sync`（最近一次同步的进度和没取到的项目） | — |
-| `POST /programs/resync`（按每月同步范围发起，返回任务 ID，不传新项目或任意网址，Q-214） | `act.apply.request_resync` |
-| `POST /requirements/{id}/verify` | `act.apply.verify_ai_requirement` |
-| `POST /requirements/{id}/pending-items/verify`（请求体给要求项，确认原值或更正，附官网依据，Q-215；为何不按待核对行 ID 放路径见[项目知识库模块设计](modules/business/program_knowledge.md)第 1 节） | `act.apply.verify_requirement_item` |
-| `POST /requirements/{id}/manual-corrections` | `act.apply.record_manual_correction` |
-| `POST /conflicts/{id}/confirm`（网申系统中核实的值） | `act.apply.confirm_conflict` |
-| 不提供接口：后台任务执行 | `act.apply.query_requirement`、`act.apply.sync_official_site`、`act.apply.ai_extract_requirement` |
+- `GET /programs`：页面搜索与问 AI 共用同一组筛选条件。
+- `GET /programs/{id}`：带各申请季、各分支的要求，手动修正、冲突、差异、逐项出处和待核对项。
+- `POST /programs/resync`：按每月同步的范围发起，返回任务 ID；不接受新项目或任意网址（Q-214）。
+- `POST /requirements/{id}/pending-items/verify`：确认原值或更正一项，附官网依据（Q-215）。路径不用待核对记录的 ID，理由见[模块设计](modules/business/program_knowledge.md)第 1 节。
 
-### 2.4 F2 学生与背景事实
+### 2.4 学生与背景事实
 
-| 接口 | BA-L1 |
-|---|---|
-| `GET /students`；`GET /students/{id}`（背景事实、申请列表） | `obj.apply.student`、`obj.apply.background_fact` |
-| `POST /students` | `act.apply.create_student`（Q-199） |
-| `POST /students/{id}/corrections`（学生身份、英文姓、英文名，三项一起提交） | `act.apply.correct_student`（Q-307） |
-| `GET /students/{id}/applicant-type-impact?applicant_type=`（改身份前列出受影响的申请） | `obj.apply.application` |
-| `POST /students/{id}/fact-extractions`（粘贴文本或文件 ID），返回任务 ID | `act.apply.extract_background_facts`（出草稿） |
-| `GET /fact-extractions/{id}`（草稿）；`POST /fact-extractions/{id}/discard`（丢弃条目或整份） | 控制层草稿 |
-| `POST /students/{id}/background-facts`（确认草稿中新增的条目，带草稿编号和条目序号） | `act.apply.record_background_fact`（Q-238） |
-| `POST /background-facts/{id}/corrections`（确认草稿中补充、更正或限定的条目） | `act.apply.correct_background_fact` |
+- `POST /students/{id}/corrections`：学生身份、英文姓、英文名一起提交（Q-307）。改身份前用 `GET /students/{id}/applicant-type-impact` 列出受影响的申请。
+- `POST /students/{id}/fact-extractions`：输入粘贴的文本或文件 ID，返回任务 ID，结果是草稿。
+- 确认草稿分两个接口，因为对应两个业务活动：新增的条目用 `POST /students/{id}/background-facts`（Q-238），补充、更正或限定已有事实的用 `POST /background-facts/{id}/corrections`。不要的用 `POST /fact-extractions/{id}/discard` 丢弃。
 
-### 2.5 F6 申请、申请材料清单与递交
+### 2.5 申请、申请材料清单与递交
 
-| 接口 | BA-L1 |
-|---|---|
-| `GET /applications?student=&status=`；`GET /applications/{id}` | `obj.apply.application`、`obj.apply.material_checklist`、`obj.apply.checklist_item` |
-| `POST /programs/{id}/applications`（学生、申请季、分支、目标批次；挂在项目下，执行器才能按路径参数准备目标） | `act.apply.record_intention` |
-| `POST /applications/{id}/change-target-round` | `act.apply.change_target_round` |
-| `POST /applications/{id}/acknowledge-requirement-changes` | `act.apply.acknowledge_requirement_changes` |
-| `POST /applications/{id}/mark-other-materials-final`；`POST /applications/{id}/unmark-other-materials-final` | `act.apply.mark_other_materials_final`、`act.apply.unmark_other_materials_final`（Q-199） |
-| `POST /applications/{id}/send-checklist` | `act.apply.send_checklist` |
-| `POST /applications/{id}/checklist-confirmations`（清单项 ID 列表，全部确认即传全部） | `act.apply.record_checklist_confirmation` |
-| `POST /checklist-items/{id}/undo-confirmation`；`POST /checklist-items/{id}/replace-material` | `act.apply.undo_checklist_confirmation`、`act.apply.replace_checklist_material` |
-| `POST /applications/{id}/record-submitted`；`POST /applications/{id}/correct-submitted` | `act.apply.record_submitted`、`act.apply.correct_submitted` |
-| `POST /applications/{id}/abandon`；`POST /applications/{id}/restore` | `act.apply.abandon_application`、`act.apply.restore_application` |
-| 不提供接口：由事件登记为后台任务 | `act.apply.refresh_checklist_ps` |
+- `POST /programs/{id}/applications`：建立申请。挂在项目下，因为申请的目标是已有的项目。
+- `POST /applications/{id}/checklist-confirmations`：输入清单项 ID 列表；全部确认即传全部。
 
-### 2.6 F3～F5、F7 PS 稿件
+### 2.6 PS 稿件
 
-| 接口 | BA-L1 |
-|---|---|
-| `GET /applications/{id}/ps`（稿件、版本时间线、状态和下一步）；`GET /ps-versions/{id}`（正文、计数、检查结果、原始文件）；`GET /ps-versions/{id}/diff?against=`；`POST /applications/{id}/ps/previews`（上传前预览：识别的语言、切分的回答、计数、是否超长预判，不写库，Q-210） | `obj.apply.ps_document`、`obj.apply.ps_version` |
-| `POST /applications/{id}/ps/student-edits`；`POST /applications/{id}/ps/manual-drafts`：请求是文件 ID 和顾问核对后的正文、语言、各回答（按要点作答时）；文件先经 `POST /files` 解析（第 2.7 节），解析结果由顾问核对后再提交本命令（Q-147、Q-207） | `act.apply.upload_student_edit`、`act.apply.upload_manual_draft` |
-| `POST /ps-versions/{id}/record-student-review`、`POST /ps-versions/{id}/undo-student-review`、`POST /ps-versions/{id}/record-final-confirmation`、`POST /ps-versions/{id}/undo-final-confirmation` | `act.apply.record_student_review`、`act.apply.undo_student_review`、`act.apply.record_final_confirmation`、`act.apply.undo_final_confirmation` |
-| 不提供接口：系统执行 | `act.apply.check_ps`、`act.apply.recheck_ps` |
+- 上传稿件分三步：`POST /files` 解析文件；`POST /applications/{id}/ps/previews` 预览识别的语言、切分的回答、计数和是否超长，不写库（Q-210）；顾问核对后提交 `POST /applications/{id}/ps/student-edits` 或 `POST /applications/{id}/ps/manual-drafts`，内容以顾问核对后的为准（Q-147、Q-207）。
+- `GET /ps-versions/{id}/diff`：不指定 `against` 时与上一版比较。
 
 ### 2.7 文件与任务
 
-- `POST /files` 上传，返回文件 ID 和解析任务 ID；原始文件照常保存。
-- `GET /files/{id}`：解析结果——正文、解析成功的步骤、是否经大模型读取（Q-207）。按写作要点切分回答属于业务内容，由 `ps` 的预览接口做（Q-210）。
-- `GET /files/{id}/content`：下载原始文件，出处可以点开核对。
-- `GET /tasks/{id}` 任务状态。
-- `GET /changes` 变化通知（SSE），见 [notify](modules/platform/notify.md)。
-- `POST /tasks/{id}/pasted-text` 兜底链最后一步，顾问粘贴正文。
-- `POST /tasks/{id}/retry` 重试“失败待处理”的任务。
+- `POST /files`：返回文件 ID 和解析任务 ID；原始文件照常保存。
+- `GET /files/{id}`：正文、解析成功的步骤、是否经大模型读取（Q-207）。按写作要点切分回答属于业务内容，由 `ps` 的预览接口做（Q-210）。
+- `POST /tasks/{id}/pasted-text`：解析的最后一步，由顾问粘贴正文，同一任务继续。
+- `GET /changes`：变化通知（SSE），见 [notify](modules/platform/notify.md)。
 
 ### 2.8 工作台
 
@@ -101,14 +72,12 @@
 
 `GET /active-applications`：工作台“进行中的申请”。还没递交的申请，按目标批次的截止日期排序，没有截止日期的在后；每条带当前稿件、下一步（代号，说法由页面写，只是建议）、目标批次窗口、剩余天数，目标批次已截止时带还没截止的最早一批。
 
-### 2.9 F8 问 AI
+### 2.9 问 AI
 
-- `POST /conversations` 新建会话；`GET /conversations` 只返回自己的会话（Q-136）。
-- `POST /conversations/{id}/messages`（问题、对话焦点、改过的筛选）：SSE 返回推理、回答两类内容，结束事件带运行 ID（Q-198）。事件为推理步骤、系统结果卡片、比较表、选择组件、按段解析过引用的 AI 文字、进度和结束（[回答协议](modules/ask_ai/ask-ai-answer.md)第 4 节，Q-226）。
-
-**第 4 批（Q-222，按 Q-226 修订，已审阅）**
-
-- 另有 `GET /conversations/{id}/messages` 取历史、`PUT /conversations/{id}/focus` 保存焦点、`POST /conversations/{id}/messages/{message_id}/stop` 停止、`DELETE /conversations/{id}` 隐藏会话。`GET /instances/{object}/{id}/home` 找到对话中的对象在哪个页面看（自己没有页面的，沿到一关联找最近的一个）。
+- `GET /conversations` 只返回自己的会话（Q-136）。
+- `POST /conversations/{id}/messages`：输入问题、对话焦点、改过的筛选，返回 SSE，事件见[回答协议](modules/ask_ai/ask-ai-answer.md)第 4 节（Q-198、Q-226）。
+- `DELETE /conversations/{id}` 只隐藏会话，运行记录保留。
+- `GET /instances/{object}/{id}/home`：对话中的对象在哪个页面看；自己没有页面的，沿到一关联找最近的一个。
 
 失败与断线（[问 AI 的执行](modules/ask_ai/ask-ai-run.md)第 3、4 节）：
 
@@ -118,31 +87,16 @@
 
 `GET /conversations/{id}/compactions/{compaction_id}` 查看较早问答压缩后的内容。`GET /conversations/{id}/messages` 同时返回会话的用量、上下文已用占比和压缩过的位置（[上下文压缩](modules/ask_ai/ask-ai-compaction.md)第 7 节）。
 
-会话的存储：
-
-- `conversation` 存所属用户与当前焦点；`conversation_message` 存问题、发送时焦点、模型版本、回答各部分的最终内容、状态、运行 ID；工具返回与引用解析结果记在 `run`。不涉及业务表。
-- 按 NFR-13 建议补 `POST /runs/{id}/reveal-advisor`，仅供运营在联系核实时查看顾问身份，由 [observe](modules/platform/observe.md) 追加访问记录后才返回身份。
-
-### 2.10 F9 观测与反馈
+### 2.10 观测与反馈
 
 规则见 [observe](modules/platform/observe.md)。除前两项外只给模型负责人。运行不存在和看不到的结果相同，都是 404；状态不允许的返回 409 和原因。
 
-| 接口 | 用途 |
-|---|---|
-| `POST /runs/{id}/feedback` | 提问人标“答错了”，说明可不填。重复提交只更新说明 |
-| `GET /my-feedback` | 自己标过的回答：状态和结论 |
-| `GET /runs?view=&type=&since=&until=` | 运行列表和合计。`view=spot&batch=` 取抽查的一批，同一时段每次相同 |
-| `GET /runs/{id}` | 一次运行的步骤、请求、费用、评价和归因 |
-| `GET /runs/{id}/thread` | 所在的整段对话，只读，每问带各次运行 |
-| `POST /runs/{id}/reveal-advisor` | 核实时查看含姓名的原文和提问人，必须写原因；访问记录写成功才返回 |
-| `POST /runs/{id}/evaluation` | 抽查的判断；答错必须写错在哪里 |
-| `PUT /runs/{id}/attribution` | 确认归因，或归入同类 |
-| `PUT /runs/{id}/exam` | 确认考题；先确认归因 |
-| `POST /runs/{id}/recheck` | 用原问题再问一次，返回新的运行 ID；由 `ask_ai` 提供 |
-| `POST /runs/{id}/fix` | 标为已改正，或撤销 |
-| `GET /questions?since=&until=` | 提问统计：各类型的合计、答不了的、可能没有解决的 |
-| `GET /attributions` | 归因列表和各状态的数量 |
-| `GET /notices` | 需要处理的通知：费用、余额、密钥、内容过长 |
+- `POST /runs/{id}/feedback`：说明可不填；重复提交只更新说明。
+- `GET /runs`：`view=spot&batch=` 取抽查的一批，同一时段每次相同。
+- `POST /runs/{id}/reveal-advisor`：须写原因；访问记录写成功才返回含姓名的原文和提问人。
+- `POST /runs/{id}/evaluation`：判断为答错时须写错在哪里。
+- `PUT /runs/{id}/exam`：先确认归因，才能确认考题。
+- `POST /runs/{id}/recheck`：用原问题再问一次，返回新的运行 ID；由 `ask_ai` 提供。
 
 ### 2.11 投影
 

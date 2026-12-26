@@ -2,28 +2,15 @@
 
 - 状态：用户已审阅（2026-12-20，Q-222、Q-226）。B 类，写 `conversation`、`conversation_message`。
 - 依据：[PRD](../../../../requirements/product-requirements-v0.1.md) E18、F8；[ADR 0006](../../../../adr/0006-agent-runtime-langchain.md)；[架构设计](../../../architecture/overview.md) 7.2、9.5；[回答协议](ask-ai-answer.md)；Q-192、Q-213、Q-220、Q-221、Q-224、Q-226。
+- 清单：[入口、处理、数据、出口、配置](../../generated/inventory.md#ask_ai)，由代码生成。
 
 ## 1. 接口
 
-| 路由 | 说明 |
-|---|---|
-| `POST /conversations`、`GET /conversations` | 新建时可带页面对象作为焦点；列出本人未隐藏的会话 |
-| `PUT /conversations/{id}/focus` | 保存下次提问的焦点（对象类型与实例 ID，或空） |
-| `GET /conversations/{id}/messages` | 会话焦点、各问的问题、发送时焦点、保存的回答和状态 |
-| `POST /conversations/{id}/messages` | 问题、焦点、改过的筛选、幂等键；返回 SSE（协议第 4 节）。问题超过长度上限时拒绝；已有生成中的问题时拒绝，不排队 |
-| `POST /conversations/{id}/messages/{message_id}/stop` | 停止当前生成 |
-| `DELETE /conversations/{id}` | 本人隐藏会话；观测台据此显示“顾问已删除” |
-| `GET /instances/{object}/{id}/home` | 对话中的对象在哪个页面看：自己，或沿到一关联最近的、有页面的那个 |
+接口见[清单](../../generated/inventory.md#ask_ai)，返回和失败的约定见[接口](../../api.md) 2.9。另外：
 
-执行与恢复另有以下接口，编码时登记到[实现设计](../../README.md)的接口清单：
-
-| 路由 | 说明 |
-|---|---|
-| `POST /conversations/{id}/messages/{message_id}/resume` | 从失败的步骤继续；数据已变化时改为重新回答。幂等键必填；返回 SSE |
-| `POST /conversations/{id}/messages/{message_id}/rerun` | 重新回答，建立新的运行。幂等键必填；返回 SSE |
-| `GET /conversations/{id}/messages/{message_id}/events?after=` | 断线后从指定编号之后接着接收事件；返回 SSE |
-
-三个接口的规则见[问 AI 的执行](ask-ai-run.md)第 3、4 节。都经 `auth` 核对会话归属。
+- 新建会话时可带页面上的对象作为焦点。
+- 问题超过长度上限的拒绝；会话中已有正在生成的回答时拒绝，不排队。
+- 所有接口都经 `auth` 核对会话属于当前用户。
 
 ## 2. 一问怎样执行
 

@@ -34,6 +34,7 @@ implementation/    具体怎样实现
 | 会话变长以后怎样压缩上下文 | [上下文压缩](implementation/modules/ask_ai/ask-ai-compaction.md) |
 | 问 AI 的回答由谁产生、怎样引用 | [回答协议](implementation/modules/ask_ai/ask-ai-answer.md) |
 | 表的列、约束，状态怎样转换 | [数据表明细](implementation/generated/data-tables.md)、[状态机](implementation/generated/states.md)，由脚本生成，不手改 |
+| 某个模块有哪些接口、查询、表、出口和配置 | [各模块的清单](implementation/generated/inventory.md)，由代码生成，不手改 |
 | 模型允许有哪些节点、字段和关系 | [元模型表格](implementation/generated/metamodel.md)，由脚本生成，不手改 |
 
 ## 规则

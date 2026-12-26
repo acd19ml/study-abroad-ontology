@@ -5,7 +5,6 @@
 """
 from __future__ import annotations
 
-import json
 import os
 import time
 import uuid
@@ -18,6 +17,7 @@ import psycopg
 
 from server import notify, tasks
 from server.files import reader
+from server.observe import runs
 
 KIND = "file_parse"
 TYPES = {"application/pdf": "pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
@@ -188,7 +188,4 @@ def _finish(conn, version, fid, step, text, tried, started, rid):
     notify.note(conn, [("stored_file", fid)])
     conn.execute("UPDATE stored_file SET parse_status = 'parsed', parsed_by_step = %s, parsed_text = %s WHERE id = %s",
                  (step, text, fid))
-    conn.execute("INSERT INTO run (id, kind, request, outcome, detail, model_version, duration_ms, started_at)"
-                 " VALUES (%s, 'file_parse', %s, 'ok', %s, %s, %s, clock_timestamp() - %s * interval '1 ms')",
-                 (rid, json.dumps({"file": fid}), json.dumps({"step": step, "tried": tried}, ensure_ascii=False), version,
-                  ms, ms or 0))
+    runs.finished(conn, rid, "file_parse", {"file": fid}, "ok", {"step": step, "tried": tried}, version, ms)

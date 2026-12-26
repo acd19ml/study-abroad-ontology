@@ -3,6 +3,7 @@
 - 状态：用户已审阅（2026-12-20，Q-210）。
 - 类别：A 类（按设计编写）；扩展点在 `server/ps/extensions/`（C 类）。
 - 依据：架构设计 6.1、7.1；实现设计第 2.6 节；[数据表明细](../../generated/data-tables.md)；[状态机](../../generated/states.md)“PS 版本”；BA-L1 能力 `cap.apply.writing`。
+- 清单：[入口、处理、数据、出口、配置](../../generated/inventory.md#ps)，由代码生成。
 
 ## 1. 职责
 

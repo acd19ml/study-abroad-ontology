@@ -104,6 +104,12 @@ def create_user(conn, login: str, roles: str | tuple[str, ...], password: str, g
                             (login, _hasher.hash(password), asked)).fetchone()[0])
 
 
+def provide_user(conn, login: str, role: str, password: str) -> None:
+    """测试与门禁用：没有这个账号就建立，有就换密码。"""
+    if conn.execute("UPDATE app_user SET password_hash = %s WHERE login = %s", (_hasher.hash(password), login)).rowcount == 0:
+        create_user(conn, login, role, password)
+
+
 class Locked(Exception):
     """输错次数过多，暂时不能登录。账号存在与否都一样锁，不透露账号是否存在。"""
 

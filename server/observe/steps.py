@@ -98,6 +98,11 @@ def close(conn, run_id: str, ok: bool, detail: dict, ms: int, resumable: bool, u
                  ("ok" if ok else "error", Jsonb(detail), ms, resumable, run_id))
 
 
+def abandon(conn, run_id: str) -> None:
+    """改为重新回答：原来的运行记为失败，步骤保留。"""
+    conn.execute("UPDATE run SET outcome = 'error', detail = jsonb_set(detail, '{status}', '\"failed\"') WHERE id = %s", (run_id,))
+
+
 def interrupt(conn, reason: str) -> None:
     """进程启动时：上次没有结束的运行标为失败，停在的那一步标为中断。"""
     conn.execute("UPDATE run_step SET status = 'interrupted' WHERE status = 'running'")

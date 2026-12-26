@@ -129,7 +129,7 @@ flowchart LR
 | `rules` 规则与事实 | 计算规则条件和业务事实，与模型校验使用同一求值程序；按投影只读取数 | —（只读） |
 | `projection` 投影 | 加载投影：规则库、语义服务索引、名称与口径；提供模型版本号 | — |
 | `semantic` 语义服务与上下文组装 | 检索业务定义，沿关系展开，返回元素编号和模型版本 | — |
-| `ask_ai` 问 AI | agent 运行时接口、LangChain 适配、只读工具、回答校验与 SSE | `conversation`、`conversation_message` |
+| `ask_ai` 问 AI | agent 运行时接口、LangChain 适配、只读工具、回答校验与 SSE | `conversation`、`conversation_message`、`conversation_compaction` |
 | `control` 控制层 | 执行前确认的草稿、执行后复核的标记 | `control_draft` |
 | `llm` 大模型出口 | 统一调用、按配置选模型、去标识、重试、用量与费用 | `llm_call` |
 | `files` 文件与解析 | 保存原始文件、解析兜底链、OCR 适配 | `stored_file` |
@@ -138,7 +138,7 @@ flowchart LR
 | `redis` Redis 访问 | 统一出口：超时、降级、会话缓存、限流（第 9 节） | — |
 | `observe` 运行观测 | 运行记录、评价、归因与考题的写入和查询，提问统计 | `run`、`run_step`、`llm_prompt`、`run_evaluation`、`run_attribution`、`exam_case`、`run_access` |
 | `page_store` 网页快照 | 保存抓取到的官网页面及抓取结果（Q-251） | `site_snapshot` |
-| `auth` 登录与权限 | 账号、会话、授权表、权限检查 | `app_user`、`user_session` |
+| `auth` 登录与权限 | 账号、会话、授权表、权限检查 | `app_user`、`user_session`、`account_change` |
 | `web` 接口层 | 登录身份、来源检查、幂等键、错误转换等接口公共功能 | `idempotency_key` |
 
 这些模块所在的层：

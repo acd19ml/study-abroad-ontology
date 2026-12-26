@@ -12,6 +12,7 @@ PLATFORM, BUSINESS, APPLICATION, INTERFACE, ASSEMBLY = range(5)
 NAMES = ("平台能力", "业务模块", "应用层", "接口层", "组装")
 LAYERS = {"activity": APPLICATION, "query": APPLICATION, "web": INTERFACE, "ask_ai": INTERFACE,
           "main": ASSEMBLY, "worker": ASSEMBLY, "gate": ASSEMBLY, "mbt": ASSEMBLY, "web.app": ASSEMBLY}  # 其余的是平台能力
+CHANGES_TABLE = re.compile(r'CREATE TABLE (?:IF NOT EXISTS )?"?([a-z_]+)|ALTER TABLE "?([a-z_]+)"? RENAME TO "?([a-z_]+)|DROP TABLE (?:IF EXISTS )?"?([a-z_]+)')
 TABLE_IN_SQL = re.compile(r'\b(?:FROM|JOIN)\s+"?([a-z_]+)"?')
 
 
@@ -63,7 +64,12 @@ def imports(server: Path) -> list[str]:
 
 
 def all_tables(migrations: Path = ROOT / "migrations") -> set[str]:
-    return {m for f in migrations.glob("*.sql") for m in re.findall(r'CREATE TABLE (?:IF NOT EXISTS )?"?([a-z_]+)"?', f.read_text(encoding="utf-8"))}
+    """执行全部迁移之后还在的表：改过名的按现在的名称，删掉的不算。"""
+    out: set[str] = set()
+    for f in sorted(migrations.glob("*.sql")):
+        for made, old, new, gone in CHANGES_TABLE.findall(f.read_text(encoding="utf-8")):
+            out = out - {old, gone} | ({made} if made else set()) | ({new} if new else set())
+    return out
 
 
 def owners(p, activities: dict[str, list[str]]) -> dict[str, set[str]]:

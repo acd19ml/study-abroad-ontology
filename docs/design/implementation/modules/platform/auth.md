@@ -3,6 +3,7 @@
 - 状态：用户已审阅（2026-12-24，Q-297～Q-300）。
 - 依据：[PRD](../../../../requirements/product-requirements-v0.1.md) US-1805、US-1906、NFR-07、11～14，[架构设计](../../../architecture/overview.md) 9.2、9.3，[后端架构](../../../architecture/backend.md)第 3、4 节，Q-136、Q-140、Q-196、Q-197、Q-256、Q-278、Q-290、Q-297、Q-298、Q-299、Q-300。
 - 本文集中定义授权关系，运行时以第 7 节的授权表和数据库记录为准。语义模型怎样记录系统的权限，见[语义模型架构](../../../architecture/semantic-model.md) 2.5。
+- 清单：[入口、处理、数据、出口、配置](../../generated/inventory.md#auth)，由代码生成。
 
 ## 1. 一次访问由谁决定
 

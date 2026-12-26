@@ -247,6 +247,7 @@ def register(q, timezones: dict, kinds: dict, sync: str) -> None:
 
     @q.query("requirement_item_names", SHARED)
     def names(ctx, items):
+        """要求项的编号对应的名称。"""
         return {x: item_name(ctx.p, x) for x in items}
 
     @q.query("program_detail", SHARED)
@@ -255,4 +256,5 @@ def register(q, timezones: dict, kinds: dict, sync: str) -> None:
 
     @q.query("program_items", Within(APP), workbench="program_knowledge")
     def items(ctx):
+        """工作台：待核对的要求、与官网冲突的手动修正和取不到的项目。"""
         return workbench_items(ctx, kinds)

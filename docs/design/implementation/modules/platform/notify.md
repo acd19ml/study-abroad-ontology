@@ -2,6 +2,7 @@
 
 - 状态：编码时编写。
 - 依据：[后端架构](../../../architecture/backend.md) 7.1、第 9 节，[前端架构](../../../architecture/frontend.md)第 4 节，[ADR 0008](../../../../adr/0008-redis.md)，Q-287、Q-288。
+- 清单：[入口、处理、数据、出口、配置](../../generated/inventory.md#notify)，由代码生成。
 
 ## 1. 职责
 

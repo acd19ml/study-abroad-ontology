@@ -109,8 +109,7 @@ def login(client, role: str):
     if role not in cache:
         name, password = f"gate-{role}", secrets.token_urlsafe(16)
         with psycopg.connect(client.app.state.db_url, autocommit=True) as c:
-            c.execute("DELETE FROM app_user WHERE login = %s", (name,))
-            auth.create_user(c, name, role, password)
+            auth.provide_user(c, name, role, password)
         t = TestClient(client.app, headers={"origin": "http://testserver"})
         t.post("/api/session", json={"login": name, "password": password}).raise_for_status()
         cache[role] = t

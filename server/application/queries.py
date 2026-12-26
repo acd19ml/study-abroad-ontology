@@ -311,6 +311,7 @@ def register(q) -> None:
 
     @q.query("application_card", Of(APP))
     def one(ctx, id):
+        """一个申请的状态、材料和下一步，供其他查询和对话使用。"""
         return card(ctx, {**one_application(ctx.conn, id), "target_round": target_round(ctx.conn, id)})
 
     @q.query("applicant_type_impact", Of(STUDENT))

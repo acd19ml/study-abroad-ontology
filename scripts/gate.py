@@ -102,7 +102,10 @@ def app_checks():
         migrate(url)
         app = app_main.create_app(url)
         gaps = docs.interfaces((ROOT / "docs/design/implementation/api.md").read_text(encoding="utf-8"), app.openapi())
-        report("实现设计的接口清单与代码一致", not gaps, "\n".join(gaps))
+        report("接口文档提到的接口都在代码中", not gaps, "\n".join(gaps))
+        from scripts.inventory import gaps as inventory_gaps
+        gaps = inventory_gaps(app, check=True)
+        report("各模块的清单与代码一致，没有对不上的", not gaps, "\n".join(gaps))
         p = app.state.projection
         cur = collect(p, app.openapi(), app.state.registry.ids(), url)
         base = json.loads(BASELINE.read_text(encoding="utf-8")) if BASELINE.exists() else None

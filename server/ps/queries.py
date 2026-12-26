@@ -111,6 +111,7 @@ def register(q, over_limit: str, voided: tuple[str, str]) -> None:
 
     @q.query("current_draft", Of(APP, "application"))
     def draft(ctx, application):
+        """申请当前使用的稿件及其状态。"""
         return current_draft(ctx.conn, application, voided)
 
     @q.query("ps_version_detail", Of(VERSION))

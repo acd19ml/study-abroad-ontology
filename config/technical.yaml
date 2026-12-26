@@ -87,3 +87,70 @@ columns:
   fact_ps_over_limit.value: 事实的取值
   fact_ps_over_limit.basis: 判断时的依据
   fact_ps_over_limit.computed_at: 判断的时间
+
+# 以下各项写用途，清单（scripts/inventory.py）据此填写；代码中新增、去掉的，这里要同步。
+
+tasks:  # 后台任务的类别
+  file_parse: 解析上传的文件，读出文字
+  draft_attribution: 由大模型起草答错的原因和考题，等人确认
+  expire_runs: 删除满保存期的运行内容，只留数字
+
+caches:  # Redis 中的数据，都能重建
+  session: 登录会话和角色，免去每次查数据库
+  limit: 登录失败次数、提问次数和大模型同时调用数的限制
+  ask: 正在生成的回答的事件，断线后据此接着接收
+  changes: 数据变化通知的频道
+
+folders:  # 数据盘 DATA_DIR 下的目录
+  files: {module: files, what: 上传的原始文件}
+  site: {module: page_store, what: 抓取到的官网页面}
+  ai-extract: {module: program_knowledge, what: AI 抽取的答案，页面没变的不重复问}
+
+exits:  # 访问网络的模块；允许访问的主机逐个登记在 outbound-hosts.txt
+  llm: {what: 调用大模型, to: 境内的大模型 API，内容已去标识并把名称换成代号, failure: 按类型重试，仍失败的记为失败并告诉使用者}
+  program_knowledge: {what: 抓取学校官网的公开页面, to: 学校配置中允许的官网主机，不带任何身份信息, failure: 重试 2 次，仍失败的记入待核对}
+
+settings:  # 环境变量
+  APP_ENV: 环境名称，测试和生产用来互相识别，防止连错数据库
+  APP_VERSION: 程序版本，记入每次运行；没有配置时取 Git 提交
+  APP_ORIGINS: 允许提交写请求的页面来源
+  APP_COOKIE_SECURE: 为 1 时会话 Cookie 只经 HTTPS 发送
+  APP_TIMEZONE: 计算日期用的时区
+  DATABASE_URL: 数据库地址
+  REDIS_URL: Redis 地址；没有配置时不用缓存
+  DATA_DIR: 上传文件和官网页面的存放目录
+  FILES_MAX_BYTES: 上传文件的大小上限
+  FILES_MIN_CHARS: 读出的字数低于它时改用 OCR
+  FILES_MAX_GARBLED: 乱码比例高于它时改用 OCR
+  FILES_PARSE_SECONDS: 解析一个文件的时限
+  FILES_PARSE_MEMORY_MB: 解析子进程的内存上限
+  OCR_ENGINE: 使用的 OCR 引擎；没有配置时跳过这一步
+  OCR_MIN_TEXT_PX: 文字高度低于它时认为识别不可靠，转由大模型看图
+  OCR_MIN_SCORE: 识别的可信度低于它时，同样转由大模型看图
+  OCR_THREADS: OCR 使用的线程数
+  LLM_BASE_URL: 大模型 API 的地址
+  LLM_API_KEY: 大模型 API 的密钥，不写入日志
+  LLM_MODEL: 缺省使用的模型
+  LLM_MODEL_: 后接任务类别，指定这一类使用的模型
+  LLM_CONTEXT: 模型一次能读的长度，据此决定何时压缩
+  LLM_TIMEOUT: 结构化调用的时限
+  LLM_SILENCE: 流式调用多久没有内容就算中断
+  LLM_PRICE_IN: 输入的单价，计算费用用
+  LLM_PRICE_IN_CACHED: 命中缓存的输入的单价
+  LLM_PRICE_OUT: 输出的单价
+  LLM_PRICE_PERIODS: 分时段的折扣
+  LLM_ALERT: 每月费用的告警线
+  RUN_KEEP_DAYS: 运行内容的保存天数
+  TASK_MINUTES: 一个后台任务的时限
+  WORKER_THREADS: 后台任务的执行线程数
+  SSL_CERT_FILE: 核验官网证书用的根证书文件；没有配置时用操作系统的
+  SSL_CERT_DIR: 同上，目录形式
+
+config:  # config/ 下的文件
+  permissions.yaml: 权限点、角色和授权
+  technical.yaml: 没有业务元素对应的接口、表、列的原因，和本清单中各项的用途
+  untestable.yaml: 基于模型的测试测不到的元素由什么覆盖
+  outbound-hosts.txt: 允许访问的外部主机
+  legacy-tls-hosts.txt: 只支持旧式 TLS 的官网主机
+  schools: 各学校官网的页面地址和解析规则
+  ask-limits.yaml: 问 AI 各类问题的耗时和费用标准

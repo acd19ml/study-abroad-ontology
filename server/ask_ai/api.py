@@ -58,6 +58,7 @@ def mount(app, ask: Ask | None) -> None:
 
     @q.query("conversation_list", OWN)
     def conversation_list(ctx):
+        """自己的会话，最近更新的在前。"""
         rows = ctx.conn.execute("""SELECT v.id, v.updated_at, (SELECT question FROM conversation_message m WHERE m.conversation_id = v.id
                                                                ORDER BY seq LIMIT 1)
                                    FROM conversation v WHERE owner_id = %s AND NOT hidden ORDER BY updated_at DESC""", (ctx.subject.user_id,))
