@@ -339,13 +339,18 @@ def parse_program(cfg: dict, name: str, entry: str | None, fetch, store=None) ->
     preferred = cfg.get("item_sources", {})
     program = configured(cfg, name)
     options = {page["url"]: page["options"] for page in (program["pages"] if program else []) if "options" in page}
+    supplements = {(page["parser"], page["url"]) for page in (program["pages"] if program else []) if page.get("supplement")}
     common = [(pg["parser"], pg["url"], pg.get("scope", SCHOOL)) for pg in cfg.get("common_parsers", ())]
     for kind, url, scope in [(k, u, PROGRAMME) for k, u in pages(cfg, name, entry)] + common:
         items = {item for item in mod.ITEMS[kind] if preferred.get(item, kind) == kind}
         covered |= items
+        if fills := (kind, url) in supplements:  # 只补前面的页面没给出的项；这一页也没写的，保留前面的原因
+            items &= set(out.pending)
+            if not items:
+                continue
         page = Parsed(entry=entry, page_items=items)
         _read(cfg, mod, kind, url, page, fetch, store, options.get(url, {}))
-        for item in sorted(items - page.said - set(defaults)):
+        for item in sorted(items - page.said - set(defaults)) if not fills else ():
             page.miss(item, SILENT, url)
         out.merge(page, scope)
     out.add_extras()

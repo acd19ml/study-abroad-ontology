@@ -46,7 +46,7 @@ def test_concentration_is_a_stream_next_to_no_concentration():
 
 
 def test_discovered_program_with_unpublished_admissions_items_lists_them_as_pending():
-    r = parse(CHINESE)
+    r = parse(CHINESE, lambda url, html: html.replace("字數以不超過一千字為限", ""))  # 项目网站也没写
     assert r.season == "2027-09" and [x["closes_on"] for x in r.rounds] == ["2027-06-07", "2027-07-30"]
     assert "ps_word_limit" in r.pending
     # 项目页没写语言要求：用全校的，并标明来源范围（BR-42）
@@ -95,6 +95,34 @@ def test_chinese_literature_curriculum_uses_the_department_page():
     assert "CHI 7011" in result.values["curriculum"]
     assert "CHI 7390" in result.values["curriculum"]
     assert result.sources["curriculum"].startswith("https://chi.hkbu.edu.hk/")
+
+
+MFA = "Master of Fine Arts (MFA) in Cinematic Arts and Creative Practice"
+PS = ("ps_word_limit", "ps_points", "ps_limit_certainty")
+
+
+def test_the_programmes_own_site_supplies_the_statement_length_the_registry_leaves_out():
+    chinese = parse(CHINESE)
+    assert (chinese.values["ps_word_limit"], chinese.values["ps_limit_certainty"]) == (1000, "found")
+    assert chinese.sources["ps_word_limit"].startswith("https://chi.hkbu.edu.hk/") and set(PS) & set(chinese.pending) == {"ps_points"}
+    film = site.parse_program(HKBU, MFA, site.entry_page(HKBU, MFA, None), fetcher("hkbu"))
+    assert film.values["ps_word_limit"] == 2000
+    assert film.values["ps_points"] == "outlining the applicant’s academic interests and objectives"
+    assert not set(PS) & set(film.pending)
+
+
+def test_the_registrys_own_length_is_kept_over_the_programme_site():
+    others = "<p><b>Others</b></p><p>A personal statement of not more than 300 words on their aims.</p>"
+    r = parse(CHINESE, lambda url, html: html.replace("</li></ol></div></div></div>", f"</li></ol>{others}</div></div></div>") if "//ar." in url else html)
+    assert (r.values["ps_word_limit"], r.values["ps_points"]) == (300, "their aims")
+    assert r.sources["ps_word_limit"].startswith("https://ar.hkbu.edu.hk/")
+
+
+def test_a_statement_page_that_needs_a_browser_is_named_for_whoever_checks_it():
+    name = "Master of Science (MSc) in Operational Research & Business Statistics"
+    page = "https://www.math.hkbu.edu.hk/orbs"
+    r = site.parse_program(HKBU, name, "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-fine-arts-mfa-in-cinematic-arts-and-creative-practice", fetcher("hkbu"))
+    assert r.pending["ps_word_limit"].page == page and "浏览器" in r.pending["ps_word_limit"].reason
 
 
 def test_environmental_programme_schedule_reads_courses_from_its_own_site():

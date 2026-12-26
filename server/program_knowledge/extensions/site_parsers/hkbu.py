@@ -16,7 +16,7 @@ AR_ITEMS = ["season", "rounds", "streams", "min_requirements", "language_require
 ITEMS = {"ar_programme": AR_ITEMS, "af_programme": ["materials"], "af_structure": ["curriculum"],
          "comm_structure": ["curriculum"], "chi_structure": ["curriculum"],
          "mfa_structure": ["curriculum"], "daai_structure": ["curriculum"], "curriculum_section": ["curriculum"],
-         "music_structure": ["curriculum"],
+         "music_structure": ["curriculum"], "statement": ["ps_word_limit", "ps_points", "ps_limit_certainty"],
          "on_offer": ["offering_unit", "study_mode", "teaching_language", "tuition_fee"],
          "documents_required": ["materials", "application_fee"], "admission": ["min_requirements", *LANGUAGE]}
 REQUIRED = ["curriculum"]
@@ -545,7 +545,20 @@ def music_structure(html, url, out):
     out.miss("curriculum", "音乐系项目页没读出课程结构正文", url)
 
 
+def statement(html, url, out):
+    """项目自己的网站上写的 PS 篇幅，教务处项目页没写时用。篇幅与教务处页同样看待：写“N 词的个人陈述”即不超过 N 词。"""
+    text = clean(BeautifulSoup(html, "html.parser").get_text(" "))
+    english = re.search(r"([\d,]+)-word personal statement(?: (outlining [^.;(]+))?", text, re.I)
+    chinese = re.search(r"個人陳述.{0,80}?字數以不超過(一千|[\d,]+)字", text)
+    if found := english or chinese:
+        said = found[1]
+        out.set("ps_word_limit", 1000 if said == "一千" else int(said.replace(",", "")), url)
+        out.set("ps_limit_certainty", "found", url)
+    if english and english[2]:
+        out.set("ps_points", clean(english[2]), url)
+
+
 PARSERS = {"ar_programme": ar_programme, "af_programme": af_programme, "af_structure": af_structure,
            "comm_structure": comm_structure, "chi_structure": chi_structure,
            "mfa_structure": mfa_structure, "daai_structure": daai_structure, "curriculum_section": curriculum_section,
-           "music_structure": music_structure, "on_offer": on_offer, "documents_required": documents_required, "admission": admission}
+           "music_structure": music_structure, "statement": statement, "on_offer": on_offer, "documents_required": documents_required, "admission": admission}

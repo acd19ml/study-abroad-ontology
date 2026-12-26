@@ -62,7 +62,7 @@ def test_sync_on_an_empty_knowledge_base_discovers_and_records_the_school_progra
     progs = env.programs()
     assert set(progs) == {R05, R06, R07, CHINESE}
     assert progs[R05]["season"] == "2027-09" and progs[R05]["next_deadline"] == "2027-06-07" and progs[R05]["pending"] == 0
-    assert progs[CHINESE]["pending"] >= 3  # 没有课程结构页、入学要求读不出
+    assert progs[CHINESE]["pending"] >= 1  # 教务处页和项目网站都没写 PS 写作要点
     r05 = env.detail(R05)["requirements"]
     assert [(q["season"], q["stream"]) for q in r05] == [("2027-09", "")]
     assert [(x["round_name"], x["closes_on"]) for x in r05[0]["rounds"]] == [("non-local", "2027-06-07"), ("local", "2027-07-23")]

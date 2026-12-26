@@ -94,6 +94,7 @@ programs:
     pages:
       - {parser: ar_programme, url: "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-arts-ma-in-chinese-literature-language-and-culture"}
       - {parser: chi_structure, url: "https://chi.hkbu.edu.hk/course-information/master-of-arts-program.html"}
+      - {parser: statement, url: "https://chi.hkbu.edu.hk/course-information/master-of-arts-program.html", supplement: true}  # 只补教务处页没写的
   - name: Master of Science (MSc) in Mathematical Finance
     pages:
       - parser: ar_programme
@@ -110,6 +111,7 @@ programs:
         url: https://www.math.hkbu.edu.hk/orbs/course-offerings
         fetch: render  # 课程表由脚本加载，生产只用 HTTP（Q-251）
         options: {selector: 'main table', marker: Elective Courses}
+      - {parser: statement, url: "https://www.math.hkbu.edu.hk/orbs", fetch: render, supplement: true}  # 写明 500 词以内，页面由脚本加载，由人核对
   - name: Master of Science (MSc) in Environmental and Public Health Management
     pages:
       - {parser: ar_programme, url: "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-environmental-and-public-health-management"}
@@ -126,6 +128,7 @@ programs:
     pages:
       - {parser: ar_programme, url: "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-fine-arts-mfa-in-cinematic-arts-and-creative-practice"}
       - {parser: mfa_structure, url: "https://af.hkbu.edu.hk/en/programmes/mfa-cacp/mfacacp-programme-structure.html"}
+      - {parser: statement, url: "https://af.hkbu.edu.hk/en/programmes/mfa-cacp.html", supplement: true}
   - name: Master of Science (MSc) in Data Analytics and Artificial Intelligence
     pages:
       - {parser: ar_programme, url: "https://ar.hkbu.edu.hk/tpg-admissions/programmes/master-of-science-msc-in-data-analytics-and-artificial-intelligence"}
