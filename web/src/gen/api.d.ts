@@ -241,6 +241,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/pending-causes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pending Causes
+         * @description 没能从官网取得、又不归顾问处理的要求：同一学校、同一原因合为一行。
+         */
+        get: operations["pending_causes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/programs/{id}": {
         parameters: {
             query?: never;
@@ -2218,6 +2238,26 @@ export interface operations {
             };
         };
     };
+    pending_causes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     program_detail: {
         parameters: {
             query?: never;
@@ -2470,6 +2510,12 @@ export interface operations {
                                 item: string | null;
                                 /** 待核对原因 */
                                 reason: string | null;
+                                /**
+                                 * 原因类别
+                                 * @description not_modeled：业务定义表达不了；unclear：官网没写或不明确；unreadable：页面取不到或读不出
+                                 * @enum {string|null}
+                                 */
+                                cause: "not_modeled" | "unclear" | "unreadable" | null;
                                 /** 来源页面 */
                                 source_page: string | null;
                                 /** 发现时间 */

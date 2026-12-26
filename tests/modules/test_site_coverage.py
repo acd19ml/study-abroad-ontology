@@ -41,5 +41,5 @@ def test_report_counts_page_outcomes_item_verdicts_and_pending_reasons(empty_db,
     assert r["items"]["rounds"] == {"有出处": 1, "待核对": 0}
     assert r["items"]["curriculum"] == {"有出处": 0, "待核对": 1}
     assert r["items"]["credits"] == {"有出处": 0, "待核对": 0, "官网没写": 1}  # 页面读到了，没有这一项
-    assert r["pending"]["页面需浏览器渲染，人工核对"] == 1
+    assert r["pending"]["unreadable：页面需浏览器渲染，人工核对"] == 1
     assert (f"{CATALOG}/master-of-arts-ma-in-communication", "gone", "HTTP 404") in r["failed_pages"]

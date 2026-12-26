@@ -23,7 +23,7 @@
 | [notify](#notify) | 1 | 0 | 1 | 0 | 0 |
 | [observe](#observe) | 14 | 9 | 7 | 0 | 2 |
 | [page_store](#page_store) | 0 | 0 | 2 | 0 | 0 |
-| [program_knowledge](#program_knowledge) | 10 | 16 | 16 | 1 | 4 |
+| [program_knowledge](#program_knowledge) | 11 | 17 | 16 | 1 | 4 |
 | [ps](#ps) | 10 | 13 | 4 | 0 | 0 |
 | [redis](#redis) | 0 | 0 | 1 | 0 | 1 |
 | [scripts](#scripts) | 14 | 0 | 0 | 0 | 2 |
@@ -363,6 +363,7 @@
 | 编号 | 作用 | 形式 | 谁能触发 | 输入 | 位置 |
 |---|---|---|---|---|---|
 | `confirm_conflict` | 人工确认冲突 | POST /conflicts/{id}/confirm | 顾问 | id、value | program_knowledge.api.mount.confirm_conflict |
+| `pending_causes` | 没能从官网取得、又不归顾问处理的要求，按学校和原因合并，给运营看 | GET /pending-causes | 运营 | — | program_knowledge.api.mount.pending_causes |
 | `pol.apply.monthly_sync` | 每月同步官网 | 定时：monthly | 系统 | — | tasks.schedule_due |
 | `program_detail` | 项目详情 | GET /programs/{id} | 顾问、主管 | id | program_knowledge.api.mount.program_detail |
 | `program_list` | 项目列表 | GET /programs | 顾问、主管 | country、school、college、name、closed | program_knowledge.api.mount.program_list |
@@ -388,6 +389,7 @@
 | `ext.apply.ai_extract_requirement` | AI 抽取项目要求 | 扩展点 | AI 抽取项目要求、月度同步官网 | — | — | program_knowledge.extracted.extension.run |
 | `ext.apply.site_list` | 读取项目列表 | 扩展点 | 月度同步官网 | — | — | program_knowledge.site.extensions.site_list |
 | `ext.apply.site_parser` | 取得项目要求 | 扩展点 | 查询项目要求、月度同步官网 | — | — | program_knowledge.site.extensions.site_parser |
+| `pending_causes` | 没能从官网取得、又不归顾问处理的要求，按学校和原因合并，给运营看 | 查询 | 接口 pending_causes | pending_requirement_item、program、program_requirement、school | — | program_knowledge.queries.register.causes |
 | `program_detail` | 项目详情 | 查询 | 接口 program_detail | program、program_requirement、program_stream、school | — | program_knowledge.queries.register.detail |
 | `program_items` | 工作台：待核对的要求、与官网冲突的手动修正和取不到的项目 | 查询 | 工作台：program_knowledge | application、pending_requirement_item、program、program_requirement、requirement_conflict、school、task | — | program_knowledge.queries.register.items |
 | `program_list` | 项目列表 | 查询 | 接口 program_list | application_round、pending_requirement_item、program、program_requirement、school | — | program_knowledge.queries.register.programs |

@@ -14,7 +14,8 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import NamedTuple
+from typing import Any, NamedTuple
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
@@ -26,6 +27,7 @@ from server.tasks import Explained
 from .fetch import FetchFailed
 
 SCHOOLS = Path(__file__).resolve().parents[2] / "config" / "schools"
+UNREADABLE, UNCLEAR, NOT_MODELED = "unreadable", "unclear", "not_modeled"  # 原因类别的取值编号，决定由谁处理（模块设计 2.6）
 NO_PAGE = "无法确定页面，待后台维护人员补充"
 SILENT = "解析规则没有给出结论"
 LATE = "官网写的截止日期晚于入学年月，可能是官网笔误，请核对"
@@ -97,6 +99,13 @@ PROGRAMME, SCHOOL = "programme", "school"  # 来源范围（Q-266）
 SHARED = ("validity", "not_accepted")  # 项目自己定了分数、没写这些时，用全校的
 
 
+class Missing(NamedTuple):
+    """没有核实的一项。"""
+    reason: str
+    page: str | None
+    cause: str = UNREADABLE
+
+
 @dataclass
 class Parsed:
     entry: str | None = None
@@ -113,7 +122,7 @@ class Parsed:
     language_scores: list = field(default_factory=list)
     documents: list = field(default_factory=list)
     extras: list = field(default_factory=list)  # 项目在全校清单之外另要的材料：(材料, 页面)
-    pending: dict = field(default_factory=dict)  # 要求项 -> (原因, 页面)
+    pending: dict[str, Missing] = field(default_factory=dict)
     partial: dict = field(default_factory=dict)  # 要求项 -> 页面：有值，但另有内容核对不上没采用（只有 AI 抽取的有）
     page_items: set[str] | None = field(default=None, repr=False)
     said: set[str] = field(default_factory=set, repr=False)  # 已给出结论的项
@@ -155,10 +164,10 @@ class Parsed:
         """项目在全校清单之外另外要的（只用于材料要求）：并入清单，各自记出处。"""
         self.extras += [(v, url, PROGRAMME) for v in values]
 
-    def miss(self, item: str, reason: str, url: str | None):
+    def miss(self, item: str, reason: str, url: str | None, cause: str = UNREADABLE):
         if self.page_items is None or item in self.page_items:
             self.said.add(item)
-            self.pending.setdefault(item, (reason, url))
+            self.pending.setdefault(item, Missing(reason, url, cause))
 
     # ---------- 归并一页的结论 ----------
     def _take(self, page: "Parsed", item: str, scope: str):
@@ -348,7 +357,7 @@ def parse_program(cfg: dict, name: str, entry: str | None, fetch, store=None) ->
         out.sources.pop(item, None)
     by_season = {**({out.season: out.rounds} if out.season else {}), **out.rounds_by_season}
     if any(str(x.get("closes_on") or "") >= f"{s}-01" for s, rounds in by_season.items() for x in rounds or ()):
-        out.pending.setdefault("rounds", (LATE, out.sources.get("rounds") or entry))  # 照官网的写法入库，同时提示核对
+        out.pending.setdefault("rounds", Missing(LATE, out.sources.get("rounds") or entry, UNCLEAR))  # 照官网的写法入库，同时提示核对
     return out
 
 
@@ -428,8 +437,9 @@ def present(projection, cfg: dict, name: str, r: Parsed, urls: list[str], more: 
     sources = _records(projection, REQUIREMENT_SOURCES, columns,
                       [{"item": k, "source_page": u, "source_scope": r.scopes.get(k), **({"quote": r.quotes[k]} if k in r.quotes else {})}
                        for k, u in r.sources.items() if k not in SUB_ITEMS])
-    pending = [{"要求项": k, "待核对原因": why, "来源页面": u}
-               for k, (why, u) in r.pending.items() if k not in SUB_ITEMS]
+    cause = projection.object(REQUIREMENT_PENDING).members["原因类别"].name_of
+    pending = [{"要求项": k, "待核对原因": x.reason, "原因类别": cause(x.cause), "来源页面": x.page}
+               for k, x in r.pending.items() if k not in SUB_ITEMS]
     requirements = []
     for season in r.rounds_by_season or (r.season,):
         season_values = values
@@ -443,7 +453,7 @@ def present(projection, cfg: dict, name: str, r: Parsed, urls: list[str], more: 
                     [{"item": "rounds", "source_page": r.sources["season"], "source_scope": PROGRAMME}])
             else:
                 shared[REQUIREMENT_PENDING] = pending + [{
-                    "要求项": "rounds", "待核对原因": "本申请季未读出可核实的批次日期", "来源页面": r.sources["season"],
+                    "要求项": "rounds", "待核对原因": "本申请季未读出可核实的批次日期", "原因类别": cause(UNCLEAR), "来源页面": r.sources["season"],
                 }]
             season_values = {**values, **shared}
         requirements.extend({"申请季": season, "分支": stream, **season_values} for stream in r.streams)

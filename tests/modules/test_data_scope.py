@@ -124,7 +124,7 @@ def test_every_route_with_an_id_answers_another_consultant_as_if_it_did_not_exis
 
 def test_lists_and_counts_do_not_show_another_consultants_data(two):
     ids, told = two.private(), set()
-    _ins(two.db, "pending_requirement_item", program_requirement_id=two.rid, item="ps_word_limit", reason="教务处项目页没写", found_at="2027-01-10")
+    _ins(two.db, "pending_requirement_item", program_requirement_id=two.rid, item="ps_word_limit", reason="教务处项目页没写", cause="unclear", found_at="2027-01-10")
     for op, method, path, params, _ in _routes(two.app):
         if method != "GET" or params:
             continue

@@ -6,6 +6,8 @@ from server.db.rows import json_value as _json
 from server.db.rows import rows as _rows
 from server.registration import SHARED, Within, reads
 
+from .site import UNCLEAR, UNREADABLE
+
 APP = "申请"
 
 LIST = """
@@ -76,7 +78,7 @@ CHILDREN = {  # 键：(表, 列, 排序)
     "materials": ("requirement_material", ("material", "category", "necessity", "copies", "note"), "material"),
     "language_scores": ("language_score_requirement", ("exam", "min_score", "validity", "not_accepted"), "exam"),
     "documents": ("document_requirement", ("document_name", "necessity", "points", "length_limit", "format", "submission"), "document_name"),
-    "pending": ("pending_requirement_item", ("id", "item", "reason", "source_page", "found_at"), "found_at, item"),
+    "pending": ("pending_requirement_item", ("id", "item", "reason", "cause", "source_page", "found_at"), "found_at, item"),
     "manual_corrections": ("manual_correction", ("id", "corrected_item", "corrected_value", "source", "corrected_at"),
                            "corrected_at DESC"),
     "conflicts": ("requirement_conflict", ("id", "item", "found_at", "official_value", "manual_value", "sources_and_times",
@@ -236,6 +238,30 @@ def sync_progress(conn, sync: str, now) -> dict | None:
             "schools": sorted(schools.values(), key=lambda s: s["school_name"]), "failures": failures}
 
 
+CAUSES = """
+SELECT s.school_name, x.cause, x.reason, x.item, x.source_page, x.found_at, p.id::text, p.program_name
+FROM pending_requirement_item x JOIN program_requirement q ON q.id = x.program_requirement_id
+JOIN program p ON p.id = q.program_id JOIN school s ON s.id = p.school_id
+WHERE x.cause <> %s ORDER BY p.program_name, x.item
+"""
+
+
+def pending_causes(conn) -> list[dict]:
+    """不归顾问处理的待核对项：同一学校、同一原因合为一行，涉及项目多的在前（US-0402-AC8）。"""
+    found: dict[tuple, dict] = {}
+    for school, cause, reason, item, page, at, pid, name in conn.execute(CAUSES, (UNCLEAR,)):
+        x = found.setdefault((school, cause, reason), {"school_name": school, "cause": cause, "reason": reason, "items": set(), "programs": {}, "found_at": at})
+        x["items"].add(item)
+        x["programs"].setdefault(pid, {"id": pid, "program_name": name, "page": page})
+        x["found_at"] = min(x["found_at"], at)
+    out = []
+    for x in found.values():
+        programs = list(x["programs"].values())
+        pages = {y["page"] for y in programs}
+        out.append({**x, "items": sorted(x["items"]), "programs": programs, "page": pages.pop() if len(pages) == 1 else None})
+    return sorted(out, key=lambda x: (x["cause"] != UNREADABLE, -len(x["programs"]), x["school_name"], x["reason"]))
+
+
 def register(q, timezones: dict, kinds: dict, sync: str) -> None:
     @q.query("sync_progress", SHARED)
     def progress(ctx):
@@ -244,6 +270,10 @@ def register(q, timezones: dict, kinds: dict, sync: str) -> None:
     @q.query("program_list", SHARED)
     def programs(ctx, country=None, school=None, college=None, name=None, closed=None):
         return program_list(ctx.conn, ctx.now(), timezones, country, school, college, name, closed)
+
+    @q.query("pending_causes", SHARED)
+    def causes(ctx):
+        return {"causes": pending_causes(ctx.conn)}
 
     @q.query("requirement_item_names", SHARED)
     def names(ctx, items):

@@ -43,7 +43,7 @@ def env(empty_db):
             rid = _ins(db, "program_requirement", program_id=pid, season="2027-09", stream="", ps_submission="upload",
                        obtained_by="rule_parsed", **req)
             for item in pending:
-                _ins(db, "pending_requirement_item", program_requirement_id=rid, item=item, reason="教务处项目页没写", found_at=NOW)
+                _ins(db, "pending_requirement_item", program_requirement_id=rid, item=item, reason="教务处项目页没写", cause="unclear", found_at=NOW)
             aid = self.post(f"/programs/{pid}/applications", {"student": student, "season": "2027-09"}).json()["written"]["application"][0]
             return aid, rid, pid
 

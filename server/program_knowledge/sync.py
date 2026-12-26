@@ -444,7 +444,8 @@ def _sync_extracted(ctx, clock, schools):
                 if item in pending and pending[item][1].startswith(extracted.CHANGED):
                     removes.append(("pending_requirement_item", pending[item][0]))  # 官网又与库中相同
                 continue
-            unread[item] = {"要求项": item, "待核对原因": extracted.CHANGED + new[item][:600], "来源页面": pages[item]}
+            unread[item] = {"要求项": item, "待核对原因": extracted.CHANGED + new[item][:600],
+                            "原因类别": p.object("待核对项").members["原因类别"].name_of(site.UNCLEAR), "来源页面": pages[item]}
         for item, x in unread.items():
             vals = p.columns("待核对项", x)
             if item not in pending:

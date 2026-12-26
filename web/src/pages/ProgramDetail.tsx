@@ -10,7 +10,7 @@ import { useUrl } from "../url";
 import { ElementName, MemberLabel, MemberValue, useLabels } from "../model/labels";
 import { ActivityButton, RejectionNote, type Availability, type Rejected } from "../model/actions";
 import { ProgramTable, type ListData } from "../components/programs";
-import { byAi, CORRECTION, INTRODUCTION, ItemName, ITEMS, OVERVIEW, PENDING, REQ, Requirements, show, type Conflict, type Detail, type Pending, type Req } from "../components/requirement";
+import { byAi, CORRECTION, HANDLER, INTRODUCTION, ItemName, ITEMS, OVERVIEW, PENDING, REQ, Requirements, show, type Conflict, type Detail, type Pending, type Req } from "../components/requirement";
 import { Columns, PageFrame, PageLoading } from "./PageFrame";
 
 const CONFLICT = "obj.apply.requirement_conflict";
@@ -113,7 +113,7 @@ function PendingItems({ q }: { q: Req }) {
       {q.pending.length === 0 && <Typography.Text type="secondary">没有待核对项</Typography.Text>}
       {together(q.pending).map(([p, ...more]) => (
         <div key={p.id} className="pending-group">
-          <Typography.Text type="secondary">{p.reason}<div>发现于 {day(p.found_at)}{p.source_page && <> · <Typography.Link
+          <Typography.Text type="secondary">{p.reason}<div>{p.cause && <>{HANDLER[p.cause]} · </>}发现于 {day(p.found_at)}{p.source_page && <> · <Typography.Link
             href={p.source_page} target="_blank" rel="noreferrer">来源页面</Typography.Link></>}</div></Typography.Text>
           {[p, ...more].map((x) => (
             <div key={x.id} className="pending-item"><Typography.Text strong><ItemName item={x.item} /></Typography.Text>

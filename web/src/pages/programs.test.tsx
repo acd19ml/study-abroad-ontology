@@ -134,7 +134,7 @@ const DETAIL = {
   requirements: [{
     id: "r1", season: "2027-09", stream: "", obtained_by: "rule_parsed", ps_word_limit: 500, ps_char_limit: null,
     materials: [], rounds: [], sources: [], changes: [], manual_corrections: [],
-    pending: [{ id: "x1", item: "ps_char_limit", reason: "页面改版", source_page: null, found_at: "2026-12-20T00:00:00Z",
+    pending: [{ id: "x1", item: "ps_char_limit", reason: "页面改版", cause: "unreadable", source_page: null, found_at: "2026-12-20T00:00:00Z",
                 actions: { "act.apply.verify_requirement_item": { ok: true } } }],
     conflicts: [],
     actions: { "act.apply.record_manual_correction": { ok: true }, "act.apply.verify_ai_requirement": { ok: false, kind: "precondition" } },

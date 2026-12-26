@@ -150,7 +150,9 @@ HTTP 接口路径省略统一前缀 `/api`。页面地址和接口路径分别�
 
 | 页面或入口 | 功能或按钮 | 权限点 | 后端接口 |
 |---|---|---|---|
-| 观测台列表、运行详情 | 查看运行记录和当时的对话 | `run:read` | `list_runs`、`get_run` |
+| 观测台各页 | 查看运行记录、当时的对话、问题统计和通知 | `run:read` | `list_runs`、`get_run`、`run_thread`、`question_stats`、`attribution_list`、`notice_list` |
+| 抽查、归因、运行详情 | 判断对错、归因、写考题、再问一次、标为已改正 | `run:improve` | `evaluate_run`、`save_attribution`、`save_exam`、`recheck_answer`、`mark_fixed` |
+| 官网问题 | 查看没能从官网取得、又不归顾问处理的要求 | `program:read_pending_causes` | `pending_causes` |
 | 运行详情 | 核实顾问身份或查看含学生姓名的原文 | `run:reveal_run_actor` | `reveal_run_actor` |
 
 ### 3.3 登录与公共接口
@@ -189,7 +191,9 @@ HTTP 接口路径省略统一前缀 `/api`。页面地址和接口路径分别�
 | 工作 → 问 AI | `/ask` | `conversation:use` | 本人会话、焦点、回答、反馈及所引用的资源 |
 | 对话中的对象链接 | `/open` | `workspace:read` | 定位后按目标页处理 |
 | 运营 → 观测台 | `/observe` | `run:read` | 运行列表、筛选与摘要 |
-| 观测台运行列表 | `/observe/runs/:id` | `run:read` | 只读复盘、单独核实身份或原文 |
+| 观测台的标签 | `/observe/questions`、`/observe/spot`、`/observe/attributions` | `run:read` | 问题分析、抽查、归因；判断和归因另查 `run:improve` |
+| 观测台运行列表 | `/observe/runs/:id`、`/observe/runs/:id/thread` | `run:read` | 只读复盘、单独核实身份或原文 |
+| 运营 → 官网问题 | `/site-issues` | `program:read_pending_causes` | 按处理的人分组的原因、涉及的项目和页面 |
 
 ### 3.6 前端如何使用授权结果
 

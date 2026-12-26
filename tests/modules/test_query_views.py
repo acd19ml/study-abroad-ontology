@@ -135,7 +135,7 @@ def test_a_program_gives_its_contents_first_then_the_asked_parts_with_sources(en
     lang = branch["语言要求"]
     assert lang["各考试"][0]["最低分"] == "6.5" and lang["待核对原因"] is None and len(lang["出处"]) == 1
     assert lang["出处"][0]["来源页面"] == "https://example.test/e" and len(lang["出处"][0]["要求项"]) == 2
-    assert branch["PS 要求"]["待核对原因"] == [{"要求项": "PS 词数上限", "原因": "教务处项目页没写"}]
+    assert branch["PS 要求"]["待核对原因"] == [{"要求项": "PS 词数上限", "原因": "教务处项目页没写", "原因类别": "官网没写或不明确"}]
     assert ask("项目详情", 项目=pid, 申请季="2020-09")["错误"][0]["可选值"] == ["2027-09"]
 
 

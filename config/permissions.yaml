@@ -10,6 +10,10 @@ permissions:
     interfaces: [program_list, program_detail, sync_progress]
     queries: [sync_progress, program_list, requirement_item_names, program_detail, program_items]
     objects: [学校, 学校来源策略, 申请项目, 项目要求, 语言成绩要求, 文书要求, 最低申请条件项, 材料要求, 申请批次, 要求项出处, 待核对项, 手动修正记录, 冲突记录, 差异记录]
+  "program:read_pending_causes":
+    name: 查看官网问题
+    interfaces: [pending_causes]
+    queries: [pending_causes]
   "program:request_resync":
     name: 重新同步官网
     interfaces: [request_resync]
@@ -193,6 +197,7 @@ roles:
       - "run:read"
       - "run:improve"
       - "run:reveal_run_actor"
+      - "program:read_pending_causes"
   supervisor:
     name: 主管
     permissions:

@@ -5,6 +5,7 @@ import re
 
 from bs4 import BeautifulSoup
 
+from ...site import NOT_MODELED, UNCLEAR, UNREADABLE
 from . import wording as w
 
 LANGUAGE = ["language_requirement", "language_scores", "language_need", "language_exemption"]
@@ -259,7 +260,7 @@ def ar_programme(html, url, out, *, structured_scores=True):
         out.set("min_conditions", scores, url)
     else:
         reason = "语言要求没读出托福或雅思分数" if structured_scores else "官网语言资格有替代路径，参照语言要求原文"
-        out.miss("min_conditions", reason, url)
+        out.miss("min_conditions", reason, url, UNREADABLE if structured_scores else NOT_MODELED)
     rows = next((sections[k] for k in sections if k.startswith("Language Proficiency")), [])
     if rows:
         listed = w.language_scores(rows)
@@ -279,8 +280,9 @@ def ar_programme(html, url, out, *, structured_scores=True):
         out.set("ps_limit_certainty", "found", url)
         out.set("ps_points", clean(ps.group(2)), url)
     else:
+        cause = UNCLEAR
         if re.search(r"two \d+-word self-statements", others, re.I):
-            reason = "官网按分支要求英文稿及中文稿，需分别核对"
+            reason, cause = "官网按分支要求英文稿及中文稿，需分别核对", NOT_MODELED
         elif re.search(r"self-statement.+, or a sample", others, re.I):
             reason = "官网允许提交自述或作品样本，需核对所选材料"
         elif re.search(r"statement of purpose of \d+ words", others, re.I):
@@ -288,7 +290,7 @@ def ar_programme(html, url, out, *, structured_scores=True):
         else:
             reason = "教务处项目页没写，请在网申系统核实"  # Q-252
         for item in ("ps_word_limit", "ps_points", "ps_limit_certainty"):
-            out.miss(item, reason, url)
+            out.miss(item, reason, url, cause)
 
 
 NOTICE = re.compile(r"above information is for reference|University reserves the right|admission confirmation fee")

@@ -6,6 +6,7 @@ from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 
+from ...site import NOT_MODELED, UNCLEAR
 from .wording import between, clean, copies, exemption, language_scores, length, lines, necessity, picked, word_limit
 
 DETAILS = ["program_name", "programme_code", "offering_unit", "study_mode", "teaching_language", "credits", "tuition_fee", "scholarships",
@@ -88,11 +89,11 @@ def study_programme(html, url, out):
     if rounds:
         out.set("rounds", rounds, url)
     elif elsewhere:
-        out.miss("rounds", f"官网写明申请事宜到 {elsewhere[1].rstrip('.')} 查看，请打开核对", url)
+        out.miss("rounds", f"官网写明申请事宜到 {elsewhere[1].rstrip('.')} 查看，请打开核对", url, UNCLEAR)
     elif closed:
-        out.miss("rounds", "官网写明暂不接受申请（Not inviting applications）", url)
+        out.miss("rounds", "官网写明暂不接受申请（Not inviting applications）", url, UNCLEAR)
     else:
-        out.miss("rounds", "项目页未找到明确且一致的申请批次截止日期", url)
+        out.miss("rounds", "项目页未找到明确且一致的申请批次截止日期", url, UNCLEAR)
 
     title = soup.select_one(".title-chi")
     if title:
@@ -172,6 +173,7 @@ def _documents(soup, url, out):
     else:
         out.miss("materials", "招生页没有可读的材料清单", url)
         out.miss("documents", "招生页没有可读的材料清单", url)
+    cause = UNCLEAR
     if statement is None:
         reason = "官网材料清单没有列个人陈述，请在网申系统核实"
     elif ONLY_NEEDED.fullmatch(statement):
@@ -180,16 +182,17 @@ def _documents(soup, url, out):
         if ABOUT.search(statement):
             out.set("ps_points", statement, url)
         else:
-            out.miss("ps_points", "官网只写了个人陈述的篇幅，没写要点，请在网申系统核实", url)
-        reason = f"官网按页数写篇幅（{length(statement)}），没写词数" if length(statement) and not word_limit(statement) else \
-            "官网没写个人陈述的词数上限，请在网申系统核实"
+            out.miss("ps_points", "官网只写了个人陈述的篇幅，没写要点，请在网申系统核实", url, UNCLEAR)
+        reason = "官网没写个人陈述的词数上限，请在网申系统核实"
+        if length(statement) and not word_limit(statement):
+            reason, cause = f"官网按页数写篇幅（{length(statement)}），没写词数", NOT_MODELED
     limit = word_limit(statement or "")
     if limit:
         out.set("ps_word_limit", limit, url)
         out.set("ps_limit_certainty", "found", url)
     for item in PS:
         if not out.told(item) and item not in out.pending:
-            out.miss(item, reason, url)
+            out.miss(item, reason, url, cause)
 
 
 def bcc_curriculum(html, url, out):
@@ -216,7 +219,7 @@ def admission(html, url, out):
         out.set("language_scores", scores, url)
         out.set("language_need", "required", url)
         out.set_or_none("language_exemption", exemption(rows), url)
-        out.miss("min_conditions", "托福门槛按考试日期采用不同分制，参照语言要求原文", url)
+        out.miss("min_conditions", "托福门槛按考试日期采用不同分制，参照语言要求原文", url, NOT_MODELED)
     else:
         for item in [x for x in ITEMS["admission"] if x != "min_requirements"]:
             out.miss(item, "学校招生说明没找到托福或雅思要求", url)

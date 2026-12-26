@@ -34,7 +34,7 @@ def _program(c, school, name, seasons, pending=0):
         for rname, closes in rounds:
             _ins(c, "application_round", program_requirement_id=rid, round_name=rname, closes_on=closes)
     for i in range(pending):
-        _ins(c, "pending_requirement_item", program_requirement_id=rid, item=f"item{i}", reason="页面改版", found_at=NOW)
+        _ins(c, "pending_requirement_item", program_requirement_id=rid, item=f"item{i}", reason="页面改版", cause="unclear", found_at=NOW)
     return str(pid)
 
 

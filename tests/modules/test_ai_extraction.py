@@ -33,7 +33,7 @@ def test_a_value_is_the_quoted_text_and_is_kept_with_its_page():
 
 def test_a_quote_that_is_not_on_any_page_is_not_used_and_the_item_waits_for_checking():
     out = checked({"items": [{"item": "tuition_fee", "quotes": [q("HK$200,000 for the whole programme")]}]})
-    assert "tuition_fee" not in out.values and out.pending["tuition_fee"] == (extracted.UNSUPPORTED, A)
+    assert "tuition_fee" not in out.values and out.pending["tuition_fee"] == (extracted.UNSUPPORTED, A, site.UNCLEAR)
 
 
 def test_a_quote_attributed_to_the_wrong_page_gets_the_page_it_is_really_on():
@@ -394,7 +394,7 @@ def test_a_quote_with_a_corrected_typo_becomes_the_sentence_on_the_page():
 
 def test_a_tuition_fee_that_was_not_found_waits_for_checking():
     out = extracted.combine(CFG, site.Parsed(), site.Parsed(), A)
-    assert out.pending["tuition_fee"] == (extracted.NOT_FOUND, A)
+    assert out.pending["tuition_fee"] == (extracted.NOT_FOUND, A, site.UNCLEAR)
 
 
 def test_school_scores_do_not_fill_in_for_a_language_rule_that_could_not_be_checked():
@@ -413,8 +413,8 @@ def test_a_corrected_item_no_longer_shows_the_old_quote(env):
     [src] = [s for s in r["sources"] if s["item"] == "tuition_fee"]
     assert src["quote"]
     with psycopg.connect(env.db, autocommit=True) as c:
-        c.execute("INSERT INTO pending_requirement_item (program_requirement_id, item, reason, found_at, model_version)"
-                  " SELECT id, 'tuition_fee', '测试', now(), model_version FROM program_requirement WHERE id = %s", (r["id"],))
+        c.execute("INSERT INTO pending_requirement_item (program_requirement_id, item, reason, cause, found_at, model_version)"
+                  " SELECT id, 'tuition_fee', '测试', 'unclear', now(), model_version FROM program_requirement WHERE id = %s", (r["id"],))
     env.client.post(f"/api/requirements/{r['id']}/pending-items/verify",
                     json={"item": "tuition_fee", "mode": "更正", "value": "HK$180,000", "page": A}).raise_for_status()
     [after] = [s for s in env.client.get(f"/api/programs/{d['id']}").json()["requirements"][0]["sources"] if s["item"] == "tuition_fee"]

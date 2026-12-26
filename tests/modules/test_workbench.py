@@ -74,7 +74,7 @@ def test_a_pending_requirement_says_whether_to_look_in_the_application_system_or
     import psycopg
     with psycopg.connect(env.db_url, autocommit=True) as db:
         _ins(db, "pending_requirement_item", program_requirement_id=rid, item="ps_word_limit",
-             reason="教务处项目页没写，请在网申系统核实", source_page="https://example.test/p", found_at=NOW)
+             reason="教务处项目页没写，请在网申系统核实", cause="unclear", source_page="https://example.test/p", found_at=NOW)
     pages = {x["item"]: x["data"]["page"] for x in _items(env, "requirement_pending")}
     assert pages == {"rounds": None, "ps_word_limit": "https://example.test/p"}
     assert {x["item"]: x["data"]["where"] for x in _items(env, "requirement_pending")} == {
@@ -95,8 +95,28 @@ def test_pending_items_of_a_programme_nobody_applies_to_stay_out_of_the_workbenc
     with psycopg.connect(env.db_url, autocommit=True) as db:
         _, _, pid = env.application()
         rid = _ins(db, "program_requirement", program_id=pid, season="2028-09", stream="", ps_submission="upload", obtained_by="rule_parsed")
-        _ins(db, "pending_requirement_item", program_requirement_id=rid, item="rounds", reason="项目页没写", found_at=NOW)
+        _ins(db, "pending_requirement_item", program_requirement_id=rid, item="rounds", reason="项目页没写", cause="unclear", found_at=NOW)
     assert _items(env, "requirement_pending") == []
+
+
+def test_pending_items_go_to_whoever_can_settle_them(env):  # noqa: F811
+    """顾问只看到要对照官网判断的；其余的给运营，同一学校的同一原因合为一行（US-0402-AC8）。"""
+    import psycopg
+    from fastapi.testclient import TestClient
+    from server.main import login
+    from .test_ps import NOW, _ins
+    with psycopg.connect(env.db_url, autocommit=True) as db:
+        for name in ("甲项目", "乙项目"):
+            _, rid, _ = env.application(name=name)
+            for item, reason, cause, page in (("rounds", "暂时取不到", "unreadable", f"https://example.test/{name}"), ("materials", "暂时取不到", "unreadable", f"https://example.test/{name}"),
+                                              ("ps_word_limit", "按页数写篇幅", "not_modeled", "https://example.test/all"), ("ps_points", "没写要点", "unclear", None)):
+                _ins(db, "pending_requirement_item", program_requirement_id=rid, item=item, reason=reason, cause=cause, source_page=page, found_at=NOW)
+    assert {x["item"] for x in _items(env, "requirement_pending")} == {"ps_points"}
+    a, b = login(TestClient(env.app), "operator").get("/api/pending-causes").json()["causes"]
+    assert (a["cause"], a["reason"], a["items"], a["page"]) == ("unreadable", "暂时取不到", ["materials", "rounds"], None)
+    assert sorted(x["program_name"] for x in a["programs"]) == ["虚构项目乙项目", "虚构项目甲项目"] and {x["page"] for x in a["programs"]} == {"https://example.test/甲项目", "https://example.test/乙项目"}
+    assert (b["cause"], b["items"], b["page"], len(b["programs"])) == ("not_modeled", ["ps_word_limit"], "https://example.test/all", 2)
+    assert a["school_name"] == b["school_name"]
 
 
 def _change(env, rid, item, days):

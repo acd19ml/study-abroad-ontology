@@ -60,7 +60,8 @@ def content(ctx, d: dict, q: dict, section: str) -> dict:
         if x["item"].partition(":")[0] in keys:
             said = ctx.at.values("要求项出处", x, ("来源页面", "来源范围", "核实日期", "核实方式"))
             sources.setdefault(tuple(said.items()), []).append(item_name(ctx.p, x["item"]))
-    pending = [{"要求项": item_name(ctx.p, x["item"]), "原因": x["reason"]} for x in q["pending"] if x["item"].partition(":")[0] in keys]
+    cause = ctx.p.object("待核对项").members["原因类别"].name_of
+    pending = [{"要求项": item_name(ctx.p, x["item"]), "原因": x["reason"], "原因类别": cause(x["cause"])} for x in q["pending"] if x["item"].partition(":")[0] in keys]
     return {**out, "出处": [{"要求项": names, **dict(said)} for said, names in sources.items()], "待核对原因": pending or None}
 
 

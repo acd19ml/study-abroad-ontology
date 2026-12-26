@@ -40,6 +40,7 @@
 
 - `GET /programs`：页面搜索与问 AI 共用同一组筛选条件。
 - `GET /programs/{id}`：带各申请季、各分支的要求，手动修正、冲突、差异、逐项出处和待核对项。
+- `GET /pending-causes`：给运营看的官网问题，同一学校、同一原因合为一行；顾问要处理的不在其中（Q-329）。
 - `POST /programs/resync`：按每月同步的范围发起，返回任务 ID；不接受新项目或任意网址（Q-214）。
 - `POST /requirements/{id}/pending-items/verify`：确认原值或更正一项，附官网依据（Q-215）。路径不用待核对记录的 ID，理由见[模块设计](modules/business/program_knowledge.md)第 1 节。
 

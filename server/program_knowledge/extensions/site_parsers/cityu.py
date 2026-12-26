@@ -5,6 +5,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup
 
+from ...site import NOT_MODELED, UNCLEAR
 from .wording import clean, copies, exemption, language_scores, length, lines, necessity, picked, word_limit
 
 STATEMENT_ITEMS = ["ps_points", "ps_word_limit", "ps_point_word_limit", "ps_answer_mode", "ps_limit_certainty", "ps_submission", "ps_extra"]
@@ -105,7 +106,7 @@ def programme(html, url, out):
     else:
         for item in ("min_requirements", "documents", *LANGUAGE):
             out.miss(item, "没找到 Entrance Requirements", url)
-    out.miss("min_conditions", "托福门槛按考试日期采用不同分制，参照语言要求原文", url)
+    out.miss("min_conditions", "托福门槛按考试日期采用不同分制，参照语言要求原文", url, NOT_MODELED)
     _curriculum(outlines, url, out)
 
 
@@ -124,7 +125,7 @@ def _rounds(soup, facts, url, out):
         out.set("rounds", [{"round_name": n, "opens_on": opens, "closes_on": d, "applicant_scope": scope}
                            for n, scope, d in (("local", "local", local), ("non-local", "non_local", nonlocal_date)) if d], url)
     else:
-        out.miss("rounds", "研究生院项目页未公布可核实的截止日期", url)
+        out.miss("rounds", "研究生院项目页未公布可核实的截止日期", url, UNCLEAR)
 
 
 def _entrance(rows, url, out):
@@ -238,7 +239,7 @@ def applicant_statement(html, url, out):
     header = anchor.find_parent("p") if anchor else None
     if header is None:
         for item in ("ps_points", "ps_word_limit", "ps_limit_certainty"):
-            out.miss(item, "研究生院 Applicant Statement 页没有列这个项目，请在网申系统核实", url)
+            out.miss(item, "研究生院 Applicant Statement 页没有列这个项目，请在网申系统核实", url, UNCLEAR)
         for item in ("ps_answer_mode", "ps_point_word_limit", "ps_extra"):
             out.none(item, url)
         out.set("ps_submission", "unspecified", url)
@@ -281,7 +282,7 @@ def applicant_statement(html, url, out):
         out.none("ps_answer_mode", url)
         out.none("ps_point_word_limit", url)
         for item in ("ps_word_limit", "ps_limit_certainty"):
-            out.miss(item, "研究生院 Applicant Statement 页没写该项目的词数上限，请在网申系统核实", url)
+            out.miss(item, "研究生院 Applicant Statement 页没写该项目的词数上限，请在网申系统核实", url, UNCLEAR)
 
 
 PARSERS = {"programme": programme, "applicant_statement": applicant_statement, "catalogue": catalogue,

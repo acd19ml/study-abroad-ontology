@@ -106,6 +106,7 @@ erDiagram
     uuid program_requirement_id FK,UK "包含"
     text item UK "要求项"
     text reason "待核对原因"
+    text cause "原因类别"
     text source_page "来源页面 可空"
     timestamptz found_at "发现时间"
   }
@@ -606,6 +607,7 @@ erDiagram
 | `program_requirement_id` | uuid | 否 | FK → program_requirement.id ON DELETE CASCADE | rel.apply.requirement_has_pending_items |
 | `item` | text | 否 |  | 要求项 |
 | `reason` | text | 否 |  | 待核对原因 |
+| `cause` | text | 否 | CHECK (cause IN ('unreadable', 'unclear', 'not_modeled')) | 原因类别 |
 | `source_page` | text | 是 |  | 来源页面 |
 | `found_at` | timestamptz | 否 |  | 发现时间 |
 

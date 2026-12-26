@@ -20,6 +20,7 @@ import { NOTICES, type Notice } from "./ObserveTabs";
 import { Open } from "./Open";
 import { Questions } from "./Questions";
 import { RunDetail } from "./RunDetail";
+import { SiteIssues } from "./SiteIssues";
 import { Spot } from "./Spot";
 import { Thread } from "./Thread";
 import { PermissionsProvider, type Me } from "../me";
@@ -40,6 +41,7 @@ const PAGES: { path: string; needs: string; page: ReactNode; menu?: string; grou
   { path: "/ask/:cid", needs: "conversation:use", page: <Ask /> },
   { path: "/feedback", needs: "conversation:use", page: <MyFeedback />, menu: "我的反馈" },
   { path: "/observe", needs: "run:read", page: <Observe />, menu: "观测台", group: "运营" },
+  { path: "/site-issues", needs: "program:read_pending_causes", page: <SiteIssues />, menu: "官网问题", group: "运营" },
   { path: "/observe/questions", needs: "run:read", page: <Questions /> },
   { path: "/observe/spot", needs: "run:read", page: <Spot /> },
   { path: "/observe/attributions", needs: "run:read", page: <Attributions /> },

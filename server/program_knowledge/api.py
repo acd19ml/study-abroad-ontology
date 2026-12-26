@@ -41,6 +41,11 @@ def mount(app) -> None:
         """最近一次同步官网的进度；从没同步过的为空。"""
         return query("sync_progress", s, c)
 
+    @api.get("/pending-causes", operation_id="pending_causes")
+    def pending_causes(s=Depends(app.state.dep_subject), c=Depends(app.state.dep_conn)):
+        """没能从官网取得、又不归顾问处理的要求：同一学校、同一原因合为一行。"""
+        return query("pending_causes", s, c)
+
     @api.get("/programs/{id}", operation_id="program_detail", responses=shapes.returns(returns.program_detail(p, queries.REQ_COLS, queries.CHILDREN)))
     def program_detail(id: UUID, s=Depends(app.state.dep_subject), c=Depends(app.state.dep_conn)):
         d = query("program_detail", s, c, id=id)

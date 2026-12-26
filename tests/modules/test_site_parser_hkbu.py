@@ -216,6 +216,7 @@ def test_curriculum_layout_change_stays_pending():
     assert result.pending["curriculum"] == (
         "院系课程页未匹配到已配置的课程区块",
         "https://mhrm.hkbu.edu.hk/programme/curriculum.html",
+        site.UNREADABLE,
     )
 
 

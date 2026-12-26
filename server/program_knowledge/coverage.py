@@ -38,7 +38,7 @@ def report(db_url: str, since: datetime, schools: dict | None = None) -> dict:
                 " JOIN school s ON s.id = p.school_id GROUP BY 1, 2, 3"):
             out[name]["items"][item][kind] = n
         for name, reason, n in c.execute(
-                "SELECT s.school_name, x.reason, count(*) FROM pending_requirement_item x"
+                "SELECT s.school_name, x.cause || '：' || x.reason, count(*) FROM pending_requirement_item x"
                 " JOIN program_requirement q ON q.id = x.program_requirement_id JOIN program p ON p.id = q.program_id"
                 " JOIN school s ON s.id = p.school_id GROUP BY 1, 2"):
             out[name]["pending"][reason] = n

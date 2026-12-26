@@ -18,7 +18,7 @@ from bs4.element import NavigableString, PreformattedString
 from . import site
 from .extensions.ai_extract_requirement import TEXT_ITEMS
 from .fetch import FetchFailed
-from .site import PROGRAMME, SCHOOL, Parsed
+from .site import NOT_MODELED, PROGRAMME, SCHOOL, UNCLEAR, Missing, Parsed
 
 UNSUPPORTED = "AI 给出的内容在官网原文中核对不上，没有采用，请对照官网核对"
 SEVERAL = "官网按语言或份数分别写了篇幅上限，不能取其中一个，请对照官网核对。原文："
@@ -245,7 +245,7 @@ def check(raw: dict, pages: list[tuple[str, str]], seasons: list[str], items: se
 
     def refuse(item, why=UNSUPPORTED):
         if item not in out.sources:
-            out.miss(item, why, first)
+            out.miss(item, why, first, NOT_MODELED if why.startswith(SEVERAL) else UNCLEAR)  # 页面读到了，要人对照原文判断
         elif first:
             out.partial[item] = out.sources[item]
 
@@ -483,19 +483,19 @@ def combine(cfg: dict, own: Parsed, school: Parsed, entry: str) -> Parsed:
         out.said.add("language_requirement")
     for item in CRITICAL:
         if item not in out.sources and item not in out.pending and item not in out.said:
-            out.pending[item] = (NOT_FOUND, entry)
+            out.pending[item] = Missing(NOT_FOUND, entry, UNCLEAR)
             if other and item == "language_requirement":
                 where = cfg.get("other_language", {})
-                out.pending[item] = (OTHER_LANGUAGE + where.get("note", ""), where.get("page", entry))
+                out.pending[item] = Missing(OTHER_LANGUAGE + where.get("note", ""), where.get("page", entry), UNCLEAR)
     if "ps_limit_certainty" not in out.values:
         out.values["ps_limit_certainty"] = "not_found"
     out.values.setdefault("ps_submission", "unspecified")
     if partial:
-        out.pending["materials"] = ("AI 只找到个别材料，没找到完整清单，请对照官网核对", entry)
+        out.pending["materials"] = Missing("AI 只找到个别材料，没找到完整清单，请对照官网核对", entry, UNCLEAR)
     for page, scope in ((own, PROGRAMME), (school, SCHOOL)):
         for item, url in page.partial.items():
             if out.scopes.get(item) == scope or (scope == PROGRAMME and item in out.sources):
-                out.pending.setdefault(item, (PARTIAL, url))
+                out.pending.setdefault(item, Missing(PARTIAL, url, UNCLEAR))
     return out
 
 
@@ -532,8 +532,8 @@ def program(cfg: dict, name: str, entry: str | None, read, extract) -> tuple[Par
     out = combine(cfg, own, school, first or cfg["list_page"])
     for url, why in {**failed, **lost}.items():  # 有页面没读到：没找到的项说明原因
         for item in CRITICAL:
-            if out.pending.get(item, ("",))[0] == NOT_FOUND:
-                out.pending[item] = (why, url)
+            if item in out.pending and out.pending[item].reason == NOT_FOUND:
+                out.pending[item] = Missing(why, url)
     out.season = usual[-1]
     return out, [u for u in dict.fromkeys([first, *(u for u, _ in pages)]) if u]
 

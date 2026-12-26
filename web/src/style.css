@@ -242,3 +242,4 @@ ins.diff-add { background: var(--green-soft); text-decoration: none !important; 
 .replay-io { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
 .replay-io > div { min-width: 0; }
 .replay-box { max-height: 220px; overflow: auto; }
+.issue-programs { max-height: 320px; overflow-y: auto; }

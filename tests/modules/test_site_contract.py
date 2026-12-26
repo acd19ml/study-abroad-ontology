@@ -27,8 +27,8 @@ def test_every_item_a_page_is_responsible_for_gets_a_verdict(monkeypatch):
     r = site.parse_program(CFG, "一号", "https://a.test/p/one", lambda url: "<html/>")
     assert r.values["ps_points"] == "1. 为什么"
     assert "ps_extra" in r.values and r.values["ps_extra"] is None and r.sources["ps_extra"] == "https://a.test/p/one"
-    assert r.pending["ps_word_limit"] == ("没写", "https://a.test/p/one")
-    assert r.pending["ps_submission"] == (SILENT, "https://a.test/p/one")
+    assert r.pending["ps_word_limit"] == ("没写", "https://a.test/p/one", site.UNREADABLE)
+    assert r.pending["ps_submission"] == (SILENT, "https://a.test/p/one", site.UNREADABLE)
 
 
 def test_a_deadline_after_the_intake_begins_is_kept_as_written_and_waits_for_checking(monkeypatch):
@@ -38,7 +38,7 @@ def test_a_deadline_after_the_intake_begins_is_kept_as_written_and_waits_for_che
     fake_parser(monkeypatch, parse, ["season", "rounds"])
     r = site.parse_program(CFG, "一号", "https://a.test/p/one", lambda url: "")
     assert r.season == "2026-09" and r.rounds and r.sources["rounds"]
-    assert r.pending["rounds"] == (site.LATE, "https://a.test/p/one")
+    assert r.pending["rounds"] == (site.LATE, "https://a.test/p/one", site.UNCLEAR)
 
 
 def test_a_school_default_counts_as_the_verdict_when_the_page_is_silent(monkeypatch):
@@ -72,7 +72,7 @@ def test_recorded_pages_give_every_item_an_explicit_verdict(code, program, entry
     from .recorded import fetcher
     cfg = next(c for c in site.load_schools().values() if c["code"] == code)
     result = site.parse_program(cfg, program, entry, fetcher(code))
-    assert sorted(k for k, (why, _) in result.pending.items() if why == SILENT) == []
+    assert sorted(k for k, (why, *_) in result.pending.items() if why == SILENT) == []
 
 
 ENTRY_CFG = {"entry_parser": "entry", "follow": [r"^https://a\.test/p/\w+$"], "programs": [
@@ -117,7 +117,7 @@ def test_an_unrecognised_stream_fails_the_task_but_a_missing_value_only_flags_th
         out.miss("ps_points", "没写", url)
     r = run_extension(monkeypatch, missing_value, ["season", "streams", "ps_points"])()
     assert [q["分支"] for q in r["项目要求"]] == [""]
-    assert r["待核对项"] == [{"要求项": "ps_points", "待核对原因": "没写", "来源页面": "https://a.test/p/one"}]
+    assert r["待核对项"] == [{"要求项": "ps_points", "待核对原因": "没写", "原因类别": "页面取不到或读不出", "来源页面": "https://a.test/p/one"}]
 
 
 def failing(kind):
@@ -136,14 +136,14 @@ def failing(kind):
 def test_acquisition_failures_flag_the_page_items_by_category(monkeypatch, kind, reason):
     fake_parser(monkeypatch, lambda html, url, out: out.set("ps_points", "x", url), ["season", "ps_points"])
     r = site.parse_program(CFG, "一号", "https://a.test/p/one", failing(kind))
-    assert r.pending == {"season": (reason, "https://a.test/p/one"), "ps_points": (reason, "https://a.test/p/one")}
+    assert r.pending == {"season": (reason, "https://a.test/p/one", site.UNREADABLE), "ps_points": (reason, "https://a.test/p/one", site.UNREADABLE)}
 
 
 def test_a_site_verification_page_is_recognised_by_the_configured_markers(monkeypatch):
     fake_parser(monkeypatch, lambda html, url, out: out.set("ps_points", "x", url), ["ps_points"])
     cfg = {**CFG, "verification_markers": ["/_guard_resource"]}
     r = site.parse_program(cfg, "一号", "https://a.test/p/one", lambda url: '<script src="/_guard_resource"></script>')
-    assert r.pending == {"ps_points": ("官网要求浏览器验证，系统读不到，请打开来源页面核对", "https://a.test/p/one")}
+    assert r.pending == {"ps_points": ("官网要求浏览器验证，系统读不到，请打开来源页面核对", "https://a.test/p/one", site.UNREADABLE)}
 
 
 def test_pages_declared_as_needing_a_browser_are_not_fetched(monkeypatch):
@@ -151,7 +151,7 @@ def test_pages_declared_as_needing_a_browser_are_not_fetched(monkeypatch):
     cfg = {**CFG, "programs": [{"name": "一号", "pages": [{"parser": "entry", "url": "https://a.test/p/one", "fetch": "render"}]}]}
     calls = []
     r = site.parse_program(cfg, "一号", site.entry_page(cfg, "一号", None), lambda url: calls.append(url) or "")
-    assert calls == [] and r.pending == {"ps_points": ("页面需浏览器渲染，人工核对", "https://a.test/p/one")}
+    assert calls == [] and r.pending == {"ps_points": ("页面需浏览器渲染，人工核对", "https://a.test/p/one", site.UNREADABLE)}
 
 
 # ---------- 项目写了的用项目的，没写的用全校的，并标明来源范围（BR-42、US-0401-AC6、AC10） ----------
@@ -185,7 +185,7 @@ def test_an_unread_programme_item_is_not_filled_with_the_school_value(monkeypatc
     """项目页没读到，不知道项目有没有另写，不能拿全校的顶上。"""
     r = two_level(monkeypatch, lambda o, u: o.miss("language_requirement", "版式变了", u),
                   lambda o, u: o.set("language_requirement", "雅思 6.0", u), ["language_requirement"])
-    assert r.pending["language_requirement"] == ("版式变了", OWN) and "language_requirement" not in r.values
+    assert r.pending["language_requirement"] == ("版式变了", OWN, site.UNREADABLE) and "language_requirement" not in r.values
 
 
 def test_a_programme_that_needs_no_language_score_does_not_get_the_school_scores(monkeypatch):
@@ -270,4 +270,4 @@ def test_the_same_material_is_recognised_across_wordings_that_differ_only_in_gro
 
 def test_an_unread_programme_list_is_not_replaced_by_the_school_materials(monkeypatch):
     r = two_level(monkeypatch, lambda o, u: o.miss("materials", "版式变了", u), lambda o, u: o.set("materials", [{"material": "Transcript", "category": "other"}], u), ["materials"])
-    assert r.materials == [] and r.pending["materials"] == ("版式变了", OWN)
+    assert r.materials == [] and r.pending["materials"] == ("版式变了", OWN, site.UNREADABLE)

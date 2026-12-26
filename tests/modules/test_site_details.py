@@ -143,7 +143,8 @@ def test_rounds_say_which_applicants_they_are_for_only_when_the_dates_differ():
 
 def test_a_statement_the_site_does_not_describe_is_left_for_the_application_system():
     for page in (P79, AIBD):
-        assert "请在网申系统核实" in parsed(*page).pending["ps_points"][0]
+        asked = parsed(*page).pending["ps_points"]
+        assert "请在网申系统核实" in asked.reason and asked.cause == site.UNCLEAR
 
 
 def test_doctorates_and_certificates_on_the_list_are_not_followed():
@@ -156,7 +157,7 @@ def test_doctorates_and_certificates_on_the_list_are_not_followed():
 
 def test_a_statement_with_only_a_page_limit_has_no_points():
     r = parsed(*MDES)
-    assert "excellent fit" in r.values["ps_points"] and "没写词数" in r.pending["ps_word_limit"][0]
+    assert "excellent fit" in r.values["ps_points"] and "没写词数" in r.pending["ps_word_limit"].reason and r.pending["ps_word_limit"].cause == site.NOT_MODELED
 
 
 @pytest.mark.parametrize(("deadline", "rounds", "reason"), [

@@ -405,10 +405,12 @@ cases:
 - {id: C-343, target: act.apply.acknowledge_requirement_changes, source: Q-260, given: {申请.状态: 已递交}, expect: 不满足}
 - {id: C-344, target: act.apply.recheck_ps, source: Q-261, transition_from: 检查不合格, given: {PS 版本.是否超长: 否}, expect: 检查合格}
 - {id: C-345, target: act.apply.recheck_ps, source: Q-261, transition_from: 检查不合格, given: {PS 版本.是否超长: 是}, expect: 状态不变}
-- {id: C-346, target: fact.apply.pending_needs_consultant, source: Q-266, given: {待核对项.要求项: 语言要求, 项目要求.申请: [{申请.状态: 准备中}]}, expect: 是}
-- {id: C-347, target: fact.apply.pending_needs_consultant, source: Q-266, given: {待核对项.要求项: 语言要求, 项目要求.申请: []}, expect: 否}
-- {id: C-348, target: fact.apply.pending_needs_consultant, source: Q-266, given: {待核对项.要求项: 课程, 项目要求.申请: [{申请.状态: 准备中}]}, expect: 否}
-- {id: C-349, target: fact.apply.pending_needs_consultant, source: Q-266, given: {待核对项.要求项: 截止日期, 项目要求.申请: [{申请.状态: 已递交}]}, expect: 否}
+- {id: C-346, target: fact.apply.pending_needs_consultant, source: Q-266, given: {待核对项.要求项: 语言要求, 待核对项.原因类别: 官网没写或不明确, 项目要求.申请: [{申请.状态: 准备中}]}, expect: 是}
+- {id: C-347, target: fact.apply.pending_needs_consultant, source: Q-266, given: {待核对项.要求项: 语言要求, 待核对项.原因类别: 官网没写或不明确, 项目要求.申请: []}, expect: 否}
+- {id: C-348, target: fact.apply.pending_needs_consultant, source: Q-266, given: {待核对项.要求项: 课程, 待核对项.原因类别: 官网没写或不明确, 项目要求.申请: [{申请.状态: 准备中}]}, expect: 否}
+- {id: C-349, target: fact.apply.pending_needs_consultant, source: Q-266, given: {待核对项.要求项: 截止日期, 待核对项.原因类别: 官网没写或不明确, 项目要求.申请: [{申请.状态: 已递交}]}, expect: 否}
+- {id: C-372, target: fact.apply.pending_needs_consultant, source: Q-329, given: {待核对项.要求项: 语言要求, 待核对项.原因类别: 页面取不到或读不出, 项目要求.申请: [{申请.状态: 准备中}]}, expect: 否}
+- {id: C-373, target: fact.apply.pending_needs_consultant, source: Q-329, given: {待核对项.要求项: PS 词数上限, 待核对项.原因类别: 业务定义表达不了, 项目要求.申请: [{申请.状态: 准备中}]}, expect: 否}
 - {id: C-350, target: pol.apply.language_score_supplement, source: Q-281, given: {申请.状态: 准备中, 申请.申请结果: null}, expect: 不登记}
 
 # ---------- 策略按事件携带的数据判断（Q-290） ----------

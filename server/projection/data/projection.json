@@ -136,6 +136,7 @@
      "score_item"
     ],
     "pending_requirement_item": [
+     "cause",
      "found_at",
      "item",
      "reason",
@@ -710,6 +711,7 @@
      "score_item"
     ],
     "pending_requirement_item": [
+     "cause",
      "found_at",
      "item",
      "reason",
@@ -1502,6 +1504,7 @@
      "score_item"
     ],
     "pending_requirement_item": [
+     "cause",
      "found_at",
      "item",
      "reason",
@@ -3057,6 +3060,11 @@
       "value": "是",
       "when": {
        "all": [
+        [
+         "待核对项.原因类别",
+         "=",
+         "官网没写或不明确"
+        ],
         {
          "any": [
           [
@@ -3880,7 +3888,7 @@
     }
    },
    "fact.apply.pending_needs_consultant": {
-    "description": "待核对的是截止日期、语言要求、材料要求或 PS 写作要求，而且适用这条项目要求的申请中有还没递交的，为是；其余为否（Q-266）。要求项涉及批次等子项的，按它所属的成员判断",
+    "description": "原因类别是官网没写或不明确，待核对的是截止日期、语言要求、材料要求或 PS 写作要求，而且适用这条项目要求的申请中有还没递交的，为是；其余为否（Q-266、Q-329）。要求项涉及批次等子项的，按它所属的成员判断",
     "name": "需要顾问核对",
     "values": {
      "否": "否",
@@ -5117,6 +5125,15 @@
      "recommendation_draft": "推荐信草稿"
     }
    },
+   "obj.apply.pending_requirement_item/cause": {
+    "meaning": "决定由谁处理。页面取不到或读不出的，由后台维护人员处理。页面读到了，但官网没写、写得含糊，或者 AI 抽取的内容不能确认的，由顾问对照官网或网申系统核对。官网写清楚了，但现有的成员记不下的（如按页数限制篇幅），由模型负责人处理（US-0402-AC8）",
+    "name": "原因类别",
+    "values": {
+     "not_modeled": "业务定义表达不了",
+     "unclear": "官网没写或不明确",
+     "unreadable": "页面取不到或读不出"
+    }
+   },
    "obj.apply.pending_requirement_item/found_at": {
     "meaning": "此次待核对最早发现的时间",
     "name": "发现时间"
@@ -6092,6 +6109,14 @@
     "要求项"
    ],
    "members": {
+    "原因类别": {
+     "column": "cause",
+     "values": {
+      "not_modeled": "业务定义表达不了",
+      "unclear": "官网没写或不明确",
+      "unreadable": "页面取不到或读不出"
+     }
+    },
     "发现时间": {
      "column": "found_at"
     },
@@ -7492,6 +7517,13 @@
     "writes",
     "写入它的活动",
     "obj.apply.min_condition_item/score_item"
+   ],
+   [
+    "act.apply.ai_extract_requirement",
+    "写入",
+    "writes",
+    "写入它的活动",
+    "obj.apply.pending_requirement_item/cause"
    ],
    [
     "act.apply.ai_extract_requirement",
@@ -9256,6 +9288,13 @@
     "writes",
     "写入它的活动",
     "obj.apply.min_condition_item/score_item"
+   ],
+   [
+    "act.apply.query_requirement",
+    "写入",
+    "writes",
+    "写入它的活动",
+    "obj.apply.pending_requirement_item/cause"
    ],
    [
     "act.apply.query_requirement",
@@ -11097,6 +11136,13 @@
     "writes",
     "写入它的活动",
     "obj.apply.min_condition_item/score_item"
+   ],
+   [
+    "act.apply.sync_official_site",
+    "写入",
+    "writes",
+    "写入它的活动",
+    "obj.apply.pending_requirement_item/cause"
    ],
    [
     "act.apply.sync_official_site",
@@ -15471,6 +15517,13 @@
     "条件引用",
     "refers",
     "被条件引用",
+    "obj.apply.pending_requirement_item/cause"
+   ],
+   [
+    "fact.apply.pending_needs_consultant",
+    "条件引用",
+    "refers",
+    "被条件引用",
     "obj.apply.pending_requirement_item/item"
    ],
    [
@@ -17151,6 +17204,13 @@
     "包含",
     "members",
     "所属对象",
+    "obj.apply.pending_requirement_item/cause"
+   ],
+   [
+    "obj.apply.pending_requirement_item",
+    "包含",
+    "members",
+    "所属对象",
     "obj.apply.pending_requirement_item/found_at"
    ],
    [
@@ -18538,6 +18598,13 @@
     "permits",
     "调用它需要的权限",
     "interface:sync_progress"
+   ],
+   [
+    "permission:program:read_pending_causes",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:pending_causes"
    ],
    [
     "permission:program:record_manual_correction",
@@ -20084,6 +20151,13 @@
     "拥有",
     "grants",
     "拥有它的系统角色",
+    "permission:program:read_pending_causes"
+   ],
+   [
+    "system_role:operator",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
     "permission:run:improve"
    ],
    [
@@ -20657,6 +20731,7 @@
        "项目要求.分支",
        "待核对项.要求项",
        "待核对项.待核对原因",
+       "待核对项.原因类别",
        "待核对项.来源页面",
        "待核对项.发现时间",
        "学校.学校名称",
@@ -21548,6 +21623,7 @@
        "申请项目.分支选项",
        "待核对项.要求项",
        "待核对项.待核对原因",
+       "待核对项.原因类别",
        "待核对项.来源页面",
        "待核对项.发现时间",
        "项目要求.学制与修读方式",
@@ -22611,6 +22687,7 @@
       "writes": [
        "待核对项.要求项",
        "待核对项.待核对原因",
+       "待核对项.原因类别",
        "待核对项.来源页面",
        "待核对项.发现时间",
        "学校来源策略.学校公共页面",
@@ -24332,13 +24409,18 @@
    "fact.apply.pending_needs_consultant": {
     "aliases": [],
     "fields": {
-     "definition": "待核对的是截止日期、语言要求、材料要求或 PS 写作要求，而且适用这条项目要求的申请中有还没递交的，为是；其余为否（Q-266）。要求项涉及批次等子项的，按它所属的成员判断",
+     "definition": "原因类别是官网没写或不明确，待核对的是截止日期、语言要求、材料要求或 PS 写作要求，而且适用这条项目要求的申请中有还没递交的，为是；其余为否（Q-266、Q-329）。要求项涉及批次等子项的，按它所属的成员判断",
      "expr": {
       "cases": [
        {
         "value": "是",
         "when": {
          "all": [
+          [
+           "待核对项.原因类别",
+           "=",
+           "官网没写或不明确"
+          ],
           {
            "any": [
             [
@@ -24443,7 +24525,9 @@
     "owner": null,
     "refs": [
      "US-0402-AC4",
-     "Q-266"
+     "US-0402-AC8",
+     "Q-266",
+     "Q-329"
     ],
     "values": {
      "否": "否",
@@ -25464,6 +25548,14 @@
     "fields": {},
     "kind": "接口",
     "name": "notice_list",
+    "owner": null,
+    "refs": []
+   },
+   "interface:pending_causes": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "pending_causes",
     "owner": null,
     "refs": []
    },
@@ -27383,9 +27475,28 @@
     "refs": [
      "US-0402-AC4",
      "US-0402-AC5",
+     "US-0402-AC8",
      "US-0403-AC8",
-     "Q-215"
+     "Q-215",
+     "Q-329"
     ]
+   },
+   "obj.apply.pending_requirement_item/cause": {
+    "aliases": [],
+    "fields": {
+     "key": "cause",
+     "meaning": "决定由谁处理。页面取不到或读不出的，由后台维护人员处理。页面读到了，但官网没写、写得含糊，或者 AI 抽取的内容不能确认的，由顾问对照官网或网申系统核对。官网写清楚了，但现有的成员记不下的（如按页数限制篇幅），由模型负责人处理（US-0402-AC8）",
+     "type": "枚举"
+    },
+    "kind": "记录属性",
+    "name": "原因类别",
+    "owner": "obj.apply.pending_requirement_item",
+    "refs": [],
+    "values": {
+     "not_modeled": "业务定义表达不了",
+     "unclear": "官网没写或不明确",
+     "unreadable": "页面取不到或读不出"
+    }
    },
    "obj.apply.pending_requirement_item/found_at": {
     "aliases": [],
@@ -29530,6 +29641,16 @@
     },
     "kind": "权限",
     "name": "查看学校、项目和要求",
+    "owner": null,
+    "refs": []
+   },
+   "permission:program:read_pending_causes": {
+    "aliases": [],
+    "fields": {
+     "code": "program:read_pending_causes"
+    },
+    "kind": "权限",
+    "name": "查看官网问题",
     "owner": null,
     "refs": []
    },
@@ -34003,5 +34124,5 @@
    ]
   }
  ],
- "version": "model-v0+8e433f8"
+ "version": "model-v0+8e433f8+dirty"
 }
