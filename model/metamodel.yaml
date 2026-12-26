@@ -927,7 +927,7 @@ relations:
   - {key: trigger, name: 由…触发, from: [policy], to: [event], min: 0, max: n, at: trigger, meaning: 发生哪些事件时考虑发起，任一发生即触发, not_here: 定时发起的写 schedule, example: 新版本即检查内容 由 PS 新版本已产生 触发}
   - {key: then, name: 发起, from: [policy], to: [activity, scene], min: 1, max: 1, at: then, meaning: 发起什么。活动在事件所属的实例上执行，或在沿对象关系能到达、且条件成立的实例上执行, not_here: 同一次操作中一起完成的写在活动的结果, example: 新版本即检查内容 发起 检查 PS 内容}
   - {key: constrains, name: 约束, from: [constraint_rule], to: [activity, object], min: 1, max: n, at: applies_to, meaning: 规则限制哪些活动或对象。指向对象时，任何活动写入该对象都要检查, not_here: 条件中读取的对象由“条件引用”得出, example: 更正须给核实后的值 约束 核对单项要求}
-  - {key: protects, name: 保护, from: [constraint_rule], to: [object], min: 0, max: 1, at: protects, meaning: 规则不让哪个对象被改动，用于逐项检查时确定要剔除的行, not_here: 与约束的对象相同时不填, example: 月度同步不覆盖手动修正 保护 项目要求}
+  - {key: protects, name: 保护, from: [constraint_rule], to: [object], min: 0, max: 1, at: protects, meaning: 规则不让哪个对象被改动，用于逐项检查时确定要剔除的行, not_here: 与约束的对象相同时不填, example: 官网值不覆盖手动修正 保护 项目要求}
   - {key: enforced_by, name: 由…执行检查, from: [constraint_rule], to: [activity], min: 0, max: 1, at: enforced_by, meaning: 这条规则由哪个活动的前置条件负责检查，规则本身不再重复判断, not_here: 规则自己有 check 的不填, example: 不是待递交不得记已递交 由“记录已递交”执行检查}
   - {key: calculates, name: 适用于, from: [calculation_rule], to: [object], min: 1, max: n, at: applies_to, meaning: 计算或排序的是哪个对象, example: 稿件计数算法 适用于 PS 版本}
   - {key: of, name: 属于, from: [fact], to: [object], min: 1, max: 1, at: of, meaning: 结论说的是哪个对象, not_here: 计算时读取的其他对象由“条件引用”得出, example: 待递交 属于 申请}

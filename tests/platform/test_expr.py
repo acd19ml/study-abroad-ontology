@@ -39,3 +39,9 @@ def test_repeated_reports_only_the_outermost_condition():
 
 def test_repeated_ignores_a_single_comparison():
     assert X.repeated({"a": [["甲.一", "=", "是"]], "b": [["甲.一", "=", "是"]]}) == []
+
+
+def test_a_condition_names_the_relation_when_two_objects_have_several():
+    links = [("单", "收货人", "客户"), ("单", "付款人", "客户"), ("单", "包含", "行")]
+    said = X.ambiguous({"a": [["单.付款人", "已录入"]], "b": [{"exists": "单.客户", "where": ["客户.级别", "=", "高"]}], "c": [{"exists": "单.行"}]}, links)
+    assert len(said) == 1 and said[0].startswith("b ") and "收货人" in said[0] and "付款人" in said[0]

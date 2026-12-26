@@ -116,7 +116,7 @@ US-0403-AC2:
 US-0403-AC3:
   - {at: "GLOSSARY:每月同步官网", p: 与正在准备的申请相关时提醒顾问}
 US-0403-AC4:
-  - {at: rule.apply.sync_keeps_manual_correction, p: 月度同步不覆盖手动修正}
+  - {at: rule.apply.sync_keeps_manual_correction, p: 官网值不覆盖手动修正}
   - {at: act.apply.sync_official_site, p: 官网值与手动修正值不同时写冲突记录并提醒顾问人工确认，不静默处理}
   - {at: act.apply.confirm_conflict, p: 没核实的一直留在待处理}
   - {at: obj.apply.requirement_conflict, p: 人工确认后仍保留}
@@ -264,7 +264,7 @@ US-0701-AC3:
 US-0701-AC4:
   - {at: obj.apply.ps_writing_standard/内容, p: 起草、内容检查、生成追问清单时读取}
   - {at: act.apply.check_ps_content, p: 依据引用项目要求、背景事实或 PS 编写标准中的条目}
-  - {at: rel.apply.version_uses_standard, p: 依据的 PS 编写标准}
+  - {at: rel.apply.version_uses_standard, p: 依据}
   - {at: "GLOSSARY:PS 编写标准", p: 修改不需要改模型}
 US-0701-AC5:
   - {at: act.apply.draft_ps, p: 先生成写作任务单（官方要求决定写什么，编写标准决定怎样写好，真实性底线不退让）}
@@ -450,7 +450,7 @@ US-1103-AC1:
   - {at: obj.apply.application, p: "values: [准备中, 已递交, 已放弃]"}
   - {at: act.apply.record_intention, p: 客户选择申请的项目建立申请，状态为准备中}
 US-1103-AC2:
-  - {at: fact.apply.ready_to_submit, p: 申请材料清单的每一项都已确认}
+  - {at: fact.apply.ready_to_submit, p: 申请材料清单.全部确认 = 是}
 US-1103-AC3:
   - {at: act.apply.record_submitted, p: 学生本人在网申系统递交后，顾问在系统中确认记录}
   - {at: obj.apply.application, p: "from: 准备中, to: 已递交"}
@@ -558,7 +558,7 @@ BR-04:
   - {at: rule.apply.no_fabrication, p: 先做不受影响的部分，列出待核对的要求，由人工补充}
 BR-05:
   - {at: act.apply.sync_official_site, p: 差异直接生效，不需要先审核，并写差异记录}
-  - {at: rule.apply.sync_keeps_manual_correction, p: 月度同步不覆盖手动修正}
+  - {at: rule.apply.sync_keeps_manual_correction, p: 官网值不覆盖手动修正}
 BR-06:
   - {at: rule.apply.min_condition_official_only, p: 官网最低申请条件}
   - {at: act.apply.judge_eligibility, p: 判断不了保持未知}
@@ -640,7 +640,7 @@ BR-33:
   - {at: rule.apply.one_stream, p: 换分支按换项目处理}
 BR-34:
   - {at: obj.apply.application, p: "values: [准备中, 已递交, 已放弃]"}
-  - {at: fact.apply.ready_to_submit, p: 申请材料清单的每一项都已确认}
+  - {at: fact.apply.ready_to_submit, p: 申请材料清单.全部确认 = 是}
   - {at: obj.apply.application, p: "from: 准备中, to: 已递交"}
 BR-35:
   - {at: fact.apply.ready_to_submit, p: 使确认失效后自然变回准备中}

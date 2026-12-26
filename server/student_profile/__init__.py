@@ -18,7 +18,7 @@ RECORD = "act.apply.record_background_fact"
 CORRECT = "act.apply.correct_background_fact"
 ACTIVITIES = [CREATE, CORRECT_STUDENT, RECORD, CORRECT, EXTRACT]
 FACT = "背景事实"
-SOURCE = "事实依据的原文"  # 背景事实出发的多对多引用关系（Q-239）
+SOURCE = "依据"  # 背景事实出发的多对多引用关系（Q-239）
 
 
 def _now():

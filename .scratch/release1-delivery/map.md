@@ -52,7 +52,7 @@
 | [39](issues/39-names-to-llm.md) | 发给大模型前学生姓名换成代号，显示时换回（录入真实学生前） | resolved（评测待重跑） | 40 |
 | [40](issues/40-english-name.md) | 学生身份与英文姓名（录入真实学生前） | resolved（待走查） | — |
 | [41](issues/41-run-retention.md) | 运行记录的原文到期删除（录入真实学生前） | resolved（待走查） | — |
-| [42](issues/42-repeated-conditions.md) | 业务语义模型按元模型标准整理：重复的条件、关系（上线前） | ready-for-agent | — |
+| [42](issues/42-repeated-conditions.md) | 业务语义模型按元模型标准整理：重复的条件、关系（上线前） | resolved（待审阅；评测重跑在 11） | — |
 | [43](issues/43-system-inventories.md) | 由代码生成各模块的清单（上线前） | ready-for-agent | — |
 | [44](issues/44-tidy-documents.md) | 按标准整理现有文档，检查 PRD（上线前） | ready-for-agent | 43 |
 | [45](issues/45-ask-ai-run.md) | 问 AI：继续与重试、完整判断、会话中的变化（上线前） | resolved（待走查；评测重跑在 11） | 40、39 |

@@ -525,7 +525,7 @@ activities:
     - {attribute: 背景事实.内容}
     - {attribute: 背景事实.来源}
     - {attribute: 背景事实.出处, meaning: 从原文提取的提供}
-    - {attribute: 背景事实.事实依据的原文, meaning: 从原文提取的提供}
+    - {attribute: 背景事实.依据, meaning: 从原文提取的提供}
     - {attribute: 背景事实.成绩类型, meaning: 类别为成绩时提供}
     - {attribute: 背景事实.成绩项, meaning: 类别为成绩时提供}
     - {attribute: 背景事实.分值, meaning: 类别为成绩时提供}
@@ -534,9 +534,9 @@ activities:
     - {attribute: 背景事实.成绩单编号, meaning: 成绩文件上有时提供}
     - {attribute: 背景事实.考试类别, meaning: 雅思成绩提供}
   post:
-    effect: 新增一条背景事实，记下事实依据的原文。同一成绩项已有的直接覆盖，不再被任何事实依据的旧背景原文连同原始文件删除（Q-186、Q-188、Q-239）
+    effect: 新增一条背景事实，记下依据的背景原文。同一成绩项已有的直接覆盖，不再被任何事实依据的旧背景原文连同原始文件删除（Q-186、Q-188、Q-239）
     creates: [obj.apply.background_fact]
-    writes: [背景事实.编号, 背景事实.类别, 背景事实.内容, 背景事实.成绩类型, 背景事实.成绩项, 背景事实.分值, 背景事实.考试日期, 背景事实.签发日期, 背景事实.成绩单编号, 背景事实.考试类别, 背景事实.来源, 背景事实.出处, 背景事实.事实依据的原文]
+    writes: [背景事实.编号, 背景事实.类别, 背景事实.内容, 背景事实.成绩类型, 背景事实.成绩项, 背景事实.分值, 背景事实.考试日期, 背景事实.签发日期, 背景事实.成绩单编号, 背景事实.考试类别, 背景事实.来源, 背景事实.出处, 背景事实.依据]
     removes: [obj.apply.background_source_text]
     emits: [evt.apply.background_fact_changed]
   refs: [BR-11, US-0602, US-0603, US-0606, B4, Q-022, B12, Q-094, Q-239]
@@ -586,11 +586,11 @@ activities:
     - {attribute: 背景事实.内容}
     - {attribute: 背景事实.分值, meaning: 更正成绩时提供}
     - {attribute: 背景事实.出处, meaning: 从原文提取的提供}
-    - {attribute: 背景事实.事实依据的原文, meaning: 从原文提取的提供}
+    - {attribute: 背景事实.依据, meaning: 从原文提取的提供}
   post:
     effect: 更正已有事实并保留更正记录，记下更正所依据的原文（Q-239）
     creates: [obj.apply.background_fact_correction]
-    writes: [背景事实.内容, 背景事实.分值, 背景事实.出处, 更正记录.更正时间, 更正记录.旧内容, 更正记录.新内容, 背景事实.事实依据的原文]
+    writes: [背景事实.内容, 背景事实.分值, 背景事实.出处, 更正记录.更正时间, 更正记录.旧内容, 更正记录.新内容, 背景事实.依据]
     emits: [evt.apply.background_fact_changed]
   refs: [US-0606, B6, Q-052, Q-238, Q-239]
 

@@ -8,3 +8,4 @@ role.apply.student: 业务术语 term.apply.t01 申请人（Q-298）
 role.apply.client: 业务术语 term.apply.t42 客户（Q-298）
 rel.apply.correction_made_by: 记录属性 obj.apply.manual_correction/corrected_by（Q-298）
 rel.apply.student_responsible_consultant: 记录属性 obj.apply.student/responsible_consultant（Q-298）
+rule.apply.verify_keeps_manual_correction: rule.apply.sync_keeps_manual_correction，同一条规则约束两个活动（Q-328）

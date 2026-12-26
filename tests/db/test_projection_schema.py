@@ -75,4 +75,4 @@ def test_transitions_and_policies_carry_their_conditions():
     assert len(with_when) == 7  # 与活动的前置条件相同的不重复写（Q-284）
     assert all(t["to"] in PROJ["objects"][n]["members"]["状态"]["values"]
                for n, o in PROJ["objects"].items() for t in (o.get("states") or {}).get("transitions", []))
-    assert sum(1 for p in PROJ["policies"] if p.get("when")) == 6
+    assert sum(1 for p in PROJ["policies"] if p.get("when")) == 5  # 与活动的前置条件相同的不重复写（Q-328）

@@ -41,18 +41,18 @@ rules:
   refs: [BR-43, US-0401-AC2, Q-266, Q-270]
 
 - id: rule.apply.sync_keeps_manual_correction
-  name: 月度同步不覆盖手动修正
+  name: 官网值不覆盖手动修正
   status: active
   use: constraint
-  applies_to: act.apply.sync_official_site
+  applies_to: [act.apply.sync_official_site, act.apply.verify_requirement_item]
   condition: 该要求项有手动修正记录
   check: {"exists": "项目要求.手动修正记录", "where": ["手动修正记录.修正的要求项", "=", {"ref": "参数.要求项"}]}
   params: {"要求项": {"by": "调用方输入"}}
   result: deny
   scope: 逐项
   protects: obj.apply.program_requirement
-  description: 拒绝的是覆盖
-  refs: [BR-31, US-0403-AC4, B11, Q-092, Q-232, Q-237]
+  description: 拒绝的是覆盖；与官网值不一致时记冲突，交人工确认
+  refs: [BR-31, US-0403-AC4, B11, Q-092, Q-215, Q-232, Q-233, Q-237, Q-328]
 
 - id: rule.apply.sync_keeps_verified_item
   name: 同步不重列顾问核对过的项
@@ -67,19 +67,6 @@ rules:
   protects: obj.apply.pending_requirement_item
   description: 拒绝的是再次登记待核对；官网取到了值照常写入，与核对值不同写差异记录
   refs: [Q-237, US-0404-AC4, Q-254]
-
-- id: rule.apply.verify_keeps_manual_correction
-  name: 核对单项不覆盖手动修正
-  status: active
-  use: constraint
-  applies_to: act.apply.verify_requirement_item
-  condition: 该要求项有手动修正记录
-  check: {"exists": "项目要求.手动修正记录", "where": ["手动修正记录.修正的要求项", "=", {"ref": "参数.要求项"}]}
-  params: {"要求项": {"by": "调用方输入"}}
-  result: deny
-  scope: 逐项
-  description: 拒绝的是覆盖；与官网核实值不一致时冲突交人工确认
-  refs: [US-0403-AC4, Q-215, Q-232, Q-233]
 
 - id: rule.apply.confirm_needs_verified_value
   name: 没有核实过的原值不能确认原值
@@ -483,7 +470,5 @@ policies:
   name: 学生自改稿未通过规则检查
   status: active
   trigger: [evt.apply.ps_checked]
-  when: PS 版本.来源 = 学生自改，且 PS 版本.状态 = 检查不合格
-  when_check: {"all": [["PS 版本.来源", "=", "学生自改"], ["PS 版本.状态", "=", "检查不合格"]]}
   then: scn.apply.student_edit_failed
-  refs: [US-0705-AC7, Q-095]
+  refs: [US-0705-AC7, Q-095, Q-328]

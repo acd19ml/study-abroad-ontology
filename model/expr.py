@@ -106,6 +106,21 @@ def repeated(exprs: dict[str, list]) -> list[list[str]]:
                   if len(ids) > 1 and not any(where[o] == ids for o in inside[key]))
 
 
+def ambiguous(exprs: dict[str, list], relations: list[tuple[str, str, str]]) -> list[str]:
+    """元素编号 -> 它的条件；relations：(起点对象, 关系名称, 终点对象)。两个对象之间有几条关系，条件却只写对方名称的，返回说明。"""
+    between: dict[frozenset, list[str]] = {}
+    for a, name, b in relations:
+        between.setdefault(frozenset((a, b)), []).append(name)
+    out = []
+    for owner, items in exprs.items():
+        for ref in dict.fromkeys(r for c in items for r, _ in refs(c)):
+            head, _, tail = ref.partition(".")
+            names = between.get(frozenset((head, tail)), []) if tail else []
+            if len(names) > 1 and tail not in names:
+                out.append(f"{owner} 的“{ref}”：两个对象之间有{'、'.join(names)}几条关系，写明是哪一条")
+    return out
+
+
 # ---------- 求值 ----------
 
 class Situation:

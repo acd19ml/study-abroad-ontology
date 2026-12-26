@@ -15,21 +15,21 @@
 
 ```mermaid
 erDiagram
-  school ||--o| school_source_policy : "学校的来源策略"
-  school ||--o{ program : "项目所属学校"
+  school ||--o| school_source_policy : "包含"
+  school ||--o{ program : "开设"
   program ||--o{ program_stream : "申请项目"
-  program ||--o{ program_requirement : "项目有各申请季的要求"
-  program_requirement ||--o{ requirement_item_source : "要求的要求项出处"
-  program_requirement ||--o{ pending_requirement_item : "要求的待核对项"
-  program_requirement ||--o{ requirement_material : "要求的材料要求"
-  program_requirement ||--o{ application_round : "要求的申请批次"
-  program_requirement ||--o{ min_condition_item : "要求的最低申请条件项"
-  program_requirement ||--o{ language_score_requirement : "要求的语言成绩要求"
-  program_requirement ||--o{ document_requirement : "要求的文书要求"
-  program_requirement ||--o{ manual_correction : "要求的手动修正"
+  program ||--o{ program_requirement : "包含"
+  program_requirement ||--o{ requirement_item_source : "包含"
+  program_requirement ||--o{ pending_requirement_item : "包含"
+  program_requirement ||--o{ requirement_material : "包含"
+  program_requirement ||--o{ application_round : "包含"
+  program_requirement ||--o{ min_condition_item : "包含"
+  program_requirement ||--o{ language_score_requirement : "包含"
+  program_requirement ||--o{ document_requirement : "包含"
+  program_requirement ||--o{ manual_correction : "包含"
   app_user ||--o{ manual_correction : "修正人"
-  program_requirement ||--o{ requirement_conflict : "要求的冲突记录"
-  program_requirement ||--o{ requirement_change : "要求的差异记录"
+  program_requirement ||--o{ requirement_conflict : "包含"
+  program_requirement ||--o{ requirement_change : "包含"
   school {
     uuid id PK
     text school_name UK "学校名称"
@@ -39,13 +39,13 @@ erDiagram
   }
   school_source_policy {
     uuid id PK
-    uuid school_id FK,UK "学校的来源策略"
+    uuid school_id FK,UK "包含"
     text priority "来源优先规则"
     text[] common_pages "学校公共页面"
   }
   program {
     uuid id PK
-    uuid school_id FK,UK "项目所属学校"
+    uuid school_id FK,UK "开设"
     text program_name UK "项目名称"
     text program_name_en "项目英文名称 可空"
     text[] program_page "官网页面集合"
@@ -59,7 +59,7 @@ erDiagram
   }
   program_requirement {
     uuid id PK
-    uuid program_id FK,UK "项目有各申请季的要求"
+    uuid program_id FK,UK "包含"
     text season UK "申请季"
     text stream FK,UK "分支"
     text min_requirements "最低申请条件 可空"
@@ -93,7 +93,7 @@ erDiagram
   }
   requirement_item_source {
     uuid id PK
-    uuid program_requirement_id FK,UK "要求的要求项出处"
+    uuid program_requirement_id FK,UK "包含"
     text item UK "要求项"
     text source_page "来源页面"
     text source_scope "来源范围 可空"
@@ -103,7 +103,7 @@ erDiagram
   }
   pending_requirement_item {
     uuid id PK
-    uuid program_requirement_id FK,UK "要求的待核对项"
+    uuid program_requirement_id FK,UK "包含"
     text item UK "要求项"
     text reason "待核对原因"
     text source_page "来源页面 可空"
@@ -111,7 +111,7 @@ erDiagram
   }
   requirement_material {
     uuid id PK
-    uuid program_requirement_id FK,UK "要求的材料要求"
+    uuid program_requirement_id FK,UK "包含"
     text material UK "材料"
     text category "类别"
     integer copies "份数 可空"
@@ -120,7 +120,7 @@ erDiagram
   }
   application_round {
     uuid id PK
-    uuid program_requirement_id FK,UK "要求的申请批次"
+    uuid program_requirement_id FK,UK "包含"
     text round_name UK "批次名称"
     text applicant_scope "适用申请人 可空"
     date opens_on "开放日期 可空"
@@ -130,13 +130,13 @@ erDiagram
   }
   min_condition_item {
     uuid id PK
-    uuid program_requirement_id FK,UK "要求的最低申请条件项"
+    uuid program_requirement_id FK,UK "包含"
     text score_item UK "成绩项"
     numeric min_value "最低值"
   }
   language_score_requirement {
     uuid id PK
-    uuid program_requirement_id FK,UK "要求的语言成绩要求"
+    uuid program_requirement_id FK,UK "包含"
     text exam UK "考试"
     text min_score "最低分"
     text validity "成绩有效期 可空"
@@ -144,7 +144,7 @@ erDiagram
   }
   document_requirement {
     uuid id PK
-    uuid program_requirement_id FK,UK "要求的文书要求"
+    uuid program_requirement_id FK,UK "包含"
     text document_name UK "文书名称"
     text necessity "是否必交 可空"
     text points "写作要点 可空"
@@ -154,7 +154,7 @@ erDiagram
   }
   manual_correction {
     uuid id PK
-    uuid program_requirement_id FK,UK "要求的手动修正"
+    uuid program_requirement_id FK,UK "包含"
     text corrected_item UK "修正的要求项"
     text corrected_value "修正值"
     text source "来源"
@@ -163,7 +163,7 @@ erDiagram
   }
   requirement_conflict {
     uuid id PK
-    uuid program_requirement_id FK,UK "要求的冲突记录"
+    uuid program_requirement_id FK,UK "包含"
     text item UK "要求项"
     timestamptz found_at UK "发现时间"
     text official_value "官网值"
@@ -173,7 +173,7 @@ erDiagram
   }
   requirement_change {
     uuid id PK
-    uuid program_requirement_id FK,UK "要求的差异记录"
+    uuid program_requirement_id FK,UK "包含"
     text item UK "要求项"
     text old_value "旧值"
     text new_value "新值"
@@ -191,10 +191,10 @@ erDiagram
 ```mermaid
 erDiagram
   app_user ||--o{ student : "负责顾问"
-  student ||--o{ background_source_text : "学生的背景原文"
+  student ||--o{ background_source_text : "包含"
   stored_file |o--o{ background_source_text : "原始文件"
-  student ||--o{ background_fact : "学生的背景事实"
-  background_fact ||--o{ background_fact_correction : "事实的更正记录"
+  student ||--o{ background_fact : "包含"
+  background_fact ||--o{ background_fact_correction : "包含"
   background_fact ||--o{ background_fact__background_source_text : "背景事实"
   background_source_text ||--o{ background_fact__background_source_text : "背景原文"
   app_user {
@@ -215,7 +215,7 @@ erDiagram
   }
   background_source_text {
     uuid id PK
-    uuid student_id FK,UK "学生的背景原文"
+    uuid student_id FK,UK "包含"
     timestamptz pasted_at UK "粘贴时间"
     text text "原文"
     text source "来源"
@@ -223,7 +223,7 @@ erDiagram
   }
   background_fact {
     uuid id PK
-    uuid student_id FK,UK "学生的背景事实"
+    uuid student_id FK,UK "包含"
     text fact_no UK "编号"
     text category "类别"
     text score_type "成绩类型 可空"
@@ -239,7 +239,7 @@ erDiagram
   }
   background_fact_correction {
     uuid id PK
-    uuid background_fact_id FK,UK "事实的更正记录"
+    uuid background_fact_id FK,UK "包含"
     timestamptz corrected_at UK "更正时间"
     text old_content "旧内容 可空"
     text new_content "新内容"
@@ -259,19 +259,19 @@ erDiagram
 
 ```mermaid
 erDiagram
-  program_requirement ||--o{ requirement_material : "要求的材料要求"
-  program_requirement ||--o{ application_round : "要求的申请批次"
-  student ||--o{ application : "申请属于学生"
-  program_requirement ||--o{ application : "申请适用的要求"
+  program_requirement ||--o{ requirement_material : "包含"
+  program_requirement ||--o{ application_round : "包含"
+  student ||--o{ application : "属于"
+  program_requirement ||--o{ application : "适用"
   application_round |o--o{ application : "目标批次"
-  application ||--o{ application_submit_correction : "申请的递交记录改正"
-  application ||--o| material_checklist : "申请材料清单"
-  material_checklist ||--o{ checklist_item : "清单的各项"
+  application ||--o{ application_submit_correction : "包含"
+  application ||--o| material_checklist : "包含"
+  material_checklist ||--o{ checklist_item : "包含"
   ps_version |o--o{ checklist_item : "最终版本"
-  application ||--o| ps_document : "申请的项目最终稿"
-  ps_document ||--o{ ps_version : "稿件的版本"
+  application ||--o| ps_document : "用于"
+  ps_document ||--o{ ps_version : "包含"
   stored_file |o--o{ ps_version : "原始文件"
-  ps_version ||--o{ ps_answer : "版本的回答"
+  ps_version ||--o{ ps_answer : "包含"
   ps_version ||--o| fact_ps_over_limit : "PS 版本"
   student {
     uuid id PK
@@ -286,7 +286,7 @@ erDiagram
   }
   program_requirement {
     uuid id PK
-    uuid program_id FK,UK "项目有各申请季的要求"
+    uuid program_id FK,UK "包含"
     text season UK "申请季"
     text stream FK,UK "分支"
     text min_requirements "最低申请条件 可空"
@@ -320,7 +320,7 @@ erDiagram
   }
   requirement_material {
     uuid id PK
-    uuid program_requirement_id FK,UK "要求的材料要求"
+    uuid program_requirement_id FK,UK "包含"
     text material UK "材料"
     text category "类别"
     integer copies "份数 可空"
@@ -329,7 +329,7 @@ erDiagram
   }
   application_round {
     uuid id PK
-    uuid program_requirement_id FK,UK "要求的申请批次"
+    uuid program_requirement_id FK,UK "包含"
     text round_name UK "批次名称"
     text applicant_scope "适用申请人 可空"
     date opens_on "开放日期 可空"
@@ -339,9 +339,9 @@ erDiagram
   }
   application {
     uuid id PK
-    uuid student_id FK,UK "申请属于学生"
+    uuid student_id FK,UK "属于"
     uuid program_id FK,UK "申请项目"
-    uuid program_requirement_id FK "申请适用的要求"
+    uuid program_requirement_id FK "适用"
     uuid target_round_id FK "目标批次 可空"
     text season FK,UK "申请季"
     text selected_stream FK "所选分支 可空"
@@ -354,17 +354,17 @@ erDiagram
   }
   application_submit_correction {
     uuid id PK
-    uuid application_id FK,UK "申请的递交记录改正"
+    uuid application_id FK,UK "包含"
     timestamptz corrected_at UK "改正时间"
     text reason "原因"
   }
   material_checklist {
     uuid id PK
-    uuid application_id FK,UK "申请材料清单"
+    uuid application_id FK,UK "包含"
   }
   checklist_item {
     uuid id PK
-    uuid material_checklist_id FK,UK "清单的各项"
+    uuid material_checklist_id FK,UK "包含"
     uuid final_version_id FK "最终版本 可空"
     text material UK "材料"
     text kind "清单项类型"
@@ -372,11 +372,11 @@ erDiagram
   }
   ps_document {
     uuid id PK
-    uuid application_id FK,UK "申请的项目最终稿"
+    uuid application_id FK,UK "用于"
   }
   ps_version {
     uuid id PK
-    uuid ps_document_id FK,UK "稿件的版本"
+    uuid ps_document_id FK,UK "包含"
     integer version_no UK "版本号"
     text language "语言"
     text origin "来源"
@@ -391,7 +391,7 @@ erDiagram
   }
   ps_answer {
     uuid id PK
-    uuid ps_version_id FK,UK "版本的回答"
+    uuid ps_version_id FK,UK "包含"
     integer seq UK "序号"
     text answer_text "回答正文"
     integer word_count "词数"

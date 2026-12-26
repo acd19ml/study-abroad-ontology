@@ -247,6 +247,9 @@ def check_exprs(els):
             err("受限表达式", f"{name}.when_check：{ex}")
     by_element = {e["id"]: [e[k] for k in ("check", "expr", "pre_check", "when_check") if e.get(k) is not None]
                   + [t["when_check"] for t in (e.get("states") or {}).get("transitions", []) if t.get("when_check")] for e in els.values()}
+    linked = [(els[r["from"]]["name"], r["name"], els[r["to"]]["name"]) for r in els.values() if r["_type"] == "relation" and r["from"] in els and r["to"] in els]
+    for said in X.ambiguous(by_element, linked):
+        err("受限表达式", said)
     same = X.repeated(by_element)
     if same:
         warnings.append(f"相同的条件写在多个元素中，按元模型标准判断是否合并（{len(same)}）：" + "；".join("、".join(x) for x in same))
