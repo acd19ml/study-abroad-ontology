@@ -60,8 +60,8 @@ def test_retrying_a_creation_with_the_same_key_returns_the_first_receipt(client)
 def test_another_consultants_student_of_the_same_name_neither_blocks_nor_shows(client):
     with psycopg.connect(client.app.state.db_url, autocommit=True) as db:
         other = db.execute("INSERT INTO app_user (login, password_hash, roles) VALUES ('other', 'x', '{consultant}') RETURNING id").fetchone()[0]
-        db.execute("INSERT INTO student (name, distinction, created_on, study_status, responsible_consultant_id, model_version)"
-                   " VALUES ('林晓', '', '2026-12-20', 'undergraduate', %s, 't')", (other,))
+        db.execute("INSERT INTO student (name, distinction, created_on, study_status, applicant_type, responsible_consultant_id, model_version)"
+                   " VALUES ('林晓', '', '2026-12-20', 'undergraduate', 'non_local', %s, 't')", (other,))
     sid = _id(_create(client, "林晓"))
     assert [(s["id"], s["shown_name"]) for s in client.get("/api/students").json()["students"]] == [(sid, "林晓")]
 
@@ -111,3 +111,29 @@ def test_the_observatory_shows_a_code_instead_of_a_students_name(client):
     names = [d["request"]["inputs"]["姓名"] for d in seen if (d["request"] or {}).get("inputs", {}).get("姓名")]
     assert f"学生-{made[:6]}" in names and all(n.startswith("学生-") for n in names)
     assert "周测" not in str(runs) + str(seen)
+
+
+def test_a_new_student_is_non_local_unless_said_otherwise(client):
+    d = client.get(f"/api/students/{_id(_create(client, '林晓'))}").json()
+    assert (d["applicant_type"], d["surname_en"], d["given_name_en"]) == ("non_local", None, None)
+
+
+def test_correcting_a_student_replaces_the_three_values_together(client):
+    sid = _id(_create(client, "林晓", applicant_type="local", surname_en=" Lin ", given_name_en="Xiao"))
+    d = client.get(f"/api/students/{sid}").json()
+    assert (d["applicant_type"], d["surname_en"], d["given_name_en"]) == ("local", "Lin", "Xiao")
+    r = client.post(f"/api/students/{sid}/corrections", json={"applicant_type": "non_local", "surname_en": "Lam", "given_name_en": " "})
+    assert r.status_code == 200, r.text
+    d = client.get(f"/api/students/{sid}").json()
+    assert (d["applicant_type"], d["surname_en"], d["given_name_en"]) == ("non_local", "Lam", None)
+
+
+def test_every_english_name_ever_entered_is_hidden_in_either_order(client):
+    """改掉的旧写法在运行记录中还有，也要隐去（模块设计 2.3）。"""
+    from server.observe.mask import mask_of
+    sid = _id(_create(client, "林晓", surname_en="Lin", given_name_en="Xiao Yu"))
+    client.post(f"/api/students/{sid}/corrections", json={"applicant_type": "non_local", "surname_en": "Lam", "given_name_en": "Hiu"})
+    code = f"学生-{sid[:6]}"
+    with psycopg.connect(client.app.state.db_url) as db:
+        hide = mask_of(client.app.state.registry, db)
+    assert hide("I am Xiaoyu Lin. LAM Hiu wrote this. 林晓") == f"I am {code}. {code} wrote this. {code}"

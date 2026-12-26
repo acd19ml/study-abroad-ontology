@@ -8,7 +8,7 @@ import { StudentDetail } from "./StudentDetail";
 
 const FACT = "obj.apply.background_fact";
 const labels: Labels = {
-  elements: { "act.apply.create_student": { name: "建学生甲" }, "act.apply.extract_background_facts": { name: "提取甲" } },
+  elements: { "act.apply.create_student": { name: "建学生甲" }, "act.apply.correct_student": { name: "更正学生甲" }, "act.apply.extract_background_facts": { name: "提取甲" } },
   members: {
     [`${FACT}/category`]: { name: "类别甲", values: { experience: "经历甲", grade: "成绩甲", award_skill: "获奖甲", interest_motivation: "兴趣甲" } },
     [`${FACT}/content`]: { name: "内容甲" },
@@ -17,6 +17,7 @@ const labels: Labels = {
     ["obj.apply.student/distinction"]: { name: "区分说明甲" },
     ["obj.apply.student/study_status"]: { name: "学业状态甲", values: { undergraduate: "在读本科甲", graduated: "已毕业甲" } },
     ["obj.apply.student/name"]: { name: "姓名" },
+    ["obj.apply.student/applicant_type"]: { name: "身份甲", meaning: "怎样算本地的说明", values: { local: "本地甲", non_local: "非本地甲" } },
   },
 };
 
@@ -54,6 +55,7 @@ const GRADE = { ...FACT1, id: "f2", fact_no: "2", category: "grade", content: "�
   score_item: "雅思总分", score: 7.5, test_date: "2026-03-14", source: "student_file", source_texts: ["t2"] };
 const DETAIL = {
   id: "s1", name: "林晓", created_on: "2027-01-10", study_status: "undergraduate", responsible_consultant: "demo", row_version: 1,
+  applicant_type: "non_local", surname_en: null, given_name_en: null,
   facts: [{ category: "experience", facts: [FACT1] }, { category: "grade", facts: [GRADE] }],
   source_texts: [{ id: "t1", pasted_at: "2027-01-10T12:00:00+00:00", text: "学生口述原文", source: "student_verbal", file: null },
     { id: "t2", pasted_at: "2027-01-09T12:00:00+00:00", text: "成绩单文字", source: "student_file", file: "file1" }],
@@ -100,7 +102,7 @@ test("list shows each student with the application count and creates a student w
   await userEvent.click(screen.getByLabelText("学业状态甲"));
   await userEvent.click(await screen.findByTitle("在读本科甲"));
   await userEvent.click(screen.getByRole("button", { name: /确\s*定/ }));
-  expect(calls.find((c) => c.method === "POST")).toMatchObject({ path: "/api/students", body: { name: "周远", study_status: "undergraduate" } });
+  expect(calls.find((c) => c.method === "POST")).toMatchObject({ path: "/api/students", body: { name: "周远", study_status: "undergraduate", applicant_type: "non_local", surname_en: null } });
 });
 
 test("a name already used lists the students who have it and asks for a distinction before creating another", async () => {
@@ -214,4 +216,22 @@ test("the test module and report number read from a score report show in the dra
     expect(within(box).getByText("学术甲")).toBeTruthy();
     expect(box.textContent).toContain("26CN000001");
   }
+});
+
+test("changing the identity lists the applications it affects before anything is saved", async () => {
+  const affected = { id: "a1", title: "林晓 · 某大学 新闻学硕士", link: "/applications/a1", target_round: { round_name: "第一批", closes_on: "2027-01-10" },
+    target_suits: false, suggested_round: { round_name: "第二批", closes_on: "2027-02-10" }, rounds_distinguished: true };
+  serve(detailServer((method, path) => (path.endsWith("/applicant-type-impact") ? [200, { applications: [affected] }] : [200, { written: {}, method }])));
+  page("/students/s1");
+  await userEvent.click(await screen.findByRole("button", { name: "更正学生甲" }));
+  expect(await screen.findByText("怎样算本地的说明")).toBeTruthy();
+  expect(calls.some((c) => c.path.includes("impact"))).toBe(false);
+  await userEvent.click(screen.getByRole("radio", { name: "本地甲" }));
+  expect(await screen.findByText("改后不适用")).toBeTruthy();
+  expect(screen.getByText(/建议改选 第二批/)).toBeTruthy();
+  expect(calls.some((c) => c.method === "POST")).toBe(false);
+  await userEvent.type(screen.getByLabelText("英文姓"), "Lin");
+  await userEvent.click(screen.getByRole("button", { name: /保\s*存/ }));
+  await waitFor(() => expect(calls.find((c) => c.method === "POST")).toMatchObject({ path: "/api/students/s1/corrections",
+    body: { applicant_type: "local", surname_en: "Lin", given_name_en: null } }));
 });

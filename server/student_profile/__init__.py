@@ -13,9 +13,10 @@ from server.student_profile import queries
 from server.student_profile.extract import EXTRACT
 
 CREATE = "act.apply.create_student"
+CORRECT_STUDENT = "act.apply.correct_student"
 RECORD = "act.apply.record_background_fact"
 CORRECT = "act.apply.correct_background_fact"
-ACTIVITIES = [CREATE, RECORD, CORRECT, EXTRACT]
+ACTIVITIES = [CREATE, CORRECT_STUDENT, RECORD, CORRECT, EXTRACT]
 FACT = "背景事实"
 SOURCE = "事实依据的原文"  # 背景事实出发的多对多引用关系（Q-239）
 
@@ -35,11 +36,19 @@ def register(reg: Registry, projection, clock=None, llm_client=None, db_url=None
     reg.provides(extract.TEMPLATE, ADAPTER)(extract.template_provider(db_url))
     reg.provides(extract.AI, MODEL)(extract.ai_provider(llm_client))
 
+    def identity(i) -> dict:
+        return {"applicant_type": i["学生身份"], "surname_en": i.get("英文姓"), "given_name_en": i.get("英文名")}
+
+    @reg.handles(CORRECT_STUDENT)
+    def correct_student(ctx):
+        """三项一起改为提交的值，不留历史，不改申请（Q-307）。"""
+        return Writes(rows=[Row("student", ctx.request.target[1], identity(ctx.request.inputs))])
+
     @reg.handles(CREATE)
     def create(ctx):
         i = ctx.request.inputs
         return Writes(rows=[Row("student", None, {
-            "name": i["姓名"], "distinction": i.get("区分说明") or "", "study_status": i["学业状态"],
+            "name": i["姓名"], "distinction": i.get("区分说明") or "", "study_status": i["学业状态"], **identity(i),
             "created_on": local_day(clock()), "responsible_consultant_id": ctx.request.actor[0]})])
 
     def changed(p, values, old=None) -> dict:
@@ -60,7 +69,7 @@ def register(reg: Registry, projection, clock=None, llm_client=None, db_url=None
 
     @reg.handles(RECORD)
     def record(ctx):
-        """新增一条背景事实：编号为该学生下一个序号（模块设计 2.3），记下依据的原文。
+        """新增一条背景事实：编号为该学生下一个序号（模块设计 2.5），记下依据的原文。
         成绩类同一成绩项只留一条：已有的直接覆盖分值、日期等，不新建、不记更正记录（Q-186、Q-188）；
         旧事实与旧原文的关联解除，旧原文不再被任何事实依据时删除（Q-239）。"""
         sid = ctx.request.target[1]

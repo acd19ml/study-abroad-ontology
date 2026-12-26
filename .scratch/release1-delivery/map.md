@@ -50,7 +50,7 @@
 | [37](issues/37-supervisor.md) | 主管角色：查看全部学生，修改仍限自己负责的 | resolved | 36 |
 | [38](issues/38-observe-fixes.md) | 观测台：修正走查发现的问题，默认只看 AI 运行 | resolved | 37 |
 | [39](issues/39-names-to-llm.md) | 发给大模型前学生姓名换成代号，显示时换回（录入真实学生前） | needs-info（见 Q-302、Q-303） | 40 |
-| [40](issues/40-english-name.md) | 学生的英文姓名（录入真实学生前） | needs-info（见 Q-302、Q-303） | — |
+| [40](issues/40-english-name.md) | 学生身份与英文姓名（录入真实学生前） | resolved（待走查） | — |
 | [41](issues/41-run-retention.md) | 运行记录的原文到期删除（录入真实学生前） | needs-info（见 Q-302、Q-303） | — |
 | [42](issues/42-repeated-conditions.md) | 业务语义模型按元模型标准整理：重复的条件、关系（上线前） | ready-for-agent | — |
 | [43](issues/43-system-inventories.md) | 由代码生成各模块的清单（上线前） | ready-for-agent | — |

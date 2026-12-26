@@ -9,6 +9,9 @@ library:   # 顾问在项目知识库中做的核对和修正
 students:
 - name: 沈一诺
   consultant: trial
+  applicant_type: local
+  surname_en: Shen
+  given_name_en: Yinuo
   study_status: undergraduate
   shows: 刚建档：只有口述的经历，粘贴的聊天记录提取出草稿，等顾问逐条确认；还没有申请
   facts:
@@ -22,6 +25,8 @@ students:
 
 - name: 陆子昂
   consultant: trial
+  surname_en: Lu
+  given_name_en: Ziang
   study_status: undergraduate
   shows: 稿件检查：一篇超过词数上限，检查不合格；另一篇合格，等学生最终确认
   facts:

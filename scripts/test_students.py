@@ -64,7 +64,8 @@ class Client:
 
 def add_student(c: Client, db, s: dict) -> None:
     sid = c.call("create_student", "/api/students", name=s["name"], study_status=s["study_status"],
-                 distinction=s.get("distinction"))["written"]["student"][0]
+                 distinction=s.get("distinction"),
+                 **{k: s[k] for k in ("applicant_type", "surname_en", "given_name_en") if k in s})["written"]["student"][0]
     for f in s.get("facts", []):
         got = c.call("record_background_fact", f"/api/students/{sid}/background-facts", **{k: v for k, v in f.items() if k != "correction"})
         if f.get("correction"):

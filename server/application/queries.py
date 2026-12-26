@@ -16,6 +16,8 @@ FACTS = {"round_window": "fact.apply.round_window", "ready_to_submit": "fact.app
          "materials_finalized": "fact.apply.materials_finalized", "eligibility": "fact.apply.eligibility"}
 CONFIRM = "act.apply.record_checklist_confirmation"
 CHANGE = "obj.apply.requirement_change"
+ROUND, STUDENT, WHO = "申请批次", "学生", "学生.学生身份"
+SUITS = "fact.apply.round_suits_student"
 APPLICATION, PROGRAM = "obj.apply.application", "obj.apply.program"
 
 APP_COLS = ("id", "student_id", "program_id", "program_name", "school_name", "season", "selected_stream",
@@ -49,6 +51,11 @@ def target_round(conn, aid) -> dict | None:
                     " JOIN application_round r ON r.id = a.target_round_id WHERE a.id = %s", (aid,),
               ("id", "round_name", "opens_on", "closes_on", "rolling"))
     return r[0] if r else None
+
+
+@reads("application_round")
+def round_of(conn, rid) -> dict:
+    return _rows(conn, "SELECT id, round_name, closes_on FROM application_round WHERE id = %s", (rid,), ("id", "round_name", "closes_on"))[0]
 
 
 @reads("program", "school", "application_round", "ps_version")
@@ -117,12 +124,12 @@ def unseen_changes(conn, aid) -> list[dict]:
 
 
 @reads("application_round")
-def next_round(conn, aid, today) -> dict | None:
-    """还没截止的最早一批，目标批次截止时提示改选用。"""
-    r = _rows(conn, "SELECT r.id, r.round_name, r.closes_on FROM application a JOIN application_round r"
-                    " ON r.program_requirement_id = a.program_requirement_id WHERE a.id = %s AND r.closes_on >= %s"
-                    " ORDER BY r.closes_on, r.round_name LIMIT 1", (aid, today), ("id", "round_name", "closes_on"))
-    return r[0] if r else None
+def next_round(conn, aid, today, suits) -> dict | None:
+    """还没截止的最早一批，目标批次截止时提示改选用；只取适用于该学生的。"""
+    rows = _rows(conn, "SELECT r.id, r.round_name, r.closes_on FROM application a JOIN application_round r"
+                       " ON r.program_requirement_id = a.program_requirement_id WHERE a.id = %s AND r.closes_on >= %s"
+                       " ORDER BY r.closes_on, r.round_name", (aid, today), ("id", "round_name", "closes_on"))
+    return next((r for r in rows if suits(r["id"])), None)
 
 
 def next_step(a: dict, draft: dict | None, limit_usable: bool, sent: bool, waiting: int) -> dict:
@@ -187,14 +194,33 @@ def requirement_id(conn, program, season, stream):
 
 
 @reads("application_round")
-def default_round(conn, requirement, today):
-    """还没截止的最早一批，没有时取滚动录取中开放最早的（Q-258）。"""
-    r = conn.execute(
+def default_round(conn, requirement, today, suits):
+    """适用于该学生的批次中还没截止的最早一批，没有时取滚动录取中开放最早的（Q-258、Q-307）。"""
+    rows = conn.execute(
         "SELECT id FROM application_round WHERE program_requirement_id = %s"
         " AND (rolling = 'yes' OR closes_on >= %s)"
         " ORDER BY rolling IS NOT DISTINCT FROM 'yes', CASE WHEN rolling = 'yes' THEN NULL ELSE closes_on END,"
-        " opens_on NULLS FIRST, round_name LIMIT 1", (requirement, today)).fetchone()
-    return r and r[0]
+        " opens_on NULLS FIRST, round_name", (requirement, today)).fetchall()
+    return next((r for (r,) in rows if suits(r)), None)
+
+
+@reads("student")
+def suits_student(p, conn, student, who: str | None = None):
+    """返回函数：批次是否适用于该学生，按业务事实的口径求值。who：假设的学生身份（取值编号），不给时取现在的。"""
+    if who is None:
+        row = conn.execute("SELECT applicant_type FROM student WHERE id = %s", (student,)).fetchone()
+        if row is None:
+            return lambda r: False  # 没有这个学生：由入口按不存在拒绝
+        who = row[0]
+    given = {WHO: p.object(STUDENT).members[WHO.partition(".")[2]].name_of(who)}
+    return lambda r: rules.compute(p, SUITS, (ROUND, r), conn, given)[0].value == "是"
+
+
+@reads("application_round")
+def rounds_distinguished(conn, requirement) -> bool:
+    """这份要求的批次有没有写明适用申请人的。"""
+    return conn.execute("SELECT EXISTS (SELECT 1 FROM application_round WHERE program_requirement_id = %s AND applicant_scope IS NOT NULL)",
+                        (requirement,)).fetchone()[0]
 
 
 @reads("application_round")
@@ -270,7 +296,10 @@ def register(q) -> None:
         a["next"] = step_of(ctx, a) if ctx.can("current_draft") else None  # 下一步取决于稿件，看不到稿件就不给
         today, closes = today_of(ctx.p, (APP, a["id"]), ctx.conn), (a["target_round"] or {}).get("closes_on")
         a["days_left"] = (date.fromisoformat(closes) - today).days if today and closes else None
-        a["next_round"] = next_round(ctx.conn, a["id"], today) if a["round_window"] == "已截止" else None
+        suits = suits_student(ctx.p, ctx.conn, a["student_id"])
+        a["next_round"] = next_round(ctx.conn, a["id"], today, suits) if a["round_window"] == "已截止" else None
+        for r in [x for x in (a["target_round"], *a.get("rounds", [])) if x]:
+            r["suits"] = suits(r["id"])
         return a
 
     def step_of(ctx, a: dict) -> dict | None:
@@ -283,6 +312,22 @@ def register(q) -> None:
     @q.query("application_card", Of(APP))
     def one(ctx, id):
         return card(ctx, {**one_application(ctx.conn, id), "target_round": target_round(ctx.conn, id)})
+
+    @q.query("applicant_type_impact", Of(STUDENT))
+    def applicant_type_impact(ctx, id, applicant_type):
+        """学生身份改为另一种时受影响的申请（模块设计第 3 节）：只读，不改申请。"""
+        suits, out = suits_student(ctx.p, ctx.conn, id, applicant_type), []
+        for a in list_applications(ctx.conn, ctx.within(APP, "a"), id):
+            if not not_submitted(ctx, a):
+                continue
+            rid, target = applies_to(ctx.conn, a["id"])[0], a["target_round"]
+            today = today_of(ctx.p, (APP, a["id"]), ctx.conn)
+            best = default_round(ctx.conn, rid, today, suits) if today else None
+            out.append({**{k: titled(ctx, a)[k] for k in ("id", "title", "link")}, "target_round": target,
+                        "target_suits": suits(target["id"]) if target else None,
+                        "suggested_round": round_of(ctx.conn, best) if best and str(best) != (target or {}).get("id") else None,
+                        "rounds_distinguished": rounds_distinguished(ctx.conn, rid)})
+        return {"applications": out}
 
     @q.query("unsubmitted_applications", Within(APP))
     def unsubmitted_applications(ctx):

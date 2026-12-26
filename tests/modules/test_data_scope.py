@@ -92,7 +92,7 @@ def _routes(app):
 
 
 def _call(client, method, path, body):
-    pages = f"?pages={path.split('/')[-3]}" if path.endswith("/home") else ""
+    pages = f"?pages={path.split('/')[-3]}" if path.endswith("/home") else "?applicant_type=local" if path.endswith("/applicant-type-impact") else ""
     r = client.request(method, path + pages, json=body, headers={"idempotency-key": path[-60:].encode().hex()[-80:]})
     return r.status_code, r.text
 

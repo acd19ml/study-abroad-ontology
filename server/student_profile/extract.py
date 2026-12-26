@@ -1,4 +1,4 @@
-"""提取背景事实（act.apply.extract_background_facts，执行前确认）：模块设计 student_profile.md 2.2。
+"""提取背景事实（act.apply.extract_background_facts，执行前确认）：模块设计 student_profile.md 2.4。
 
 由任务入口以系统身份执行（接口只登记任务，Q-238）。写一行背景原文（本活动的后置结果，提取失败也保留在运行记录中）；
 成绩文件先按成绩单模板读，读不出的与其他内容交 AI 提取；草稿交控制层，顾问逐条确认后经录入或更正保存。

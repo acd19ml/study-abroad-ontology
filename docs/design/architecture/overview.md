@@ -442,6 +442,7 @@ flowchart TB
 | `act.apply.record_manual_correction` 录入手动修正 | 执行前确认 | 页面 → 入口 | — |
 | `act.apply.confirm_conflict` 人工确认冲突 | 仅人工 | 页面 → 入口 | — |
 | `act.apply.create_student` 建立学生 | 仅人工 | 页面 → 入口 | — |
+| `act.apply.correct_student` 更正学生信息 | 仅人工 | 页面 → 入口 | — |
 | `act.apply.record_intention` 记录选择意向 | 仅人工 | 页面 → 入口 | — |
 | `act.apply.mark_other_materials_final` 标记其他材料已定稿 | 仅人工 | 页面 → 入口 | — |
 | `act.apply.unmark_other_materials_final` 撤销其他材料已定稿 | 仅人工 | 页面 → 入口 | — |

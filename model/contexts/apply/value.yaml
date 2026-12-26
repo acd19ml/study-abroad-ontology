@@ -37,7 +37,7 @@ flows:
   name: 背景事实收集
   status: active
   main_object: obj.apply.student
-  activities: [act.apply.create_student, act.apply.extract_background_facts, act.apply.generate_followup_list, act.apply.record_background_fact, {activity: act.apply.correct_background_fact, kind: correction}, act.apply.resolve_material_conflict]
+  activities: [act.apply.create_student, {activity: act.apply.correct_student, kind: correction}, act.apply.extract_background_facts, act.apply.generate_followup_list, act.apply.record_background_fact, {activity: act.apply.correct_background_fact, kind: correction}, act.apply.resolve_material_conflict]
   refs: [US-0602, US-0603, US-0605, US-0606]
 
 - id: flow.apply.ps_preparation

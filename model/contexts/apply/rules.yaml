@@ -163,6 +163,17 @@ rules:
   description: 该顾问名下已有同名学生的，填写区分说明才能建立；其他顾问的同名学生不计
   refs: [BR-44, US-0607-AC1, US-0607-AC2, Q-294]
 
+- id: rule.apply.round_for_applicant
+  name: 目标批次不适用学生身份时提示
+  status: active
+  use: constraint
+  applies_to: obj.apply.application
+  condition: 目标批次的 适用于该学生 = 否
+  check: {"exists": "申请.申请批次", "where": ["申请批次.适用于该学生", "=", "否"]}
+  result: flag
+  description: 只提示顾问，不拦，因为各校对本地申请人的界定可能不同
+  refs: [BR-45, US-0504-AC7, US-0607-AC6, Q-307]
+
 - id: rule.apply.one_stream
   name: 一个项目只选一个分支
   status: active

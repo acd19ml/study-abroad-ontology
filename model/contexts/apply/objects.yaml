@@ -675,6 +675,24 @@ objects:
       values: [{key: undergraduate, name: 本科在读}, {key: graduated, name: 已毕业}]
       meaning: 决定客户材料收集清单
       refs: [US-0601-AC2]
+    - key: applicant_type
+      name: 学生身份
+      type: 枚举
+      values: [{key: local, name: 本地申请人}, {key: non_local, name: 非本地申请人}]
+      meaning: 香港永久居民，以及学校官网列为本地的其他证件持有人（如优才签证、未满 18 岁时获发的受养人签证）为本地；持学生签证、IANG 签证的为非本地；各校界定可能不同，由顾问按学校官网选。用来判断哪些申请批次适用
+      refs: [US-0607-AC6, US-0504-AC7, Q-306, Q-307]
+    - key: surname_en
+      name: 英文姓
+      type: 文本
+      meaning: 英文稿件中的姓，多为拼音；与英文名分开记，因为书写时先后不一定。只用来在发给大模型和观测台显示时隐去姓名，不用来识别学生
+      when_empty: 还没有填写，英文稿件中的姓名不能识别
+      refs: [US-0607-AC5, Q-302, Q-306]
+    - key: given_name_en
+      name: 英文名
+      type: 文本
+      meaning: 英文稿件中的名，用途同英文姓
+      when_empty: 还没有填写，英文稿件中的姓名不能识别
+      refs: [US-0607-AC5, Q-302, Q-306]
     - key: responsible_consultant
       name: 负责顾问
       type: 用户
@@ -1333,17 +1351,28 @@ facts:
   retained: false
   refs: [US-0402-AC4, Q-266]
 
+- id: fact.apply.round_suits_student
+  name: 适用于该学生
+  status: active
+  of: obj.apply.application_round
+  values: [是, 否]
+  definition: 申请批次.适用申请人 没有写明（不限身份），或与 学生.学生身份 相同时为是，否则为否。学生由使用时的申请给出
+  expr: {"cases": [{"when": {"any": [["申请批次.适用申请人", "未录入"], ["申请批次.适用申请人", "=", {"ref": "学生.学生身份"}]]}, "value": "是"}], "else": "否"}
+  when_missing: 否
+  retained: false
+  refs: [BR-45, Q-307, Q-311]
+
 - id: fact.apply.round_window
   name: 目标批次窗口
   status: active
   of: obj.apply.application
   values: [未开放, 开放中, 已截止, 本申请季已截止, 滚动录取, 未知]
-  definition: 按今天与目标批次的开放日期、截止日期比较；目标批次已截止而还有没截止的批次时为已截止，所有批次都已截止时为本申请季已截止；目标批次为滚动录取的为滚动录取；没有批次信息的为未知（Q-181）。“今天”按学校所在地的日期；开放当天、截止当天都算开放中；没有开放日期的按已开放；目标批次没有截止日期的为未知（Q-209）
+  definition: 按今天与目标批次的开放日期、截止日期比较；目标批次已截止而还有 适用于该学生 = 是、没截止的批次时为已截止，没有这样的批次时为本申请季已截止（Q-307）；目标批次为滚动录取的为滚动录取；没有批次信息的为未知（Q-181）。“今天”按学校所在地的日期；开放当天、截止当天都算开放中；没有开放日期的按已开放；目标批次没有截止日期的为未知（Q-209）
   params: {"今天": {"by": "系统：学校所在地（国家或地区）的当天日期"}}
-  expr: {"cases": [{"when": {"not": {"exists": "申请.申请批次"}}, "value": "未知"}, {"when": {"exists": "申请.申请批次", "where": ["申请批次.滚动录取", "=", "是"]}, "value": "滚动录取"}, {"when": {"exists": "申请.申请批次", "where": ["申请批次.开放日期", ">", {"ref": "参数.今天"}]}, "value": "未开放"}, {"when": {"exists": "申请.申请批次", "where": ["申请批次.截止日期", "未录入"]}, "value": "未知"}, {"when": {"exists": "申请.申请批次", "where": ["申请批次.截止日期", ">=", {"ref": "参数.今天"}]}, "value": "开放中"}, {"when": {"exists": "项目要求.申请批次", "where": ["申请批次.截止日期", ">=", {"ref": "参数.今天"}]}, "value": "已截止"}], "else": "本申请季已截止"}
+  expr: {"cases": [{"when": {"not": {"exists": "申请.申请批次"}}, "value": "未知"}, {"when": {"exists": "申请.申请批次", "where": ["申请批次.滚动录取", "=", "是"]}, "value": "滚动录取"}, {"when": {"exists": "申请.申请批次", "where": ["申请批次.开放日期", ">", {"ref": "参数.今天"}]}, "value": "未开放"}, {"when": {"exists": "申请.申请批次", "where": ["申请批次.截止日期", "未录入"]}, "value": "未知"}, {"when": {"exists": "申请.申请批次", "where": ["申请批次.截止日期", ">=", {"ref": "参数.今天"}]}, "value": "开放中"}, {"when": {"exists": "项目要求.申请批次", "where": {"all": [["申请批次.截止日期", ">=", {"ref": "参数.今天"}], ["申请批次.适用于该学生", "=", "是"]]}}, "value": "已截止"}], "else": "本申请季已截止"}
   when_missing: 未知
   retained: false
-  refs: [BR-41, US-0504-AC6, Q-181, Q-209]
+  refs: [BR-41, US-0504-AC6, US-0504-AC7, Q-181, Q-209, Q-307]
 
 - id: fact.apply.ready_to_submit
   name: 待递交
@@ -1437,7 +1466,7 @@ relations:
 - { id: rel.apply.application_has_submit_corrections, status: active, name: 申请的递交记录改正, from: obj.apply.application, to: obj.apply.application_submit_correction, kind: composition, cardinality: "1:n", refs: [US-1103-AC6, Q-285] }
 - { id: rel.apply.application_has_progress, status: active, name: 申请的进展, from: obj.apply.application, to: obj.apply.application_progress, kind: composition, cardinality: "1:n", refs: [US-1104-AC3, Q-285] }
 - { id: rel.apply.requirement_has_rounds, status: active, name: 要求的申请批次, from: obj.apply.program_requirement, to: obj.apply.application_round, kind: composition, cardinality: "1:n", refs: [BR-41, Q-181] }
-- { id: rel.apply.application_targets_round, status: active, name: 目标批次, from: obj.apply.application, to: obj.apply.application_round, kind: reference, cardinality: "n:0..1", description: 打算赶的申请批次；建立申请时默认为还没截止的最早一批，顾问可以改选。已递交的申请即为实际递交的批次（Q-181）。项目还没有批次信息时为空, refs: [US-0504-AC6, BR-41, Q-181] }
+- { id: rel.apply.application_targets_round, status: active, name: 目标批次, from: obj.apply.application, to: obj.apply.application_round, kind: reference, cardinality: "n:0..1", description: 打算赶的申请批次；建立申请时默认为适用学生身份的批次中还没截止的最早一批，顾问可以改选。已递交的申请即为实际递交的批次（Q-181）。项目还没有批次信息时为空, refs: [US-0504-AC6, BR-41, Q-181] }
 - { id: rel.apply.requirement_has_min_conditions, status: active, name: 要求的最低申请条件项, from: obj.apply.program_requirement, to: obj.apply.min_condition_item, kind: composition, cardinality: "1:n", refs: [BR-06, Q-107] }
 - { id: rel.apply.requirement_has_language_scores, status: active, name: 要求的语言成绩要求, from: obj.apply.program_requirement, to: obj.apply.language_score_requirement, kind: composition, cardinality: "1:n", refs: [US-0401-AC10, Q-266] }
 - { id: rel.apply.requirement_has_documents, status: active, name: 要求的文书要求, from: obj.apply.program_requirement, to: obj.apply.document_requirement, kind: composition, cardinality: "1:n", refs: [US-0401-AC10, Q-266] }

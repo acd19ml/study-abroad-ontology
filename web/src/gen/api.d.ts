@@ -378,6 +378,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/students/{id}/corrections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Correct Student */
+        post: operations["correct_student"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/students/{id}/background-facts": {
         parameters: {
             query?: never;
@@ -532,6 +549,23 @@ export interface paths {
         };
         /** Application Detail */
         get: operations["application_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/students/{id}/applicant-type-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Applicant Type Impact */
+        get: operations["applicant_type_impact"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1148,6 +1182,18 @@ export interface components {
             /** Item */
             item?: number | null;
         };
+        /** Body_correct_student */
+        Body_correct_student: {
+            /**
+             * 学生身份
+             * @enum {string}
+             */
+            applicant_type: "local" | "non_local";
+            /** 英文姓 */
+            surname_en?: string | null;
+            /** 英文名 */
+            given_name_en?: string | null;
+        };
         /** Body_correct_submitted */
         Body_correct_submitted: {
             /** 原因 */
@@ -1167,6 +1213,16 @@ export interface components {
              * @enum {string}
              */
             study_status: "graduated" | "undergraduate";
+            /**
+             * 学生身份
+             * @default non_local
+             * @enum {string}
+             */
+            applicant_type: "local" | "non_local";
+            /** 英文姓 */
+            surname_en?: string | null;
+            /** 英文名 */
+            given_name_en?: string | null;
             /** 区分说明 */
             distinction?: string | null;
         };
@@ -2442,6 +2498,16 @@ export interface operations {
                          * @enum {string|null}
                          */
                         study_status: "graduated" | "undergraduate" | null;
+                        /**
+                         * 学生身份
+                         * @description local：本地申请人；non_local：非本地申请人
+                         * @enum {string|null}
+                         */
+                        applicant_type: "local" | "non_local" | null;
+                        /** 英文姓 */
+                        surname_en: string | null;
+                        /** 英文名 */
+                        given_name_en: string | null;
                         /** 行版本，提交修改时带上 */
                         row_version: number;
                         /** 显示的名称：有同名学生时带区分说明或建档日期 */
@@ -2545,6 +2611,41 @@ export interface operations {
                             [key: string]: unknown;
                         }[];
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    correct_student: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Body_correct_student"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -2857,6 +2958,8 @@ export interface operations {
                                  * @enum {string|null}
                                  */
                                 rolling: "no" | "yes" | null;
+                                /** 是否适用于该学生 */
+                                suits: boolean;
                             } | null;
                             /** 学生和项目 */
                             title: string;
@@ -3013,6 +3116,8 @@ export interface operations {
                              * @enum {string|null}
                              */
                             rolling: "no" | "yes" | null;
+                            /** 是否适用于该学生 */
+                            suits: boolean;
                         } | null;
                         /** 学生和项目 */
                         title: string;
@@ -3108,6 +3213,8 @@ export interface operations {
                              * @enum {string|null}
                              */
                             rolling: "no" | "yes" | null;
+                            /** 是否适用于该学生 */
+                            suits: boolean;
                         }[];
                         /** 清单各项 */
                         checklist: {
@@ -3184,6 +3291,88 @@ export interface operations {
                                 ok: boolean;
                             };
                         };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    applicant_type_impact: {
+        parameters: {
+            query: {
+                applicant_type: "local" | "non_local";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 学生身份改变的影响 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** 准备中的申请 */
+                        applications: {
+                            /** id */
+                            id: string;
+                            /** 学生和项目 */
+                            title: string;
+                            /** 页面地址 */
+                            link: string;
+                            /** 目标批次 */
+                            target_round: {
+                                /** id */
+                                id: string;
+                                /** 批次名称 */
+                                round_name: string | null;
+                                /**
+                                 * 开放日期
+                                 * @description YYYY-MM-DD
+                                 */
+                                opens_on: string | null;
+                                /**
+                                 * 截止日期
+                                 * @description YYYY-MM-DD
+                                 */
+                                closes_on: string | null;
+                                /**
+                                 * 滚动录取
+                                 * @description no：否；yes：是
+                                 * @enum {string|null}
+                                 */
+                                rolling: "no" | "yes" | null;
+                            } | null;
+                            /** 改后目标批次是否适用 */
+                            target_suits: boolean | null;
+                            /** 按新身份的默认批次，与目标批次相同时为空 */
+                            suggested_round: {
+                                /** id */
+                                id: string;
+                                /** 批次名称 */
+                                round_name: string | null;
+                                /**
+                                 * 截止日期
+                                 * @description YYYY-MM-DD
+                                 */
+                                closes_on: string | null;
+                            } | null;
+                            /** 批次是否写明适用申请人 */
+                            rounds_distinguished: boolean;
+                        }[];
                     };
                 };
             };

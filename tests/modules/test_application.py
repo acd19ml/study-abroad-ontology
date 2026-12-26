@@ -31,7 +31,7 @@ def env(empty_db):
     db = psycopg.connect(empty_db, autocommit=True)
     school = _ins(db, "school", school_name=SCHOOL, region="中国香港")
     user = db.execute("SELECT id FROM app_user WHERE login = 'gate-consultant'").fetchone()[0]
-    student = _ins(db, "student", name="虚构学生", distinction="", study_status="undergraduate", created_on="2026-12-01",
+    student = _ins(db, "student", name="虚构学生", distinction="", study_status="undergraduate", applicant_type="non_local", created_on="2026-12-01",
                    responsible_consultant_id=user)
 
     def program(name, streams=("",), rounds=(), materials=()):
@@ -210,3 +210,40 @@ def test_restoring_an_application_tells_whether_anything_changed_while_it_was_ab
         env.db.execute(change)
     assert env.client.post(f"/api/applications/{app_id}/restore").status_code == 200
     assert env.db.execute("SELECT payload FROM event WHERE event_id = 'evt.apply.application_restored'").fetchone()[0] == {"放弃期间有变化": missed}
+
+
+def _scoped(env, pid_reqs, *rounds):
+    """rounds：(批次, 适用申请人, 截止日期)。返回 {批次: id}。"""
+    return {name: _ins(env.db, "application_round", program_requirement_id=pid_reqs[1][""], round_name=name, applicant_scope=scope, closes_on=closes)
+            for name, scope, closes in rounds}
+
+
+def test_the_default_round_is_chosen_among_those_open_to_the_student(env):
+    made = env.program("壬项目")
+    ids = _scoped(env, made, ("本地", "local", "2027-01-10"), ("非本地", "non_local", "2027-02-10"), ("不限", None, "2027-03-10"))
+    app_id = _created(env.apply(made[0]))
+    d = env.client.get(f"/api/applications/{app_id}").json()
+    assert (d["target_round"]["round_name"], d["target_round"]["suits"]) == ("非本地", True)  # 学生为非本地
+    assert {r["round_name"]: r["suits"] for r in d["rounds"]} == {"本地": False, "非本地": True, "不限": True}
+    r = env.client.post(f"/api/applications/{app_id}/change-target-round", json={"target_round": ids["本地"]})
+    assert r.status_code == 200 and r.json()["flags"] == ["rule.apply.round_for_applicant"]
+
+
+def test_a_closed_target_offers_only_a_round_open_to_the_student(env):
+    made = env.program("癸项目")
+    ids = _scoped(env, made, ("已过", "non_local", "2026-12-01"), ("本地", "local", "2027-01-10"), ("不限", None, "2027-03-10"))
+    d = env.client.get(f"/api/applications/{_created(env.apply(made[0], target_round=ids['已过']))}").json()
+    assert (d["round_window"], d["next_round"]["round_name"]) == ("已截止", "不限")
+
+
+def test_the_impact_of_another_identity_lists_what_would_change_and_changes_nothing(env):
+    split, plain, done = env.program("子项目"), env.program("丑项目", rounds=[("第一批", "2027-01-15")]), env.program("寅项目", rounds=[("第一批", "2027-01-15")])
+    _scoped(env, split, ("本地", "local", "2027-01-10"), ("非本地", "non_local", "2027-02-10"))
+    a, b, c = (_created(env.apply(x[0])) for x in (split, plain, done))
+    env.db.execute("UPDATE application SET status = 'submitted' WHERE id = %s", (c,))
+    sid = env.client.get("/api/students").json()["students"][0]["id"]
+    out = {x["id"]: x for x in env.client.get(f"/api/students/{sid}/applicant-type-impact?applicant_type=local").json()["applications"]}
+    assert set(out) == {a, b}
+    assert (out[a]["target_suits"], out[a]["suggested_round"]["round_name"], out[a]["rounds_distinguished"]) == (False, "本地", True)
+    assert (out[b]["target_suits"], out[b]["suggested_round"], out[b]["rounds_distinguished"]) == (True, None, False)
+    assert env.client.get(f"/api/applications/{a}").json()["target_round"]["round_name"] == "非本地"

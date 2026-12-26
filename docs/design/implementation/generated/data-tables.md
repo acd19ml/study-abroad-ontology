@@ -208,6 +208,9 @@ erDiagram
     text distinction UK "区分说明"
     date created_on "建档日期"
     text study_status "学业状态"
+    text applicant_type "学生身份"
+    text surname_en "英文姓 可空"
+    text given_name_en "英文名 可空"
     uuid responsible_consultant_id FK,UK "负责顾问"
   }
   background_source_text {
@@ -276,6 +279,9 @@ erDiagram
     text distinction UK "区分说明"
     date created_on "建档日期"
     text study_status "学业状态"
+    text applicant_type "学生身份"
+    text surname_en "英文姓 可空"
+    text given_name_en "英文名 可空"
     uuid responsible_consultant_id FK,UK "负责顾问"
   }
   program_requirement {
@@ -665,6 +671,9 @@ erDiagram
 | `distinction` | text | 否 |  | 区分说明 |
 | `created_on` | date | 否 |  | 建档日期 |
 | `study_status` | text | 否 | CHECK (study_status IN ('undergraduate', 'graduated')) | 学业状态 |
+| `applicant_type` | text | 否 | CHECK (applicant_type IN ('local', 'non_local')) | 学生身份 |
+| `surname_en` | text | 是 |  | 英文姓 |
+| `given_name_en` | text | 是 |  | 英文名 |
 | `responsible_consultant_id` | uuid | 否 | FK → app_user.id ON DELETE RESTRICT | 负责顾问 |
 
 - 唯一：`(responsible_consultant_id, name, distinction)`

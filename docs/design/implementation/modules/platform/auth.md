@@ -92,6 +92,7 @@ HTTP 接口路径省略统一前缀 `/api`。页面地址和接口路径分别�
 |---|---|---|---|
 | 学生列表、详情、提取草稿 | 查看学生和背景事实 | `student:read` | `student_list`、`student_detail`、`fact_extraction` |
 | 学生列表 | 建立学生 | `student:create_student` | `create_student` |
+| 学生页 · 学生信息；上传稿件时补填英文姓名 | 更正学生信息 | `student:correct_student` | `correct_student` |
 | 背景与资料 · 确认新增 | 录入背景事实 | `student:record_background_fact` | `record_background_fact` |
 | 背景与资料 · 确认更正 | 更正背景事实 | `student:correct_background_fact` | `correct_background_fact` |
 | 背景与资料 · 提取或丢弃 | 提取背景事实、丢弃条目或整份草稿 | `student:extract_background_facts` | `extract_background_facts`、`discard_fact_extraction` |

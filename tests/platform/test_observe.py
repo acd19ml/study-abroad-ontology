@@ -12,6 +12,7 @@ from psycopg.types.json import Jsonb
 from server.ask_ai import Ask
 from server.db.migrate import migrate
 from server.main import create_app, login
+from server.observe.mask import Mask
 
 
 @pytest.fixture
@@ -293,3 +294,15 @@ def test_a_refused_activity_run_says_why_it_was_refused(app):
     rid = seed(app, outcome="rejected", detail={"kind": "precondition", "failed": ["甲单.状态", "=", "开着"]})
     d = op.get(f"/api/runs/{rid}").json()
     assert (d["kind"], d["refused"], d["failed"]) == ("activity", "precondition", ["甲单.状态", "=", "开着"])
+
+
+@pytest.mark.parametrize("text, want", [
+    ("My name is Wang Yutong.", "My name is C."), ("Yutong Wang applies", "C applies"), ("WANG, Yu-Tong", "C"), ("Yu Tong WANG", "C"),
+    ("Yu’tong Wang", "C"), ("WangYutong_PS", "C_PS"), ("he ran the lab. He ran it.", "he ran the lab. He ran it."), ("HE Ran", "D"),
+    ("Yutong said", "Yutong said"), ("Wang Yutongs", "Wang Yutongs"), ("Wang\nYutong", "C")])
+def test_an_english_name_is_recognized_in_either_order_but_ordinary_words_stay(text, want):
+    assert Mask({("Wang", "Yu Tong"): "C", ("He", "Ran"): "D"})(text) == want
+
+
+def test_a_field_holding_only_a_surname_or_a_given_name_is_replaced():
+    assert Mask({("Wang", "Yutong"): "C"})({"英文姓": "Wang", "英文名": "yutong", "x": "Wang Li"}) == {"英文姓": "C", "英文名": "C", "x": "Wang Li"}

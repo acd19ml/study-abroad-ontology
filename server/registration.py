@@ -98,7 +98,7 @@ class Registry:
         self.naming[obj] = fn
 
     def hides(self, fn: Callable) -> None:
-        """登记观测台默认隐去的名称 fn(连接) -> {名称: 代号}；查看原文须写原因并留记录（NFR-13）。"""
+        """登记观测台默认隐去的名称 fn(连接) -> {名称: 代号}，名称可以是（姓，名）两部分；查看原文须写原因并留记录（NFR-13）。"""
         self.hidden.append(fn)
 
     def provides(self, ext_id, way: str):

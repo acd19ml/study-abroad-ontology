@@ -53,6 +53,8 @@
 |---|---|
 | `GET /students`；`GET /students/{id}`（背景事实、申请列表） | `obj.apply.student`、`obj.apply.background_fact` |
 | `POST /students` | `act.apply.create_student`（Q-199） |
+| `POST /students/{id}/corrections`（学生身份、英文姓、英文名，三项一起提交） | `act.apply.correct_student`（Q-307） |
+| `GET /students/{id}/applicant-type-impact?applicant_type=`（改身份前列出受影响的申请） | `obj.apply.application` |
 | `POST /students/{id}/fact-extractions`（粘贴文本或文件 ID），返回任务 ID | `act.apply.extract_background_facts`（出草稿） |
 | `GET /fact-extractions/{id}`（草稿）；`POST /fact-extractions/{id}/discard`（丢弃条目或整份） | 控制层草稿 |
 | `POST /students/{id}/background-facts`（确认草稿中新增的条目，带草稿编号和条目序号） | `act.apply.record_background_fact`（Q-238） |

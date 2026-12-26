@@ -33,9 +33,9 @@ US-0403-AC6:
 US-0504-AC5:
   - {at: act.apply.record_intention, p: 发布 1 从项目知识库直接选}
 US-0504-AC7:
-  - gap: 批次已有“适用申请人”；学生的身份（本地或非本地）还没有写进模型，原型走查后与英文姓名一起提出模型变更（Q-304、Q-306）
+  - {at: act.apply.record_intention, p: 在 适用于该学生 = 是 的批次中}
 US-0504-AC6:
-  - {at: rel.apply.application_targets_round, p: 建立申请时默认为还没截止的最早一批，顾问可以改选}
+  - {at: rel.apply.application_targets_round, p: 还没截止的最早一批，顾问可以改选}
   - {at: act.apply.change_target_round, p: 改选同一项目同一申请季的另一批次}
 US-0401-AC1:
   - {at: obj.apply.requirement_item_source/来源页面, p: 要求只能来自学校官网}
@@ -691,12 +691,15 @@ US-0607-AC3:
 US-0607-AC4:
   - nonmodel: 建档时列出同名学生供打开，属于界面
 US-0607-AC5:
-  - gap: 学生的英文姓名还没有写进模型，工单 40 编码前补（Q-302）
-  - nonmodel: 隐去姓名的做法属于工程实现，见数据保护设计
+  - {at: obj.apply.student/英文姓, p: 与英文名分开记}
+  - {at: act.apply.correct_student, p: 补填或改正英文姓}
+  - nonmodel: 隐去姓名的做法属于工程实现，见数据保护设计；上传时提示补填属于界面
 US-0607-AC6:
-  - gap: 学生身份、改正身份的活动和受影响的申请还没有写进模型，与英文姓名一起提出模型变更（Q-306）
+  - {at: obj.apply.student/学生身份, p: 学校官网列为本地的其他证件持有人}
+  - {at: act.apply.correct_student, p: 补填或改正英文姓、英文名和学生身份}
 BR-45:
-  - gap: 模型改动已确认，与代码同一次提交（Q-307）
+  - {at: rule.apply.round_for_applicant, p: 只提示顾问，不拦}
+  - {at: fact.apply.round_suits_student, p: 与 学生.学生身份 相同时为是}
 BR-44:
   - {at: rule.apply.same_name_needs_distinction, p: 该顾问名下已有同名学生的，填写区分说明才能建立}
 US-0401-AC13:
@@ -732,7 +735,7 @@ US-0401-AC23:
 US-0504-AC8:
   - gap: 签约前初步匹配在发布 3，轮到该发布时深入建模（Q-174、Q-318）
 US-0504-AC9:
-  - {at: fact.apply.round_window, p: 所有批次都已截止时为本申请季已截止}
+  - {at: fact.apply.round_window, p: 没有这样的批次时为本申请季已截止}
 US-0603-AC10:
   - {at: act.apply.extract_background_facts, p: 读考试类别、听说读写四个单项和总分、考试日期、签发日期、成绩单编号}
   - {at: act.apply.extract_background_facts, p: 姓名、出生日期、证件号等个人信息不读}
@@ -748,7 +751,7 @@ US-0603-AC12:
 US-0603-AC13:
   - nonmodel: 说明发布 1 不包含的内容（OQ-33）
 US-0607-AC7:
-  - gap: 改正身份的活动和受影响的申请还没有写进模型（Q-306）
+  - {at: act.apply.correct_student, p: 先列出受影响的申请}
 US-0705-AC11:
   - {at: act.apply.upload_manual_draft, p: 只用于发布 1，发布 2 有了 AI 起草后撤掉}
 US-1101-AC11:

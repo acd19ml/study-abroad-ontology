@@ -2,10 +2,12 @@
 
 账号名由平台自己登记：它可能就是一个普通的英文单词，只在两侧都不挨着英文单词时替换（“· owner 负责”替换，“the owner of”不替换），
 也不改结构字段。只在读取时替换，运行记录不改。名称的字之间夹了空白、拉丁字母大小写不同时也替换；简称、别名和写错的名称认不出来。
+名称也可以登记成（姓，名）两部分，先后不同、名分成几段都能认出；两部分的首字母须大写，免得误伤普通单词。
 """
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 
 
 def _pattern(name: str) -> str:
@@ -18,6 +20,22 @@ def _key(name: str) -> str:
     return re.sub(r"\s+", "", name).lower()
 
 
+def _letters(name: str) -> str:
+    """只留字母和数字，小写：比较两部分名称时用。"""
+    return re.sub(r"[\W_]+", "", name).lower()
+
+
+def _part(name: str) -> str:
+    """名称的一部分：首字母须大写，其余不分大小写，中间可以夹一个空格、连字符或撇号。"""
+    first, *rest = _letters(name)
+    return f"(?-i:{re.escape(first.upper())})" + "".join(r"[\s\-'’]?" + re.escape(ch) for ch in rest)
+
+
+def _both(surname: str, given: str) -> str:
+    a, b, gap = _part(surname), _part(given), r"[\s,，.\-]{0,3}"
+    return rf"(?<![A-Za-z0-9])(?:{a}{gap}{b}|{b}{gap}{a})(?![A-Za-z0-9])"
+
+
 # 取值是程序内部代码的字段，不当作账号名
 STRUCTURE = {"id", "kind", "type", "actor", "via", "outcome", "status", "tool", "label", "task", "model", "model_version", "source", "verdict"}
 
@@ -28,16 +46,23 @@ def _alone(text: str, start: int, end: int) -> bool:
 
 
 class Mask:
-    def __init__(self, codes: dict[str, str], accounts: dict[str, str] | None = None):
+    def __init__(self, codes: Mapping[str | tuple[str, str], str], accounts: dict[str, str] | None = None):
         self.accounts = {k.lower(): v for k, v in (accounts or {}).items()}
         self.logins = re.compile("|".join(_pattern(n) for n in sorted(self.accounts, key=len, reverse=True)), re.IGNORECASE) if self.accounts else None
-        names = sorted((n for n in codes if n.strip()), key=lambda n: -len(_key(n)))  # 长的先替换
-        self.codes = {_key(n): codes[n] for n in names}
-        self.find = re.compile("|".join(map(_pattern, names)), re.IGNORECASE) if names else None
+        whole = {n: c for n, c in codes.items() if isinstance(n, str) and n.strip()}
+        pairs = {n: c for n, c in codes.items() if not isinstance(n, str) and all(map(_letters, n))}
+        self.codes = {_key(n): c for n, c in whole.items()}
+        self.pairs = {_letters(x + y): c for (a, b), c in pairs.items() for x, y in ((a, b), (b, a))}
+        self.parts = {_letters(x): c for n, c in pairs.items() for x in n}
+        patterns = [(len(_key(n)), _pattern(n)) for n in whole] + [(len(_letters(a + b)), _both(a, b)) for a, b in pairs]
+        patterns.sort(key=lambda x: -x[0])  # 长的先替换
+        self.find = re.compile("|".join(x for _, x in patterns), re.IGNORECASE) if patterns else None
 
     def _text(self, s: str, account: bool = True) -> str:
+        if (part := self.parts.get(_letters(s))) and len(s) < 100:  # 整个字段就是登记的姓或名
+            return part
         if self.find is not None:
-            s = self.find.sub(lambda m: self.codes[_key(m[0])], s)
+            s = self.find.sub(lambda m: self.codes.get(_key(m[0])) or self.pairs[_letters(m[0])], s)
         if account and self.logins is not None:
             s = self.logins.sub(lambda m: self.accounts.get(_key(m[0]), m[0]) if _alone(m.string, m.start(), m.end()) else m[0], s)
         return s

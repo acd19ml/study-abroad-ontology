@@ -29,9 +29,18 @@ def _own_name(conn, s: dict) -> str:
 
 
 @reads("run")
-def codes(conn) -> dict[str, str]:
-    """观测台中代替学生姓名的代号（NFR-13）。建档没有成功的，姓名只在运行记录的输入里，也要隐去；同名的共用一个代号。"""
-    return dict(conn.execute("""
+def codes(conn) -> dict[str | tuple[str, str], str]:
+    """观测台中代替学生姓名的代号（NFR-13）。建档没有成功的，姓名只在运行记录的输入里，也要隐去；同名的共用一个代号。
+    英文姓名按（姓，名）登记，改掉的旧写法在运行记录中还有，也登记（模块设计 2.3）。"""
+    english = conn.execute("""
+        SELECT DISTINCT ON (surname, given) surname, given, '学生-' || left(id::text, 6) FROM (
+            SELECT surname_en AS surname, given_name_en AS given, id, 0 AS n, created_at AS at FROM student
+            UNION ALL SELECT request->'inputs'->>'英文姓', request->'inputs'->>'英文名',
+                             coalesce(CASE WHEN activity_id = 'act.apply.correct_student' THEN (request->'target'->>1)::uuid
+                                  ELSE (SELECT s.id FROM student s WHERE s.name = r.request->'inputs'->>'姓名' ORDER BY s.created_at LIMIT 1) END, id), 1, started_at
+            FROM run r WHERE activity_id IN ('act.apply.create_student', 'act.apply.correct_student')) x
+        WHERE trim(surname) <> '' AND trim(given) <> '' ORDER BY surname, given, n, at""").fetchall()
+    return {(a, b): code for a, b, code in english} | dict(conn.execute("""
         SELECT DISTINCT ON (name) name, '学生-' || left(id::text, 6) FROM (
             SELECT name, id, 0 AS n, created_at AS at FROM student
             UNION ALL SELECT request->'inputs'->>'姓名', id, 1, started_at FROM run WHERE activity_id = 'act.apply.create_student') x
@@ -45,9 +54,9 @@ def same_name(conn, consultant, name: str) -> int:
 @reads("application", "app_user")
 def student_list(conn, within: tuple[str, list]) -> dict:
     """within：范围条件（学生的别名为 s）。"""
-    cols = ("id", "name", "distinction", "created_on", "study_status", "responsible_consultant", "applications")
+    cols = ("id", "name", "distinction", "created_on", "study_status", "applicant_type", "responsible_consultant", "applications")
     return {"students": _rows(conn, f"""
-        SELECT s.id, s.name, s.distinction, s.created_on, s.study_status, u.login,
+        SELECT s.id, s.name, s.distinction, s.created_on, s.study_status, s.applicant_type, u.login,
                (SELECT count(*) FROM application a WHERE a.student_id = s.id)
         FROM student s JOIN app_user u ON u.id = s.responsible_consultant_id WHERE {within[0]} ORDER BY s.created_at DESC""", within[1], cols)}
 
@@ -56,9 +65,9 @@ def student_list(conn, within: tuple[str, list]) -> dict:
 def student_detail(conn, sid, categories: list[str]) -> dict | None:
     """背景事实按类别分组（类别顺序取模型的取值顺序），含更正记录；背景原文列表（新的在前）。
     申请列表经 application 模块的查询，工单 08 接入。"""
-    head = _rows(conn, "SELECT s.id, s.name, s.distinction, s.created_on, s.study_status, u.login, s.row_version FROM student s"
+    head = _rows(conn, "SELECT s.id, s.name, s.distinction, s.created_on, s.study_status, s.applicant_type, s.surname_en, s.given_name_en, u.login, s.row_version FROM student s"
                        " JOIN app_user u ON u.id = s.responsible_consultant_id WHERE s.id = %s", (sid,),
-                 ("id", "name", "distinction", "created_on", "study_status", "responsible_consultant", "row_version"))
+                 ("id", "name", "distinction", "created_on", "study_status", "applicant_type", "surname_en", "given_name_en", "responsible_consultant", "row_version"))
     if not head:
         return None
     out = head[0]

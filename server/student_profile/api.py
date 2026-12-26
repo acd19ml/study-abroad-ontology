@@ -12,7 +12,7 @@ from fastapi import Body, Depends, Path, Request
 from fastapi.responses import JSONResponse
 
 from server import control, files, notify, rules, shapes, tasks, web
-from server.student_profile import CORRECT, CREATE, FACT, RECORD, SOURCE, queries, returns, views
+from server.student_profile import CORRECT, CORRECT_STUDENT, CREATE, FACT, RECORD, SOURCE, queries, returns, views
 from server.student_profile.extract import EXTRACT, FACT_FIELDS
 
 RUNS_AS_TASK = {"x-runs-as": "task"}  # 只登记任务，活动由任务入口以系统身份执行（Q-238）
@@ -29,7 +29,7 @@ def mount(app) -> None:
     def keys(spec, member):
         return Literal[tuple(spec.members[member].values)]
 
-    Status, Category, ScoreType = keys(student, "学业状态"), keys(fact, "类别"), keys(fact, "成绩类型")
+    Status, Who, Category, ScoreType = keys(student, "学业状态"), keys(student, "学生身份"), keys(fact, "类别"), keys(fact, "成绩类型")
     Module, Source = keys(fact, "考试类别"), keys(fact, "来源")
     api_name = {name: col for col, name in FACT_FIELDS.items()}
 
@@ -93,12 +93,25 @@ def mount(app) -> None:
     def student_detail(id: UUID, s=Depends(subject), c=Depends(conn)):
         return query("student_detail", s, c, id=id)
 
+    def identity(who, surname, given) -> dict:
+        return {"学生身份": who, "英文姓": (surname or "").strip() or None, "英文名": (given or "").strip() or None}
+
+    @api.post("/students/{id}/corrections", operation_id="correct_student")
+    def correct_student(request: Request, id: UUID = Path(title="学生"), applicant_type: Who = Body(embed=True, title="学生身份"),
+                        surname_en: str | None = Body(None, embed=True, title="英文姓"),
+                        given_name_en: str | None = Body(None, embed=True, title="英文名")):
+        return web.command(request, CORRECT_STUDENT, ("学生", str(id)), identity(applicant_type, surname_en, given_name_en))
+
     @api.post("/students", operation_id="create_student")
     def create_student(request: Request, name: str = Body(embed=True, title="姓名", min_length=1),
                        study_status: Status = Body(embed=True, title="学业状态"),
+                       applicant_type: Who = Body("non_local", embed=True, title="学生身份"),
+                       surname_en: str | None = Body(None, embed=True, title="英文姓"),
+                       given_name_en: str | None = Body(None, embed=True, title="英文名"),
                        distinction: str | None = Body(None, embed=True, title="区分说明"), s=Depends(subject)):
         name = name.strip()
-        inputs: dict = {"姓名": name, "学业状态": study_status, "区分说明": (distinction or "").strip() or None}
+        inputs: dict = {"姓名": name, "学业状态": study_status, "区分说明": (distinction or "").strip() or None,
+                        **identity(applicant_type, surname_en, given_name_en)}
 
         def count(c):  # 在核对幂等键之后算：同一请求重试时取原回执
             inputs["同名学生数"] = queries.same_name(c, s.user_id, name)

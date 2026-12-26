@@ -7,7 +7,7 @@ export const APP = "obj.apply.application";
 const PROGRAM = "obj.apply.program";
 const F = { ready: "fact.apply.ready_to_submit", eligibility: "fact.apply.eligibility" };
 
-export type Round = { id: string; round_name: string; opens_on: string | null; closes_on: string | null; rolling: string | null };
+export type Round = { id: string; round_name: string; opens_on: string | null; closes_on: string | null; rolling: string | null; suits?: boolean };
 /** 接下来建议做什么：文字和到哪里做都由后端给出。 */
 export type Next = { text: string; object: string; id: string; part: string | null };
 export type VersionBrief = { version_no: number; status: string; reviewed?: boolean; student_reviewed_on?: string | null };
@@ -26,6 +26,7 @@ export function RoundWindow({ round, window }: { round: Round | null; window: st
       {round ? <span>{round.round_name}{round.closes_on ? ` · ${round.closes_on} 截止` : ""}</span>
         : <span className="value-empty">还没有批次信息</span>}
       <Tag color={WINDOW_COLOR[window] ?? "default"}>{window}</Tag>
+      {round?.suits === false && <Tag>不适用于该学生的身份</Tag>}
       {window === "已截止" && <Typography.Text type="danger">目标批次已截止，请改选下一批</Typography.Text>}
     </Space>
   );

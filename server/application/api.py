@@ -1,6 +1,9 @@
+# pyright: reportInvalidTypeForm=false
+# 取值范围从投影读出，类型检查器不认运行时构造的 Literal
 """申请的接口（实现设计 2.5、模块设计 application.md 第 1、3 节）。路径参数的 title 写所指实例的对象名称，请求字段的 title 用
 BA-L1 的成员或参数名称，基于模型的测试据此对应（implementation.md 2.1）。"""
 from datetime import date, datetime
+from typing import Literal
 from uuid import UUID
 
 import psycopg
@@ -23,6 +26,7 @@ def mount(app) -> None:
 
     queries.register(app.state.query)
     views.register(app.state.query)
+    Who = Literal[tuple(p.object("学生").members["学生身份"].values)]
     run, query = web.command, app.state.query.run
 
     @api.get("/active-applications", operation_id="active_applications")
@@ -46,6 +50,10 @@ def mount(app) -> None:
         for x in d["checklist"]:
             x["actions"] = {aid: available(p, reg, c, aid, (ITEM, x["id"]), s) for aid in ITEM_ACTIONS}
         return d
+
+    @api.get("/students/{id}/applicant-type-impact", operation_id="applicant_type_impact", responses=shapes.returns(returns.applicant_type_impact(p)))
+    def applicant_type_impact(id: UUID, applicant_type: Who = Query(title="学生身份"), s=Depends(subject), c=Depends(conn)):
+        return query("applicant_type_impact", s, c, id=id, applicant_type=applicant_type)
 
     # 新建类活动：路径参数指项目（前置条件读“申请项目.分支选项”）；所选分支数由是否选了分支得出（一个项目只选一个分支）
     @api.post("/programs/{id}/applications", operation_id="record_intention")

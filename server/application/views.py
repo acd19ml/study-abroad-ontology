@@ -60,7 +60,7 @@ def register(q) -> None:
         changes = d["requirement_changes"] if ctx.can("requirement_item_names") else []
         names = ctx.query("requirement_item_names", items=[x["item"] for x in changes]) if changes else {}
         return {**summary(ctx, d), "所选分支": d["selected_stream"] or None, "未达标原因": d["ineligible_reason"],
-                "可选批次": [ctx.at.values(ROUND, r, ("批次名称", "开放日期", "截止日期", "滚动录取")) for r in d["rounds"]],
+                "可选批次": [ctx.at.values(ROUND, r, ("批次名称", "适用申请人", "开放日期", "截止日期", "滚动录取")) for r in d["rounds"]],
                 "材料清单": [{**ctx.at.values("清单项", i, ("材料", "清单项类型")), "最终版本": ctx.at.ref_or_none("PS 版本", i["final_version"]),
                           "客户确认日期": i["confirmed_on"]} for i in d["checklist"]],
                 "清单是否已发出": "是" if d["checklist_sent"] else "否",

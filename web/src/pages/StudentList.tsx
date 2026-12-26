@@ -8,6 +8,7 @@ import { post } from "../api";
 import { useGet } from "../data";
 import { ElementName, MemberLabel, MemberValue, useLabels } from "../model/labels";
 import { useCan } from "../me";
+import { ApplicantTypeField, EnglishNameFields } from "../components/student";
 import { ActivityButton, RejectionNote, type Rejected } from "../model/actions";
 
 export const STUDENT = "obj.apply.student";
@@ -30,7 +31,8 @@ export function StudentList() {
     const v = await form.validateFields().catch(() => null); // 没填完的，表单自己标出
     if (!v) return;
     setRejected(null);
-    const [ok, data] = await post<Rejected>("/api/students", { name: v.name, study_status: v.study_status, distinction: v.distinction ?? null });
+    const [ok, data] = await post<Rejected>("/api/students", { name: v.name, study_status: v.study_status, distinction: v.distinction ?? null,
+      applicant_type: v.applicant_type, surname_en: v.surname_en || null, given_name_en: v.given_name_en || null });
     if (!ok) return setRejected(data);
     setOpen(false);
     form.resetFields();
@@ -48,7 +50,7 @@ export function StudentList() {
       ]} /></Card>
       <Modal open={open} title={<ElementName id={CREATE} />} okText="确定" cancelText="取消"
         onOk={create} onCancel={() => { setOpen(false); setRejected(null); }} destroyOnHidden>
-        <Form form={form} layout="vertical">
+        <Form form={form} layout="vertical" initialValues={{ applicant_type: "non_local" }}>
           <Form.Item name="name" label={<MemberLabel object={STUDENT} member="name" />} rules={[{ required: true, whitespace: true }]}>
             <Input />
           </Form.Item>
@@ -65,6 +67,8 @@ export function StudentList() {
           <Form.Item name="study_status" label={<MemberLabel object={STUDENT} member="study_status" />} rules={[{ required: true }]}>
             <Select options={Object.entries(statuses).map(([value, label]) => ({ value, label }))} />
           </Form.Item>
+          <ApplicantTypeField />
+          <EnglishNameFields />
         </Form>
         <Space direction="vertical"><RejectionNote r={rejected} /></Space>
       </Modal>

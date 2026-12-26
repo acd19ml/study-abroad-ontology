@@ -391,6 +391,26 @@
     ]
    }
   },
+  "act.apply.correct_student": {
+   "creates": {},
+   "emits": [],
+   "execution_level": "仅人工",
+   "executor": "human",
+   "fixed": {},
+   "object": "学生",
+   "pre": null,
+   "pre_text": null,
+   "removes": [],
+   "target": "学生",
+   "targeted": true,
+   "writes": {
+    "student": [
+     "applicant_type",
+     "given_name_en",
+     "surname_en"
+    ]
+   }
+  },
   "act.apply.correct_submitted": {
    "creates": {
     "application": [
@@ -442,11 +462,14 @@
    "targeted": false,
    "writes": {
     "student": [
+     "applicant_type",
      "created_on",
      "distinction",
+     "given_name_en",
      "name",
      "responsible_consultant_id",
-     "study_status"
+     "study_status",
+     "surname_en"
     ]
    }
   },
@@ -2330,6 +2353,19 @@
    "result": "deny"
   },
   {
+   "applies_to": "申请",
+   "check": {
+    "exists": "申请.申请批次",
+    "where": [
+     "申请批次.适用于该学生",
+     "=",
+     "否"
+    ]
+   },
+   "id": "rule.apply.round_for_applicant",
+   "result": "flag"
+  },
+  {
    "applies_to": "学生",
    "check": {
     "all": [
@@ -3255,13 +3291,22 @@
       "value": "已截止",
       "when": {
        "exists": "项目要求.申请批次",
-       "where": [
-        "申请批次.截止日期",
-        ">=",
-        {
-         "ref": "参数.今天"
-        }
-       ]
+       "where": {
+        "all": [
+         [
+          "申请批次.截止日期",
+          ">=",
+          {
+           "ref": "参数.今天"
+          }
+         ],
+         [
+          "申请批次.适用于该学生",
+          "=",
+          "是"
+         ]
+        ]
+       }
       }
      }
     ],
@@ -3368,6 +3413,36 @@
     "else": "否"
    },
    "id": "fact.apply.not_submitted",
+   "values": {
+    "否": "否",
+    "是": "是"
+   }
+  },
+  "申请批次.适用于该学生": {
+   "expr": {
+    "cases": [
+     {
+      "value": "是",
+      "when": {
+       "any": [
+        [
+         "申请批次.适用申请人",
+         "未录入"
+        ],
+        [
+         "申请批次.适用申请人",
+         "=",
+         {
+          "ref": "学生.学生身份"
+         }
+        ]
+       ]
+      }
+     }
+    ],
+    "else": "否"
+   },
+   "id": "fact.apply.round_suits_student",
    "values": {
     "否": "否",
     "是": "是"
@@ -3494,6 +3569,10 @@
    "act.apply.correct_background_fact": {
     "name": "更正背景事实"
    },
+   "act.apply.correct_student": {
+    "description": "补填或改正英文姓、英文名和学生身份，不留历史（Q-307）。改学生身份前，先列出受影响的申请，由顾问逐个处理，不自动改动申请",
+    "name": "更正学生信息"
+   },
    "act.apply.correct_submitted": {
     "description": "只用于记错“已递交”（手误）。真正递交后要改材料的，由顾问给学校发邮件，不改正递交记录（Q-180）",
     "name": "改正递交记录"
@@ -3559,7 +3638,7 @@
     "name": "记录学生最终确认"
    },
    "act.apply.record_intention": {
-    "description": "发布 1 从项目知识库直接选，有项目建议表后也可以从建议表选。客户对选校分析的反馈只有是否选择该项目，没有单独认可 AI 分析的环节。没有指定目标批次时，默认为还没截止的最早一批；没有这样的批次而有滚动录取的，选滚动录取中开放最早的（没有开放日期的按已开放，排在最前）（Q-181、Q-258）",
+    "description": "发布 1 从项目知识库直接选，有项目建议表后也可以从建议表选。客户对选校分析的反馈只有是否选择该项目，没有单独认可 AI 分析的环节。没有指定目标批次时，在 适用于该学生 = 是 的批次中，默认为还没截止的最早一批；没有这样的批次而有滚动录取的，选滚动录取中开放最早的（没有开放日期的按已开放，排在最前）（Q-181、Q-258、Q-307）",
     "name": "记录选择意向"
    },
    "act.apply.record_manual_correction": {
@@ -3861,8 +3940,16 @@
      "是": "是"
     }
    },
+   "fact.apply.round_suits_student": {
+    "description": "申请批次.适用申请人 没有写明（不限身份），或与 学生.学生身份 相同时为是，否则为否。学生由使用时的申请给出",
+    "name": "适用于该学生",
+    "values": {
+     "否": "否",
+     "是": "是"
+    }
+   },
    "fact.apply.round_window": {
-    "description": "按今天与目标批次的开放日期、截止日期比较；目标批次已截止而还有没截止的批次时为已截止，所有批次都已截止时为本申请季已截止；目标批次为滚动录取的为滚动录取；没有批次信息的为未知（Q-181）。“今天”按学校所在地的日期；开放当天、截止当天都算开放中；没有开放日期的按已开放；目标批次没有截止日期的为未知（Q-209）",
+    "description": "按今天与目标批次的开放日期、截止日期比较；目标批次已截止而还有 适用于该学生 = 是、没截止的批次时为已截止，没有这样的批次时为本申请季已截止（Q-307）；目标批次为滚动录取的为滚动录取；没有批次信息的为未知（Q-181）。“今天”按学校所在地的日期；开放当天、截止当天都算开放中；没有开放日期的按已开放；目标批次没有截止日期的为未知（Q-209）",
     "name": "目标批次窗口",
     "values": {
      "已截止": "已截止",
@@ -4094,7 +4181,7 @@
     "name": "申请属于学生"
    },
    "rel.apply.application_targets_round": {
-    "description": "打算赶的申请批次；建立申请时默认为还没截止的最早一批，顾问可以改选。已递交的申请即为实际递交的批次（Q-181）。项目还没有批次信息时为空",
+    "description": "打算赶的申请批次；建立申请时默认为适用学生身份的批次中还没截止的最早一批，顾问可以改选。已递交的申请即为实际递交的批次（Q-181）。项目还没有批次信息时为空",
     "name": "目标批次"
    },
    "rel.apply.application_uses_requirement": {
@@ -4328,6 +4415,10 @@
    "rule.apply.remind_consultant_only": {
     "description": "提醒或待办的接收人不是顾问",
     "name": "提醒只发给顾问"
+   },
+   "rule.apply.round_for_applicant": {
+    "description": "只提示顾问，不拦，因为各校对本地申请人的界定可能不同",
+    "name": "目标批次不适用学生身份时提示"
    },
    "rule.apply.same_name_needs_distinction": {
     "description": "该顾问名下已有同名学生的，填写区分说明才能建立；其他顾问的同名学生不计",
@@ -5493,6 +5584,14 @@
     "meaning": "例如城大：PS 写作要求以研究生院 Applicant Statement 页为准（Q-240）",
     "name": "来源优先规则"
    },
+   "obj.apply.student/applicant_type": {
+    "meaning": "香港永久居民，以及学校官网列为本地的其他证件持有人（如优才签证、未满 18 岁时获发的受养人签证）为本地；持学生签证、IANG 签证的为非本地；各校界定可能不同，由顾问按学校官网选。用来判断哪些申请批次适用",
+    "name": "学生身份",
+    "values": {
+     "local": "本地申请人",
+     "non_local": "非本地申请人"
+    }
+   },
    "obj.apply.student/created_on": {
     "meaning": "学生在系统中建档的日期，由系统记录",
     "name": "建档日期"
@@ -5501,6 +5600,11 @@
     "meaning": "同一顾问名下有同名学生时，用来分清是哪一位的简短说明，如“浙大新闻”；不写证件号。显示为“姓名（区分说明）”；有同名而没有区分说明的（先建档的一位），显示为“姓名（某日建档）”",
     "name": "区分说明",
     "when_empty": "建档时该顾问名下没有同名学生"
+   },
+   "obj.apply.student/given_name_en": {
+    "meaning": "英文稿件中的名，用途同英文姓",
+    "name": "英文名",
+    "when_empty": "还没有填写，英文稿件中的姓名不能识别"
    },
    "obj.apply.student/name": {
     "meaning": "学生的姓名，同一顾问名下可以有同名的学生，靠区分说明分清（Q-294）",
@@ -5517,6 +5621,11 @@
      "graduated": "已毕业",
      "undergraduate": "本科在读"
     }
+   },
+   "obj.apply.student/surname_en": {
+    "meaning": "英文稿件中的姓，多为拼音；与英文名分开记，因为书写时先后不一定。只用来在发给大模型和观测台显示时隐去姓名，不用来识别学生",
+    "name": "英文姓",
+    "when_empty": "还没有填写，英文稿件中的姓名不能识别"
    }
   }
  },
@@ -5911,9 +6020,22 @@
       "undergraduate": "本科在读"
      }
     },
+    "学生身份": {
+     "column": "applicant_type",
+     "values": {
+      "local": "本地申请人",
+      "non_local": "非本地申请人"
+     }
+    },
     "建档日期": {
      "column": "created_on",
      "type": "日期"
+    },
+    "英文名": {
+     "column": "given_name_en"
+    },
+    "英文姓": {
+     "column": "surname_en"
     }
    },
    "relations": {
@@ -8031,6 +8153,13 @@
    ],
    [
     "act.apply.change_target_round",
+    "参考",
+    "reads",
+    "参考它的活动",
+    "obj.apply.student"
+   ],
+   [
+    "act.apply.change_target_round",
     "实现",
     "activity_interface",
     "它实现的活动",
@@ -8394,6 +8523,62 @@
     "cap.apply.background_facts"
    ],
    [
+    "act.apply.correct_student",
+    "作用于",
+    "acts_on",
+    "作用于它的活动",
+    "obj.apply.student"
+   ],
+   [
+    "act.apply.correct_student",
+    "写入",
+    "writes",
+    "写入它的活动",
+    "obj.apply.student/applicant_type"
+   ],
+   [
+    "act.apply.correct_student",
+    "写入",
+    "writes",
+    "写入它的活动",
+    "obj.apply.student/given_name_en"
+   ],
+   [
+    "act.apply.correct_student",
+    "写入",
+    "writes",
+    "写入它的活动",
+    "obj.apply.student/surname_en"
+   ],
+   [
+    "act.apply.correct_student",
+    "参考",
+    "reads",
+    "参考它的活动",
+    "obj.apply.application"
+   ],
+   [
+    "act.apply.correct_student",
+    "参考",
+    "reads",
+    "参考它的活动",
+    "obj.apply.application_round"
+   ],
+   [
+    "act.apply.correct_student",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:correct_student"
+   ],
+   [
+    "act.apply.correct_student",
+    "属于",
+    "capability",
+    "包括的活动",
+    "cap.apply.background_facts"
+   ],
+   [
     "act.apply.correct_submitted",
     "产生",
     "emits",
@@ -8468,6 +8653,13 @@
     "写入",
     "writes",
     "写入它的活动",
+    "obj.apply.student/applicant_type"
+   ],
+   [
+    "act.apply.create_student",
+    "写入",
+    "writes",
+    "写入它的活动",
     "obj.apply.student/created_on"
    ],
    [
@@ -8476,6 +8668,13 @@
     "writes",
     "写入它的活动",
     "obj.apply.student/distinction"
+   ],
+   [
+    "act.apply.create_student",
+    "写入",
+    "writes",
+    "写入它的活动",
+    "obj.apply.student/given_name_en"
    ],
    [
     "act.apply.create_student",
@@ -8497,6 +8696,13 @@
     "writes",
     "写入它的活动",
     "obj.apply.student/study_status"
+   ],
+   [
+    "act.apply.create_student",
+    "写入",
+    "writes",
+    "写入它的活动",
+    "obj.apply.student/surname_en"
    ],
    [
     "act.apply.create_student",
@@ -12927,6 +13133,13 @@
     "包含",
     "context_of",
     "所在的范围",
+    "act.apply.correct_student"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
     "act.apply.correct_submitted"
    ],
    [
@@ -13502,6 +13715,13 @@
     "context_of",
     "所在的范围",
     "fact.apply.reviewed_ps"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
+    "fact.apply.round_suits_student"
    ],
    [
     "ctx.apply",
@@ -14391,6 +14611,13 @@
     "context_of",
     "所在的范围",
     "rule.apply.remind_consultant_only"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
+    "rule.apply.round_for_applicant"
    ],
    [
     "ctx.apply",
@@ -15576,11 +15803,39 @@
     "obj.apply.ps_version/status"
    ],
    [
+    "fact.apply.round_suits_student",
+    "属于",
+    "of",
+    "它的业务事实",
+    "obj.apply.application_round"
+   ],
+   [
+    "fact.apply.round_suits_student",
+    "条件引用",
+    "refers",
+    "被条件引用",
+    "obj.apply.application_round/applicant_scope"
+   ],
+   [
+    "fact.apply.round_suits_student",
+    "条件引用",
+    "refers",
+    "被条件引用",
+    "obj.apply.student/applicant_type"
+   ],
+   [
     "fact.apply.round_window",
     "属于",
     "of",
     "它的业务事实",
     "obj.apply.application"
+   ],
+   [
+    "fact.apply.round_window",
+    "条件引用",
+    "refers",
+    "被条件引用",
+    "fact.apply.round_suits_student"
    ],
    [
     "fact.apply.round_window",
@@ -15784,6 +16039,13 @@
     "activities",
     "所在的业务流",
     "act.apply.correct_background_fact"
+   ],
+   [
+    "flow.apply.background",
+    "包含",
+    "activities",
+    "所在的业务流",
+    "act.apply.correct_student"
    ],
    [
     "flow.apply.background",
@@ -17946,6 +18208,13 @@
     "包含",
     "members",
     "所属对象",
+    "obj.apply.student/applicant_type"
+   ],
+   [
+    "obj.apply.student",
+    "包含",
+    "members",
+    "所属对象",
     "obj.apply.student/created_on"
    ],
    [
@@ -17954,6 +18223,13 @@
     "members",
     "所属对象",
     "obj.apply.student/distinction"
+   ],
+   [
+    "obj.apply.student",
+    "包含",
+    "members",
+    "所属对象",
+    "obj.apply.student/given_name_en"
    ],
    [
     "obj.apply.student",
@@ -17975,6 +18251,13 @@
     "members",
     "所属对象",
     "obj.apply.student/study_status"
+   ],
+   [
+    "obj.apply.student",
+    "包含",
+    "members",
+    "所属对象",
+    "obj.apply.student/surname_en"
    ],
    [
     "obj.apply.student",
@@ -18087,6 +18370,13 @@
     "permits",
     "调用它需要的权限",
     "interface:active_applications"
+   ],
+   [
+    "permission:application:read",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:applicant_type_impact"
    ],
    [
     "permission:application:read",
@@ -18388,6 +18678,13 @@
     "permits",
     "调用它需要的权限",
     "interface:correct_background_fact"
+   ],
+   [
+    "permission:student:correct_student",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:correct_student"
    ],
    [
     "permission:student:create_student",
@@ -19244,6 +19541,27 @@
     "act.apply.assess_change_impact"
    ],
    [
+    "rule.apply.round_for_applicant",
+    "条件引用",
+    "refers",
+    "被条件引用",
+    "fact.apply.round_suits_student"
+   ],
+   [
+    "rule.apply.round_for_applicant",
+    "条件引用",
+    "refers",
+    "被条件引用",
+    "obj.apply.application_round"
+   ],
+   [
+    "rule.apply.round_for_applicant",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "obj.apply.application"
+   ],
+   [
     "rule.apply.same_name_needs_distinction",
     "约束",
     "constrains",
@@ -19683,6 +20001,13 @@
     "grants",
     "拥有它的系统角色",
     "permission:student:correct_background_fact"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:student:correct_student"
    ],
    [
     "system_role:consultant",
@@ -20420,7 +20745,8 @@
       "是"
      ],
      "reads": [
-      "obj.apply.application_round"
+      "obj.apply.application_round",
+      "obj.apply.student"
      ]
     },
     "kind": "业务活动",
@@ -20635,6 +20961,50 @@
      "Q-239"
     ]
    },
+   "act.apply.correct_student": {
+    "aliases": [],
+    "fields": {
+     "acts_on": "obj.apply.student",
+     "capability": "cap.apply.background_facts",
+     "description": "补填或改正英文姓、英文名和学生身份，不留历史（Q-307）。改学生身份前，先列出受影响的申请，由顾问逐个处理，不自动改动申请",
+     "execution_level": "仅人工",
+     "executor": "人工",
+     "needs": [
+      {
+       "attribute": "学生.学生身份"
+      },
+      {
+       "attribute": "学生.英文姓",
+       "meaning": "可以不填"
+      },
+      {
+       "attribute": "学生.英文名",
+       "meaning": "可以不填"
+      }
+     ],
+     "post": {
+      "effect": "学生的信息改为正确的，已有申请和目标批次不变",
+      "writes": [
+       "学生.学生身份",
+       "学生.英文姓",
+       "学生.英文名"
+      ]
+     },
+     "reads": [
+      "obj.apply.application",
+      "obj.apply.application_round"
+     ]
+    },
+    "kind": "业务活动",
+    "name": "更正学生信息",
+    "owner": null,
+    "refs": [
+     "US-0607-AC5",
+     "US-0607-AC6",
+     "Q-306",
+     "Q-307"
+    ]
+   },
    "act.apply.correct_submitted": {
     "aliases": [],
     "fields": {
@@ -20693,6 +21063,18 @@
        "attribute": "学生.学业状态"
       },
       {
+       "attribute": "学生.学生身份",
+       "meaning": "默认为非本地申请人"
+      },
+      {
+       "attribute": "学生.英文姓",
+       "meaning": "可以不填"
+      },
+      {
+       "attribute": "学生.英文名",
+       "meaning": "可以不填"
+      },
+      {
        "attribute": "学生.区分说明",
        "meaning": "该顾问名下已有同名学生时必填"
       },
@@ -20711,6 +21093,9 @@
        "学生.姓名",
        "学生.区分说明",
        "学生.学业状态",
+       "学生.学生身份",
+       "学生.英文姓",
+       "学生.英文名",
        "学生.建档日期",
        "学生.负责顾问"
       ]
@@ -20723,10 +21108,13 @@
      "US-0607",
      "US-0607-AC1",
      "US-0607-AC2",
+     "US-0607-AC5",
+     "US-0607-AC6",
      "BR-44",
      "Q-199",
      "Q-177",
-     "Q-294"
+     "Q-294",
+     "Q-306"
     ]
    },
    "act.apply.draft_ps": {
@@ -21533,7 +21921,7 @@
      "acts_on": "obj.apply.program",
      "capability": "cap.apply.school_planning",
      "confirmed_by": "term.apply.t42",
-     "description": "发布 1 从项目知识库直接选，有项目建议表后也可以从建议表选。客户对选校分析的反馈只有是否选择该项目，没有单独认可 AI 分析的环节。没有指定目标批次时，默认为还没截止的最早一批；没有这样的批次而有滚动录取的，选滚动录取中开放最早的（没有开放日期的按已开放，排在最前）（Q-181、Q-258）",
+     "description": "发布 1 从项目知识库直接选，有项目建议表后也可以从建议表选。客户对选校分析的反馈只有是否选择该项目，没有单独认可 AI 分析的环节。没有指定目标批次时，在 适用于该学生 = 是 的批次中，默认为还没截止的最早一批；没有这样的批次而有滚动录取的，选滚动录取中开放最早的（没有开放日期的按已开放，排在最前）（Q-181、Q-258、Q-307）",
      "execution_level": "仅人工",
      "executor": "人工",
      "needs": [
@@ -21610,6 +21998,7 @@
      "US-0504",
      "US-0504-AC5",
      "US-0504-AC6",
+     "US-0504-AC7",
      "BR-09",
      "BR-33",
      "B5",
@@ -24384,10 +24773,54 @@
      "是": "是"
     }
    },
+   "fact.apply.round_suits_student": {
+    "aliases": [],
+    "fields": {
+     "definition": "申请批次.适用申请人 没有写明（不限身份），或与 学生.学生身份 相同时为是，否则为否。学生由使用时的申请给出",
+     "expr": {
+      "cases": [
+       {
+        "value": "是",
+        "when": {
+         "any": [
+          [
+           "申请批次.适用申请人",
+           "未录入"
+          ],
+          [
+           "申请批次.适用申请人",
+           "=",
+           {
+            "ref": "学生.学生身份"
+           }
+          ]
+         ]
+        }
+       }
+      ],
+      "else": "否"
+     },
+     "of": "obj.apply.application_round",
+     "retained": false,
+     "when_missing": "否"
+    },
+    "kind": "业务事实",
+    "name": "适用于该学生",
+    "owner": null,
+    "refs": [
+     "BR-45",
+     "Q-307",
+     "Q-311"
+    ],
+    "values": {
+     "否": "否",
+     "是": "是"
+    }
+   },
    "fact.apply.round_window": {
     "aliases": [],
     "fields": {
-     "definition": "按今天与目标批次的开放日期、截止日期比较；目标批次已截止而还有没截止的批次时为已截止，所有批次都已截止时为本申请季已截止；目标批次为滚动录取的为滚动录取；没有批次信息的为未知（Q-181）。“今天”按学校所在地的日期；开放当天、截止当天都算开放中；没有开放日期的按已开放；目标批次没有截止日期的为未知（Q-209）",
+     "definition": "按今天与目标批次的开放日期、截止日期比较；目标批次已截止而还有 适用于该学生 = 是、没截止的批次时为已截止，没有这样的批次时为本申请季已截止（Q-307）；目标批次为滚动录取的为滚动录取；没有批次信息的为未知（Q-181）。“今天”按学校所在地的日期；开放当天、截止当天都算开放中；没有开放日期的按已开放；目标批次没有截止日期的为未知（Q-209）",
      "expr": {
       "cases": [
        {
@@ -24449,13 +24882,22 @@
         "value": "已截止",
         "when": {
          "exists": "项目要求.申请批次",
-         "where": [
-          "申请批次.截止日期",
-          ">=",
-          {
-           "ref": "参数.今天"
-          }
-         ]
+         "where": {
+          "all": [
+           [
+            "申请批次.截止日期",
+            ">=",
+            {
+             "ref": "参数.今天"
+            }
+           ],
+           [
+            "申请批次.适用于该学生",
+            "=",
+            "是"
+           ]
+          ]
+         }
         }
        }
       ],
@@ -24476,8 +24918,10 @@
     "refs": [
      "BR-41",
      "US-0504-AC6",
+     "US-0504-AC7",
      "Q-181",
-     "Q-209"
+     "Q-209",
+     "Q-307"
     ],
     "values": {
      "已截止": "已截止",
@@ -24609,6 +25053,10 @@
     "fields": {
      "activities": [
       "act.apply.create_student",
+      {
+       "activity": "act.apply.correct_student",
+       "kind": "correction"
+      },
       "act.apply.extract_background_facts",
       "act.apply.generate_followup_list",
       "act.apply.record_background_fact",
@@ -24753,6 +25201,14 @@
     "owner": null,
     "refs": []
    },
+   "interface:applicant_type_impact": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "applicant_type_impact",
+    "owner": null,
+    "refs": []
+   },
    "interface:application_detail": {
     "aliases": [],
     "fields": {},
@@ -24814,6 +25270,14 @@
     "fields": {},
     "kind": "接口",
     "name": "correct_background_fact",
+    "owner": null,
+    "refs": []
+   },
+   "interface:correct_student": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "correct_student",
     "owner": null,
     "refs": []
    },
@@ -28619,6 +29083,27 @@
      "GLOSSARY"
     ]
    },
+   "obj.apply.student/applicant_type": {
+    "aliases": [],
+    "fields": {
+     "key": "applicant_type",
+     "meaning": "香港永久居民，以及学校官网列为本地的其他证件持有人（如优才签证、未满 18 岁时获发的受养人签证）为本地；持学生签证、IANG 签证的为非本地；各校界定可能不同，由顾问按学校官网选。用来判断哪些申请批次适用",
+     "type": "枚举"
+    },
+    "kind": "记录属性",
+    "name": "学生身份",
+    "owner": "obj.apply.student",
+    "refs": [
+     "US-0607-AC6",
+     "US-0504-AC7",
+     "Q-306",
+     "Q-307"
+    ],
+    "values": {
+     "local": "本地申请人",
+     "non_local": "非本地申请人"
+    }
+   },
    "obj.apply.student/created_on": {
     "aliases": [],
     "fields": {
@@ -28650,6 +29135,23 @@
      "US-0607-AC3",
      "BR-44",
      "Q-294"
+    ]
+   },
+   "obj.apply.student/given_name_en": {
+    "aliases": [],
+    "fields": {
+     "key": "given_name_en",
+     "meaning": "英文稿件中的名，用途同英文姓",
+     "type": "文本",
+     "when_empty": "还没有填写，英文稿件中的姓名不能识别"
+    },
+    "kind": "记录属性",
+    "name": "英文名",
+    "owner": "obj.apply.student",
+    "refs": [
+     "US-0607-AC5",
+     "Q-302",
+     "Q-306"
     ]
    },
    "obj.apply.student/name": {
@@ -28701,6 +29203,23 @@
      "graduated": "已毕业",
      "undergraduate": "本科在读"
     }
+   },
+   "obj.apply.student/surname_en": {
+    "aliases": [],
+    "fields": {
+     "key": "surname_en",
+     "meaning": "英文稿件中的姓，多为拼音；与英文名分开记，因为书写时先后不一定。只用来在发给大模型和观测台显示时隐去姓名，不用来识别学生",
+     "type": "文本",
+     "when_empty": "还没有填写，英文稿件中的姓名不能识别"
+    },
+    "kind": "记录属性",
+    "name": "英文姓",
+    "owner": "obj.apply.student",
+    "refs": [
+     "US-0607-AC5",
+     "Q-302",
+     "Q-306"
+    ]
    },
    "permission:application:abandon_application": {
     "aliases": [],
@@ -29029,6 +29548,16 @@
     },
     "kind": "权限",
     "name": "更正背景事实",
+    "owner": null,
+    "refs": []
+   },
+   "permission:student:correct_student": {
+    "aliases": [],
+    "fields": {
+     "code": "student:correct_student"
+    },
+    "kind": "权限",
+    "name": "更正学生信息",
     "owner": null,
     "refs": []
    },
@@ -29624,7 +30153,7 @@
     "aliases": [],
     "fields": {
      "cardinality": "n:0..1",
-     "description": "打算赶的申请批次；建立申请时默认为还没截止的最早一批，顾问可以改选。已递交的申请即为实际递交的批次（Q-181）。项目还没有批次信息时为空",
+     "description": "打算赶的申请批次；建立申请时默认为适用学生身份的批次中还没截止的最早一批，顾问可以改选。已递交的申请即为实际递交的批次（Q-181）。项目还没有批次信息时为空",
      "from": "obj.apply.application",
      "kind": "reference",
      "to": "obj.apply.application_round"
@@ -31122,6 +31651,33 @@
     "refs": [
      "BR-27",
      "BR-28"
+    ]
+   },
+   "rule.apply.round_for_applicant": {
+    "aliases": [],
+    "fields": {
+     "applies_to": "obj.apply.application",
+     "check": {
+      "exists": "申请.申请批次",
+      "where": [
+       "申请批次.适用于该学生",
+       "=",
+       "否"
+      ]
+     },
+     "condition": "目标批次的 适用于该学生 = 否",
+     "description": "只提示顾问，不拦，因为各校对本地申请人的界定可能不同",
+     "result": "flag",
+     "use": "constraint"
+    },
+    "kind": "规则",
+    "name": "目标批次不适用学生身份时提示",
+    "owner": null,
+    "refs": [
+     "BR-45",
+     "US-0504-AC7",
+     "US-0607-AC6",
+     "Q-307"
     ]
    },
    "rule.apply.same_name_needs_distinction": {
@@ -32803,6 +33359,10 @@
        "name": "学业状态"
       },
       {
+       "from": "学生.学生身份",
+       "name": "学生身份"
+      },
+      {
        "meaning": "负责这个学生的顾问的账号",
        "name": "负责顾问"
       },
@@ -33048,6 +33608,10 @@
     {
      "from": "学生.学业状态",
      "name": "学业状态"
+    },
+    {
+     "from": "学生.学生身份",
+     "name": "学生身份"
     },
     {
      "meaning": "负责这个学生的顾问的账号",
@@ -33333,5 +33897,5 @@
    ]
   }
  ],
- "version": "model-v0+fe912e9+dirty"
+ "version": "model-v0+2f52981+dirty"
 }

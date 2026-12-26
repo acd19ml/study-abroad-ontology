@@ -59,6 +59,7 @@ queries:
     - { name: 学生, from: obj.apply.student }
     - { name: 建档日期, from: 学生.建档日期 }
     - { name: 学业状态, from: 学生.学业状态 }
+    - { name: 学生身份, from: 学生.学生身份 }
     - { name: 负责顾问, meaning: 负责这个学生的顾问的账号 }
     - { name: 背景事实, from: obj.apply.background_fact }
     - { name: 申请, meaning: 每条的内容与“申请列表”相同 }

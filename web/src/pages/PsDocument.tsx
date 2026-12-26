@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Alert, Button, Card, Descriptions, Empty, Input, List, type MenuProps, Radio, Select, Skeleton, Space, Tag, Typography, Upload } from "antd";
 import { post, upload as send } from "../api";
+import { AskEnglishName } from "../components/student";
 import { useGet } from "../data";
 import { useUrl } from "../url";
 import { Editable, Only, ViewOnly, useCan, useMay } from "../me";
@@ -80,7 +81,7 @@ export function PsDocument() {
         </div>
         <RejectionNote r={rejected} />
       </Card>
-      {uploading && mayUpload && o.editable !== false && <UploadCard appId={id!} actions={o.actions} onUploaded={uploaded}
+      {uploading && mayUpload && o.editable !== false && <UploadCard appId={id!} studentId={app?.student_id} actions={o.actions} onUploaded={uploaded}
         onClose={o.versions.length ? () => setUploading(false) : undefined} />}
       {shown && <VersionView key={shown.id} row={shown} versions={o.versions} />}
     </PageFrame></Editable>
@@ -129,7 +130,7 @@ function More({ shown, actions, upload, run }: { shown?: VersionRow; actions: Re
 }
 
 /** 上传：选文件（解析出正文）或直接粘贴，顾问核对正文后先预览，再按来源上传。 */
-function UploadCard({ appId, actions, onUploaded, onClose }: { onClose?: () => void; appId: string; actions: Record<string, Availability>; onUploaded: (vid: string) => void }) {
+function UploadCard({ appId, studentId, actions, onUploaded, onClose }: { onClose?: () => void; appId: string; studentId?: string; actions: Record<string, Availability>; onUploaded: (vid: string) => void }) {
   const [body, setBody] = useState("");
   const [file, setFile] = useState<string | null>(null);
   const [parsing, setParsing] = useState(false);
@@ -171,6 +172,7 @@ function UploadCard({ appId, actions, onUploaded, onClose }: { onClose?: () => v
 
   return (
     <Card title="上传新稿" extra={onClose && <Button type="link" size="small" onClick={onClose}>收起</Button>}>
+      {studentId && <AskEnglishName studentId={studentId} />}
       <Space direction="vertical" style={{ width: "100%" }}>
         <Space wrap>
           <Radio.Group value={origin} onChange={(e) => setOrigin(e.target.value)} options={allowed.map((x) => ({

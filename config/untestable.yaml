@@ -18,6 +18,9 @@ rule.apply.one_stream:  # 由接口算出的分支数和数据库唯一约束保
 rule.apply.same_name_needs_distinction:  # 同名学生数由接口算出
   tests: [tests/modules/test_student_profile.py::test_a_second_student_of_the_same_name_needs_a_distinction_whenever_the_first_was_created]
 
+rule.apply.round_for_applicant:  # 学生由申请给出，批次由接口选定
+  tests: [tests/modules/test_application.py::test_the_default_round_is_chosen_among_those_open_to_the_student]
+
 # 发布 1 没有
 act.apply.assess_change_impact: {later: 变化影响评估不在发布 1，要求变化只在工作台列出（Q-178）}
 act.apply.check_ps_content: {later: 内容检查在发布 2}

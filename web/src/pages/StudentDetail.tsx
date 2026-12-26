@@ -15,6 +15,7 @@ import { settled, TaskProgress, type Task } from "./TaskProgress";
 import { STUDENT } from "./StudentList";
 import { StudentApplications } from "./StudentApplications";
 import { StudentDocuments, StudentOverview } from "./StudentOverview";
+import { StudentInfo } from "../components/student";
 import { StudentTabs, studentPath, useStudentTabs } from "./StudentTabs";
 import { Columns, PageFrame, PageLoading } from "./PageFrame";
 
@@ -32,6 +33,7 @@ type Fact = Record<string, unknown> & {
 type SourceText = { id: string; pasted_at: string; text: string; source: string; file: string | null };
 type Detail = {
   id: string; name: string; shown_name: string; created_on: string; study_status: string; responsible_consultant: string; editable?: boolean;
+  applicant_type: string; surname_en: string | null; given_name_en: string | null; row_version: number;
   facts: { category: string; facts: Fact[] }[]; source_texts: SourceText[]; drafts: { id: string; created_at: string }[];
 };
 type Item = {
@@ -62,9 +64,9 @@ export function StudentDetail() {
   const go = (to: string, name: string) => <Link to={studentPath(d.id, to)}><Button tabIndex={-1}>{name}</Button></Link>;
 
   return (
-    <Editable when={d.editable}><PageFrame title={d.shown_name} subtitle={<><MemberValue object={STUDENT} member="study_status" value={d.study_status} /> · <MemberLabel
+    <Editable when={d.editable}><PageFrame title={d.shown_name} subtitle={<><MemberValue object={STUDENT} member="study_status" value={d.study_status} /> · <MemberValue object={STUDENT} member="applicant_type" value={d.applicant_type} /> · <MemberLabel
       object={STUDENT} member="created_on" /> {d.created_on} · <MemberLabel object={STUDENT} member="responsible_consultant" /> {d.responsible_consultant}</>}
-      actions={<><ViewOnly when={d.editable} /><AskButton object="obj.apply.student" id={d.id} name={d.shown_name} />
+      actions={<><ViewOnly when={d.editable} /><StudentInfo d={d} /><AskButton object="obj.apply.student" id={d.id} name={d.shown_name} />
         {tab !== "background" && <Only activity={EXTRACT}>{go("background", "录入背景与成绩")}</Only>}
         {tab !== "applications" && <Only activity={INTENTION} permission="application:read">{go("applications", "添加申请项目")}</Only>}</>}
       tabs={<StudentTabs studentId={d.id} active={tab} />}>

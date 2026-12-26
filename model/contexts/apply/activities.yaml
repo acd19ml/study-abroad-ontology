@@ -185,7 +185,7 @@ activities:
 - id: act.apply.record_intention
   name: 记录选择意向
   status: active
-  description: 发布 1 从项目知识库直接选，有项目建议表后也可以从建议表选。客户对选校分析的反馈只有是否选择该项目，没有单独认可 AI 分析的环节。没有指定目标批次时，默认为还没截止的最早一批；没有这样的批次而有滚动录取的，选滚动录取中开放最早的（没有开放日期的按已开放，排在最前）（Q-181、Q-258）
+  description: 发布 1 从项目知识库直接选，有项目建议表后也可以从建议表选。客户对选校分析的反馈只有是否选择该项目，没有单独认可 AI 分析的环节。没有指定目标批次时，在 适用于该学生 = 是 的批次中，默认为还没截止的最早一批；没有这样的批次而有滚动录取的，选滚动录取中开放最早的（没有开放日期的按已开放，排在最前）（Q-181、Q-258、Q-307）
   capability: cap.apply.school_planning
   executor: human
   confirmed_by: term.apply.t42
@@ -204,7 +204,7 @@ activities:
     effect: 客户选择申请的项目建立申请，状态为准备中；从项目建议表选的，同时记录是否申请（Q-178）
     creates: [obj.apply.application]
     writes: [项目建议.是否申请, 申请.所选分支, 申请.目标批次]
-  refs: [US-0504, US-0504-AC5, US-0504-AC6, BR-09, BR-33, B5, Q-040, Q-095, Q-178, Q-181, Q-242, Q-258]
+  refs: [US-0504, US-0504-AC5, US-0504-AC6, US-0504-AC7, BR-09, BR-33, B5, Q-040, Q-095, Q-178, Q-181, Q-242, Q-258]
 
 - id: act.apply.change_target_round
   name: 改选目标批次
@@ -216,7 +216,7 @@ activities:
   execution_level: 仅人工
   needs:
     - {attribute: 申请.目标批次}
-  reads: [obj.apply.application_round]
+  reads: [obj.apply.application_round, obj.apply.student]
   pre: 申请.还没递交 = 是
   pre_check: ["申请.还没递交", "=", "是"]
   post:
@@ -483,13 +483,34 @@ activities:
   needs:
     - {attribute: 学生.姓名}
     - {attribute: 学生.学业状态}
+    - {attribute: 学生.学生身份, meaning: 默认为非本地申请人}
+    - {attribute: 学生.英文姓, meaning: 可以不填}
+    - {attribute: 学生.英文名, meaning: 可以不填}
     - {attribute: 学生.区分说明, meaning: 该顾问名下已有同名学生时必填}
     - {name: 同名学生数, meaning: 该顾问名下姓名相同的学生有几位，不论何时建档, by: 系统}
   post:
     effect: 学生建档，建档日期由系统记录，负责顾问为建档的顾问
     creates: [obj.apply.student]
-    writes: [学生.姓名, 学生.区分说明, 学生.学业状态, 学生.建档日期, 学生.负责顾问]
-  refs: [US-0607, US-0607-AC1, US-0607-AC2, BR-44, Q-199, Q-177, Q-294]
+    writes: [学生.姓名, 学生.区分说明, 学生.学业状态, 学生.学生身份, 学生.英文姓, 学生.英文名, 学生.建档日期, 学生.负责顾问]
+  refs: [US-0607, US-0607-AC1, US-0607-AC2, US-0607-AC5, US-0607-AC6, BR-44, Q-199, Q-177, Q-294, Q-306]
+
+- id: act.apply.correct_student
+  name: 更正学生信息
+  status: active
+  description: 补填或改正英文姓、英文名和学生身份，不留历史（Q-307）。改学生身份前，先列出受影响的申请，由顾问逐个处理，不自动改动申请
+  capability: cap.apply.background_facts
+  executor: human
+  acts_on: obj.apply.student
+  execution_level: 仅人工
+  needs:
+    - {attribute: 学生.学生身份}
+    - {attribute: 学生.英文姓, meaning: 可以不填}
+    - {attribute: 学生.英文名, meaning: 可以不填}
+  reads: [obj.apply.application, obj.apply.application_round]
+  post:
+    effect: 学生的信息改为正确的，已有申请和目标批次不变
+    writes: [学生.学生身份, 学生.英文姓, 学生.英文名]
+  refs: [US-0607-AC5, US-0607-AC6, Q-306, Q-307]
 
 - id: act.apply.record_background_fact
   name: 录入背景事实

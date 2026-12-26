@@ -44,6 +44,8 @@ untested:
     - act.apply.refresh_checklist_ps
     - act.apply.correct_submitted
     - act.apply.create_student
+    - act.apply.correct_student
+    - rule.apply.round_for_applicant
     - act.apply.undo_student_review
     - act.apply.undo_final_confirmation
     - act.apply.recheck_ps

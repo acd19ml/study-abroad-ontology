@@ -43,7 +43,7 @@ def register(reg: Registry, projection, clock=None) -> None:
 
     @reg.handles(INTENTION)
     def record_intention(ctx):
-        """建立申请（模块设计 2.1）：找适用的项目要求；目标批次没给时取还没截止的最早一批（学校所在地的今天），
+        """建立申请（模块设计 2.1）：找适用的项目要求；目标批次没给时取适用于该学生、还没截止的最早一批（学校所在地的今天），
         没有时取滚动录取中开放最早的（Q-258）。"""
         pid, i = ctx.request.target[1], ctx.request.inputs
         stream = i.get("所选分支") or ""
@@ -53,7 +53,7 @@ def register(reg: Registry, projection, clock=None) -> None:
         target = i.get("目标批次")
         if target is None:
             today = queries.today_of(ctx.projection, ctx.request.target, ctx.conn)
-            target = queries.default_round(ctx.conn, rid, today) if today else None
+            target = queries.default_round(ctx.conn, rid, today, queries.suits_student(ctx.projection, ctx.conn, i["学生"])) if today else None
         elif not queries.is_round_of(ctx.conn, target, rid):
             raise InputError("所选的批次不属于这个项目该申请季的要求")
         return Writes(rows=[Row("application", None, {

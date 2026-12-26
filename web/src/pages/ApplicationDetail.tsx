@@ -130,7 +130,9 @@ function More({ d, run }: { d: Detail; run: Run }) {
     <Modal open={open !== null} title={<ElementName id={id} />} okText="确定" cancelText="取消" onCancel={() => setOpen(null)} onOk={submit}
       okButtonProps={{ disabled: (open === "round" && !round) || (open === "correct" && !reason.trim()), danger: open === "abandon" }}>
       {open === "round" && <Select aria-label="批次" style={{ width: "100%" }} placeholder="选择批次" value={round} onChange={setRound}
-        options={others.map((r) => ({ value: r.id, label: `${r.round_name}${r.closes_on ? ` · ${r.closes_on} 截止` : ""}` }))} />}
+        options={others.map((r) => ({ value: r.id, label: `${r.round_name}${r.closes_on ? ` · ${r.closes_on} 截止` : ""}${r.suits === false ? " · 不适用于该学生的身份" : ""}` }))} />}
+      {open === "round" && others.find((r) => r.id === round)?.suits === false && <Typography.Paragraph type="secondary" style={{ margin: "8px 0 0" }}>
+        这一批不适用于该学生的身份。各校界定可能不同，核对官网后仍可以选。</Typography.Paragraph>}
       {open === "abandon" && "放弃后不再出现在工作台，也不能上传稿件和记录确认；可以恢复，原有进度保留。"}
       {open === "correct" && <Input.TextArea rows={3} placeholder="原因（必填）" value={reason} onChange={(e) => setReason(e.target.value)} />}
     </Modal>

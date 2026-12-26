@@ -7,14 +7,14 @@ import { Columns } from "./PageFrame";
 import { post } from "../api";
 import { useGet } from "../data";
 import { Only } from "../me";
-import { ElementName, MemberLabel } from "../model/labels";
+import { ElementName, MemberLabel, useLabels } from "../model/labels";
 import { RejectionNote, type Rejected } from "../model/actions";
 import { APP, AppStatus, RoundWindow, type Application } from "../components/application";
 
 const INTENTION = "act.apply.record_intention";
 
 type ProgramGroup = { groups: { region: string; schools: { school_name: string; programs: { id: string; program_name: string }[] }[] }[] };
-type Requirement = { id: string; season: string; stream: string; rounds: { id: string; round_name: string; closes_on: string | null }[] };
+type Requirement = { id: string; season: string; stream: string; rounds: { id: string; round_name: string; applicant_scope: string | null; closes_on: string | null }[] };
 
 export function StudentApplications({ studentId }: { studentId: string }) {
   const x = useGet<{ applications: Application[] }>(`/api/applications?student=${studentId}`);
@@ -50,6 +50,7 @@ function AddApplication({ studentId, onDone }: Adding) {
   const [rejected, setRejected] = useState<Rejected | null>(null);
   const choose = (id: string | null) => { setProgram(id); setReq(null); setRound(null); };
   const chosen = reqs.find((r) => r.id === req);
+  const scopes = useLabels().members["obj.apply.application_round/applicant_scope"]?.values ?? {};
   const submit = async () => {
     if (!program || !chosen) return;
     setRejected(null);
@@ -69,12 +70,12 @@ function AddApplication({ studentId, onDone }: Adding) {
         <Select placeholder="申请季（分支）" value={req} disabled={!program} aria-label="申请季"
           options={reqs.map((r) => ({ value: r.id, label: r.stream ? `${r.season} · ${r.stream}` : r.season }))} onChange={setReq} />
         <Typography.Text type="secondary"><ElementName id="rel.apply.application_targets_round" /></Typography.Text>
-        <Select allowClear placeholder="目标批次（默认最早未截止）" aria-label="目标批次" value={round} disabled={!chosen}
-          options={(chosen?.rounds ?? []).map((r) => ({ value: r.id, label: `${r.round_name}${r.closes_on ? ` · ${r.closes_on} 截止` : ""}` }))}
+        <Select allowClear placeholder="默认选适用的最早一批" aria-label="目标批次" value={round} disabled={!chosen}
+          options={(chosen?.rounds ?? []).map((r) => ({ value: r.id, label: `${r.round_name}${r.closes_on ? ` · ${r.closes_on} 截止` : ""}${r.applicant_scope ? ` · ${scopes[r.applicant_scope] ?? r.applicant_scope}` : ""}` }))}
           onChange={(v) => setRound(v ?? null)} />
       </div>
       <Typography.Paragraph type="secondary" style={{ margin: "12px 0" }}>
-        客户在微信确定要申请后记下，只用于安排准备。库里没有的项目，到项目知识库重新同步官网。</Typography.Paragraph>
+        客户在微信确定要申请后记下，只用于安排准备。没有选目标批次时，从适用于学生身份的和不限身份的批次中选还没截止的最早一批，可以再改选。库里没有的项目，到项目知识库重新同步官网。</Typography.Paragraph>
       <div style={{ textAlign: "right" }}><Button type="primary" disabled={!chosen} onClick={submit}><ElementName id={INTENTION} /></Button></div>
       <RejectionNote r={rejected} />
     </Card>
