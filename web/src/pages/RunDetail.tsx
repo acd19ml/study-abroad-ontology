@@ -17,12 +17,12 @@ import { byWhom, KIND, STATUS, took, when, yuan } from "./observe-labels";
 
 type Detail = Outcome & {
   id: string; kind: string; activity_id: string | null; actor: string | null; via: string | null; outcome: string; status?: string;
-  model_version: string; started_at: string; duration_ms: number | null; cost: number; unsupported?: number; hidden: boolean; hidden_at: string | null;
+  model_version: string; started_at: string; expired_at?: string | null; duration_ms: number | null; cost: number; unsupported?: number; hidden: boolean; hidden_at: string | null;
   question?: string; history?: { question: string; answer: string }[]; parts?: Part[]; graph?: GraphData; steps: SavedStep[];
   failed_step?: string | null; request?: Request; file_name?: string | null; returns?: Record<string, unknown>;
   llm_calls: LlmCall[];
   feedback: { verdict: string; note: string | null; created_at: string }[];
-  conversation: { question: string; status: string; run_id: string | null; created_at: string }[];
+  conversation: { question: string | null; status: string; run_id: string | null; created_at: string }[];
 };
 
 export function RunDetail() {
@@ -46,9 +46,10 @@ export function RunDetail() {
     if (ok) { setWho(body); setAsking(false); setReason(""); }
   };
   return (
-    <PageFrame title={d.question ?? (d.activity_id ? elements[d.activity_id]?.name ?? d.activity_id : d.file_name ?? d.id)} subtitle={<><Link to="/observe">观测台</Link> › {KIND[d.kind] ?? d.kind} · {when(d.started_at)}</>}
-      actions={<><Tag color={sc}>{sn}</Tag><Only permission="run:reveal_run_actor"><Button size="small" onClick={() => setAsking(true)}>查看原文和身份</Button></Only></>}>
+    <PageFrame title={d.question ?? (d.activity_id ? elements[d.activity_id]?.name ?? d.activity_id : d.file_name ?? (d.expired_at ? KIND[d.kind] ?? d.kind : d.id))} subtitle={<><Link to="/observe">观测台</Link> › {KIND[d.kind] ?? d.kind} · {when(d.started_at)}</>}
+      actions={<><Tag color={sc}>{sn}</Tag>{!d.expired_at && <Only permission="run:reveal_run_actor"><Button size="small" onClick={() => setAsking(true)}>查看原文和身份</Button></Only>}</>}>
       <Card size="small">
+        {d.expired_at && <Typography.Paragraph type="secondary">原文已于 {when(d.expired_at)} 到期删除，只保留指标。</Typography.Paragraph>}
         <Descriptions size="small" column={4} items={[
           { key: "ms", label: "耗时", children: took(d.duration_ms) },
           { key: "c", label: "费用", children: yuan(d.cost) },
@@ -101,7 +102,7 @@ export function RunDetail() {
               ) : "没有前文" }] : []),
               ...(d.conversation.length ? [{ key: "conv", label: `同一会话（${d.conversation.length} 问）`, children: (
                 <List size="small" dataSource={d.conversation} renderItem={(m) => (
-                  <List.Item>{m.run_id && m.run_id !== d.id ? <Link to={`/observe/runs/${m.run_id}`}>{m.question}</Link> : <strong>{m.question}</strong>}
+                  <List.Item>{m.run_id && m.run_id !== d.id ? <Link to={`/observe/runs/${m.run_id}`}>{m.question ?? "（原文已到期删除）"}</Link> : <strong>{m.question ?? "（原文已到期删除）"}</strong>}
                     <Tag>{(STATUS[m.status] ?? [m.status])[0]}</Tag></List.Item>)} />) }] : []),
               { key: "calls", label: `模型调用（${d.llm_calls.length}）`, children: <LlmCalls calls={d.llm_calls} /> },
             ]} />

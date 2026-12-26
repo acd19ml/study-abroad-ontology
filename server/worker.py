@@ -82,6 +82,8 @@ def main() -> None:
         threading.Thread(target=_loop, args=(st, h, max(1, threads - 1)), daemon=True).start()
     while True:
         try:
+            with psycopg.connect(st.db_url, autocommit=True) as c, c.transaction():  # 各环境都执行；业务的定时策略另看环境
+                tasks.schedule_daily(c, st.daily_kinds, st.clock())
             if environment.runs_schedules(st.environment):
                 with psycopg.connect(st.db_url, autocommit=True) as c, c.transaction():
                     tasks.schedule_due(c, st.projection, st.clock(), since=tasks.installed_at(c))

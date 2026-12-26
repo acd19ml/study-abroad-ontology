@@ -302,6 +302,11 @@ def installed_at(conn) -> datetime:
     return conn.execute("SELECT min(applied_at) FROM schema_migrations").fetchone()[0]
 
 
+def schedule_daily(conn, kinds, now: datetime) -> list[str]:
+    """登记平台的每日任务；幂等键为“类别 + 日期”，当天重复调用返回同一任务。停过的那几天不补：下一次执行会一并处理。"""
+    return [enqueue(conn, kind, {}, f"{kind}:{now:%Y-%m-%d}") for kind in kinds]
+
+
 def schedule_due(conn, projection, now: datetime, at: dict = SCHEDULE_AT, since: datetime | None = None) -> list[str]:
     """登记已到点的定时策略的本周期任务；幂等键为“策略 + 周期”，重复调用返回同一任务。
     后台进程停过的，到点没登记的补上；since：在它之前到点的不补（新装的系统不补做装好以前的）。"""

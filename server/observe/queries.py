@@ -60,10 +60,10 @@ def _hidden(c, run_ids) -> dict[str, object]:
 def original(conn, id) -> dict:
     """运行当时的记录，没有隐去名称；只给查询（隐去名称后）和写明原因的查看。"""
     row = conn.execute("SELECT kind, activity_id, actor, via, request, outcome, detail, model_version, parent_run_id::text,"
-                    " started_at, duration_ms FROM run WHERE id = %s", (id,)).fetchone() if is_uuid(id) else None
+                    " started_at, duration_ms, expired_at FROM run WHERE id = %s", (id,)).fetchone() if is_uuid(id) else None
     if row is None:
         raise NotVisible()
-    kind, activity_id, actor, via, request, outcome, detail, mv, parent, started, ms = row
+    kind, activity_id, actor, via, request, outcome, detail, mv, parent, started, ms, expired = row
     calls = [dict(zip(("task", "model", "tokens_in", "tokens_out", "duration_ms", "cost", "retries", "outcome", "error", "at"), r))
              for r in conn.execute("SELECT task, model, tokens_in, tokens_out, duration_ms, cost::float, retries, outcome, error, at"
                                 " FROM llm_call WHERE run_id = %s ORDER BY at, id", (id,))]
@@ -73,7 +73,7 @@ def original(conn, id) -> dict:
               **({"cost": next(pending, {}).get("cost")} if st.get("actor") == "AI" else {})} for st in steps]
     out = {**{k: v for k, v in detail.items() if k != "steps"},
            "id": id, "kind": kind, "activity_id": activity_id, "actor": actor, "via": via, "request": request,
-           "outcome": outcome, "model_version": mv, "parent_run_id": parent, "started_at": started, "duration_ms": ms,
+           "outcome": outcome, "model_version": mv, "parent_run_id": parent, "started_at": started, "duration_ms": ms, "expired_at": expired,
            "file_name": None,
            "refused": detail.get("kind") if kind == "activity" else None,  # 被拦下的种类；detail 里的键与运行类别同名
            "steps": steps, "llm_calls": calls, "cost": sum(x["cost"] for x in calls),
@@ -85,7 +85,8 @@ def original(conn, id) -> dict:
         out["file_name"] = file and file[0]
     if kind == "ask":
         out["conversation"] = [dict(zip(("question", "status", "run_id", "created_at"), r)) for r in conn.execute(
-            "SELECT question, status, run_id::text, created_at FROM conversation_message WHERE conversation_id ="
+            "SELECT CASE WHEN EXISTS (SELECT 1 FROM run WHERE id = run_id AND expired_at IS NOT NULL) THEN NULL ELSE question END,"
+            " status, run_id::text, created_at FROM conversation_message WHERE conversation_id ="
             " (SELECT conversation_id FROM conversation_message WHERE run_id = %s) ORDER BY seq", (id,))]
         hidden = _hidden(conn, [id])
         out["hidden"], out["hidden_at"] = id in hidden, hidden.get(id)
@@ -118,11 +119,11 @@ def register(q) -> None:
             SELECT r.id::text, r.kind, r.activity_id, r.actor, r.via, r.outcome, r.detail->>'status',
                    coalesce((r.detail->>'unsupported')::int, 0), r.model_version, r.started_at, r.duration_ms,
                    coalesce(l.cost, 0)::float, f.n,
-                   coalesce(r.detail->>'question', (SELECT question FROM conversation_message WHERE run_id = r.id)), {VIEWS["costly"]},
-                   CASE WHEN r.kind = 'file_parse' THEN (SELECT file_name FROM stored_file WHERE id::text = r.request->>'file') END {FROM}
+                   CASE WHEN r.expired_at IS NULL THEN coalesce(r.detail->>'question', (SELECT question FROM conversation_message WHERE run_id = r.id)) END, {VIEWS["costly"]},
+                   CASE WHEN r.kind = 'file_parse' THEN (SELECT file_name FROM stored_file WHERE id::text = r.request->>'file') END, r.expired_at {FROM}
             WHERE {where} ORDER BY {order} LIMIT {LIMIT}""", args).fetchall()
         keys = ("id", "kind", "activity_id", "actor", "via", "outcome", "status", "unsupported", "model_version",
-                "started_at", "duration_ms", "cost", "feedback", "question", "costly", "file_name")
+                "started_at", "duration_ms", "cost", "feedback", "question", "costly", "file_name", "expired_at")
         out: list[dict] = [dict(zip(keys, r)) for r in rows]
         hidden = _hidden(ctx.conn, [x["id"] for x in out if x["kind"] == "ask"])
         for x in out:

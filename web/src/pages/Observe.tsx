@@ -11,7 +11,7 @@ import { KIND, STATUS, TASK, took, when, yuan } from "./observe-labels";
 
 type Row = { id: string; kind: string; activity_id: string | null; actor: string | null; outcome: string; status: string | null;
   unsupported: number; model_version: string; started_at: string; duration_ms: number | null; cost: number; costly?: boolean; feedback: number;
-  question: string | null; file_name?: string | null; hidden: boolean; hidden_at: string | null };
+  question: string | null; file_name?: string | null; expired_at?: string | null; hidden: boolean; hidden_at: string | null };
 
 type Options = { model_versions: string[]; activities: string[] };
 
@@ -71,7 +71,7 @@ export function Observe() {
       <Table<Row> rowKey="id" size="small" loading={rows === null} dataSource={rows ?? []} pagination={{ pageSize: 50 }} columns={[
         { title: "时间", dataIndex: "started_at", render: when, width: 170 },
         { title: "类别", dataIndex: "kind", render: (k) => KIND[k] ?? k, width: 90 },
-        { title: "内容", render: (_, r) => <Link to={`/observe/runs/${r.id}`}>{r.question ?? (r.activity_id ? <ElementName id={r.activity_id} /> : r.file_name ?? r.id.slice(0, 8))}</Link> },
+        { title: "内容", render: (_, r) => <Link to={`/observe/runs/${r.id}`}>{r.question ?? (r.activity_id ? <ElementName id={r.activity_id} /> : r.file_name ?? (r.expired_at ? `${KIND[r.kind] ?? r.kind}（原文已到期删除）` : r.id.slice(0, 8)))}</Link> },
         { title: "状态", width: 90, render: (_, r) => { const [n, c] = STATUS[r.status ?? r.outcome] ?? [r.status ?? r.outcome, "default"]; return <Tag color={c}>{n}</Tag>; } },
         { title: "越界", dataIndex: "unsupported", width: 60, render: (v) => (v ? <Tag color="red">{v}</Tag> : null) },
         { title: "费用", dataIndex: "cost", width: 120, render: (v, r) => <>{yuan(v)} {r.costly && <Tag color="orange">偏高</Tag>}</> },

@@ -13,7 +13,7 @@ import { COMPONENTS } from "../components";
 
 type Conv = { id: string; title: string | null; updated_at: string };
 type Message = { id: string; question: string; status: string; parts: Part[]; focus: Instance[] | null; failed_step?: string | null;
-  run_id?: string | null; marked_wrong?: boolean; steps?: (Step | SavedStep)[]; graph?: GraphData | null; progress?: { done: number; total: number } | null };
+  run_id?: string | null; marked_wrong?: boolean; expired?: boolean; steps?: (Step | SavedStep)[]; graph?: GraphData | null; progress?: { done: number; total: number } | null };
 // 侧栏看哪一问：key 为消息 ID，生成中为 "live"；follow 表示跟随最新一问（手动切换后不再跳转，Q-134）
 type Side = { key: string; tab: string; focus: Focus; follow: boolean };
 
@@ -174,7 +174,7 @@ export function Ask() {
                 onChoose={(i) => { saveFocus([i]); setQuestion((q) => q || m.question); }}
                 onReason={() => openSide(keyOf(m), "reason", null)}
                 onCite={(para, n) => openSide(keyOf(m), "basis", { para, n })} />
-              {m !== live && <AnswerFooter runId={m.run_id} status={m.status} marked={m.marked_wrong}
+              {m !== live && <AnswerFooter runId={m.run_id} status={m.status} marked={m.marked_wrong} expired={m.expired}
                 onMarked={() => setMessages((ms) => ms.map((x) => (x.id === m.id ? { ...x, marked_wrong: true } : x)))} />}
             </div>])}
         </div>
@@ -198,7 +198,7 @@ export function Ask() {
       {side && sideMsg && (
         <aside className="ask-side" aria-label="推理侧栏">
           <Inspector key={sideMsg.id || side.key} parts={sideMsg.parts} steps={stepsOf(sideMsg.steps)} graph={sideMsg.graph ?? { nodes: [], edges: [] }}
-            tab={side.tab} onTab={(t) => showSide({ ...side, tab: t })} focus={side.focus} onClose={closeSide}
+            tab={side.tab} onTab={(t) => showSide({ ...side, tab: t })} focus={side.focus} onClose={closeSide} expired={sideMsg.expired}
             title={all.length > 1
               ? <Select variant="borderless" aria-label="看哪一问" value={side.key} onChange={(k) => openSide(k, side.tab, null)} popupMatchSelectWidth={false}
                   options={all.map((m, k) => ({ value: keyOf(m), label: `第 ${k + 1} 问 · ${m.question}` }))} />

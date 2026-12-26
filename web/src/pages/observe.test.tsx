@@ -219,3 +219,12 @@ test("a file parse run is named after the file and lists the ways it was tried",
   expect(document.body.textContent).toContain("读取文字层：没有读到可用的文字");
   expect(document.body.textContent).toContain("文字识别：成功");
 });
+
+test("an expired run shows its figures and says the content is gone", async () => {
+  const { question: _q, parts: _p, history: _h, returns: _r, ...left } = DETAIL;
+  serve(() => [200, { ...left, expired_at: "2027-06-20T08:00:00Z", conversation: [{ question: null, status: "completed", run_id: "r0", created_at: "" }] }]);
+  page("/observe/runs/r1");
+  expect(await screen.findByText(/到期删除，只保留指标/)).toBeTruthy();
+  expect(screen.getByText("¥0.0300")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "查看原文和身份" })).toBeNull();
+});

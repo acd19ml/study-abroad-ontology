@@ -9,7 +9,7 @@ from fastapi import Body, Depends, Header, Query
 from fastapi.responses import JSONResponse
 
 from server import web
-from server.observe import queries
+from server.observe import queries, retention
 from server.observe.queries import VIEWS, is_uuid
 
 
@@ -17,6 +17,8 @@ def mount(app) -> None:
     api = app.state.api
     subject, conn = app.state.dep_subject, app.state.dep_conn
     queries.register(app.state.query)
+    app.state.task_kinds[retention.KIND] = retention.handler(app.state.clock)
+    app.state.daily_kinds.add(retention.KIND)
     query = app.state.query.run
 
     @api.get("/runs", operation_id="list_runs")
@@ -39,14 +41,16 @@ def mount(app) -> None:
         """提问本人对已完成、已停止的问 AI 回答标“答错了”（US-1901-AC5；Q-247 第 4 项）。只记录，不改模型。"""
         if not idempotency_key:
             return JSONResponse({"kind": "idempotency", "detail": "缺少幂等键"}, status_code=422)
-        row = c.execute("SELECT kind, actor_id, detail->>'status' FROM run WHERE id = %s", (id,)).fetchone() if is_uuid(id) else None
+        row = c.execute("SELECT kind, actor_id, detail->>'status', expired_at FROM run WHERE id = %s FOR SHARE", (id,)).fetchone() if is_uuid(id) else None
         if row is None or str(row[1]) != str(s.user_id):  # 别人的运行与不存在的结果相同
             raise web.NotVisible()
-        kind, _, status = row
+        kind, _, status, expired = row
         if kind != "ask":
             return JSONResponse({"kind": "not_ask", "detail": "只能对问 AI 的回答标“答错了”"}, status_code=422)
         if status not in ("completed", "stopped"):
             return JSONResponse({"kind": "not_finished", "detail": "只能对已完成、已停止的回答标“答错了”"}, status_code=409)
+        if expired:
+            return JSONResponse({"kind": "expired", "detail": "这次回答的运行记录已到期删除，无法再查原因"}, status_code=409)
         old = c.execute("SELECT id::text, run_id::text FROM run_feedback WHERE user_id = %s AND idempotency_key = %s",
                         (s.user_id, idempotency_key)).fetchone()
         if old:

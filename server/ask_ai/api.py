@@ -55,11 +55,12 @@ def mount(app, ask: Ask | None) -> None:
     def message_list(ctx, id):
         (focus,) = own(ctx.conn, id, ctx.subject)
         rows = ctx.conn.execute("SELECT m.id, m.question, m.focus, m.status, m.parts, m.run_id, m.failed_step, m.created_at,"
-                                " CASE jsonb_typeof(r.detail->'steps') WHEN 'array' THEN r.detail->'steps' END, r.detail->'graph',"  # 早期的运行只记了步数
-                                " EXISTS (SELECT 1 FROM run_feedback f WHERE f.run_id = m.run_id AND f.user_id = %s)"
+                                " CASE WHEN r.expired_at IS NULL AND jsonb_typeof(r.detail->'steps') = 'array' THEN r.detail->'steps' END,"  # 早期的运行只记了步数
+                                " CASE WHEN r.expired_at IS NULL THEN r.detail->'graph' END,"
+                                " EXISTS (SELECT 1 FROM run_feedback f WHERE f.run_id = m.run_id AND f.user_id = %s), r.expired_at IS NOT NULL"
                                 " FROM conversation_message m LEFT JOIN run r ON r.id = m.run_id"
                                 " WHERE m.conversation_id = %s ORDER BY m.seq", (ctx.subject.user_id, id))
-        keys = ("id", "question", "focus", "status", "parts", "run_id", "failed_step", "created_at", "steps", "graph", "marked_wrong")
+        keys = ("id", "question", "focus", "status", "parts", "run_id", "failed_step", "created_at", "steps", "graph", "marked_wrong", "expired")
         back = visible(app.state.registry, ctx.conn, ctx.scope)  # 步骤取自运行记录，里面是代号
         return {"focus": focus, "messages": [dict(zip(keys, (str(r[0]), *r[1:5], r[5] and str(r[5]), *r[6:8], restore(r[8], back), *r[9:]))) for r in rows]}
 

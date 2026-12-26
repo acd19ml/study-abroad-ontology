@@ -28,8 +28,8 @@ export function stepsOf(steps: (Step | SavedStep)[] | undefined): GStep[] {
 
 export type Focus = { para: number; n: number } | null;
 
-export function Inspector({ parts, steps, graph, tab, onTab, focus, onClose, title }: {
-  parts: Part[]; steps: GStep[]; graph: GraphData; tab: string; onTab: (t: string) => void; focus: Focus; onClose: () => void; title: ReactNode;
+export function Inspector({ parts, steps, graph, tab, onTab, focus, onClose, title, expired }: {
+  parts: Part[]; steps: GStep[]; graph: GraphData; tab: string; onTab: (t: string) => void; focus: Focus; onClose: () => void; title: ReactNode; expired?: boolean;
 }) {
   const [selection, setSelection] = useState<Selection>({});
   const [showUnused, setShowUnused] = useState(false);
@@ -48,7 +48,7 @@ export function Inspector({ parts, steps, graph, tab, onTab, focus, onClose, tit
         <Button size="small" type="text" aria-label="关闭侧栏" onClick={onClose}>×</Button>
       </header>
       <Tabs size="small" activeKey={tab} onChange={onTab} items={[
-        { key: "reason", label: "推理", children: graph.nodes.length === 0 && steps.length === 0 ? <Empty description="这一问没有调用工具" /> : (
+        { key: "reason", label: "推理", children: graph.nodes.length === 0 && steps.length === 0 ? <Empty description={expired ? "推理过程已到期删除" : "这一问没有调用工具"} /> : (
           <Graph nodes={graph.nodes} edges={graph.edges} steps={steps} selection={selection} onSelect={setSelection}
             showUnused={showUnused} onShowUnused={setShowUnused} instances={instances} />
         ) },
