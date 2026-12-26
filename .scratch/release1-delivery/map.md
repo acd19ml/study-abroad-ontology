@@ -59,5 +59,6 @@
 | [46](issues/46-pending-items-by-cause.md) | 待核对项按原因分给不同的人处理（上线前） | resolved（待走查；Q-329 待审阅） | — |
 | [47](issues/47-evaluation-attribution.md) | 评价记录、抽查、归因与考题、提问统计（上线前） | resolved（待走查；数值待确认） | 41、45 |
 | [48](issues/48-requirements-by-applicant.md) | 各项要求按本地、非本地区分（上线前） | resolved（待走查；Q-331 待审阅） | — |
+| [49](issues/49-hkbu-ps-length.md) | 浸大：从项目自己的网站补 PS 篇幅（上线前） | ready-for-agent | — |
 
 原定上线后的需求改到上线前（Q-304）。范围已确认，原型走查已通过（Q-305、Q-306），学生身份与英文姓名的业务语义模型变更已确认并在分支 `model/student-identity` 验证（Q-307），与代码同一次提交；第 6 步经用户同意跳过；现在讨论设计，失败与重试（Q-308）、上下文与缓存（Q-309）已定，运行记录（Q-310）已定，设计文档 `docs/design/implementation/modules/ask_ai/ask-ai-run.md` 待用户审阅；回答前检查全部规则、影响范围、会话中的变化已定（Q-314），见工单 45；归因和提问统计的设计待讨论。
