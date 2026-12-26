@@ -138,6 +138,17 @@ def test_choices_only_offer_instances_a_data_tool_returned(make):
     assert choices[0]["instances"][1] == {"类型": "甲单", "id": "o1", "名称": "一号"}
 
 
+def test_a_value_that_no_result_of_this_question_contains_is_marked_and_counted_apart(make):
+    """日期、金额不是引用，且这一问没有查到过：标“无依据”，不计入越界（US-1804-AC13）。"""
+    app, client, cid = make([{"tools": [("judge", {"对象": "o1"})]}, {"text": ["2027-01-04 截止，学费 9,000 元，见[[t1.结果]]。"]}])
+    evs = ask(client, cid, question="2027年1月4日前能关吗")
+    [text] = [d for k, d in evs if k == "text"]
+    assert text["markdown"] == "2027-01-04 截止，学费 9,000 元[[2]]，见[[1]]。"
+    assert [(r["ref"], r["ok"]) for r in text["refs"]] == [("t1.结果", True), ("9,000 元", False)]
+    detail = run_detail(app, evs)
+    assert (detail["unsupported"], detail["unbacked"]) == (0, 1)
+
+
 def test_unresolvable_citations_show_as_unsupported_and_are_counted_in_the_run(make):
     app, client, cid = make([{"tools": [("judge", {"对象": "o1"})]}, {"text": ["是[[t1.结果]]，也是[[t1.编的]]。"]}])
     evs = ask(client, cid)
@@ -278,7 +289,7 @@ def test_with_a_configured_model_the_app_asks_with_the_real_read_tools(empty_db)
 
     class Llm:
         def __init__(self):
-            self.runs = []
+            self.runs, self.config = [], __import__("server.llm", fromlist=["Config"]).Config("u", "k", {"default": "m"}, 0, 0)
 
         def chat(self, task, run_id):
             from server.llm.chat import Chat

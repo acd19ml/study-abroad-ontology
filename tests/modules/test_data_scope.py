@@ -75,7 +75,9 @@ class Two:
 @pytest.fixture
 def two(env):  # noqa: F811
     t = Two(*env)
-    yield t
+    with psycopg.connect(t.url, autocommit=True) as shared:  # 本文件要发几千个请求：读取共用一个连接，不逐个新开
+        t.app.dependency_overrides[t.app.state.dep_conn] = lambda: shared
+        yield t
     t.db.close()
 
 
@@ -116,7 +118,8 @@ def test_every_route_with_an_id_answers_another_consultant_as_if_it_did_not_exis
                 seen.add(op)
     assert checked > 500
     # 甲自己都能读到：上面的 404 是因为不在范围内，不是因为 ID 用错了地方
-    assert seen == {op for op, method, _, params, _ in _routes(two.app) if params and method == "GET"} - {"program_detail", "get_run", "answer_events"}  # answer_events 要两种 ID，另有测试
+    assert seen == {op for op, method, _, params, _ in _routes(two.app) if params and method == "GET"} - {
+        "program_detail", "get_run", "answer_events", "conversation_compaction"}  # 后两个要两种 ID，另有测试
 
 
 def test_lists_and_counts_do_not_show_another_consultants_data(two):

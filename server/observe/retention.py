@@ -15,7 +15,7 @@ DAYS = 180
 BATCH = 500
 
 DETAIL = {
-    "ask": ("status", "unsupported", "limited", "graph"),
+    "ask": ("status", "unsupported", "unbacked", "limited", "graph"),
     "activity": ("kind", "rule_id", "failed", "missing", "error", "transition", "events", "tasks", "policies_disabled", "withheld"),
     "file_parse": ("step",),
 }

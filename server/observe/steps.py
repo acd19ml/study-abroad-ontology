@@ -28,14 +28,20 @@ class Recorder:
     def __init__(self, db_url: str, run_id: str):
         self.db_url, self.run_id = db_url, run_id
 
-    def begin(self, message_id: str, actor: tuple, request: dict, version: str, system: str, tools: list, llm: str | None) -> None:
+    def begin(self, message_id: str, actor: tuple, request: dict, version: str, system: str, tools: list, llm: str | None,
+              compaction: str | None = None) -> None:
         pid = prompt_id(system, tools)
         with psycopg.connect(self.db_url) as c, c.transaction():
             c.execute("INSERT INTO llm_prompt (id, system, tools) VALUES (%s, %s, %s) ON CONFLICT DO NOTHING", (pid, system, Jsonb(tools)))
-            c.execute("INSERT INTO run (id, kind, actor, actor_id, via, request, detail, model_version, message_id, prompt_id, llm, app_version, started_at)"
-                      " VALUES (%s, 'ask', %s, %s, 'page', %s, %s, %s, %s, %s, %s, %s, clock_timestamp())",
+            c.execute("INSERT INTO run (id, kind, actor, actor_id, via, request, detail, model_version, message_id, prompt_id, llm, app_version, compaction_id, started_at)"
+                      " VALUES (%s, 'ask', %s, %s, 'page', %s, %s, %s, %s, %s, %s, %s, %s, clock_timestamp())",
                       (self.run_id, actor[1], actor[0], Jsonb(request), Jsonb({"status": "generating", "question": request.get("question")}), version,
-                       message_id, pid, llm, app_version()))
+                       message_id, pid, llm, app_version(), compaction))
+
+    def compacted(self, compaction: str | None) -> None:
+        """回答中途压缩了前文：改用新的压缩记录。"""
+        with psycopg.connect(self.db_url) as c:
+            c.execute("UPDATE run SET compaction_id = %s WHERE id = %s", (compaction, self.run_id))
 
     def reopen(self) -> None:
         with psycopg.connect(self.db_url) as c:
@@ -56,6 +62,30 @@ class Recorder:
                       (status, Jsonb(output), elements, ms, name, step))
 
 
+def background(conn, run_id: str, kind: str, actor: tuple, version: str, request: dict) -> None:
+    """不是回答问题、但也请求大模型的运行，如压缩上下文：费用要能查到。"""
+    conn.execute("INSERT INTO run (id, kind, actor, actor_id, via, request, detail, model_version, app_version, started_at)"
+                 " VALUES (%s, %s, %s, %s, 'page', %s, '{\"status\": \"generating\"}', %s, %s, clock_timestamp())", (run_id, kind, actor[1], actor[0], Jsonb(request), version, app_version()))
+
+
+def context_tokens(conn, run_ids: list[str]) -> dict[str, tuple[int, int]]:
+    """运行 -> （首次请求的输入，最后一次的输出）：服务方返回的实际数。"""
+    return {r: (a, b) for r, a, b in conn.execute("SELECT run_id::text, (array_agg(tokens_in ORDER BY at, id))[1], (array_agg(tokens_out ORDER BY at DESC, id))[1] FROM llm_call"
+                                                  " WHERE run_id = ANY(%s::uuid[]) AND outcome = 'ok' AND tokens_in > 0 GROUP BY run_id", (run_ids,))}
+
+
+def consumption(conn, conversation: str) -> dict:
+    """一个会话的消耗（ask-ai-run.md 第 6 节）：全部运行，包括失败、重试和压缩。没有返回命中数的不计入命中率。"""
+    runs = ("(SELECT r.id FROM run r JOIN conversation_message m ON m.id = r.message_id WHERE m.conversation_id = %(c)s"
+            " UNION SELECT run_id FROM conversation_compaction WHERE conversation_id = %(c)s)")
+    keys = ("input", "cached", "known", "output", "output_ms")
+    row = conn.execute("SELECT coalesce(sum(tokens_in), 0)::int, coalesce(sum(tokens_cached), 0)::int, coalesce(sum(tokens_in) FILTER (WHERE tokens_cached IS NOT NULL), 0)::int,"
+                       " coalesce(sum(tokens_out), 0)::int, coalesce(sum(duration_ms - first_ms) FILTER (WHERE first_ms IS NOT NULL), 0)::int"
+                       f" FROM llm_call WHERE run_id IN {runs}", {"c": conversation}).fetchone()
+    count = conn.execute(f"SELECT (SELECT count(*) FROM conversation_message WHERE conversation_id = %(c)s)::int, (SELECT count(*) FROM run_step WHERE run_id IN {runs})::int", {"c": conversation}).fetchone()
+    return dict(zip((*keys, "rounds", "steps"), (*row, *count)))
+
+
 def close(conn, run_id: str, ok: bool, detail: dict, ms: int, resumable: bool) -> None:
     """写运行的终态；与消息的终态在同一事务。继续过的，耗时累加。"""
     conn.execute("UPDATE run SET outcome = %s, detail = %s, duration_ms = coalesce(duration_ms, 0) + %s, resumable = %s WHERE id = %s",
@@ -66,7 +96,7 @@ def interrupt(conn, reason: str) -> None:
     """进程启动时：上次没有结束的运行标为失败，停在的那一步标为中断。"""
     conn.execute("UPDATE run_step SET status = 'interrupted' WHERE status = 'running'")
     conn.execute("UPDATE run SET outcome = 'error', resumable = true, detail = detail || jsonb_build_object('status', 'failed', 'failed_step', %s::text)"
-                 " WHERE kind = 'ask' AND outcome IS NULL", (reason,))
+                 " WHERE kind IN ('ask', 'compaction') AND outcome IS NULL", (reason,))
 
 
 def returned(output: dict | None) -> Any:

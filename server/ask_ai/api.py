@@ -14,7 +14,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from psycopg.types.json import Jsonb
 
 from server import web
-from server.ask_ai import context
+from server.ask_ai import compaction, context
 from server.ask_ai.runtime import Ask, Asked, Run, new_ids
 from server.ask_ai.stream import Events
 from server.mask import mask_of, restore, visible
@@ -32,6 +32,7 @@ def mark_stale(db_url: str) -> None:
     said = f"{RESTARTED['step']}：{RESTARTED['kind']}"
     with psycopg.connect(db_url) as c:
         steps.interrupt(c, said)
+        compaction.mark_stale(c)
         c.execute("UPDATE conversation_message SET status = 'failed', failed_step = %s, failure = %s, finished_at = now() WHERE status = 'generating'",
                   (said, Jsonb(RESTARTED)))
 
@@ -41,6 +42,7 @@ def mount(app, ask: Ask | None) -> None:
     subject, conn = app.state.dep_subject, app.state.dep_conn
     runs: dict[str, Run] = {}
     events = Events(app.state.redis)
+    compactor = compaction.Compactor(ask, app.state.db_url, lambda c: mask_of(app.state.registry, c)) if ask else None
     app.state.ask_runs = runs
     app.router.on_startup.append(lambda: mark_stale(app.state.db_url))  # 启动时，不在构造时连库（生成 OpenAPI 不需要库）
 
@@ -75,7 +77,24 @@ def mount(app, ask: Ask | None) -> None:
             m["steps"] = restore(done[m["run_id"]]["steps"], back) if m["run_id"] in done else None
             if m["failure"] and k < len(out) - 1:  # 后面已有新的问答，不能再改动这一问
                 m["failure"] = {**m["failure"], "actions": []}
-        return {"focus": focus, "messages": out}
+        return {"focus": focus, "messages": out, **_context(ctx, id)}
+
+    def _context(ctx, cid: str) -> dict:
+        """会话的消耗、上下文已用占比，和压缩过的位置。"""
+        rows = ctx.conn.execute("SELECT id::text, until_seq, status, summarized FROM conversation_compaction WHERE conversation_id = %s AND status <> 'failed' ORDER BY started_at", (cid,)).fetchall()
+        meter = steps.consumption(ctx.conn, cid)
+        if ask and ask.context:
+            meter |= {"limit": ask.context, "used": compaction.state(ctx.conn, cid, mask_of(app.state.registry, ctx.conn)).used}
+        return {"meter": meter, "compacting": any(r[2] == "running" for r in rows),
+                "compactions": [{"id": i, "until": u, "summarized": s} for i, u, st, s in rows if st == "done"]}
+
+    @q.query("conversation_compaction", OWN)
+    def conversation_compaction(ctx, id: str, compaction_id: str):
+        own(ctx.conn, id, ctx.subject)
+        row = ctx.conn.execute("SELECT message FROM conversation_compaction WHERE id::text = %s AND conversation_id = %s AND status = 'done'", (compaction_id, id)).fetchone()
+        if row is None:
+            raise web.NotVisible()
+        return restore(compaction.sections(row[0]), visible(app.state.registry, ctx.conn, ctx.scope))
 
     def describe(ids):
         return app.state.semantic.describe(ids)["items"]
@@ -154,18 +173,31 @@ def mount(app, ask: Ask | None) -> None:
 
     def start(c, s, cid: str, mid: str, **how):
         """执行已写入的一问：组成发送的内容，交给后台线程。"""
-        assert ask is not None
-        question, focus, seq, rid, sent = c.execute("SELECT question, focus, seq, run_id::text, sent_question FROM conversation_message WHERE id = %s", (mid,)).fetchone()
-        mask = mask_of(app.state.registry, c)
-        history, seen = context.history(c, cid, seq, mask)
+        compact = compactor
+        assert ask is not None and compact is not None
+        question, focus, seq, rid, sent, used = c.execute("SELECT m.question, m.focus, m.seq, m.run_id::text, m.sent_question, r.compaction_id::text"
+                                                          " FROM conversation_message m LEFT JOIN run r ON r.id = m.run_id WHERE m.id = %s", (mid,)).fetchone()
+        mask, actor = mask_of(app.state.registry, c), (s.user_id, grants.role_for(s.roles, grants.interfaces["ask"]))
+        now = compaction.latest(c, cid) if not how.get("resume") else used and c.execute("SELECT id::text, until_seq, message FROM conversation_compaction WHERE id = %s", (used,)).fetchone()
+        history, seen = context.history(c, cid, seq, mask, now[1] if now else 0)
         if sent is None:
             notes = [x for t in context.types_of(focus) if t not in seen and (x := ask.describe_type(t))]
             sent = mask(context.question_text(question, focus, notes))
             c.execute("UPDATE conversation_message SET sent_question = %s WHERE id = %s", (sent, mid))
         events.clear(mid)
-        run = Run(ask, app.state.db_url, mid, rid, question, focus, Asked(sent, history), p.version, describe,
-                  (s.user_id, grants.role_for(s.roles, grants.interfaces["ask"])), context=app, roles=s.roles,
-                  mask=mask, shown=visible(app.state.registry, c, q.scope(s)), publish=events.publisher(mid), **how)
+
+        def shrink(why, check, starting) -> Asked | None:
+            if why == "before" and compact.share(cid) < compact.policy.before:
+                return None
+            starting()
+            if not compact.first(cid, why, actor, p.version, check):
+                return None
+            with psycopg.connect(app.state.db_url) as c2:
+                got = compaction.latest(c2, cid)
+                return Asked(sent, context.history(c2, cid, seq, mask, got[1] if got else 0)[0], (got[0], got[2]) if got else None)
+        run = Run(ask, app.state.db_url, mid, rid, question, focus, Asked(sent, history, (now[0], now[2]) if now else None), p.version, describe, actor, context=app, roles=s.roles,
+                  mask=mask, shown=visible(app.state.registry, c, q.scope(s)), publish=events.publisher(mid),
+                  shrink=shrink, **how)
         runs[mid] = run
 
         def work():
@@ -173,6 +205,7 @@ def mount(app, ask: Ask | None) -> None:
                 run.execute()
             finally:
                 runs.pop(mid, None)
+            compact.later(cid, actor, p.version)
         threading.Thread(target=work, daemon=True, name=f"ask-{mid}").start()
         return stream(run.subscribe())
 
@@ -218,6 +251,11 @@ def mount(app, ask: Ask | None) -> None:
         if taken is None:
             return JSONResponse({"kind": "busy", "detail": "正在执行"}, status_code=409)
         return start(c, s, cid, mid, **({"resume": True} if action == "resume" else {"again": True}))
+
+    @api.get("/conversations/{id}/compactions/{compaction_id}", operation_id="conversation_compaction")
+    def compacted(id: str, compaction_id: str, s=Depends(subject), c=Depends(conn)):
+        """较早问答压缩后的内容：用户的原话和归纳。"""
+        return q.run("conversation_compaction", s, c, id=id, compaction_id=compaction_id)
 
     @api.post("/conversations/{id}/messages/{message_id}/resume", operation_id="resume_answer")
     def resume(id: str, message_id: str, idempotency_key: str | None = Header(None), s=Depends(subject), c=Depends(conn)):

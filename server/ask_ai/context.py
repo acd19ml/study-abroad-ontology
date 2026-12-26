@@ -39,7 +39,7 @@ def answer_text(parts: list, stopped: bool = False) -> str:
                 text = text.replace(f"[[{r['n']}]]", _said(r["value"]) if r["ok"] else "（无依据）")
             out.append(text)
         elif kind == "card":
-            out.append(f"（系统判定：{_said(p.get('name') or p.get('metric'))}，{_said(p.get('object'))}，{_said(p.get('value'))}）")
+            out.append(f"（系统判定：{card_text(p)}）")
         elif kind == "table":
             rows = [cards[r["card"]] for r in p.get("rows", []) if r.get("card") in cards]
             out.append("（比较表：" + "；".join(f"{_said(c.get('object'))}，{_said(c.get('value'))}" for c in rows) + "）")
@@ -55,16 +55,29 @@ def types_of(focus: list | None) -> list[str]:
     return list(dict.fromkeys(f["类型"] for f in focus or [] if f.get("类型")))
 
 
-def history(conn, conversation: str, before: int, coded: Callable[[str], str]) -> tuple[list[tuple[str, str]], set[str]]:
-    """前文的（问题，回答），以及其中已附过说明的对象类型。失败的不包括。没有保存发送形式的旧问答在这里补上。"""
+def card_text(card: dict) -> str:
+    """一条系统判定：什么、对象、结果。"""
+    return "，".join(_said(x) for x in (card.get("name") or card.get("metric"), card.get("object"), card.get("value")) if x is not None)
+
+
+def sent(sent_question, sent_answer, question, focus, parts, status, coded: Callable[[str], str]) -> tuple[str, str]:
+    """一问的发送形式：保存过的原样使用，以前没有保存的现在组成。"""
+    if sent_question is not None and sent_answer is not None:
+        return sent_question, sent_answer
+    return coded(question_text(question, focus)), coded(answer_text(parts, status == "stopped"))
+
+
+def history(conn, conversation: str, before: int, coded: Callable[[str], str], after: int = 0) -> tuple[list[tuple[str, str]], set[str]]:
+    """第 after 问之后、第 before 问之前的（问题，回答），以及已附过说明的对象类型（包括已压缩的）。失败的不包括。没有保存发送形式的旧问答在这里补上。"""
     out, seen = [], set()
-    for mid, q, focus, parts, status, sq, sa in conn.execute(
-            "SELECT id, question, focus, parts, status, sent_question, sent_answer FROM conversation_message"
+    for seq, mid, q, focus, parts, status, sq, sa in conn.execute(
+            "SELECT seq, id, question, focus, parts, status, sent_question, sent_answer FROM conversation_message"
             " WHERE conversation_id = %s AND seq < %s AND status IN ('completed', 'stopped') ORDER BY seq", (conversation, before)).fetchall():
         if sq is None or sa is None:
-            sq, sa = coded(question_text(q, focus)), coded(answer_text(parts, status == "stopped"))
+            sq, sa = sent(sq, sa, q, focus, parts, status, coded)
             conn.execute("UPDATE conversation_message SET sent_question = %s, sent_answer = %s WHERE id = %s", (sq, sa, mid))
         else:
             seen |= set(types_of(focus))
-        out.append((sq, sa))
+        if seq > after:
+            out.append((sq, sa))
     return out, seen

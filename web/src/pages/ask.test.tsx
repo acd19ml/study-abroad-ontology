@@ -477,3 +477,30 @@ test("enter sends, shift+enter and choosing words in an input method do not, and
   fireEvent.keyDown(box, { key: "Enter" });
   await waitFor(() => expect(posts()).toBe(1));
 });
+
+test("the conversation shows what it used, where older questions were compacted, and what the AI reads instead", async () => {
+  const m = (k: number) => ({ id: `m${k}`, question: `第${k}个`, status: "completed", parts: [], focus: null, run_id: "r1" });
+  const meter = { input: 1_200_000, cached: 900_000, known: 1_000_000, output: 5200, output_ms: 100_000, rounds: 3, steps: 9, used: 40_000, limit: 131_072 };
+  serve((method, p) => {
+    if (p === "/api/conversations/c1/messages") return [200, { focus: null, messages: [m(1), m(2), m(3)], meter, compacting: false, compactions: [{ id: "k0", until: 1 }, { id: "k1", until: 2 }] }];
+    if (p === "/api/conversations/c1/compactions/k1") return [200, { asked: ["第 1 问｜对象：甲某｜只看秋季"], summary: "## 各对象的结论\n都可以" }];
+    return saved([])(method, p, undefined);
+  });
+  page("/ask/c1");
+  expect(await screen.findByLabelText("上下文已用 31%")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "1.2M tok · 缓存命中 90%" }));
+  expect(await screen.findByText("52 tok/s")).toBeTruthy();
+  const line = screen.getByTestId("compacted");
+  expect(line.textContent).toContain("较早的 2 问已压缩");
+  expect(line.compareDocumentPosition(screen.getByText("第3个")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  await userEvent.click(within(line).getByRole("button", { name: "查看" }));
+  expect(await within(line).findByText("第 1 问 · 对象：甲某 · 只看秋季")).toBeTruthy();
+  expect(within(line).getByText("各对象的结论")).toBeTruthy();
+});
+
+test("a value without a source shows the mark right after it", async () => {
+  serve(saved([{ id: "m1", question: "多少钱", status: "completed", focus: null, run_id: "r1", parts: [
+    { type: "text", para: 1, markdown: "学费 9,000 元[[1]]。", refs: [{ n: 1, ref: "9,000 元", ok: false, source: "value", value: null }] }] }]));
+  page("/ask/c1");
+  expect((await screen.findByTestId("cite-1")).parentElement!.textContent).toBe("学费 9,000 元无依据。");
+});

@@ -1,5 +1,8 @@
 // 生成中的状态行、断线和失败的提示（界面约定 2.2；ask-ai-run.md 第 4.5、4.6 节）。
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Popover, Tooltip } from "antd";
+import Markdown from "react-markdown";
+import { get } from "../api";
 import { instancesIn, type Part } from "./Answer";
 import type { GNode, GStep } from "./Graph";
 import { phrase, useNames } from "./steps";
@@ -22,8 +25,8 @@ export function failedLine(f: Failure): string {
 }
 
 /** 生成中的状态，始终只有一行，原地换字；需要说明原因时第二行用小字。 */
-export function Working({ steps, nodes, parts, names, queued, retry, net, onOpen }: {
-  steps: GStep[]; nodes?: GNode[]; parts: Part[]; names: Record<string, string>; queued?: string | null; retry?: Retry | null; net?: Reconnect | null; onOpen: () => void;
+export function Working({ steps, nodes, parts, names, queued, compacting, retry, net, onOpen }: {
+  steps: GStep[]; nodes?: GNode[]; parts: Part[]; names: Record<string, string>; queued?: string | null; compacting?: boolean; retry?: Retry | null; net?: Reconnect | null; onOpen: () => void;
 }) {
   const name = useNames(nodes, { ...instancesIn(parts), ...names });
   const last = steps.at(-1), doing = last?.running ? `正在${phrase(last, name)}` : parts.length ? "正在写回答" : "正在思考";
@@ -36,12 +39,50 @@ export function Working({ steps, nodes, parts, names, queued, retry, net, onOpen
   const [head, meta, why] = net ? [`正在重新连接（第 ${net.n} 次）`, left(net.wait), "连接断开了，回答仍在后台继续"]
     : retry ? [`正在重试（第 ${retry.attempt} 次）`, left(retry.wait), `第 ${retry.step} 步 · ${REASON[retry.kind] ?? retry.kind}`]
     : queued ? ["正在排队", spent(new Date(queued).getTime()), "大模型服务繁忙，轮到后自动开始回答"]
+    : compacting ? ["正在压缩较早的对话", spent(began.current), "完成后开始回答"]
     : [doing, spent(began.current), ""];
   return (
     <div className="run-row" role="status">
       <div><button type="button" className="ask-process ask-process-live" onClick={onOpen}><span>{head}</span></button>
         {meta && <small aria-hidden>{meta}</small>}{net && <button type="button" className="run-link" onClick={net.now}>立即重连</button>}</div>
       {why && <p>{why}</p>}
+    </div>
+  );
+}
+
+export type Meter = { input: number; cached: number; known: number; output: number; output_ms: number; rounds: number; steps: number; used?: number; limit?: number };
+const short = (x: number) => (x >= 999_950 ? `${+(x / 1e6).toFixed(1)}M` : x >= 1000 ? `${+(x / 1000).toFixed(1)}K` : String(x));
+
+/** 输入框下方一行：本会话的 token 总数和缓存命中率，点开看明细；圆环是上下文已用占比。 */
+export function MeterLine({ m }: { m: Meter }) {
+  const hit = m.known ? `${Math.round((m.cached / m.known) * 100)}%` : null, total = `${short(m.input + m.output)} tok`;
+  const rows: [string, string][] = [["Token 用量", total], ["缓存命中", hit ?? "未知"], ["未缓存输入", `${short(m.input - m.cached)} tok`], ["缓存读取", `${short(m.cached)} tok`],
+    ["输出", `${short(m.output)} tok`], ["轮数", `${m.rounds} 轮`], ["步数", `${m.steps} 步`], ["输出速度", m.output_ms ? `${Math.round(m.output / (m.output_ms / 1000))} tok/s` : "未知"]];
+  const p = m.limit ? (m.used ?? 0) / m.limit : null, pct = p === null ? "" : p < 0.01 ? "不到 1%" : `${Math.round(p * 100)}%`, c = 12 * Math.PI;
+  return (
+    <div className="ask-meter">
+      <Popover trigger="click" placement="topLeft" title="本会话" overlayClassName="ask-usage" content={<dl>{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>}>
+        <button type="button">{total}{hit && ` · 缓存命中 ${hit}`}</button></Popover>
+      {p !== null && <Tooltip title={`上下文已用 ${pct}`}><span className="ask-ring" tabIndex={0} aria-label={`上下文已用 ${pct}`}>
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><circle cx="8" cy="8" r="6" /><circle className="on" cx="8" cy="8" r="6" strokeDasharray={`${Math.min(1, p) * c} ${c}`} transform="rotate(-90 8 8)" /></svg>{pct}</span></Tooltip>}
+    </div>
+  );
+}
+
+/** 会话中的一行：较早的问答已压缩，点开看压缩后的内容（US-1804-AC20）。 */
+export function Compacted({ conversation, id, count }: { conversation: string; id: string; count: number }) {
+  const [open, setOpen] = useState(false), [body, setBody] = useState<{ asked: string[]; summary: string | null } | null>(null);
+  const toggle = () => { setOpen(!open); if (!body) void get<{ asked: string[]; summary: string | null }>(`/api/conversations/${conversation}/compactions/${id}`).then(setBody); };
+  return (
+    <div data-testid="compacted">
+      <div className="run-notice"><span>较早的 {count} 问已压缩<button type="button" aria-expanded={open} onClick={toggle}>{open ? "收起" : "查看"}</button></span></div>
+      {open && body && <div className="ask-compacted">
+        <p>AI 回答后面的问题时，读到的是下面的内容，不再读以上问答的全文。以上问答仍然完整保留。</p>
+        <h4>你的提问<small>原话，由系统整理</small></h4>
+        <ul>{body.asked.map((x) => <li key={x}>{x.split("｜").join(" · ")}</li>)}</ul>
+        <h4>回答的要点<small>AI 归纳</small></h4>
+        {body.summary ? <Markdown skipHtml>{body.summary}</Markdown> : <p>较早的回答没有归纳成功，后面会再试。</p>}
+      </div>}
     </div>
   );
 }

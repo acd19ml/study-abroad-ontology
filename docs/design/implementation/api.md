@@ -116,6 +116,8 @@
 - `GET /conversations/{id}/messages/{message_id}/events?after=` 断线后从该编号之后接着接收；已经结束的只返回结束事件，页面重新读取会话；暂存的事件取不到时 503。
 - SSE 的每个事件带 `id`，在一次执行中从 1 起连续。除回答协议中的事件外，还有正在排队 `queued`、将要重试 `retry`、清除未完成的内容 `reset`、继续 `resume`、改为重新回答 `restart`。
 
+`GET /conversations/{id}/compactions/{compaction_id}` 查看较早问答压缩后的内容。`GET /conversations/{id}/messages` 同时返回会话的用量、上下文已用占比和压缩过的位置（[上下文压缩](modules/ask_ai/ask-ai-compaction.md)第 7 节）。
+
 会话的存储：
 
 - `conversation` 存所属用户与当前焦点；`conversation_message` 存问题、发送时焦点、模型版本、回答各部分的最终内容、状态、运行 ID；工具返回与引用解析结果记在 `run`。不涉及业务表。

@@ -217,3 +217,8 @@ ins.diff-add { background: var(--green-soft); text-decoration: none !important; 
 .run-notice button { margin-left: 10px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 500; cursor: pointer; } .run-notice button:hover { color: var(--accent); }
 .ask-answer > .ant-space:empty { display: none; } .ask-answer > .ant-space:empty + .run-row { margin-top: 0; }
 .ask-count { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; } .ask-over { color: var(--danger); }
+.ask-meter { display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.ask-meter button { border: 0; padding: 2px 6px; margin-left: -6px; border-radius: 6px; background: none; color: inherit; font: inherit; cursor: pointer; } .ask-meter button:hover { background: rgb(0 0 0 / .05); }
+.ask-ring { display: inline-flex; align-items: center; gap: 5px; } .ask-ring circle { fill: none; stroke: rgb(0 0 0 / .12); stroke-width: 2.5; } .ask-ring .on { stroke: var(--accent); }
+.ask-usage dl { margin: 0; min-width: 200px; } .ask-usage dl > div { display: flex; justify-content: space-between; gap: 24px; padding: 3px 0; } .ask-usage dt { color: var(--muted); } .ask-usage dd { margin: 0; font-variant-numeric: tabular-nums; }
+.ask-compacted { margin-top: 8px; padding: 12px 16px; border-radius: 10px; background: rgb(0 0 0 / .03); color: var(--text-2); font-size: 13px; } .ask-compacted h4 { margin: 12px 0 6px; } .ask-compacted h4 small { margin-left: 8px; color: var(--muted); font-weight: 400; } .ask-compacted ul { margin: 4px 0 8px; padding-left: 20px; }

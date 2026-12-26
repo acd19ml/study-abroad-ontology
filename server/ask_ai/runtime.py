@@ -14,7 +14,6 @@ from __future__ import annotations
 import json
 import logging
 import queue
-import random
 import threading
 import time
 import traceback
@@ -29,8 +28,10 @@ from psycopg.types.json import Jsonb
 from server.ask_ai import context as ctx
 from server.ask_ai.breaker import Breaker
 from server.ask_ai.cite import resolve
+from server.ask_ai.retry import COUNTED, Retries
+from server.ask_ai.values import Known
 from server.llm import faults
-from server.llm.chat import Chat, Halt
+from server.llm.chat import Chat, Halt, digest
 from server.llm.faults import Failed, Fault
 from server.mask import Mask, restore
 from server.observe import steps as record
@@ -69,6 +70,7 @@ class Ask:
     """各项限额和等待时间为初定值，发布验收时按实测调整（ask-ai-run.md 第 4 节）。"""
     model: Any = None  # LangChain 聊天模型（测试为假模型）
     chat: Callable[[str], Chat] | None = None  # 运行 ID -> 大模型出口（llm.chat("ask_ai", run_id)），每次发送各记一条
+    context: int | None = None  # 大模型的上下文长度（token）；不知道时不压缩
     tools: list[ToolSpec] = field(default_factory=list)
     system_prompt: str = ""  # 全系统相同；空时只有回答规则
     describe_type: Callable[[str], str | None] = lambda t: None  # 对象类型 -> 属性和关系的说明
@@ -129,8 +131,6 @@ REPEATED, PAUSED, LIMITED = "重复调用", "暂停使用", "已达到上限"
 TIMEOUT, BROKEN = "超时", "出错"  # 工具失败的种类
 SHOWN = ("offer_choices", "show_component")  # 往回答中加一段的工具
 MODEL, TOOL, SELF = "大模型服务", "查询工具", "本系统"  # 失败的来源
-TWICE = {faults.LIMITED, faults.SERVER, faults.UNREACHABLE}  # 重试 2 次的；其余能重试的 1 次
-COUNTED = TWICE | {faults.TIMEOUT}  # 计入暂停调用的
 STOP_CALLING = "暂停调用"
 RESUME, RERUN = "resume", "rerun"
 ACTIONS = {faults.REFUSED: [RERUN], faults.QUOTA: [], faults.KEY: [], faults.TOO_LONG: []}  # 其余的可以继续
@@ -138,22 +138,31 @@ ACTIONS = {faults.REFUSED: [RERUN], faults.QUOTA: [], faults.KEY: [], faults.TOO
 
 @dataclass(frozen=True)
 class Asked:
-    """这一问：发送的问题和前文，都已换成代号。"""
+    """这一问：发送的问题和前文，都已换成代号。compaction：较早的问答压缩成的（编号，消息）。"""
     question: str
     history: list[tuple[str, str]]
+    compaction: tuple[str, str] | None = None
+
+    def prefix(self) -> list:
+        from langchain_core.messages import AIMessage, HumanMessage
+        out: list = [HumanMessage(self.compaction[1])] if self.compaction else []
+        for q, a in self.history:
+            out += [HumanMessage(q), AIMessage(a)]
+        return out
 
 
 class Run:
     def __init__(self, ask: Ask, db_url: str, message_id: str, run_id: str, question: str, focus: list | None,
                  asked: Asked, version: str, describe: Callable[[list], dict], actor: tuple, context: Any = None, roles: tuple = (),
                  mask: Mask | None = None, shown: dict[str, str] | None = None, resume: bool = False, again: bool = False,
-                 publish: Callable[[int, str, dict], None] | None = None):
-        """mask：把名称换成代号。shown：代号 -> 名称，提问人有权查看的。resume：从 run_id 停下的步骤继续。again：重新回答，页面上还有原来的内容。publish：另发一份事件，供断线后续传。"""
+                 shrink: Callable[[str, Callable, Callable], Asked | None] | None = None, publish: Callable[[int, str, dict], None] | None = None):
+        """mask：把名称换成代号。shown：代号 -> 名称，提问人有权查看的。resume：从 run_id 停下的步骤继续。again：重新回答，页面上还有原来的内容。publish：另发一份事件，供断线后续传。
+        shrink(原因, 检查, 开始时)：需要时压缩较早的问答，返回新的前文。"""
         self.ask, self.db_url, self.message_id, self.run_id = ask, db_url, message_id, run_id
         self.question, self.focus, self.asked, self.version = question, focus or [], asked, version
         self.describe, self.actor, self.context, self.roles = describe, actor, context, roles
         self.focus_map = {f"f{k}": f for k, f in enumerate(self.focus, 1)}
-        self.mask, self.allowed, self.publish = mask or Mask({}), dict(shown or {}), publish
+        self.mask, self.allowed, self.publish, self.shrink = mask or Mask({}), dict(shown or {}), publish, shrink
         self.events: list[tuple[str, dict]] = []
         self.cond = threading.Condition()
         self.finished = False
@@ -167,7 +176,7 @@ class Run:
 
     def _replace(self, n: int) -> None:
         """页面上第 n 部分以后的内容，在新的输出到达时替换。"""
-        self.stale, self.leftover = (n, self.unsupported, len(self.citations)), True
+        self.stale, self.leftover = (n, self.unsupported, len(self.citations), self.unbacked), True
 
     def _clear(self) -> None:
         """一次运行的状态；重新回答时从头开始。"""
@@ -184,7 +193,8 @@ class Run:
         self.by_metric: dict[tuple, list[str]] = {}
         self.tables: dict[tuple, dict] = {}
         self.buffer = ""
-        self.unsupported = 0
+        self.unsupported = self.unbacked = 0
+        self.known: tuple[int, Any] = (-1, None)  # （已有几次返回，其中出现过的值）
         self.citations: list[dict] = []
         self.step = self.done_before = 0  # 当前步骤的序号；继续时以前用掉的步数
         self.current, self.tried = "理解问题", 0  # 当前步骤，和它重试了几次
@@ -196,6 +206,9 @@ class Run:
         self.graph_edges: list = []
         self.complete = True  # 每一步都保存成功：可以继续
         self.replaying = False
+        self.given = 0  # 框架的消息列表中，前文占几条
+        self.shrunk = False
+        self.expect: str | None = None  # 继续时，下一次请求应与上次失败的相同
         self.stale: tuple | None = None  # 失败的那次输出留在页面上的内容：新的输出到达时从这里替换
         self.leftover = False  # 页面上还有上一次运行的内容
 
@@ -282,42 +295,35 @@ class Run:
         began, step = self.ask.clock(), self._open("model", "AI", "思考", None)
         self.turn = self.step
         self._step("AI", "思考", "running")
-        base = (len(self.parts), self.unsupported, len(self.citations))
-        tried: dict[str, int] = {}
-        self.tried = 0
-
-        def plan(fault: Fault) -> float | None:
-            """失败后等多久再发；不再发的为空。"""
-            n = sum(tried.values())
-            if not fault.retriable or n >= 2 or tried.get(fault.kind, 0) >= (2 if fault.kind in TWICE else 1):
-                return None
-            wait = (self.ask.waits[n] if fault.kind in TWICE else self.ask.waits[0]) * random.uniform(0.8, 1.2)
-            wait = max(wait, fault.wait or 0.0)
-            return None if wait > self.ask.longest_wait or self.ask.clock() + wait >= self.deadline else wait
-
-        planned: list[float | None] = []
+        base = (len(self.parts), self.unsupported, len(self.citations), self.unbacked)
+        retries, self.tried, sends = Retries(self.ask.waits, self.ask.longest_wait), 0, 0
         while True:
+            whole = [messages[0], *self.asked.prefix(), *messages[1 + self.given:]]
+            if self.expect not in (None, digest(whole, definitions)):
+                raise Changed()
+            self.expect, sends = None, sends + 1
             if not self.ask.breaker.allow("llm"):
                 self._close(step, "failed", None, [], began)
                 raise Failed(Fault(STOP_CALLING))
             self.buffer = ""
             try:
-                reply = self.chat.send(messages, definitions, self._text, plan=lambda f: planned.append(plan(f)) or planned[-1],
+                reply = self.chat.send(whole, definitions, self._text, plan=lambda f: retries.plan(f, self.deadline - self.ask.clock()),
                                        check=self._check, queued=lambda: self.emit("queued", {"step": self.step, "at": datetime.now(timezone.utc).isoformat()}),
-                                       step=step, attempt=sum(tried.values()) + 1)
+                                       step=step, attempt=sends)
                 self.ask.breaker.ok("llm")
                 break
             except Failed as ex:
-                fault, wait = ex.fault, planned[-1]
+                fault, wait = ex.fault, retries.wait
                 if fault.kind in COUNTED:
                     self.ask.breaker.fail("llm")
                 self.stale = base  # 已显示的文字先留着
+                if fault.kind == faults.TOO_LONG and self._shorter("too_long"):
+                    continue
                 if wait is None:
                     self._close(step, "failed", None, [], began)
                     raise
-                tried[fault.kind] = tried.get(fault.kind, 0) + 1
-                self.tried += 1
-                self.emit("retry", {"step": self.step, "source": MODEL, "kind": fault.kind, "attempt": sum(tried.values()), "wait": round(wait, 1)})
+                self.tried = retries.count
+                self.emit("retry", {"step": self.step, "source": MODEL, "kind": fault.kind, "attempt": retries.count, "wait": round(wait, 1)})
                 self._wait(wait)
             except Expired:
                 self.ask.breaker.fail("llm")
@@ -335,6 +341,23 @@ class Run:
                   "usage": {k: usage.get(k) for k in ("input_tokens", "output_tokens")}}
         self._step("AI", label, "done", ms=self._close(step, "done", output, [], began, label))
         return reply
+
+    def _stop_only(self) -> None:
+        if self.stop_flag.is_set():
+            raise Stopped()
+
+    def _shorter(self, why: str) -> bool:
+        """先压缩较早的问答再继续：每问至多一次，时间不计入这一问。"""
+        if self.shrink is None or self.shrunk:
+            return False
+        began = self.ask.clock()
+        asked = self.shrink(why, self._stop_only, lambda: self.emit("compacting", {}))
+        self.deadline += self.ask.clock() - began
+        if asked is None:
+            return False
+        self.asked, self.shrunk = asked, True
+        self._save(self.record.compacted, asked.compaction and asked.compaction[0])
+        return True
 
     # ---------- 工具 ----------
 
@@ -385,7 +408,7 @@ class Run:
                 self.ask.breaker.ok(target)
                 return ret, now
             self.ask.breaker.fail(target)
-            wait = self.ask.waits[0] * random.uniform(0.8, 1.2)
+            wait = self.ask.waits[0]
             if attempt == 2 or failed == TIMEOUT or self.ask.clock() + wait >= self.deadline or not self.ask.breaker.allow(target):
                 return ret, now
             self.emit("retry", {"step": self.step, "source": TOOL, "kind": failed, "attempt": 1, "wait": round(wait, 1)})
@@ -511,7 +534,7 @@ class Run:
         """新的输出到达：去掉失败的那次留下的文字。"""
         if self.stale is None:
             return
-        n, self.unsupported, cited = self.stale
+        n, self.unsupported, cited, self.unbacked = self.stale
         self.stale = None
         if len(self.parts) > n or self.leftover:
             del self.parts[n:]
@@ -533,10 +556,21 @@ class Run:
             i: d["name"] for i, d in self.describe(ids).items()})
         self.unsupported += r["unsupported"]
         self.citations += [{"ref": x["ref"], "ok": x["ok"]} for x in r["refs"]]
+        self._mark_values(r)
         part = {"type": "text", "para": sum(p["type"] == "text" for p in self.parts) + 1, "markdown": r["markdown"],
                 "refs": r["refs"]}
         self.parts.append(part)
         self.emit("text", part)
+
+    def _mark_values(self, r: dict) -> None:
+        """没有写成引用的日期、金额和带单位的数：这一问的返回、当前对象和问题中都没有的，在后面标“无依据”。单独计数，不计入越界。"""
+        if self.known[0] != len(self.returns):
+            self.known = (len(self.returns), Known(json.dumps(x, ensure_ascii=False, default=str) for x in (self.question, self.focus, *self.returns.values())))
+        for value, (_, end) in reversed(self.known[1].missing(r["markdown"])):
+            n = len(r["refs"]) + 1
+            r["markdown"] = f"{r['markdown'][:end]}[[{n}]]{r['markdown'][end:]}"
+            r["refs"].append({"n": n, "ref": value, "ok": False, "source": "value", "value": None})
+            self.unbacked += 1
 
     # ---------- 执行 ----------
 
@@ -578,7 +612,7 @@ class Run:
         from langchain.agents import create_agent
         from langchain.agents.middleware import AgentMiddleware
         from langchain_core.language_models.fake_chat_models import FakeListChatModel  # 只占位：请求都由 Steps 发出
-        from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+        from langchain_core.messages import HumanMessage, ToolMessage
         from langchain_core.tools import StructuredTool
         run = self
 
@@ -589,16 +623,17 @@ class Run:
             def wrap_tool_call(self, request, handler):
                 return ToolMessage(run._run_tool(dict(request.tool_call)), tool_call_id=request.tool_call["id"], name=request.tool_call["name"])
 
-        msgs: list = []
-        for q, a in self.asked.history:
-            msgs += [HumanMessage(q), AIMessage(a)]
+        if not self.resume:
+            self._shorter("before")
+        msgs = self.asked.prefix()
+        self.given = len(msgs)
         msgs.append(HumanMessage(self.asked.question))
         self._coded([self.question, self.focus])  # 提问人自己写的名称，回答中照样显示
         if self.resume:
             msgs += self._replay(prompt, definitions)
         else:
             self.record.begin(self.message_id, self.actor, self.mask({"question": self.question, "focus": self.focus}), self.version, prompt,
-                              definitions, self._llm())
+                              definitions, self._llm(), self.asked.compaction and self.asked.compaction[0])
         # 工具只在 wrap_tool_call 中执行；这里登记名称和定义，供框架分派
         tools = [StructuredTool.from_function(func=lambda **_: "", name=t.name, description=t.description, args_schema=t.params) for t in self.ask.tools]
         agent = create_agent(self.ask.model or FakeListChatModel(responses=[]), tools=tools, system_prompt=prompt, middleware=[Steps()])
@@ -612,6 +647,7 @@ class Run:
         from langchain_core.messages import AIMessage, ToolMessage
         with psycopg.connect(self.db_url) as c:
             row = c.execute("SELECT prompt_id, llm, resumable FROM run WHERE id = %s", (self.run_id,)).fetchone()
+            last = c.execute("SELECT l.request_hash FROM llm_call l JOIN run_step s ON s.id = l.step_id WHERE l.run_id = %s AND s.status <> 'done' ORDER BY l.at DESC LIMIT 1", (self.run_id,)).fetchone()
             rows = c.execute("SELECT kind, name, input, output, status, elements FROM run_step WHERE run_id = %s ORDER BY seq", (self.run_id,)).fetchall()
         if row is None or not row[2] or row[:2] != (record.prompt_id(prompt, definitions), self._llm()):
             raise Changed()
@@ -647,6 +683,7 @@ class Run:
         self.deadline = self.started + self.ask.total  # 重新计算步数和总时间
         self._replace(len(self.parts))
         self.emit("resume", {"parts": self.parts, "steps": self.step})
+        self.expect = last[0] if last and not owed else None
         for x in owed.values():
             out.append(ToolMessage(self._run_tool(x), tool_call_id=x["id"], name=x["name"]))
         return out
@@ -680,7 +717,7 @@ class Run:
     def _finish(self, status: str, failure: dict | None) -> None:
         """保存并结束。存不下时记为失败、不带回答再存一次；无论如何都发结束事件，不让这一问停在“生成中”。"""
         try:
-            self._store(status, failure, self.parts, {"citations": self.citations, "unsupported": self.unsupported, "graph": self._graph(),
+            self._store(status, failure, self.parts, {"citations": self.citations, "unsupported": self.unsupported, "unbacked": self.unbacked, "graph": self._graph(),
                                                      "limited": self.refused_at is not None, "parts": self.parts})
         except Exception as ex:  # noqa: BLE001
             log.error("问 AI 的回答没有存下：%s %s", self.message_id, type(ex).__name__)

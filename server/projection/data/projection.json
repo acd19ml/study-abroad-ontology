@@ -18463,6 +18463,13 @@
     "允许",
     "permits",
     "调用它需要的权限",
+    "interface:conversation_compaction"
+   ],
+   [
+    "permission:conversation:use",
+    "允许",
+    "permits",
+    "调用它需要的权限",
     "interface:conversation_messages"
    ],
    [
@@ -25278,6 +25285,14 @@
     "fields": {},
     "kind": "接口",
     "name": "confirm_conflict",
+    "owner": null,
+    "refs": []
+   },
+   "interface:conversation_compaction": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "conversation_compaction",
     "owner": null,
     "refs": []
    },

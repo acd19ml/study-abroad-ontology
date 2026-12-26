@@ -117,8 +117,8 @@ permissions:
     interfaces: [undo_final_confirmation]
   "conversation:use":
     name: 使用问 AI
-    interfaces: [list_conversations, create_conversation, hide_conversation, conversation_messages, save_focus, ask, resume_answer, rerun_answer, answer_events, stop_answer, mark_run_wrong]
-    queries: [conversation_list, conversation_messages]
+    interfaces: [list_conversations, create_conversation, hide_conversation, conversation_messages, save_focus, ask, resume_answer, rerun_answer, answer_events, conversation_compaction, stop_answer, mark_run_wrong]
+    queries: [conversation_list, conversation_messages, conversation_compaction]
   "file:upload":
     name: 上传文件
     interfaces: [upload_file]

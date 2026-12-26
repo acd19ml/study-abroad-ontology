@@ -9,18 +9,19 @@ import { refresh, useGet } from "../data";
 import { Answer, ObjectRef, Process, type Instance, type Part, type Step } from "../ask/Answer";
 import { Inspector, stepsOf, type Focus, type GraphData, type SavedStep } from "../ask/Inspector";
 import { readEvents } from "../ask/stream";
-import { Failed, Notice, Working, type Failure, type Reconnect, type Retry } from "../ask/Live";
+import { Compacted, Failed, MeterLine, Notice, Working, type Failure, type Meter, type Reconnect, type Retry } from "../ask/Live";
 import { AnswerFooter } from "../ask/Feedback";
 import { COMPONENTS } from "../components";
 
 type Conv = { id: string; title: string | null; updated_at: string };
 type Message = { id: string; question: string; status: string; parts: Part[]; focus: Instance[] | null; failed_step?: string | null; failure?: Failure | null;
-  queued?: string | null; retry?: Retry | null;
+  queued?: string | null; compacting?: boolean; retry?: Retry | null;
   run_id?: string | null; marked_wrong?: boolean; expired?: boolean; steps?: (Step | SavedStep)[]; graph?: GraphData | null; progress?: { done: number; total: number } | null };
 // 侧栏看哪一问：key 为消息 ID，生成中为 "live"；follow 表示跟随最新一问（手动切换后不再跳转，Q-134）
 type Side = { key: string; tab: string; focus: Focus; follow: boolean };
 
 const LONGEST = 20_000;  // 每一问的字数上限
+type Extra = { meter?: Meter; compacting?: boolean; compactions?: { id: string; until: number }[] };
 const RECONNECT = 6;  // 连续这么多次没有连上就停下，由用户重新连接
 
 const json = (method: string, path: string, body?: unknown, key?: string, signal?: AbortSignal) => fetch(new Request(new URL(path, window.location.origin), {
@@ -37,6 +38,7 @@ export function Ask() {
   const [find, setFind] = useState("");
   const [live, setLive] = useState<Message | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [extra, setExtra] = useState<Extra>({});
   const [net, setNet] = useState<Reconnect | null>(null);
   const reading = useRef<AbortController | null>(null);  // 正在接收的回答；换会话时停止接收，回答照常在后台生成
   const liveRef = useRef<Message | null>(null);
@@ -55,11 +57,12 @@ export function Ask() {
     [...focus, ...messages.flatMap((m) => m.focus ?? [])].filter((f) => f.名称).map((f) => [f.id, f.名称!]));
 
   // 对话保持回答当时的数据，不随变化通知刷新（前端架构第 3 节）
-  const loadMessages = (id: string) => get<{ focus: Instance[] | null; messages: Message[] }>(`/api/conversations/${id}/messages`)
+  const loadMessages = (id: string) => get<{ focus: Instance[] | null; messages: Message[] } & Extra>(`/api/conversations/${id}/messages`)
     .then((d) => {
       const all = d?.messages ?? [], last = all.at(-1);
       setMessages(last?.status === "generating" ? all.slice(0, -1) : all);
       setFocus(d?.focus ?? []);
+      setExtra({ meter: d?.meter, compacting: d?.compacting, compactions: d?.compactions });
       return last?.status === "generating" ? last : null;
     });
 
@@ -73,7 +76,7 @@ export function Ask() {
     }
   }, []);
   useEffect(() => {
-    setLive(null); setNotice(null); setNet(null); showSide(null);
+    setLive(null); setNotice(null); setNet(null); setExtra({}); showSide(null);
     if (!cid) { setMessages([]); setFocus([]); return; }
     let left = false;
     void loadMessages(cid).then((m) => {
@@ -91,6 +94,13 @@ export function Ask() {
     if (cid) await json("PUT", `/api/conversations/${cid}/focus`, { focus: f.length ? f : null });
   };
 
+  // 答完后在后台压缩较早的对话：压缩完再读一次，会话中才显示出来
+  useEffect(() => {
+    if (!cid || !extra.compacting || live) return;
+    const t = setTimeout(() => void loadMessages(cid), 3000);
+    return () => clearTimeout(t);
+  }, [cid, extra, live]);
+
   const begin = (m: Message) => { liveRef.current = m; setLive(m); };
   const update = (fn: (m: Message) => Message) => {
     liveRef.current = fn(liveRef.current!);
@@ -101,7 +111,8 @@ export function Ask() {
     if (d.message && liveRef.current!.id !== d.message) update((m) => ({ ...m, id: d.message }));
     if (kind === "queued") return update((m) => ({ ...m, queued: d.at }));
     if (kind === "retry") return update((m) => ({ ...m, queued: null, retry: d }));
-    if (liveRef.current!.queued || liveRef.current!.retry) update((m) => ({ ...m, queued: null, retry: null }));
+    if (kind === "compacting") return update((m) => ({ ...m, compacting: true }));
+    if (liveRef.current!.queued || liveRef.current!.retry || liveRef.current!.compacting) update((m) => ({ ...m, queued: null, retry: null, compacting: false }));
     if (kind === "reset") return update((m) => ({ ...m, parts: m.parts.slice(0, d.parts) }));
     if (kind === "resume") return update((m) => ({ ...m, parts: [...d.parts, ...m.parts.slice(d.parts.length)], steps: (m.steps ?? []).filter((s) => s.step <= d.steps) }));
     if (kind === "restart") return update((m) => ({ ...m, steps: [], graph: null }));
@@ -212,6 +223,8 @@ export function Ask() {
 
   const title = convs.find((c) => c.id === cid)?.title ?? (cid ? "未提问的会话" : "新会话");
   const all = [...messages, ...(live ? [live] : [])];
+  const last = extra.compactions?.at(-1);  // 只显示最新一次：它包含以前压缩过的
+  const compacted = last && messages.length ? { id: last.id, at: messages[Math.min(last.until, messages.length) - 1]?.id, count: last.until } : null;
 
   return (
     <div className="ask">
@@ -247,7 +260,7 @@ export function Ask() {
                 onChoose={(i) => { saveFocus([i]); setQuestion((q) => q || m.question); }}
                 onCite={(para, n) => openSide(keyOf(m), "basis", { para, n })} />
               {m === live ? generating && !net?.lost && <Working steps={stepsOf(m.steps)} nodes={m.graph?.nodes} parts={m.parts} names={names}
-                  queued={m.queued} retry={m.retry} net={net} onOpen={() => openSide("live", "reason", null)} />
+                  queued={m.queued} compacting={m.compacting} retry={m.retry} net={net} onOpen={() => openSide("live", "reason", null)} />
                 : <div className="run-done">
                     {(m.steps?.length ?? 0) > 0 && <Process steps={stepsOf(m.steps)} onOpen={() => openSide(m.id, "reason", null)} />}
                     <AnswerFooter runId={m.run_id} status={m.status} marked={m.marked_wrong} expired={m.expired}
@@ -256,7 +269,8 @@ export function Ask() {
             </div>,
             m !== live && m.status === "failed" && <Failed key={`${m.id}-f`} onAct={(a) => act(m, a)} failure={m.failure
               ?? { step: m.failed_step ?? "回答", source: "本系统", kind: "", actions: k === all.length - 1 ? ["rerun"] : [] }} />,
-            m === live && net?.lost && <Notice key="lost">没有连上，回答仍在后台继续。<button type="button" onClick={net.now}>重新连接</button></Notice>])}
+            m === live && net?.lost && <Notice key="lost">没有连上，回答仍在后台继续。<button type="button" onClick={net.now}>重新连接</button></Notice>,
+            m !== live && m.id === compacted?.at && <Compacted key={compacted.id} conversation={cid!} id={compacted.id} count={compacted.count} />])}
         </div>
         <div className="ask-input">
           {notice && <Alert type="warning" showIcon message={notice} />}
@@ -275,6 +289,7 @@ export function Ask() {
           </div>
           {over > -LONGEST / 10 && <div className={over > 0 ? "ask-count ask-over" : "ask-count"} role="status">
             {over > 0 ? `超出 ${over.toLocaleString()} 字，每一问最多 2 万字` : `${question.length.toLocaleString()} / ${LONGEST.toLocaleString()} 字`}</div>}
+          {extra.meter && extra.meter.rounds > 0 && <MeterLine m={extra.meter} />}
           <Typography.Text type="secondary" className="ask-notice">对话会用于改进 AI。“AI 归纳”可能有错，以“系统判定”和依据为准。</Typography.Text>
         </div>
       </div>
