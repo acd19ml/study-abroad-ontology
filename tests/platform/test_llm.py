@@ -38,11 +38,29 @@ def client(db, handler, sleeps=None):
     ("护照号 EA1234567", "护照号 [PASSPORT]"),
     ("电话13812345678或+86 139 1234 5678", "电话[PHONE]或[PHONE]"),
     ("邮箱 lin.xiao@example.com。", "邮箱 [EMAIL]。"),
-    ("林晓在 2023 年做过访谈，林晓说", "学生在 2023 年做过访谈，学生说"),
     ("编号 20231234567 不是手机号", "编号 20231234567 不是手机号"),  # 11 位但不是 1[3-9] 开头
 ])
-def test_deidentify_replaces_identifiers_and_the_given_names(text, want):
-    assert llm.deidentify(text, {"林晓": "学生"}) == want
+def test_deidentify_replaces_identifiers(text, want):
+    assert llm.deidentify(text) == want
+
+
+def test_names_leave_as_codes_and_come_back_as_they_were_written(db):
+    """依据片段要能在原文中找到，所以换回的是这次输入中的写法；大模型自己写出的其他代号不换。"""
+    sent = []
+
+    def handler(req):
+        sent.append(json.loads(req.content)["messages"][-1]["content"])
+        return reply('{"依据片段": ["学生-1 在报社", "学生-2"]}')
+    x = client(db, handler)
+    x.names = lambda conn: {"林晓": "学生-1", "周远": "学生-2"}
+    obj, _ = x.structured("extract_facts", [{"role": "user", "content": "林 晓 在报社"}], {"type": "object"}, None)
+    assert sent == ["学生-1 在报社"] and obj == {"依据片段": ["林 晓 在报社", "学生-2"]}
+
+
+def test_a_refused_request_leaves_no_body_in_the_log(db, caplog):
+    with pytest.raises(llm.LlmError), caplog.at_level(logging.WARNING):
+        client(db, lambda req: httpx.Response(400, text="无法处理：林晓在报社")).structured("extract_facts", [{"role": "user", "content": "x"}], {}, None)
+    assert "400" in caplog.text and "林晓" not in caplog.text
 
 
 def test_structured_sends_deidentified_text_and_records_usage_and_cost(db):
@@ -53,11 +71,11 @@ def test_structured_sends_deidentified_text_and_records_usage_and_cost(db):
         return reply('{"items": [1]}', 1000, 500)
 
     obj, usage = client(db, handler).structured("extract_facts", [{"role": "user", "content": "林晓 13812345678"}],
-                                                {"type": "object"}, run_id=None, names={"林晓": "学生"})
+                                                {"type": "object"}, run_id=None)
     assert obj == {"items": [1]}
     body = seen[0]
     assert body["model"] == "m1" and body["response_format"] == {"type": "json_object"}
-    assert "林晓" not in json.dumps(body, ensure_ascii=False) and "13812345678" not in json.dumps(body)
+    assert "13812345678" not in json.dumps(body)
     assert (usage.model, usage.tokens_in, usage.tokens_out, usage.retries) == ("m1", 1000, 500, 0)
     assert usage.cost == pytest.approx(1000 * 2.0 / 1e6 + 500 * 8.0 / 1e6)
     with psycopg.connect(db) as c:

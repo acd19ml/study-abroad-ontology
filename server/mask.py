@@ -1,13 +1,17 @@
-"""隐去运行记录中的名称（observe.md 第 2 节；NFR-13）：要隐去的名称和代号由业务模块登记，这里按文字替换。
+"""用代号代替学生姓名和登录名（数据保护设计第 3、4 节）：发给大模型之前和观测台显示时用同一份。要代替的名称和代号由业务模块登记，
+这里按文字替换和还原，不含业务内容。
 
-账号名由平台自己登记：它可能就是一个普通的英文单词，只在两侧都不挨着英文单词时替换（“· owner 负责”替换，“the owner of”不替换），
-也不改结构字段。只在读取时替换，运行记录不改。名称的字之间夹了空白、拉丁字母大小写不同时也替换；简称、别名和写错的名称认不出来。
+登录名可能就是一个普通的英文单词，只在两侧都不挨着英文单词时替换（“· owner 负责”替换，“the owner of”不替换），也不改结构字段。
+名称的字之间夹了空白、拉丁字母大小写不同时也替换；简称、别名和写错的名称认不出来。
 名称也可以登记成（姓，名）两部分，先后不同、名分成几段都能认出；两部分的首字母须大写，免得误伤普通单词。
 """
 from __future__ import annotations
 
 import re
 from collections.abc import Mapping
+from typing import Any
+
+Names = Mapping[str | tuple[str, str], str]
 
 
 def _pattern(name: str) -> str:
@@ -46,7 +50,9 @@ def _alone(text: str, start: int, end: int) -> bool:
 
 
 class Mask:
-    def __init__(self, codes: Mapping[str | tuple[str, str], str], accounts: dict[str, str] | None = None):
+    """不可变，可以同时用于多个线程。"""
+
+    def __init__(self, codes: Names, accounts: dict[str, str] | None = None):
         self.accounts = {k.lower(): v for k, v in (accounts or {}).items()}
         self.logins = re.compile("|".join(_pattern(n) for n in sorted(self.accounts, key=len, reverse=True)), re.IGNORECASE) if self.accounts else None
         whole = {n: c for n, c in codes.items() if isinstance(n, str) and n.strip()}
@@ -58,26 +64,51 @@ class Mask:
         patterns.sort(key=lambda x: -x[0])  # 长的先替换
         self.find = re.compile("|".join(x for _, x in patterns), re.IGNORECASE) if patterns else None
 
-    def _text(self, s: str, account: bool = True) -> str:
+    def _text(self, s: str, seen: dict[str, str], account: bool = True) -> str:
+        def put(code: str, said: str) -> str:
+            seen.setdefault(code, said)
+            return code
         if (part := self.parts.get(_letters(s))) and len(s) < 100:  # 整个字段就是登记的姓或名
-            return part
+            return put(part, s)
         if self.find is not None:
-            s = self.find.sub(lambda m: self.codes.get(_key(m[0])) or self.pairs[_letters(m[0])], s)
+            s = self.find.sub(lambda m: put(self.codes.get(_key(m[0])) or self.pairs[_letters(m[0])], m[0]), s)
         if account and self.logins is not None:
-            s = self.logins.sub(lambda m: self.accounts.get(_key(m[0]), m[0]) if _alone(m.string, m.start(), m.end()) else m[0], s)
+            s = self.logins.sub(lambda m: put(self.accounts.get(_key(m[0]), m[0]), m[0]) if _alone(m.string, m.start(), m.end()) else m[0], s)
         return s
 
-    def __call__(self, v):
-        """替换任意 JSON 值中的名称；登记的名称连对象的键一起替换，账号名只替换值。"""
+    def __call__(self, v, seen: dict[str, str] | None = None) -> Any:
+        """替换任意 JSON 值中的名称；登记的名称连对象的键一起替换，登录名只替换值。seen：收集用到的 代号 -> 原文，供还原。"""
+        seen = {} if seen is None else seen
         if isinstance(v, str):
-            return self._text(v)
+            return self._text(v, seen)
         if isinstance(v, dict):
-            return {self._text(k, False): self._text(x, False) if k in STRUCTURE and isinstance(x, str) else self(x) for k, x in v.items()}
+            return {self._text(k, seen, False) if isinstance(k, str) else k:
+                    self._text(x, seen, False) if k in STRUCTURE and isinstance(x, str) else self(x, seen) for k, x in v.items()}
         if isinstance(v, list):
-            return [self(x) for x in v]
+            return [self(x, seen) for x in v]
         return v
+
+
+def restore(v, names: Mapping[str, str]) -> Any:
+    """把代号换回名称；names 中没有的代号不动。"""
+    if not names:
+        return v
+    find = re.compile("|".join(re.escape(c) for c in sorted(names, key=len, reverse=True)))
+
+    def walk(x):
+        if isinstance(x, str):
+            return find.sub(lambda m: names[m[0]], x)
+        if isinstance(x, dict):
+            return {walk(k): walk(y) for k, y in x.items()}
+        return [walk(y) for y in x] if isinstance(x, list) else x
+    return walk(v)
 
 
 def mask_of(registry, conn) -> Mask:
     accounts = {login: f"账号-{str(uid)[:6]}" for uid, login in conn.execute("SELECT id, login FROM app_user")}
-    return Mask({name: code for fn in registry.hidden for name, code in fn(conn).items()}, accounts)
+    return Mask(registry.hidden_names(conn), accounts)
+
+
+def visible(registry, conn, scope) -> dict[str, str]:
+    """代号 -> 名称：只有 scope 范围内的，回答显示给提问人时用。"""
+    return {code: name for _, fn in registry.hidden for code, name in fn(conn, scope).items()}

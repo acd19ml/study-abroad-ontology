@@ -37,9 +37,9 @@ def main(only):
         if only and case["id"] not in only:
             continue
         tap = Tap()
-        run = extract.ai_provider(llm.Llm(cfg, db, transport=tap))
+        run = extract.ai_provider(llm.Llm(cfg, db, transport=tap, names=lambda conn, name=case["name"]: {name: "学生-000000"}))
         try:
-            out = run({"原文": case["text"], "已有背景事实": case["existing"], "学生姓名": case["name"]})
+            out = run({"原文": case["text"], "已有背景事实": case["existing"]})
         except llm.LlmError as ex:
             print(case["id"], "失败：", ex, "\n原文回答：", getattr(tap, "content", None))
             continue

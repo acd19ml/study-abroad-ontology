@@ -15,6 +15,7 @@ from psycopg.types.json import Jsonb
 
 from server import web
 from server.ask_ai.runtime import Ask, Run, new_ids
+from server.mask import mask_of, restore, visible
 from server.registration import OWN
 
 PER_MINUTE, PER_DAY = 5, 200  # 每人提问次数的上限（Q-290）
@@ -59,7 +60,8 @@ def mount(app, ask: Ask | None) -> None:
                                 " FROM conversation_message m LEFT JOIN run r ON r.id = m.run_id"
                                 " WHERE m.conversation_id = %s ORDER BY m.seq", (ctx.subject.user_id, id))
         keys = ("id", "question", "focus", "status", "parts", "run_id", "failed_step", "created_at", "steps", "graph", "marked_wrong")
-        return {"focus": focus, "messages": [dict(zip(keys, (str(r[0]), *r[1:5], r[5] and str(r[5]), *r[6:]))) for r in rows]}
+        back = visible(app.state.registry, ctx.conn, ctx.scope)  # 步骤取自运行记录，里面是代号
+        return {"focus": focus, "messages": [dict(zip(keys, (str(r[0]), *r[1:5], r[5] and str(r[5]), *r[6:8], restore(r[8], back), *r[9:]))) for r in rows]}
 
     def describe(ids):
         return app.state.semantic.describe(ids)["items"]
@@ -131,7 +133,8 @@ def mount(app, ask: Ask | None) -> None:
             "SELECT question, parts FROM conversation_message WHERE conversation_id = %s AND seq < %s AND status = 'completed'"
             " ORDER BY seq DESC LIMIT %s", (id, seq, HISTORY)).fetchall()[::-1]]
         run = Run(ask, app.state.db_url, mid, rid, question, focus, history, p.version, describe,
-                  (s.user_id, grants.role_for(s.roles, grants.interfaces["ask"])), context=app, roles=s.roles)
+                  (s.user_id, grants.role_for(s.roles, grants.interfaces["ask"])), context=app, roles=s.roles,
+                  mask=mask_of(app.state.registry, c), shown=visible(app.state.registry, c, q.scope(s)))
         runs[mid] = run
         threading.Thread(target=run.execute, daemon=True, name=f"ask-{mid}").start()
         return subscribe(run)

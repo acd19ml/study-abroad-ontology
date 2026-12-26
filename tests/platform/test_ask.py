@@ -438,3 +438,60 @@ def test_a_component_is_pushed_and_saved_with_the_content_of_that_moment(make):
     assert part["data"] == {"n": 1} and part["at"]
     saved = client.get(f"/api/conversations/{cid}/messages").json()["messages"][0]["parts"][0]
     assert saved == {k: v for k, v in part.items() if k != "message"}
+
+
+NAMES = {"林晓": "学生-1", "周远": "学生-2"}
+
+
+@pytest.fixture
+def named(empty_db):
+    """两位学生：林晓归提问人负责，周远归别人。工具返回林晓的一行。"""
+    migrate(empty_db)
+
+    def build(script, tools=()):
+        got: list = []
+
+        def find(args, run):
+            got.append(args)
+            return {"状态": "正常", "数据": {"学生": {"类型": "学生", "id": "s1", "名称": args.get("姓名", "林晓")}}} if args.get("姓名", "林晓") == "林晓" else {"状态": "没有找到"}
+
+        def broken(args, run):
+            raise ValueError(f"没有这个取值：{args}")
+        chat = ScriptedChat(script=script)
+        app = create_app(empty_db, ask=Ask(model=chat, tools=[ToolSpec("find", "查学生", {"type": "object", "properties": {"姓名": {"type": "string"}}}, find),
+                                                              ToolSpec("broken", "出错", {"type": "object", "properties": {"姓名": {"type": "string"}}}, broken)]))
+        app.state.registry.hidden = [(lambda conn: NAMES, lambda conn, scope: {"学生-1": "林晓"})]
+        client = login(TestClient(app), "consultant")
+        return app, client, client.post("/api/conversations", json={}).json()["id"], chat, got
+    return build
+
+
+def said(chat) -> str:
+    return json.dumps([[str(m.content) for m in ms] for ms in chat.seen], ensure_ascii=False)
+
+
+def test_the_model_sees_codes_while_tools_and_the_asker_see_names(named):
+    app, client, cid, chat, got = named([{"tools": [("find", {"姓名": "学生-1"})]}, {"text": ["学生-", "1 有", "申请：[[t1.学生.名称]]"]}, {"text": ["好"]}])
+    evs = ask(client, cid, "林晓有申请吗")
+    assert got == [{"姓名": "林晓"}]
+    text = next(d for k, d in evs if k == "text")
+    assert text["markdown"] == "林晓 有申请：[[1]]" and text["refs"][0]["value"] == "林晓"
+    ask(client, cid, "再说一遍")  # 前文也换成代号
+    assert "林晓" not in said(chat) and "学生-1" in said(chat)
+    first = client.get(f"/api/conversations/{cid}/messages").json()["messages"][0]
+    assert first["question"] == "林晓有申请吗" and next(s for s in first["steps"] if s["tool"])["args"] == {"姓名": "林晓"}
+    with psycopg.connect(app.state.db_url) as c:
+        assert "林晓" not in c.execute("SELECT string_agg(request::text || detail::text, '') FROM run").fetchone()[0]
+
+
+def test_a_code_of_another_consultants_student_is_not_turned_into_a_name(named):
+    """代号从别处得来的，不能借回答得知是谁；自己在问题里写了姓名的，照原样显示，看不出系统中有没有这个人。"""
+    _, client, cid, _, _ = named([{"text": ["学生-2 不清楚"]}, {"text": ["没有找到学生-2"]}])
+    assert next(d for k, d in ask(client, cid, "学生-2 是谁") if k == "text")["markdown"] == "学生-2 不清楚"
+    assert next(d for k, d in ask(client, cid, "周远是谁") if k == "text")["markdown"] == "没有找到周远"
+
+
+def test_a_broken_tool_leaves_no_business_value_in_the_log(named, caplog):
+    _, client, cid, _, _ = named([{"tools": [("broken", {"姓名": "学生-1"})]}, {"text": ["没有查到"]}])
+    ask(client, cid)
+    assert "ValueError" in caplog.text and "林晓" not in caplog.text

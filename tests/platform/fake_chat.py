@@ -18,6 +18,7 @@ class ScriptedChat(BaseChatModel):
     script: list[dict]
     fail_at: int | None = None  # 第几轮抛错（从 0 起）
     _turn: int = PrivateAttr(default=0)
+    _seen: list = PrivateAttr(default_factory=list)  # 每一轮收到的消息
     _lock: Any = PrivateAttr(default_factory=threading.Lock)
 
     @property
@@ -27,7 +28,12 @@ class ScriptedChat(BaseChatModel):
     def bind_tools(self, tools, **kwargs):
         return self
 
-    def _next(self) -> dict:
+    @property
+    def seen(self) -> list:
+        return self._seen
+
+    def _next(self, messages) -> dict:
+        self._seen.append(messages)
         with self._lock:
             n = self._turn
             self._turn += 1
@@ -40,12 +46,12 @@ class ScriptedChat(BaseChatModel):
         return [{"name": name, "args": args, "id": f"c{n0 + k}"} for k, (name, args) in enumerate(turn.get("tools", []))]
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs) -> ChatResult:
-        turn = self._next()
+        turn = self._next(messages)
         msg = AIMessage(content="".join(turn.get("text", [])), tool_calls=self._calls(turn, self._turn * 10))
         return ChatResult(generations=[ChatGeneration(message=msg)])
 
     def _stream(self, messages, stop=None, run_manager=None, **kwargs):
-        turn = self._next()
+        turn = self._next(messages)
         for piece in turn.get("text", []):
             chunk = ChatGenerationChunk(message=AIMessageChunk(content=piece))
             if run_manager:

@@ -11,7 +11,7 @@
 ## 2. 接口
 
 ```python
-def structured(task: str, messages, schema, run_id, names=None) -> (obj, Usage)  # 后台 AI 活动：结构化输出
+def structured(task: str, messages, schema, run_id) -> (obj, Usage)     # 后台 AI 活动：结构化输出
 def vision_text(task: str, image_bytes, content_type, run_id) -> (str, Usage)    # 解析兜底链：看图读文字
 def chat_model(task: str) -> BaseChatModel                              # 问 AI：返回已配置的 LangChain 模型，不自行重试；排队时通知调用方
 def classify(error) -> Fault                                            # 失败的种类、能否重试、服务方要求等待的时间
@@ -23,8 +23,10 @@ def classify(error) -> Fault                                            # 失败
 
 发出前对文字做确定性替换：身份证号、护照号、手机号、邮箱按正则替换为占位符（`[ID]`、`[PASSPORT]`、`[PHONE]`、`[EMAIL]`）；人名由业务模块登记（姓名 → 代号），与观测台共用同一份登记，本模块不含业务名称。规则、问 AI 的还原和运行记录保存哪一份，见[数据保护](../../../architecture/data-protection.md)第 3 节。
 
-- 后台 AI 活动的返回不还原：写入的是事实内容，不需要姓名。
-- 接口出错时，应用日志只写状态码和错误类型，不写返回正文：正文可能复述请求内容。
+- 结构化输出：本模块替换，也由本模块还原。
+- 问 AI：由运行时替换和还原，因为它还要还原工具参数、保存代号；本模块在发出前再替换一次，防止遗漏。
+- 替换与还原的实现在 `server/mask.py`，观测台共用。每次调用读取当时登记的姓名。
+- 接口出错时，应用日志和 `llm_call` 只写状态码和错误类型，不写返回正文：正文可能复述请求内容。
 
 配置来自环境变量：`LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL`（缺省模型）、`LLM_MODEL_<任务类别>`、`LLM_PRICE_IN`/`LLM_PRICE_OUT`（每百万 token，元）、`LLM_ALERT`、`LLM_TIMEOUT`、`LLM_CONTEXT`（模型的上下文长度，token；问 AI 据此计算已用占比和压缩时机，用于问 AI 时必须配置）。没配时出口为空：兜底链跳过看图，AI 活动由调用方处理。发布 1 提取与看图都用 DeepSeek（Q-238）。
 

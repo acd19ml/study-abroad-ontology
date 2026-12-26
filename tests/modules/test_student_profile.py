@@ -128,9 +128,17 @@ def test_correcting_a_student_replaces_the_three_values_together(client):
     assert (d["applicant_type"], d["surname_en"], d["given_name_en"]) == ("non_local", "Lam", None)
 
 
+def test_two_people_with_one_english_name_are_not_told_apart(client):
+    from server.mask import mask_of
+    _create(client, "王宇桐", surname_en="Wang", given_name_en="Yutong")
+    _create(client, "王雨桐", surname_en="Wang", given_name_en="Yutong")
+    with psycopg.connect(client.app.state.db_url) as db:
+        assert mask_of(client.app.state.registry, db)("I am Wang Yutong.") == "I am 学生."
+
+
 def test_every_english_name_ever_entered_is_hidden_in_either_order(client):
     """改掉的旧写法在运行记录中还有，也要隐去（模块设计 2.3）。"""
-    from server.observe.mask import mask_of
+    from server.mask import mask_of
     sid = _id(_create(client, "林晓", surname_en="Lin", given_name_en="Xiao Yu"))
     client.post(f"/api/students/{sid}/corrections", json={"applicant_type": "non_local", "surname_en": "Lam", "given_name_en": "Hiu"})
     code = f"学生-{sid[:6]}"

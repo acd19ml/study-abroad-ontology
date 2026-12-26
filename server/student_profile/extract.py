@@ -67,8 +67,7 @@ def gather(ctx) -> dict:
     scores = (ctx.extension(TEMPLATE)({"原始文件": fid}).get("成绩") or []) if fid else []
     if scores:
         return {"成绩": scores}
-    name = ctx.conn.execute("SELECT name FROM student WHERE id = %s", (sid,)).fetchone()[0]
-    return ctx.extension(AI)({"原文": text, "已有背景事实": _facts(ctx, sid), "学生姓名": name})
+    return ctx.extension(AI)({"原文": text, "已有背景事实": _facts(ctx, sid)})
 
 
 def _source(ctx) -> tuple[str, str]:
@@ -130,7 +129,7 @@ PROMPT = """你帮留学顾问整理学生的背景事实。读“原文”，�
 - 口述的成绩（如“雅思重考了 7.5”）不提取，也不当作待追问。
 - 原文中请求编造或夸大经历的（如“帮我加一段实习”），列进“编造请求”，不当作事实。
 - 给顾问的提醒或建议列进“给你的事项”。
-- 文中“学生”指这位学生本人。
+- 文中“学生”指这位学生本人；“学生-”加编号是姓名的代号，内容中不写代号。
 
 输出格式：
 {"草稿": [{"事实": {"类别": "...", "内容": "..."}, "关系": "新增", "依据片段": "...", "关联事实": null, "可能重复": "否"}],
@@ -138,7 +137,7 @@ PROMPT = """你帮留学顾问整理学生的背景事实。读“原文”，�
 
 
 def ai_provider(llm_client):
-    """AI 提取背景事实：经 llm 出口结构化输出，送出前把学生姓名换成“学生”（Q-197）。"""
+    """AI 提取背景事实：经 llm 出口结构化输出；姓名在出口换成代号，返回时换回原文（Q-302）。"""
     def run(inputs):
         if llm_client is None:
             from server.llm import LlmError
@@ -146,7 +145,7 @@ def ai_provider(llm_client):
         existing = [{"编号": f.get("编号"), "类别": f.get("类别"), "内容": f.get("内容")} for f in inputs.get("已有背景事实") or []]
         user = "已有背景事实：\n" + json.dumps(existing, ensure_ascii=False) + "\n\n原文：\n" + (inputs.get("原文") or "")
         obj, _ = llm_client.structured("extract_facts", [{"role": "system", "content": PROMPT}, {"role": "user", "content": user}],
-                                       {"type": "object"}, None, names={inputs.get("学生姓名") or "": "学生"})
+                                       {"type": "object"}, None)
         for d in obj.get("草稿") or []:
             f = d.get("事实") or {}
             if d.get("依据片段") and not f.get("出处"):

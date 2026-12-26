@@ -12,7 +12,7 @@ from psycopg.types.json import Jsonb
 from server.ask_ai import Ask
 from server.db.migrate import migrate
 from server.main import create_app, login
-from server.observe.mask import Mask
+from server.mask import Mask
 
 
 @pytest.fixture
@@ -208,7 +208,7 @@ def test_the_list_offers_the_model_versions_and_activities_that_ran_and_filters_
 
 def test_registered_names_are_replaced_by_codes_until_the_original_is_asked_for_with_a_reason(app):
     """默认隐去的名称由业务模块登记；查看原文须写原因，先留记录再返回（Q-298 第 6 项）。"""
-    app.state.registry.hides(lambda conn: {"甲某": "某人-1", "甲某某": "某人-2", "Li": "某人-3"})
+    app.state.registry.hides(lambda conn: {"甲某": "某人-1", "甲某某": "某人-2", "Li": "某人-3"}, lambda conn, scope: {})
     _, op = login(TestClient(app), "consultant"), login(TestClient(app), "operator")
     detail = {"status": "completed", "question": "甲某某 和甲 某的进度", "history": [{"question": "甲某呢", "answer": "Li 在 List 中"}],
               "steps": [{"step": 1, "actor": "读取", "tool": "look", "args": {"甲某": "甲某"}}], "returns": {"t1": {"数据": ["甲某某"]}}}

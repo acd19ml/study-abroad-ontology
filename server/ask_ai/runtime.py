@@ -4,6 +4,7 @@
   同一问中同一项的第二个结果生成比较表（之后只追加新行）；offer_choices 只接受本问返回过的对象和焦点对象。
 - 模型文字按段（空行结束）收齐后解析引用再推送；解析不到的标“无依据”，计入越界。
 - 护栏：每问的步数上限、工具超时、相同调用不重复执行（架构设计第 6 节）。
+- 登记的名称：发给大模型的内容换成代号；工具参数执行前、回答显示前换回（数据保护设计第 3 节）。运行记录存代号，会话存原来的写法。
 - 停止：设标记，在下一个文字分块或工具调用时生效；未收齐的段丢弃。
 - 结束：同一事务写消息终态与运行记录，提交后发 end。问 AI 只读，不调用业务活动入口。
 """
@@ -14,6 +15,7 @@ import logging
 import queue
 import threading
 import time
+import traceback
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -23,6 +25,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 
 from server.ask_ai.cite import resolve
+from server.mask import Mask, restore
 from server.views import Stop
 
 log = logging.getLogger(__name__)
@@ -95,11 +98,14 @@ SHOWN = ("offer_choices", "show_component")  # 往回答中加一段的工具
 
 class Run:
     def __init__(self, ask: Ask, db_url: str, message_id: str, run_id: str, question: str, focus: list | None,
-                 history: list, version: str, describe: Callable[[list], dict], actor: tuple, context: Any = None, roles: tuple = ()):
+                 history: list, version: str, describe: Callable[[list], dict], actor: tuple, context: Any = None, roles: tuple = (),
+                 mask: Mask | None = None, shown: dict[str, str] | None = None):
+        """mask：把名称换成代号。shown：代号 -> 名称，提问人有权查看的。"""
         self.ask, self.db_url, self.message_id, self.run_id = ask, db_url, message_id, run_id
         self.question, self.focus, self.history, self.version = question, focus or [], history, version
         self.describe, self.actor, self.context, self.roles = describe, actor, context, roles
         self.focus_map = {f"f{k}": f for k, f in enumerate(self.focus, 1)}
+        self.mask, self.shown = mask or Mask({}), dict(shown or {})
         self.events: list[tuple[str, dict]] = []
         self.cond = threading.Condition()
         self.finished = False
@@ -124,6 +130,13 @@ class Run:
         self.steps: list[dict] = []
         self.graph_nodes: dict[str, dict] = {}
         self.graph_edges: list = []
+
+    def _coded(self, v) -> Any:
+        """换成代号；其中出现的名称可以还原：都是提问人自己写的，或按他的权限查到的。"""
+        said: dict[str, str] = {}
+        out = self.mask(json.loads(json.dumps(v, ensure_ascii=False, default=str)), said)
+        self.shown = {**said, **self.shown}
+        return out
 
     # ---------- 事件 ----------
 
@@ -168,6 +181,7 @@ class Run:
                     raise OverLimit()
                 self._refused_at = self.turn
                 return "已到这一问的步数上限，不能再调用工具。根据已有的返回作答，并说明哪些还没有查到。"
+            args = restore(args, self.shown)
             t0, now = time.monotonic(), Call(self)
             self._step("系统" if spec.card else "读取", spec.name, "running", args=args)
             ret: dict[str, Any]
@@ -187,9 +201,10 @@ class Run:
             self.steps.append({"step": self.step, "actor": "系统" if spec.card else "读取", "tool": spec.name, "args": args, "ret": tid,
                                "ms": int((time.monotonic() - t0) * 1000), "elements": elements})
             self._step("系统" if spec.card else "读取", spec.name, "done", ret=tid, nodes=nodes, edges=edges)
-            named = [*(ret.get("数据") or {}), *(k for k in ("共", "已列出") if k in ret)]
+            sent = self._coded(ret)
+            named = [*(sent.get("数据") or {}), *(k for k in ("共", "已列出") if k in sent)]
             head = f"[{tid}]" + (" 可引用：" + "、".join(f"[[{tid}.{k}]]" for k in named) if named else "")
-            return head + "\n" + json.dumps(ret, ensure_ascii=False, default=str)
+            return head + "\n" + json.dumps(sent, ensure_ascii=False)
 
         return StructuredTool.from_function(func=call, name=spec.name, description=spec.description, args_schema=spec.params)
 
@@ -201,7 +216,8 @@ class Run:
             try:
                 out.put((spec.fn(args, call), None))
             except Exception as ex:  # noqa: BLE001 —— 一个工具出错不中断回答，如实告诉大模型
-                log.exception("工具 %s 出错：%s", spec.name, self.message_id)
+                where = "".join(traceback.format_list(traceback.extract_tb(ex.__traceback__)))  # 不写异常的说明，其中可能有业务取值
+                log.error("工具 %s 出错：%s %s\n%s", spec.name, self.message_id, type(ex).__name__, where)
                 out.put((None, ex))
         threading.Thread(target=work, daemon=True, name=f"tool-{spec.name}").start()
         try:
@@ -323,7 +339,7 @@ class Run:
     def _paragraph(self, text: str) -> None:
         if not text.strip():
             return
-        r = resolve(text.strip(), self.returns, self.focus_map, lambda ids: {
+        r = resolve(restore(text.strip(), self.shown), self.returns, self.focus_map, lambda ids: {
             i: d["name"] for i, d in self.describe(ids).items()})
         self.unsupported += r["unsupported"]
         self.citations += [{"ref": x["ref"], "ok": x["ok"]} for x in r["refs"]]
@@ -343,11 +359,11 @@ class Run:
             tools = [self._wrap(t) for t in self.ask.tools]
             prompt = self.ask.system_prompt(self.focus) if self.ask.system_prompt else RULES
             model = self.ask.model_for(self.run_id) if self.ask.model_for else self.ask.model
-            agent = create_agent(model, tools=tools, system_prompt=prompt)
+            agent = create_agent(model, tools=tools, system_prompt=self.mask(prompt))
             msgs = []
             for q, a in self.history:
-                msgs += [HumanMessage(q), AIMessage(a)]
-            msgs.append(HumanMessage(self._question()))
+                msgs += [HumanMessage(self.mask(q)), AIMessage(self.mask(a))]
+            msgs.append(HumanMessage(self._coded(self._question())))
             for chunk, _meta in agent.stream({"messages": msgs}, stream_mode="messages",
                                              config={"callbacks": [self._turns()]}):
                 if self.stop_flag.is_set():
@@ -364,7 +380,8 @@ class Run:
             if self.stop_flag.is_set():
                 status = "stopped"
             else:
-                status, failed = "failed", f"{self.current}：{type(ex).__name__}: {ex}"[:500]
+                status, failed = "failed", f"{self.current}：{type(ex).__name__}"  # 错误的说明可能复述请求内容，不保存
+                log.error("这一问失败：%s %s", self.message_id, failed)
         self._finish(status, failed)
 
     def _question(self) -> str:
@@ -375,17 +392,17 @@ class Run:
 
     def _save(self, status: str, failed: str | None, parts: list, detail: dict) -> None:
         # 工具返回带着业务表的原值（日期、UUID、小数），存之前都转成 JSON 能表示的
-        plain = lambda v: Jsonb(json.loads(json.dumps(v, ensure_ascii=False, default=str)))  # noqa: E731
+        plain = lambda v: json.loads(json.dumps(v, ensure_ascii=False, default=str))  # noqa: E731
         detail = {**detail, "status": status, "failed_step": failed, "message": self.message_id,
                   "question": self.question, "focus": self.focus}
         ms = int((time.monotonic() - self.started) * 1000)
         with psycopg.connect(self.db_url) as c, c.transaction():
             c.execute("UPDATE conversation_message SET status = %s, parts = %s, failed_step = %s, run_id = %s,"
-                      " finished_at = now() WHERE id = %s", (status, plain(parts), failed, self.run_id, self.message_id))
+                      " finished_at = now() WHERE id = %s", (status, Jsonb(plain(parts)), failed, self.run_id, self.message_id))
             c.execute("INSERT INTO run (id, kind, actor, actor_id, via, request, outcome, detail, model_version, duration_ms, started_at)"
                       " VALUES (%s, 'ask', %s, %s, 'page', %s, %s, %s, %s, %s, clock_timestamp() - %s * interval '1 ms')",
-                      (self.run_id, self.actor[1], self.actor[0], plain({"question": self.question, "focus": self.focus}),
-                       "error" if status == "failed" else "ok", plain(detail), self.version,
+                      (self.run_id, self.actor[1], self.actor[0], Jsonb(self.mask({"question": self.question, "focus": self.focus})),
+                       "error" if status == "failed" else "ok", Jsonb(self.mask(plain(detail))), self.version,
                        ms, ms))
 
     def _finish(self, status: str, failed: str | None) -> None:

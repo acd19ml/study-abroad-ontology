@@ -59,6 +59,8 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
         raise RegistryError(f"归属不明的业务对象：{unclear}（既没有归属也没有用 Registry.shares 声明，或两者都有）")
     if registry.grants is None:
         registry.grants = Grants.load()
+    if isinstance(llm_client, llm.Llm):
+        llm_client.names = registry.hidden_names
     registry.grants.check(objects=projection.objects(), activities=registry.ids())
     app = web_app.build(db_url, projection, registry, clock, store, environment)
     app.state.llm = llm_client

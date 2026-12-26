@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import uuid
 
-from server.observe.mask import mask_of
+from server.mask import mask_of
 from server.registration import SHARED
 from server.scope import NotVisible
 

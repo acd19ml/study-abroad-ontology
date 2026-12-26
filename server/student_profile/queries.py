@@ -4,6 +4,7 @@ from server.db.rows import rows as _rows
 from server.registration import By, Of, Within, reads
 
 STUDENT = "学生"
+SOMEONE = "学生"  # 分不清是哪一位时的代号
 
 FACT_COLS = ("id", "fact_no", "category", "score_type", "content", "score_item", "score", "test_date", "report_issue_date",
              "report_number", "test_module", "source", "provenance", "row_version")
@@ -30,21 +31,32 @@ def _own_name(conn, s: dict) -> str:
 
 @reads("run")
 def codes(conn) -> dict[str | tuple[str, str], str]:
-    """观测台中代替学生姓名的代号（NFR-13）。建档没有成功的，姓名只在运行记录的输入里，也要隐去；同名的共用一个代号。
-    英文姓名按（姓，名）登记，改掉的旧写法在运行记录中还有，也登记（模块设计 2.3）。"""
-    english = conn.execute("""
-        SELECT DISTINCT ON (surname, given) surname, given, '学生-' || left(id::text, 6) FROM (
-            SELECT surname_en AS surname, given_name_en AS given, id, 0 AS n, created_at AS at FROM student
-            UNION ALL SELECT request->'inputs'->>'英文姓', request->'inputs'->>'英文名',
-                             coalesce(CASE WHEN activity_id = 'act.apply.correct_student' THEN (request->'target'->>1)::uuid
-                                  ELSE (SELECT s.id FROM student s WHERE s.name = r.request->'inputs'->>'姓名' ORDER BY s.created_at LIMIT 1) END, id), 1, started_at
-            FROM run r WHERE activity_id IN ('act.apply.create_student', 'act.apply.correct_student')) x
-        WHERE trim(surname) <> '' AND trim(given) <> '' ORDER BY surname, given, n, at""").fetchall()
-    return {(a, b): code for a, b, code in english} | dict(conn.execute("""
+    """代替学生姓名的代号（NFR-07、NFR-13）。建档没有成功的，姓名只在运行记录的输入里，也要隐去；同名的共用一个代号。
+    英文姓名按（姓，名）登记，改掉的旧写法在运行记录中还有，也登记；不同名的人英文姓名相同时分不清是谁，用“学生”（模块设计 2.3）。"""
+    names = dict(conn.execute("""
         SELECT DISTINCT ON (name) name, '学生-' || left(id::text, 6) FROM (
             SELECT name, id, 0 AS n, created_at AS at FROM student
             UNION ALL SELECT request->'inputs'->>'姓名', id, 1, started_at FROM run WHERE activity_id = 'act.apply.create_student') x
         WHERE trim(name) <> '' ORDER BY name, n, at""").fetchall())
+    english = conn.execute("""
+        SELECT DISTINCT surname, given, name FROM (
+            SELECT surname_en AS surname, given_name_en AS given, name FROM student
+            UNION ALL SELECT r.request->'inputs'->>'英文姓', r.request->'inputs'->>'英文名', coalesce(s.name, r.request->'inputs'->>'姓名')
+            FROM run r LEFT JOIN student s ON s.id::text = r.request->'target'->>1
+            WHERE r.activity_id IN ('act.apply.create_student', 'act.apply.correct_student')) x
+        WHERE trim(surname) <> '' AND trim(given) <> '' AND name IS NOT NULL""").fetchall()
+    out: dict[str | tuple[str, str], str] = dict(names)
+    for surname, given, name in english:
+        code = names[name]
+        out[surname, given] = code if out.get((surname, given), code) == code else SOMEONE
+    return out
+
+
+def names_of_codes(conn, scope) -> dict[str, str]:
+    """代号 -> 姓名：只有范围内的学生。"""
+    cond, args = scope.where(STUDENT, "s")
+    mine = {n for (n,) in conn.execute(f"SELECT DISTINCT s.name FROM student s WHERE {cond}", args)}
+    return {code: name for name, code in codes(conn).items() if name in mine and isinstance(name, str)}
 
 
 def same_name(conn, consultant, name: str) -> int:

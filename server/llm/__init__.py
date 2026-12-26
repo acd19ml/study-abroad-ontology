@@ -21,6 +21,7 @@ from typing import Any, Callable
 import httpx
 import psycopg
 
+from server.mask import Mask, Names, restore
 from server.tasks import Explained
 
 log = logging.getLogger("server.llm")
@@ -96,25 +97,22 @@ PATTERNS = [
 ]
 
 
-def deidentify(text: str, names: dict | None = None) -> str:
-    """证件号、护照号、邮箱、手机号换成占位符；names 为本次调用涉及的人名 -> 替换词（由调用方给出）。"""
+def deidentify(text: str) -> str:
+    """证件号、护照号、邮箱、手机号换成占位符，不还原。"""
     for pat, ph in PATTERNS:
         text = pat.sub(ph, text)
-    names = names or {}
-    for name in sorted(names, key=len, reverse=True):
-        if name:
-            text = text.replace(name, names[name])
     return text
 
 
-def _clean(messages, names):
+def _clean(messages, mask: Mask, seen: dict):
+    """去标识，并把名称换成代号；seen 收集用到的 代号 -> 原来的写法。"""
     out = []
     for m in messages:
         c = m["content"]
         if isinstance(c, str):
-            c = deidentify(c, names)
+            c = mask(deidentify(c), seen)
         else:
-            c = [dict(p, text=deidentify(p["text"], names)) if p.get("type") == "text" else p for p in c]
+            c = [dict(p, text=mask(deidentify(p["text"]), seen)) if p.get("type") == "text" else p for p in c]
         out.append({**m, "content": c})
     return out
 
@@ -133,16 +131,22 @@ class Llm:
     transport: httpx.BaseTransport | None = None
     sleep: Callable[[float], None] = time.sleep
     clock: Callable[[], datetime] = field(default=lambda: datetime.now(timezone.utc))
+    names: Callable[[Any], Names] = field(default=lambda conn: {})  # 连接 -> 要代替的姓名和代号，应用登记的
     slots: Callable[[], Any] = field(default_factory=lambda: _local_slots(CONCURRENT), repr=False)
 
-    def structured(self, task: str, messages: list, schema: dict, run_id, names: dict | None = None):
-        """结构化输出：返回 (解析后的 JSON, Usage)。输出格式写进系统消息（接口只保证 JSON 对象，不校验结构）。"""
+    def _mask(self) -> Mask:
+        with psycopg.connect(self.db_url) as c:
+            return Mask(self.names(c))
+
+    def structured(self, task: str, messages: list, schema: dict, run_id):
+        """结构化输出：返回 (解析后的 JSON, Usage)。名称换成代号发出，返回中的代号换回这次输入中的写法。输出格式写进系统消息（接口只保证 JSON 对象，不校验结构）。"""
         sys = {"role": "system", "content": "只输出一个 JSON 对象，符合以下 JSON Schema：\n" + json.dumps(schema, ensure_ascii=False)}
-        msgs = [sys, *_clean(messages, names)]
+        seen: dict[str, str] = {}
+        msgs = [sys, *_clean(messages, self._mask(), seen)]
         for attempt in range(RETRIES + 1):  # 输出不是 JSON 也在同一重试次数内重问（实测偶发，工单 07）
             content, usage = self._call(task, msgs, run_id, json_mode=True)
             try:
-                return json.loads(content), replace(usage, retries=usage.retries + attempt)
+                return restore(json.loads(content), seen), replace(usage, retries=usage.retries + attempt)
             except json.JSONDecodeError as ex:
                 if attempt == RETRIES:
                     raise LlmError(f"输出不是 JSON：{ex}") from ex
@@ -160,7 +164,7 @@ class Llm:
         return cls(model=self.config.model(task), api_key=self.config.api_key, api_base=self.config.base_url,
                    max_retries=RETRIES, request_timeout=self.config.timeout, stream_usage=True,
                    http_client=httpx.Client(transport=self.transport, timeout=self.config.timeout),
-                   callbacks=[_usage_handler(self, task, run_id)])
+                   callbacks=[_usage_handler(self, task, run_id)]).guarded_by(self._mask())
 
     def month_cost(self) -> float:
         start = self.clock().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -197,7 +201,7 @@ class Llm:
                 self.sleep(BACKOFF ** retries)
         if r.status_code >= 400:
             self._record(task, model, run_id, 0, 0, started, retries + limited, f"HTTP {r.status_code}")
-            log.warning("大模型接口返回 %s：%s", r.status_code, r.text[:300])  # 回应正文可能复述请求内容，不进任务错误
+            log.warning("大模型接口返回 %s", r.status_code)  # 正文可能复述请求内容，不写日志，也不进任务错误
             raise LlmError(f"大模型接口返回 HTTP {r.status_code}")
         data = r.json()
         u = data.get("usage") or {}
@@ -221,23 +225,37 @@ class Llm:
 def _chat_class():
     from langchain_core.messages import BaseMessage
     from langchain_deepseek import ChatDeepSeek
+    from pydantic import PrivateAttr
 
-    def clean(messages):
+    def clean(messages, mask):
         out = []
         for m in messages:
             if isinstance(m, BaseMessage) and isinstance(m.content, str):
-                m = m.model_copy(update={"content": deidentify(m.content)})
+                m = m.model_copy(update={"content": mask(deidentify(m.content))})
             out.append(m)
         return out
 
     class Chat(ChatDeepSeek):
+        _mask: Mask = PrivateAttr(default_factory=lambda: Mask({}))
+
+        def guarded_by(self, mask: Mask) -> "Chat":
+            """问 AI 的运行时已经替换过；这里在出口再替换一次，遗漏的不会发出。"""
+            self._mask = mask
+            return self
+
         def _generate(self, messages, *a, **k):
-            return super()._generate(clean(messages), *a, **k)
+            return super()._generate(clean(messages, self._mask), *a, **k)
 
         def _stream(self, messages, *a, **k):
-            return super()._stream(clean(messages), *a, **k)
+            return super()._stream(clean(messages, self._mask), *a, **k)
 
     return Chat
+
+
+def _said(error) -> str:
+    """错误的种类和状态码；说明可能复述请求内容，不记。"""
+    code = getattr(error, "status_code", None)
+    return type(error).__name__ + (f" HTTP {code}" if code else "")
 
 
 def _usage_handler(client: "Llm", task: str, run_id):
@@ -259,6 +277,6 @@ def _usage_handler(client: "Llm", task: str, run_id):
                            self.started, 0, None)
 
         def on_llm_error(self, error, **k):
-            client._record(task, client.config.model(task), run_id, 0, 0, self.started, 0, str(error)[:300])
+            client._record(task, client.config.model(task), run_id, 0, 0, self.started, 0, _said(error))
 
     return Usage()
