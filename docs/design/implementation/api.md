@@ -108,7 +108,16 @@
 
 **第 4 批（Q-222，按 Q-226 修订，已审阅）**
 
-- 另有 `GET /conversations/{id}/messages` 取历史、`PUT /conversations/{id}/focus` 保存焦点、`POST /conversations/{id}/messages/{message_id}/stop` 停止、`DELETE /conversations/{id}` 隐藏会话。`GET /instances/{object}/{id}/home` 找到对话中的对象在哪个页面看（自己没有页面的，沿到一关联找最近的一个）。断线续传、继续和重新回答见[问 AI 的执行](modules/ask_ai/ask-ai-run.md)。
+- 另有 `GET /conversations/{id}/messages` 取历史、`PUT /conversations/{id}/focus` 保存焦点、`POST /conversations/{id}/messages/{message_id}/stop` 停止、`DELETE /conversations/{id}` 隐藏会话。`GET /instances/{object}/{id}/home` 找到对话中的对象在哪个页面看（自己没有页面的，沿到一关联找最近的一个）。
+
+失败与断线（[问 AI 的执行](modules/ask_ai/ask-ai-run.md)第 3、4 节）：
+
+- `POST /conversations/{id}/messages/{message_id}/resume` 从失败的步骤继续，`POST /conversations/{id}/messages/{message_id}/rerun` 重新回答。都返回 SSE，须带幂等键；只对会话最后一问且它失败时有效，否则 409。
+- `GET /conversations/{id}/messages/{message_id}/events?after=` 断线后从该编号之后接着接收；已经结束的只返回结束事件，页面重新读取会话；暂存的事件取不到时 503。
+- SSE 的每个事件带 `id`，在一次执行中从 1 起连续。除回答协议中的事件外，还有正在排队 `queued`、将要重试 `retry`、清除未完成的内容 `reset`、继续 `resume`、改为重新回答 `restart`。
+
+会话的存储：
+
 - `conversation` 存所属用户与当前焦点；`conversation_message` 存问题、发送时焦点、模型版本、回答各部分的最终内容、状态、运行 ID；工具返回与引用解析结果记在 `run`。不涉及业务表。
 - 按 NFR-13 建议补 `POST /runs/{id}/reveal-advisor`，仅供运营在联系核实时查看顾问身份，由 [observe](modules/platform/observe.md) 追加访问记录后才返回身份。
 

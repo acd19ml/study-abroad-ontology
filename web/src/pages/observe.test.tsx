@@ -176,10 +176,10 @@ test("the list opens on the AI runs, and its figures come from the server for ev
   await waitFor(() => expect(calls.at(-1)!.path).toBe("/api/runs?view=other"));
 });
 
-const CALL = { task: "ask_ai", model: "m1", tokens_in: 40, tokens_out: 9, duration_ms: 1427, cost: 0.0034, retries: 0, outcome: "ok", error: null, at: "2026-12-21T08:00:01Z" };
+const CALL = { task: "ask_ai", model: "m1", tokens_in: 40, tokens_out: 9, duration_ms: 1427, cost: 0.0034, attempt: 1, fault: null, outcome: "ok", error: null, at: "2026-12-21T08:00:01Z" };
 
 test("a run detail shows what each tool returned and which model calls failed or were retried", async () => {
-  const d = { ...DETAIL, returns: { t1: { 数据: { 结果: "不能执行" } } }, llm_calls: [CALL, { ...CALL, retries: 2, outcome: "error", error: "HTTP 503" }] };
+  const d = { ...DETAIL, returns: { t1: { 数据: { 结果: "不能执行" } } }, llm_calls: [CALL, { ...CALL, attempt: 2, outcome: "error", fault: "服务端错误", error: "HTTP 503" }] };
   serve(() => [200, d]);
   page("/observe/runs/r1");
   const step = await screen.findByTestId("gstep-2");
@@ -190,7 +190,7 @@ test("a run detail shows what each tool returned and which model calls failed or
   const list = await screen.findByTestId("llm-calls");
   expect(list.querySelector("table")).toBeNull();  // 右栏窄，一次调用一条，不用多列的表
   expect(list.textContent).toContain("HTTP 503");
-  expect(list.textContent).toContain("重试 2 次");
+  expect(list.textContent).toContain("服务端错误第 2 次发送");
   expect(screen.getByText("顾问 · 页面")).toBeTruthy();
 });
 

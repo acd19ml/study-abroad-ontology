@@ -9,6 +9,7 @@ from fastapi import Body, Depends, Header, Query
 from fastapi.responses import JSONResponse
 
 from server import web
+from server.mask import restore
 from server.observe import queries, retention
 from server.observe.queries import VIEWS, is_uuid
 
@@ -76,5 +77,6 @@ def mount(app) -> None:
             c.execute("INSERT INTO run_access (run_id, viewer_id, reason) VALUES (%s, %s, %s)", (id, s.user_id, reason.strip()))
             by = [r[0] for r in c.execute("SELECT u.login FROM run_feedback f JOIN app_user u ON u.id = f.user_id"
                                           " WHERE f.run_id = %s ORDER BY f.created_at", (id,))]
-            shown = queries.original(c, id)
+            names = {code: name for name, code in app.state.registry.hidden_names(c).items() if isinstance(name, str)}
+            shown = restore(queries.original(c, id), names)  # 问 AI 的记录存的是代号
         return {"actor": row[0], "feedback_by": list(dict.fromkeys(by)), "original": shown}

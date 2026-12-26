@@ -3,7 +3,7 @@ import { Descriptions, List, Space, Tag, Typography } from "antd";
 import { ElementName, useLabels } from "../model/labels";
 import { PARSE_STEP, REFUSED, TASK, took, when, yuan } from "./observe-labels";
 
-export type LlmCall = { task: string; model: string; tokens_in: number; tokens_out: number; duration_ms: number; cost: number; retries: number; outcome: string; error: string | null; at: string };
+export type LlmCall = { task: string; model: string; tokens_in: number; tokens_out: number; duration_ms: number; cost: number; attempt: number; tokens_cached?: number | null; fault?: string | null; outcome: string; error: string | null; at: string };
 export type Request = { target?: [string, string] | null; inputs?: Record<string, unknown>; file?: string } | null;
 export type Outcome = {
   refused?: string | null; rule_id?: string | null; failed?: unknown; missing?: unknown; message?: unknown; error?: string;
@@ -67,8 +67,8 @@ export function LlmCalls({ calls }: { calls: LlmCall[] }) {
       <List size="small" dataSource={calls} locale={{ emptyText: "没有调用大模型" }} renderItem={(c) => (
         <List.Item>
           <Space direction="vertical" size={0} className="run-text">
-            <span>{TASK[c.task] ?? c.task} · {c.model} {c.outcome === "error" && <Tag color="red">出错</Tag>}{c.retries > 0 && <Tag color="orange">重试 {c.retries} 次</Tag>}</span>
-            <Typography.Text type="secondary">{when(c.at)} · {took(c.duration_ms)} · 输入 {c.tokens_in}，输出 {c.tokens_out} token · {yuan(c.cost)}</Typography.Text>
+            <span>{TASK[c.task] ?? c.task} · {c.model} {c.outcome === "error" && <Tag color="red">{c.fault ?? "出错"}</Tag>}{c.attempt > 1 && <Tag>第 {c.attempt} 次发送</Tag>}</span>
+            <Typography.Text type="secondary">{when(c.at)} · {took(c.duration_ms)} · 输入 {c.tokens_in}{c.tokens_cached != null ? `（缓存命中 ${c.tokens_cached}）` : ""}，输出 {c.tokens_out} token · {yuan(c.cost)}</Typography.Text>
             {c.error && <Typography.Text type="danger">{c.error}</Typography.Text>}
           </Space>
         </List.Item>)} />

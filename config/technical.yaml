@@ -32,6 +32,9 @@ interfaces:
   conversation_messages: 会话中的问答
   save_focus: 保存会话的当前对象
   ask: 提问
+  resume_answer: 从失败的步骤继续回答
+  rerun_answer: 重新回答失败的一问
+  answer_events: 断线后接着接收回答
   stop_answer: 停止正在生成的回答
   # 观测台
   list_runs: 运行记录列表
@@ -53,6 +56,8 @@ tables:
   run_feedback: “答错了”的标记
   account_change: 账号的变更记录（角色、停用、恢复、重置密码）
   run_access: 查看运行原文和顾问身份的访问记录
+  run_step: 问 AI 每一步的输入、输出和状态，用于继续和排查
+  llm_prompt: 发给大模型的系统提示和工具定义的全文
   llm_call: 大模型调用的用量和费用
   conversation: 问 AI 的会话
   conversation_message: 会话中的问答

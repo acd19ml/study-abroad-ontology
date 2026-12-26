@@ -5,6 +5,7 @@ import json
 import uuid
 
 from server.mask import mask_of
+from server.observe import steps
 from server.registration import SHARED
 from server.scope import NotVisible
 
@@ -45,10 +46,10 @@ def _summary(conn, where: str, args: dict) -> dict:
     calls = conn.execute(f"""
             WITH picked AS (SELECT r.id {FROM} WHERE {where})
             SELECT task, model, count(*), sum(tokens_in)::int, sum(tokens_out)::int, round(avg(duration_ms))::int, max(duration_ms),
-                   sum(cost)::float, count(*) FILTER (WHERE outcome = 'error'), sum(retries)::int
+                   sum(cost)::float, count(*) FILTER (WHERE outcome = 'error'), count(*) FILTER (WHERE attempt > 1), sum(tokens_cached)::int
             FROM llm_call WHERE run_id IN (SELECT id FROM picked) GROUP BY 1, 2 ORDER BY 8 DESC, 3 DESC, 1, 2""", args).fetchall()
     return {**dict(zip(("runs", "ai_runs", "wrong", "overreach", "cost"), totals)),
-            "calls": [dict(zip(("task", "model", "calls", "tokens_in", "tokens_out", "avg_ms", "max_ms", "cost", "errors", "retries"), x)) for x in calls]}
+            "calls": [dict(zip(("task", "model", "calls", "tokens_in", "tokens_out", "avg_ms", "max_ms", "cost", "errors", "retries", "tokens_cached"), x)) for x in calls]}
 
 
 def _hidden(c, run_ids) -> dict[str, object]:
@@ -64,19 +65,20 @@ def original(conn, id) -> dict:
     if row is None:
         raise NotVisible()
     kind, activity_id, actor, via, request, outcome, detail, mv, parent, started, ms, expired = row
-    calls = [dict(zip(("task", "model", "tokens_in", "tokens_out", "duration_ms", "cost", "retries", "outcome", "error", "at"), r))
-             for r in conn.execute("SELECT task, model, tokens_in, tokens_out, duration_ms, cost::float, retries, outcome, error, at"
+    calls = [dict(zip(("task", "model", "tokens_in", "tokens_out", "tokens_cached", "duration_ms", "cost", "attempt", "outcome", "fault", "error", "at"), r))
+             for r in conn.execute("SELECT task, model, tokens_in, tokens_out, tokens_cached, duration_ms, cost::float, attempt, outcome, fault, error, at"
                                 " FROM llm_call WHERE run_id = %s ORDER BY at, id", (id,))]
-    steps = detail.get("steps") if isinstance(detail.get("steps"), list) else []
-    pending = iter(calls)
-    steps = [{**st, "label": st.get("tool") or st.get("label"),
-              **({"cost": next(pending, {}).get("cost")} if st.get("actor") == "AI" else {})} for st in steps]
-    out = {**{k: v for k, v in detail.items() if k != "steps"},
+    done = steps.saved(conn, [id])[id]
+    if not any(s["sends"] for s in done["steps"]):  # 以前的记录没有写明所属步骤：按先后配对
+        pending = iter(calls)
+        for s in done["steps"]:
+            s["cost"] = None if s["tool"] else next(pending, {}).get("cost")
+    out = {**{k: v for k, v in detail.items()},
            "id": id, "kind": kind, "activity_id": activity_id, "actor": actor, "via": via, "request": request,
            "outcome": outcome, "model_version": mv, "parent_run_id": parent, "started_at": started, "duration_ms": ms, "expired_at": expired,
            "file_name": None,
            "refused": detail.get("kind") if kind == "activity" else None,  # 被拦下的种类；detail 里的键与运行类别同名
-           "steps": steps, "llm_calls": calls, "cost": sum(x["cost"] for x in calls),
+           "steps": done["steps"], "returns": done["returns"], "history": [], "llm_calls": calls, "cost": sum(x["cost"] for x in calls),
            "feedback": [dict(zip(("verdict", "note", "created_at"), r)) for r in conn.execute(
                "SELECT verdict, note, created_at FROM run_feedback WHERE run_id = %s ORDER BY created_at", (id,))],
            "conversation": [], "hidden": False, "hidden_at": None}
@@ -88,6 +90,10 @@ def original(conn, id) -> dict:
             "SELECT CASE WHEN EXISTS (SELECT 1 FROM run WHERE id = run_id AND expired_at IS NOT NULL) THEN NULL ELSE question END,"
             " status, run_id::text, created_at FROM conversation_message WHERE conversation_id ="
             " (SELECT conversation_id FROM conversation_message WHERE run_id = %s) ORDER BY seq", (id,))]
+        if expired is None:  # 当时带上的前文：在它之前、已完成和已停止的问答，按发送的形式
+            out["history"] = [{"question": q, "answer": a} for q, a in conn.execute(
+                "SELECT coalesce(h.sent_question, h.question), h.sent_answer FROM conversation_message h JOIN conversation_message m"
+                " ON m.conversation_id = h.conversation_id AND h.seq < m.seq WHERE m.run_id = %s AND h.status IN ('completed', 'stopped') ORDER BY h.seq", (id,))]
         hidden = _hidden(conn, [id])
         out["hidden"], out["hidden_at"] = id in hidden, hidden.get(id)
     return out

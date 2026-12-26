@@ -33,8 +33,8 @@ def seed(app, kind="activity", outcome="ok", detail=None, cost=None, actor_id=No
                   " VALUES (%s, %s, 'consultant', %s, 'page', %s, %s, 'v1', %s, 5, %s)",
                   (rid, kind, actor_id, outcome, Jsonb(detail or {}), at, Jsonb(request)))
         if cost is not None:
-            c.execute("INSERT INTO llm_call (run_id, task, model, tokens_in, tokens_out, duration_ms, cost, retries, outcome)"
-                      " VALUES (%s, 't', 'm', 1, 1, 1, %s, 0, 'ok')", (rid, cost))
+            c.execute("INSERT INTO llm_call (run_id, task, model, tokens_in, tokens_out, duration_ms, cost, attempt, outcome)"
+                      " VALUES (%s, 't', 'm', 1, 1, 1, %s, 1, 'ok')", (rid, cost))
     return rid
 
 
@@ -105,8 +105,8 @@ def test_a_run_replays_from_what_was_recorded_then_even_after_the_data_changed(e
     first, rid = msgs[0]["run_id"], msgs[1]["run_id"]
     with psycopg.connect(app.state.db_url) as c:  # 这一问的两轮模型调用（假模型不计费，补记用量）
         for k, cost in enumerate((0.01, 0.02)):
-            c.execute("INSERT INTO llm_call (run_id, task, model, tokens_in, tokens_out, duration_ms, cost, retries, outcome, at)"
-                      " VALUES (%s, 'ask_ai', 'm', 1, 1, 1, %s, 0, 'ok', now() + %s * interval '1 second')", (rid, cost, k))
+            c.execute("INSERT INTO llm_call (run_id, task, model, tokens_in, tokens_out, duration_ms, cost, attempt, outcome, at)"
+                      " VALUES (%s, 'ask_ai', 'm', 1, 1, 1, %s, 1, 'ok', now() + %s * interval '1 second')", (rid, cost, k))
     STATE["判定"] = "可以执行"  # 数据变了
     cons.delete(f"/api/conversations/{cid}")
 
@@ -210,16 +210,17 @@ def test_registered_names_are_replaced_by_codes_until_the_original_is_asked_for_
     """默认隐去的名称由业务模块登记；查看原文须写原因，先留记录再返回（Q-298 第 6 项）。"""
     app.state.registry.hides(lambda conn: {"甲某": "某人-1", "甲某某": "某人-2", "Li": "某人-3"}, lambda conn, scope: {})
     _, op = login(TestClient(app), "consultant"), login(TestClient(app), "operator")
-    detail = {"status": "completed", "question": "甲某某 和甲 某的进度", "history": [{"question": "甲某呢", "answer": "Li 在 List 中"}],
-              "steps": [{"step": 1, "actor": "读取", "tool": "look", "args": {"甲某": "甲某"}}], "returns": {"t1": {"数据": ["甲某某"]}}}
+    detail = {"status": "completed", "question": "甲某某 和甲 某的进度", "note": "Li 在 List 中"}
     rid = seed(app, kind="ask", detail=detail)
     with psycopg.connect(app.state.db_url) as c:
+        c.execute("INSERT INTO run_step (run_id, seq, kind, actor, name, input, output, status) VALUES (%s, 1, 'tool', '读取', 'look', %s, %s, 'done')",
+                  (rid, Jsonb({"args": {"甲某": "甲某"}}), Jsonb({"tid": "t1", "return": {"数据": ["甲某某"]}})))
         c.execute("INSERT INTO run_feedback (run_id, user_id, verdict, note, idempotency_key) VALUES (%s, %s, 'wrong', '甲某不对', 'k')",
                   (rid, user_id(app, "consultant")))
 
     listed, d = op.get("/api/runs").json(), op.get(f"/api/runs/{rid}").json()
     assert listed["runs"][0]["question"] == d["question"] == "某人-2 和某人-1的进度"
-    assert d["history"] == [{"question": "某人-1呢", "answer": "某人-3 在 List 中"}]  # 拉丁字母的名称按整词替换
+    assert d["note"] == "某人-3 在 List 中"  # 拉丁字母的名称按整词替换
     assert d["steps"][0]["args"] == {"某人-1": "某人-1"} and d["returns"]["t1"]["数据"] == ["某人-2"]
     assert d["feedback"][0]["note"] == "某人-1不对"
     assert "甲某" not in json.dumps([listed, d], ensure_ascii=False)
@@ -227,7 +228,7 @@ def test_registered_names_are_replaced_by_codes_until_the_original_is_asked_for_
     refused = op.post(f"/api/runs/{rid}/reveal-advisor", json={"reason": " "})
     assert refused.status_code == 422 and "甲某" not in refused.text
     shown = op.post(f"/api/runs/{rid}/reveal-advisor", json={"reason": "核实"}).json()
-    assert shown["original"]["question"] == detail["question"] and shown["original"]["returns"] == detail["returns"]
+    assert shown["original"]["question"] == detail["question"] and shown["original"]["returns"] == {"t1": {"数据": ["甲某某"]}}
     with psycopg.connect(app.state.db_url) as c:
         assert c.execute("SELECT count(*) FROM run_access WHERE run_id = %s", (rid,)).fetchone() == (1,)
     assert op.get(f"/api/runs/{rid}").json()["question"] == d["question"]  # 再打开仍是代号
@@ -250,17 +251,17 @@ def test_the_summary_counts_every_matching_run_not_only_the_listed_ones(app, mon
     seed(app)
     seed(app, cost=9, at="2026-11-01")
     with psycopg.connect(app.state.db_url) as c:
-        c.execute("INSERT INTO llm_call (run_id, task, model, tokens_in, tokens_out, duration_ms, cost, retries, outcome, error)"
-                  " VALUES (%s, 'u', 'm', 0, 0, 9, 0, 2, 'error', 'HTTP 500')", (b,))
-        c.execute("INSERT INTO llm_call (run_id, task, model, tokens_in, tokens_out, duration_ms, cost, retries, outcome)"
-                  " VALUES (%s, 't', 'm', 10, 20, 5, 0.2, 0, 'ok')", (a,))
+        c.execute("INSERT INTO llm_call (run_id, task, model, tokens_in, tokens_out, duration_ms, cost, attempt, outcome, error)"
+                  " VALUES (%s, 'u', 'm', 0, 0, 9, 0, 3, 'error', 'HTTP 500')", (b,))
+        c.execute("INSERT INTO llm_call (run_id, task, model, tokens_in, tokens_out, duration_ms, cost, attempt, outcome)"
+                  " VALUES (%s, 't', 'm', 10, 20, 5, 0.2, 1, 'ok')", (a,))
         c.execute("INSERT INTO run_feedback (run_id, user_id, verdict, idempotency_key) VALUES (%s, %s, 'wrong', 'k')", (a, user_id(app, "operator")))
     r = op.get("/api/runs?since=2026-12-01&until=2026-12-31").json()
     s = r["summary"]
     assert len(r["runs"]) == 1
     assert (s["runs"], s["ai_runs"], s["wrong"], s["overreach"]) == (3, 2, 1, 1) and s["cost"] == pytest.approx(0.6)
     assert [(x["task"], x["calls"], x["tokens_in"], x["tokens_out"], x["errors"], x["retries"]) for x in s["calls"]] == [
-        ("t", 3, 12, 22, 0, 0), ("u", 1, 0, 0, 1, 2)]  # 费用高的在前
+        ("t", 3, 12, 22, 0, 0), ("u", 1, 0, 0, 1, 1)]  # 费用高的在前
     assert s["calls"][0]["cost"] == pytest.approx(0.6) and (s["calls"][0]["avg_ms"], s["calls"][0]["max_ms"]) == (2, 5)
 
 
@@ -271,11 +272,11 @@ def test_an_account_name_in_the_text_becomes_a_code_but_the_same_word_in_english
         c.execute("UPDATE app_user SET login = 'owner' WHERE login = 'gate-consultant'")
         uid = c.execute("SELECT id::text FROM app_user WHERE login = 'owner'").fetchone()[0]
     rid = seed(app, kind="ask", detail={"status": "completed", "question": "某人 · owner 负责，进度如何", "owner": "x",
-               "returns": {"t1": {"负责的人": "owner", "正文": "I met the owner of a shop. The owner"}}})
+               "kept": {"t1": {"负责的人": "owner", "正文": "I met the owner of a shop. The owner"}}})
     code = f"账号-{uid[:6]}"
     d = op.get(f"/api/runs/{rid}").json()
     assert d["question"] == op.get("/api/runs").json()["runs"][0]["question"] == f"某人 · {code} 负责，进度如何"
-    assert d["returns"]["t1"] == {"负责的人": code, "正文": "I met the owner of a shop. The owner"} and d["owner"] == "x"
+    assert d["kept"]["t1"] == {"负责的人": code, "正文": "I met the owner of a shop. The owner"} and d["owner"] == "x"
 
 
 def test_a_file_run_shows_the_file_name(app):

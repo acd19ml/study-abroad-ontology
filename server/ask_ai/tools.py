@@ -17,7 +17,7 @@ import psycopg
 from model import expr as X
 from server import auth, rules, schema, views
 from server.ask_ai.runtime import RULES, ToolSpec
-from server.projection import ObjectSpec
+from server.projection import ObjectSpec, Projection
 from server.query import Queries
 from server.rules import judge
 from server.scope import NotVisible
@@ -534,22 +534,19 @@ def catalogue(q: Queries) -> str:
     return "\n".join(lines)
 
 
-def system_prompt(q: Queries, semantic: Semantic):
-    """系统提示：回答规则、模型版本、能力边界、查询目录、对象名称，以及焦点对象类型的属性与关系；其余定义由大模型自取。"""
-    p = q.p
+def system_prompt(q: Queries, semantic: Semantic) -> str:
+    """系统提示：回答规则、模型版本、能力边界、查询目录、对象名称；其余定义由大模型自取。全系统相同，才能共用缓存（ask-ai-run.md 第 2 节）。"""
     caps = [f"- {n['name']}：{n['fields']['boundary']}" for n in semantic.nodes.values()
             if n["kind"] == "业务能力" and n["fields"].get("boundary")]
-    fixed = [RULES, f"业务语义模型版本：{p.version}。", "能力边界（超出的明确说明未覆盖）：\n" + "\n".join(caps),
-             "run_query 可用的查询：\n" + catalogue(q), "filter_objects 可用的对象：" + "、".join(p.objects())]
+    return "\n\n".join([RULES, f"业务语义模型版本：{q.p.version}。", "能力边界（超出的明确说明未覆盖）：\n" + "\n".join(caps),
+                        "run_query 可用的查询：\n" + catalogue(q), "filter_objects 可用的对象：" + "、".join(q.p.objects())])
 
-    def build(focus: list) -> str:
-        parts, by_id = list(fixed), {o.id: o for o in p.objects().values() if o.id}
-        for t in dict.fromkeys(f.get("类型") for f in focus or []):
-            o = p.object(t) if t and p.has_object(t) else by_id.get(t)
-            if o is None:
-                continue
-            members = "、".join(f"{m}（{'、'.join(s.values.values())}）" if s.values else m for m, s in o.members.items())
-            facts = "、".join(f.ref.partition(".")[2] for f in p.facts().values() if f.ref.partition(".")[0] == o.name)
-            parts.append(f"焦点对象类型“{o.name}”：属性 {members}；相连的对象 {'、'.join(o.relations)}" + (f"；业务事实 {facts}" if facts else ""))
-        return "\n\n".join(parts)
-    return build
+
+def describe_type(p: Projection, t: str) -> str | None:
+    """对象类型的属性、关系和业务事实；某类对象在会话中首次作为焦点时附在问题后面。"""
+    o = p.object(t) if p.has_object(t) else next((x for x in p.objects().values() if x.id == t), None)
+    if o is None:
+        return None
+    members = "、".join(f"{m}（{'、'.join(s.values.values())}）" if s.values else m for m, s in o.members.items())
+    facts = "、".join(f.ref.partition(".")[2] for f in p.facts().values() if f.ref.partition(".")[0] == o.name)
+    return f"焦点对象类型“{o.name}”：属性 {members}；相连的对象 {'、'.join(o.relations)}" + (f"；业务事实 {facts}" if facts else "")

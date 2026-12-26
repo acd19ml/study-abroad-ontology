@@ -1,7 +1,7 @@
 // 观测台的显示名：运行类别、状态、执行者、触发方式、大模型任务、解析步骤。没有登记的原样显示。
 export const KIND: Record<string, string> = { ask: "问 AI", activity: "业务活动", file_parse: "文件解析", ai_activity: "后台 AI" };
 export const STATUS: Record<string, [string, string]> = {
-  completed: ["已完成", "success"], stopped: ["已停止", "default"], failed: ["失败", "error"],
+  generating: ["生成中", "processing"], completed: ["已完成", "success"], stopped: ["已停止", "default"], failed: ["失败", "error"],
   ok: ["成功", "success"], rejected: ["被拦下", "warning"], error: ["失败", "error"],
 };
 export const TASK: Record<string, string> = { ask_ai: "问 AI", extract_requirement: "提取项目要求", extract_facts: "提取背景事实", vision_parse: "看图读文件" };

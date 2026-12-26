@@ -1,24 +1,30 @@
 // 问 AI（PRD F8；模块设计 ask_ai.md；回答协议 ask-ai-answer.md）。三栏：会话列表、对话、推理侧栏（画板 8）。
-// 从对象页面进入时带 ?focus=对象编号:实例ID&name=名称，新建以它为焦点的会话。重试就是再发一次。
+// 从对象页面进入时带 ?focus=对象编号:实例ID&name=名称，新建以它为焦点的会话。
+// 断线后带着最后收到的编号接着接收；失败的最后一问可以继续或重新回答（ask-ai-run.md 第 3、4 节）。
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Alert, Button, Card, Empty, Input, Popconfirm, Select, Space, Tag, Typography } from "antd";
 import { get, post } from "../api";
 import { refresh, useGet } from "../data";
-import { Answer, ObjectRef, type Instance, type Part, type Step } from "../ask/Answer";
+import { Answer, ObjectRef, Process, type Instance, type Part, type Step } from "../ask/Answer";
 import { Inspector, stepsOf, type Focus, type GraphData, type SavedStep } from "../ask/Inspector";
 import { readEvents } from "../ask/stream";
+import { Failed, Notice, Working, type Failure, type Reconnect, type Retry } from "../ask/Live";
 import { AnswerFooter } from "../ask/Feedback";
 import { COMPONENTS } from "../components";
 
 type Conv = { id: string; title: string | null; updated_at: string };
-type Message = { id: string; question: string; status: string; parts: Part[]; focus: Instance[] | null; failed_step?: string | null;
+type Message = { id: string; question: string; status: string; parts: Part[]; focus: Instance[] | null; failed_step?: string | null; failure?: Failure | null;
+  queued?: string | null; retry?: Retry | null;
   run_id?: string | null; marked_wrong?: boolean; expired?: boolean; steps?: (Step | SavedStep)[]; graph?: GraphData | null; progress?: { done: number; total: number } | null };
 // 侧栏看哪一问：key 为消息 ID，生成中为 "live"；follow 表示跟随最新一问（手动切换后不再跳转，Q-134）
 type Side = { key: string; tab: string; focus: Focus; follow: boolean };
 
-const json = (method: string, path: string, body?: unknown) => fetch(new Request(new URL(path, window.location.origin), {
-  method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }));
+const LONGEST = 20_000;  // 每一问的字数上限
+const RECONNECT = 6;  // 连续这么多次没有连上就停下，由用户重新连接
+
+const json = (method: string, path: string, body?: unknown, key?: string, signal?: AbortSignal) => fetch(new Request(new URL(path, window.location.origin), {
+  method, signal, headers: { "content-type": "application/json", ...(key ? { "idempotency-key": key } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) }));
 
 export function Ask() {
   const { cid } = useParams();
@@ -31,6 +37,8 @@ export function Ask() {
   const [find, setFind] = useState("");
   const [live, setLive] = useState<Message | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [net, setNet] = useState<Reconnect | null>(null);
+  const reading = useRef<AbortController | null>(null);  // 正在接收的回答；换会话时停止接收，回答照常在后台生成
   const liveRef = useRef<Message | null>(null);
   const started = useRef(false);  // 从对象页面进入只建一个会话（开发模式下效果会跑两次）
   const [side, setSide] = useState<Side | null>(null);
@@ -48,7 +56,12 @@ export function Ask() {
 
   // 对话保持回答当时的数据，不随变化通知刷新（前端架构第 3 节）
   const loadMessages = (id: string) => get<{ focus: Instance[] | null; messages: Message[] }>(`/api/conversations/${id}/messages`)
-    .then((d) => { setMessages(d?.messages ?? []); setFocus(d?.focus ?? []); });
+    .then((d) => {
+      const all = d?.messages ?? [], last = all.at(-1);
+      setMessages(last?.status === "generating" ? all.slice(0, -1) : all);
+      setFocus(d?.focus ?? []);
+      return last?.status === "generating" ? last : null;
+    });
 
   useEffect(() => {
     const f = search.get("focus");
@@ -59,19 +72,39 @@ export function Ask() {
       post<{ id: string }>("/api/conversations", { focus: [inst] }).then(([ok, d]) => ok && nav(`/ask/${d.id}`, { replace: true }));
     }
   }, []);
-  useEffect(() => { setLive(null); setNotice(null); showSide(null); if (cid) loadMessages(cid).then(() => setToEnd((n) => n + 1)); else { setMessages([]); setFocus([]); } }, [cid]);
+  useEffect(() => {
+    setLive(null); setNotice(null); setNet(null); showSide(null);
+    if (!cid) { setMessages([]); setFocus([]); return; }
+    let left = false;
+    void loadMessages(cid).then((m) => {
+      if (left) return;
+      setToEnd((n) => n + 1);
+      if (!m) return;
+      begin({ ...m, parts: [], steps: m.steps ?? [] });  // 打开时还在生成：从头接收这一问的事件
+      void follow(cid, null);
+    });
+    return () => { left = true; reading.current?.abort(); };
+  }, [cid]);
 
   const saveFocus = async (f: Instance[]) => {
     setFocus(f);
     if (cid) await json("PUT", `/api/conversations/${cid}/focus`, { focus: f.length ? f : null });
   };
 
+  const begin = (m: Message) => { liveRef.current = m; setLive(m); };
   const update = (fn: (m: Message) => Message) => {
     liveRef.current = fn(liveRef.current!);
     setLive(liveRef.current);
   };
 
   const onEvent = (kind: string, d: any) => {
+    if (d.message && liveRef.current!.id !== d.message) update((m) => ({ ...m, id: d.message }));
+    if (kind === "queued") return update((m) => ({ ...m, queued: d.at }));
+    if (kind === "retry") return update((m) => ({ ...m, queued: null, retry: d }));
+    if (liveRef.current!.queued || liveRef.current!.retry) update((m) => ({ ...m, queued: null, retry: null }));
+    if (kind === "reset") return update((m) => ({ ...m, parts: m.parts.slice(0, d.parts) }));
+    if (kind === "resume") return update((m) => ({ ...m, parts: [...d.parts, ...m.parts.slice(d.parts.length)], steps: (m.steps ?? []).filter((s) => s.step <= d.steps) }));
+    if (kind === "restart") return update((m) => ({ ...m, steps: [], graph: null }));
     if (kind === "step") {
       update((m) => {
         const g = m.graph ?? { nodes: [], edges: [] };
@@ -93,7 +126,7 @@ export function Ask() {
       return { ...m, parts };
     });
     else if (kind === "card" || kind === "component" || kind === "choices" || kind === "text") update((m) => ({ ...m, id: d.message, parts: [...m.parts, d] }));
-    else if (kind === "end") update((m) => ({ ...m, status: d.status, failed_step: d.failed_step ?? null }));
+    else if (kind === "end") update((m) => ({ ...m, status: d.status, failure: d.failure ?? null }));
   };
 
   const send = async (q: string) => {
@@ -104,8 +137,7 @@ export function Ask() {
       id = d.id;
     }
     setNotice(null);
-    liveRef.current = { id: "", question: q, status: "generating", parts: [], focus, steps: [] };
-    setLive(liveRef.current);
+    begin({ id: "", question: q, status: "generating", parts: [], focus, steps: [] });
     setToEnd((n) => n + 1);
     setQuestion("");
     const r = await json("POST", `/api/conversations/${id}/messages`,
@@ -116,13 +148,52 @@ export function Ask() {
       setQuestion(q);
       return setNotice(r.status === 503 ? "问 AI 还没配置大模型" : r.status === 409 ? "上一问还在生成，先停止再发问" : d.detail ?? "发问失败");
     }
-    await readEvents(r, onEvent);
-    await loadMessages(id);
+    await follow(id, r);
+  };
+
+  /** 接收回答直到结束。断线时保留已显示的内容，连上后从断开处接着显示。first 为空：直接从头取。 */
+  const follow = async (id: string, first: Response | null) => {
+    reading.current?.abort();
+    const ctl = (reading.current = new AbortController()), gone = () => ctl.signal.aborted;
+    let after = 0, n = 0;
+    for (let r = first; ;) {
+      try {
+        r ??= await json("GET", `/api/conversations/${id}/messages/${liveRef.current!.id}/events?after=${after}`, undefined, undefined, ctl.signal);
+        if (r.status === 503) n = 0;  // 服务在，只是不能接着显示：等它答完
+        if (!r.ok) throw new Error("没有连上");
+        await readEvents(r, (kind, d, at) => { if (gone()) return; n = 0; after = at; setNet(null); onEvent(kind, d); });
+        break;
+      } catch {
+        if (gone()) return;
+        if (!liveRef.current!.id) break;  // 还没有收到编号，不知道接哪一问：重新读取会话
+        n++;
+        const lost = n > RECONNECT, wait = Math.min(2 ** (n - 1), 8);
+        await new Promise<void>((now) => { setNet({ n, wait, lost, now }); if (!lost) setTimeout(now, wait * 1000); });
+        if (gone()) return;
+        if (lost) n = 0;
+        r = null;
+      }
+    }
+    if (gone()) return;
+    setNet(null);
+    const going = await loadMessages(id);
+    if (gone()) return;
+    if (going && !liveRef.current!.id) { begin({ ...going, parts: [] }); return follow(id, null); }
     const liveId = liveRef.current?.id;
     if (sideRef.current?.key === "live" && liveId) showSide({ ...sideRef.current, key: liveId });
     setLive(null);
     void refresh();
     if (id !== cid) nav(`/ask/${id}`);
+  };
+
+  /** 继续：保留已完成的步骤和内容，从没有完成的一步接着做。重新回答：从头做，新的内容到达时替换原来的。 */
+  const act = async (m: Message, action: "resume" | "rerun") => {
+    setNotice(null);
+    const r = await json("POST", `/api/conversations/${cid}/messages/${m.id}/${action}`, undefined, crypto.randomUUID());
+    if (!r.ok) { setNotice((await r.json().catch(() => ({}))).detail ?? "没有执行"); void loadMessages(cid!); return; }
+    setMessages((ms) => ms.filter((x) => x.id !== m.id));
+    begin({ ...m, status: "generating", failure: null, ...(action === "rerun" ? { steps: [], graph: null } : {}) });
+    await follow(cid!, r);
   };
 
   const keyOf = (m: Message) => (live && m === live ? "live" : m.id);
@@ -135,6 +206,8 @@ export function Ask() {
 
   const stop = () => { if (cid && live?.id) json("POST", `/api/conversations/${cid}/messages/${live.id}/stop`); };
   const hide = async (id: string) => { await json("DELETE", `/api/conversations/${id}`); void refresh(); if (id === cid) nav("/ask"); };
+  const over = question.length - LONGEST;
+  const submit = () => { if (question.trim() && over <= 0 && !generating) void send(question.trim()); };
   const generating = live?.status === "generating";
 
   const title = convs.find((c) => c.id === cid)?.title ?? (cid ? "未提问的会话" : "新会话");
@@ -169,14 +242,21 @@ export function Ask() {
               {(m.focus ?? []).length > 0 && <Space size={4} wrap>{m.focus!.map((f) => <Tag key={f.id}><ObjectRef o={f} names={names} /></Tag>)}</Space>}
             </div>,
             <div key={`${m.id || k}-a`} className="ask-answer">
-              <Answer components={COMPONENTS} parts={m.parts} steps={stepsOf(m.steps)} nodes={m.graph?.nodes} progress={m.progress} status={m.status} failed={m.failed_step}
+              <Answer components={COMPONENTS} parts={m.parts} steps={stepsOf(m.steps)} nodes={m.graph?.nodes} progress={m.progress} status={m.status}
                 names={names} chosen={focus.map((f) => f.id)}
                 onChoose={(i) => { saveFocus([i]); setQuestion((q) => q || m.question); }}
-                onReason={() => openSide(keyOf(m), "reason", null)}
                 onCite={(para, n) => openSide(keyOf(m), "basis", { para, n })} />
-              {m !== live && <AnswerFooter runId={m.run_id} status={m.status} marked={m.marked_wrong} expired={m.expired}
-                onMarked={() => setMessages((ms) => ms.map((x) => (x.id === m.id ? { ...x, marked_wrong: true } : x)))} />}
-            </div>])}
+              {m === live ? generating && !net?.lost && <Working steps={stepsOf(m.steps)} nodes={m.graph?.nodes} parts={m.parts} names={names}
+                  queued={m.queued} retry={m.retry} net={net} onOpen={() => openSide("live", "reason", null)} />
+                : <div className="run-done">
+                    {(m.steps?.length ?? 0) > 0 && <Process steps={stepsOf(m.steps)} onOpen={() => openSide(m.id, "reason", null)} />}
+                    <AnswerFooter runId={m.run_id} status={m.status} marked={m.marked_wrong} expired={m.expired}
+                      onMarked={() => setMessages((ms) => ms.map((x) => (x.id === m.id ? { ...x, marked_wrong: true } : x)))} />
+                  </div>}
+            </div>,
+            m !== live && m.status === "failed" && <Failed key={`${m.id}-f`} onAct={(a) => act(m, a)} failure={m.failure
+              ?? { step: m.failed_step ?? "回答", source: "本系统", kind: "", actions: k === all.length - 1 ? ["rerun"] : [] }} />,
+            m === live && net?.lost && <Notice key="lost">没有连上，回答仍在后台继续。<button type="button" onClick={net.now}>重新连接</button></Notice>])}
         </div>
         <div className="ask-input">
           {notice && <Alert type="warning" showIcon message={notice} />}
@@ -188,10 +268,13 @@ export function Ask() {
           </Space>
           <div className="ask-send">
             <Input.TextArea aria-label="问题" autoSize={{ minRows: 1, maxRows: 6 }} value={question}
-              onChange={(e) => setQuestion(e.target.value)} placeholder="问规则，或说出学生、申请…" />
+              onChange={(e) => setQuestion(e.target.value)} placeholder="问规则，或说出学生、申请…"
+              onKeyDown={(e) => { if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return; e.preventDefault(); submit(); }} />
             {generating && <Button danger onClick={stop}>停止</Button>}
-            <Button type="primary" shape="circle" aria-label="发送" title="发送" disabled={!question.trim() || generating} onClick={() => send(question.trim())}>↑</Button>
+            <Button type="primary" shape="circle" aria-label="发送" title="发送" disabled={!question.trim() || over > 0 || generating} onClick={submit}>↑</Button>
           </div>
+          {over > -LONGEST / 10 && <div className={over > 0 ? "ask-count ask-over" : "ask-count"} role="status">
+            {over > 0 ? `超出 ${over.toLocaleString()} 字，每一问最多 2 万字` : `${question.length.toLocaleString()} / ${LONGEST.toLocaleString()} 字`}</div>}
           <Typography.Text type="secondary" className="ask-notice">对话会用于改进 AI。“AI 归纳”可能有错，以“系统判定”和依据为准。</Typography.Text>
         </div>
       </div>

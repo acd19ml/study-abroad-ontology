@@ -18449,6 +18449,13 @@
     "允许",
     "permits",
     "调用它需要的权限",
+    "interface:answer_events"
+   ],
+   [
+    "permission:conversation:use",
+    "允许",
+    "permits",
+    "调用它需要的权限",
     "interface:ask"
    ],
    [
@@ -18485,6 +18492,20 @@
     "permits",
     "调用它需要的权限",
     "interface:mark_run_wrong"
+   ],
+   [
+    "permission:conversation:use",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:rerun_answer"
+   ],
+   [
+    "permission:conversation:use",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:resume_answer"
    ],
    [
     "permission:conversation:use",
@@ -25196,6 +25217,14 @@
     "owner": null,
     "refs": []
    },
+   "interface:answer_events": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "answer_events",
+    "owner": null,
+    "refs": []
+   },
    "interface:applicant_type_impact": {
     "aliases": [],
     "fields": {},
@@ -25516,11 +25545,27 @@
     "owner": null,
     "refs": []
    },
+   "interface:rerun_answer": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "rerun_answer",
+    "owner": null,
+    "refs": []
+   },
    "interface:restore_application": {
     "aliases": [],
     "fields": {},
     "kind": "接口",
     "name": "restore_application",
+    "owner": null,
+    "refs": []
+   },
+   "interface:resume_answer": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "resume_answer",
     "owner": null,
     "refs": []
    },
@@ -33892,5 +33937,5 @@
    ]
   }
  ],
- "version": "model-v0+ae163e8+dirty"
+ "version": "model-v0+a8cbd36"
 }

@@ -39,7 +39,7 @@ def main():
                for p in sorted((ROOT / root).rglob("*")) if p.suffix in (".py", ".ts", ".tsx", ".md", ".txt", ".json")
                and not {"node_modules", "dist", "__pycache__"} & set(p.parts)}
     sources["工具描述（加载后）"] = "\n".join(map(str, specs))
-    sources["系统提示（加载后）"] = tools.system_prompt(state.query, state.semantic)([])
+    sources["系统提示（加载后）"] = tools.system_prompt(state.query, state.semantic)
     frags, hits = golden_fragments(), []
     for name, text in sources.items():
         for m in re.finditer(r"GS-\d{3}", text):

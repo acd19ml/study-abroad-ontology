@@ -1,6 +1,6 @@
 """问 AI 的接口（模块设计 ask_ai.md；回答协议 docs/design/implementation/modules/ask_ai/ask-ai-answer.md）。B 类，写 conversation、conversation_message。
 
-路由：会话的新建、列出、隐藏，焦点，消息的取回、发问（SSE）、停止。都核对会话归属。
+路由：会话的新建、列出、隐藏，焦点，消息的取回、发问（SSE）、继续、重新回答、断线续传、停止。都核对会话归属。
 一问在网页进程内的后台线程执行，SSE 连接只是订阅；连接断开不取消运行。进程启动时把遗留的“生成中”标为失败。
 """
 from __future__ import annotations
@@ -9,30 +9,38 @@ import json
 import threading
 
 import psycopg
-from fastapi import Body, Depends, Request
+from fastapi import Body, Depends, Header
 from fastapi.responses import JSONResponse, StreamingResponse
 from psycopg.types.json import Jsonb
 
 from server import web
-from server.ask_ai.runtime import Ask, Run, new_ids
+from server.ask_ai import context
+from server.ask_ai.runtime import Ask, Asked, Run, new_ids
+from server.ask_ai.stream import Events
 from server.mask import mask_of, restore, visible
+from server.observe import steps
+from server.redis import Unavailable
 from server.registration import OWN
 
-PER_MINUTE, PER_DAY = 5, 200  # 每人提问次数的上限（Q-290）
-HISTORY = 6  # 追问时带上的前几问（问题与文字回答）
+PER_MINUTE, PER_DAY = 5, 200  # 每人提问次数的上限（Q-290），继续和重新回答也算
+LONGEST = 20_000  # 问题的字数上限（ask-ai-run.md 第 4.3 节）
+RESTARTED = {"step": "服务重启", "source": "本系统", "kind": "回答中断", "actions": ["resume", "rerun"]}
 
 
 def mark_stale(db_url: str) -> None:
-    """进程重启：遗留的“生成中”消息标为失败，用户可重发（ask_ai.md 第 3 节）。"""
-    with psycopg.connect(db_url, autocommit=True) as c:
-        c.execute("UPDATE conversation_message SET status = 'failed', failed_step = '服务重启，回答中断',"
-                  " finished_at = now() WHERE status = 'generating'")
+    """进程重启：遗留的“生成中”消息标为失败，可以继续或重新回答（ask_ai.md 第 3 节）。"""
+    said = f"{RESTARTED['step']}：{RESTARTED['kind']}"
+    with psycopg.connect(db_url) as c:
+        steps.interrupt(c, said)
+        c.execute("UPDATE conversation_message SET status = 'failed', failed_step = %s, failure = %s, finished_at = now() WHERE status = 'generating'",
+                  (said, Jsonb(RESTARTED)))
 
 
 def mount(app, ask: Ask | None) -> None:
     api, p = app.state.api, app.state.projection
     subject, conn = app.state.dep_subject, app.state.dep_conn
     runs: dict[str, Run] = {}
+    events = Events(app.state.redis)
     app.state.ask_runs = runs
     app.router.on_startup.append(lambda: mark_stale(app.state.db_url))  # 启动时，不在构造时连库（生成 OpenAPI 不需要库）
 
@@ -54,15 +62,20 @@ def mount(app, ask: Ask | None) -> None:
     @q.query("conversation_messages", OWN)
     def message_list(ctx, id):
         (focus,) = own(ctx.conn, id, ctx.subject)
-        rows = ctx.conn.execute("SELECT m.id, m.question, m.focus, m.status, m.parts, m.run_id, m.failed_step, m.created_at,"
-                                " CASE WHEN r.expired_at IS NULL AND jsonb_typeof(r.detail->'steps') = 'array' THEN r.detail->'steps' END,"  # 早期的运行只记了步数
+        rows = ctx.conn.execute("SELECT m.id::text, m.question, m.focus, m.status, m.parts, m.run_id::text, m.failed_step, m.failure, m.created_at,"
                                 " CASE WHEN r.expired_at IS NULL THEN r.detail->'graph' END,"
                                 " EXISTS (SELECT 1 FROM run_feedback f WHERE f.run_id = m.run_id AND f.user_id = %s), r.expired_at IS NOT NULL"
                                 " FROM conversation_message m LEFT JOIN run r ON r.id = m.run_id"
-                                " WHERE m.conversation_id = %s ORDER BY m.seq", (ctx.subject.user_id, id))
-        keys = ("id", "question", "focus", "status", "parts", "run_id", "failed_step", "created_at", "steps", "graph", "marked_wrong", "expired")
+                                " WHERE m.conversation_id = %s ORDER BY m.seq", (ctx.subject.user_id, id)).fetchall()
+        keys = ("id", "question", "focus", "status", "parts", "run_id", "failed_step", "failure", "created_at", "graph", "marked_wrong", "expired")
+        out: list[dict] = [dict(zip(keys, r)) for r in rows]
+        done = steps.saved(ctx.conn, [m["run_id"] for m in out if m["run_id"] and not m["expired"]])
         back = visible(app.state.registry, ctx.conn, ctx.scope)  # 步骤取自运行记录，里面是代号
-        return {"focus": focus, "messages": [dict(zip(keys, (str(r[0]), *r[1:5], r[5] and str(r[5]), *r[6:8], restore(r[8], back), *r[9:]))) for r in rows]}
+        for k, m in enumerate(out):
+            m["steps"] = restore(done[m["run_id"]]["steps"], back) if m["run_id"] in done else None
+            if m["failure"] and k < len(out) - 1:  # 后面已有新的问答，不能再改动这一问
+                m["failure"] = {**m["failure"], "actions": []}
+        return {"focus": focus, "messages": out}
 
     def describe(ids):
         return app.state.semantic.describe(ids)["items"]
@@ -104,21 +117,17 @@ def mount(app, ask: Ask | None) -> None:
         return q.run("conversation_messages", s, c, id=id)
 
     @api.post("/conversations/{id}/messages", operation_id="ask")
-    def send(request: Request, id: str, question: str = Body(embed=True, min_length=1), focus: list | None = Body(None, embed=True),
+    def send(id: str, question: str = Body(embed=True, min_length=1), focus: list | None = Body(None, embed=True),
              idempotency_key: str | None = Body(None, embed=True), s=Depends(subject), c=Depends(conn)):
         own(c, id, s)
+        if len(question) > LONGEST:
+            return JSONResponse({"kind": "too_long", "detail": f"问题最多 {LONGEST} 字，超出 {len(question) - LONGEST} 字"}, status_code=422)
         if idempotency_key:
-            old = c.execute("SELECT id, status, parts, run_id, failed_step FROM conversation_message"
-                            " WHERE conversation_id = %s AND idempotency_key = %s", (id, idempotency_key)).fetchone()
+            old = c.execute("SELECT id::text FROM conversation_message WHERE conversation_id = %s AND idempotency_key = %s", (id, idempotency_key)).fetchone()
             if old is not None:
-                return replay(*old)
-        if ask is None:
-            return JSONResponse({"kind": "unavailable", "detail": "问 AI 还没配置大模型"}, status_code=503)
-        limits = app.state.limits
-        if limits.add("ask-minute", s.user_id, 60) > PER_MINUTE:
-            return JSONResponse({"kind": "too_many", "detail": f"一分钟最多问 {PER_MINUTE} 次，请稍后再问"}, status_code=429)
-        if limits.add("ask-day", s.user_id, 86400) > PER_DAY:
-            return JSONResponse({"kind": "too_many", "detail": f"一天最多问 {PER_DAY} 次"}, status_code=429)
+                return replay(c, old[0])
+        if refused := over(s):
+            return refused
         mid, rid = new_ids()
         try:
             with c.transaction():
@@ -130,37 +139,117 @@ def mount(app, ask: Ask | None) -> None:
                 c.execute("UPDATE conversation SET updated_at = now() WHERE id = %s", (id,))
         except psycopg.errors.UniqueViolation:
             return JSONResponse({"kind": "busy", "detail": "上一问还在生成，先停止再发问"}, status_code=409)
-        history = [(asked, "\n\n".join(x["markdown"] for x in parts if x["type"] == "text")) for asked, parts in c.execute(
-            "SELECT question, parts FROM conversation_message WHERE conversation_id = %s AND seq < %s AND status = 'completed'"
-            " ORDER BY seq DESC LIMIT %s", (id, seq, HISTORY)).fetchall()[::-1]]
-        run = Run(ask, app.state.db_url, mid, rid, question, focus, history, p.version, describe,
+        return start(c, s, id, mid)
+
+    def over(s):
+        """没有配置，或超过提问次数：不执行。"""
+        if ask is None:
+            return JSONResponse({"kind": "unavailable", "detail": "问 AI 还没配置大模型"}, status_code=503)
+        limits = app.state.limits
+        if limits.add("ask-minute", s.user_id, 60) > PER_MINUTE:
+            return JSONResponse({"kind": "too_many", "detail": f"一分钟最多问 {PER_MINUTE} 次，请稍后再问"}, status_code=429)
+        if limits.add("ask-day", s.user_id, 86400) > PER_DAY:
+            return JSONResponse({"kind": "too_many", "detail": f"一天最多问 {PER_DAY} 次"}, status_code=429)
+        return None
+
+    def start(c, s, cid: str, mid: str, **how):
+        """执行已写入的一问：组成发送的内容，交给后台线程。"""
+        assert ask is not None
+        question, focus, seq, rid, sent = c.execute("SELECT question, focus, seq, run_id::text, sent_question FROM conversation_message WHERE id = %s", (mid,)).fetchone()
+        mask = mask_of(app.state.registry, c)
+        history, seen = context.history(c, cid, seq, mask)
+        if sent is None:
+            notes = [x for t in context.types_of(focus) if t not in seen and (x := ask.describe_type(t))]
+            sent = mask(context.question_text(question, focus, notes))
+            c.execute("UPDATE conversation_message SET sent_question = %s WHERE id = %s", (sent, mid))
+        events.clear(mid)
+        run = Run(ask, app.state.db_url, mid, rid, question, focus, Asked(sent, history), p.version, describe,
                   (s.user_id, grants.role_for(s.roles, grants.interfaces["ask"])), context=app, roles=s.roles,
-                  mask=mask_of(app.state.registry, c), shown=visible(app.state.registry, c, q.scope(s)))
+                  mask=mask, shown=visible(app.state.registry, c, q.scope(s)), publish=events.publisher(mid), **how)
         runs[mid] = run
-        threading.Thread(target=run.execute, daemon=True, name=f"ask-{mid}").start()
-        return subscribe(run)
 
-    def sse(events):
-        for kind, data in events:
-            yield f"event: {kind}\ndata: {json.dumps(data, ensure_ascii=False, default=str)}\n\n"
-
-    def subscribe(run: Run):
-        def stream():
+        def work():
             try:
-                yield from sse(run.subscribe())
+                run.execute()
             finally:
-                if run.finished:
-                    runs.pop(run.message_id, None)
-        return StreamingResponse(stream(), media_type="text/event-stream", headers={"cache-control": "no-cache"})
+                runs.pop(mid, None)
+        threading.Thread(target=work, daemon=True, name=f"ask-{mid}").start()
+        return stream(run.subscribe())
 
-    def replay(mid, status, parts, rid, failed):
-        """同一幂等键重发：还在生成的接着订阅；已结束的按保存的回答回放。"""
-        mid = str(mid)
-        if mid in runs:
-            return subscribe(runs[mid])
-        end = {"run_id": str(rid), "status": status, "message": mid} | ({"failed_step": failed} if failed else {})
-        evs = [(x["type"], {**x, "message": mid}) for x in parts] + [("end", end)]
+    def sse(evs):
+        for n, kind, data in evs:
+            yield f"id: {n}\nevent: {kind}\ndata: {json.dumps(data, ensure_ascii=False, default=str)}\n\n"
+
+    def stream(evs):
         return StreamingResponse(sse(evs), media_type="text/event-stream", headers={"cache-control": "no-cache"})
+
+    def replay(c, mid: str, whole: bool = True):
+        """同一幂等键重发：还在生成的接着订阅；已结束的按保存的回答回放。whole=False：只告诉页面已经结束，由它重新读取会话。"""
+        run = runs.get(mid)
+        if run is not None:
+            return stream(run.subscribe())
+        status, parts, rid, failure = c.execute("SELECT status, parts, run_id::text, failure FROM conversation_message WHERE id = %s", (mid,)).fetchone()
+        end = {"run_id": rid, "status": status, "message": mid} | ({"failed_step": f"{failure['step']}：{failure['kind']}", "failure": failure} if failure else {})
+        return stream((k, *e) for k, e in enumerate([(x["type"], {**x, "message": mid}) for x in parts if whole] + [("end", end)], 1))
+
+    def again(c, s, cid: str, mid: str, key: str | None, action: str):
+        """继续或重新回答：只对会话最后一问，并且它失败了；同一幂等键只执行一次。"""
+        own(c, cid, s)
+        if not key:
+            return JSONResponse({"kind": "idempotency", "detail": "缺少幂等键"}, status_code=422)
+        row = c.execute("SELECT status, failure, action_key, seq = (SELECT max(seq) FROM conversation_message WHERE conversation_id = m.conversation_id)"
+                        " FROM conversation_message m WHERE id::text = %s AND conversation_id = %s", (mid, cid)).fetchone()
+        if row is None:
+            raise web.NotVisible()
+        status, failure, used, last = row
+        if used == key:
+            return replay(c, mid)
+        if status != "failed" or not last:
+            return JSONResponse({"kind": "not_failed" if status != "failed" else "not_last",
+                                 "detail": "只有失败的回答可以继续" if status != "failed" else "后面已有新的问答，请重新提问"}, status_code=409)
+        if action not in (failure or {"actions": ["rerun"]})["actions"]:
+            return JSONResponse({"kind": "not_possible", "detail": "这次失败不能这样恢复"}, status_code=409)
+        if refused := over(s):
+            return refused
+        rid = new_ids()[0] if action == "rerun" else None
+        taken = c.execute("UPDATE conversation_message SET status = 'generating', action_key = %s, run_id = coalesce(%s, run_id), model_version = %s, failure = NULL,"
+                          " failed_step = NULL WHERE id = %s AND status = 'failed' AND action_key IS NOT DISTINCT FROM %s RETURNING 1",
+                          (key, rid, p.version, mid, used)).fetchone()
+        if taken is None:
+            return JSONResponse({"kind": "busy", "detail": "正在执行"}, status_code=409)
+        return start(c, s, cid, mid, **({"resume": True} if action == "resume" else {"again": True}))
+
+    @api.post("/conversations/{id}/messages/{message_id}/resume", operation_id="resume_answer")
+    def resume(id: str, message_id: str, idempotency_key: str | None = Header(None), s=Depends(subject), c=Depends(conn)):
+        return again(c, s, id, message_id, idempotency_key, "resume")
+
+    @api.post("/conversations/{id}/messages/{message_id}/rerun", operation_id="rerun_answer")
+    def rerun(id: str, message_id: str, idempotency_key: str | None = Header(None), s=Depends(subject), c=Depends(conn)):
+        return again(c, s, id, message_id, idempotency_key, "rerun")
+
+    @api.get("/conversations/{id}/messages/{message_id}/events", operation_id="answer_events")
+    def after_disconnect(id: str, message_id: str, after: int = 0, s=Depends(subject), c=Depends(conn)):
+        """断线后从 after 之后接着接收。"""
+        own(c, id, s)
+        row = c.execute("SELECT status FROM conversation_message WHERE id::text = %s AND conversation_id = %s", (message_id, id)).fetchone()
+        if row is None:
+            raise web.NotVisible()
+        found = events.read(message_id, after, lambda: message_id in runs)
+        try:
+            first = next(found, None)
+        except Unavailable:
+            if row[0] != "generating":
+                return replay(c, message_id, whole=False)
+            return JSONResponse({"kind": "no_replay", "detail": "现在不能接着显示，回答完成后可以查看"}, status_code=503)
+
+        def rest():
+            if first:
+                yield first
+            try:
+                yield from found
+            except Unavailable:
+                return  # 页面按断线处理，再次来取
+        return stream(rest())
 
     @api.post("/conversations/{id}/messages/{message_id}/stop", operation_id="stop_answer")
     def stop(id: str, message_id: str, s=Depends(subject), c=Depends(conn)):

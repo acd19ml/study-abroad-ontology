@@ -100,7 +100,9 @@ def test_timeouts_and_server_errors_retry_twice_with_backoff_then_give_up(db):
     with pytest.raises(llm.LlmError):
         client(db, lambda req: httpx.Response(503)).structured("extract_facts", [{"role": "user", "content": "x"}], {}, run_id=None)
     with psycopg.connect(db) as c:
-        assert sorted(c.execute("SELECT outcome, retries FROM llm_call").fetchall()) == [("error", 2), ("ok", 2)]
+        rows = c.execute("SELECT attempt, fault, error, wait_ms IS NOT NULL FROM llm_call ORDER BY error IS NOT DISTINCT FROM 'HTTP 503', attempt").fetchall()
+    assert rows[:3] == [(1, "超时", None, True), (2, "服务端错误", "HTTP 502", True), (3, None, None, False)]  # 每次发送各记一条
+    assert sorted(x for x in rows if x[2] == "HTTP 503") == [(1, "服务端错误", "HTTP 503", True), (2, "服务端错误", "HTTP 503", True), (3, "服务端错误", "HTTP 503", False)]
 
 
 def test_rate_limits_wait_for_the_next_minute_and_retry(db):
@@ -151,8 +153,8 @@ def test_crossing_the_monthly_alert_line_logs_a_warning_once(db, caplog):
     # 每次 1000 进 500 出：0.006；本月已有 0.998，第一次调用跨过告警线 1.0，第二次不再告警
     c = client(db, lambda req: reply("{}", 1000, 500))
     with psycopg.connect(db, autocommit=True) as conn:
-        conn.execute("INSERT INTO llm_call (task, model, tokens_in, tokens_out, duration_ms, cost, retries, outcome, at)"
-                     " VALUES ('x', 'm1', 0, 0, 0, 0.998, 0, 'ok', %s), ('x', 'm1', 0, 0, 0, 5, 0, 'ok', '2026-12-31T00:00Z')",
+        conn.execute("INSERT INTO llm_call (task, model, tokens_in, tokens_out, duration_ms, cost, attempt, outcome, at)"
+                     " VALUES ('x', 'm1', 0, 0, 0, 0.998, 1, 'ok', %s), ('x', 'm1', 0, 0, 0, 5, 1, 'ok', '2026-12-31T00:00Z')",
                      (NOW,))  # 上月的不计入
     with caplog.at_level(logging.WARNING, logger="server.llm"):
         c.structured("t", [{"role": "user", "content": "x"}], {}, run_id=None)
@@ -168,26 +170,6 @@ def test_output_that_is_not_json_is_retried_within_the_same_budget(db):
     assert obj == {"a": 1} and usage.retries == 1
     with pytest.raises(llm.LlmError):
         client(db, lambda req: reply("不是 JSON")).structured("t", [{"role": "user", "content": "x"}], {}, run_id=None)
-
-
-def test_the_chat_model_for_ask_deidentifies_and_records_usage_under_the_run(db):
-    from langchain_core.messages import HumanMessage
-    seen = []
-
-    def handler(req):
-        seen.append(json.loads(req.content))
-        return httpx.Response(200, json={"id": "x", "object": "chat.completion", "created": 0, "model": "m1",
-                                         "choices": [{"index": 0, "finish_reason": "stop",
-                                                      "message": {"role": "assistant", "content": "好"}}],
-                                         "usage": {"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120}})
-
-    run_id = "00000000-0000-0000-0000-000000000001"
-    model = client(db, handler).chat_model("ask_ai", run_id)
-    assert model.invoke([HumanMessage("电话 13812345678")]).content == "好"
-    assert seen[0]["model"] == "m1" and "13812345678" not in json.dumps(seen[0])
-    with psycopg.connect(db) as c:
-        assert c.execute("SELECT task, model, tokens_in, tokens_out, outcome, run_id::text FROM llm_call").fetchall() == [
-            ("ask_ai", "m1", 100, 20, "ok", run_id)]
 
 
 def test_calls_without_a_run_id_belong_to_the_current_run_scope(db):
@@ -207,7 +189,7 @@ def test_an_unreachable_service_is_retried_recorded_and_reported_as_a_model_erro
     with pytest.raises(llm.LlmError):
         client(db, down).structured("extract_facts", [{"role": "user", "content": "x"}], {}, run_id=None)
     with psycopg.connect(db) as c:
-        assert c.execute("SELECT outcome, retries FROM llm_call").fetchall() == [("error", 2)]
+        assert c.execute("SELECT fault, attempt FROM llm_call ORDER BY attempt").fetchall() == [("连不上", 1), ("连不上", 2), ("连不上", 3)]
 
 
 def test_no_more_than_two_calls_run_at_the_same_time(db):
@@ -229,3 +211,134 @@ def test_no_more_than_two_calls_run_at_the_same_time(db):
     [t.start() for t in threads]
     [t.join() for t in threads]
     assert most[0] == 2
+
+
+# ---------- 问 AI 的一次发送：不重试，判断种类 ----------
+
+def piece(content=None, finish=None, calls=None, usage=None):
+    d = {"id": "x", "object": "chat.completion.chunk", "created": 0, "model": "m1",
+         "choices": [] if usage else [{"index": 0, "delta": {"role": "assistant", **({"content": content} if content else {}), **({"tool_calls": calls} if calls else {})},
+                                       "finish_reason": finish}], **({"usage": usage} if usage else {})}
+    return f"data: {json.dumps(d)}\n\n".encode()
+
+
+def stream(*pieces):
+    return lambda req: httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=Pieces(pieces))
+
+
+class Pieces(httpx.SyncByteStream):
+    def __init__(self, pieces):
+        self.pieces = pieces
+
+    def __iter__(self):
+        for p in self.pieces:
+            if isinstance(p, Exception):
+                raise p
+            yield p() if callable(p) else p
+
+
+END = piece(usage={"prompt_tokens": 100, "completion_tokens": 20, "total_tokens": 120, "prompt_cache_hit_tokens": 60, "prompt_cache_miss_tokens": 40})
+
+
+def send(db, handler, **more):
+    from langchain_core.messages import HumanMessage
+    got: list = []
+    c = client(db, handler)
+    c.names = lambda conn: {"林晓": "学生-1"}
+    try:
+        return c.chat("ask_ai", RUN).send([HumanMessage("林晓 13812345678")], [], got.append, **more), got
+    except llm.faults.Failed as ex:
+        return ex.fault, got
+
+
+RUN = "00000000-0000-0000-0000-000000000001"
+
+
+def test_one_send_streams_the_text_cleans_what_leaves_and_records_the_cached_part(db):
+    bodies = []
+
+    def handler(req):
+        bodies.append(json.loads(req.content))
+        return stream(piece("好"), piece("的"), piece(finish="stop"), END, b"data: [DONE]\n\n")(req)
+    reply_, got = send(db, handler, attempt=2)
+    assert (reply_.content, got) == ("好的", ["好", "的"])
+    assert "13812345678" not in json.dumps(bodies) and bodies[0]["messages"][0]["content"].startswith("学生-1")
+    with psycopg.connect(db) as c:
+        row = c.execute("SELECT run_id::text, attempt, tokens_in, tokens_out, tokens_cached, outcome, first_ms IS NOT NULL, length(request_hash) FROM llm_call").fetchone()
+    assert row == (RUN, 2, 100, 20, 60, "ok", True, 64)
+
+
+CALL = [{"index": 0, "id": "c1", "type": "function", "function": {"name": "look", "arguments": '{"对象": "o1'}}]
+
+
+@pytest.mark.parametrize("handler,kind", [
+    (stream(piece("可以递交，但")), "输出中断"),  # 没有结束标记：不能当作完整的回答
+    (stream(piece("可以"), httpx.ReadError("断开")), "输出中断"),
+    (stream(piece("可以"), httpx.ReadTimeout("没有动静")), "输出中断"),
+    (stream(httpx.ReadTimeout("没有动静")), "超时"),
+    (stream(piece(finish="stop"), END), "返回无效"),
+    (stream(piece(calls=CALL), piece(finish="tool_calls"), END), "返回无效"),  # 封装会把截断的 JSON 补全
+    (stream(piece("可以"), piece(finish="content_filter"), END), "内容不予回答"),
+    (stream(piece("可以"), piece(finish="insufficient_system_resource"), END), "服务端错误"),
+    (lambda req: httpx.Response(429, headers={"retry-after": "7"}, json={"error": {"message": "slow down"}}), "限流"),
+    (lambda req: httpx.Response(429, json={"error": {"message": "Insufficient Balance", "code": "insufficient_quota"}}), "额度用完"),
+    (lambda req: httpx.Response(402, json={"error": {"message": "x"}}), "额度用完"),
+    (lambda req: httpx.Response(503, json={"error": {"message": "busy"}}), "服务端错误"),
+    (lambda req: httpx.Response(401, json={"error": {"message": "x"}}), "密钥失效"),
+    (lambda req: httpx.Response(400, json={"error": {"message": "This model's maximum context length is 131072 tokens"}}), "上下文超长"),
+    (lambda req: httpx.Response(400, json={"error": {"message": "Content Exists Risk"}}), "内容不予回答"),
+    (lambda req: httpx.Response(400, json={"error": {"message": "bad"}}), "请求错误"),
+])
+def test_each_way_a_send_can_fail_is_told_apart_and_never_retried_here(db, handler, kind):
+    sent = []
+    fault, _ = send(db, lambda req: sent.append(1) or handler(req), plan=lambda f: 1.5 if f.retriable else None)
+    assert fault.kind == kind and len(sent) == 1
+    assert fault.wait == (7 if kind == "限流" else None)
+    with psycopg.connect(db) as c:
+        assert c.execute("SELECT fault, wait_ms FROM llm_call").fetchall() == [(kind, 1500 if fault.retriable else None)]
+
+
+def test_an_unreachable_service_is_told_apart_from_a_slow_one(db):
+    def down(req):
+        raise httpx.ConnectError("no route")
+    assert send(db, down)[0].kind == "连不上"
+
+
+def test_keep_alive_lines_mean_queueing_until_output_starts_and_silence_afterwards(db):
+    now, queued, checks = [0.0], [], []
+
+    def later(seconds, data):
+        def go():
+            now[0] += seconds
+            return data
+        return go
+
+    from server.llm import chat as chat_module
+    c = client(db, stream(later(1, b": keep-alive\n\n"), later(40, b": keep-alive\n\n"), later(5, piece("好")), piece(finish="stop"), END))
+    chat = c.chat("ask_ai", RUN)
+    from langchain_core.messages import HumanMessage
+    real = chat_module.Watch
+
+    def watch(*a, **k):
+        return real(*a, **k, clock=lambda: now[0])
+    chat_module.Watch = watch  # 可控的时钟
+    try:
+        assert chat.send([HumanMessage("x")], [], lambda t: None, queued=lambda: queued.append(now[0]), check=checks.append).content == "好"
+        assert queued == [1.0] and checks[:2] == [True, True] and checks[-1] is False
+        c.transport = httpx.MockTransport(stream(piece("可以"), later(20, b": keep-alive\n\n"), later(20, b": keep-alive\n\n"), piece(finish="stop")))
+        with pytest.raises(llm.faults.Failed, match="输出中断"):  # 开始输出后，保活不算新的输出
+            c.chat("ask_ai", RUN).send([HumanMessage("x")], [], lambda t: None)
+    finally:
+        chat_module.Watch = real
+    with psycopg.connect(db) as conn:
+        assert conn.execute("SELECT queued_ms, first_ms FROM llm_call WHERE outcome = 'ok'").fetchone() == (45000, 46000)
+
+
+def test_cached_input_and_off_peak_hours_have_their_own_price():
+    env = {"LLM_BASE_URL": "u", "LLM_API_KEY": "k", "LLM_MODEL": "m", "LLM_PRICE_IN": "2", "LLM_PRICE_OUT": "8", "LLM_PRICE_IN_CACHED": "0.5",
+           "LLM_PRICE_PERIODS": "23:30-08:30=0.5"}
+    c = llm.Config.from_env(env)
+    assert c is not None
+    day, night = datetime(2027, 1, 10, 4, 0, tzinfo=timezone.utc), datetime(2027, 1, 10, 16, 0, tzinfo=timezone.utc)  # 北京时间 12:00、24:00
+    assert c.cost(1_000_000, 0, 400_000, day) == pytest.approx(0.6 * 2 + 0.4 * 0.5)
+    assert c.cost(1_000_000, 0, None, night) == pytest.approx(1.0)

@@ -1,6 +1,6 @@
 """按脚本回答的假聊天模型（问 AI 的协议测试用，不调用真实模型）。
 
-脚本每一项是一轮：{"text": [文字分块…], "tools": [(工具名, 参数)…], "wait": threading.Event}。
+脚本每一项是一次发送：{"raise": 异常} 表示输出完文字分块后失败；{"text": [文字分块…], "tools": [(工具名, 参数)…], "wait": threading.Event}。
 wait 给出时，在输出完文字分块后停住，直到事件被置位（测试停止、生成中再发问）。
 """
 from __future__ import annotations
@@ -57,6 +57,8 @@ class ScriptedChat(BaseChatModel):
             if run_manager:
                 run_manager.on_llm_new_token(piece, chunk=chunk)
             yield chunk
+        if turn.get("raise") is not None:
+            raise turn["raise"]
         if turn.get("wait") is not None:
             turn["wait"].wait(10)
         calls = self._calls(turn, self._turn * 10)

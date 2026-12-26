@@ -372,3 +372,108 @@ test("a component in an answer is the one the pages use, with the data of that t
   expect(decodeURIComponent(within(list).getByRole("link", { name: "查看最新" }).getAttribute("href")!)).toBe("/programs?region=地区甲&school=学校甲&closed=true");
   expect(screen.getByTestId("component-later").textContent).toContain("不能显示");
 });
+
+// ---------- 排队、重试、断线、失败（ask-ai-run.md 第 4 节） ----------
+
+const numbered = (events: [string, unknown][], from = 1) => events.map(([k, d], i) => `id: ${from + i}\nevent: ${k}\ndata: ${JSON.stringify(d)}\n\n`).join("");
+const flow = (text: string) => new Response(text, { headers: { "content-type": "text/event-stream" } });
+const say = (markdown: string) => ({ type: "text", para: 1, markdown, refs: [], message: "m1" });
+function open() {
+  let push: (s: string) => void = () => {}, close = () => {};
+  const body = new ReadableStream<Uint8Array>({ start(c) { push = (s) => c.enqueue(new TextEncoder().encode(s)); close = () => c.close(); } });
+  return { r: new Response(body, { headers: { "content-type": "text/event-stream" } }), push: (s: string) => push(s), close: () => close() };
+}
+const askIt = async () => {
+  await userEvent.type(await screen.findByLabelText("问题"), "问");
+  await userEvent.click(screen.getByRole("button", { name: /发\s*送/ }));
+};
+
+test("queueing and retrying are told in one line, and half an answer stays until the new text arrives", async () => {
+  const s = open(), step = { message: "m1", step: 1, actor: "AI", node: "思考", status: "running" };
+  serve((m, p) => (p.endsWith("/c1/messages") && m === "POST" ? s.r : saved([])(m, p, undefined)));
+  page("/ask/c1");
+  await askIt();
+  s.push(numbered([["step", step], ["queued", { message: "m1", step: 1, at: new Date().toISOString() }]]));
+  expect(await screen.findByText("正在排队")).toBeTruthy();
+  s.push(numbered([["text", say("说了一半")], ["retry", { message: "m1", step: 1, source: "大模型服务", kind: "输出中断", attempt: 1, wait: 1 }]], 3));
+  expect(await screen.findByText("正在重试（第 1 次）")).toBeTruthy();
+  expect(screen.getByText("第 1 步 · 回答写到一半中断")).toBeTruthy();
+  expect(screen.queryByText("正在排队")).toBeNull();
+  expect(screen.getByText("说了一半")).toBeTruthy();
+  s.push(numbered([["reset", { message: "m1", parts: 0 }], ["text", say("完整的回答")]], 5));
+  expect(await screen.findByText("完整的回答")).toBeTruthy();
+  expect(screen.queryByText("说了一半")).toBeNull();
+  expect(screen.queryByText(/正在重试/)).toBeNull();
+});
+
+test("after losing the connection the page picks up from the last event it received", async () => {
+  const done = [{ id: "m1", question: "问", status: "completed", parts: [say("前半"), say("后半")], focus: null, run_id: "r1", steps: [{ step: 1, actor: "AI", tool: null, label: "写回答", elements: [], ms: 5, sends: [{}, {}] }] }];
+  let ended = false;
+  serve((m, p) => {
+    if (p.endsWith("/c1/messages") && m === "POST") return flow(numbered([["step", { message: "m1", step: 1, actor: "AI", node: "思考", status: "running" }], ["text", say("前半")]]));
+    if (p.includes("/events")) { ended = true; return flow(numbered([["text", say("后半")], ["end", { message: "m1", status: "completed", run_id: "r1" }]], 3)); }
+    return saved(ended ? done : [])(m, p, undefined);
+  });
+  page("/ask/c1");
+  await askIt();
+  await userEvent.click(await screen.findByRole("button", { name: "立即重连" }));
+  expect(await screen.findByText("后半")).toBeTruthy();
+  expect(screen.getByText("前半")).toBeTruthy();
+  expect(calls.map((c) => c.path)).toContain("/api/conversations/c1/messages/m1/events?after=2");
+  expect(await screen.findByText(/直接回答.*重试 1 次/)).toBeTruthy();
+});
+
+const FAILED = { id: "m1", question: "问", status: "failed", parts: [say("先查。")], focus: null, run_id: "r1", failed_step: "思考：限流",
+  failure: { step: "思考", at: 3, source: "大模型服务", kind: "限流", tried: 2, actions: ["resume", "rerun"] } };
+
+test("a failed answer says why in one line and can be continued without asking again", async () => {
+  let done = false;
+  serve((m, p) => {
+    if (p.endsWith("/m1/resume")) { done = true; return flow(numbered([["resume", { message: "m1", parts: [say("先查。")], steps: 2 }], ["reset", { message: "m1", parts: 1 }], ["text", { ...say("接着说"), para: 2 }], ["end", { message: "m1", status: "completed", run_id: "r1" }]])); }
+    return saved([done ? { ...FAILED, status: "completed", failure: null, parts: [say("先查。"), say("接着说")] } : FAILED])(m, p, undefined);
+  });
+  page("/ask/c1");
+  expect((await screen.findByRole("alert")).textContent).toContain("大模型服务限流，第 3 步没有完成，已重试 2 次。");
+  await userEvent.click(screen.getByRole("button", { name: "继续" }));
+  expect(await screen.findByText("接着说")).toBeTruthy();
+  expect(screen.getAllByText("问", { selector: ".ask-question" })).toHaveLength(1);
+  await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+});
+
+test("failures that cannot be recovered offer nothing to click, and older records can be answered again", async () => {
+  serve(saved([{ ...FAILED, id: "m0", failure: { ...FAILED.failure, kind: "额度用完", tried: 0, actions: [] } }, { ...FAILED, failure: null, failed_step: "写回答：X" }]));
+  page("/ask/c1");
+  const [a, b] = await screen.findAllByRole("alert");
+  expect(a.textContent).toBe("大模型账户余额不足，暂时不能回答，需要负责人处理。");
+  expect(within(b).getAllByRole("button").map((x) => x.textContent)).toEqual(["重新回答"]);
+});
+
+test("opening a conversation that is still answering joins it from the start", async () => {
+  const s = open();
+  serve((m, p) => (p.includes("/m1/events?after=0") ? s.r : saved([{ ...FAILED, status: "generating", failure: null, parts: [] }])(m, p, undefined)));
+  page("/ask/c1");
+  await waitFor(() => expect(calls.some((c) => c.path.includes("/events"))).toBe(true));
+  s.push(numbered([["text", say("正在说")]]));
+  expect(await screen.findByText("正在说")).toBeTruthy();
+  expect(screen.getAllByText("问", { selector: ".ask-question" })).toHaveLength(1);
+});
+
+test("enter sends, shift+enter and choosing words in an input method do not, and a question that is too long cannot be sent", async () => {
+  serve(saved([]));
+  page("/ask/c1");
+  const box = await screen.findByLabelText("问题");
+  const posts = () => calls.filter((c) => c.method === "POST").length;
+  await userEvent.type(box, "问{Shift>}{Enter}{/Shift}题");
+  expect((box as HTMLTextAreaElement).value).toBe("问\n题");
+  fireEvent.keyDown(box, { key: "Enter", isComposing: true });
+  fireEvent.keyDown(box, { key: "Enter", keyCode: 229 });
+  expect(posts()).toBe(0);
+  fireEvent.change(box, { target: { value: "字".repeat(20_003) } });
+  expect(screen.getByText("超出 3 字，每一问最多 2 万字")).toBeTruthy();
+  fireEvent.keyDown(box, { key: "Enter" });
+  expect(posts()).toBe(0);
+  expect((screen.getByRole("button", { name: /发\s*送/ }) as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.change(box, { target: { value: "好" } });
+  fireEvent.keyDown(box, { key: "Enter" });
+  await waitFor(() => expect(posts()).toBe(1));
+});

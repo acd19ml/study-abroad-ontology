@@ -84,7 +84,8 @@ def app():
     environment.check()
     base = create_app(llm_client=None, ask=None)  # 先建一次拿投影和语义服务
     q, s = base.state.query, base.state.semantic
-    return create_app(llm_client=None, ask=Ask(model=DevChat(), tools=T.build(q, s, base.state.db_url), system_prompt=T.system_prompt(q, s), semantic=s))
+    return create_app(llm_client=None, ask=Ask(model=DevChat(), tools=T.build(q, s, base.state.db_url), system_prompt=T.system_prompt(q, s),
+                                               describe_type=lambda t: T.describe_type(q.p, t), semantic=s))
 
 
 if __name__ == "__main__":

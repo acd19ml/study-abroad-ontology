@@ -15,8 +15,14 @@ NOW = datetime(2027, 1, 10, 12, 0, tzinfo=timezone.utc)
 OLD, NEW = (NOW - timedelta(days=181)).isoformat(), (NOW - timedelta(days=179)).isoformat()
 ASKED = {"status": "failed", "failed_step": "lookup：KeyError: 甲某不对", "unsupported": 1, "limited": False, "question": "甲某怎样了",
          "parts": [{"type": "text", "markdown": "甲某很好"}], "history": [{"question": "甲某", "answer": "甲某"}], "citations": [],
-         "graph": {"nodes": [{"id": "obj.t.order", "used": True}], "edges": []}, "returns": {"t1": {"状态": "没有找到", "说明": "没有甲某"}},
-         "steps": [{"step": 1, "actor": "读取", "tool": "lookup", "args": {"名称": "甲某"}, "ret": "t1", "ms": 30, "elements": ["obj.t.order"]}]}
+         "graph": {"nodes": [{"id": "obj.t.order", "used": True}], "edges": []}}
+
+
+def with_step(app, rid):
+    with psycopg.connect(app.state.db_url) as c:
+        c.execute("INSERT INTO run_step (run_id, seq, kind, actor, name, input, output, status, elements, duration_ms)"
+                  " VALUES (%s, 1, 'tool', '读取', 'lookup', '{\"args\": {\"名称\": \"甲某\"}}', %s, 'done', '{obj.t.order}', 30)",
+                  (rid, '{"tid": "t1", "status": "没有找到", "text": "[t1]\\n{\\"说明\\": \\"没有甲某\\"}"}'))
 
 
 @pytest.fixture
@@ -40,6 +46,7 @@ def stored(app, rid):
 
 def test_an_expired_run_keeps_its_figures_and_loses_its_content(app):
     ask = seed(app, "ask", "error", ASKED, cost=0.3, at=OLD, request={"question": "甲某怎样了", "focus": [{"类型": "学生", "id": "s1", "名称": "甲某"}]})
+    with_step(app, ask)
     act = seed(app, "activity", "rejected", {"kind": "input", "message": "甲某不是日期", "failed": None}, at=OLD,
                request={"target": ["学生", "s1"], "inputs": {"姓名": "甲某"}})
     file = seed(app, "file_parse", detail={"step": "ocr", "tried": [{"step": "text", "ok": False, "reason": "甲某"}]}, at=OLD, request={"file": "f1"})
@@ -52,7 +59,10 @@ def test_an_expired_run_keeps_its_figures_and_loses_its_content(app):
     request, detail, *_ = stored(app, ask)
     assert request == {"focus": [{"类型": "学生", "id": "s1"}]}
     assert (detail["status"], detail["failed_step"], detail["unsupported"], detail["graph"]) == ("failed", "lookup：KeyError", 1, ASKED["graph"])
-    assert detail["steps"] == [{"step": 1, "actor": "读取", "tool": "lookup", "ms": 30, "elements": ["obj.t.order"], "status": "没有找到"}]
+    [step] = client.get(f"/api/runs/{ask}").json()["steps"]
+    assert (step["tool"], step["ms"], step["elements"], step["returned"], step["args"]) == ("lookup", 30, ["obj.t.order"], "没有找到", None)
+    with psycopg.connect(app.state.db_url) as c:
+        assert "甲某" not in c.execute("SELECT string_agg(coalesce(input::text, '') || output::text, '') FROM run_step").fetchone()[0]
     assert stored(app, act)[0] == {"target": ["学生", "s1"]} and stored(app, act)[1]["kind"] == "input"
     assert stored(app, file)[1] == {"step": "ocr", "tried": [{"step": "text", "ok": False}]}
     assert "甲某" in stored(app, recent)[2] and stored(app, recent)[3] is None

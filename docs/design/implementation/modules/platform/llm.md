@@ -13,8 +13,9 @@
 ```python
 def structured(task: str, messages, schema, run_id) -> (obj, Usage)     # 后台 AI 活动：结构化输出
 def vision_text(task: str, image_bytes, content_type, run_id) -> (str, Usage)    # 解析兜底链：看图读文字
-def chat_model(task: str) -> BaseChatModel                              # 问 AI：返回已配置的 LangChain 模型，不自行重试；排队时通知调用方
-def classify(error) -> Fault                                            # 失败的种类、能否重试、服务方要求等待的时间
+def chat(task: str, run_id) -> Chat                                      # 问 AI：发送出口
+Chat.send(messages, tools, on_text, plan, check, queued, step, attempt) -> AIMessage   # 只发一次；失败时记下用量再抛出 Failed(Fault)
+faults.classify(error, started) -> Fault                                 # 失败的种类、能否重试、服务方要求等待的时间
 ```
 
 `task` 为任务类别（如 `ask_ai`、`extract_facts`、`extract_requirement`、`vision_parse`），配置中每类指定模型、思考模式、超时。结构化与看图调用同时最多 2 个，所有进程共用这个上限；Redis 不可用时每个进程各限 2 个。问 AI 不受此限，另按提问次数限制（[ask_ai](../ask_ai/ask_ai.md)）。具体选哪个模型排在编码阶段按样本比较。
@@ -28,12 +29,12 @@ def classify(error) -> Fault                                            # 失败
 - 替换与还原的实现在 `server/mask.py`，观测台共用。每次调用读取当时登记的姓名。
 - 接口出错时，应用日志和 `llm_call` 只写状态码和错误类型，不写返回正文：正文可能复述请求内容。
 
-配置来自环境变量：`LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL`（缺省模型）、`LLM_MODEL_<任务类别>`、`LLM_PRICE_IN`/`LLM_PRICE_OUT`（每百万 token，元）、`LLM_ALERT`、`LLM_TIMEOUT`、`LLM_CONTEXT`（模型的上下文长度，token；问 AI 据此计算已用占比和压缩时机，用于问 AI 时必须配置）。没配时出口为空：兜底链跳过看图，AI 活动由调用方处理。发布 1 提取与看图都用 DeepSeek（Q-238）。
+配置来自环境变量：`LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL`（缺省模型）、`LLM_MODEL_<任务类别>`、`LLM_PRICE_IN`/`LLM_PRICE_OUT`（每百万 token，元）、`LLM_PRICE_IN_CACHED`、`LLM_PRICE_PERIODS`（第 4 节）、`LLM_ALERT`、`LLM_TIMEOUT`、`LLM_SILENCE`（问 AI 多少秒没有收到内容即放弃，默认 30）、`LLM_CONTEXT`（模型的上下文长度，token；问 AI 据此计算已用占比和压缩时机，用于问 AI 时必须配置）。没配时出口为空：兜底链跳过看图，AI 活动由调用方处理。发布 1 提取与看图都用 DeepSeek（Q-238）。
 
 ## 4. 用量与费用
 
 - 每次发送记入 `llm_call`，包括重试：模型、输入输出 token、其中命中缓存的 token、耗时、费用、第几次、失败种类。另起连接写入，调用方回滚也保留，因为费用已经产生。
-- 输入按命中和未命中缓存分别计价：`LLM_PRICE_IN_CACHED` 为命中部分的单价，没有配置时按 `LLM_PRICE_IN` 计算。服务方分时段定价的，单价按时段配置。
+- 输入按命中和未命中缓存分别计价：`LLM_PRICE_IN_CACHED` 为命中部分的单价，没有配置时按 `LLM_PRICE_IN` 计算。服务方分时段定价的用 `LLM_PRICE_PERIODS` 配置，写法为 `00:30-08:30=0.5`：该时段（北京时间）的单价乘以 0.5，多个用逗号分隔。
 - 服务方没有返回命中数时记为空，不当作 0，也不计入命中率。
 - 当月累计费用达到告警线（¥200，配置）时写告警日志，并通知模型负责人（US-1901-AC8）；不自动停止调用（停用会影响业务，由人决定）。
 
@@ -57,6 +58,8 @@ def classify(error) -> Fault                                            # 失败
 - **结束标记**：正常的回答末尾有结束原因。所用的 LangChain 封装只在访问 OpenAI 自己的地址时检查它，访问其他服务方必须明确开启，否则被截断的回答会当作完整回答。
 - **保活**：服务方排队时发送的保活内容在 HTTP 层识别，因为封装会丢弃它。还没有输出时，通知调用方正在排队；开始输出以后，保活不算新的输出。每次收到保活时检查这一问的剩余时间，用完则取消请求。
 - **客户端库自带的重试**关闭，全部由下表的一方负责。
+- `plan(失败)` 由调用方给出，返回等待的秒数，不再重试的返回空：等待时间与失败种类在同一次写入 `llm_call`。
+- `check` 要求停止时抛出 `Halt`，不记为失败。
 
 由谁重试、重试几次：
 

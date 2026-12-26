@@ -81,9 +81,10 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
     if ask is _UNSET:  # 配了大模型才能问 AI；工具与系统提示按投影和语义服务构造
         from server.ask_ai import tools as ask_tools
         ask = None if llm_client is None else ask_ai.Ask(
-            model_for=lambda run_id: llm_client.chat_model("ask_ai", run_id),
+            chat=lambda run_id: llm_client.chat("ask_ai", run_id),
             tools=ask_tools.build(app.state.query, app.state.semantic, app.state.db_url),
-            system_prompt=ask_tools.system_prompt(app.state.query, app.state.semantic), semantic=app.state.semantic)
+            system_prompt=ask_tools.system_prompt(app.state.query, app.state.semantic),
+            describe_type=lambda t: ask_tools.describe_type(projection, t), semantic=app.state.semantic)
     ask_api.mount(app, ask)
     from server.notify import api as notify_api
     from server.observe import api as observe_api

@@ -7,7 +7,7 @@ import { ElementName } from "../model/labels";
 import { localTime } from "../model/time";
 import type { GNode, GStep } from "./Graph";
 import { OpenLink } from "./Open";
-import { phrase, seconds, sourceName, useNames, type NameOf } from "./steps";
+import { seconds, sourceName, useNames, type NameOf } from "./steps";
 
 export type Ref = { n: number; ref: string; ok: boolean; source: string; value: unknown };
 export type Instance = { 类型: string; id: string; 名称?: string };
@@ -158,23 +158,22 @@ function ComponentView({ p, components }: { p: Extract<Part, { type: "component"
   );
 }
 
-/** 过程只占一行：生成中写正在做什么，结束后写查了几项、用了多久；点开在侧栏看每一步。 */
-function Process({ steps, live, name, onOpen }: { steps: GStep[]; live: boolean; name: NameOf; onOpen: () => void }) {
-  const tools = steps.filter((s) => s.actor !== "AI").length, last = steps.at(-1)!;
+/** 答完后的小结，只占一行：查了几项、用了多久；点开在侧栏看每一步。生成中的见 Live.tsx。 */
+export function Process({ steps, onOpen }: { steps: GStep[]; onOpen: () => void }) {
+  const tools = steps.filter((s) => s.actor !== "AI").length, again = steps.reduce((t, s) => t + (s.retries ?? 0), 0);
   const ms = steps.reduce((t, s) => t + (s.ms ?? 0), 0);
-  const text = live ? `正在${phrase(last, name)}` : `${tools ? `查了 ${tools} 项` : "直接回答"}${ms ? ` · 用时 ${seconds(ms)}` : ""}`;
-  return <button type="button" className={live ? "ask-process ask-process-live" : "ask-process"} onClick={onOpen}><span>{text}</span><i aria-hidden>›</i></button>;
+  const text = `${tools ? `查了 ${tools} 项` : "直接回答"}${ms ? ` · 用时 ${seconds(ms)}` : ""}${again ? ` · 重试 ${again} 次` : ""}`;
+  return <button type="button" className="ask-process" onClick={onOpen}><span>{text}</span><i aria-hidden>›</i></button>;
 }
 
-export function Answer({ parts, steps, nodes, progress, status, failed, onChoose, chosen, names, onCite, onReason, components = {} }: {
-  parts: Part[]; steps?: GStep[]; nodes?: GNode[]; progress?: { done: number; total: number } | null; status: string; failed?: string | null;
-  components?: Components; onChoose?: (i: Instance) => void; chosen?: string[]; names: Record<string, string>; onCite?: (para: number, n: number) => void; onReason?: () => void;
+export function Answer({ parts, steps, nodes, progress, status, onChoose, chosen, names, onCite, components = {} }: {
+  parts: Part[]; steps?: GStep[]; nodes?: GNode[]; progress?: { done: number; total: number } | null; status: string;
+  components?: Components; onChoose?: (i: Instance) => void; chosen?: string[]; names: Record<string, string>; onCite?: (para: number, n: number) => void;
 }) {
   const name = useNames(nodes, { ...instancesIn(parts), ...names });
   const cards = Object.fromEntries(parts.filter((p) => p.type === "card").map((p) => [(p as { card: string }).card, p])) as Record<string, Extract<Part, { type: "card" }>>;
   return (
     <Space direction="vertical" style={{ width: "100%" }}>
-      {steps && steps.length > 0 && onReason && <Process steps={steps} live={status === "generating"} name={name} onOpen={onReason} />}
       {progress && progress.done < progress.total && <Progress percent={Math.round((progress.done / progress.total) * 100)} size="small" />}
       {parts.map((p, k) => {
         if (p.type === "card") return <CardView key={k} c={p} names={names} />;
@@ -193,7 +192,6 @@ export function Answer({ parts, steps, nodes, progress, status, failed, onChoose
           <TextView t={p} steps={steps ?? []} name={name} onCite={onCite} /></div>;
       })}
       {status === "stopped" && <Typography.Text type="secondary">已停止</Typography.Text>}
-      {status === "failed" && <Typography.Text type="danger">回答失败{failed ? `：${failed}` : ""}，可以重发</Typography.Text>}
     </Space>
   );
 }

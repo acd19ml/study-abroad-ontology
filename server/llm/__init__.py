@@ -1,13 +1,16 @@
-"""大模型出口（模块设计 llm.md、ADR 0006）。B 类：所有大模型调用经这里——按任务类别选模型、去标识、超时与重试、用量与费用、告警。
+"""大模型出口（模块设计 llm.md、ADR 0006）。B 类：所有大模型调用经这里——按任务类别选模型、去标识、失败分类、用量与费用、告警。
+结构化与看图的调用在这里重试；问 AI 只发一次（chat.py），由推理循环重试。
 
 接口为 OpenAI 兼容的 /chat/completions；地址、密钥、模型、单价来自配置（环境变量），不写在代码中。
-用量另起连接写入 llm_call：调用花了钱就记下，不随调用方的事务回滚。
+每次发送另起连接记入 llm_call：调用花了钱就记下，不随调用方的事务回滚。
 """
 from __future__ import annotations
 
 import base64
 import contextlib
 import contextvars
+import hashlib
+import itertools
 import json
 import logging
 import os
@@ -21,7 +24,11 @@ from typing import Any, Callable
 import httpx
 import psycopg
 
+from server.llm import faults
+from server.llm.chat import SILENCE, Chat, Sent, Watch, Watched
+from server.llm.faults import Fault
 from server.mask import Mask, Names, restore
+from server.calendar_day import local
 from server.tasks import Explained
 
 log = logging.getLogger("server.llm")
@@ -59,22 +66,40 @@ class Config:
     models: dict  # 任务类别 -> 模型；"default" 为缺省
     price_in: float = 0.0  # 每百万输入 token 的费用（元）
     price_out: float = 0.0
+    price_cached: float | None = None  # 命中缓存的输入；没有配置时按 price_in
+    periods: tuple[tuple[str, str, float], ...] = ()  # （从 HH:MM，到 HH:MM，折扣）：服务方分时段定价，按 APP_TIMEZONE
+    context: int | None = None  # 模型的上下文长度（token）
+    silence: float = SILENCE
     alert: float = 200.0  # 当月累计费用告警线（元）
     timeout: float = 60.0
 
     def model(self, task):
         return self.models.get(task) or self.models["default"]
 
+    def cost(self, tokens_in: int, tokens_out: int, cached: int | None, at: datetime) -> float:
+        hit = cached or 0
+        price = self.price_in if self.price_cached is None else self.price_cached
+        now = f"{local(at):%H:%M}"
+        off = next((x for a, b, x in self.periods if (a <= now < b if a < b else now >= a or now < b)), 1.0)
+        return ((tokens_in - hit) * self.price_in + hit * price + tokens_out * self.price_out) / 1e6 * off
+
     @classmethod
     def from_env(cls, env=os.environ) -> "Config | None":
-        """LLM_BASE_URL、LLM_API_KEY、LLM_MODEL（缺省模型）、LLM_MODEL_<任务类别大写>、LLM_PRICE_IN/OUT、LLM_ALERT、LLM_TIMEOUT。
+        """LLM_BASE_URL、LLM_API_KEY、LLM_MODEL（缺省模型）、LLM_MODEL_<任务类别大写>、LLM_PRICE_IN/OUT/IN_CACHED、
+        LLM_PRICE_PERIODS（00:30-08:30=0.5，逗号分隔）、LLM_CONTEXT、LLM_SILENCE、LLM_ALERT、LLM_TIMEOUT。
         没配地址或密钥时返回 None：没有大模型可调，兜底链跳过这一步，调用方另行处理。"""
         if not env.get("LLM_BASE_URL") or not env.get("LLM_API_KEY") or not env.get("LLM_MODEL"):
             return None
         models = {"default": env["LLM_MODEL"]}
         models |= {k[len("LLM_MODEL_"):].lower(): v for k, v in env.items() if k.startswith("LLM_MODEL_") and v}
+        periods = [re.fullmatch(r"(\d\d:\d\d)-(\d\d:\d\d)=([\d.]+)", x.strip()) for x in env.get("LLM_PRICE_PERIODS", "").split(",") if x.strip()]
+        if None in periods:
+            raise ValueError("LLM_PRICE_PERIODS 的写法应为 00:30-08:30=0.5，多个用逗号分隔")
+        number = lambda k: float(env[k]) if env.get(k) else None  # noqa: E731
         return cls(env["LLM_BASE_URL"].rstrip("/"), env["LLM_API_KEY"], models, float(env.get("LLM_PRICE_IN", 0)),
-                   float(env.get("LLM_PRICE_OUT", 0)), float(env.get("LLM_ALERT", 200)), float(env.get("LLM_TIMEOUT", 60)))
+                   float(env.get("LLM_PRICE_OUT", 0)), number("LLM_PRICE_IN_CACHED"), tuple((m[1], m[2], float(m[3])) for m in periods if m),
+                   int(env["LLM_CONTEXT"]) if env.get("LLM_CONTEXT") else None, number("LLM_SILENCE") or SILENCE,
+                   float(env.get("LLM_ALERT", 200)), float(env.get("LLM_TIMEOUT", 60)))
 
 
 @dataclass(frozen=True)
@@ -142,29 +167,27 @@ class Llm:
         """结构化输出：返回 (解析后的 JSON, Usage)。名称换成代号发出，返回中的代号换回这次输入中的写法。输出格式写进系统消息（接口只保证 JSON 对象，不校验结构）。"""
         sys = {"role": "system", "content": "只输出一个 JSON 对象，符合以下 JSON Schema：\n" + json.dumps(schema, ensure_ascii=False)}
         seen: dict[str, str] = {}
-        msgs = [sys, *_clean(messages, self._mask(), seen)]
-        for attempt in range(RETRIES + 1):  # 输出不是 JSON 也在同一重试次数内重问（实测偶发，工单 07）
-            content, usage = self._call(task, msgs, run_id, json_mode=True)
-            try:
-                return restore(json.loads(content), seen), replace(usage, retries=usage.retries + attempt)
-            except json.JSONDecodeError as ex:
-                if attempt == RETRIES:
-                    raise LlmError(f"输出不是 JSON：{ex}") from ex
-                self.sleep(BACKOFF ** (attempt + 1))
+        out, usage = self._call(task, [sys, *_clean(messages, self._mask(), seen)], run_id, {"response_format": {"type": "json_object"}}, json.loads)
+        return restore(out, seen), usage
 
     def vision_text(self, task: str, image: bytes, content_type: str, run_id, prompt: str = "逐字读出图中的全部文字，保留原有的分行，不加说明。"):
         url = f"data:{content_type};base64,{base64.b64encode(image).decode()}"
         msg = {"role": "user", "content": [{"type": "text", "text": prompt}, {"type": "image_url", "image_url": {"url": url}}]}
-        return self._call(task, [msg], run_id, json_mode=False)
+        return self._call(task, [msg], run_id, {}, str)
 
-    def chat_model(self, task: str, run_id=None):
-        """问 AI：已配置的 LangChain 模型（ADR 0006）。发出前按正则去标识；每次调用的用量记入 llm_call，关联 run_id。
-        重试由 HTTP 调用层做（2 次）；流式不设总超时，超时配置用作单次请求的超时。"""
-        cls: Any = _chat_class()  # 参数按别名给，类型检查器只认字段名
-        return cls(model=self.config.model(task), api_key=self.config.api_key, api_base=self.config.base_url,
-                   max_retries=RETRIES, request_timeout=self.config.timeout, stream_usage=True,
-                   http_client=httpx.Client(transport=self.transport, timeout=self.config.timeout),
-                   callbacks=[_usage_handler(self, task, run_id)]).guarded_by(self._mask())
+    def chat(self, task: str, run_id=None) -> Chat:
+        """问 AI 用：每次 send 只发一次，不重试。发出前去标识、换代号：运行时已换过，这里再换一次，遗漏的不会发出。"""
+        mask = self._mask()
+
+        def make(watch: Watch):
+            from langchain_deepseek import ChatDeepSeek
+            from openai import Timeout
+            cls: Any = ChatDeepSeek  # 参数按别名给，类型检查器只认字段名
+            http = httpx.Client(transport=Watched(self.transport or httpx.HTTPTransport(trust_env=True), watch), headers={"accept-encoding": "identity"},
+                                timeout=self.config.silence)
+            return cls(model=self.config.model(task), api_key=self.config.api_key, api_base=self.config.base_url, max_retries=0,
+                       request_timeout=Timeout(self.config.silence, connect=min(10.0, self.config.silence)), stream_usage=True, require_finish_signal=True, http_client=http)
+        return Chat(make, lambda text: mask(deidentify(text)), lambda sent, about: self._record(task, run_id, sent, **about) and None, self.config.silence, self.config.model(task))
 
     def month_cost(self) -> float:
         start = self.clock().replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -172,111 +195,64 @@ class Llm:
             row = c.execute("SELECT coalesce(sum(cost), 0) FROM llm_call WHERE at >= %s", (start,)).fetchone()
             return float(row[0]) if row else 0.0
 
-    def _call(self, task, messages, run_id, json_mode):
+    def _call(self, task, messages, run_id, extra: dict, parse: Callable[[str], Any]):
+        """发送并在需要时重试（llm.md 第 5 节）：返回 (parse 后的内容, Usage)。"""
         run_id = run_id or _RUN.get()
-        model = self.config.model(task)
-        body = {"model": model, "messages": messages} | ({"response_format": {"type": "json_object"}} if json_mode else {})
-        headers = {"Authorization": f"Bearer {self.config.api_key}"}
-        started, retries, limited, error = time.monotonic(), 0, 0, None
-        with self.slots(), httpx.Client(transport=self.transport, timeout=self.config.timeout) as http:
-            while True:
-                try:
-                    r = http.post(f"{self.config.base_url}/chat/completions", json=body, headers=headers)
-                    if r.status_code == 429 and limited < LIMIT_RETRIES:
-                        limited += 1
-                        after = r.headers.get("retry-after", "")
-                        self.sleep(min(float(after), 60.0) if after.isdigit() else LIMIT_WAIT)
-                        continue
-                    if r.status_code < 500:
-                        break
-                    error = f"HTTP {r.status_code}"
-                except httpx.TimeoutException as ex:
-                    error = f"超时：{ex}"
-                except httpx.TransportError as ex:  # 连不上、连接中断
-                    error = f"连接失败：{type(ex).__name__}"
-                if retries == RETRIES:
-                    self._record(task, model, run_id, 0, 0, started, retries + limited, error)
-                    raise LlmError(error)
-                retries += 1
-                self.sleep(BACKOFF ** retries)
-        if r.status_code >= 400:
-            self._record(task, model, run_id, 0, 0, started, retries + limited, f"HTTP {r.status_code}")
-            log.warning("大模型接口返回 %s", r.status_code)  # 正文可能复述请求内容，不写日志，也不进任务错误
-            raise LlmError(f"大模型接口返回 HTTP {r.status_code}")
-        data = r.json()
-        u = data.get("usage") or {}
-        usage = self._record(task, model, run_id, u.get("prompt_tokens", 0), u.get("completion_tokens", 0), started, retries + limited, None)
-        return data["choices"][0]["message"]["content"], usage
+        body = {"model": self.config.model(task), "messages": messages} | extra
+        tries = {"limited": 0, "other": 0}
 
-    def _record(self, task, model, run_id, tin, tout, started, retries, error) -> Usage:
-        ms = int((time.monotonic() - started) * 1000)
-        cost = tin * self.config.price_in / 1e6 + tout * self.config.price_out / 1e6
+        def plan(fault: Fault) -> float | None:
+            key = "limited" if fault.kind == faults.LIMITED else "other"
+            if not fault.retriable or tries[key] == (LIMIT_RETRIES if key == "limited" else RETRIES):
+                return None
+            tries[key] += 1
+            return min(fault.wait or LIMIT_WAIT, 60.0) if key == "limited" else max(fault.wait or 0.0, BACKOFF ** tries[key])
+
+        hashed = hashlib.sha256(json.dumps(messages, ensure_ascii=False, sort_keys=True).encode()).hexdigest()
+        with self.slots(), httpx.Client(transport=self.transport, timeout=self.config.timeout) as http:
+            for attempt in itertools.count(1):
+                started, usage, out, fault = time.monotonic(), {}, None, None
+                try:
+                    r = http.post(f"{self.config.base_url}/chat/completions", json=body, headers={"Authorization": f"Bearer {self.config.api_key}"})
+                    if r.status_code >= 400:
+                        fault = faults.of_status(r.status_code, r.text, r.headers)
+                    else:
+                        data = r.json()
+                        usage, choice = data.get("usage") or {}, data["choices"][0]
+                        fault = faults.FINISH.get(choice.get("finish_reason") or "")
+                        out = parse(choice["message"]["content"] or "") if fault is None else None
+                except httpx.HTTPError as ex:
+                    fault = faults.classify(ex)
+                except (ValueError, KeyError, IndexError):  # 不是 JSON，或没有要的字段（实测偶发，工单 07）
+                    fault = Fault(faults.INVALID)
+                wait = plan(fault) if fault else None
+                kept = self._record(task, run_id, Sent(hashed, int((time.monotonic() - started) * 1000), None, None, usage.get("prompt_tokens", 0),
+                                                       usage.get("completion_tokens", 0), _cached(usage), fault, wait), attempt=attempt)
+                if fault is None:
+                    return out, kept
+                if wait is None:
+                    log.warning("大模型调用失败：%s", fault)  # 服务方的正文可能复述请求内容，不写日志，也不进任务错误
+                    raise LlmError(f"大模型调用失败：{fault}")
+                self.sleep(wait)
+        raise AssertionError
+
+    def _record(self, task, run_id, sent: Sent, step=None, attempt: int = 1) -> Usage:
+        """记下一次发送的用量和费用；失败的也可能已产生费用。"""
+        model, at, f = self.config.model(task), self.clock(), sent.fault
+        cost = self.config.cost(sent.tokens_in, sent.tokens_out, sent.tokens_cached, at)
         with psycopg.connect(self.db_url, autocommit=True) as c:
-            c.execute("INSERT INTO llm_call (run_id, task, model, tokens_in, tokens_out, duration_ms, cost, retries, outcome, error, at)"
-                      " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
-                      (run_id, task, model, tin, tout, ms, cost, retries, "error" if error else "ok", error, self.clock()))
+            c.execute("INSERT INTO llm_call (run_id, step_id, attempt, task, model, tokens_in, tokens_out, tokens_cached, duration_ms, first_ms, queued_ms,"
+                      " cost, outcome, fault, error, wait_ms, request_hash, at) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                      (run_id, step, attempt, task, model, sent.tokens_in, sent.tokens_out, sent.tokens_cached, sent.ms, sent.first_ms, sent.queued_ms, cost,
+                       "error" if f else "ok", f and f.kind, f and f.status and f"HTTP {f.status}", None if sent.wait is None else int(sent.wait * 1000), sent.digest, at))
         if cost:
             total = self.month_cost()
             if total - cost < self.config.alert <= total:
                 log.warning("本月大模型费用 %s 已达告警线 %s", round(total, 3), self.config.alert)
-        return Usage(model, tin, tout, ms, cost, retries)
+        return Usage(model, sent.tokens_in, sent.tokens_out, sent.ms, cost, attempt - 1)
 
 
-def _chat_class():
-    from langchain_core.messages import BaseMessage
-    from langchain_deepseek import ChatDeepSeek
-    from pydantic import PrivateAttr
-
-    def clean(messages, mask):
-        out = []
-        for m in messages:
-            if isinstance(m, BaseMessage) and isinstance(m.content, str):
-                m = m.model_copy(update={"content": mask(deidentify(m.content))})
-            out.append(m)
-        return out
-
-    class Chat(ChatDeepSeek):
-        _mask: Mask = PrivateAttr(default_factory=lambda: Mask({}))
-
-        def guarded_by(self, mask: Mask) -> "Chat":
-            """问 AI 的运行时已经替换过；这里在出口再替换一次，遗漏的不会发出。"""
-            self._mask = mask
-            return self
-
-        def _generate(self, messages, *a, **k):
-            return super()._generate(clean(messages, self._mask), *a, **k)
-
-        def _stream(self, messages, *a, **k):
-            return super()._stream(clean(messages, self._mask), *a, **k)
-
-    return Chat
-
-
-def _said(error) -> str:
-    """错误的种类和状态码；说明可能复述请求内容，不记。"""
-    code = getattr(error, "status_code", None)
-    return type(error).__name__ + (f" HTTP {code}" if code else "")
-
-
-def _usage_handler(client: "Llm", task: str, run_id):
-    from langchain_core.callbacks import BaseCallbackHandler
-
-    class Usage(BaseCallbackHandler):
-        started = 0.0
-
-        def on_chat_model_start(self, *a, **k):
-            self.started = time.monotonic()
-
-        def on_llm_end(self, response, **k):
-            msg = getattr(response.generations[0][0], "message", None) if response.generations and response.generations[0] else None
-            u = getattr(msg, "usage_metadata", None) or {}
-            if not u:
-                t = (response.llm_output or {}).get("token_usage") or {}
-                u = {"input_tokens": t.get("prompt_tokens", 0), "output_tokens": t.get("completion_tokens", 0)}
-            client._record(task, client.config.model(task), run_id, u.get("input_tokens", 0), u.get("output_tokens", 0),
-                           self.started, 0, None)
-
-        def on_llm_error(self, error, **k):
-            client._record(task, client.config.model(task), run_id, 0, 0, self.started, 0, _said(error))
-
-    return Usage()
+def _cached(usage: dict) -> int | None:
+    """命中缓存的输入 token；服务方没有返回时为空，不当作 0。"""
+    v = usage.get("prompt_cache_hit_tokens")
+    return v if v is not None else (usage.get("prompt_tokens_details") or {}).get("cached_tokens")

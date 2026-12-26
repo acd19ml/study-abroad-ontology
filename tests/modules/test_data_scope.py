@@ -116,7 +116,7 @@ def test_every_route_with_an_id_answers_another_consultant_as_if_it_did_not_exis
                 seen.add(op)
     assert checked > 500
     # 甲自己都能读到：上面的 404 是因为不在范围内，不是因为 ID 用错了地方
-    assert seen == {op for op, method, _, params, _ in _routes(two.app) if params and method == "GET"} - {"program_detail", "get_run"}
+    assert seen == {op for op, method, _, params, _ in _routes(two.app) if params and method == "GET"} - {"program_detail", "get_run", "answer_events"}  # answer_events 要两种 ID，另有测试
 
 
 def test_lists_and_counts_do_not_show_another_consultants_data(two):

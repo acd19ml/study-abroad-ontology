@@ -13,7 +13,7 @@ import { curve, group, H, layout, ownerId, SMALL, W, type Box, type Link, type X
 
 export type GNode = { id: string; kind?: string | null; name: string; step: number; used?: boolean };
 export type GEdge = [string, string, string, string, string];
-export type GStep = { step: number; actor: string; label: string; args?: unknown; ret?: string; nodeIds: string[]; ms?: number; cost?: number; running?: boolean };
+export type GStep = { step: number; actor: string; label: string; args?: unknown; ret?: string; nodeIds: string[]; ms?: number; cost?: number; running?: boolean; retries?: number };
 export type Selection = { step?: number; node?: string };
 
 const GLIDE = 450;

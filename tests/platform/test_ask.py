@@ -143,8 +143,7 @@ def test_unresolvable_citations_show_as_unsupported_and_are_counted_in_the_run(m
     evs = ask(client, cid)
     text = [d for k, d in evs if k == "text"][0]
     assert [r["ok"] for r in text["refs"]] == [True, False]
-    with psycopg.connect(app.state.db_url) as c:
-        detail = c.execute("SELECT detail FROM run WHERE id = %s", (evs[-1][1]["run_id"],)).fetchone()[0]
+    detail = run_detail(app, evs)
     assert detail["unsupported"] == 1 and detail["returns"]["t1"]["数据"]["结果"] == "不能执行"
 
 
@@ -240,14 +239,14 @@ def test_an_answer_that_cannot_be_saved_ends_as_failed_instead_of_generating_for
 
 
 def test_an_old_run_that_only_counted_its_steps_still_opens(make, empty_db):
-    """早期的运行记录里 steps 是个数，不是列表：照常打开，只是没有步骤可看。"""
+    """早期的运行只记了步数，没有步骤：照常打开，只是没有步骤可看。"""
     _, client, cid = make([{"text": ["x"]}])
     with client.stream("POST", f"/api/conversations/{cid}/messages", json={"question": "旧的"}) as r:
         events(r)
     with psycopg.connect(empty_db, autocommit=True) as c:
-        c.execute("UPDATE run SET detail = jsonb_set(detail, '{steps}', '3') WHERE kind = 'ask'")
+        c.execute("DELETE FROM run_step")
     [m] = client.get(f"/api/conversations/{cid}/messages").json()["messages"]
-    assert m["question"] == "旧的" and m["steps"] is None
+    assert m["question"] == "旧的" and m["steps"] == []
 
 
 def test_conversations_belong_to_their_owner(make, empty_db):
@@ -281,9 +280,11 @@ def test_with_a_configured_model_the_app_asks_with_the_real_read_tools(empty_db)
         def __init__(self):
             self.runs = []
 
-        def chat_model(self, task, run_id):
+        def chat(self, task, run_id):
+            from server.llm.chat import Chat
             self.runs.append((task, run_id))
-            return ScriptedChat(script=[{"tools": [("read_definition", {})]}, {"text": ["见[[t1.业务能力]]"]}])
+            model = ScriptedChat(script=[{"tools": [("read_definition", {})]}, {"text": ["见[[t1.业务能力]]"]}])
+            return Chat(lambda watch: model)
 
     llm = Llm()
     client = login(TestClient(create_app(empty_db, llm_client=llm)), "consultant")
@@ -301,10 +302,10 @@ def test_the_run_keeps_each_step_and_a_reasoning_graph_marking_what_the_answer_u
     assert {n["id"] for n in judge_done["nodes"]} == {"act.t.close", "obj.t.order/status"}
     assert judge_done["edges"] == [["act.t.close", "条件引用", "pre_check", "被引用于前置条件", "obj.t.order/status"]]
     with psycopg.connect(app.state.db_url) as c:
-        actor, actor_id, detail = c.execute("SELECT actor, actor_id::text, detail FROM run WHERE id = %s",
-                                            (evs[-1][1]["run_id"],)).fetchone()
+        actor, actor_id = c.execute("SELECT actor, actor_id::text FROM run WHERE id = %s", (evs[-1][1]["run_id"],)).fetchone()
         owner = c.execute("SELECT id::text FROM app_user WHERE login = 'gate-consultant'").fetchone()[0]
     assert (actor, actor_id) == ("consultant", owner)
+    detail = run_detail(app, evs)
     steps = [x for x in detail["steps"] if x["tool"]]
     assert [(x["tool"], x["args"], x["ret"]) for x in steps] == [("lookup", {}, "t1"), ("judge", {"对象": "o1"}, "t2")]
     assert all(isinstance(x["ms"], int) for x in steps)
@@ -333,8 +334,7 @@ def test_each_model_turn_is_an_ai_step_and_the_run_keeps_the_history_the_model_s
     evs = ask(client, cid, question="那能关吗")
     ai = [(d["node"], d["status"]) for k, d in evs if k == "step" and d["actor"] == "AI"]
     assert ai == [("思考", "running"), ("决定下一步", "done"), ("思考", "running"), ("写回答", "done")]
-    with psycopg.connect(app.state.db_url) as c:
-        detail = c.execute("SELECT detail FROM run WHERE id = %s", (evs[-1][1]["run_id"],)).fetchone()[0]
+    detail = run_detail(app, evs)
     assert [(x["actor"], x["tool"] or x["label"]) for x in detail["steps"]] == [
         ("AI", "决定下一步"), ("系统", "judge"), ("AI", "写回答")]
     assert detail["history"] == [{"question": "先问一句", "answer": "第一问的回答。"}]
@@ -358,8 +358,9 @@ def test_a_tool_error_goes_back_to_the_model_without_making_a_card(make):
 # ---------- 护栏：步数上限、重复调用、工具超时（架构设计第 6 节；工单 18） ----------
 
 def run_detail(app, evs):
+    from server.observe.queries import original
     with psycopg.connect(app.state.db_url) as c:
-        return c.execute("SELECT detail FROM run WHERE id = %s", (evs[-1][1]["run_id"],)).fetchone()[0]
+        return original(c, evs[-1][1]["run_id"])
 
 
 def test_at_the_step_limit_tools_are_refused_and_the_model_answers_with_what_it_has(make):
@@ -389,7 +390,7 @@ def test_the_same_call_twice_is_not_run_again_but_pointed_to_the_earlier_return(
     app, client, cid = make([{"tools": [("judge", {"对象": "o1"})]}, {"tools": [("judge", {"对象": "o1"})]}, {"text": ["好了"]}], tools=[tool])
     evs = ask(client, cid)
     assert len(ran) == 1 and kinds(evs) == ["card", "text", "end"]
-    assert "t1" in run_detail(app, evs)["returns"]["t2"]["说明"]
+    assert [s["returned"] for s in run_detail(app, evs)["steps"] if s["tool"]] == ["正常", "重复调用"]
 
 
 def test_a_call_that_failed_may_be_tried_again(make):
@@ -481,7 +482,7 @@ def test_the_model_sees_codes_while_tools_and_the_asker_see_names(named):
     first = client.get(f"/api/conversations/{cid}/messages").json()["messages"][0]
     assert first["question"] == "林晓有申请吗" and next(s for s in first["steps"] if s["tool"])["args"] == {"姓名": "林晓"}
     with psycopg.connect(app.state.db_url) as c:
-        assert "林晓" not in c.execute("SELECT string_agg(request::text || detail::text, '') FROM run").fetchone()[0]
+        assert "林晓" not in c.execute("SELECT (SELECT string_agg(request::text || detail::text, '') FROM run) || (SELECT string_agg(coalesce(input::text, '') || output::text, '') FROM run_step)").fetchone()[0]
 
 
 def test_a_code_of_another_consultants_student_is_not_turned_into_a_name(named):

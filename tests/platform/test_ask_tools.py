@@ -255,12 +255,12 @@ def test_tools_report_the_model_elements_each_step_touched(tools):
     assert touched("run_query", 查询="盒子列表", 参数={}) == {"tool.t.box_list", "obj.t.box"}
 
 
-def test_the_system_prompt_carries_the_queries_the_object_names_boundaries_and_the_focused_types(tools):
+def test_the_system_prompt_carries_the_queries_the_object_names_and_boundaries_and_a_focused_type_is_described_apart(tools):
     prompt = T.system_prompt(tools.q, tools.semantic)
-    text = prompt([{"类型": "obj.t.box", "id": "1"}])
-    for said in ("[[tN.", "fake-1", "装箱：只管装箱", "盒子列表：列出盒子", "颜色：可选。颜色。可选值：红、蓝", "物品", "焦点对象类型“盒子”", "颜色（蓝、红）"):
-        assert said in text
-    assert "焦点对象类型" not in prompt([])
+    for said in ("[[tN.", "fake-1", "装箱：只管装箱", "盒子列表：列出盒子", "颜色：可选。颜色。可选值：红、蓝", "物品"):
+        assert said in prompt
+    said = T.describe_type(tools.q.p, "obj.t.box")
+    assert "焦点对象类型“盒子”" in said and "颜色（蓝、红）" in said and T.describe_type(tools.q.p, "没有的") is None
 
 
 def test_the_rules_ask_to_say_who_is_meant_what_is_missing_and_when_nothing_is_found():

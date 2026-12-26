@@ -40,7 +40,7 @@ export function RunDetail() {
   if (d === undefined) return <Card loading />;
   if (d === null) return <Empty description="没有这个运行" />;
   const steps = stepsOf(d.steps);
-  const [sn, sc] = STATUS[d.status ?? d.outcome] ?? [d.status ?? d.outcome, "default"];
+  const [sn, sc] = STATUS[d.status ?? d.outcome ?? "generating"] ?? [d.status ?? d.outcome, "default"];
   const reveal = async () => {
     const [ok, body] = await post<{ actor: string | null; feedback_by: string[]; original: Detail }>(`/api/runs/${id}/reveal-advisor`, { reason: reason.trim() });
     if (ok) { setWho(body); setAsking(false); setReason(""); }
