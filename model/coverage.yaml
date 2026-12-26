@@ -62,7 +62,9 @@ US-0401-AC9:
   - {at: obj.apply.application_round, p: 一个项目的申请往往分为多个批次}
   - {at: obj.apply.application_round/滚动录取, p: 官网写“额满即止”等、没有固定截止的为是}
 US-0401-AC12:
-  - gap: 只有申请批次标明适用哪类申请人；学费、入学条件等其他要求项怎样区分，查清各校官网后提出模型变更（Q-306）
+  - {at: rule.apply.by_applicant, p: 得出两类各自的内容}
+  - {at: rule.apply.by_applicant, p: 或写明两类相同的，为不限}
+  - {at: obj.apply.application_round/适用申请人, p: 标明这一批适用哪一类}
 US-0401-AC10:
   - {at: obj.apply.program/项目代码, p: 学校给项目的代码}
   - {at: obj.apply.program_requirement/学费, p: 金额与计费方式}

@@ -298,6 +298,21 @@ rules:
   description: 采用通用文本框计数的做法；部分网申系统直接上传 PDF，计数方式无从得知，同样按本算法（Q-178）
   refs: [BR-40, US-0705-AC5, US-0706-AC4, B15, Q-178, Q-188]
 
+- id: rule.apply.by_applicant
+  name: 按申请人身份区分要求
+  status: active
+  use: calculation
+  applies_to: obj.apply.program_requirement
+  condition: 查看学费、申请费、最低申请条件、语言要求、语言豁免条件或材料要求时
+  result: >-
+    官网原文分别写明本地和非本地申请人的，得出两类各自的内容；只对其中一类提出的，标明适用哪一类；
+    原文没有提到申请人身份，或写明两类相同的，为不限；提到了但认不出各自内容的，不标，以官网原文为准。
+    “本地或非本地院校的学位”说的是院校，不是申请人身份。材料没有提到身份的不逐项标。
+    关键例子：“Local: HK$235,000 Non-local: HK$308,000” 得出本地 HK$235,000、非本地 HK$308,000；
+    “HK$9,400 per credit for both local and non-local students” 为不限
+  description: 各校把两类的金额写在同一段文字里，写法不统一。申请批次另用“适用申请人”分开记录
+  refs: [US-0401-AC12, Q-306, Q-331]
+
 - id: rule.apply.unverified_detail
   name: 背景事实中没有的经历细节要标出
   status: active

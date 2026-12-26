@@ -340,8 +340,8 @@ sequenceDiagram
 ```mermaid
 flowchart TB
   subgraph 境内云服务器 2 核 4G
-    NG[Nginx<br/>HTTPS，Let's Encrypt 自动续期]
     subgraph Docker Compose
+      NG[Nginx<br/>HTTPS，Let's Encrypt 自动续期]
       WEB[网页接口进程]
       WK[后台任务进程]
       PG[(PostgreSQL)]
@@ -364,6 +364,8 @@ flowchart TB
   FS -.->|每日备份| OBJ
 ```
 
+构建、发布、备份和退回的做法见[部署与运维](../implementation/deployment.md)。
+
 分三种运行环境，各用各的数据库、Redis 库、文件目录和账号（Q-296）：
 
 | 项 | 本地开发和自动测试 | 测试 | 生产 |
@@ -375,7 +377,8 @@ flowchart TB
 | 学生 | 只用虚构数据 | 虚构学生，录入方式见 `scripts/test_students.py` | 真实学生资料（接入前先完成[数据保护](data-protection.md)第 3～5 节） |
 | 项目知识库 | 按需 | 官网真实内容 | 官网真实内容 |
 | 每月同步 | 按代码 | 不自动执行，可手动发起 | 自动执行 |
-| 投影 | 本地生成 | 同左 | 随代码部署，带模型版本号 |
+| 投影 | 本地生成 | 同左 | 随镜像部署，启动时与构建写入的模型版本核对 |
+| 数据库账号 | 所有者 | 所有者 | 程序用普通账号，不能改表 |
 | 密钥 | 本地环境配置，不进仓库 | 同左 | 服务器环境配置，不进仓库 |
 | 出网 | 不限 | 不限 | 只到境内大模型 API、学校官网、对象存储 |
 | 备份 | 无 | 无，可随时重建 | 每日备份数据库与原始文件，各保留 7 天；上线前做一次恢复演练 |

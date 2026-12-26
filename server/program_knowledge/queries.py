@@ -6,6 +6,7 @@ from server.db.rows import json_value as _json
 from server.db.rows import rows as _rows
 from server.registration import SHARED, Within, reads
 
+from .extensions.by_applicant import split
 from .site import UNCLEAR, UNREADABLE
 
 APP = "申请"
@@ -70,6 +71,7 @@ REQ_COLS = ("id", "season", "stream", "min_requirements", "general_requirements"
             "scholarships", "interview", "pre_entry_courses", "programme_features", "career_prospects", "non_local_limits",
             "contact_email", "language_need", "language_exemption", "obtained_by", "row_version")
 RECENT_CHANGES = 20
+BY_APPLICANT = ("min_requirements", "language_requirement", "language_exemption", "tuition_fee", "application_fee")  # 官网会按申请人身份分别写的
 CHILDREN = {  # 键：(表, 列, 排序)
     "rounds": ("application_round", ("id", "round_name", "applicant_scope", "opens_on", "closes_on", "results_on", "rolling"),
                "closes_on NULLS LAST, round_name"),
@@ -103,8 +105,16 @@ def program_detail(conn, pid) -> dict | None:
         for key, (table, cols, order) in CHILDREN.items():
             q[key] = _rows(conn, f"SELECT {', '.join(cols)} FROM {table} WHERE program_requirement_id = %s ORDER BY {order}",
                            (q["id"],), cols)
+        q["by_applicant"] = by_applicant(q)
     out["requirements"] = reqs
     return out
+
+
+def by_applicant(q: dict) -> list[dict]:
+    """各项要求适用哪一类申请人（rule.apply.by_applicant）。材料只列写明了适用哪一类的。"""
+    said = [(k, *x) for k in BY_APPLICANT if q[k] for x in split(q[k])]
+    said += [(f"materials:{m['material']}", *x) for m in q["materials"] if m["note"] for x in split(m["note"]) if x[0]]
+    return [{"item": item, "applicant_scope": who, "content": content} for item, who, content in said]
 
 
 # 各对象所属学校的名称（“今天”按学校所在地，Q-209）

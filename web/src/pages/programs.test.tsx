@@ -242,6 +242,20 @@ test("a value from the school-wide page says so, what the site leaves out is tol
   expect(screen.getByText("6.0 起")).toBeTruthy();
 });
 
+test("an item says which applicants it is for, beside the site's own words", async () => {
+  const req = DETAIL.requirements[0];
+  const named: Labels = { ...labels, members: { ...labels.members, [`${REQ}/tuition_fee`]: { name: "学费甲" }, [`${REQ}/application_fee`]: { name: "申请费甲" }, [`${REQ}/credits`]: { name: "学分甲" },
+    "obj.apply.application_round/applicant_scope": { name: "适用甲", values: { local: "本地甲", non_local: "非本地甲" } } } };
+  serve((_, path) => [200, path === "/api/programs" ? LIST : { ...DETAIL, requirements: [{ ...req, tuition_fee: "原文甲", application_fee: "HK$3", credits: "24",
+    by_applicant: [{ item: "tuition_fee", applicant_scope: "local", content: "HK$1" }, { item: "tuition_fee", applicant_scope: "non_local", content: "HK$2" },
+      { item: "application_fee", applicant_scope: null, content: null }] }] }]);
+  render(<LabelsProvider value={named}><MemoryRouter initialEntries={["/programs/p1"]}><Routes><Route path="/programs/:id" element={<ProgramDetail />} /></Routes></MemoryRouter></LabelsProvider>);
+  const cell = async (name: string) => (await screen.findByText(name)).closest("tr")!.textContent;
+  expect(await cell("学费甲")).toMatch(/本地甲HK\$1非本地甲HK\$2原文甲/);
+  expect(await cell("申请费甲")).toMatch(/不限HK\$3/);
+  expect(await cell("学分甲")).not.toContain("不限");
+});
+
 test("an item waiting to be checked never reads as if the site had no limit", async () => {
   const req = DETAIL.requirements[0];
   const named: Labels = { ...labels, members: { ...labels.members, [`${REQ}/ps_word_limit`]: { name: "词数甲", when_empty: "没有上限甲" } } };

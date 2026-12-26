@@ -10,6 +10,14 @@ import psycopg
 MIGRATIONS = Path(__file__).resolve().parents[2] / "migrations"
 
 
+def missing(conn) -> list[str]:
+    """程序带有而数据库还没执行的迁移。数据库比程序新时为空：退回上一版本后仍能启动。"""
+    if conn.execute("SELECT to_regclass('schema_migrations')").fetchone()[0] is None:
+        return [f.name for f in sorted(MIGRATIONS.glob("*.sql"))]
+    done = {r[0] for r in conn.execute("SELECT name FROM schema_migrations")}
+    return [f.name for f in sorted(MIGRATIONS.glob("*.sql")) if f.name not in done]
+
+
 def migrate(url: str) -> list[str]:
     applied = []
     with psycopg.connect(url) as conn:

@@ -113,6 +113,16 @@ objects:
       output: {学校: 学校, 申请项目: 申请项目, 项目要求: [项目要求], 申请批次: [申请批次], 最低申请条件项: [最低申请条件项], 语言成绩要求: [语言成绩要求], 文书要求: [文书要求], 材料要求: [材料要求], 要求项出处: [要求项出处], 待核对项: [待核对项]}
       on_failure: 这个项目的要求保持不变，并提醒顾问重新同步
       refs: [Q-179, Q-195, Q-211, Q-214]
+    - id: ext.apply.split_by_applicant
+      name: 按申请人身份区分要求
+      status: active
+      serves: [act.apply.query_requirement]
+      implements: rule.apply.by_applicant
+      meaning: 由程序从一项要求的官网原文中认出本地、非本地各自的内容，不用大模型；查看项目要求时现算，不另外保存
+      input: {官网原文: 文本}
+      output: {适用申请人: 申请批次.适用申请人, 内容: 文本}
+      on_failure: 照常显示官网原文，不标明适用哪一类
+      refs: [US-0401-AC12, Q-331]
   attributes:
     - key: season
       name: 申请季
@@ -219,13 +229,13 @@ objects:
     - key: tuition_fee
       name: 学费
       type: 文本
-      meaning: 金额与计费方式（全程、每学分），按官网写法；不同入学季的学费随申请季分开记
+      meaning: 金额与计费方式（全程、每学分），按官网写法；不同入学季的学费随申请季分开记；本地与非本地不同的都记，各自的金额按“按申请人身份区分要求”得出
       when_empty: 官网没写
       refs: [US-0401-AC10, Q-266]
     - key: application_fee
       name: 申请费
       type: 文本
-      meaning: 金额，按官网写法；本地与非本地不同的都记
+      meaning: 金额，按官网写法；本地与非本地不同的都记，各自的金额按“按申请人身份区分要求”得出
       when_empty: 官网没写
       refs: [US-0401-AC10, Q-266]
     - key: admission_deposit

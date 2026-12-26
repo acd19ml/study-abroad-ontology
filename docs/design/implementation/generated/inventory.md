@@ -14,12 +14,11 @@
 | [auth](#auth) | 0 | 0 | 4 | 0 | 1 |
 | [calendar_day](#calendar_day) | 0 | 0 | 0 | 0 | 1 |
 | [control](#control) | 0 | 0 | 1 | 0 | 0 |
-| [db](#db) | 1 | 0 | 0 | 0 | 1 |
-| [environment](#environment) | 0 | 0 | 0 | 0 | 1 |
+| [db](#db) | 2 | 0 | 0 | 0 | 5 |
 | [files](#files) | 5 | 3 | 2 | 0 | 9 |
 | [gate](#gate) | 0 | 0 | 0 | 0 | 1 |
 | [llm](#llm) | 0 | 0 | 1 | 1 | 12 |
-| [main](#main) | 0 | 0 | 0 | 0 | 1 |
+| [main](#main) | 0 | 0 | 0 | 0 | 2 |
 | [notify](#notify) | 1 | 0 | 1 | 0 | 0 |
 | [observe](#observe) | 14 | 9 | 7 | 0 | 2 |
 | [page_store](#page_store) | 0 | 0 | 2 | 0 | 0 |
@@ -30,7 +29,7 @@
 | [student_profile](#student_profile) | 9 | 11 | 5 | 0 | 0 |
 | [tasks](#tasks) | 0 | 0 | 1 | 0 | 0 |
 | [version](#version) | 0 | 0 | 0 | 0 | 1 |
-| [web](#web) | 9 | 2 | 1 | 0 | 2 |
+| [web](#web) | 10 | 2 | 1 | 0 | 2 |
 | [worker](#worker) | 1 | 0 | 0 | 0 | 2 |
 
 ## activity
@@ -176,20 +175,17 @@
 | 编号 | 作用 | 形式 | 谁能触发 | 输入 | 位置 |
 |---|---|---|---|---|---|
 | `server/db/migrate.py` | 按文件名顺序执行 migrations/ 下的 SQL，已执行的记在 schema_migrations 中，重复执行无副作用 | 命令 | 部署和开发人员 | — | server/db/migrate.py |
+| `server/db/release.py` | 发布时对数据库做的事（deployment.md 第 3、4 节）：标明环境、迁移、建立程序账号并授权 | 命令 | 部署和开发人员 | — | server/db/release.py |
 
 ### db 的配置
 
 | 编号 | 作用 | 形式 | 谁能改 | 谁读 |
 |---|---|---|---|---|
+| `APP_DB_PASSWORD` | 程序账号的密码，发布时设置 | 环境变量 | 部署人员 | db |
+| `APP_DB_USER` | 发布时建立并授权的程序账号 | 环境变量 | 部署人员 | db |
+| `APP_ENV` | 环境名称，测试和生产用来互相识别，防止连错数据库 | 环境变量 | 部署人员 | db、environment |
 | `DATABASE_URL` | 数据库地址 | 环境变量 | 部署人员 | db、environment、main、program_knowledge |
-
-## environment
-
-### environment 的配置
-
-| 编号 | 作用 | 形式 | 谁能改 | 谁读 |
-|---|---|---|---|---|
-| `APP_ENV` | 环境名称，测试和生产用来互相识别，防止连错数据库 | 环境变量 | 部署人员 | environment |
+| `OWNER_DATABASE_URL` | 发布时迁移和授权用的所有者账号，程序不使用 | 环境变量 | 部署人员 | db |
 
 ## files
 
@@ -278,6 +274,7 @@
 | 编号 | 作用 | 形式 | 谁能改 | 谁读 |
 |---|---|---|---|---|
 | `DATA_DIR` | 上传文件和官网页面的存放目录 | 环境变量 | 部署人员 | main |
+| `MODEL_VERSION` | 构建镜像时写入的模型版本，启动时与投影核对；没有配置时不核对 | 环境变量 | 部署人员 | main |
 
 ## notify
 
@@ -583,6 +580,7 @@
 | 编号 | 作用 | 形式 | 谁能触发 | 输入 | 位置 |
 |---|---|---|---|---|---|
 | `forget_receipts` | 删除过期的幂等键和回执 | 定时：每天 | 系统 | — | web.forget_receipts.run |
+| `health` | 服务能否访问数据库，发布时和容器判断用 | GET /health | 所有人 | — | web.app.build.health |
 | `me` | 当前登录者，页面显示用 | GET /me | 所有人 | — | web.app.build.me |
 | `projection_labels` | 页面显示的业务名称和取值名称 | GET /projection/labels | 所有人 | — | web.app.build.labels |
 | `session_login` | 登录 | POST /session | 所有人 | login、password | web.app.build.session_login |

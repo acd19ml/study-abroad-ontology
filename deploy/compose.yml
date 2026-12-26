@@ -1,0 +1,131 @@
+# 生产环境（deployment.md 第 1 节）。各项配置写在同目录的 .env，必填的没有填写就不启动。
+name: ${PROJECT:-semantic}
+
+x-log: &log
+  driver: json-file
+  options: { max-size: 20m, max-file: "5" }
+
+x-app: &app
+  image: semantic-app:${VERSION:?}
+  restart: unless-stopped
+  logging: *log
+  environment: &env
+    APP_ENV: production
+    APP_COOKIE_SECURE: "1"
+    APP_ORIGINS: https://${DOMAIN:?}
+    DATABASE_URL: postgresql://apply_app:${APP_DB_PASSWORD:?}@db:5432/semantic
+    REDIS_URL: redis://:${REDIS_PASSWORD:?}@redis:6379/0
+    DATA_DIR: /data
+    OCR_ENGINE: rapidocr
+    LLM_BASE_URL: ${LLM_BASE_URL:?}
+    LLM_API_KEY: ${LLM_API_KEY:?}
+    LLM_MODEL: ${LLM_MODEL:?}
+    LLM_CONTEXT: ${LLM_CONTEXT:-}
+    LLM_PRICE_IN: ${LLM_PRICE_IN:-}
+    LLM_PRICE_IN_CACHED: ${LLM_PRICE_IN_CACHED:-}
+    LLM_PRICE_OUT: ${LLM_PRICE_OUT:-}
+    LLM_PRICE_PERIODS: ${LLM_PRICE_PERIODS:-}
+    LLM_ALERT: ${LLM_ALERT:-200}
+  volumes:
+    - ${FILES_AT:-files}:/data
+  depends_on:
+    release: { condition: service_completed_successfully }
+    redis: { condition: service_healthy }
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    logging: *log
+    environment:
+      POSTGRES_USER: apply_owner
+      POSTGRES_PASSWORD: ${OWNER_DB_PASSWORD:?}
+      POSTGRES_DB: semantic
+    volumes:
+      - ${DB_AT:-db}:/var/lib/postgresql/data
+    healthcheck: { test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "apply_owner", "-d", "semantic"], interval: 5s, retries: 20 }
+
+  # 只加速和传递消息，不落盘，写满后拒绝写入（ADR 0008）
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    logging: *log
+    environment: { REDISCLI_AUTH: "${REDIS_PASSWORD:?}" }
+    command: redis-server --save "" --appendonly no --maxmemory 64mb --maxmemory-policy noeviction --requirepass ${REDIS_PASSWORD:?}
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 20 }
+
+  release:
+    image: semantic-app:${VERSION:?}
+    logging: *log
+    command: python -m server.db.release
+    environment:
+      APP_ENV: production
+      APP_DB_USER: apply_app
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?}
+      OWNER_DATABASE_URL: postgresql://apply_owner:${OWNER_DB_PASSWORD:?}@db:5432/semantic
+    depends_on:
+      db: { condition: service_healthy }
+
+  web:
+    <<: *app
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:8000/api/health', timeout=5)"]
+      interval: 10s
+      retries: 12
+
+  worker:
+    <<: *app
+    command: python -m server.worker
+
+  nginx:
+    image: semantic-nginx:${VERSION:?}
+    restart: unless-stopped
+    logging: *log
+    environment: { DOMAIN: "${DOMAIN:?}" }
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    volumes:
+      - certs:/etc/letsencrypt:ro
+      - challenge:/var/www/challenge:ro
+    depends_on: [web]
+
+  certbot:
+    image: certbot/certbot:v5.1.0
+    restart: unless-stopped
+    logging: *log
+    entrypoint: sh -c 'while :; do certbot renew --quiet --webroot -w /var/www/challenge; sleep 12h; done'
+    volumes:
+      - certs:/etc/letsencrypt
+      - challenge:/var/www/challenge
+
+  backup:
+    image: semantic-backup:${VERSION:?}
+    restart: unless-stopped
+    logging: *log
+    environment:
+      TZ: Asia/Shanghai
+      OWNER_DATABASE_URL: postgresql://apply_owner:${OWNER_DB_PASSWORD:?}@db:5432/semantic
+      BACKUP_REMOTE: ${BACKUP_REMOTE:-}
+      RCLONE_CONFIG_STORE_TYPE: s3
+      RCLONE_CONFIG_STORE_PROVIDER: ${STORE_PROVIDER:-}
+      RCLONE_CONFIG_STORE_ENDPOINT: ${STORE_ENDPOINT:-}
+      RCLONE_CONFIG_STORE_ACCESS_KEY_ID: ${STORE_KEY_ID:-}
+      RCLONE_CONFIG_STORE_SECRET_ACCESS_KEY: ${STORE_KEY_SECRET:-}
+      RCLONE_CONFIG_SEALED_TYPE: crypt
+      RCLONE_CONFIG_SEALED_REMOTE: store:${STORE_BUCKET:-}
+      RCLONE_CONFIG_SEALED_PASSWORD: ${BACKUP_KEY:-}
+    volumes:
+      - ${FILES_AT:-files}:/data:ro
+      - ${BACKUP_AT:-backups}:/backup
+    depends_on:
+      db: { condition: service_healthy }
+    # 26 小时内没有成功的备份时显示 unhealthy
+    healthcheck: { test: ["CMD-SHELL", "find /backup/last-success -mmin -1560 | grep -q ."], interval: 5m, start_period: 26h }
+
+volumes:
+  db:
+  files:
+  backups:
+  certs:
+  challenge:

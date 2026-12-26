@@ -5,6 +5,7 @@ interfaces:
   # 登录和页面
   me: 当前登录者，页面显示用
   session_login: 登录
+  health: 服务能否访问数据库，发布时和容器判断用
   pending_causes: 没能从官网取得、又不归顾问处理的要求，按学校和原因合并，给运营看
   sync_progress: 最近一次同步的进度，由任务记录得出，页面显示用
   session_logout: 退出登录
@@ -113,6 +114,10 @@ exits:  # 访问网络的模块；允许访问的主机逐个登记在 outbound-
 
 settings:  # 环境变量
   APP_ENV: 环境名称，测试和生产用来互相识别，防止连错数据库
+  MODEL_VERSION: 构建镜像时写入的模型版本，启动时与投影核对；没有配置时不核对
+  OWNER_DATABASE_URL: 发布时迁移和授权用的所有者账号，程序不使用
+  APP_DB_USER: 发布时建立并授权的程序账号
+  APP_DB_PASSWORD: 程序账号的密码，发布时设置
   APP_VERSION: 程序版本，记入每次运行；没有配置时取 Git 提交
   APP_ORIGINS: 允许提交写请求的页面来源
   APP_COOKIE_SECURE: 为 1 时会话 Cookie 只经 HTTPS 发送

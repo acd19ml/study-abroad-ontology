@@ -87,6 +87,16 @@ def build(db_url: str, projection: Projection, registry: Registry, clock: Callab
 
     api, entry = APIRouter(prefix="/api", dependencies=[Depends(scope)]), APIRouter(prefix="/api")
 
+    @entry.get("/health", operation_id="health")
+    def health():
+        """能否访问数据库，供发布时和容器判断；不返回版本和配置。"""
+        try:
+            with psycopg.connect(db_url, autocommit=True, connect_timeout=3) as c:
+                c.execute("SELECT 1")
+            return {"ok": True}
+        except psycopg.Error:
+            return JSONResponse({"ok": False}, status_code=503)
+
     @entry.post("/session", operation_id="session_login")
     def session_login(response: Response, login: str = Body(), password: str = Body(), c=Depends(conn)):
         try:

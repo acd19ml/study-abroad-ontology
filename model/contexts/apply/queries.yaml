@@ -43,7 +43,7 @@ queries:
     - { name: 申请季, from: 项目要求.申请季 }
     - { name: 申请批次, from: obj.apply.application_round }
     - { name: 目录, meaning: 没有指定内容时，各项要求的名称、是否有内容、是否有待核对项 }
-    - { name: 按分支, meaning: 每个分支所选的要求，附出处和待核对原因 }
+    - { name: 按分支, meaning: 每个分支所选的要求，附出处和待核对原因；学费、申请费、语言要求等另标明适用本地还是非本地申请人 }
 
 - id: tool.apply.student_detail
   name: 学生详情

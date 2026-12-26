@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/api/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Health
+         * @description 能否访问数据库，供发布时和容器判断；不返回版本和配置。
+         */
+        get: operations["health"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/session": {
         parameters: {
             query?: never;
@@ -1755,6 +1775,26 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    health: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
     session_login: {
         parameters: {
             query?: never;
@@ -2581,6 +2621,19 @@ export interface operations {
                                 new_value: string | null;
                                 /** 同步时间 */
                                 synced_at: string | null;
+                            }[];
+                            /** 各项要求适用哪一类申请人；提到了身份但认不出的不列，以原文为准 */
+                            by_applicant: {
+                                /** 要求项 */
+                                item: string | null;
+                                /**
+                                 * 适用申请人
+                                 * @description local：本地申请人；non_local：非本地申请人
+                                 * @enum {string|null}
+                                 */
+                                applicant_scope: "local" | "non_local" | null;
+                                /** 这一类的内容；为空时是整项 */
+                                content: string | null;
                             }[];
                             /** 可以做的操作：元素编号 -> 现在能不能做 */
                             actions: {
@@ -3707,8 +3760,6 @@ export interface operations {
                                  */
                                 closes_on: string | null;
                             } | null;
-                            /** 批次是否写明适用申请人 */
-                            rounds_distinguished: boolean;
                         }[];
                     };
                 };

@@ -139,6 +139,14 @@ def test_a_program_gives_its_contents_first_then_the_asked_parts_with_sources(en
     assert ask("项目详情", 项目=pid, 申请季="2020-09")["错误"][0]["可选值"] == ["2027-09"]
 
 
+def test_fees_say_which_applicants_they_are_for(env, ask):  # noqa: F811
+    _, _, pid = env.application(tuition_fee="Local: HK$1 Non-local: HK$2", application_fee="HK$3")
+    part = ask("项目详情", 项目=pid, 内容=["费用"])["数据"]["按分支"][0]["费用"]
+    assert part["学费"] == "Local: HK$1 Non-local: HK$2"
+    assert part["按申请人身份"] == [{"要求项": "学费", "适用申请人": "本地申请人", "内容": "HK$1"}, {"要求项": "学费", "适用申请人": "非本地申请人", "内容": "HK$2"},
+                               {"要求项": "申请费", "适用申请人": "不限", "内容": "整项"}]
+
+
 def test_a_long_list_tells_the_total_and_how_to_narrow_it(env, ask):  # noqa: F811
     school = ask.db.execute("SELECT id FROM school").fetchone()[0]
     for i in range(25):

@@ -21,6 +21,7 @@
 | 第 1 节 数据表 | [data-tables.md](data-tables.md) |
 | 第 2 节 接口 | [api.md](api.md) |
 | 第 3～5 节 迁移、工程工具、工程约定 | [conventions.md](conventions.md) |
+| 部署、发布、备份和恢复 | [deployment.md](deployment.md) |
 | 第 6 节 模块详细设计 | 本文，各模块在 [modules/](modules/) |
 | 由脚本生成的表格 | [generated/](generated/) |
 
@@ -37,6 +38,6 @@
 ## 7. 文档怎样跟上代码（Q-264）
 
 - 改动接口、表或模块职责的提交，同时改对应的文档；各模块的清单、数据表明细和状态机由脚本生成，门禁核对它们与代码一致。
-- 能从代码直接读出的事实（文件名、函数、字段）不在文档中逐项抄写；确需写的，写在模块文档的“实现说明”中。
+- 能从代码直接读出的事实（文件名、函数、字段）不在文档中逐项抄写。
 
 未决问题见[总架构](../architecture/overview.md)第 14 节；学生姓名和运行记录的处理见[数据保护](../architecture/data-protection.md)。

@@ -24,13 +24,14 @@ const DETAILS = new Set([...OVERVIEW, "language_need", "language_exemption", "in
 type Round = { id: string; round_name: string; opens_on: string | null; closes_on: string | null; results_on: string | null; rolling: boolean | null; applicant_scope?: string | null };
 type Material = { material: string; category: string; necessity?: string | null; copies?: number | null; note?: string | null };
 type Score = { exam: string; min_score: string; validity: string | null; not_accepted: string | null };
+type ByApplicant = { item: string; applicant_scope: string | null; content: string | null };
 type Doc = { document_name: string; necessity: string | null; points: string | null; length_limit: string | null; format: string | null; submission: string | null };
 /** 待核对项由谁处理，按原因类别。 */
 export const HANDLER: Record<string, string> = { unreadable: "由后台维护人员处理", unclear: "请顾问核对", not_modeled: "由模型负责人处理" };
 export type Pending = { id: string; item: string; reason: string; cause?: string; source_page: string | null; found_at: string; actions: Acts };
 export type Conflict = { id: string; item: string; found_at: string; official_value: string; manual_value: string; sources_and_times: string; human_confirmation: string | null; actions: Acts };
 export type Req = Record<string, unknown> & {
-  id: string; season: string; stream: string; obtained_by: string; materials: Material[]; language_scores?: Score[]; documents?: Doc[]; rounds: Round[];
+  id: string; season: string; stream: string; obtained_by: string; materials: Material[]; language_scores?: Score[]; documents?: Doc[]; by_applicant?: ByApplicant[]; rounds: Round[];
   min_conditions?: { score_item: string; min_value: number }[]; sources: { item: string; source_page: string; source_scope?: string | null; quote?: string | null; verified_at: string | null }[]; pending: Pending[]; conflicts: Conflict[];
   manual_corrections: { id: string; corrected_item: string; corrected_value: string; source: string; corrected_at: string }[];
   changes: { item: string; old_value: string | null; new_value: string | null; synced_at: string }[]; actions: Acts;
@@ -92,6 +93,14 @@ function Source({ q, item, value, quote: withQuote = true }: { q: Req; item: str
   </>;
 }
 
+/** 这一项适用哪一类申请人：两类不同的各列一行，只适用一类或不限的标在原文前。 */
+function Applicants({ q, item }: { q: Req; item: string }) {
+  const rows = (q.by_applicant ?? []).filter((x) => x.item === item);
+  if (!rows.length) return null;
+  return <div className="by-applicant">{rows.map((x) => (
+    <div key={x.applicant_scope ?? ""}><Tag>{x.applicant_scope ? <MemberValue object={ROUND} member="applicant_scope" value={x.applicant_scope} /> : "不限"}</Tag><span>{x.content}</span></div>))}</div>;
+}
+
 /** 由 AI 抽取的：没有值只说明 AI 没找到，不等于官网没写。 */
 export const byAi = (q: Req) => q.obtained_by.startsWith("ai_");
 
@@ -114,6 +123,7 @@ function Items({ q, items, children }: { q: Req; items: string[]; children?: Rea
       {items.filter((item) => item !== "general_requirements" || show(q[item]) || pending.has(item)).map((item) => (
         <Descriptions.Item key={item} label={<MemberLabel object={REQ} member={item} />}>
           <Space direction="vertical" size={2} style={{ width: "100%" }}>
+            <Applicants q={q} item={item} />
             <div>
               {show(q[item]) && !labelled(item) ? <Long>{show(q[item])!}</Long>
                 : !show(q[item]) && (pending.has(item) || (DETAILS.has(item) && !known(item) && !byAi(q))) ? <span className="value-empty">还没取得</span>  // 没读到，不等于官网没写
@@ -179,6 +189,7 @@ function Requirement({ q, has }: { q: Req; has: Has }) {
                 <div key={m.material}>
                   {m.category === "ps" && <Tag color="blue">PS</Tag>}{m.category === "document" && <Tag color="purple"><ElementName id={DOCUMENT} /></Tag>}
                   {m.material}{m.copies ? ` × ${m.copies}` : ""} {m.necessity && <Tag><MemberValue object={DOCUMENT} member="necessity" value={m.necessity} /></Tag>}
+                  <Applicants q={q} item={`materials:${m.material}`} />
                   {m.note && m.note !== m.material && <Typography.Paragraph type="secondary" ellipsis={{ rows: 2, expandable: true, symbol: "展开" }} style={{ fontSize: 12, margin: 0 }}>{m.note}</Typography.Paragraph>}
                   <Source q={q} item={`materials:${m.material}`} />
                 </div>))}</Space>

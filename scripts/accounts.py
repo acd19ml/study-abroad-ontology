@@ -14,7 +14,7 @@ import psycopg
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from server import auth  # noqa: E402
-from server.db.migrate import migrate  # noqa: E402
+from server.db.migrate import migrate, missing  # noqa: E402
 from server.redis import Store  # noqa: E402
 
 LOCAL = "postgresql://apply:apply-local@127.0.0.1:54329/apply"
@@ -40,7 +40,10 @@ def run(args: list[str], env: dict) -> None:
     os.environ.update({k: v for k, v in env.items() if k == "REDIS_URL"})
     url, by, now = env.get("DATABASE_URL", LOCAL), getpass.getuser(), datetime.now(timezone.utc)
     store = Store.from_env(url)
-    migrate(url)
+    with psycopg.connect(url) as c:
+        behind = missing(c)
+    if behind:  # 生产环境的程序账号不能改表，迁移由发布完成
+        migrate(url)
     try:
         with psycopg.connect(url, autocommit=True) as c:
             if action == "create":

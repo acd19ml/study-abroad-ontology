@@ -33,7 +33,7 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
     db_url = db_url or os.environ.get("DATABASE_URL", "postgresql://apply:apply-local@127.0.0.1:54329/apply")
     store = store or Store.from_env(db_url)
     if projection is None:
-        projection = Projection.load(PROJECTION, expect_version=json.loads(PROJECTION.read_text(encoding="utf-8"))["version"])
+        projection = Projection.load(PROJECTION, expect_version=os.environ.get("MODEL_VERSION") or json.loads(PROJECTION.read_text(encoding="utf-8"))["version"])
     from server import application, files, llm, program_knowledge, ps, student_profile
     from server.application import api as application_api
     from server.ps import api as ps_api
@@ -96,7 +96,7 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
 
 def app():
     from server import environment
-    return create_app(environment=environment.check())
+    return create_app(environment=environment.ready())
 
 
 def login(client, role: str):

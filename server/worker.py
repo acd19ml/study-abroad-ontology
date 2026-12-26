@@ -75,7 +75,7 @@ def _loop(st, h, batch_limit: int) -> None:
 def main() -> None:
     from server import environment
     from server.main import create_app
-    st = create_app(environment=environment.check()).state
+    st = create_app(environment=environment.ready()).state
     h = handlers(st.projection, st.registry, st.task_kinds)
     threads = int(os.environ.get("WORKER_THREADS", THREADS))
     for _ in range(threads):

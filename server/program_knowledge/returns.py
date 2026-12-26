@@ -34,6 +34,8 @@ def program_detail(p, columns: tuple, children: dict) -> dict:
     for key, (table, cols, _) in children.items():
         obj = objects[table]
         parts[key] = s.rows(obj, x.of(obj, *cols, **more.get(key, {})))
+    parts["by_applicant"] = s.rows("各项要求适用哪一类申请人；提到了身份但认不出的不列，以原文为准", s.fields("一项要求对一类申请人的内容",
+        item=x.member("要求项出处", "item"), applicant_scope=x.member("申请批次", "applicant_scope"), content=s.maybe(s.text("这一类的内容；为空时是整项"))))
     req = x.of(REQ, *columns, **parts, actions=s.ACTIONS)
     school: dict[str, Any] = {c: x.member("学校", c) for c in ("school_name", "school_en", "region")}
     return x.of(PROGRAM, "id", "program_name", "program_name_en", "program_page", "programme_code", "offering_unit", school_id=s.text("学校 id"),

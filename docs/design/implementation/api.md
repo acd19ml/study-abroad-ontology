@@ -34,7 +34,7 @@
 
 ### 2.2 登录
 
-`POST /session` 登录；`DELETE /session` 退出；`GET /me` 当前用户、角色与权限（[总架构](../architecture/overview.md) 9.2）。
+`GET /health` 不用登录，只说明能否访问数据库。`POST /session` 登录；`DELETE /session` 退出；`GET /me` 当前用户、角色与权限（[总架构](../architecture/overview.md) 9.2）。
 
 ### 2.3 项目知识库
 

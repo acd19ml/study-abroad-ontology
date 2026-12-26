@@ -218,7 +218,7 @@ test("the test module and report number read from a score report show in the dra
 
 test("changing the identity lists the applications it affects before anything is saved", async () => {
   const affected = { id: "a1", title: "林晓 · 某大学 新闻学硕士", link: "/applications/a1", target_round: { round_name: "第一批", closes_on: "2027-01-10" },
-    target_suits: false, suggested_round: { round_name: "第二批", closes_on: "2027-02-10" }, rounds_distinguished: true };
+    target_suits: false, suggested_round: { round_name: "第二批", closes_on: "2027-02-10" } };
   serve(detailServer((method, path) => (path.endsWith("/applicant-type-impact") ? [200, { applications: [affected] }] : [200, { written: {}, method }])));
   page("/students/s1");
   await userEvent.click(await screen.findByRole("button", { name: "更正学生甲" }));

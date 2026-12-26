@@ -2821,6 +2821,28 @@
     "act.apply.upload_manual_draft"
    ]
   },
+  "ext.apply.split_by_applicant": {
+   "input": {
+    "官网原文": {
+     "many": false,
+     "type": "文本"
+    }
+   },
+   "name": "按申请人身份区分要求",
+   "output": {
+    "内容": {
+     "many": false,
+     "type": "文本"
+    },
+    "适用申请人": {
+     "many": false,
+     "type": "申请批次.适用申请人"
+    }
+   },
+   "serves": [
+    "act.apply.query_requirement"
+   ]
+  },
   "ext.apply.transcript_template": {
    "input": {
     "原始文件": {
@@ -4301,6 +4323,10 @@
    "rel.apply.version_uses_standard": {
     "name": "依据"
    },
+   "rule.apply.by_applicant": {
+    "description": "各校把两类的金额写在同一段文字里，写法不统一。申请批次另用“适用申请人”分开记录",
+    "name": "按申请人身份区分要求"
+   },
    "rule.apply.checklist_before_submit": {
     "description": "客户的选择意向、对修改稿的超期未回复，都不能替代申请材料清单的逐项确认",
     "name": "不是待递交不得记已递交"
@@ -5198,7 +5224,7 @@
     "when_empty": "官网没写"
    },
    "obj.apply.program_requirement/application_fee": {
-    "meaning": "金额，按官网写法；本地与非本地不同的都记",
+    "meaning": "金额，按官网写法；本地与非本地不同的都记，各自的金额按“按申请人身份区分要求”得出",
     "name": "申请费",
     "when_empty": "官网没写"
    },
@@ -5359,7 +5385,7 @@
     "when_empty": "官网没写"
    },
    "obj.apply.program_requirement/tuition_fee": {
-    "meaning": "金额与计费方式（全程、每学分），按官网写法；不同入学季的学费随申请季分开记",
+    "meaning": "金额与计费方式（全程、每学分），按官网写法；不同入学季的学费随申请季分开记；本地与非本地不同的都记，各自的金额按“按申请人身份区分要求”得出",
     "name": "学费",
     "when_empty": "官网没写"
    },
@@ -14439,6 +14465,13 @@
     "包含",
     "context_of",
     "所在的范围",
+    "rule.apply.by_applicant"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
     "rule.apply.checklist_before_submit"
    ],
    [
@@ -15266,6 +15299,20 @@
     "serves",
     "用到的扩展点",
     "act.apply.upload_student_edit"
+   ],
+   [
+    "ext.apply.split_by_applicant",
+    "用于",
+    "serves",
+    "用到的扩展点",
+    "act.apply.query_requirement"
+   ],
+   [
+    "ext.apply.split_by_applicant",
+    "落实",
+    "implements_rule",
+    "落实它的扩展点",
+    "rule.apply.by_applicant"
    ],
    [
     "ext.apply.transcript_template",
@@ -17365,6 +17412,13 @@
     "包含",
     "members",
     "所属对象",
+    "ext.apply.split_by_applicant"
+   ],
+   [
+    "obj.apply.program_requirement",
+    "包含",
+    "members",
+    "所属对象",
     "obj.apply.program_requirement/admission_deposit"
    ],
    [
@@ -19256,6 +19310,13 @@
     "trigger",
     "由它触发",
     "evt.apply.ps_checked"
+   ],
+   [
+    "rule.apply.by_applicant",
+    "适用于",
+    "calculates",
+    "对它的计算规则",
+    "obj.apply.program_requirement"
    ],
    [
     "rule.apply.checklist_before_submit",
@@ -24063,6 +24124,31 @@
      "Q-211"
     ]
    },
+   "ext.apply.split_by_applicant": {
+    "aliases": [],
+    "fields": {
+     "implements": "rule.apply.by_applicant",
+     "input": {
+      "官网原文": "文本"
+     },
+     "meaning": "由程序从一项要求的官网原文中认出本地、非本地各自的内容，不用大模型；查看项目要求时现算，不另外保存",
+     "on_failure": "照常显示官网原文，不标明适用哪一类",
+     "output": {
+      "内容": "文本",
+      "适用申请人": "申请批次.适用申请人"
+     },
+     "serves": [
+      "act.apply.query_requirement"
+     ]
+    },
+    "kind": "扩展点",
+    "name": "按申请人身份区分要求",
+    "owner": "obj.apply.program_requirement",
+    "refs": [
+     "US-0401-AC12",
+     "Q-331"
+    ]
+   },
    "ext.apply.transcript_template": {
     "aliases": [],
     "fields": {
@@ -27763,7 +27849,7 @@
     "aliases": [],
     "fields": {
      "key": "application_fee",
-     "meaning": "金额，按官网写法；本地与非本地不同的都记",
+     "meaning": "金额，按官网写法；本地与非本地不同的都记，各自的金额按“按申请人身份区分要求”得出",
      "type": "文本",
      "when_empty": "官网没写"
     },
@@ -28239,7 +28325,7 @@
     "aliases": [],
     "fields": {
      "key": "tuition_fee",
-     "meaning": "金额与计费方式（全程、每学分），按官网写法；不同入学季的学费随申请季分开记",
+     "meaning": "金额与计费方式（全程、每学分），按官网写法；不同入学季的学费随申请季分开记；本地与非本地不同的都记，各自的金额按“按申请人身份区分要求”得出",
      "type": "文本",
      "when_empty": "官网没写"
     },
@@ -31002,6 +31088,24 @@
      "US-0701-AC1"
     ]
    },
+   "rule.apply.by_applicant": {
+    "aliases": [],
+    "fields": {
+     "applies_to": "obj.apply.program_requirement",
+     "condition": "查看学费、申请费、最低申请条件、语言要求、语言豁免条件或材料要求时",
+     "description": "各校把两类的金额写在同一段文字里，写法不统一。申请批次另用“适用申请人”分开记录",
+     "result": "官网原文分别写明本地和非本地申请人的，得出两类各自的内容；只对其中一类提出的，标明适用哪一类； 原文没有提到申请人身份，或写明两类相同的，为不限；提到了但认不出各自内容的，不标，以官网原文为准。 “本地或非本地院校的学位”说的是院校，不是申请人身份。材料没有提到身份的不逐项标。 关键例子：“Local: HK$235,000 Non-local: HK$308,000” 得出本地 HK$235,000、非本地 HK$308,000； “HK$9,400 per credit for both local and non-local students” 为不限",
+     "use": "calculation"
+    },
+    "kind": "规则",
+    "name": "按申请人身份区分要求",
+    "owner": null,
+    "refs": [
+     "US-0401-AC12",
+     "Q-306",
+     "Q-331"
+    ]
+   },
    "rule.apply.checklist_before_submit": {
     "aliases": [],
     "fields": {
@@ -33347,7 +33451,7 @@
        "name": "目录"
       },
       {
-       "meaning": "每个分支所选的要求，附出处和待核对原因",
+       "meaning": "每个分支所选的要求，附出处和待核对原因；学费、申请费、语言要求等另标明适用本地还是非本地申请人",
        "name": "按分支"
       }
      ]
@@ -33787,7 +33891,7 @@
      "name": "目录"
     },
     {
-     "meaning": "每个分支所选的要求，附出处和待核对原因",
+     "meaning": "每个分支所选的要求，附出处和待核对原因；学费、申请费、语言要求等另标明适用本地还是非本地申请人",
      "name": "按分支"
     }
    ]
@@ -34124,5 +34228,5 @@
    ]
   }
  ],
- "version": "model-v0+8e433f8+dirty"
+ "version": "model-v0+e3e7239+dirty"
 }

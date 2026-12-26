@@ -43,5 +43,4 @@ def applicant_type_impact(p) -> dict:
     return s.fields("学生身份改变的影响", applications=s.rows("准备中的申请", s.fields(APP, id=s.text("id"), title=s.text("学生和项目"), link=s.text("页面地址"),
         target_round=s.maybe(x.of(ROUND, "id", "round_name", "opens_on", "closes_on", "rolling", title="目标批次")),
         target_suits=s.maybe(s.flag("改后目标批次是否适用")),
-        suggested_round=s.maybe(x.of(ROUND, "id", "round_name", "closes_on", title="按新身份的默认批次，与目标批次相同时为空")),
-        rounds_distinguished=s.flag("批次是否写明适用申请人"))))
+        suggested_round=s.maybe(x.of(ROUND, "id", "round_name", "closes_on", title="按新身份的默认批次，与目标批次相同时为空")))))

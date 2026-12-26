@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# 从一个提交构建生产镜像并导出成一个文件（deployment.md 第 2 节）：deploy/build [提交] [输出目录]
+# PLATFORM 是服务器的处理器架构，缺省 linux/amd64。
+set -euo pipefail
+cd "$(dirname "$0")/.."
+root=$PWD commit=$(git rev-parse --short "${1:-HEAD}") out=${2:-$PWD/var/release} platform=${PLATFORM:-linux/amd64}
+work=$(mktemp -d)
+trap 'git -C "$root" worktree remove --force "$work/src" 2>/dev/null || true; rm -rf "$work"' EXIT
+git worktree add --quiet --detach "$work/src" "$commit"
+cd "$work/src"
+python="$root/.venv/bin/python"
+"$python" model/projection.py --check
+"$python" model/projection.py >/dev/null
+model=$("$python" -c 'import json; print(json.load(open("server/projection/data/projection.json"))["version"])')
+case "$model" in *dirty*) echo "模型版本带有未提交的改动：$model" >&2; exit 1 ;; esac
+images=()
+for target in app nginx backup; do
+  docker build --quiet --platform "$platform" --target $target -t "semantic-$target:$commit" \
+    --build-arg APP_VERSION="$commit" --build-arg MODEL_VERSION="$model" -f deploy/Dockerfile . >/dev/null
+  images+=("semantic-$target:$commit")
+done
+for base in postgres:16 redis:7-alpine certbot/certbot:v5.1.0; do
+  docker pull --quiet --platform "$platform" "$base" >/dev/null
+  images+=("$base")
+done
+mkdir -p "$out"
+docker save "${images[@]}" | gzip > "$out/semantic-$commit.tar.gz"
+tar -czf "$out/deploy-$commit.tar.gz" deploy/compose.yml deploy/env.example deploy/README.md
+echo "程序 $commit，模型 $model"
+ls -lh "$out"/*"$commit"*

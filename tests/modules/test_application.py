@@ -244,6 +244,6 @@ def test_the_impact_of_another_identity_lists_what_would_change_and_changes_noth
     sid = env.client.get("/api/students").json()["students"][0]["id"]
     out = {x["id"]: x for x in env.client.get(f"/api/students/{sid}/applicant-type-impact?applicant_type=local").json()["applications"]}
     assert set(out) == {a, b}
-    assert (out[a]["target_suits"], out[a]["suggested_round"]["round_name"], out[a]["rounds_distinguished"]) == (False, "本地", True)
-    assert (out[b]["target_suits"], out[b]["suggested_round"], out[b]["rounds_distinguished"]) == (True, None, False)
+    assert (out[a]["target_suits"], out[a]["suggested_round"]["round_name"]) == (False, "本地")
+    assert (out[b]["target_suits"], out[b]["suggested_round"]) == (True, None)
     assert env.client.get(f"/api/applications/{a}").json()["target_round"]["round_name"] == "非本地"

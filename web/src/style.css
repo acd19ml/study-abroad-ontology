@@ -54,6 +54,8 @@ li:nth-child(3n) .avatar { background: #f6e3c8; color: var(--amber); }
 .fact-row > .ant-space-item { min-width: 0; }
 .label-with-meaning { border-bottom: 1px dotted #999; cursor: help; }
 .value-empty { color: var(--muted); }
+.by-applicant { white-space: pre-wrap; margin-bottom: 4px; }
+.by-applicant > div { display: flex; align-items: baseline; }
 .clamp-6 { display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
 .login-page { min-height: 100vh; display: flex; align-items: center; justify-content: center; }
 

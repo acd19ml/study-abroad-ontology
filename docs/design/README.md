@@ -27,6 +27,7 @@ implementation/    具体怎样实现
 | 后端怎样分层，读写经过哪些检查，模块怎样协作 | [后端架构](architecture/backend.md) |
 | 前端怎样分层，组件怎样共用，数据怎样刷新 | [前端架构](architecture/frontend.md) |
 | 接口、数据表、工程约定 | [接口](implementation/api.md)、[数据表](implementation/data-tables.md)、[工程约定](implementation/conventions.md)，总览见[实现设计](implementation/README.md) |
+| 生产环境怎样构建、发布、备份、恢复和退回 | [部署与运维](implementation/deployment.md) |
 | 某个模块的输入、输出、状态、出错处理 | [modules/](implementation/modules/) 各子目录下的同名文件 |
 | 有哪些角色和权限，各能访问哪些数据 | [auth](implementation/modules/platform/auth.md) |
 | 问 AI 有哪些工具和查询，参数、返回和出错怎样处理 | [工具与查询](implementation/modules/ask_ai/agent-tools.md) |

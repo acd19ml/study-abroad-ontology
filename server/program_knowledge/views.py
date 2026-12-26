@@ -62,11 +62,16 @@ def content(ctx, d: dict, q: dict, section: str) -> dict:
             sources.setdefault(tuple(said.items()), []).append(item_name(ctx.p, x["item"]))
     cause = ctx.p.object("待核对项").members["原因类别"].name_of
     pending = [{"要求项": item_name(ctx.p, x["item"]), "原因": x["reason"], "原因类别": cause(x["cause"])} for x in q["pending"] if x["item"].partition(":")[0] in keys]
+    who = ctx.p.object(ROUND).members["适用申请人"].name_of
+    split = [{"要求项": item_name(ctx.p, x["item"]), "适用申请人": who(x["applicant_scope"]) if x["applicant_scope"] else "不限", "内容": x["content"] or "整项"}
+             for x in q["by_applicant"] if x["item"].partition(":")[0] in keys]
+    if split:
+        out["按申请人身份"] = split
     return {**out, "出处": [{"要求项": names, **dict(said)} for said, names in sources.items()], "待核对原因": pending or None}
 
 
 def filled(part: dict) -> bool:
-    return any(x not in (None, "", []) for k, x in part.items() if k not in ("出处", "待核对原因"))
+    return any(x not in (None, "", []) for k, x in part.items() if k not in ("出处", "待核对原因", "按申请人身份"))
 
 
 def seasons(ctx, d: dict, season: str | None) -> list[dict]:

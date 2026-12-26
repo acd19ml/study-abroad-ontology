@@ -37,7 +37,7 @@ def grants(p=P, read=()) -> Grants:
     ops |= {i: "t:read" for i in read}
     return Grants({**{x: x for x in ops.values()}, "t:read": "看", "t:runs": "看运行"},
                   {"consultant": frozenset({*ops.values(), "t:read"}), "operator": frozenset({"t:runs"})}, ops, _Any(), _Any(),
-                  frozenset({"me", "session_login", "session_logout", "projection_labels"}), frozenset(system))
+                  frozenset({"me", "health", "session_login", "session_logout", "projection_labels"}), frozenset(system))
 
 
 def Registry() -> registration.Registry:

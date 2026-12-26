@@ -13,7 +13,7 @@ const CORRECT = "act.apply.correct_student";
 export type Identity = { applicant_type: string; surname_en: string | null; given_name_en: string | null };
 type Info = Identity & { id: string; row_version: number };
 type Round = { round_name: string; closes_on: string | null };
-type Affected = { id: string; title: string; link: string; target_round: Round | null; target_suits: boolean | null; suggested_round: Round | null; rounds_distinguished: boolean };
+type Affected = { id: string; title: string; link: string; target_round: Round | null; target_suits: boolean | null; suggested_round: Round | null };
 
 export const EnglishNameFields = () => (
   <Form.Item label="英文姓名" extra="与护照拼音一致，可以以后再填。用来在发给大模型之前隐去英文稿件中的姓名。">
@@ -44,9 +44,8 @@ function Impact({ id, to }: { id: string; to: string }) {
       { title: "申请", render: (_, a) => <Link to={a.link} target="_blank">{a.title}</Link> },
       { title: "目标批次", render: (_, a) => <>{say(a.target_round)}{a.target_suits === false && <div>改后不适用</div>}
         {a.suggested_round && <div>建议改选 {say(a.suggested_round)}</div>}</> },
-      { title: "请到官网核对", render: (_, a) => (a.rounds_distinguished ? "学费、入学条件" : "截止日期、学费、入学条件") },
     ]} />
-    <Typography.Text type="secondary">“请到官网核对”的内容，知识库还没有按学生身份区分。</Typography.Text>
+    <Typography.Text type="secondary">学费、申请费、语言要求等是否按学生身份不同，见各申请的“项目要求”。</Typography.Text>
   </>;
 }
 

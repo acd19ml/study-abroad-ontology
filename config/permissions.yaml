@@ -209,7 +209,7 @@ roles:
       - "program:read"
 
 # 不需要权限的接口
-public: [session_login]
+public: [session_login, health]
 signed_in: [session_logout, me, projection_labels]
 
 # 允许后台进程以系统身份执行的业务活动

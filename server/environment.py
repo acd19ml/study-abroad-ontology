@@ -1,7 +1,7 @@
 """运行环境（architecture.md 第 8 节）：测试环境、生产环境，都没写的是本地开发和自动测试。B 类。
 
 环境名写在两处：配置的 APP_ENV，和数据库自己的设置。启动时核对，不一致就不启动，
-避免用测试的配置连上生产的数据，或反过来。
+避免用测试的配置连上生产的数据，或反过来。启动时还要核对迁移已全部执行（deployment.md 第 4 节）。
 """
 from __future__ import annotations
 
@@ -9,6 +9,8 @@ import os
 
 import psycopg
 from psycopg import sql
+
+from server.db.migrate import missing
 
 TEST, PRODUCTION = NAMES = ("test", "production")
 SETTING = "app.environment"
@@ -36,7 +38,7 @@ def mark(conn, name: str) -> None:
 
 
 def check(env=os.environ) -> str | None:
-    """服务和后台进程启动时调用：返回环境名；对不上时报错。"""
+    """返回环境名；配置与数据库对不上时报错。"""
     name = env.get("APP_ENV") or None
     if name is not None:
         if name not in NAMES:
@@ -47,6 +49,15 @@ def check(env=os.environ) -> str | None:
         found = marked(c)
     if found != name:
         raise WrongEnvironment(f"数据库{'标明是 ' + found + ' 环境' if found else '没有标明环境'}，配置的 APP_ENV 是 {name or '空'}")
+    return name
+
+
+def ready(env=os.environ) -> str | None:
+    """服务和后台进程启动时调用：环境对得上，迁移已全部执行。返回环境名。"""
+    name = check(env)
+    with psycopg.connect(env.get("DATABASE_URL") or DEFAULT_DB) as c:
+        if undone := missing(c):
+            raise WrongEnvironment(f"数据库还有 {len(undone)} 个迁移没有执行：{undone[0]} 起")
     return name
 
 

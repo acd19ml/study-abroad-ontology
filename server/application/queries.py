@@ -217,13 +217,6 @@ def suits_student(p, conn, student, who: str | None = None):
 
 
 @reads("application_round")
-def rounds_distinguished(conn, requirement) -> bool:
-    """这份要求的批次有没有写明适用申请人的。"""
-    return conn.execute("SELECT EXISTS (SELECT 1 FROM application_round WHERE program_requirement_id = %s AND applicant_scope IS NOT NULL)",
-                        (requirement,)).fetchone()[0]
-
-
-@reads("application_round")
 def is_round_of(conn, round_id, requirement) -> bool:
     return conn.execute("SELECT 1 FROM application_round WHERE id = %s AND program_requirement_id = %s",
                         (round_id, requirement)).fetchone() is not None
@@ -329,8 +322,7 @@ def register(q) -> None:
             best = default_round(ctx.conn, rid, today, suits) if today else None
             out.append({**{k: titled(ctx, a)[k] for k in ("id", "title", "link")}, "target_round": target,
                         "target_suits": suits(target["id"]) if target else None,
-                        "suggested_round": round_of(ctx.conn, best) if best and str(best) != (target or {}).get("id") else None,
-                        "rounds_distinguished": rounds_distinguished(ctx.conn, rid)})
+                        "suggested_round": round_of(ctx.conn, best) if best and str(best) != (target or {}).get("id") else None})
         return {"applications": out}
 
     @q.query("unsubmitted_applications", Within(APP))
