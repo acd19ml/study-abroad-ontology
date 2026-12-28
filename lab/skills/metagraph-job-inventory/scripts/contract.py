@@ -1,4 +1,4 @@
-"""Handoff contract between metagraph-job-inventory and metagraph-job-extract, plus source helpers.
+"""Handoff contract between metagraph-job-inventory and metagraph-job-extract, output layout, and source helpers.
 
 The two skills run independently and share only Job.md, the published task list. This module is copied
 verbatim into both skills so that each can be installed alone; lab/skills/tests checks the copies
@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -152,6 +153,58 @@ def parse_job_md(text: str) -> tuple[dict, list[str]]:
     asked = " ".join(q["关联对象或检查项"] for q in questions)
     notes += [f"{o['id']} 为待定，但没有待澄清项" for o in objects if o["choice"] == "待定" and o["id"] not in asked]
     return {"head": head, "sources": sources, "objects": objects, "questions": questions}, notes
+
+
+# ---------- output layout ----------
+
+INVENTORY, EXTRACT = "job-inventory", "job-extract"  # <产物根目录>/<范围>/<one of these>
+SCOPE = re.compile(r"[^\W_][\w.-]*")
+_DOC = r"S2A-TASK-[^/]+\.md"
+LAYOUT = {
+    INVENTORY: r"Job\.md|inventory\.md|_state/(?:(?:scan|deps|inventory|closure|project-rules)\.yaml|(?:files|hits)\.jsonl|tmp/.+)",
+    EXTRACT: rf"index\.md|relations\.csv|entities\.csv|feedback\.yaml|(?:jobs|evidence)/{_DOC}|shared/[^/]+\.md|runs/[^/]+\.md"
+             rf"|_state/(?:(?:Job\.md|progress\.yaml|dependency-index\.yaml)|history/(?:jobs|evidence)/{_DOC}|tmp/.+"
+             r"|work/[^/]+/(?:(?:jobs|evidence|shared)/[^/]+\.md|tmp/.+))",
+}
+
+
+def check_out(out: str | Path, kind: str, repos: dict) -> Path:
+    """The directory a run writes to: <产物根目录>/<范围>/<kind>, never inside a source tree."""
+    p = Path(out).resolve()
+    if p.name != kind or not SCOPE.fullmatch(p.parent.name):
+        raise SystemExit(f"产出目录须为 <产物根目录>/<范围>/{kind}，实际为 {p}")
+    for name, (loc, _) in repos.items():
+        if p.is_relative_to(Path(loc).resolve()):
+            raise SystemExit(f"产出目录在代码仓 {name} 内，会弄脏代码；换到代码仓之外")
+    return p
+
+
+def check_scope(out: Path, old: set[str], new: set[str], allow: bool) -> None:
+    """One scope directory belongs to one group of sources. Adding a source is fine; losing one means another group."""
+    if (lost := sorted(old - new)) and not allow:
+        raise SystemExit(f"范围“{out.parent.name}”已用于来源 {'、'.join(sorted(old))}，这次没有 {'、'.join(lost)}。"
+                         "盘点另一组仓时换一个范围名；确实是同一范围去掉了来源，加 --allow-source-change")
+
+
+def stray_files(out: str | Path, kind: str) -> list[str]:
+    """Files that the layout has no place for, including loose files next to the skill directories."""
+    out = Path(out)
+    files = [p for p in out.rglob("*") if (p.is_file() or p.is_symlink()) and p.name != ".DS_Store"]
+    found = [r for p in files if not re.fullmatch(LAYOUT[kind], r := p.relative_to(out).as_posix())]
+    return sorted(found) + sorted(f"../{p.name}" for p in out.parent.iterdir() if p.is_file() and p.name != ".DS_Store")
+
+
+def refuse_stray(out: str | Path, kind: str) -> None:
+    if stray := stray_files(out, kind):
+        raise SystemExit("产出目录中有约定以外的文件：\n  " + "\n  ".join(stray)
+                         + "\n自己写的过程脚本和中间结果，删掉或移到 _state/tmp/；不是自己写的，先问用户")
+
+
+def clear_tmp(out: str | Path) -> None:
+    """_state/tmp/ holds throwaway files only and is emptied when a run finishes."""
+    tmp = Path(out) / "_state" / "tmp"
+    if tmp.is_dir() and not tmp.is_symlink():
+        shutil.rmtree(tmp)
 
 
 def write_yaml(path: str | Path, data) -> None:

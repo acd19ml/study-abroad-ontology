@@ -2,12 +2,14 @@
 """Progress manifest for resumable runs (_state/progress.yaml). See references/incremental.md.
 
 Commands:
-  init   --state DIR --list Job.md [--only-purpose 业务 ...] [--repos name=path ...]
+  init   --state <产物根目录>/<范围>/job-extract/_state --list Job.md [--only-purpose 业务 ...] [--repos name=path ...]
                                            copy the task list and take the 纳入 rows; unchanged units keep their status
-  next   --state DIR [--max-fail 3]        list units to process, shared units first, then by purpose
-  start  UNIT --state DIR                  mark in progress
-  done   UNIT --doc PATH --state DIR [--repos name=path ...]
-                                           validate the final document, then mark done
+  next   --state DIR [--max-fail 3] [--ready]
+                                           list units to process, shared units first, then by purpose; --ready keeps
+                                           those that may start now, side by side
+  start  UNIT --state DIR                  mark in progress and create its draft directory _state/work/UNIT/
+  done   UNIT --state DIR [--repos name=path ...]
+                                           validate the draft, move it to its final place, mark done, remove the draft directory
   fail   UNIT --reason TEXT --state DIR    mark failed, count attempts
   reset  UNIT... --state DIR               mark pending again (incremental re-run)
   retire UNIT... --state DIR               mark removed
@@ -17,17 +19,20 @@ Commands:
   feedback --out DIR --kind 漏检 --at 位置 --text 说明 [--task JOB-0001]
                                            append to feedback.yaml; the inventory itself is never edited here
   status --state DIR                       counts per status
+
+Only one process may run this script at a time: with sub-agents, the main agent alone calls it.
 """
 from __future__ import annotations
 
 import argparse
+import shutil
 import sys
 from pathlib import Path
 
 import yaml
 
 from common import is_task_doc, read_doc, record_path
-from contract import (FEEDBACK_KINDS, PURPOSES, SHARED_TYPES, digest, parse_job_md, parse_repo_args, snapshot,
+from contract import (EXTRACT, FEEDBACK_KINDS, PURPOSES, SHARED_TYPES, check_out, check_scope, digest, parse_job_md, parse_repo_args, snapshot,
                       write_yaml)
 from standard import LISTS, TaskDoc, rows
 
@@ -66,7 +71,7 @@ def pinned(state: str) -> dict | None:
     return parse_job_md(p.read_text(encoding="utf-8"))[0] if p.exists() else None
 
 
-def sync(data: dict, state: str, list_file: str, only: list[str], repos: dict) -> str:
+def sync(data: dict, state: str, list_file: str, only: list[str], repos: dict, allow: bool) -> str:
     """Copy Job.md and sync units with it. Later changes to the original do not affect this run until init is run again."""
     text = Path(list_file).read_text(encoding="utf-8")
     new, notes = parse_job_md(text)
@@ -74,6 +79,8 @@ def sync(data: dict, state: str, list_file: str, only: list[str], repos: dict) -
         if s["snapshot"] and s["id"] in repos and snapshot(repos[s["id"]][0]) != s["snapshot"]:
             sys.exit(f"{s['id']} 的本地代码与 Job.md 的基线 {s['snapshot']} 不一致")
     before = pinned(state)
+    if before:
+        check_scope(Path(state).resolve().parent, *({s["id"] for s in x["sources"] if s["snapshot"]} for x in (before, new)), allow)
     old = {t["id"]: t for t in before["objects"]} if before else {}
     tasks = {t["id"]: t for t in new["objects"] if t["choice"] == "纳入"}
     units, added, changed = data["units"], 0, []
@@ -111,7 +118,7 @@ def sync(data: dict, state: str, list_file: str, only: list[str], repos: dict) -
                       *(f"提醒：{n}" for n in notes), *(f"未完成的检查项：{x}" for x in data["unfinished_checks"])])
 
 
-def stable_codes(data: dict, uid: str, doc: str) -> dict:
+def stable_codes(data: dict, uid: str, doc: Path) -> dict:
     """Codes others refer to. The task code must be unique; codes that disappear are reported, not blocked."""
     task = TaskDoc(doc)
     new = {"任务": [task.fields["code"]] if "code" in task.fields else [], "规则": sorted(task.rules),
@@ -121,21 +128,47 @@ def stable_codes(data: dict, uid: str, doc: str) -> dict:
     for other, u in data["units"].items():
         if other != uid and set((u.get("codes") or {}).get("任务", [])) & set(new["任务"]):
             sys.exit(f"任务编码 {new['任务'][0]} 已被 {other} 使用")
-        if other != uid and u.get("doc") and Path(u["doc"]).resolve() == Path(doc).resolve():
-            sys.exit(f"文件 {Path(doc).name} 已被 {other} 使用；任务名称须能区分这两个任务")
+        if other != uid and u.get("doc") and Path(u["doc"]).name == doc.name:
+            sys.exit(f"文件 {doc.name} 已被 {other} 使用；任务名称须能区分这两个任务")
     for kind, old in (data["units"][uid].get("codes") or {}).items():
         if gone := sorted(set(old) - set(new[kind])):
             print(f"提醒：上一版的{kind}编码 {gone} 不见了。含义没变就沿用旧编码；确实合并、拆分或废止的，在运行汇总写明去向")
     return new
 
 
-def archive(state: str, old: str | None, new: str) -> None:
+def drafted(state: Path, uid: str, kind: str) -> Path:
+    """The one draft of a unit: _state/work/<unit>/jobs/X.md with evidence/X.md, or shared/X.md."""
+    folder = state / "work" / uid / ("shared" if kind in SHARED_TYPES else "jobs")
+    found = sorted(folder.glob("*.md"))
+    if len(found) != 1:
+        sys.exit(f"{folder} 中应有一份草稿，实际 {len(found)} 份")
+    return found[0]
+
+
+def promote(state: Path, uid: str, draft: Path) -> str:
+    """Move a validated draft to its final place and drop the unit's draft directory. Returns the path inside the output."""
+    out, work = state.parent, state / "work" / uid
+    for p in dict.fromkeys((record_path(draft), draft)):  # evidence first: a document never stands without it
+        to = out / p.parent.name / p.name
+        to.parent.mkdir(parents=True, exist_ok=True)
+        p.replace(to)
+    if (work / "tmp").is_dir():
+        shutil.rmtree(work / "tmp")
+    if left := [p.relative_to(work).as_posix() for p in work.rglob("*") if p.is_file()]:
+        print(f"提醒：{work} 中还有 {'、'.join(left)}，确认不要后删除")
+    else:
+        shutil.rmtree(work)
+    return f"{draft.parent.name}/{draft.name}"
+
+
+def archive(state: Path, old: str | None, new: str) -> None:
     """jobs/ and evidence/ hold one version of each task; an earlier one moves to _state/history."""
-    if not old or Path(old).resolve() == Path(new).resolve():
+    if not old or Path(old).name == Path(new).name:
         return
-    for p in (Path(old), record_path(old)):
+    previous = state.parent / "jobs" / Path(old).name
+    for p in (previous, record_path(previous)):
         if p.exists():
-            to = Path(state) / "history" / p.parent.name / p.name
+            to = state / "history" / p.parent.name / p.name
             to.parent.mkdir(parents=True, exist_ok=True)
             p.replace(to)
 
@@ -152,7 +185,8 @@ def main() -> None:
     ap.add_argument("--at", default="")
     ap.add_argument("--text")
     ap.add_argument("--task")
-    ap.add_argument("--doc")
+    ap.add_argument("--ready", action="store_true")
+    ap.add_argument("--allow-source-change", action="store_true")
     ap.add_argument("--reason", default="")
     ap.add_argument("--max-fail", type=int, default=3)
     ap.add_argument("--repos", nargs="*", default=[])
@@ -192,7 +226,10 @@ def main() -> None:
     if a.cmd == "init":
         if not a.list:
             ap.error("init 需要 --list <Job.md>")
-        msg = sync(data, a.state, a.list, a.only_purpose, parse_repo_args(a.repos))
+        if Path(a.state).name != "_state":
+            ap.error("--state 须为 <产物根目录>/<范围>/job-extract/_state")
+        check_out(Path(a.state).resolve().parent, EXTRACT, parse_repo_args(a.repos))
+        msg = sync(data, a.state, a.list, a.only_purpose, parse_repo_args(a.repos), a.allow_source_change)
         save(a.state, data)
         print(msg)
     elif a.cmd == "add-shared":
@@ -202,22 +239,30 @@ def main() -> None:
             data["units"].setdefault(uid, {"type": a.type, "status": PENDING, "fails": 0, "origin": "mining"})
         save(a.state, data)
     elif a.cmd == "next":
-        for uid, u in sorted(data["units"].items(), key=order_key):
-            s = u["status"]
-            if s in (PENDING, RUNNING) or (s == FAILED and u.get("fails", 0) < a.max_fail):
-                print(f"{uid}\t{u.get('type')}\t{s}")
+        left = [(uid, u) for uid, u in sorted(data["units"].items(), key=order_key)
+                if u["status"] in (PENDING, RUNNING) or (u["status"] == FAILED and u.get("fails", 0) < a.max_fail)]
+        if a.ready and left:  # one stage at a time: each kind of shared unit, then the tasks
+            stage = order_key(left[0])[0]
+            left = [x for x in left if order_key(x)[0] == stage and x[1]["status"] != RUNNING]
+        for uid, u in left:
+            print(f"{uid}\t{u.get('type')}\t{u['status']}")
     elif a.cmd == "start":
         for uid in a.units:
             unit(data, uid)["status"] = RUNNING
+            work = Path(a.state).resolve() / "work" / uid
+            work.mkdir(parents=True, exist_ok=True)
+            print(f"{uid} 的草稿目录：{work}")
         save(a.state, data)
     elif a.cmd == "done":
         from validate_doc import validate
         uid = a.units[0]
-        report = validate(a.doc, parse_repo_args(a.repos))
+        u, state = unit(data, uid), Path(a.state).resolve()
+        draft = drafted(state, uid, u.get("type", "job"))
+        report = validate(str(draft), parse_repo_args(a.repos))
         if report["errors"]:
             print("校验未通过，未标记完成：", *report["errors"], sep="\n  ")
             sys.exit(1)
-        fm, _ = read_doc(record_path(a.doc))
+        fm, _ = read_doc(record_path(draft))
         if fm.get("unit_id") != uid:
             sys.exit(f"文档的 unit_id 是 {fm.get('unit_id')}，不是 {uid}")
         if (fm.get("run") or {}).get("inventory_fingerprint") != data.get("inventory_fingerprint"):
@@ -232,12 +277,13 @@ def main() -> None:
                 sys.exit(f"证据文件的入口与清单不一致，应为 {t['entry']}；清单有误时用 feedback 反馈")
             if t["id"] == uid and t["timing"] != fm.get("timing"):
                 sys.exit(f"证据文件的定时依据与清单不一致，应为 {t['timing']}")
-        u = unit(data, uid)
         u.pop("last_checked", None)
-        if is_task_doc(a.doc):
-            u["codes"] = stable_codes(data, uid, a.doc)
-            archive(a.state, u.get("doc"), a.doc)
-        u.update(status=PARTIAL if str(fm.get("status", "")).startswith("部分完成") else DONE, doc=str(a.doc), run=fm.get("run"), reason="")
+        if is_task_doc(draft):
+            u["codes"] = stable_codes(data, uid, draft)
+        doc = promote(state, uid, draft)
+        if doc.startswith("jobs/"):
+            archive(state, u.get("doc"), doc)
+        u.update(status=PARTIAL if str(fm.get("status", "")).startswith("部分完成") else DONE, doc=doc, run=fm.get("run"), reason="")
         save(a.state, data)
         print(f"{uid} {u['status']}")
     elif a.cmd == "fail":

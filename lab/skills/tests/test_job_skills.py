@@ -52,7 +52,7 @@ class Flow(unittest.TestCase):
             p.write_bytes(text if isinstance(text, bytes) else text.encode())
         self.commit("app", "init")
         (self.root / "rules.yaml").write_text(RULES, encoding="utf-8")
-        self.inv, self.sem = self.root / "inv", self.root / "sem"
+        self.inv, self.sem = (self.root / "out/library" / kind for kind in (contract.INVENTORY, contract.EXTRACT))
         self.repos = [f"app={self.root / 'app'}", f"common={self.root / 'common'}"]
 
     def commit(self, repo, msg):
@@ -204,8 +204,9 @@ class Flow(unittest.TestCase):
         return "---\n" + yaml.safe_dump(fm, allow_unicode=True, sort_keys=False) + "---\n" + body
 
     def write_unit(self, doc, record, name="S2A-TASK-书架缓存自动更新-V1.0.md"):
-        path = self.sem / "jobs" / name
-        for p, text in ((path, doc), (self.sem / "evidence" / name, record)):
+        work = self.sem / "_state/work/JOB-0001"
+        path = work / "jobs" / name
+        for p, text in ((path, doc), (work / "evidence" / name, record)):
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(text, encoding="utf-8")
         return path
@@ -368,7 +369,7 @@ class Flow(unittest.TestCase):
         path = self.write_unit(self.task_doc(), self.record(fp, listed["sources"][0]["snapshot"]))
         rep = json.loads(run(SEM / "validate_doc.py", path, *repo_args))
         self.assertEqual((rep["errors"], rep["warnings"]), ([], []))
-        run(SEM / "progress.py", "done", "JOB-0001", "--doc", path, "--state", state, *repo_args)
+        run(SEM / "progress.py", "done", "JOB-0001", "--state", state, *repo_args)
         run(SEM / "progress.py", "feedback", "--out", self.sem, "--kind", "漏检", "--at", "app:src/X.java", "--text", "还有一个入口")
         run(SEM / "build_index.py", "--out", self.sem)
         index = (self.sem / "index.md").read_text(encoding="utf-8")
@@ -379,23 +380,27 @@ class Flow(unittest.TestCase):
         self.assertIn("lib.shelf_cache,书架缓存,待匹配,TASK_LIB_SYNC_SHELF,JOB-0001,写,是", (self.sem / "entities.csv").read_text(encoding="utf-8"))
         self.assertIn("调度平台任务清单（未执行）", index)  # never claims to be the full set without it
 
+        self.assertFalse((state / "work/JOB-0001").exists())  # the draft moved, nothing is left behind
+
         # codes are what other systems refer to: a lost one is reported, a duplicate is refused
         renamed = [t.replace("RULE_LIB_SHELF_OPEN", "RULE_LIB_OTHER") for t in (self.task_doc(), self.record(fp, listed["sources"][0]["snapshot"]))]
         self.write_unit(*renamed)
-        done = ("done", "JOB-0001", "--doc", path, "--state", state, *repo_args)
+        done = ("done", "JOB-0001", "--state", state, *repo_args)
         self.assertIn("RULE_LIB_SHELF_OPEN", run(SEM / "progress.py", *done))
+        self.write_unit(*renamed)
         pf = state / "progress.yaml"
         saved = pf.read_text(encoding="utf-8")
         data = yaml.safe_load(saved)
         data["units"]["JOB-0002"]["codes"] = {"任务": ["TASK_LIB_SYNC_SHELF"]}
         pf.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
         self.assertIn("已被 JOB-0002 使用", run(SEM / "progress.py", *done, code=1))
+        shutil.rmtree(state / "work/JOB-0001")
         pf.write_text(saved, encoding="utf-8")
 
         # a new version replaces the old pair, which moves to history
         row = "| V1.0 | 2026-01-31 | 初版 | 评审稿 |\n"
         new = self.write_unit(self.task_doc().replace(row, row + "| V1.1 | 2026-02-01 | 改进 | 评审稿 |\n"), self.record(fp, listed["sources"][0]["snapshot"]), path.name.replace("V1.0", "V1.1"))
-        run(SEM / "progress.py", "done", "JOB-0001", "--doc", new, "--state", state, *repo_args)
+        run(SEM / "progress.py", "done", "JOB-0001", "--state", state, *repo_args)
         self.assertEqual([p.name for p in (self.sem / "evidence").iterdir()], [new.name])
         self.assertTrue((state / "history/jobs" / path.name).exists())
         path = new
@@ -410,6 +415,80 @@ class Flow(unittest.TestCase):
         reuse = yaml.safe_load(run(SEM / "impact.py", "reuse", "--doc", self.sem / "evidence" / path.name, "--repo", repo))
         self.assertIn("RL-1", reuse["reusable"])
         self.assertIn("FLD-name", reuse["redo"])
+
+    def test_ready_units_come_one_stage_at_a_time(self):
+        self.save(self.inventory())
+        self.check(0)
+        state = self.sem / "_state"
+        run(SEM / "progress.py", "init", "--state", state, "--list", self.publish())
+        run(SEM / "progress.py", "add-shared", "table-x", "table-y", "--type", "table", "--state", state)
+        run(SEM / "progress.py", "add-shared", "base-z", "--type", "base", "--state", state)
+        ready = lambda: [l.split("\t")[0] for l in run(SEM / "progress.py", "next", "--ready", "--state", state).splitlines()]
+        self.assertEqual(ready(), ["base-z"])
+        self.assertIn("_state/work/base-z", run(SEM / "progress.py", "start", "base-z", "--state", state))
+        self.assertEqual(ready(), [])  # the next stage waits for the one that is running
+        pf = state / "progress.yaml"
+
+        def finish(*units):
+            data = yaml.safe_load(pf.read_text(encoding="utf-8"))
+            for u in units:
+                data["units"][u]["status"] = "完成"
+            pf.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+        finish("base-z")
+        self.assertEqual(ready(), ["table-x", "table-y"])
+        finish("table-x", "table-y")
+        self.assertEqual(set(ready()), {"JOB-0001", "JOB-0002"})
+        self.assertIn("应有一份草稿，实际 0 份", run(SEM / "progress.py", "done", "JOB-0001", "--state", state, code=1))
+
+    def test_output_stays_in_its_place(self):
+        self.save(self.inventory())
+        self.check(0)
+        scan = lambda out, *repos, code=1: run(INV / "scan.py", "--out", out, "--repos", *(repos or self.repos), code=code)
+        self.assertIn("<范围>/job-inventory", scan(self.root / "out/library"))
+        self.assertIn("在代码仓 app 内", scan(self.root / "app/out/job-inventory"))
+        before = (self.inv / "_state/hits.jsonl").read_bytes()
+        self.assertIn("已用于来源 app、common，这次没有 app", scan(self.inv, self.repos[1]))  # another group of sources
+        self.assertEqual(before, (self.inv / "_state/hits.jsonl").read_bytes())
+        scan(self.root / "out/other/job-inventory", self.repos[1], code=0)
+
+        # a leftover script stops publishing; throwaway files belong in _state/tmp, which is emptied
+        (self.inv / "find_jobs.py").write_text("x", encoding="utf-8")
+        (self.inv.parent / "notes.txt").write_text("x", encoding="utf-8")
+        said = run(INV / "inventory.py", "publish", "--out", self.inv, code=1)
+        self.assertIn("find_jobs.py", said)
+        self.assertIn("../notes.txt", said)
+        self.assertFalse((self.inv / "Job.md").exists())
+        (self.inv.parent / "notes.txt").unlink()
+        (self.inv / "_state/tmp").mkdir()
+        (self.inv / "find_jobs.py").replace(self.inv / "_state/tmp/find_jobs.py")
+        listed = self.publish()
+        self.assertFalse((self.inv / "_state/tmp").exists())
+
+        state = self.sem / "_state"
+        self.assertIn("<范围>/job-extract", run(SEM / "progress.py", "init", "--state", self.root / "out/job-extract/x/_state", "--list", listed, code=1))
+        run(SEM / "progress.py", "init", "--state", state, "--list", listed)
+        other = self.root / "other.md"
+        other.write_text(listed.read_text(encoding="utf-8").replace("common（基线", "elsewhere（基线"), encoding="utf-8")
+        self.assertIn("这次没有 common", run(SEM / "progress.py", "init", "--state", state, "--list", other, code=1))
+        (self.sem / "jobs").mkdir()
+        (self.sem / "jobs/S2A-TASK-书架-V1.0.md.tmp").write_text("x", encoding="utf-8")
+        self.assertIn("V1.0.md.tmp", run(SEM / "build_index.py", "--out", self.sem, code=1))
+
+    def test_different_wording_is_listed(self):
+        self.save(self.inventory())
+        self.check(0)
+        state = self.sem / "_state"
+        run(SEM / "progress.py", "init", "--state", state, "--list", self.publish())
+        listed, fp = self.listed()
+        docs = {"JOB-0001": (self.task_doc(), "甲"), "JOB-0002": (self.task_doc().replace("关闭标记（`closed`）", "停用标记（`closed`）").replace("| N 旧 |", "| N 过期 |"), "乙")}
+        for uid, (doc, name) in docs.items():
+            for folder, text in (("jobs", doc), ("evidence", self.record(fp, listed["sources"][0]["snapshot"]).replace("JOB-0001", uid))):
+                (self.sem / folder).mkdir(exist_ok=True)
+                (self.sem / folder / f"S2A-TASK-{name}-V1.0.md").write_text(text, encoding="utf-8")
+        said = run(SEM / "build_index.py", "--out", self.sem)
+        self.assertIn("说法不一致：字段 lib.shelf_cache.closed　停用标记（JOB-0002）；关闭标记（JOB-0001）", said)
+        self.assertIn("说法不一致：状态 lib.shelf_cache.fresh=N", said)
+        self.assertNotIn("表 lib.shelf_cache", said)
 
     def test_new_list_resets_only_changed_tasks(self):
         inv = self.inventory()
@@ -667,7 +746,7 @@ class Flow(unittest.TestCase):
         self.assertEqual(validate(str(path), repos)["errors"], [])
         wrong = self.write_unit(text, record, "JOB-0001.md")
         self.assertIn("文件名须为 S2A-TASK-书架缓存自动更新-V1.0.md", "\n".join(validate(str(wrong), repos)["errors"]))
-        (self.sem / "evidence" / path.name).unlink()
+        (path.parent.parent / "evidence" / path.name).unlink()
         self.assertIn("缺少文件", validate(str(path), repos)["errors"][0])
 
     def test_template_sample_follows_the_standard(self):
@@ -714,10 +793,14 @@ class Flow(unittest.TestCase):
         listed, fp = self.listed()
         record = self.record(fp, listed["sources"][0]["snapshot"])
         repo = ("--repo", f"app={self.root / 'app'}")
-        path = self.sem / "evidence/S2A-TASK-书架缓存自动更新-V1.0.md"
+        name = "S2A-TASK-书架缓存自动更新-V1.0.md"
+        path = self.sem / "evidence" / name
 
         def written_under(version):
             self.write_unit(self.task_doc(), record.replace("standard_version: '0.5'", f"standard_version: '{version}'"))
+            for folder in ("jobs", "evidence"):
+                (self.sem / folder).mkdir(exist_ok=True)
+                shutil.copy(self.sem / "_state/work/JOB-0001" / folder / name, self.sem / folder / name)
             return yaml.safe_load(run(SEM / "impact.py", "standard", "--out", self.sem)), yaml.safe_load(run(SEM / "impact.py", "reuse", "--doc", path, *repo))
         plan, reuse = written_under("0.5")
         self.assertEqual(plan, {})

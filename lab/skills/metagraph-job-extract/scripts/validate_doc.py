@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """Validate a unit: a task document with its evidence file, or a shared-unit document.
 
-A task document in jobs/ is checked together with the file of the same name in evidence/.
+Drafts live in <产出目录>/_state/work/<unit>/. A task document in jobs/ is checked together with the file of the same name in evidence/.
 Formats: references/doc-template.md, references/evidence-template.md, references/shared-units.md.
 Prints a JSON report; exit code 1 when there are errors.
 
 Usage:
-  python validate_doc.py jobs/X.md.tmp --repos repo-a=/path/to/repo-a [repo-b=/path ...]
+  python validate_doc.py <草稿目录>/jobs/X.md --repos repo-a=/path/to/repo-a [repo-b=/path ...]
 With --repos, evidence locations are checked against the snapshots recorded in the front matter.
 """
 from __future__ import annotations
@@ -282,7 +282,7 @@ def validate(path: str, repos: dict) -> dict:
         task = TaskDoc(path)
         if task.versions and task.fields.get("name"):
             want = file_name(task.fields["name"], task.versions[-1]["版本"])
-            if Path(path).name.removesuffix(".tmp") != want:
+            if Path(path).name != want:
                 errors.append(f"文件名须为 {want}，证据文件同名")
         proven = {p for c in conclusions if any(evidence[r].get("kind") == REGISTRY for r in evidence_ids(c["evidence"]) if r in evidence) for p in split_list(c["at"])}
         errors += [f"标准文档的 {p} 只能取自登记资料，不能从代码推算；没有登记资料就省略" for p in registered(task) if p not in proven]

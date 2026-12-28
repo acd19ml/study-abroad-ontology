@@ -4,7 +4,7 @@
 Usage:
   python scan.py --out DIR --repos app=/path/to/app common=/path/to/common [--rules project-rules.yaml ...]
 
-Writes to DIR/_state/:
+DIR is <产物根目录>/<范围>/job-inventory. Writes to DIR/_state/:
   scan.yaml    snapshots, rule files and their hashes, counts
   files.jsonl  every file with how it was checked (规则检索 / 排除 / 受阻)
   deps.yaml    every declared dependency; the 归类 and 依据 filled in by the agent survive a rescan
@@ -26,7 +26,7 @@ from pathlib import Path
 
 import yaml
 
-from contract import decode, is_git, parse_repo_args, snapshot, tree_files
+from contract import INVENTORY, check_out, check_scope, decode, is_git, parse_repo_args, snapshot, tree_files
 
 REFERENCES = Path(__file__).resolve().parent.parent / "references"
 MEDIA = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".bmp", ".svg", ".woff", ".woff2", ".ttf", ".eot", ".otf", ".mp3", ".mp4", ".pdf"}
@@ -91,7 +91,13 @@ def main() -> None:
     ap.add_argument("--out", required=True)
     ap.add_argument("--repos", nargs="+", required=True, help="<仓库编号>=<本地路径>")
     ap.add_argument("--rules", nargs="*", default=[], help="项目规则文件，可多个")
+    ap.add_argument("--allow-source-change", action="store_true", help="同一范围去掉了某个来源时使用")
     a = ap.parse_args()
+    repos = parse_repo_args(a.repos)
+    out = check_out(a.out, INVENTORY, repos)
+    last = out / "_state" / "scan.yaml"
+    if last.exists():
+        check_scope(out, set(yaml.safe_load(last.read_text(encoding="utf-8"))["snapshots"]), set(repos), a.allow_source_change)
 
     paths = rule_files(a.rules)
     rules, clock_deps = load_rules(paths)
@@ -104,7 +110,7 @@ def main() -> None:
         hid = "H-" + hashlib.sha1(f"{key}|{seen[key]}".encode()).hexdigest()[:10]
         hits.append({"id": hid, "rule": rule, "name": name, "source": src, "path": path, "line": line, "text": text, "reverse": reverse})
 
-    for src, (loc, _) in parse_repo_args(a.repos).items():
+    for src, (loc, _) in repos.items():
         repo = Path(loc)
         if not repo.is_dir():
             raise SystemExit(f"找不到代码仓 {src}：{loc}")
@@ -154,7 +160,7 @@ def main() -> None:
                     row.update(check="受阻", reason=f"构建文件无法解析：{e}")
                     hit("BLOCKED", "未能检查的文件", src, path, 0, row["reason"], False)
 
-    state = Path(a.out) / "_state"
+    state = out / "_state"
     state.mkdir(parents=True, exist_ok=True)
     dep_file = state / "deps.yaml"
     old = {d["坐标"]: d for d in (yaml.safe_load(dep_file.read_text(encoding="utf-8")) or [])} if dep_file.exists() else {}

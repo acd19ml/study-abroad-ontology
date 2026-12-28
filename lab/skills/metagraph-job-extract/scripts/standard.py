@@ -311,6 +311,20 @@ class TaskDoc:
                     errors.append(f"关联实体 {m[2]} 的属性“{x.strip()}”须写成“属性名称（`字段`）”，与具体属性无关时写“{WHOLE}”")
         return out, errors
 
+    def names(self) -> list[tuple[str, str]]:
+        """[(what, Chinese name)] for tables, fields and state values, to compare the wording of different tasks."""
+        tables = {e["名称"]: e["tableName"] for e in rows(self.fields, "relatedEntities")}
+        out = [(f"表 {t}", n) for n, t in tables.items()]
+        for _, text in self.rules.values():
+            for _, cells in _tables(points(text).get("关联实体", ""), RULE_ENTITIES):
+                table = re.search(r"（`?([^`（）]+)`?）", cells[0])
+                out += [(f"字段 {table[1]}.{f}", n) for n, f in re.findall(r"([^、（）`]+)（`([^`]+)`）", cells[-1]) if table]
+        for r in self.states:
+            for value, _, n in (r[k].partition(" ") for k in ("原状态", "目标状态")):
+                if n and r["业务实体"] in tables:
+                    out.append((f"状态 {tables[r['业务实体']]}.{r['状态属性']}={value}", n.strip()))
+        return out
+
     # ---------- checks ----------
 
     def check(self, open_positions: set[str]) -> tuple[list[str], list[str], bool]:

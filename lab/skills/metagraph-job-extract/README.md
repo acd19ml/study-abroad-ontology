@@ -1,17 +1,17 @@
 # metagraph-job-extract（给维护者看）
 
-- skill 版本：1.1
-- 依据《定时任务语义抽取 skill 设计方案》v0.25 的业务语义挖掘部分。
+- skill 版本：1.2
+- 依据《定时任务语义抽取 skill 设计方案》v0.27 的业务语义挖掘部分。
 - 发现任务的部分已移到 `metagraph-job-inventory`，两者只通过 `Job.md` 衔接，见 [references/handoff.md](references/handoff.md)。
 
 | 文件 | 作用 |
 |---|---|
-| `scripts/contract.py` | `Job.md` 的生成与解析、公共函数，与另一 skill 中的副本完全相同 |
-| `scripts/progress.py` | 解析 `Job.md`、管理进度、记录反馈 |
+| `scripts/contract.py` | `Job.md` 的生成与解析、产出目录约定、公共函数，与另一 skill 中的副本完全相同 |
+| `scripts/progress.py` | 解析 `Job.md`、管理进度、草稿转正、记录反馈 |
 | `scripts/standard.py` | 解析标准文档的表格，检查章节、字段、枚举、规则写法和各章是否一致 |
 | `scripts/validate_doc.py` | 把标准文档和证据文件放在一起校验；第一档检查项从 `extension-dims.md` 读取 |
 | `scripts/impact.py` | 证据哈希、代码变化影响的单元、标准改版的重做范围、可沿用结论 |
-| `scripts/build_index.py` | 生成索引、可导入的关系列表 `relations.csv` 和表清单 `entities.csv` |
+| `scripts/build_index.py` | 生成索引、可导入的关系列表 `relations.csv` 和表清单 `entities.csv`，列出各任务说法不一致的地方 |
 | `scripts/code_size.py` | 统计追踪过的方法的代码规模 |
 | `scripts/search_writers.py`、`scripts/extract_comments.py`、`scripts/stable_id.py` | 查写入方、取注释、算编号 |
 | `references/doc-template.md` | 标准文档格式和完整样例，测试会校验样例；改动时同步 `scripts/standard.py` |
@@ -19,9 +19,20 @@
 | `references/concept-check.yaml`、`scripts/concept_check.py` | 开工前的理解检查 |
 | `references/where-to-look.md` | 规则、业务含义、配置、实体和表从哪里找 |
 | `references/standard-changes.yaml` | 标准每次改版的登记，`impact.py` 据此判断重做范围 |
+| `references/subagents.md` | 主 agent 何时开子 agent，以及挖掘和复核的提示词 |
 | `references/evidence-template.md` | 证据文件格式；改动时同步 `scripts/common.py` 和 `validate_doc.py` |
 
 测试：`python -m unittest discover -s lab/skills/tests`。
+
+## 1.2 的变化
+
+起因：任务只能一个一个做；不同仓的产物和过程脚本容易混在一起。
+
+- 任务之间由子 agent 并行，一个子 agent 只做一个任务；业务任务另由一个子 agent 复核。只有主 agent 运行 `progress.py`。
+- `progress.py next --ready` 按阶段给出可以同时开始的单元。
+- 产出目录固定为 `<产物根目录>/<范围>/job-extract`。草稿写在 `_state/work/<单元>/`，不再用 `.tmp`；`done` 不再需要 `--doc`，由它把草稿移到正式位置。
+- 生成索引前检查有没有约定以外的文件，并列出同一张表、字段、状态在不同任务中的不同叫法。
+- 旧产出目录不会自动搬移：整个移到新位置，`_state` 一起移，删掉残留的 `.md.tmp`。文档格式没有变，不用重挖。
 
 ## 1.1 的变化
 
@@ -93,8 +104,8 @@
 
 ## 验证情况
 
-- **已测试**：虚构小系统上，标准字段、章节、规则、证据位置、关系、缺口和必答项的校验，样例通过校验、推给代码的话和类名表名被拦住、缺口原因、代码位置与证据片段对应、代码规模、只凭 `Job.md` 初始化、文档校验、完成标记、反馈、索引、按片段判断影响和沿用结论、换用新清单、人工改动后的 `Job.md` 照常解析、结构损坏时报出行号。
-- **未验证**：没有在真实代码上运行；没有由 Agent 按 `SKILL.md` 完整挖过一个任务；标准格式和证据文件没有用真实样例校准；同一产出目录不支持多个进程同时写。
+- **已测试**：虚构小系统上，标准字段、章节、规则、证据位置、关系、缺口和必答项的校验，样例通过校验、推给代码的话和类名表名被拦住、缺口原因、代码位置与证据片段对应、代码规模、只凭 `Job.md` 初始化、文档校验、完成标记、反馈、索引、按片段判断影响和沿用结论、换用新清单、分阶段放行、草稿转正、产出目录约定、说法不一致的提示、人工改动后的 `Job.md` 照常解析、结构损坏时报出行号。
+- **未验证**：没有在真实代码上运行；没有由 Agent 按 `SKILL.md` 完整挖过一个任务；标准格式和证据文件没有用真实样例校准；没有实际开过子 agent，提示词和“同时 3 个”没有校准；`progress.py` 不支持多个进程同时运行，靠只由主 agent 运行来避免。
 - **没有实现**：存储过程的结构解析器。
 
 计划缺时区或启用状态、缺任务类型、正文出现代码标识、有释放锁没有加锁、“处理中”之类的状态没有出口、证据片段像 SQL 却不在对照表中、条件原文的字段与关联实体对不上、业务含义像是只翻译了字段、规则内容以外的地方有表达式、像读配置却没有登记，只报警告，不拦截。对照表漏抄了某个条件、规则内容的句子漏了条件、业务含义写错，脚本都查不出来。没有写进证据的表和配置，脚本也查不出来。旧文档的格式转换由 Agent 做，没有自动转换脚本。结论是否真的被证据支持，脚本判断不了，靠复核。

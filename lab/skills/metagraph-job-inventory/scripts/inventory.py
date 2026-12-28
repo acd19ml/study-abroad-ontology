@@ -5,7 +5,8 @@ Commands:
   check   --out DIR --repos name=path ...   run the closure checks, write _state/closure.yaml
                                             exit 0 范围内已闭合, 2 尚未闭合, 1 核验失败
   render  --out DIR                         write inventory.md, the working details, from the records and the last check
-  publish --out DIR                         write Job.md, the task list that the extraction skill reads, and inventory.md
+  publish --out DIR                         write Job.md, the task list that the extraction skill reads, and inventory.md;
+                                            refuses while DIR holds files outside the layout, then empties _state/tmp/
   add-pending --out DIR --searched 说明     add a pending object for every reconcile record marked 文档提及，代码待匹配
   hash    --repos name=path --file PATH [--lines A-B]
                                             content hash for an evidence entry
@@ -32,9 +33,9 @@ from urllib.parse import parse_qsl, urlsplit
 
 import yaml
 
-from contract import (CODE_FILE, EVIDENCE_KINDS, HEAD_KEYS, OBJECT_COLS, PURPOSES, QUESTION_COLS, SECTIONS, SHARED_TYPES, SOURCE_COLS, TIMINGS, TITLE,
-                      TRIGGER_LABELS, TRIGGER_REF, TRIGGER_UNKNOWN, content_hash, decode, digest, md_table, parse_job_md, parse_repo_args, part,
-                      read_source, snapshot, source_key, write_yaml)
+from contract import (CODE_FILE, EVIDENCE_KINDS, HEAD_KEYS, INVENTORY, OBJECT_COLS, PURPOSES, QUESTION_COLS, SECTIONS, SHARED_TYPES, SOURCE_COLS, TIMINGS, TITLE,
+                      TRIGGER_LABELS, TRIGGER_REF, TRIGGER_UNKNOWN, check_out, clear_tmp, content_hash, decode, digest, md_table, parse_job_md, parse_repo_args, part,
+                      read_source, refuse_stray, snapshot, source_key, write_yaml)
 from scan import rule_files, rules_digest
 
 PLAN_TYPES = {"cron", "固定频率", "固定延迟", "指定时间", "业务日历", "其他", "未知"}
@@ -696,7 +697,7 @@ def main() -> None:
         return
     if not a.out:
         ap.error("需要 --out")
-    out = Path(a.out)
+    out = check_out(a.out, INVENTORY, parse_repo_args(a.repos))
     inv = load(out)
     cf = out / "_state" / "closure.yaml"
 
@@ -722,7 +723,9 @@ def main() -> None:
     else:
         closure = yaml.safe_load(cf.read_text(encoding="utf-8")) if cf.exists() else {}
         if a.cmd == "publish":
+            refuse_stray(out, INVENTORY)
             publish(out, inv, closure)
+            clear_tmp(out)
         (out / "inventory.md").write_text(render(out, inv, closure).rstrip("\n") + "\n", encoding="utf-8")
         print(f"inventory.md：任务 {len(inv.get('tasks') or [])} 个")
 

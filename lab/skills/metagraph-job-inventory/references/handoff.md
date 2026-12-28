@@ -9,6 +9,33 @@ metagraph-job-inventory  ◀──  feedback.yaml（可选材料）──  metag
 
 格式遵循统一的清单规范：一个文件头表，加“发现情况”“对象清单”“待澄清项”三段，表头和列序固定。本文件和 `scripts/contract.py` 在两个 skill 中各有一份，内容必须相同；生成和解析用的是同一段代码。
 
+## 产出目录
+
+两个 skill 使用同一套目录，一个范围一个文件夹：
+
+```text
+<产物根目录>/                       放在代码仓之外，如 <工作区>/metagraph
+  <范围>/                          一起盘点的一组仓，如 library
+    job-inventory/                清单 skill 的产出目录
+      Job.md                      正式清单
+      inventory.md                盘点明细
+      _state/                     扫描结果、清单记录、项目规则 project-rules.yaml
+    job-extract/                  挖掘 skill 的产出目录
+      index.md                    总索引
+      relations.csv  entities.csv 全部关系、全部表
+      feedback.yaml               给清单侧的反馈
+      jobs/  evidence/            标准文档和同名证据文件
+      shared/                     共用单元
+      runs/                       运行汇总
+      _state/                     清单副本、进度、旧版本 history/、草稿 work/<单元>/
+```
+
+- **范围**是一起盘点的一组仓，用应用编码或仓名命名，只用文字、数字、点、横线和下划线。应用仓和它依赖的公共组件仓属于同一个范围；公共组件仓可以出现在几个范围中。
+- 换一组仓就换一个范围名。脚本发现同一范围少了原有的来源会停止，不会覆盖；确实是去掉了来源时加 `--allow-source-change`。
+- 来源编号用仓名，不用 `app`、`repo1` 这类换个仓也成立的叫法。
+- **产出目录只放上面列出的文件。** 自己写的过程脚本、搜索结果和中间表放 `_state/tmp/`；挖掘单个任务时放 `_state/work/<单元>/tmp/`。这两处随时会被清空，不放需要保留的内容。不在代码仓、skill 目录和工作区根目录留下临时文件。
+- 发布清单和生成索引前，脚本会检查有没有约定以外的文件，有就停止并列出。自己写的，删掉或移到 `tmp/`；不是自己写的，先问用户。
+
 ## 对象清单各列
 
 | 列 | 内容 |
@@ -47,7 +74,7 @@ metagraph-job-inventory  ◀──  feedback.yaml（可选材料）──  metag
 
 ## 反馈文件
 
-挖掘产出目录中的 `feedback.yaml`，每项有 `id`、`kind`、`task`、`at`、`text`、`inventory_fingerprint`。
+挖掘产出目录 `job-extract/` 中的 `feedback.yaml`，每项有 `id`、`kind`、`task`、`at`、`text`、`inventory_fingerprint`。
 
 | `kind` | 含义 |
 |---|---|

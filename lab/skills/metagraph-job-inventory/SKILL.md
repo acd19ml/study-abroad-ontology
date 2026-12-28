@@ -22,11 +22,13 @@ description: 从 Java 代码仓找出全部定时任务，产出统一格式的�
 
 ## 步骤
 
+`<产出目录>` 固定为 `<产物根目录>/<范围>/job-inventory`，每组仓一个范围，约定见 [references/handoff.md](references/handoff.md) 的“产出目录”。用户没有指定时，产物根目录用 `<工作区>/metagraph`，范围用应用编码或主仓名，并告诉用户。
+
 记录全部写在 `<产出目录>/_state/inventory.yaml`，字段见 [references/inventory-format.md](references/inventory-format.md)。每步的查证方法见 [references/discovery-procedure.md](references/discovery-procedure.md)。脚本需要 Python 3、PyYAML、git。
 
 1. **扫描**：`python scripts/scan.py --out <产出目录> --repos <仓库编号>=<路径> ... [--rules <项目规则>]`。
    完成标准：每个仓都有快照；受阻文件已看过。
-2. **认时钟**：给 `_state/deps.yaml` 中每个依赖归类，为每个仓写出时钟结论。认出新封装时写成项目规则，回到第 1 步重扫。
+2. **认时钟**：给 `_state/deps.yaml` 中每个依赖归类，为每个仓写出时钟结论。认出新封装时写成项目规则 `_state/project-rules.yaml`，回到第 1 步重扫。
    完成标准：没有“待归类”的依赖；重扫不再得到新封装。
 3. **核实命中**：读代码，给每个命中一个处置；从入口展开子类、注册、分发，确定任务身份。
    完成标准：每个命中都被某条发现记录覆盖。
@@ -36,7 +38,7 @@ description: 从 Java 代码仓找出全部定时任务，产出统一格式的�
    完成标准：每项写明查了什么；没做的保持“未执行”。
 6. **检查与发布**：
    - `python scripts/inventory.py check --out <产出目录> --repos ...`，按报告补查，直到只剩确实无法解决的缺口；
-   - `python scripts/inventory.py publish --out <产出目录>`，生成正式清单 `Job.md` 和明细 `inventory.md`。格式见 [references/handoff.md](references/handoff.md)；自检不通过时不写文件，按提示改记录。
+   - `python scripts/inventory.py publish --out <产出目录>`，生成正式清单 `Job.md` 和明细 `inventory.md`。格式见 [references/handoff.md](references/handoff.md)；自检不通过，或产出目录中有约定以外的文件时不写，按提示处理。发布后 `_state/tmp/` 会被清空。
 
    完成标准：`Job.md` 已写出；向用户报告状态、纳入和待定的数量、触发方式未知的数量，以及全部待澄清项。
 
@@ -53,3 +55,4 @@ description: 从 Java 代码仓找出全部定时任务，产出统一格式的�
 7. 数量对上不等于找全。不为凑数增删任务。
 8. 没有执行的检查写“未执行”。
 9. 产物中不写密钥、个人信息和业务数据。
+10. 过程脚本和中间结果只放 `<产出目录>/_state/tmp/`，不放在产出目录其他位置、代码仓、skill 目录和工作区根目录。

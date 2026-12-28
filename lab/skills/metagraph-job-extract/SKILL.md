@@ -26,30 +26,37 @@ description: 解析定时任务清单 Job.md，逐个任务读代码，按企业
 | `jobs/S2A-TASK-<任务名称>-V1.0.md` | 标准文档：企业通用模板的章节，只用 Markdown | [references/doc-template.md](references/doc-template.md) |
 | `evidence/` 下的同名文件 | 证据文件：每条事实的依据、缺口的原因和技术检查，内部底稿 | [references/evidence-template.md](references/evidence-template.md) |
 
-产出目录另有 `index.md`、`relations.csv`、`entities.csv`（全部表及实体匹配情况）、`shared/`、`runs/`、`feedback.yaml` 和 `_state/`，与清单的产出目录分开。脚本需要 Python 3、PyYAML、git。
+`<产出目录>` 固定为 `<产物根目录>/<范围>/job-extract`，与清单的 `job-inventory` 并列，全部文件和约定见 [references/handoff.md](references/handoff.md) 的“产出目录”。范围名与清单一致；清单不是从这个结构取得的，用应用编码或主仓名。脚本需要 Python 3、PyYAML、git。
+
+## 角色
+
+主 agent 负责清单、进度、分派和收尾，按下面的“步骤”做；挖掘和复核由子 agent 做，一个子 agent 只做一个任务，不同任务并行。何时开、开几个、提示词怎么写，见 [references/subagents.md](references/subagents.md)。**收到提示词要求只挖或只复核一个单元的，按提示词做，不执行“步骤”。**
 
 ## 步骤
 
-1. **弄清概念**：读 [references/concepts.md](references/concepts.md)，再运行 `python scripts/concept_check.py` 作答并用 `--answers` 判分。作答前不看 `concept-check.yaml`。
-   完成标准：全部答对。
+1. **弄清概念**：自己挖任务的才需要，由子 agent 挖时各自做。读 [references/concepts.md](references/concepts.md)，再运行 `python scripts/concept_check.py` 作答并用 `--answers` 判分。作答前不看 `concept-check.yaml`。
+   完成标准：谁挖，谁全部答对。
 2. **固定清单**：`python scripts/progress.py init --state <产出目录>/_state --list <Job.md> --repos <仓库编号>=<路径> ... [--only-purpose 业务]`。
    只取“选择”为“纳入”的任务。`Job.md` 会复制到 `_state/Job.md`，之后只读这一份。输出中的提醒和未完成的检查项记入运行汇总。在 `runs/<运行编号>.md` 写下清单指纹、代码快照、skill 版本、模型和运行类型。续跑、代码变化或标准改版时再读 [references/incremental.md](references/incremental.md)。
    完成标准：`python scripts/progress.py next --state ...` 列出的就是本次要做的单元。
-3. **共用单元**：按 `next` 的顺序逐个处理，内容见 [references/shared-units.md](references/shared-units.md)。
+3. **共用单元**：用 `next --ready` 取可以同时开始的单元，按“单元循环”处理，内容见 [references/shared-units.md](references/shared-units.md)。
    完成标准：`next` 中不再有共用单元。
-4. **任务**：按 `next` 的顺序逐个处理，业务任务在前。一次只做一个任务，步骤见 [references/job-procedure.md](references/job-procedure.md)。
+4. **任务**：同样用 `next --ready`，业务任务在前。先做一个并交用户看过，再并行。每个任务的挖掘步骤见 [references/job-procedure.md](references/job-procedure.md)。
    完成标准：`next` 没有输出。
-5. **收尾**：`python scripts/build_index.py --out <产出目录>`，补全运行汇总：完成、部分完成、失败的单元及原因，反馈项，清单待澄清项对结论的影响，实体编码待匹配的表有多少张。
+5. **收尾**：`python scripts/build_index.py --out <产出目录>`。产出目录中有约定以外的文件时它会停止，按提示清理。它列出的“说法不一致”（同一张表、字段或状态在不同任务中叫法不同），对照代码和登记资料选定一种，把两份文件复制到该任务的草稿目录改好，再执行 `done`；确实是两个意思的，在运行汇总写明。然后补全运行汇总：完成、部分完成、失败的单元及原因，反馈项，清单待澄清项对结论的影响，实体编码待匹配的表有多少张。
    完成标准：向用户说明各状态数量；清单有未完成的检查项或待定对象时，说明这不一定是全部任务。
 
 ## 单元循环
 
-1. `python scripts/progress.py start <单元> --state ...`
-2. 读代码，任务写 `jobs/` 和 `evidence/` 下同名的两份 `.md.tmp`；共用单元只写 `shared/` 下一份。
-3. `python scripts/validate_doc.py jobs/<文件名>.md.tmp --repos <来源>=<路径> ...`，会同时检查证据文件；改到没有错误；警告逐条看过。
+第 1、7 步由主 agent 做，第 2 至 5 步由挖掘的子 agent 做，第 6 步由另一个子 agent 做。
+
+1. `python scripts/progress.py start <单元> --state ...`，会建好草稿目录 `_state/work/<单元>/`。
+2. 读代码，在草稿目录中写：任务写 `jobs/` 和 `evidence/` 下同名的两份 `.md`；共用单元只写 `shared/<单元>.md` 一份。
+3. `python scripts/validate_doc.py <草稿目录>/jobs/<文件名>.md --repos <来源>=<路径> ...`，会同时检查证据文件；改到没有错误；警告逐条看过。
 4. 按 [references/job-procedure.md](references/job-procedure.md) 末尾的“交稿前的核对”对照代码复核，并看证据是否真的支持这句话。脚本只能查格式、位置和部分矛盾，查不了这些。
 5. 用 [references/acceptance-questions.md](references/acceptance-questions.md) 中的问题考这份文档：只看文档作答，答不出又没有写明缺口的，回去补。
-6. 两份文件都去掉 `.tmp`，再执行 `python scripts/progress.py done <单元> --doc jobs/<文件名>.md --state ... --repos ...`。
+6. 复核：用途为“业务”和“待判断”的任务，由没有参与编写的子 agent 复核；有问题退回第 2 步，最多两轮。
+7. `python scripts/progress.py done <单元> --state ... --repos ...`：重新校验，通过后把草稿移到正式位置，并删除草稿目录。不手工往 `jobs/`、`evidence/`、`shared/` 放文件。
 
 做不下去时：`python scripts/progress.py fail <单元> --reason "<原因>" --state ...`，继续下一个。
 
@@ -64,8 +71,9 @@ description: 解析定时任务清单 Job.md，逐个任务读代码，按企业
 7. 代码只能证明“现在这样做”，不能证明“应当这样做”。业务目的查不到就列入待核清单。
 8. 时间按清单给出的证据位置去读原文，注明来源：默认值写明“生效值未知”；时区、是否启用、类型查不到就写“（空）”并列入待核清单，不补猜测值。
 9. “查过没有”写“未发现”，附查过的范围；“缺资料，不知道”写“待核实”，附缺什么。两者不能混用。**代码在手里没读完的，两种都不能写**；“取决于某实现”“详见代码”一律不写。
-10. 发现漏掉的任务、需要拆分或归并的任务、错误的入口，用 `progress.py feedback` 记录，继续当前任务。不改清单，不自行新增任务。
+10. 发现漏掉的任务、需要拆分或归并的任务、错误的入口，用 `progress.py feedback` 记录（子 agent 写在交回的内容里，由主 agent 记录），继续当前任务。不改清单，不自行新增任务。
 11. 规则不只来自 `if else`。SQL 的筛选、关联、更新前提、去重和取数上限凡影响处理哪些数据或结果的，都写成规则。每个条件、公式和赋值在证据文件的规则依据对照表中登记，查清业务含义；规则内容再用业务语言写成完整的句子，不编号，不出现字段名和表达式。见 [references/where-to-look.md](references/where-to-look.md)。
 12. 任务直接读写的实体和表、影响处理行为的配置必须登记；一项都没有时写明查过哪里。配置的当前值没有环境依据就写“未核实”。表名写真实的表，VO、DTO 等 Java 类名要继续找映射。
 13. 分清来源：实体编码、业务对象、产品和任务业务类型只取自登记资料，不从类名、表名推算；代码里的 Entity、BO 类不是实体，也不是业务对象。
 14. 产物中不写密钥、个人信息和业务数据；联系方式只写角色。
+15. 过程脚本和中间结果只放草稿目录的 `tmp/`，主 agent 的放 `_state/tmp/`；不放在产出目录其他位置、代码仓、skill 目录和工作区根目录。

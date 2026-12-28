@@ -42,7 +42,7 @@
 - 读到却没有使用的参数不列；
 - 运行时读取的配置不是参数，登记在 10.2；控制整个任务的开关另写 `switchConfig`。
 
-发现清单当作分派依据的参数其实只影响范围，用反馈提出“粒度调整”。
+发现清单当作分派依据的参数其实只影响范围，反馈“粒度调整”。
 
 ## 失败
 
@@ -89,7 +89,7 @@
 
 ## 找其他写入方
 
-处理的状态也可能被别的任务、消息处理或页面修改。用 `python scripts/search_writers.py` 搜索，并写明搜了哪些仓。多个任务共用同一张表时，用 `progress.py add-shared table-<表名> --type table` 建共用单元。
+处理的状态也可能被别的任务、消息处理或页面修改。用 `python scripts/search_writers.py` 搜索，并写明搜了哪些仓。多个任务共用同一张表时，建共用单元 `table-<表名>`：子 agent 写在交回的内容里，由主 agent 执行 `progress.py add-shared table-<表名> --type table`。
 
 ## 交稿前的核对
 
