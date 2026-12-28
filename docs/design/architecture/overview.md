@@ -479,7 +479,7 @@ flowchart TB
 | 引入 Redis：PostgreSQL 为准，Redis 只加速和传递消息 | ADR 0008、Q-287、Q-288 |
 | 登录、Docker Compose 加 Nginx、租约与重试、备份 | Q-197 |
 
-方向见 ADR 0003 第 3 节。全部检查由一条命令 `scripts/gate` 运行，任一拦截即退出非零；`scripts/install-hooks` 装进本地提交前钩子，不接持续集成。
+方向见 ADR 0003 第 3 节。全部检查由一条命令 `scripts/gate` 运行，任一拦截即退出非零；`scripts/install-hooks` 装进本地提交前钩子，不接持续集成。`lab/` 是独立的试验，不在这些检查内：提交的文件全在 `lab/` 时，钩子只跑 `lab/` 的测试和文档检查。
 
 | 检查 | 内容 | 验证的质量场景 |
 |---|---|---|

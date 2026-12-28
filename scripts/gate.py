@@ -1,11 +1,13 @@
 """合入门禁。一条命令跑完全部检查，任一拦截即退出非零。
 
 本项目没有持续集成服务：由本地运行和提交前钩子（scripts/install-hooks）调用。未启用的检查报“未启用”，不报通过。
+钩子带 --staged：要提交的文件全在 lab/ 时，只跑 lab/ 的测试和文档检查；其他情况，以及直接运行本命令，都跑全部。
 """
 from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -40,7 +42,37 @@ def run_together(checks, meanwhile):
     return out
 
 
+def staged():
+    """这次要提交的文件，改名算一删一增。钩子中 git 已指明用哪个暂存区，--only 提交也准确。"""
+    r = subprocess.run(["git", "diff", "--cached", "--name-only", "--no-renames", "-z"], cwd=ROOT, capture_output=True, text=True, check=True)
+    return [f for f in r.stdout.split("\0") if f]
+
+
+def lab_only(files):
+    return bool(files) and all(f.startswith("lab/") for f in files)
+
+
+def lab_checks():
+    """lab/ 中受 Git 管理的全部测试。各目录有同名模块，所以每个文件单独一个进程；用例多的文件再分份同时跑。"""
+    listed = subprocess.run(["git", "ls-files", "-z", "lab"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\0")
+    checks = []
+    for f in (f for f in listed if re.fullmatch(r"test_.*\.py", Path(f).name) and (ROOT / f).exists()):
+        names = re.findall(r"^\s*def (test_\w+)", (ROOT / f).read_text(encoding="utf-8"), re.M)
+        n = max(1, min(TEST_SHARES, len(names) // 5))
+        for i in range(n):  # -k 按子串匹配：名称互相包含时只会多跑，不会漏
+            pick = ["-k", " or ".join(names[i::n])] if n > 1 else []
+            checks.append((f"{f}（第 {i + 1}/{n} 份）", [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", f, *pick], ROOT, None))
+    # 钩子中的 GIT_INDEX_FILE 等指向本仓库；lab 的测试会在临时仓库里用 git，不能带过去
+    for k in [k for k in os.environ if k.startswith("GIT_")]:
+        del os.environ[k]
+    run_together(checks, documents)
+
+
 def main():
+    if "--staged" in sys.argv[1:] and lab_only(staged()):
+        print("只改了 lab/：只跑 lab/ 的测试和文档检查")
+        lab_checks()
+        return 1 if blocked else 0
     py = sys.executable
     checks = [("模型校验", [py, "model/validate.py"], ROOT, lambda r: "错误 0 条" in r.stdout)]
     checks += [(f"生成物与模型一致（{gen}）", [py, f"model/{gen}.py", "--check"], ROOT, None) for gen in ("tables", "states", "projection", "metamodel")]

@@ -13,3 +13,11 @@ def test_the_way_an_activity_is_carried_out_agrees_with_the_grants():
     assert executors(P, Grants.of(raw), {human, system}) == []
     assert [human in x for x in executors(P, Grants.of({**raw, "permissions": {"box:do": {"name": "做"}}}), {human, system})] == [True]
     assert [system in x for x in executors(P, Grants.of({**raw, "system": []}), {human, system})] == [True]
+
+
+def test_only_a_commit_wholly_inside_lab_skips_the_product_checks():
+    from scripts.gate import lab_only
+    assert lab_only(["lab/skills/a.py", "lab/designs/方案.md"])
+    assert not lab_only(["lab/skills/a.py", "server/main.py"])
+    assert not lab_only(["laboratory/a.py"])
+    assert not lab_only([])  # 没有文件（如只改提交信息）时跑全部
