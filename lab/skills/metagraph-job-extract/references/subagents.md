@@ -47,7 +47,7 @@
 先完整阅读，目录为 〈skill 目录〉：
 - SKILL.md 的“硬规则”一节，其余各节是主 agent 的工作，不用做；
 - references/ 下的 concepts.md、job-procedure.md、routes.md、where-to-look.md、
-  extension-dims.md、doc-template.md、evidence-template.md、acceptance-questions.md。
+  extension-dims.md、doc-template.md、evidence-template.md、human-notes.md、acceptance-questions.md。
 读完 concepts.md 后运行 python scripts/concept_check.py 作答并判分，全部答对再开始。
 作答前不看 concept-check.yaml。
 
@@ -56,6 +56,7 @@
 - 来源：〈来源编号=绝对路径，基线〉，每个一行
 - 已完成的共用单元：〈文件路径；没有写“无”〉，直接引用，不重写
 - 登记资料：〈路径；没有写“无”〉
+- 人工说明：〈有 / 无〉。有的按 human-notes.md 用脚本分两步看，不直接打开 _state/human/ 和原文件
 - 运行信息：run_id 〈〉，inventory_fingerprint 〈〉，skill_version 〈〉
 - 旧文档、已有草稿或复核问题：〈路径或内容；没有写“无”〉
 
@@ -99,13 +100,14 @@
 这时不打开证据文件和代码。答不出、文档又没有写明缺口的，记为问题。
 
 第二步，阅读 〈skill 目录〉 下 SKILL.md 的“硬规则”，以及 references/ 下的 concepts.md、
-routes.md、where-to-look.md、evidence-template.md，和 job-procedure.md 的“交稿前的核对”。
+routes.md、where-to-look.md、evidence-template.md、human-notes.md，和 job-procedure.md 的“交稿前的核对”。
 再打开证据文件 〈草稿目录〉/evidence/〈同名〉.md 和代码 〈来源编号=绝对路径，基线〉，先查登记，再查文档：
 - 运行 python scripts/code_points.py 〈证据文件〉 --repos 〈来源编号=路径〉 --skipped，
   看自动略过的调用里有没有不该略过的；脚本列不出的写法自己从入口追一遍；
 - 逐行看登记表：写“无关”“终点”“不是规则”“原文自明”的理由成不成立，含义来源是否真的说明了这个含义；
 - 逐条看规则内容有没有漏掉登记表中的条件；
 - 每个 catch、每个没有捕获的调用，失败后影响到哪里，文档写得对不对；
+- 有人工说明对照表的，看每个结果对不对：“一致”的临界值和范围是否真的相同，“没找到”的自己到代码中再找一遍；
 - 逐条看“警告处理”的保留理由；
 - 找出代码里有答案却写成“待核实”的地方。
 

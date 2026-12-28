@@ -6,7 +6,9 @@ are identical. The format is described in references/handoff.md.
 """
 from __future__ import annotations
 
+import csv
 import hashlib
+import io
 import json
 import os
 import re
@@ -40,6 +42,7 @@ SOURCE_COLS = ["检查项 ID", "来源别名与基线", "检查结果", "缺口�
 OBJECT_COLS = ["对象 ID", "类型", "名称", "所属范围", "来源标识", "证据位置", "选择", "备注"]
 QUESTION_COLS = ["问题 ID", "关联对象或检查项", "需要确认的事实", "处理结果"]
 CODE_FILE = re.compile(r"\.(java|kt|groovy|scala|cj|py|sh|sql|prc|pck|pkb|pks)$", re.I)
+HUMAN_LIST, HUMAN_NOTE = "人工清单", "人工说明"  # a list people keep; the note in Job.md that says which row describes a task
 SECTIONS = ["## 一、发现情况", "## 二、对象清单", "## 三、待澄清项"]
 
 
@@ -129,7 +132,14 @@ def parse_job_md(text: str) -> tuple[dict, list[str]]:
         first = next((e for e in evidence if CODE_FILE.search(e["path"])), evidence[0] if evidence else {})
         if r["选择"] == "纳入" and not (first.get("anchor") and any(s["id"] == first.get("source") and s["snapshot"] for s in sources)):
             errors.append(f"{where}：选择为纳入，证据位置中须有入口（检查项@代码文件#入口），且该检查项有基线")
-        objects.append({"id": i, "name": r["名称"], "scope": r["所属范围"], "app": r["来源标识"].partition(":")[0], "key": r["来源标识"],
+        human = []
+        for x in filter(None, note.get(HUMAN_NOTE, "").split("，")):
+            m = re.fullmatch(r"(\S+?)@第 (\d+) 行", x.strip())
+            if m and m[1] in by_check:
+                human.append((by_check[m[1]]["id"], int(m[2])))
+            else:
+                notes.append(f"{i} 的{HUMAN_NOTE}“{x}”应为 检查项@第 N 行，已忽略")
+        objects.append({"id": i, "human": human, "name": r["名称"], "scope": r["所属范围"], "app": r["来源标识"].partition(":")[0], "key": r["来源标识"],
                         "evidence": evidence, "repo": first.get("source"), "entry_path": first.get("path"), "entry": first.get("anchor"),
                         "choice": r["选择"], "note": note, "purpose": note.get("用途") if note.get("用途") in PURPOSES else "待判断",
                         "timing": next((t for t, label in TRIGGER_LABELS.items() if label == note.get("触发方式")), TRIGGER_UNKNOWN),
@@ -155,6 +165,21 @@ def parse_job_md(text: str) -> tuple[dict, list[str]]:
     return {"head": head, "sources": sources, "objects": objects, "questions": questions}, notes
 
 
+def table_records(text: str) -> list[dict]:
+    """Rows of a CSV or tab-separated export: {row: number among the records, header not counted, lines: "a-b" in the file, cells}."""
+    text = text.lstrip("\ufeff")
+    first = text.partition("\n")[0]
+    reader = csv.reader(io.StringIO(text, newline=""), delimiter=max(",\t;", key=first.count))
+    head, out, start = None, [], 1
+    for cells in reader:
+        if head is None:
+            head = [" ".join(c.split()) for c in cells]
+        elif any(c.strip() for c in cells):
+            out.append({"row": len(out) + 1, "lines": f"{start}-{reader.line_num}", "cells": dict(zip(head, [c.strip() for c in cells] + [""] * len(head)))})
+        start = reader.line_num + 1
+    return out
+
+
 # ---------- output layout ----------
 
 INVENTORY, EXTRACT = "job-inventory", "job-extract"  # <产物根目录>/<范围>/<one of these>
@@ -162,8 +187,8 @@ SCOPE = re.compile(r"[^\W_][\w.-]*")
 _DOC = r"S2A-TASK-[^/]+\.md"
 LAYOUT = {
     INVENTORY: r"Job\.md|inventory\.md|_state/(?:(?:scan|deps|inventory|closure|project-rules)\.yaml|(?:files|hits)\.jsonl|tmp/.+)",
-    EXTRACT: rf"index\.md|relations\.csv|entities\.csv|feedback\.yaml|(?:jobs|evidence)/{_DOC}|shared/[^/]+\.md|runs/[^/]+\.md"
-             rf"|_state/(?:(?:Job\.md|progress\.yaml|dependency-index\.yaml)|history/(?:jobs|evidence)/{_DOC}|tmp/.+"
+    EXTRACT: rf"index\.md|relations\.csv|entities\.csv|human-questions\.csv|feedback\.yaml|(?:jobs|evidence)/{_DOC}|shared/[^/]+\.md|runs/[^/]+\.md"
+             rf"|_state/(?:(?:Job\.md|progress\.yaml|dependency-index\.yaml)|human/[^/]+\.txt|history/(?:jobs|evidence)/{_DOC}|tmp/.+"
              r"|work/[^/]+/(?:(?:jobs|evidence|shared)/[^/]+\.md|tmp/.+))",
 }
 

@@ -1,7 +1,7 @@
 # metagraph-job-inventory（给维护者看）
 
-- skill 版本：0.6
-- 依据《定时任务语义抽取 skill 设计方案》v0.27 的发现部分。
+- skill 版本：0.7
+- 依据《定时任务语义抽取 skill 设计方案》v0.29 的发现部分。
 - 与 `metagraph-job-extract` 解耦，只通过 `Job.md` 传递，见 [references/handoff.md](references/handoff.md)。
 
 | 文件 | 作用 |
@@ -11,6 +11,11 @@
 | `scripts/contract.py` | `Job.md` 的生成与解析、产出目录约定、公共函数，与另一 skill 中的副本完全相同 |
 | `references/clock-rules.yaml` | 通用时钟规则和反查规则 |
 | `references/inventory-format.md` | 记录字段；取值改动时同步改 `inventory.py` |
+
+## 0.7 的变化
+
+- `Job.md` 的备注新增“人工说明”，写明人工清单中哪一行说明这个任务。只写位置，不抄内容。
+- 导入时表头中的换行按空格处理；`row` 仍是记录序号，不含表头。
 
 ## 0.6 的变化
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build index.md, relations.csv, entities.csv and _state/dependency-index.yaml from the finished documents.
+"""Build index.md, relations.csv, entities.csv, human-questions.csv and _state/dependency-index.yaml from the finished documents.
 
 Refuses while the output holds files outside the layout, and lists names that differ between tasks.
 
@@ -15,6 +15,7 @@ import yaml
 
 from common import PURPOSES, all_records, read_doc
 from contract import EXTRACT, TRIGGER_REF, TRIGGER_UNKNOWN, check_out, clear_tmp, refuse_stray
+from human_notes import questions
 from standard import ASSETS, TaskDoc, rows as items_of
 
 
@@ -31,9 +32,9 @@ def main() -> None:
         state = yaml.safe_load(pp.read_text(encoding="utf-8")) or {}
         progress = state.get("units", {})
 
-    jobs, shared, deps, relations, tables, wording = [], [], {}, [], [], {}
+    jobs, shared, deps, relations, tables, wording, asked = [], [], {}, [], [], {}, []
     for p in all_records(out):
-        fm, _ = read_doc(p)
+        fm, body = read_doc(p)
         uid = fm.get("unit_id")
         deps[uid] = fm.get("evidence") or []
         names = fm.get("names") or {}
@@ -61,6 +62,7 @@ def main() -> None:
             tables += [{"表名": e["tableName"], "业务名称": e["名称"], "实体编码": e["entityCode"] or "待匹配", "任务编码": task.get("code"),
                         "清单编号": uid, "读写": e["读写"], "主实体": e["主实体"], "作用": e["角色与识别依据"]}
                        for e in items_of(task, "relatedEntities")]
+            asked += [{"清单编号": uid, "任务名称": task.get("name", ""), **q} for q in questions(fm, body)]
             jobs.append(row)
         else:
             row.update(type=fm.get("unit_type", ""))
@@ -80,7 +82,14 @@ def main() -> None:
         w.writeheader()
         w.writerows(sorted(tables, key=lambda r: (str(r["表名"]), str(r["清单编号"]))))
 
+    with (out / "human-questions.csv").open("w", encoding="utf-8", newline="") as f:  # what only people can settle
+        w = csv.DictWriter(f, ["清单编号", "任务名称", "人工说明", "原话", "情况", "代码情况", "请确认"])
+        w.writeheader()
+        w.writerows(asked)
+
     banner = []
+    if asked:
+        banner += [f"> 有 {len(asked)} 个问题要请业务确认，见 [问题清单](human-questions.csv)。", ""]
     if unmatched := {r["表名"] for r in tables if r["实体编码"] == "待匹配"}:
         banner += [f"> 有 {len(unmatched)} 张表的实体编码待匹配，见 [表清单](entities.csv)。", ""]
     if state.get("unfinished_checks"):

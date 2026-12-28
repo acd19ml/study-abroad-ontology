@@ -569,6 +569,86 @@ class Flow(unittest.TestCase):
         self.assertIn("待定 1 个", run(SEM / "progress.py", "init", "--state", state, "--list", self.inv / "Job.md"))
         self.assertNotIn("JOB-0003", run(SEM / "progress.py", "next", "--state", state))
 
+    def test_human_list_is_compared_after_reading_the_code(self):
+        """A list kept by people: matched to tasks by the inventory, shown in two steps, and every statement answered."""
+        listing = self.root / "people.txt"
+        detail = '"场景1：更新书架，书架没有关闭，\n并且藏书超过 10 本"'
+        listing.write_text(f"任务名称\t地址\t负责人\t\"关键表\n(中文名)\"\t功能详情\n旧任务\tx/old\t张三\t—\t无\n书架同步\tx/sync?arg=shelfJob\t张三\t书架缓存\t{detail}\n", encoding="utf-8")
+        inv = self.inventory()
+        inv["materials"] = [{"id": "MAT-1", "kind": "人工清单", "location": "people.txt"}]
+        self.save(inv)
+        run(INV / "inventory.py", "import-platform", "--out", self.inv, "--csv", listing, "--material", "MAT-1", "--url-col", "地址", "--name-col", "任务名称")
+        inv = yaml.safe_load((self.inv / "_state/inventory.yaml").read_text(encoding="utf-8"))
+        inv["reconcile"][0].update(verdict="仅有聚合描述", reason="停用")
+        inv["reconcile"][1].update(verdict="已对应", refs=["JOB-0001"], reason="一致")
+        self.save(inv)
+        self.check(0)
+        job_md = self.publish()
+        listed, fp = self.listed(job_md)
+        self.assertEqual([o["human"] for o in listed["objects"]], [[("MAT-1", 2)], []])
+
+        state = self.sem / "_state"
+        init = ("init", "--state", state, "--list", job_md)
+        self.assertIn("没有提供人工清单 MAT-1", run(SEM / "progress.py", *init))
+        given = (*init, "--human", f"MAT-1={listing}", "--detail-col", "功能详情", "--hide-col", "负责人")
+        self.assertIn("没有列", run(SEM / "progress.py", *init, "--human", f"MAT-1={listing}", "--detail-col", "详情", code=1))
+        run(SEM / "progress.py", *given)
+        clues = run(SEM / "human_notes.py", "clues", "JOB-0001", "--state", state)
+        self.assertIn("关键表 (中文名)：书架缓存", clues)
+        self.assertNotIn("张三", clues)
+        self.assertNotIn("没有关闭", clues)
+        self.assertIn("没有人工说明", run(SEM / "human_notes.py", "clues", "JOB-0002", "--state", state))
+
+        # the description is withheld until everything read is registered
+        record = self.record(fp, listed["sources"][0]["snapshot"])
+        show = lambda text, code=0: run(SEM / "human_notes.py", "detail", self.write_unit(self.task_doc(), text).parent.parent / "evidence" / "S2A-TASK-书架缓存自动更新-V1.0.md", "--repos", *self.repos, code=code)
+        partly = "".join(l for l in record.splitlines(True) if not l.startswith("| E-1:4 |"))
+        self.assertNotIn("藏书", show(partly, 1))
+        self.assertIn("| MAT-1:2 | 并且藏书超过 10 本 |  |  |  |", show(record))
+
+        def errors(*rows, gap="", doc=self.task_doc(), source="原文自明"):
+            table = "\n| 人工说明 | 原话 | 对照结果 | 代码情况 | 去向 |\n|---|---|---|---|---|\n" + "".join(f"| MAT-1:2 | {r} |\n" for r in rows)
+            text = record.replace("## 4 证据明细", table + "## 4 证据明细").replace("| 平台登记 | 间隔的单位 |\n", "| 平台登记 | 间隔的单位 |\n" + gap)
+            path = self.write_unit(doc, text.replace("跳过关闭的书架 | 原文自明", f"跳过关闭的书架 | {source}"))
+            return "\n".join(json.loads(run(SEM / "validate_doc.py", path, "--repos", *self.repos, code=None))["errors"])
+        self.assertIn("没有对照：场景1", errors())
+        same = "场景1：更新书架，书架没有关闭 | 一致 | E-1:4 相同 | RULE_LIB_SHELF_OPEN"
+        out = errors(same, "藏书超过 9 本 | 一致 | E-1:4 | 04章一")
+        self.assertIn("没有这句原话：藏书超过 9 本", out)
+        self.assertIn("没有对照：并且藏书超过10本", out)
+        told = lambda *items: self.task_doc().replace("| 间隔的单位 | 不能回答多久一次 | 平台方 |\n", "| 间隔的单位 | 不能回答多久一次 | 平台方 |\n" + "".join(f"| {i} | 可能少写了条件 | 业务方 |\n" for i in items))
+        gap = lambda why, at="04章一", item="是否限制藏书数": f"| Q-{len(why)} | {at} | {why} | {item} |\n"
+        absent = "并且藏书超过 10 本 | 代码里没找到 | 查过：全部追踪方法 | 待核：是否限制藏书数"
+        self.assertIn("没有列入第 2 节", errors(same, absent))
+        self.assertIn("原因写“人工说明”", errors(same, absent, gap=gap("业务含义"), doc=told("是否限制藏书数")))
+        self.assertEqual(errors(same, absent, gap=gap("人工说明"), doc=told("是否限制藏书数")), "")
+        self.assertIn("写出证据编号", errors(same, "并且藏书超过 10 本 | 冲突 | 代码是 5 本 | 04章一；待核：是否限制藏书数", gap=gap("人工说明"), doc=told("是否限制藏书数")))
+        self.assertIn("relatedConfigurations", errors(same, "并且藏书超过 10 本 | 环境取值 | E-1:4 读取 | 04章一"))
+        # what cannot be checked is never a rule, and says so
+        out = errors(same, "并且藏书超过 10 本 | 缺源码 | 过程源码不在手里 | RULE_LIB_SHELF_OPEN；待核：是否限制藏书数", gap=gap("缺来源：repo-z"), doc=told("是否限制藏书数"))
+        self.assertIn("不写进规则", out)
+        self.assertIn("人工清单说明，未核实", out)
+        # a meaning known only from people is used, and still asked about
+        both = lambda extra: errors(same, absent, gap=gap("人工说明") + extra, doc=told("是否限制藏书数", "关闭的意思"), source="人工说明 MAT-1:2")
+        self.assertIn("含义只有人工说明支持", both(""))
+        self.assertEqual(both("| Q-9 | RULE_LIB_SHELF_OPEN | 人工说明 | 关闭的意思 |\n"), "")
+
+        run(SEM / "progress.py", "done", "JOB-0001", "--state", state, "--repos", *self.repos)
+        run(SEM / "build_index.py", "--out", self.sem)
+        asked = (self.sem / "human-questions.csv").read_text(encoding="utf-8")
+        self.assertIn("JOB-0001,书架缓存自动更新,MAT-1:2,并且藏书超过 10 本,代码里没找到,查过：全部追踪方法,是否限制藏书数", asked)
+        self.assertIn("关闭的意思", asked)
+        status = lambda: yaml.safe_load((state / "progress.yaml").read_text(encoding="utf-8"))["units"]["JOB-0001"]["status"]
+        # rows that only move change nothing; a rewritten description does
+        old = listing.read_text(encoding="utf-8")
+        listing.write_text(old.replace("旧任务\t", "新增\tx/new\t李四\t—\t无\n旧任务\t", 1), encoding="utf-8")
+        job_md.write_text(job_md.read_text(encoding="utf-8").replace("第 2 行", "第 3 行"), encoding="utf-8")
+        run(SEM / "progress.py", *given)
+        self.assertEqual(status(), "完成")
+        listing.write_text(listing.read_text(encoding="utf-8").replace("10 本", "20 本"), encoding="utf-8")
+        run(SEM / "progress.py", *given)
+        self.assertEqual(status(), "待处理")
+
     def test_edited_job_md_is_still_read(self):
         self.save(self.inventory())
         self.check(0)

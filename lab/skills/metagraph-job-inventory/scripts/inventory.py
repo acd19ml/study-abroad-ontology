@@ -18,9 +18,7 @@ Commands:
 from __future__ import annotations
 
 import argparse
-import csv
 import hashlib
-import io
 import json
 import os
 import re
@@ -33,9 +31,9 @@ from urllib.parse import parse_qsl, urlsplit
 
 import yaml
 
-from contract import (CODE_FILE, EVIDENCE_KINDS, HEAD_KEYS, INVENTORY, OBJECT_COLS, PURPOSES, QUESTION_COLS, SECTIONS, SHARED_TYPES, SOURCE_COLS, TIMINGS, TITLE,
+from contract import (CODE_FILE, EVIDENCE_KINDS, HEAD_KEYS, HUMAN_LIST, HUMAN_NOTE, INVENTORY, OBJECT_COLS, PURPOSES, QUESTION_COLS, SECTIONS, SHARED_TYPES, SOURCE_COLS, TIMINGS, TITLE,
                       TRIGGER_LABELS, TRIGGER_REF, TRIGGER_UNKNOWN, check_out, clear_tmp, content_hash, decode, digest, md_table, parse_job_md, parse_repo_args, part,
-                      read_source, refuse_stray, snapshot, source_key, write_yaml)
+                      read_source, refuse_stray, snapshot, source_key, table_records, write_yaml)
 from scan import rule_files, rules_digest
 
 PLAN_TYPES = {"cron", "固定频率", "固定延迟", "指定时间", "业务日历", "其他", "未知"}
@@ -488,9 +486,7 @@ def known_binding(t: dict, params: dict) -> bool:
 
 
 def import_platform(out: Path, inv: dict, a) -> None:
-    text = decode(Path(a.csv).read_bytes())
-    first = text.splitlines()[0]
-    rows = list(csv.DictReader(io.StringIO(text), delimiter=max(",\t;", key=first.count)))
+    rows = [x["cells"] for x in table_records(decode(Path(a.csv).read_bytes()))]
     for col in filter(None, (a.url_col, a.name_col, a.app_col, *a.keep_col)):
         if rows and col not in rows[0]:
             sys.exit(f"没有列“{col}”，现有列：{list(rows[0])}")
@@ -566,12 +562,16 @@ def job_md(inv: dict, closure: dict, previous: list[dict]) -> str:
 
     # which sources reported which object
     rows: dict[str, list] = {}
+    human: dict[str, list] = {}  # the rows of a list kept by people that describe the task
+    by_hand = {m["id"] for m in materials if m.get("kind") == HUMAN_LIST}
     invalid = sum(f.get("disposition") == "排除" for f in findings.values())
     for r in recs:
         got = {y for x in r.get("refs") or [] for y in ([x] if x in objects else findings.get(x, {}).get("refs") or []) if y in objects}
         invalid += not got
         for x in got:
             rows.setdefault(x, []).append((r["material"], f"第 {r['row']} 行" if r.get("row") else part(r.get("item"))))
+            if r["material"] in by_hand and r.get("row") and r.get("verdict") in ("已对应", "名称或描述差异"):
+                human.setdefault(x, []).append(f"{check[r['material']]}@第 {r['row']} 行")
     mentions = Counter()
     objects_rows = []
     questions = [(p["id"], p["question"]) for p in pending] + [(t["id"], t["question"]) for t in tasks if t.get("question")]
@@ -603,7 +603,7 @@ def job_md(inv: dict, closure: dict, previous: list[dict]) -> str:
             "其他任务名": "，".join(t.get("other_codes") or []),
             "参数作用": "待判断" if t.get("param_role") == "待判断" else "", "情况": t.get("situation"), "处理位置": t["target"], "派活方式": "，".join(route),
             "其他入口": "，".join(t.get("other_entries") or []), "共用": "，".join(f"{shared[s]}/{s}" for s in t.get("shared_units") or []),
-            "待决问题": asked.get(t["id"])})
+            "待决问题": asked.get(t["id"]), HUMAN_NOTE: "，".join(human.get(t["id"], []))})
     for p in pending:
         add(p, source_key(p["app"], p["key"]), [(x["source"], x["locator"]) for x in p["at"]], "待定",
             {"implStatus": "待补充", "情况": p["situation"], "待决问题": asked[p["id"]]})

@@ -4,6 +4,8 @@
 Commands:
   init   --state <产物根目录>/<范围>/job-extract/_state --list Job.md [--only-purpose 业务 ...] [--repos name=path ...]
                                            copy the task list and take the 纳入 rows; unchanged units keep their status
+         [--human MAT-001=<人工清单> --detail-col 功能详情 [--hide-col 分析责任人 ...]]
+                                           also copy a list kept by people; its rows are matched through the note 人工说明
   next   --state DIR [--max-fail 3] [--ready]
                                            list units to process, shared units first, then by purpose; --ready keeps
                                            those that may start now, side by side
@@ -32,8 +34,9 @@ from pathlib import Path
 import yaml
 
 from common import GAP_HEADER, is_task_doc, read_doc, record_path, table_rows
-from contract import (EXTRACT, FEEDBACK_KINDS, PURPOSES, SHARED_TYPES, check_out, check_scope, digest, parse_job_md, parse_repo_args, snapshot,
-                      write_yaml)
+from contract import (EXTRACT, FEEDBACK_KINDS, HUMAN_LIST, HUMAN_NOTE, PURPOSES, SHARED_TYPES, check_out, check_scope, decode, digest, parse_job_md,
+                      parse_repo_args, snapshot, table_records, write_yaml)
+from human_notes import fingerprint, notes as human_notes
 from standard import LISTS, TaskDoc, rows
 
 PENDING, RUNNING, DONE, PARTIAL, FAILED, RETIRED, FILTERED = "待处理", "进行中", "完成", "部分完成", "失败", "已移出", "筛选排除"
@@ -71,7 +74,33 @@ def pinned(state: str) -> dict | None:
     return parse_job_md(p.read_text(encoding="utf-8"))[0] if p.exists() else None
 
 
-def sync(data: dict, state: str, list_file: str, only: list[str], repos: dict, allow: bool) -> str:
+def identity(t: dict) -> dict:
+    """What a task is, as far as mining is concerned. Rows of a list kept by people move about; their text is compared instead."""
+    where = [(s, f"第 {n} 行") for s, n in t["human"]]
+    return {**{k: t[k] for k in KEY_FIELDS}, "note": {k: v for k, v in t["note"].items() if k != HUMAN_NOTE},
+            "evidence": [e for e in t["evidence"] if (e["source"], e["path"]) not in where]}
+
+
+def keep_lists(data: dict, state: Path, given: dict, detail: str, hide: list[str], listed: dict) -> list[str]:
+    """Copy the lists kept by people into _state/human/. Returns what the user should know."""
+    used = {s for t in listed["objects"] for s, _ in t["human"]}
+    for source, path in given.items():
+        if source not in used:
+            sys.exit(f"Job.md 中没有任务的“{HUMAN_NOTE}”指向 {source}；由清单侧登记材料、对账后重新发布")
+        text = decode(Path(path).read_bytes())
+        found = table_records(text)
+        for col in (detail, *hide):
+            if not found or col not in found[0]["cells"]:
+                sys.exit(f"{source} 没有列“{col}”，现有列：{list(found[0]['cells']) if found else []}")
+        to = state / "human" / f"{source}.txt"
+        to.parent.mkdir(parents=True, exist_ok=True)
+        to.write_text(text, encoding="utf-8", newline="")
+        data.setdefault("human", {})[source] = {"file": f"human/{to.name}", "detail": detail, "hide": hide, "digest": digest(text)}
+    lacking = sorted(used - set(data.get("human") or {}))
+    return [f"没有提供{HUMAN_LIST} {'、'.join(lacking)}，对应任务不做人工说明对照；要用时加 --human"] if lacking else []
+
+
+def sync(data: dict, state: str, list_file: str, only: list[str], repos: dict, allow: bool, human: dict, detail: str, hide: list[str]) -> str:
     """Copy Job.md and sync units with it. Later changes to the original do not affect this run until init is run again."""
     text = Path(list_file).read_text(encoding="utf-8")
     new, notes = parse_job_md(text)
@@ -81,6 +110,7 @@ def sync(data: dict, state: str, list_file: str, only: list[str], repos: dict, a
     before = pinned(state)
     if before:
         check_scope(Path(state).resolve().parent, *({s["id"] for s in x["sources"] if s["snapshot"]} for x in (before, new)), allow)
+    notes += keep_lists(data, Path(state), human, detail, hide, new)
     old = {t["id"]: t for t in before["objects"]} if before else {}
     tasks = {t["id"]: t for t in new["objects"] if t["choice"] == "纳入"}
     units, added, changed = data["units"], 0, []
@@ -96,9 +126,13 @@ def sync(data: dict, state: str, list_file: str, only: list[str], repos: dict, a
             u["status"] = PENDING
         if info["type"] != "job":
             continue
-        if uid in old and any(old[uid][k] != tasks[uid][k] for k in KEY_FIELDS):
+        said = fingerprint(human_notes(Path(state), uid, new, data))
+        if uid in old and (identity(old[uid]) != identity(tasks[uid]) or said != u.get("human")):
             changed.append(uid)
             u.update(status=PENDING, fails=0)
+        u.update({"human": said} if said else {})
+        if not said:
+            u.pop("human", None)
         if only and info["purpose"] not in only:
             if u["status"] in (PENDING, FAILED):
                 u["status"] = FILTERED
@@ -180,6 +214,9 @@ def main() -> None:
     ap.add_argument("--state")
     ap.add_argument("--only-purpose", nargs="*", default=[], choices=PURPOSES)
     ap.add_argument("--list")
+    ap.add_argument("--human", nargs="*", default=[], help="<材料编号>=<人工清单文件>")
+    ap.add_argument("--detail-col")
+    ap.add_argument("--hide-col", nargs="*", default=[], help="不给挖掘者看的列，如责任人")
     ap.add_argument("--type", choices=SHARED_TYPES)
     ap.add_argument("--kind", choices=FEEDBACK_KINDS)
     ap.add_argument("--at", default="")
@@ -226,10 +263,15 @@ def main() -> None:
     if a.cmd == "init":
         if not a.list:
             ap.error("init 需要 --list <Job.md>")
+        if a.human and not a.detail_col:
+            ap.error("--human 需要 --detail-col，写明哪一列是详细说明")
+        if any("=" not in x for x in a.human):
+            ap.error("--human 写成 材料编号=文件")
         if Path(a.state).name != "_state":
             ap.error("--state 须为 <产物根目录>/<范围>/job-extract/_state")
         check_out(Path(a.state).resolve().parent, EXTRACT, parse_repo_args(a.repos))
-        msg = sync(data, a.state, a.list, a.only_purpose, parse_repo_args(a.repos), a.allow_source_change)
+        msg = sync(data, a.state, a.list, a.only_purpose, parse_repo_args(a.repos), a.allow_source_change,
+                   dict(x.split("=", 1) for x in a.human), " ".join((a.detail_col or "").split()), [" ".join(x.split()) for x in a.hide_col])
         save(a.state, data)
         print(msg)
     elif a.cmd == "add-shared":

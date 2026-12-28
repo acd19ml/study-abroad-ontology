@@ -23,6 +23,7 @@ from common import (EVIDENCE_KINDS, GAP_HEADER, KEPT_HEADER, METHOD_VALUES, NO_S
                     SHARED_HEADINGS, SHARED_TYPES, STATES, UNPROVEN, content_hash, evidence_ids, is_task_doc,
                     parse_conclusions, parse_evidence_table, parse_repo_args, read_doc, read_source, record_path,
                     section, split_list, table_rows, tier1_codes)
+from human_notes import check as check_human
 from contract import TIMINGS, TRIGGER_REF, TRIGGER_UNKNOWN
 from standard import LOCATION, STANDARD_VERSION, TaskDoc, file_name, rows
 
@@ -254,6 +255,7 @@ def check_task(task: TaskDoc, fm: dict, body: str, conclusions: list[dict], evid
     warnings += book["warnings"]
     missing |= check_basis(task, body, open_facts, book["rows"], (fm.get("run") or {}).get("sources") or {}, repos, errors, warnings)
     check_facts(task, fm, body, conclusions, book["reading"], book["rows"], errors, warnings)
+    errors += check_human(record_path(task.path), fm, body, "\n".join(task.lines), positions, set(open_facts), book["rows"])
     if missing and not str(fm.get("status", "")).startswith("部分完成"):
         errors.append("缺少来源或必填内容，status 须为“部分完成（缺来源）”")
     if fm.get("code") != task.fields.get("code"):

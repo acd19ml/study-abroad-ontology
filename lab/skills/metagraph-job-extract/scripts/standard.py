@@ -121,6 +121,7 @@ def file_name(name: str, version: str) -> str:
 
 class TaskDoc:
     def __init__(self, path: str | Path):
+        self.path = Path(path)
         self.lines = Path(path).read_text(encoding="utf-8").splitlines()
         self.heads: list[tuple[int, int, str]] = []  # (0-based line, level, text), fenced code ignored
         self.errors: list[str] = []  # structure problems met while reading
