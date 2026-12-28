@@ -76,17 +76,17 @@ def pinned(state: str) -> dict | None:
 
 def identity(t: dict) -> dict:
     """What a task is, as far as mining is concerned. Rows of a list kept by people move about; their text is compared instead."""
-    where = [(s, f"第 {n} 行") for s, n in t["human"]]
+    where = [(s, f"第 {n} 行") for s, n, _ in t["human"]]
     return {**{k: t[k] for k in KEY_FIELDS}, "note": {k: v for k, v in t["note"].items() if k != HUMAN_NOTE},
             "evidence": [e for e in t["evidence"] if (e["source"], e["path"]) not in where]}
 
 
 def keep_lists(data: dict, state: Path, given: dict, detail: str, hide: list[str], listed: dict) -> list[str]:
     """Copy the lists kept by people into _state/human/. Returns what the user should know."""
-    used = {s for t in listed["objects"] for s, _ in t["human"]}
+    used = {s for t in listed["objects"] for s, *_ in t["human"]}
     for source, path in given.items():
         if source not in used:
-            sys.exit(f"Job.md 中没有任务的“{HUMAN_NOTE}”指向 {source}；由清单侧登记材料、对账后重新发布")
+            sys.exit(f"Job.md 中没有任务的“{HUMAN_NOTE}”指向 {source}；行号后面没有任务名的旧写法也不算。由清单侧登记材料、重新导入并对账后发布")
         text = decode(Path(path).read_bytes())
         found = table_records(text)
         for col in (detail, *hide):

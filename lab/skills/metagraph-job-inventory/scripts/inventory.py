@@ -13,7 +13,8 @@ Commands:
   import-platform --out DIR --csv FILE --material MAT-1 --url-col 列名 [--name-col 列名] [--app-col 列名]
                   [--keep-col 列名 ...]     keep plan id, expression, enabled, time zone … with the record
                                             add every row of a platform export to the reconcile records;
-                                            only exact matches on 应用 + 注册名 + 分派参数 + 计划参数 are matched automatically
+                                            only exact matches on 应用 + 注册名 + 分派参数 + 计划参数 are matched automatically;
+                                            run it again with a newer file to renumber the rows and list those that are gone
 """
 from __future__ import annotations
 
@@ -32,8 +33,8 @@ from urllib.parse import parse_qsl, urlsplit
 import yaml
 
 from contract import (CODE_FILE, EVIDENCE_KINDS, HEAD_KEYS, HUMAN_LIST, HUMAN_NOTE, INVENTORY, OBJECT_COLS, PURPOSES, QUESTION_COLS, SECTIONS, SHARED_TYPES, SOURCE_COLS, TIMINGS, TITLE,
-                      TRIGGER_LABELS, TRIGGER_REF, TRIGGER_UNKNOWN, check_out, clear_tmp, content_hash, decode, digest, md_table, parse_job_md, parse_repo_args, part,
-                      read_source, refuse_stray, snapshot, source_key, table_records, write_yaml)
+                      TRIGGER_LABELS, TRIGGER_REF, TRIGGER_UNKNOWN, better_rows, check_out, clear_tmp, content_hash, decode, digest, md_table, parse_job_md, parse_repo_args, part,
+                      read_source, refuse_stray, row_name, snapshot, source_key, table_records, write_yaml)
 from scan import rule_files, rules_digest
 
 PLAN_TYPES = {"cron", "固定频率", "固定延迟", "指定时间", "业务日历", "其他", "未知"}
@@ -311,6 +312,10 @@ def run_checks(out: Path, inv: dict, repos: dict) -> dict:
             bad("原材料对账", f"{r.get('id')} 在代码中没有找到，须登记为待定对象（可用 add-pending）")
         if r.get("verdict") == "已对应" and not r.get("refs"):
             bad("原材料对账", f"{r.get('id')} 写已对应，但没有对应编号")
+        if r.get("gone"):
+            bad("原材料对账", f"{r.get('id')} 已不在最近导入的文件中：{str(r.get('item'))[:80]}；核实后删去这条记录")
+    for msg in wrong_rows(inv):
+        bad("原材料对账", msg)
     for m in materials:
         if m.get("kind") in ("平台任务清单", "任务配置表", "存储过程源码") and not m.get("exported_at"):
             bad("原材料对账", f"{m['id']} 缺少导出日期")
@@ -485,42 +490,94 @@ def known_binding(t: dict, params: dict) -> bool:
     return rest in plans or (not rest and not plans)
 
 
+LINKED = ("已对应", "名称或描述差异")
+
+
+def wrong_rows(inv: dict) -> list[str]:
+    """Rows of a list kept by people that are linked to a task without being about it, or whose number cannot be trusted."""
+    tasks, out = {t["id"]: t for t in inv.get("tasks") or []}, []
+    by_hand = {m["id"] for m in inv.get("materials") or [] if m.get("kind") == HUMAN_LIST}
+    text = lambda r: re.sub(r"^第 \d+ 行 ", "", str(r.get("item"))) + " " + " ".join(text_map(r.get("fields")).values())
+    for m in by_hand:
+        listed = {r["row"]: text(r) for r in inv.get("reconcile") or [] if r.get("material") == m and r.get("row") and not r.get("gone")}
+        for r in inv.get("reconcile") or []:
+            linked = [tasks[x] for x in r.get("refs") or [] if x in tasks]
+            if r.get("material") != m or not r.get("row") or r.get("gone") or r.get("verdict") not in LINKED or not linked:
+                continue
+            if not r.get("name"):
+                out.append(f"{r.get('id')} 第 {r['row']} 行没有任务名，行号可能是旧数法或手工填的；用 import-platform 重新导入")
+                continue
+            for t in [] if r.get("confirmed") else linked:
+                names = " ".join(map(str, [t.get("register") or "", t.get("name") or "", *text_map(t.get("dispatch")).values(), *(t.get("other_codes") or []), *(t.get("other_entries") or [])]))
+                if better := better_rows(str(t.get("entry")), names, text(r), listed):
+                    out.append(f"{r.get('id')} 第 {r['row']} 行（{r['name']}）没有提到 {t['id']} 的入口或注册名，{'、'.join(f'第 {n} 行' for n in better[:5])}提到了；多半配错了行。确实没错的，在记录中写 confirmed: 理由")
+    return out
+
+
+def renumber(inv: dict, material: str, moved: dict[int, int]) -> None:
+    """Pending objects quote the rows they came from."""
+    new = lambda m: f"第 {moved.get(int(m[1]), int(m[1]))} 行"
+    for p in inv.get("pending") or []:
+        for x in p.get("at") or []:
+            if x.get("source") == material:
+                x["locator"] = re.sub(r"第 (\d+) 行", new, str(x["locator"]))
+        p["situation"] = re.sub(rf"(?<={re.escape(material)} )第 (\d+) 行", new, str(p.get("situation") or ""))
+
+
 def import_platform(out: Path, inv: dict, a) -> None:
-    rows = [x["cells"] for x in table_records(decode(Path(a.csv).read_bytes()))]
+    rows = table_records(decode(Path(a.csv).read_bytes()))
     for col in filter(None, (a.url_col, a.name_col, a.app_col, *a.keep_col)):
-        if rows and col not in rows[0]:
-            sys.exit(f"没有列“{col}”，现有列：{list(rows[0])}")
+        if rows and col not in rows[0]["cells"]:
+            sys.exit(f"没有列“{col}”，现有列：{list(rows[0]['cells'])}")
     if a.material not in {m.get("id") for m in inv.get("materials") or []}:
         sys.exit(f"先在 materials 中登记 {a.material}")
     recs = inv.setdefault("reconcile", [])
-    known = {r.get("source_row") for r in recs if r.get("material") == a.material}
-    added = matched = 0
-    for n, row in enumerate(rows, 1):
+    known = {r["source_row"]: r for r in recs if r.get("material") == a.material and r.get("source_row")}
+    seen, moved, added, matched = set(), {}, 0, 0
+    for x in rows:
+        n, row = x["row"], x["cells"]
         url = (row.get(a.url_col) or "").strip()
         label = (row.get(a.name_col) or "").strip() if a.name_col else ""
         app = (row.get(a.app_col) or "").strip() if a.app_col else None
         row_id = "R-" + hashlib.sha1(f"{url}|{label}|{app}".encode()).hexdigest()[:10]
-        if row_id in known:
+        if row_id in seen:
             continue
-        known.add(row_id)
+        seen.add(row_id)
+        rec = known.get(row_id)
+        if rec is None:
+            rec = {"id": f"CMP-{a.material}-{row_id[2:]}", "material": a.material, "row": n, "source_row": row_id, "refs": [], "verdict": None, "reason": ""}
+            recs.append(rec)
+            added += 1
+        elif rec.get("row") not in (None, n):
+            moved[rec["row"]] = n
+        rec.update(row=n, name=row_name(label) or row_name(url), item=f"第 {n} 行 {label} {url}".strip())
+        rec.pop("gone", None)
+        if a.keep_col:
+            rec["fields"] = {c: (row.get(c) or "").strip() for c in a.keep_col}
+        if rec.get("verdict") or rec.get("refs"):
+            continue  # judged before
         name, path, params = platform_key(url)
-        cands = [t for t in inv.get("tasks") or [] if url and name in (t.get("register"), t.get("entry"))
-                 and text_map(t.get("dispatch")).items() <= params.items()]
+        called = lambda t: {str(v) for k in ("register", "entry") if (v := t.get(k))} | {str(t.get("register") or "").rsplit(".", 1)[-1]}  # a type written before the name is not part of it
+        cands = [t for t in inv.get("tasks") or [] if url and name in called(t) and text_map(t.get("dispatch")).items() <= params.items()]
         exact = [t for t in cands if known_binding(t, params) and (t.get("app") == app if app is not None else f"/{t.get('app')}/" in path or CLASS_NAME.fullmatch(url))]
-        rec = {"id": f"CMP-{a.material}-{row_id[2:]}", "material": a.material, "row": n, "source_row": row_id,
-               "item": f"第 {n} 行 {label} {url}".strip(), "refs": [], "verdict": None, "reason": "",
-               **({"fields": {c: (row.get(c) or "").strip() for c in a.keep_col}} if a.keep_col else {})}
+        ids = "，".join(t["id"] for t in cands)
         if len(exact) == 1:
             rec.update(refs=[exact[0]["id"]], verdict="已对应", reason="应用、注册名、分派参数和计划参数完全一致")
             matched += 1
         elif cands and not any(known_binding(t, params) for t in cands):
-            rec["reason"] = "入口对得上，但清单中没有这组计划参数：" + "，".join(t["id"] for t in cands)
+            rec["reason"] = f"入口对得上，但清单中没有这组计划参数：{ids}"
+        elif len(cands) == 1:
+            rec["reason"] = f"只有应用名写法不同，注册名和参数一致，核实是同一应用后写已对应：{ids}"
         elif cands:
-            rec["reason"] = "候选（须核实应用或参数）：" + "，".join(t["id"] for t in cands)
-        recs.append(rec)
-        added += 1
+            rec["reason"] = f"候选（须核实应用或参数）：{ids}"
+    renumber(inv, a.material, moved)
+    gone = [r for i, r in known.items() if i not in seen]
+    for r in gone:
+        r["gone"] = True
     write_yaml(out / "_state" / "inventory.yaml", inv)
-    print(f"导入 {added} 行，自动对应 {matched} 行，其余 {added - matched} 行待判断")
+    print(f"导入 {added} 行，自动对应 {matched} 行，其余 {sum(not r.get('verdict') for r in recs if r.get('material') == a.material)} 行待判断；行号按表头为第 1 行数，更新 {len(moved)} 行")
+    if gone:
+        print("不在这份文件中的旧记录：", *(r["item"] for r in gone), "核实后删去；改了名称或地址的，把原来的判断搬到新记录", sep="\n  ")
 
 
 def add_pending(out: Path, inv: dict, searched: str) -> None:
@@ -566,12 +623,14 @@ def job_md(inv: dict, closure: dict, previous: list[dict]) -> str:
     by_hand = {m["id"] for m in materials if m.get("kind") == HUMAN_LIST}
     invalid = sum(f.get("disposition") == "排除" for f in findings.values())
     for r in recs:
+        if r.get("gone"):
+            continue
         got = {y for x in r.get("refs") or [] for y in ([x] if x in objects else findings.get(x, {}).get("refs") or []) if y in objects}
         invalid += not got
         for x in got:
             rows.setdefault(x, []).append((r["material"], f"第 {r['row']} 行" if r.get("row") else part(r.get("item"))))
-            if r["material"] in by_hand and r.get("row") and r.get("verdict") in ("已对应", "名称或描述差异"):
-                human.setdefault(x, []).append(f"{check[r['material']]}@第 {r['row']} 行")
+            if r["material"] in by_hand and r.get("row") and r.get("name") and r.get("verdict") in LINKED:
+                human.setdefault(x, []).append(f"{check[r['material']]}@第 {r['row']} 行（{r['name']}）")
     mentions = Counter()
     objects_rows = []
     questions = [(p["id"], p["question"]) for p in pending] + [(t["id"], t["question"]) for t in tasks if t.get("question")]
@@ -650,6 +709,8 @@ def publish(out: Path, inv: dict, closure: dict) -> None:
         sys.exit("清单没有检查过，或检查后又有改动：先运行 check")
     if closure["status"] == "核验失败":
         sys.exit("清单核验失败，修复前不能发布")
+    if wrong := wrong_rows(inv):
+        sys.exit("人工清单的行号有问题，没有发布：\n  " + "\n  ".join(wrong))
     target = out / "Job.md"
     previous = parse_job_md(target.read_text(encoding="utf-8"))[0]["objects"] if target.exists() else []
     text = job_md(inv, closure, previous)

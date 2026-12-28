@@ -134,11 +134,11 @@ def parse_job_md(text: str) -> tuple[dict, list[str]]:
             errors.append(f"{where}：选择为纳入，证据位置中须有入口（检查项@代码文件#入口），且该检查项有基线")
         human = []
         for x in filter(None, note.get(HUMAN_NOTE, "").split("，")):
-            m = re.fullmatch(r"(\S+?)@第 (\d+) 行", x.strip())
+            m = re.fullmatch(r"(\S+?)@第 (\d+) 行（(.+)）", x.strip())
             if m and m[1] in by_check:
-                human.append((by_check[m[1]]["id"], int(m[2])))
+                human.append((by_check[m[1]]["id"], int(m[2]), m[3]))
             else:
-                notes.append(f"{i} 的{HUMAN_NOTE}“{x}”应为 检查项@第 N 行，已忽略")
+                notes.append(f"{i} 的{HUMAN_NOTE}“{x}”应为 检查项@第 N 行（任务名），已忽略；没有任务名的是旧写法，分不清行号是否含表头，由清单侧重新导入人工清单后发布")
         objects.append({"id": i, "human": human, "name": r["名称"], "scope": r["所属范围"], "app": r["来源标识"].partition(":")[0], "key": r["来源标识"],
                         "evidence": evidence, "repo": first.get("source"), "entry_path": first.get("path"), "entry": first.get("anchor"),
                         "choice": r["选择"], "note": note, "purpose": note.get("用途") if note.get("用途") in PURPOSES else "待判断",
@@ -166,18 +166,40 @@ def parse_job_md(text: str) -> tuple[dict, list[str]]:
 
 
 def table_records(text: str) -> list[dict]:
-    """Rows of a CSV or tab-separated export: {row: number among the records, header not counted, lines: "a-b" in the file, cells}."""
+    """Rows of a CSV or tab-separated export: {row, lines: "a-b" in the file, cells}.
+
+    row is the number a spreadsheet shows: the header is 1, empty rows count, a line break inside a cell does not.
+    """
     text = text.lstrip("\ufeff")
     first = text.partition("\n")[0]
     reader = csv.reader(io.StringIO(text, newline=""), delimiter=max(",\t;", key=first.count))
     head, out, start = None, [], 1
-    for cells in reader:
+    for n, cells in enumerate(reader, 1):
         if head is None:
             head = [" ".join(c.split()) for c in cells]
         elif any(c.strip() for c in cells):
-            out.append({"row": len(out) + 1, "lines": f"{start}-{reader.line_num}", "cells": dict(zip(head, [c.strip() for c in cells] + [""] * len(head)))})
+            out.append({"row": n, "lines": f"{start}-{reader.line_num}", "cells": dict(zip(head, [c.strip() for c in cells] + [""] * len(head)))})
         start = reader.line_num + 1
     return out
+
+
+def row_name(s: str) -> str:
+    """The name written beside a row number, without the marks that separate values in Job.md; both sides compare this form."""
+    return re.sub(r"[\s；;，,=|（）()]+", " ", s).strip()[:40].strip()
+
+
+def words(s: str) -> set[str]:
+    """Names long enough to tell one task from another."""
+    return {x.lower() for x in re.findall(r"[A-Za-z][A-Za-z0-9]{5,}", s)}
+
+
+def better_rows(entry: str, others: str, given: str, rows: dict[int, str]) -> list[int]:
+    """Rows of a list that name this task, when the row given for it does not: it was probably matched to the wrong one."""
+    ours = words(f"{entry} {others}") | {re.sub(r"(?:task|job|handler)$", "", x) for x in words(entry)}
+    held = {n: ours & words(text) for n, text in rows.items()}
+    common = {w for w in ours if sum(w in h for h in held.values()) > max(2, len(held) // 20)}  # an application name tells nothing
+    best = max((len(h - common) for h in held.values()), default=0)
+    return [] if ours & words(given) - common or not best else [n for n, h in held.items() if len(h - common) == best]
 
 
 # ---------- output layout ----------

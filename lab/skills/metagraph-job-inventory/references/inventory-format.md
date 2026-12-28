@@ -44,7 +44,7 @@ findings:
   - {id: F-001, at: 〈位置〉, how: 〈怎么发现的〉, disposition: 关联任务, refs: [JOB-0001], reason: 〈理由〉, hits: [H-…]}
   - {id: F-002, at: 〈目录〉, how: 反查, disposition: 排除, refs: [], reason: 〈理由〉, covers: [{rule: R03, source: repo-a, path: "src/test/*"}]}
 reconcile:
-  - {id: CMP-001, material: MAT-001, item: 〈原记录〉, refs: [JOB-0001], verdict: 已对应, reason: 〈依据〉}   # 导入时用 --keep-col 保留的列在 fields 中
+  - {id: CMP-001, material: MAT-001, item: 〈原记录〉, refs: [JOB-0001], verdict: 已对应, reason: 〈依据〉}   # 由导入生成，另有 row、name、source_row，不手工改； 导入时用 --keep-col 保留的列在 fields 中
 code_only:                       # 有平台清单时，清单中没有的任务
   - {task: JOB-0003, whereabouts: 暂不能判断, reason: ""}
 shared_units:

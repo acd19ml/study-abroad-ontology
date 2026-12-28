@@ -17,7 +17,7 @@ status: 完成                         # 完成 | 部分完成（缺来源）
 run:
   run_id: 〈运行编号〉
   inventory_fingerprint: 〈Job.md 的指纹，init 时输出〉
-  skill_version: "1.5"
+  skill_version: "1.6"
   standard_version: "0.5"             # 按哪一版标准写的，见 standard-changes.yaml
   sources: {repo-a: 〈快照〉}
 shared_units: [dispatcher-x]

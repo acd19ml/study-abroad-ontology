@@ -550,7 +550,7 @@ class Flow(unittest.TestCase):
         inv = self.inventory()
         inv["materials"] = [{"id": "MAT-1", "kind": "人工清单", "location": "x"}]
         inv["reconcile"] = [{"id": "CMP-1", "material": "MAT-1", "row": 30, "item": "第 30 行 旧任务 /library/cb/old|x", "refs": [], "verdict": "文档提及，代码待匹配", "reason": "搜不到"},
-                            {"id": "CMP-2", "material": "MAT-1", "row": 31, "item": "第 31 行 书架", "refs": ["JOB-0001"], "verdict": "已对应", "reason": "一致"}]
+                            {"id": "CMP-2", "material": "MAT-1", "row": 31, "name": "书架", "item": "第 31 行 书架", "refs": ["JOB-0001"], "verdict": "已对应", "reason": "一致"}]
         self.save(inv)
         self.assertIn("须登记为待定对象", self.check(2))
         run(INV / "inventory.py", "add-pending", "--out", self.inv, "--searched", "已在 app、common 两个仓搜索 old，没有命中")
@@ -585,7 +585,7 @@ class Flow(unittest.TestCase):
         self.check(0)
         job_md = self.publish()
         listed, fp = self.listed(job_md)
-        self.assertEqual([o["human"] for o in listed["objects"]], [[("MAT-1", 2)], []])
+        self.assertEqual([o["human"] for o in listed["objects"]], [[("MAT-1", 3, "书架同步")], []])
 
         state = self.sem / "_state"
         init = ("init", "--state", state, "--list", job_md)
@@ -604,10 +604,10 @@ class Flow(unittest.TestCase):
         show = lambda text, code=0: run(SEM / "human_notes.py", "detail", self.write_unit(self.task_doc(), text).parent.parent / "evidence" / "S2A-TASK-书架缓存自动更新-V1.0.md", "--repos", *self.repos, code=code)
         partly = "".join(l for l in record.splitlines(True) if not l.startswith("| E-1:4 |"))
         self.assertNotIn("藏书", show(partly, 1))
-        self.assertIn("| MAT-1:2 | 并且藏书超过 10 本 |  |  |  |", show(record))
+        self.assertIn("| MAT-1:3 | 并且藏书超过 10 本 |  |  |  |", show(record))
 
         def errors(*rows, gap="", doc=self.task_doc(), source="原文自明"):
-            table = "\n| 人工说明 | 原话 | 对照结果 | 代码情况 | 去向 |\n|---|---|---|---|---|\n" + "".join(f"| MAT-1:2 | {r} |\n" for r in rows)
+            table = "\n| 人工说明 | 原话 | 对照结果 | 代码情况 | 去向 |\n|---|---|---|---|---|\n" + "".join(f"| MAT-1:3 | {r} |\n" for r in rows)
             text = record.replace("## 4 证据明细", table + "## 4 证据明细").replace("| 平台登记 | 间隔的单位 |\n", "| 平台登记 | 间隔的单位 |\n" + gap)
             path = self.write_unit(doc, text.replace("跳过关闭的书架 | 原文自明", f"跳过关闭的书架 | {source}"))
             return "\n".join(json.loads(run(SEM / "validate_doc.py", path, "--repos", *self.repos, code=None))["errors"])
@@ -629,29 +629,36 @@ class Flow(unittest.TestCase):
         self.assertIn("不写进规则", out)
         self.assertIn("人工清单说明，未核实", out)
         # a meaning known only from people is used, and still asked about
-        both = lambda extra: errors(same, absent, gap=gap("人工说明") + extra, doc=told("是否限制藏书数", "关闭的意思"), source="人工说明 MAT-1:2")
+        both = lambda extra: errors(same, absent, gap=gap("人工说明") + extra, doc=told("是否限制藏书数", "关闭的意思"), source="人工说明 MAT-1:3")
         self.assertIn("含义只有人工说明支持", both(""))
         self.assertEqual(both("| Q-9 | RULE_LIB_SHELF_OPEN | 人工说明 | 关闭的意思 |\n"), "")
 
         run(SEM / "progress.py", "done", "JOB-0001", "--state", state, "--repos", *self.repos)
         run(SEM / "build_index.py", "--out", self.sem)
         asked = (self.sem / "human-questions.csv").read_text(encoding="utf-8")
-        self.assertIn("JOB-0001,书架缓存自动更新,MAT-1:2,并且藏书超过 10 本,代码里没找到,查过：全部追踪方法,是否限制藏书数", asked)
+        self.assertIn("JOB-0001,书架缓存自动更新,MAT-1:3,并且藏书超过 10 本,代码里没找到,查过：全部追踪方法,是否限制藏书数", asked)
         self.assertIn("关闭的意思", asked)
         status = lambda: yaml.safe_load((state / "progress.yaml").read_text(encoding="utf-8"))["units"]["JOB-0001"]["status"]
         # rows that only move change nothing; a rewritten description does
         old = listing.read_text(encoding="utf-8")
         listing.write_text(old.replace("旧任务\t", "新增\tx/new\t李四\t—\t无\n旧任务\t", 1), encoding="utf-8")
-        job_md.write_text(job_md.read_text(encoding="utf-8").replace("第 2 行", "第 3 行"), encoding="utf-8")
+        job_md.write_text(job_md.read_text(encoding="utf-8").replace("第 3 行", "第 4 行"), encoding="utf-8")
         run(SEM / "progress.py", *given)
         self.assertEqual(status(), "完成")
         listing.write_text(listing.read_text(encoding="utf-8").replace("10 本", "20 本"), encoding="utf-8")
         run(SEM / "progress.py", *given)
         self.assertEqual(status(), "待处理")
+        # counted without the header, or an old note without a name: nothing is read from the wrong row
+        right = job_md.read_text(encoding="utf-8")
+        job_md.write_text(right.replace("第 4 行（书架同步）", "第 3 行（书架同步）"), encoding="utf-8")
+        self.assertIn("第 3 行（书架同步），这一行是别的任务，它在第 4 行", run(SEM / "progress.py", *given, code=1))
+        job_md.write_text(right.replace("第 4 行（书架同步）", "第 4 行"), encoding="utf-8")
+        self.assertIn("行号后面没有任务名", run(SEM / "progress.py", *given, code=1))
+        job_md.write_text(right, encoding="utf-8")
         # a row that is about another task is not compared, and the inventory side is told
-        job_md.write_text(job_md.read_text(encoding="utf-8").replace("第 3 行", "第 2 行"), encoding="utf-8")
+        job_md.write_text(job_md.read_text(encoding="utf-8").replace("第 4 行（书架同步）", "第 3 行（旧任务）"), encoding="utf-8")
         run(SEM / "progress.py", *given)
-        self.assertIn("MAT-1:2 没有提到本任务的入口或标识，第 3 行提到了", run(SEM / "human_notes.py", "clues", "JOB-0001", "--state", state))
+        self.assertIn("MAT-1:3 没有提到本任务的入口或标识，第 4 行提到了", run(SEM / "human_notes.py", "clues", "JOB-0001", "--state", state))
         fp = self.listed(job_md)[1]
         record = self.record(fp, listed["sources"][0]["snapshot"])
         self.assertIn("多半对错了行", show(record))
@@ -659,8 +666,55 @@ class Flow(unittest.TestCase):
         self.write_unit(self.task_doc(), record)
         done = ("done", "JOB-0001", "--state", state, "--repos", *self.repos)
         self.assertIn("入口或归类有误", run(SEM / "progress.py", *done, code=1))
-        run(SEM / "progress.py", "feedback", "--out", self.sem, "--task", "JOB-0001", "--kind", "入口或归类有误", "--at", "MAT-1:2", "--text", "应为第 3 行")
+        run(SEM / "progress.py", "feedback", "--out", self.sem, "--task", "JOB-0001", "--kind", "入口或归类有误", "--at", "MAT-1:3", "--text", "应为第 4 行")
         run(SEM / "progress.py", *done)
+
+    def test_rows_are_numbered_as_a_spreadsheet_shows_them(self):
+        rows = contract.table_records('名称\t说明\n甲\t"两\n行"\n\n乙\t\n')
+        self.assertEqual([(r["row"], r["cells"]["名称"]) for r in rows], [(2, "甲"), (4, "乙")])
+        self.assertEqual(contract.row_name(" 开票（海外），A=1；x "), "开票 海外 A 1 x")
+
+    def test_hand_made_links_to_the_human_list_are_checked(self):
+        inv = self.inventory()
+        inv["materials"] = [{"id": "MAT-1", "kind": "人工清单", "location": "people.txt"}]
+        inv["tasks"][0].update(register="CorpTask.shelfSync", dispatch={})
+        self.save(inv)
+        listing = self.root / "people.txt"
+        load = lambda: run(INV / "inventory.py", "import-platform", "--out", self.inv, "--csv", listing, "--material", "MAT-1", "--url-col", "地址", "--name-col", "名称")
+        stored = lambda: yaml.safe_load((self.inv / "_state/inventory.yaml").read_text(encoding="utf-8"))
+        shelf, book = "书架同步\t/library/cb/shelfSync\n", "图书同步\t/library/cb/bookSync\n"
+        listing.write_text("名称\t地址\n" + shelf.replace("/library", "/LIB-old") + book, encoding="utf-8")
+        load()
+        first, second = stored()["reconcile"]
+        self.assertEqual((first["verdict"], first["row"], second["row"]), (None, 2, 3))
+        self.assertIn("只有应用名写法不同", first["reason"])  # the prefix of the registered name is no obstacle
+
+        # linked to the next row: neither passes the check nor gets published
+        data = stored()
+        data["reconcile"][0].update(verdict="仅有聚合描述")
+        data["reconcile"][1].update(verdict="已对应", refs=["JOB-0001"], reason="手工")
+        self.save(data)
+        said = "第 3 行（图书同步）没有提到 JOB-0001 的入口或注册名，第 2 行提到了"
+        self.assertIn(said, self.check(2))
+        self.assertIn(said, run(INV / "inventory.py", "publish", "--out", self.inv, code=1))
+        data["reconcile"][1]["confirmed"] = "旧名称"
+        self.save(data)
+        self.check(0)
+        self.assertIn("第 3 行（图书同步）", self.publish().read_text(encoding="utf-8"))
+
+        # a newer file: rows are renumbered, pending objects follow, rows that are gone are listed
+        data["reconcile"][1].update(verdict="文档提及，代码待匹配", refs=[])
+        self.save(data)
+        run(INV / "inventory.py", "add-pending", "--out", self.inv, "--searched", "搜过")
+        listing.write_text("名称\t地址\n新增\tx/new\n" + shelf + book, encoding="utf-8")
+        out = load()
+        self.assertIn("自动对应 1 行", out)
+        self.assertIn("不在这份文件中的旧记录", out)
+        data = stored()
+        self.assertEqual({r["name"]: r["row"] for r in data["reconcile"] if not r.get("gone")}, {"新增": 2, "书架同步": 3, "图书同步": 4})
+        self.assertEqual(data["pending"][0]["at"][0]["locator"], "第 4 行")
+        self.assertIn("MAT-1 第 4 行登记为", data["pending"][0]["situation"])
+        self.assertIn("已不在最近导入的文件中", self.check(2))
 
     def test_edited_job_md_is_still_read(self):
         self.save(self.inventory())

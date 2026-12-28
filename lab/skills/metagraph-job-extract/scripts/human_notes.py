@@ -20,7 +20,7 @@ from pathlib import Path
 import yaml
 
 from common import GAP_HEADER, HUMAN_HEADER, NO_SOURCE, RECORD_HEADINGS, evidence_ids, read_doc, section, split_list, table_rows
-from contract import HUMAN_NOTE, digest, md_row, parse_job_md, parse_repo_args, table_records
+from contract import HUMAN_NOTE, better_rows, digest, md_row, parse_job_md, parse_repo_args, row_name, table_records
 
 SAME, DIFFERENT, ABSENT, UNREADABLE, SETTING = RESULTS = ("一致", "冲突", "代码里没找到", "缺源码", "环境取值")
 MARK = "人工清单说明，未核实"  # stands beside anything the document takes from the list alone
@@ -40,20 +40,9 @@ def state_of(path: str | Path) -> Path | None:
     return None
 
 
-def words(s: str) -> set[str]:
-    """Names long enough to tell one task from another."""
-    return {x.lower() for x in re.findall(r"[A-Za-z][A-Za-z0-9]{5,}", s)}
-
-
 def elsewhere(unit: dict, cells: dict, others: dict[int, dict], skip: set[str]) -> list[int]:
-    """Rows that name this task when the row given for it does not: the row was probably matched to the wrong task."""
-    ours = words(" ".join([str(unit["entry"]), unit["key"], *(v for k, v in unit["note"].items() if k != HUMAN_NOTE)]))
-    ours |= {re.sub(r"(?:Task|Job|Handler)$", "", x, flags=re.I) for x in words(str(unit["entry"]))}
-    held = {n: ours & words(" ".join(v for k, v in c.items() if k not in skip)) for n, c in others.items()}
-    common = {w for w in ours if sum(w in h for h in held.values()) > max(2, len(held) // 20)}  # an application name tells nothing
-    mine = ours & words(" ".join(v for k, v in cells.items() if k not in skip)) - common
-    best = max((len(h - common) for h in held.values()), default=0)
-    return [] if mine or not best else [n for n, h in held.items() if len(h - common) == best]
+    text = lambda c: " ".join(v for k, v in c.items() if k not in skip)
+    return better_rows(str(unit["entry"]), " ".join([unit["key"], *(v for k, v in unit["note"].items() if k != HUMAN_NOTE)]), text(cells), {n: text(c) for n, c in others.items()})
 
 
 def notes(state: Path | None, uid: str, listed: dict | None = None, data: dict | None = None) -> list[dict]:
@@ -67,15 +56,19 @@ def notes(state: Path | None, uid: str, listed: dict | None = None, data: dict |
     listed = listed or parse_job_md((state / "Job.md").read_text(encoding="utf-8"))[0]
     out, read = [], {}
     mine = next((o for o in listed["objects"] if o["id"] == uid), None)
-    for source, row in mine["human"] if mine else []:
+    for source, row, name in mine["human"] if mine else []:
         if source not in lists:
             continue
         kept = lists[source]
         if source not in read:
             read[source] = {r["row"]: r["cells"] for r in table_records((state / kept["file"]).read_text(encoding="utf-8"))}
         cells = read[source].get(row)
-        if cells is None:
-            raise SystemExit(f"{source} 没有第 {row} 行；清单和 Job.md 用的不是同一份")
+        called = lambda c: name in {row_name(v) for v in c.values()}
+        if cells is None or not called(cells):
+            at = [f"第 {n} 行" for n, c in read[source].items() if called(c)]
+            raise SystemExit(f"{uid} 的{HUMAN_NOTE}写的是 {source} 第 {row} 行（{name}），这一行{'不存在' if cells is None else '是别的任务'}"
+                             + (f"，它在{'、'.join(at)}" if at else "，整份清单中也没有这个名称")
+                             + "；行号按表头为第 1 行数。人工清单与 Job.md 用的不是同一份，或行号是手工填的，由清单侧重新导入后发布")
         better = elsewhere(mine, cells, read[source], {kept["detail"], *kept["hide"]})
         out.append({"ref": f"{source}:{row}", "better": [f"第 {n} 行" for n in better], "detail": cells.get(kept["detail"], ""),
                     "clues": {k: " ".join(v.split()) for k, v in cells.items() if k and v and k != kept["detail"] and k not in kept["hide"]}})
