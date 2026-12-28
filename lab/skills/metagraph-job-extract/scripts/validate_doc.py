@@ -227,7 +227,7 @@ def validate(path: str, repos: dict) -> dict:
     required += ["code", "entry", "purpose", "timing", "in_use", "shared_units"] if is_job else ["names"]
     errors += [f"文件头缺少 {k}" for k in required if k not in fm]
     run = fm.get("run") or {}
-    errors += [f"文件头 run 缺少 {k}" for k in ("run_id", "inventory_fingerprint", "skill_version", "model", "sources") if k not in run]
+    errors += [f"文件头 run 缺少 {k}" for k in ("run_id", "inventory_fingerprint", "skill_version", "sources") if k not in run]
     evidence = {str(e.get("id")): e for e in fm.get("evidence") or []}
     if len(evidence) != len(fm.get("evidence") or []):
         errors.append("文件头 evidence 有重复或缺失的编号")

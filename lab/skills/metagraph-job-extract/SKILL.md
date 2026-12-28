@@ -37,7 +37,7 @@ description: 解析定时任务清单 Job.md，逐个任务读代码，按企业
 1. **弄清概念**：自己挖任务的才需要，由子 agent 挖时各自做。读 [references/concepts.md](references/concepts.md)，再运行 `python scripts/concept_check.py` 作答并用 `--answers` 判分。作答前不看 `concept-check.yaml`。
    完成标准：谁挖，谁全部答对。
 2. **固定清单**：`python scripts/progress.py init --state <产出目录>/_state --list <Job.md> --repos <仓库编号>=<路径> ... [--only-purpose 业务]`。
-   只取“选择”为“纳入”的任务。`Job.md` 会复制到 `_state/Job.md`，之后只读这一份。输出中的提醒和未完成的检查项记入运行汇总。在 `runs/<运行编号>.md` 写下清单指纹、代码快照、skill 版本、模型和运行类型。续跑、代码变化或标准改版时再读 [references/incremental.md](references/incremental.md)。
+   只取“选择”为“纳入”的任务。`Job.md` 会复制到 `_state/Job.md`，之后只读这一份。输出中的提醒和未完成的检查项记入运行汇总。在 `runs/<运行编号>.md` 写下清单指纹、代码快照、skill 版本和运行类型。续跑、代码变化或标准改版时再读 [references/incremental.md](references/incremental.md)。
    完成标准：`python scripts/progress.py next --state ...` 列出的就是本次要做的单元。
 3. **共用单元**：用 `next --ready` 取可以同时开始的单元，按“单元循环”处理，内容见 [references/shared-units.md](references/shared-units.md)。
    完成标准：`next` 中不再有共用单元。

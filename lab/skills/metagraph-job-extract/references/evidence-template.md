@@ -19,7 +19,6 @@ run:
   inventory_fingerprint: 〈Job.md 的指纹，init 时输出〉
   skill_version: "1.2"
   standard_version: "0.5"             # 按哪一版标准写的，见 standard-changes.yaml
-  model: 〈模型〉
   sources: {repo-a: 〈快照〉}
 shared_units: [dispatcher-x]
 evidence:
