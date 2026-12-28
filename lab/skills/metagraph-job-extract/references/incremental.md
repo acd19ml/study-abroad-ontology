@@ -57,7 +57,13 @@ python scripts/impact.py standard --out <产出目录>
 
 处理完把 `standard_version` 改成新版本，与其他任务一样校验。同时有代码变化的，先按上一节处理。标准和代码都没变的结论不重做。
 
-改标准的人按这个顺序更新：标准原文 → `standard-changes.yaml` → `doc-template.md` 和 `scripts/standard.py` → 受影响的策略文件和验收问题。判断类型看**要查的内容有没有变**，不看改了多少字。
+## 用旧版 skill 写的证据文件
+
+1.3 以前的证据文件没有代码登记表，不能通过现在的校验。不必重写标准文档：先补登记表，新发现的内容再改进文档。
+
+## 改标准的人
+
+按这个顺序更新：标准原文 → `standard-changes.yaml` → `doc-template.md` 和 `scripts/standard.py` → 受影响的策略文件和验收问题。判断类型看**要查的内容有没有变**，不看改了多少字。
 
 ## 比较效果
 

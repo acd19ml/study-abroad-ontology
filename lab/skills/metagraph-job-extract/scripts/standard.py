@@ -282,6 +282,31 @@ class TaskDoc:
         out += [(f"relatedConfigurations.{r['configKey']}", r["来源与代码位置"]) for r in rows(self.fields, "relatedConfigurations")]
         return out + [("05章", self.entry.get("入口方法", ""))]
 
+    def relation_locations(self) -> list[tuple[str, str]]:
+        return [(f"关系.{r['关系类型']}.{r['目标']}", r["依据定位"]) for r in self.relations]
+
+    def check_agreement(self) -> tuple[list[str], list[str]]:
+        """What one chapter says about recovery, gaps and defaults against the others."""
+        errors, warnings = [], []
+        for r in rows(self.fields, "potentialIssues"):
+            key, cell, text = r["problemKey"], r["能否自己恢复"], self.sections["potentialIssues"].get(r["problemKey"], ("", ""))[1]
+            text = "。".join(v for k, v in points(text).items() if k != "怎么处理")  # after someone repairs the data the next run may well handle it
+            if re.search(r"源码|缺来源|缺资料|代码仓", r["问题"]):
+                errors.append(f"{key}：资料缺口不是业务异常，写到 14 章待核清单")
+            again = [x for x in re.split(r"[，。；\n]", cell + "。" + text) if re.search(r"自动重试|下次[^，。；]{0,8}(?:重新|再次|会)(?:处理|查询|执行|处理)?", x) and not re.search(r"不会|不再|不能|无法", x)]
+            if cell.startswith("不能") and again:
+                warnings.append(f"{key}：写了不能自己恢复，又写“{again[0].strip()}”；下次运行会处理的就是能恢复")
+        prose = [("01 章", self.fields["description"]), ("04 章一", " ".join(self.scope.values())), *((r["步骤"], r["处理内容（条件、动作、结果）"]) for r in self.steps),
+                 *((c, x) for c, (_, x) in self.rules.items())]
+        for r in rows(self.fields, "relatedConfigurations"):
+            text = self.sections["relatedConfigurations"].get(r["configKey"], ("", ""))[1]
+            for n in set(re.findall(r"默认[^\d。；\n]{0,6}(\d+)|按\s*`?(\d+)`?\s*处理", text)):
+                n = n[0] or n[1]
+                for where, said in prose:
+                    if bad := [s for s in re.split(r"[。；\n]", said) if re.search(rf"(?<![\d.]){n}(?![\d.])\s*(?:天|条|次|分钟|小时|个|日|张)", s) and not re.search(r"默认|配置", s)]:
+                        warnings.append(f"{where}把 {n} 写成固定值“{bad[0].strip()[:30]}”，它是 {r['configKey']} 的默认值；写成“默认 {n}，可配置”")
+        return errors, warnings
+
     def attrs(self, rule: str) -> dict:
         return {c[0]: c[1] if len(c) > 1 else "" for _, c in _tables(self.rules[rule][1], RULE)}
 
@@ -310,6 +335,15 @@ class TaskDoc:
                 else:
                     errors.append(f"关联实体 {m[2]} 的属性“{x.strip()}”须写成“属性名称（`字段`）”，与具体属性无关时写“{WHOLE}”")
         return out, errors
+
+    def catalogue_rows(self) -> list[list[str]]:
+        """Chapter 06 as it follows from the rules in chapter 04; never written by hand."""
+        steps = {r["步骤"]: r["名称"] for r in self.steps}
+        flat, out = lambda s: " ".join(s.split()), []
+        for c, (name, text) in self.rules.items():
+            attrs, got, step = self.attrs(c), points(text), (self.rule_step.get(c) or "").split(" ")[0]
+            out.append([c, name, attrs.get("规则分类", ""), f"{step} {steps.get(step, '')}".strip(), flat(got.get("规则内容", "")), flat(got.get("规则结果", "")), attrs.get("代码位置", "")])
+        return out
 
     def names(self) -> list[tuple[str, str]]:
         """[(what, Chinese name)] for tables, fields and state values, to compare the wording of different tasks."""
@@ -340,6 +374,8 @@ class TaskDoc:
             for f, note in (("timeZone", "时区"), ("enabled", "启用状态")):
                 if f not in p and f"{at}.{f}" not in open_positions and not (f == "timeZone" and p.get("scheduleType") in ("FIXED_RATE", "FIXED_DELAY")):
                     warnings.append(f"{at}：没有{note}，也没有在证据文件中写明缺口（位置 {at}.{f}）")
+        found, told = self.check_agreement()
+        errors, warnings = errors + found, warnings + told
         done = " ".join(r["处理内容（条件、动作、结果）"] + r["名称"] for r in self.steps)
         if re.search(r"释放[^，。]{0,12}锁|解锁", done) and not re.search(r"加[^，。]{0,8}锁|获取[^，。]{0,8}锁|锁定", done):
             warnings.append("步骤中有释放锁，没有加锁；补上在哪一步加锁、加不上怎么办")
@@ -356,7 +392,6 @@ class TaskDoc:
             if raw := [x for x in IDENTIFIER.findall(text) if x not in known and not x.startswith(("RULE_", "TASK_", "STEP_", "ISSUE_", "OP_"))]:
                 warnings.append(f"{where}有代码标识 {raw[:3]}，应换成业务说法；须写原值的加反引号")
         told = [(f"{c} 的{k}", points(x).get(k, "")) for c, (_, x) in self.rules.items() for k in ("适用条件", "规则结果")]
-        told += [(f"06 章 {r['规则编码']} 的{k}", r[k]) for r in self.catalogue for k in ("触发条件", "触发结果")]
         told += [("04 章一", " ".join(self.scope.values())), *((r["步骤"], r["处理内容（条件、动作、结果）"]) for r in self.steps)]
         warnings += [f"{where}有表达式“{m[0]}”，应换成业务说法" for where, text in told if (m := EXPRESSION.search(text))]
         return errors, warnings, missing
@@ -492,6 +527,8 @@ class TaskDoc:
         for r in self.steps:
             named = set(re.findall(r"RULE_[A-Z0-9_]+", r["关键规则/依据"]))
             own = {c for c, s in self.rule_step.items() if s == f"{r['步骤']} 的规则"}
+            if not named and not re.match(r"没有规则：\S", r["关键规则/依据"]):
+                errors.append(f"{r['步骤']} 没有规则时，在“关键规则/依据”写“没有规则：理由”；循环范围、参数区间和状态前提都是规则")
             errors += [f"{r['步骤']}：规则 {c} 的正文没有写在“{r['步骤']} 的规则”下" for c in sorted(named - own) if c not in self.rules]
             errors += [f"{r['步骤']}：规则 {c} 没有写进步骤表" for c in sorted(own - named)]
         for c, s in self.rule_step.items():
@@ -513,6 +550,8 @@ class TaskDoc:
                         errors.append(f"06 章 {r['规则编码']} 的{k}与 04 章正文不一致")
                 if set(LOCATION.findall(r["代码位置"])) - set(LOCATION.findall(attrs.get("代码位置", ""))):
                     errors.append(f"06 章 {r['规则编码']} 的代码位置与 04 章正文不一致")
+        if listed == list(self.rules) and [[r[h] for h in CATALOGUE] for r in self.catalogue] != self.catalogue_rows():
+            errors.append("06 章与 04 章的规则正文不一致；用 fill_catalogue.py 重新生成，不手写")
         if not self.rules and "没有" not in self.chapters.get("06", ""):
             errors.append("06 章没有规则时，写明“没有……”和查过哪里")
         for r in self.states:
@@ -547,9 +586,9 @@ class TaskDoc:
         raw += [m[0] for r in (EXPRESSION, CODE_NAME) if (m := r.search(said))]
         raw += [x for x in sorted(fields) if re.search(rf"(?<![\w]){re.escape(x)}(?![\w])", said)]
         if raw:
-            errors.append(f"规则内容有代码写法“{raw[0]}”，须换成业务语言；字段写在关联实体中，条件原文写在证据文件的规则依据对照表中")
+            errors.append(f"规则内容有代码写法“{raw[0]}”，须换成业务语言；字段写在关联实体中，代码原文写在证据文件的代码登记表中")
         if UNSURE.search(said):
-            errors.append("规则内容不写“待核实”；写出已知的条件和原值，缺什么写在补充口径、对照表和 14 章")
+            errors.append("规则内容不写“待核实”；写出已知的条件和原值，缺什么写在补充口径、登记表和 14 章")
         return errors
 
     def check_links(self) -> list[str]:

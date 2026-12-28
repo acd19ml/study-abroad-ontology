@@ -25,7 +25,7 @@ FILES = {
                    "<dependency><groupId>org.quartz-scheduler</groupId><artifactId>quartz</artifactId></dependency></dependencies></project>",
     "app/deploy/jobs.yaml": "kind: DemoSchedule\njobs:\n- name: sync-shelf\n  period: 60\n  arg: shelfJob\n- name: sync-book\n  period: 60\n  arg: bookJob\n",
     "app/src/SyncEntry.java": "class SyncEntry {\n  @CorpTimed(\"sync\")\n  void run(String arg) { beans.get(arg).sync(); }\n}\n",
-    "app/src/ShelfSync.java": "// 同步书架\nclass ShelfSync {\n  void sync() {\n    if (shelf.closed) return;\n    cache.put(shelf);\n  }\n}\n",
+    "app/src/ShelfSync.java": "// 同步书架\nclass ShelfSync {\n  void sync() {\n    if (shelf.closed) return;\n    cache.put(\"shelf_cache\", shelf);\n  }\n}\n",
     "app/lib/tool.jar": b"PK\x00\x01",
     "app/img/logo.png": b"\x89PNG\x00",
     "common/src/Register.java": "class Register {\n  String def = \"0 0/30 * * * ?\"; // 默认时间\n}\n".encode("gbk"),
@@ -164,7 +164,7 @@ class Flow(unittest.TestCase):
                 + table(["序", "方法", "类", "深度", "动作"], ["1", "run", "SyncEntry", "0", "分发"], ["2", "sync", "ShelfSync", "1", "更新书架（STEP_01）"])
                 + table(["指标", "值"], ["扫描方法", "2"], ["调用链最大深度", "1"])
                 + "## 06 业务规则\n\n" + table(["规则编码", "规则名称", "分类", "应用场景", "触发条件", "触发结果", "代码位置"],
-                                             ["RULE_LIB_SHELF_OPEN", "关闭的书架不处理", "CONSTRAINT", "更新", "书架已关闭", "跳过", "ShelfSync.java:4"])
+                                             ["RULE_LIB_SHELF_OPEN", "关闭的书架不处理", "CONSTRAINT", "STEP_01 更新书架", "书架没有关闭。", "未关闭的更新缓存；已关闭的跳过。", "ShelfSync.java:4"])
                 + "## 08 核心实体\n\n" + table(["实体（表名/编码）", "名称", "读写", "主实体", "角色与识别依据", "关键属性"], ["lib.shelf_cache（待匹配）", "书架缓存", "写", "是", "被更新的对象", "fresh"])
                 + "**业务粒度**　一条记录是一个书架。\n\n## 10 关联关系\n\n### 10.1 关联资产\n\n"
                 + table(["来源", "关系类型", "目标", "用途与触发条件", "依据定位"], ["TASK_LIB_SYNC_SHELF", "WRITES", "lib.shelf_cache", "STEP_01 未关闭时更新", "ShelfSync.java:5"])
@@ -178,10 +178,10 @@ class Flow(unittest.TestCase):
         tier1 = [f"{c}{i}" for c, n in (("A", 8), ("B", 6), ("C", 4), ("F", 4)) for i in range(1, n + 1)] + ["G1"]
         table = lambda *head: "| " + " | ".join(head) + " |\n|" + "---|" * len(head) + "\n"
         line = lambda *cells: "| " + " | ".join(cells) + " |\n"
-        none = lambda codes, at: "".join(line(i, at, "未发现", "归", "未发现", "查过入口") for i in codes)
+        none = lambda codes, at: "".join(line(i, at, "未发现", "归", "未发现", "查过全部追踪方法") for i in codes)
         proof = lambda i, path, symbol, lines: {"id": i, "source": "app", "path": path, "symbol": symbol, "lines": lines, "kind": "代码", "hash": self.hash("app", path, lines)}
         fm = {"unit_id": "JOB-0001", "unit_type": "job", "code": "TASK_LIB_SYNC_SHELF", "entry": "SyncEntry#run", "purpose": "技术支撑",
-              "timing": "时间触发关系已核实", "in_use": "未确认", "status": "完成", "shared_units": [],
+              "timing": "时间触发关系已核实", "in_use": "未确认", "status": "完成", "shared_units": [], "route": ["分发"], "route_vs_list": "一致",
               "run": {"run_id": "r1", "inventory_fingerprint": fp, "skill_version": "1.1", "standard_version": "0.5", "sources": {"app": snap}},
               "evidence": [proof("E-1", "src/ShelfSync.java", "ShelfSync#sync", "4-4"), proof("E-2", "src/ShelfSync.java", "ShelfSync#sync", "5-5"),
                            proof("E-3", "src/SyncEntry.java", "SyncEntry#run", "2-3")]}
@@ -198,7 +198,8 @@ class Flow(unittest.TestCase):
                 + "## 2 未核实与冲突\n" + table("编号", "位置", "原因", "待核项") + line("Q-1", "scheduling.sync-shelf.scheduleExpression", "平台登记", "间隔的单位")
                 + "## 3 技术检查\n" + table("编号", "项", "内容", "取法", "核实状态", "证据")
                 + none(tier1 + ["ENG-PAGING", "ENG-LOSS", "ENG-STOP", "ENG-UNBOUNDED"], "x")
-                + "\n" + table("证据", "条件原文", "业务含义", "去向") + line("E-1", "shelf.closed", "跳过关闭的书架", "RULE_LIB_SHELF_OPEN")
+                + "\n" + table("证据", "类型", "代码原文", "业务含义", "含义来源", "去向") + line("E-1:4", "条件", "`if (shelf.closed)`", "跳过关闭的书架", "原文自明", "RULE_LIB_SHELF_OPEN")
+                + line("E-2:5", "调用", '`cache.put("shelf_cache", shelf)`', "更新缓存", "原文自明", "dataOperations.OP_WRITE_CACHE；终点：直接写缓存") + line("E-3:3", "调用", "`beans.get(arg).sync()`", "按参数更新书架", "原文自明", "继续读：E-1")
                 + "## 4 证据明细\n" + table("证据编号", "支持什么", "位置", "关键原文")
                 + line("E-1", "排除条件", "a", "`a \\| b`") + line("E-2", "动作", "b", "y") + line("E-3", "入口", "c", "z"))
         return "---\n" + yaml.safe_dump(fm, allow_unicode=True, sort_keys=False) + "---\n" + body
@@ -407,7 +408,7 @@ class Flow(unittest.TestCase):
 
         # one line of evidence changes: only the conclusion that cites it must be redone
         p = self.root / "app/src/ShelfSync.java"
-        p.write_text(p.read_text(encoding="utf-8").replace("cache.put(shelf)", "cache.put(shelf, 5)"), encoding="utf-8")
+        p.write_text(p.read_text(encoding="utf-8").replace("shelf);", "shelf, 5);"), encoding="utf-8")
         self.commit("app", "change")
         new = subprocess.run(["git", "-C", str(self.root / "app"), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
         repo = f"app={self.root / 'app'}@{new}"
@@ -633,7 +634,7 @@ class Flow(unittest.TestCase):
             ("**数据状态**　说明数据状态。\n\n", "", "缺少要点：数据状态"),
             ("| 会不会自动重试 | 没有找到相关处理 |\n", "", "缺少“会不会自动重试”"),
             ("| 时间条件 | 说明时间条件 |\n", "", "数据处理范围缺少“时间条件”"),
-            ("| RULE_LIB_SHELF_OPEN | 关闭的书架不处理 | CONSTRAINT | 更新 |", "| RULE_LIB_OTHER | 关闭的书架不处理 | CONSTRAINT | 更新 |", "目录与 04 章的规则正文不一致"),
+            ("| RULE_LIB_SHELF_OPEN | 关闭的书架不处理 | CONSTRAINT | STEP_01 更新书架 |", "| RULE_LIB_OTHER | 关闭的书架不处理 | CONSTRAINT | STEP_01 更新书架 |", "目录与 04 章的规则正文不一致"),
             ("| 关闭的书架不处理 | CONSTRAINT |", "| 关闭的书架不处理 | VALIDATION |", "分类与 04 章正文不一致"),
             ("逐个检查，未关闭的更新缓存 | RULE_LIB_SHELF_OPEN |", "逐个检查，未关闭的更新缓存 |  |", "没有写进步骤表"),
             ("STEP_01 未关闭时更新", "STEP_09 未关闭时更新", "STEP_09 在文中被引用，但没有定义"),
@@ -687,11 +688,30 @@ class Flow(unittest.TestCase):
             ("code: TASK_LIB_SYNC_SHELF", "code: TASK_OTHER", "code 与标准文档不一致"),
             ("；potentialIssues.ISSUE_STALE", "", "“potentialIssues.ISSUE_STALE”没有对应的事实"),
             ("standard_version: '0.5'", "standard_version: '0.1'", "须为当前标准版本"),
-            ("| 证据 | 条件原文 |", "| 证据 | 原文 |", "缺少规则依据对照表"),
-            ("| 跳过关闭的书架 | RULE_LIB_SHELF_OPEN |", "| 跳过关闭的书架 | RULE_NONE |", "去向须为"),
-            ("| 跳过关闭的书架 | RULE_LIB_SHELF_OPEN |", "| 跳过关闭的书架 | 不是规则： |", "去向须为"),
-            ("| 跳过关闭的书架 | RULE_LIB_SHELF_OPEN |", "| 跳过关闭的书架 | 不是规则：测试理由 |", "RULE_LIB_SHELF_OPEN 在规则依据对照表中没有依据"),
-            ("| 跳过关闭的书架 | RULE", "| 待核实：关闭指什么 | RULE", "含义查不到时写"),
+            # the ledger: nothing read may stay without a row, a meaning with a source, and a destination
+            ("| 证据 | 类型 |", "| 证据 | 种类 |", "缺少代码登记表"),
+            ("| E-1:4 | 条件 |", "| E-1:4 | 计算 |", "没有登记：E-1:4 条件 if (shelf.closed)"),
+            ("| E-1:4 | 条件 |", "| E-1 | 条件 |", "写成“证据编号:行号”"),
+            ("| E-1:4 | 条件 |", "| E-1:5 | 条件 |", "行号不在 E-1 的片段"),
+            ("`if (shelf.closed)`", "`if (…)`", "不能用省略号"),
+            ("| 原文自明 | RULE_LIB_SHELF_OPEN |", "| 猜的 | RULE_LIB_SHELF_OPEN |", "含义来源写证据编号"),
+            ("| 原文自明 | RULE_LIB_SHELF_OPEN |", "| E-9 | RULE_LIB_SHELF_OPEN |", "含义来源 E-9 不在"),
+            ("| 原文自明 | RULE_LIB_SHELF_OPEN |", "| 原文自明 | RULE_NONE |", "去向“RULE_NONE”不对"),
+            ("| 原文自明 | RULE_LIB_SHELF_OPEN |", "| 原文自明 | 不是规则： |", "去向“不是规则：”不对"),
+            ("| 原文自明 | RULE_LIB_SHELF_OPEN |", "| 原文自明 | 无关：测试 |", "不影响处理哪些数据和结果的写"),
+            ("| 原文自明 | RULE_LIB_SHELF_OPEN |", "| 原文自明 | 不是规则：测试理由 |", "RULE_LIB_SHELF_OPEN 在代码登记表中没有依据"),
+            ("| 跳过关闭的书架 | 原文自明 | RULE", "| 待核实：关闭指什么 | 待核实 | RULE", "含义查不到时写"),
+            ("| 跳过关闭的书架 | 原文自明 |", "| 待核实：间隔的单位 | 原文自明 |", "两列一致"),
+            ("；终点：直接写缓存", "", "调用要写下落"),
+            ("| 继续读：E-1 |", "| 继续读：E-8 |", "继续读须指向文件头中的一条证据"),
+            ("| 继续读：E-1 |", "| 无关：测试 |", "没有写明谁调用它"),
+            ("；终点：直接写缓存", "；缺来源：platform", "第 2 节没有对应的缺口"),
+            ("；终点：直接写缓存", "；缺来源：app", "app 已经提供"),
+            ("route_vs_list: 一致", "route_vs_list: 差不多", "route_vs_list 写"),
+            ("- 分发\n", "- 转发\n", "route 写实际的派活方式"),
+            ("| SEL-NULL | — | 未发现 | 归 | 未发现 | 查过全部追踪方法 |", "| SEL-NULL | — | 未发现 | 归 | 未发现 | 查过 SyncEntry.java |", "还缺 ShelfSync.java"),
+            ("| B2 | x | 未发现 | 归 | 未发现 | 查过全部追踪方法 |", "| B2 | x | 未检查 | 归 | 不适用 | — |", "没有检查不是答案"),
+            ("| 更新缓存 | 归 | 已核实 | E-2 |", "| 更新缓存 | 归 | 已核实 | E-1 |", "没有出现表名 lib.shelf_cache"),
         ]
         for which, cases in (("doc", in_doc), ("record", in_record)):
             for old, new, why in cases:
@@ -709,12 +729,12 @@ class Flow(unittest.TestCase):
         self.assertEqual(report(doc=unsure["doc"], record=unsure["record"] + [("status: 完成", "status: 部分完成（缺来源）")])["errors"], [])
 
         # a value whose meaning nobody knows: the rule keeps the value, the basis table and chapter 14 say what is missing
-        unknown = [("| 跳过关闭的书架 | RULE", "| 待核实：间隔的单位 | RULE"), ("| 平台登记 | 间隔的单位 |\n", "| 平台登记 | 间隔的单位 |\n| Q-2 | RULE_LIB_SHELF_OPEN | 业务含义 | 间隔的单位 |\n")]
+        unknown = [("| 跳过关闭的书架 | 原文自明 | RULE", "| 待核实：间隔的单位 | 待核实 | RULE"), ("| 平台登记 | 间隔的单位 |\n", "| 平台登记 | 间隔的单位 |\n| Q-2 | RULE_LIB_SHELF_OPEN | 业务含义 | 间隔的单位 |\n")]
         self.assertEqual(report(record=unknown)["errors"], [])
         self.assertEqual(report(doc=[("**关联实体**\n\n| 实体（表名） | 属性（字段） |\n| --- | --- |\n| 书架缓存（lib.shelf_cache） | 关闭标记（`closed`） |", "**关联实体**　不涉及实体，只检查任务参数。")])["errors"], [])
-        basis = "| E-1 | shelf.closed | 跳过关闭的书架 |"
-        noticed = "\n".join(report(record=[(basis, "| E-1 | s.open_flag = 1 | 开放标记为 1 |")], doc=[("| 书架已关闭 | 跳过 |", "| closed = 1 | 跳过 |")])["warnings"])
-        for want in ("字段 open_flag 没有出现在", "写了 closed，对照表的条件原文中没有", "像是只翻译了字段名和取值", "06 章 RULE_LIB_SHELF_OPEN 的触发条件有表达式"):
+        basis = "`if (shelf.closed)` | 跳过关闭的书架 | 原文自明 |"
+        noticed = "\n".join(report(record=[(basis, "s.open_flag = 1 | 开放标记为 1 | 原文自明：测试 |")])["warnings"])
+        for want in ("字段 open_flag 没有出现在", "写了 closed，登记表的代码原文中没有", "像是只翻译了字段名和取值", "确认不是只翻译了字段名"):
             self.assertIn(want, noticed)
 
         lost = [("| scheduleExpression | `period: 60` |\n", "")]  # allowed only while the gap is on record
@@ -769,23 +789,39 @@ class Flow(unittest.TestCase):
             self.assertIn(want, out)
         self.assertIn("行号超出范围", run(SEM / "code_size.py", "--repos", f"app={self.root / 'app'}", "--methods", "app:src/Size.java:2-70", code=1))
 
-    def test_query_conditions_need_a_destination(self):
+    def prepared(self, *edits):
+        """A validator over the invented system after changing ShelfSync.java; returns (validate, record text)."""
         source = self.root / "app/src/ShelfSync.java"
-        source.write_text(source.read_text(encoding="utf-8").replace("cache.put(shelf);", 'db.query("select * from s where open = 1");'), encoding="utf-8")
-        self.commit("app", "query")
+        text = source.read_text(encoding="utf-8")
+        for old, new in edits:
+            self.assertIn(old, text)
+            text = text.replace(old, new)
+        source.write_text(text, encoding="utf-8")
+        if edits:
+            self.commit("app", "edit")
         self.save(self.inventory())
         self.check(0)
         listed, fp = self.listed()
-        record = self.record(fp, listed["sources"][0]["snapshot"])
         sys.path.insert(0, str(SEM))
         self.addCleanup(sys.path.remove, str(SEM))
         from validate_doc import validate
         repos = contract.parse_repo_args(self.repos)
-        self.assertIn("像是有 SQL 条件", "\n".join(validate(str(self.write_unit(self.task_doc(), record)), repos)["warnings"]))
-        row = "| E-1 | shelf.closed | 跳过关闭的书架 | RULE_LIB_SHELF_OPEN |\n"
-        report = validate(str(self.write_unit(self.task_doc(), record.replace(row, row + "| E-2 | open = 1 | 只取开放的 | 不是规则：测试理由 |\n"))), repos)
+        return (lambda doc, record: validate(str(self.write_unit(doc, record)), repos)), self.record(fp, listed["sources"][0]["snapshot"])
+
+    def test_query_conditions_need_a_destination(self):
+        check, record = self.prepared(('cache.put("shelf_cache", shelf);', 'db.exec("update lib.shelf_cache set fresh = 1 where id in (select id from lib.other) and open = 1 and d <= sysdate and nvl(k, 0) = 0");'))
+        put = '| E-2:5 | 调用 | `cache.put("shelf_cache", shelf)` |'
+        call = record.replace(put, "| E-2:5 | 调用 | `db.exec(sql)` |")
+        said = "\n".join(check(self.task_doc(), call)["errors"])
+        for want in ("条件 open = 1", "条件 d <= sysdate", "计算 fresh = 1"):
+            self.assertIn(f"没有登记：E-2:5 {want}", said)
+        self.assertIn("用到表 lib.other，08 章和 10.2 都没有登记", said)
+        more = "".join(f"| E-2:5 | {k} | `{raw}` | 说明 | 原文自明：测试 | 不是规则：测试理由 |\n" for k, raw in (("条件", "id in (select id from lib.other)"), ("条件", "open = 1"), ("条件", "d <= sysdate"), ("条件", "nvl(k, 0) = 0"), ("计算", "fresh = 1")))
+        report = check(self.task_doc(), call.replace("| E-3:3 |", more + "| E-3:3 |").replace("## 4 证据明细", "表 lib.other 只用于测试，不登记。\n\n## 4 证据明细"))
         self.assertEqual(report["errors"], [])
-        self.assertNotIn("像是有 SQL 条件", "\n".join(report["warnings"]))
+        said = "\n".join(report["unanswered"])
+        self.assertIn("SEL-TIME 没有写到数据库时间", said)
+        self.assertIn("nvl(k, 0)", said)
 
     def test_new_standard_redoes_only_what_it_changed(self):
         self.save(self.inventory())
@@ -856,20 +892,132 @@ class Flow(unittest.TestCase):
         self.assertIn("第 1 题不对", run(SEM / "concept_check.py", "--answers", "A", *right[1:], code=1))
 
     def test_config_reads_must_be_registered(self):
-        source = self.root / "app/src/ShelfSync.java"
-        source.write_text(source.read_text(encoding="utf-8").replace("if (shelf.closed)", 'if (lookup.find("SHELF_MODE").closed)'), encoding="utf-8")
-        self.commit("app", "config")
+        check, record = self.prepared(("if (shelf.closed)", 'if (lookup.find("SHELF_MODE").closed)'))
+        record = record.replace("| 决定是否开放 | 归 | 已核实 | E-1 |", "| 决定是否开放 | 归 | 已核实 | E-2 |").replace("| E-1:4 | 条件 | `if (shelf.closed)` |", '| E-1:4 | 条件 | `if (lookup.find("SHELF_MODE").closed)` |')
+        record = record.replace("| E-3:3 |", '| E-1:4 | 调用 | `lookup.find("SHELF_MODE")` | 读书架模式 | 原文自明 | relatedConfigurations.SHELF_MODE；终点：公共查询 |\n| E-3:3 |')
+        report = check(self.task_doc().replace("快码，ShelfSync.java:4", "快码，ShelfSync.java:5"), record)
+        self.assertEqual(report["errors"], [])
+        kept = next(w for w in report["unanswered"] if "像是读取了配置" in w)
+        answer = f"| 警告 | 保留理由 |\n|---|---|\n| {kept} | 测试 |\n\n"
+        self.assertEqual(check(self.task_doc(), record.replace("## 4 证据明细", answer + "## 4 证据明细"))["unanswered"], [])  # kept for a stated reason
+        record = record.replace("| SEL-TIME |", "| CF-1 | relatedConfigurations.SHELF_MODE | 决定是否开放 | 归 | 已核实 | E-1 |\n| SEL-TIME |")
+        self.assertNotIn("像是读取了配置", "\n".join(check(self.task_doc(), record)["warnings"]))
+
+    def test_answers_cover_every_path(self):
+        check, record = self.prepared()
+        record = record.replace("route_vs_list: 一致", "route_vs_list: 一致\npaths: [北区, 南区]")
+        said = "\n".join(check(self.task_doc(), record)["errors"])
+        self.assertIn("必答项 SEL-TIME 没有回答处理路径“南区”", said)
+        for code in ("SEL-TIME", "SEL-EDGE", "SEL-NULL", "SEL-RECHECK", "IS-ENTRY", "IS-SILENT", "IS-STALL", "IS-MIDWAY", "RE-SCOPE", "RE-ALLOWED", "RE-AUTO", "RE-EFFECT"):
+            line = next(l for l in record.splitlines() if l.startswith(f"| {code} |"))
+            rows = [line.replace(f"| {code} |", f"| {code}-{n} |").replace("| 未发现 | 归 |", f"| {p}：没有 | 归 |") for n, p in (("n", "北区"), ("s", "南区"))]
+            record = record.replace(line, "\n".join(rows))
+        self.assertEqual(check(self.task_doc(), record)["errors"], [])
+
+    def test_chapters_agree_and_the_catalogue_is_generated(self):
+        check, record = self.prepared()
+        doc = self.task_doc()
+        problem = "| ISSUE_STALE | 缓存没有更新 | 不会 | 一个书架 | 不能 |"
+        said = check(doc.replace(problem, problem.replace("| 不能 |", "| 不能，下次运行重新处理 |")), record)["unanswered"]
+        self.assertTrue(any("写了不能自己恢复，又写" in w for w in said))
+        said = check(doc.replace("缓存没有更新", "更新过程的源码不在仓内"), record)["errors"]
+        self.assertTrue(any("资料缺口不是业务异常" in e for e in said))
+        said = check(doc.replace("说明未配置或配错。", "未配置按 10 处理。").replace("说明处理单位", "每 10 天一批"), record)["unanswered"]
+        self.assertTrue(any("把 10 写成固定值" in w for w in said))
+        said = check(doc.replace("| STEP_01 | 更新书架 | 逐个检查，未关闭的更新缓存 | RULE_LIB_SHELF_OPEN |", "| STEP_01 | 更新书架 | 逐个检查，未关闭的更新缓存 | — |"), record)["errors"]
+        self.assertTrue(any("没有规则：理由" in e for e in said))
+        changed = doc.replace("**规则内容**　书架没有关闭。", "**规则内容**　书架没有关闭，并且有编号。")
+        self.assertTrue(any("fill_catalogue.py" in e for e in check(changed, record)["errors"]))
+        path = self.write_unit(changed, record)
+        run(SEM / "fill_catalogue.py", path)
+        self.assertEqual(check(path.read_text(encoding="utf-8"), record)["errors"], [])
+
+    def test_everything_read_is_listed(self):
+        """The shape of a missed review: settings with defaults, a batch loop inside a range loop, a failure that is only logged."""
+        java = '''class Billing {
+  public void bill(Vo vo) {
+    int max = 90;
+    max = getMax(vo, max);
+    do {
+      vo.setMax(max);
+      do { more = batch(vo); } while (more);
+      max = max - 10;
+    } while (max > 0);
+  }
+
+  private boolean batch(Vo vo) {
+    billDao.createBills(vo);
+    try {
+      // 明细合计与总额不一致的退回草稿
+      billDao.backToDraft(vo.getIds());
+      vo.setFlag(Constants.YES);  vo.setState(State.DRAFT.getCode());
+      names.add(vo.getName().trim());
+    } catch (Exception e) {
+      LOG.error("failed", e);
+    }
+    submitService.submit(vo.getIds());
+    return "Y".equals(vo.getMore());
+  }
+}
+'''
+        xml = '''<mapper>
+  <select id="createBills" statementType="CALLABLE">{call lib_pkg.create_bills(#{max})}</select>
+  <update id="backToDraft">
+    update lib.bill set status = 1
+    <where>
+      status &lt;= 20 and nvl(kind, 'N') = 'N' and d between 1 and 5
+      <if test="ids != null">and id in (select bill_id from lib.bill_line)</if>
+    </where>
+  </update>
+  <insert id="add">insert into lib.bill_log (id, status) values (1, 20)</insert>
+</mapper>
+'''
+        for name, text in (("Billing.java", java), ("BillDao.xml", xml)):
+            (self.root / "app/src" / name).write_text(text, encoding="utf-8")
+        ev = lambda i, path, symbol, lines: {"id": i, "source": "app", "path": f"src/{path}", "symbol": symbol, "lines": lines, "kind": "代码"}
+        fm = {"entry": "Billing#bill", "run": {"sources": {"app": None}}, "evidence": [ev("E-1", "Billing.java", "Billing#bill", "3-4"), ev("E-2", "Billing.java", "Billing#batch", "12-23"), ev("E-3", "BillDao.xml", "backToDraft", "3-9")]}
+        record = self.root / "record.md"
+        head = "| 证据 | 类型 | 代码原文 | 业务含义 | 含义来源 | 去向 |\n|---|---|---|---|---|---|\n"
+
+        def listed(*rows, code=1, evidence=None):
+            body = "\n## 3 技术检查\n" + head + "".join(f"| {r} |\n" for r in rows)
+            record.write_text("---\n" + yaml.safe_dump({**fm, **({"evidence": evidence} if evidence else {})}, allow_unicode=True) + "---" + body, encoding="utf-8")
+            return run(SEM / "code_points.py", record, "--repos", f"app={self.root / 'app'}", "--skipped", code=code)
+        out = listed()
+        for want in ("| E-1:3 | 计算 | `int max = 90;`", "| E-1:4 | 调用 | `max = getMax(vo, max);`", "| E-1?:7 | 循环 | `while (more)`", "| E-1?:7 | 调用 | `do { more = batch(vo); } while (more);`",
+                     "| E-1?:9 | 循环 | `while (max > 0)`", "| E-2:13 | 调用 |", "| E-2:15 | 注释 |", "| E-2:16 | 调用 |", "| E-2:17 | 计算 | `vo.setFlag(Constants.YES);`", "| E-2:17 | 计算 | `vo.setState(State.DRAFT.getCode());`", "| E-2:19 | 异常 | `catch (Exception e)`",
+                     "| E-2:22 | 调用 |", "| E-3:4 | 计算 | `status = 1`", "| E-3:6 | 条件 | `status <= 20`", "| E-3:6 | 条件 | `nvl(kind, 'N') = 'N'`", "| E-3:6 | 条件 | `d between 1 and 5`",
+                     "| E-3:7 | 条件 | `id in (select bill_id from lib.bill_line)`", "Billing.java:18 names.add", "没有写明谁调用它"):
+            self.assertIn(want, out)
+        self.assertNotIn("E-2:20", out)  # logging is not a step
+        self.assertIn("包含 2 个方法", listed(evidence=[ev("E-1", "Billing.java", "Billing#bill", "2-24")]))
+
+        # a row counts only when it quotes the line it is about, and a call in a loop that nothing catches is pointed out
+        batch = "E-1:7 | 调用 | `more = batch(vo)` | 逐批开票 | 原文自明 | 继续读：E-2"
+        whole = [ev("E-1", "Billing.java", "Billing#bill", "2-10"), *fm["evidence"][1:]]
+        out = listed(batch, "E-1:9 | 循环 | `while (max > 0)` | 从最早的区间开始 | 原文自明 | 不是规则：循环逻辑", evidence=whole)
+        self.assertNotIn("| E-1:9 |", out)
+        self.assertIn("| E-1:7 | 循环 |", out)
+        self.assertIn("E-1:7 的 batch 在循环中", out)
+        self.assertIn("循环写成不是规则", out)
+        fixed = lambda source: listed(f"E-3:4 | 计算 | `status = 1` | 改为草稿 | {source} | 状态")
+        self.assertIn("写明它的含义出自哪里", fixed("原文自明"))
+        self.assertIn("不能用这一行自己证明", fixed("E-3:4"))
+        for source in ("E-2:15", "待核实"):
+            self.assertNotIn("不能用这一行自己证明", fixed(source))
+
+    def test_route_that_differs_is_reported(self):
         self.save(self.inventory())
         self.check(0)
-        listed, fp = self.listed()
-        record = self.record(fp, listed["sources"][0]["snapshot"]).replace("| 决定是否开放 | 归 | 已核实 | E-1 |", "| 决定是否开放 | 归 | 已核实 | E-2 |")
-        sys.path.insert(0, str(SEM))
-        self.addCleanup(sys.path.remove, str(SEM))
-        from validate_doc import validate
-        repos = contract.parse_repo_args(self.repos)
-        self.assertIn("像是读取了配置", "\n".join(validate(str(self.write_unit(self.task_doc(), record)), repos)["warnings"]))
-        record = record.replace("| SEL-TIME |", "| CF-1 | relatedConfigurations.SHELF_MODE | 决定是否开放 | 归 | 已核实 | E-1 |\n| SEL-TIME |")
-        self.assertNotIn("像是读取了配置", "\n".join(validate(str(self.write_unit(self.task_doc(), record)), repos)["warnings"]))
+        state = self.sem / "_state"
+        run(SEM / "progress.py", "init", "--state", state, "--list", self.publish())
+        listed, fp = self.listed(self.inv / "Job.md")
+        self.write_unit(self.task_doc(), self.record(fp, listed["sources"][0]["snapshot"]).replace("route_vs_list: 一致", "route_vs_list: 不符：清单写直接处理，实际是分发"))
+        done = ("done", "JOB-0001", "--state", state)
+        self.assertIn("须用 --repos", run(SEM / "progress.py", *done, code=1))
+        self.assertIn("派活方式与清单不符", run(SEM / "progress.py", *done, "--repos", *self.repos, code=1))
+        run(SEM / "progress.py", "feedback", "--out", self.sem, "--kind", "粒度调整", "--at", "JOB-0001", "--text", "派活方式是分发", "--task", "JOB-0001")
+        self.assertIn("完成", run(SEM / "progress.py", *done, "--repos", *self.repos))
 
     def test_shared_unit_keeps_its_own_format(self):
         head = {"unit_id": "table-x", "unit_type": "table", "names": {"业务名": "书架"}, "status": "完成",

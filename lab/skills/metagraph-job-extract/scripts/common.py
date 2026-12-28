@@ -23,7 +23,8 @@ CHECK_HEADER = ["编号", "项", "内容", "取法", "核实状态", "证据"]  
 FACT_HEADER = ["编号", "位置", "内容", "取法", "核实状态", "证据"]  # facts of a task; 位置 points into the task document
 EVIDENCE_HEADER = ["证据编号", "支持什么", "位置", "关键原文"]
 GAP_HEADER = ["编号", "位置", "原因", "待核项"]  # 待核项 repeats an item of the list in chapter 14 of the task document
-CONDITION_HEADER = ["证据", "条件原文", "业务含义", "去向"]  # 规则依据对照表: every condition, formula and assignment, what it means and which rule it went to
+LEDGER_HEADER = ["证据", "类型", "代码原文", "业务含义", "含义来源", "去向"]  # 代码登记表: every call, condition, loop, handler, formula and comment read
+KEPT_HEADER = ["警告", "保留理由"]  # a warning that stays has a reason; the text is copied as printed
 METHOD_VALUES = {"抄", "转", "推", "归", "生", "约定"}
 STATES = {"已核实", "待核实", "存在冲突", "不适用", "未发现"}  # 未发现: looked, not there; 待核实: cannot tell yet
 UNPROVEN = {"未发现", "待核实"}
@@ -100,6 +101,11 @@ def parse_evidence_table(body: str) -> dict[str, dict]:
 
 def table_rows(body: str, header: list[str]) -> list[tuple[int, dict]]:
     return [(n, dict(zip(header, (cells + [""] * len(header))[:len(header)]))) for n, cells in _tables(body, header)]
+
+
+def section(body: str, heading: str) -> str:
+    _, _, rest = ("\n" + body).partition(f"\n{heading}\n")
+    return re.split(r"^## ", rest, maxsplit=1, flags=re.M)[0]
 
 
 def split_list(cell: str) -> list[str]:
