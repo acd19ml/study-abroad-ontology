@@ -11,7 +11,7 @@ from pathlib import Path
 
 import yaml
 
-from contract import (EVIDENCE_KINDS, PURPOSES, SHARED_TYPES, content_hash, git_changed,  # noqa: F401
+from contract import (EVIDENCE_KINDS, PURPOSES, SHARED_TYPES, content_hash, digest, git_changed,  # noqa: F401
                       parse_repo_args, read_source, split_row)
 
 SKILL_DIR = Path(__file__).resolve().parent.parent
@@ -58,6 +58,22 @@ def write_doc(path: str | Path, fm: dict, body: str) -> None:
     tmp = Path(str(path) + ".writing")
     tmp.write_text(f"---\n{head}\n---\n{body}", encoding="utf-8")
     os.replace(tmp, path)
+
+
+CHECKED = "validation"  # front matter written by progress.py done, never by hand
+
+
+def seal(fm: dict, body: str, doc: Path | None) -> str:
+    """What was validated, so that a file that never passed or was edited afterwards can be told apart."""
+    return digest([{k: v for k, v in fm.items() if k != CHECKED}, body, doc.read_text(encoding="utf-8") if doc else ""])
+
+
+def unchecked(fm: dict, body: str, doc: Path | None) -> str:
+    """Why a finished file cannot be relied on, or an empty string."""
+    said = fm.get(CHECKED)
+    if not isinstance(said, dict):
+        return "未经校验"
+    return "" if said.get("digest") == seal(fm, body, doc) else "校验后改过"
 
 
 def _tables(body: str, header: list[str]):

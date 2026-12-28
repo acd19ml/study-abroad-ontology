@@ -33,10 +33,10 @@ from pathlib import Path
 
 import yaml
 
-from common import GAP_HEADER, is_task_doc, read_doc, record_path, table_rows
+from common import CHECKED, GAP_HEADER, is_task_doc, read_doc, record_path, seal, table_rows, write_doc
 from contract import (EXTRACT, FEEDBACK_KINDS, HUMAN_LIST, HUMAN_NOTE, PURPOSES, SHARED_TYPES, check_out, check_scope, decode, digest, parse_job_md,
                       parse_repo_args, snapshot, table_records, write_yaml)
-from human_notes import fingerprint, notes as human_notes
+from human_notes import doubt, fingerprint, notes as human_notes
 from standard import LISTS, TaskDoc, rows
 
 PENDING, RUNNING, DONE, PARTIAL, FAILED, RETIRED, FILTERED = "待处理", "进行中", "完成", "部分完成", "失败", "已移出", "筛选排除"
@@ -321,14 +321,19 @@ def main() -> None:
                 sys.exit(f"证据文件的入口与清单不一致，应为 {t['entry']}；清单有误时用 feedback 反馈")
             if t["id"] == uid and t["timing"] != fm.get("timing"):
                 sys.exit(f"证据文件的定时依据与清单不一致，应为 {t['timing']}")
-        if str(fm.get("route_vs_list", "")).startswith("不符"):
-            told = state.parent / "feedback.yaml"
-            if not any(x.get("task") == uid for x in (yaml.safe_load(told.read_text(encoding="utf-8")) or [] if told.exists() else [])):
-                sys.exit(f"{uid} 的派活方式与清单不符，先用 feedback --task {uid} 反馈：{fm['route_vs_list']}")
+        told = state.parent / "feedback.yaml"
+        sent = [x for x in (yaml.safe_load(told.read_text(encoding="utf-8")) or [] if told.exists() else []) if x.get("task") == uid]
+        if str(fm.get("route_vs_list", "")).startswith("不符") and not sent:
+            sys.exit(f"{uid} 的派活方式与清单不符，先用 feedback --task {uid} 反馈：{fm['route_vs_list']}")
+        for n in human_notes(state, uid, listed, data) if is_task_doc(draft) else []:
+            if n["better"] and not any(x["kind"] == FEEDBACK_KINDS[3] for x in sent):
+                sys.exit(f"先用 feedback --task {uid} --kind {FEEDBACK_KINDS[3]} 反馈：人工说明 {doubt(n)}")
         u.pop("last_checked", None)
         if is_task_doc(draft):
             u["codes"] = stable_codes(data, uid, draft)
         lacking = list(dict.fromkeys(f"{g['原因']}（{g['待核项']}）" for _, g in table_rows(body, GAP_HEADER)))  # why a task is only partly done
+        fm[CHECKED] = {"errors": 0, "kept_warnings": len(report["warnings"]), "digest": seal(fm, body, draft if is_task_doc(draft) else None)}
+        write_doc(record_path(draft), fm, body)
         doc = promote(state, uid, draft)
         if doc.startswith("jobs/"):
             archive(state, u.get("doc"), doc)

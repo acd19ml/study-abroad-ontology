@@ -40,8 +40,24 @@ def state_of(path: str | Path) -> Path | None:
     return None
 
 
+def words(s: str) -> set[str]:
+    """Names long enough to tell one task from another."""
+    return {x.lower() for x in re.findall(r"[A-Za-z][A-Za-z0-9]{5,}", s)}
+
+
+def elsewhere(unit: dict, cells: dict, others: dict[int, dict], skip: set[str]) -> list[int]:
+    """Rows that name this task when the row given for it does not: the row was probably matched to the wrong task."""
+    ours = words(" ".join([str(unit["entry"]), unit["key"], *(v for k, v in unit["note"].items() if k != HUMAN_NOTE)]))
+    ours |= {re.sub(r"(?:Task|Job|Handler)$", "", x, flags=re.I) for x in words(str(unit["entry"]))}
+    held = {n: ours & words(" ".join(v for k, v in c.items() if k not in skip)) for n, c in others.items()}
+    common = {w for w in ours if sum(w in h for h in held.values()) > max(2, len(held) // 20)}  # an application name tells nothing
+    mine = ours & words(" ".join(v for k, v in cells.items() if k not in skip)) - common
+    best = max((len(h - common) for h in held.values()), default=0)
+    return [] if mine or not best else [n for n, h in held.items() if len(h - common) == best]
+
+
 def notes(state: Path | None, uid: str, listed: dict | None = None, data: dict | None = None) -> list[dict]:
-    """The rows that describe a unit: [{ref, clues, detail}]. Empty when there are none or the list was not provided."""
+    """The rows that describe a unit: [{ref, clues, detail, better}]. A note with better rows is not used. Empty when there are none or the list was not provided."""
     if state is None or not (state / "progress.yaml").exists() and data is None:
         return []
     data = data if data is not None else yaml.safe_load((state / "progress.yaml").read_text(encoding="utf-8")) or {}
@@ -50,7 +66,8 @@ def notes(state: Path | None, uid: str, listed: dict | None = None, data: dict |
         return []
     listed = listed or parse_job_md((state / "Job.md").read_text(encoding="utf-8"))[0]
     out, read = [], {}
-    for source, row in next((o["human"] for o in listed["objects"] if o["id"] == uid), []):
+    mine = next((o for o in listed["objects"] if o["id"] == uid), None)
+    for source, row in mine["human"] if mine else []:
         if source not in lists:
             continue
         kept = lists[source]
@@ -59,9 +76,14 @@ def notes(state: Path | None, uid: str, listed: dict | None = None, data: dict |
         cells = read[source].get(row)
         if cells is None:
             raise SystemExit(f"{source} 没有第 {row} 行；清单和 Job.md 用的不是同一份")
-        out.append({"ref": f"{source}:{row}", "detail": cells.get(kept["detail"], ""),
+        better = elsewhere(mine, cells, read[source], {kept["detail"], *kept["hide"]})
+        out.append({"ref": f"{source}:{row}", "better": [f"第 {n} 行" for n in better], "detail": cells.get(kept["detail"], ""),
                     "clues": {k: " ".join(v.split()) for k, v in cells.items() if k and v and k != kept["detail"] and k not in kept["hide"]}})
     return out
+
+
+def doubt(n: dict) -> str:
+    return f"{n['ref']} 没有提到本任务的入口或标识，{'、'.join(n['better'][:5])}提到了；多半对错了行，不拿它对照，按“入口或归类有误”反馈给清单侧"
 
 
 def fingerprint(found: list[dict]) -> str | None:
@@ -103,9 +125,11 @@ def check(path: Path, fm: dict, body: str, text: str, positions: set[str], open_
     found = notes(state_of(path), str(fm.get("unit_id")))
     rows = [r for _, r in table_rows(section(body, RECORD_HEADINGS[2]), HUMAN_HEADER)]
     gaps = {g["待核项"]: g for _, g in table_rows(section(body, RECORD_HEADINGS[1]), GAP_HEADER)}
+    misplaced = {n["ref"]: n for n in found if n["better"]}
+    found = [n for n in found if not n["better"]]
     known = {n["ref"] for n in found}
     evidence = {str(e.get("id")) for e in fm.get("evidence") or []}
-    errors = []
+    errors = [f"人工说明 {doubt(n)}；删去对照表中的这些行" for i, n in misplaced.items() if any(r["人工说明"] == i for r in rows)]
     for n in found:
         left, wrong = uncovered(n["detail"], [r["原话"] for r in rows if r["人工说明"] == n["ref"]])
         errors += [f"人工说明 {n['ref']} 的这部分没有对照：{x}" for x in left]
@@ -114,6 +138,8 @@ def check(path: Path, fm: dict, body: str, text: str, positions: set[str], open_
         where, to, result = f"对照“{r['原话'][:30]}”", split_list(r["去向"]), r["对照结果"]
         if lost := [h for h in HUMAN_HEADER if r[h] in ("", "—", "-")]:
             errors.append(f"{where}：缺少{'、'.join(lost)}")
+            continue
+        if r["人工说明"] in misplaced:
             continue
         if r["人工说明"] not in known:
             errors.append(f"{where}：{r['人工说明']} 不是本任务的人工说明")
@@ -182,6 +208,9 @@ def main() -> None:
         found = notes(Path(a.state).resolve(), a.what)
         print("没有人工说明" if not found else "只是线索，逐项由代码核实：")
         for n in found:
+            if n["better"]:
+                print(f"\n{doubt(n)}")
+                continue
             print(f"\n{n['ref']}", *(f"- {k}：{v}" for k, v in n["clues"].items()), sep="\n")
             print("- 详细说明：" + (f"有，{len(plain(n['detail']))} 字，登记完整后再看" if plain(n["detail"]) else "无"))
         return
@@ -193,6 +222,10 @@ def main() -> None:
     if report["missing"] or report["errors"]:
         sys.exit(f"代码登记还不完整（没登记 {len(report['missing'])} 处，错误 {len(report['errors'])} 处）；先按 code_points.py 补完，再看人工说明")
     found = [n for n in notes(state_of(a.what), str(fm.get("unit_id"))) if plain(n["detail"])]
+    for n in found:
+        if n["better"]:
+            print(doubt(n))
+    found = [n for n in found if not n["better"]]
     if not found:
         print("没有详细说明，不用对照")
         return

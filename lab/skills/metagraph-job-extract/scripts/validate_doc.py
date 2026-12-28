@@ -25,7 +25,7 @@ from common import (EVIDENCE_KINDS, GAP_HEADER, KEPT_HEADER, METHOD_VALUES, NO_S
                     section, split_list, table_rows, tier1_codes)
 from human_notes import check as check_human
 from contract import TIMINGS, TRIGGER_REF, TRIGGER_UNKNOWN
-from standard import LOCATION, STANDARD_VERSION, TaskDoc, file_name, rows
+from standard import LOCATION, STANDARD_VERSION, TaskDoc, file_name, points, rows
 
 TRIGGERS = ("定时任务", "常驻线程", "handler", "人工接口")
 MUST_FACTS = ["SEL-TIME", "SEL-EDGE", "SEL-NULL", "SEL-RECHECK", "IS-ENTRY", "IS-SILENT", "IS-STALL", "IS-MIDWAY",
@@ -132,10 +132,32 @@ def check_locations(task: TaskDoc, facts: list[dict], evidence: dict, errors: li
                 errors.append(f"14 章“{r['关键事实']}”的依据定位 {name}:{a} 没有对应的证据片段")
 
 
+def unsaid(task: TaskDoc, rule: str, rows_of_rule: list[dict]) -> list[str]:
+    """Conditions registered for a rule whose meaning cannot be recognised in its text. A guess by shared wording, hence only a warning."""
+    said = points(task.rules[rule][1])
+    squash = lambda s: re.sub(r"[\W_]", "", s)
+    text = squash(task.rules[rule][0] + "".join(said.get(k, "") for k in ("适用条件", "规则内容", "补充口径", "规则结果")))
+
+    def told(s: str) -> bool:
+        s = squash(re.sub(r"待核实：|为?有效|必须|不处理|只取|只", "", s))
+        pairs = [s[i:i + 2] for i in range(len(s) - 1)]
+        return not pairs or sum(x in text for x in pairs) * 2 >= len(pairs)
+    names: dict[str, list[str]] = {}
+    for entity, cell in re.findall(r"^\|\s*([^（|]+)（[^|]*\|([^|]*)\|", said.get("关联实体", ""), re.M):
+        for name, field in re.findall(r"([^、（|]+)（`([^`]+)`）", cell):
+            names.setdefault(field.replace("_", "").lower(), []).append(entity.strip() + name.strip())
+    out = []
+    for r in rows_of_rule:
+        fields = [names[k] for f in COMPARED.findall(r["代码原文"].strip("`")) if (k := f.replace("_", "").lower()) in names]
+        if not told(r["业务含义"]) and not (fields and all(told(n) for f in fields for n in f)):
+            out.append(f"{r['证据']} {r['业务含义'].removeprefix('待核实：')}")
+    return list(dict.fromkeys(out))
+
+
 def check_basis(task: TaskDoc, body: str, open_facts: dict[str, str], ledger_rows: list[dict], sources: dict, repos: dict,
                 errors: list[str], warnings: list[str]) -> bool:
     """The ledger against the task document: where every row went, and what every rule rests on. Returns whether a source is missing."""
-    quoted, lacking = {c: [] for c in task.rules}, False
+    quoted, lacking, conditions = {c: [] for c in task.rules}, False, {c: [] for c in task.rules}
     all_gaps = [g for _, g in table_rows(section(body, RECORD_HEADINGS[1]), GAP_HEADER)]
     gaps, positions = {g["待核项"]: g for g in all_gaps}, task.positions()
     plain = lambda x: x.replace("_", "").lower()
@@ -162,6 +184,8 @@ def check_basis(task: TaskDoc, body: str, open_facts: dict[str, str], ledger_row
         rules = [x for x in placed if x in task.rules]
         for x in rules:
             quoted[x].append(plain(raw))
+            if kind in ("条件", "循环", "计算"):
+                conditions[x].append(r)
         if meaning.startswith("待核实："):
             gap = gaps.get(meaning.removeprefix("待核实："))
             if not gap or gap["原因"].partition("：")[0] not in ("业务含义", "登记资料", NO_SOURCE) or set(rules) - set(split_list(gap["位置"])):
@@ -172,6 +196,9 @@ def check_basis(task: TaskDoc, body: str, open_facts: dict[str, str], ledger_row
             known = {plain(f) for x in rules for v in task.rule_entities(x)[0].values() for f in v}
             if lost := [f for f in COMPARED.findall(raw.strip("`")) if plain(f) not in known and f.lower() not in ("and", "or", "not", "where", "exists", "rownum")]:
                 warnings.append(f"{where}：字段 {'、'.join(dict.fromkeys(lost))} 没有出现在 {'、'.join(rules)} 的关联实体中")
+    for c, found in conditions.items():
+        if left := unsaid(task, c, found):
+            warnings.append(f"{c} 的规则内容和补充口径中没有看到这些登记过的条件：{'；'.join(left)}。漏了就写进去；已经换了说法写到的，写明是哪一句")
     for r, raws in quoted.items():
         if not raws:
             if r not in open_facts:

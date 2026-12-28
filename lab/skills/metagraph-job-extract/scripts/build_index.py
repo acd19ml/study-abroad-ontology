@@ -13,7 +13,7 @@ from pathlib import Path
 
 import yaml
 
-from common import PURPOSES, all_records, read_doc
+from common import PURPOSES, all_records, read_doc, unchecked
 from contract import EXTRACT, TRIGGER_REF, TRIGGER_UNKNOWN, check_out, clear_tmp, refuse_stray
 from human_notes import questions
 from standard import ASSETS, TaskDoc, rows as items_of
@@ -33,6 +33,7 @@ def main() -> None:
         progress = state.get("units", {})
 
     jobs, shared, deps, relations, tables, wording, asked = [], [], {}, [], [], {}, []
+    doubtful = []
     for p in all_records(out):
         fm, body = read_doc(p)
         uid = fm.get("unit_id")
@@ -47,10 +48,13 @@ def main() -> None:
             "progress": (progress.get(uid) or {}).get("status", ""),
             "checked": ", ".join(f"{k}@{v}" for k, v in {**(run.get("sources") or {}), **(progress.get(uid) or {}).get("last_checked", {})}.items()),
         }
-        if fm.get("unit_type") == "job":
-            doc = out / "jobs" / p.name
-            if not doc.exists():
-                raise SystemExit(f"{p} 没有对应的 {doc}")
+        doc = out / "jobs" / p.name if fm.get("unit_type") == "job" else None
+        if doc and not doc.exists():
+            raise SystemExit(f"{p} 没有对应的 {doc}")
+        if why := unchecked(fm, body, doc):
+            row["status"] += f"；{why}"
+            doubtful.append(f"{uid}（{why}）")
+        if doc:
             parsed = TaskDoc(doc)
             task = parsed.fields
             row.update(purpose=fm.get("purpose", ""), timing=fm.get("timing", ""), in_use=fm.get("in_use", ""), link=f"jobs/{p.name}",
@@ -88,6 +92,8 @@ def main() -> None:
         w.writerows(asked)
 
     banner = []
+    if doubtful:
+        banner += [f"> **有 {len(doubtful)} 份文档没有通过校验的记录，结论不可直接使用：**{'、'.join(doubtful)}。", ""]
     if asked:
         banner += [f"> 有 {len(asked)} 个问题要请业务确认，见 [问题清单](human-questions.csv)。", ""]
     if unmatched := {r["表名"] for r in tables if r["实体编码"] == "待匹配"}:
@@ -121,6 +127,8 @@ def main() -> None:
     (out / "index.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     clear_tmp(out)
     print(f"index.md：任务 {len(jobs)}，共享单元 {len(shared)}")
+    if doubtful:
+        print(f"没有通过校验的记录：{'、'.join(doubtful)}；放回草稿目录改好，再执行 progress.py done")
     for what, names in sorted(wording.items()):
         if len(names) > 1:
             print(f"说法不一致：{what}　" + "；".join(f"{n}（{'、'.join(sorted(ids))}）" for n, ids in sorted(names.items())))

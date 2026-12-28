@@ -17,11 +17,13 @@ from __future__ import annotations
 
 import argparse
 import re
+import subprocess
 import sys
+from pathlib import Path
 from typing import NamedTuple
 
 from common import LEDGER_HEADER, RECORD_HEADINGS, evidence_ids, read_doc, section, split_list, table_rows
-from contract import HUMAN_NOTE, md_row, parse_repo_args, read_source
+from contract import HUMAN_NOTE, is_git, md_row, parse_repo_args, read_source, tree_files
 
 TYPES = ("调用", "条件", "循环", "异常", "计算", "注释")
 CODE_KINDS = ("代码", "过程源码")
@@ -30,6 +32,14 @@ FOLLOWED = re.compile(r"继续读：\s*(E-[A-Za-z0-9]+)")
 ENDINGS = ("继续读", "缺来源", "别的应用", "终点", "无关")  # 终点: a library call or a write with no code of its own below it
 CITED = re.compile(r"(E-[A-Za-z0-9]+):(\d+)(?:-(\d+))?")
 SQL_FILES = (".xml", ".sql", ".pkb", ".pks", ".prc", ".fnc", ".pck")
+
+# a message leaves here and is worked on by whoever consumes it
+SENDER = re.compile(r"(?i)(?<!mail)(?<!sms)(?:sender|producer|publisher|bridge|(?:kafka|rabbit|jms|rocketmq|mq)\w*template)$")
+SENDING = re.compile(r"(?i)(?:send|publish|convertAndSend|syncSend|asyncSend)\w*$")
+SQL_CALL, SQL_PART = "<call>", "<include>"  # who of the calls written in SQL
+BUILT_IN = re.compile(r"(?i)(?:dbms|utl|pg|sys)_\w+\.")
+# quoted, these say nothing: brackets, tags, bound parameters, the head of a method or statement
+EMPTY = re.compile(r"\W*|</\w+>\W*|<(?:select|insert|update|delete|sql|mapper|where|set|trim)\b[^>]*>|#\{[^}]*\}|(?:public|protected|private)\s[^;=]*\)\s*(?:throws[^{;]*)?\{?", re.S)
 
 KEYWORDS = {"if", "for", "while", "switch", "catch", "return", "new", "throw", "else", "do", "try", "synchronized", "super", "this", "assert", "case"}
 LOGGER = re.compile(r"(?i)log(?:ger)?$")
@@ -58,6 +68,7 @@ class Point(NamedTuple):
     raw: str
     key: str  # what the ledger row has to quote, blanks removed
     alone: bool = False  # inside a loop with nothing around it that catches
+    who: str = ""  # what a call is made on
 
 
 class Span(NamedTuple):
@@ -154,7 +165,7 @@ def java_points(text: str, first: int) -> tuple[list[Point], list[str]]:
             continue
         i = m.start(2)
         alone = any(a <= i <= b for a, b in loops) and not any(a <= i <= b for a, b in guarded)
-        out.append(Point(at(i), "调用", line(i), name.lower(), alone))
+        out.append(Point(at(i), "调用", line(i), name.lower(), alone, who))
     for m in re.finditer(r"[^;{}\n]*?(?<![=!<>])=(?!=)[^;]*;|[^;{}\n]*[+\-*/]=[^;]*;|[^;{}\n]*\.(?:subtract|multiply|divide|setScale)\([^;]*;|[^;{}\n]*\.set[A-Z]\w*\(([^;]*)\)\s*;", code):
         i = m.start() + len(m[0]) - len(m[0].lstrip())
         full = " ".join(text[i:m.end()].split())
@@ -184,10 +195,13 @@ def sql_points(text: str, first: int, procedure: bool = False) -> list[Point]:
     for m in re.finditer(r"<(?:if|when)\s+test\s*=\s*(\"[^\"]*\"|'[^']*')[^>]*>|<foreach\b[^>]*>|<include\s+refid\s*=\s*[\"']([\w.]+)[\"']|\bcall\s+([\w.$]+)|^[ \t]*(?:perform\s+)?([a-z_]\w*(?:\.\w+)+)\s*\(", text, re.M | re.I):
         if m[4] and not procedure:
             continue
+        if m[0].startswith("<foreach") and re.search(r"\bin\s*$", text[:m.start()], re.I):
+            continue  # only binds the values of the condition before it
         i = m.start() + len(m[0]) - len(m[0].lstrip(" \t\n{"))
+        who = SQL_PART if m[2] else "" if not (m[3] or m[4]) or BUILT_IN.match(m[3] or m[4]) else SQL_CALL
         name = m[2] or m[3] or m[4]
         raw = " ".join(m[0].split()).lstrip("{ ").rstrip("(")
-        out.append(Point(at(i), "调用" if name else "循环" if raw.startswith("<foreach") else "条件", raw, name.split(".")[-1].lower() if name else squeeze(raw)))
+        out.append(Point(at(i), "调用" if name else "循环" if raw.startswith("<foreach") else "条件", raw, name.split(".")[-1].lower() if name else squeeze(raw), False, who))
     # marks inside the text keep every character in place: NUL nothing, 01 a tag ends the condition, 02 a tag opens one, 03 the and of a between
     plain = re.sub(r"<!\[CDATA\[|\]\]>", blank, text)
 
@@ -321,6 +335,86 @@ class Reading:
         return out
 
 
+class Definitions:
+    """Where a called method is written, so that a call is not said to end while its code is at hand."""
+
+    def __init__(self, repos: dict, snapshots: dict):
+        self.repos, self.snapshots, self.files, self.texts = repos, snapshots, None, {}
+
+    def named(self, stem: str) -> list[tuple[str, str]]:
+        if self.files is None:
+            self.files = {}
+            for src, (root, _) in self.repos.items():
+                commit = self.snapshots.get(src)
+                if commit and is_git(root):
+                    r = subprocess.run(["git", "-C", str(root), "ls-tree", "-r", "-z", "--name-only", commit], capture_output=True)
+                    paths = [x.decode("utf-8", "replace") for x in r.stdout.split(b"\0")]
+                else:
+                    paths = [p.relative_to(root).as_posix() for p in tree_files(root)]
+                for p in paths:
+                    if p.endswith((".java", ".xml")):
+                        self.files.setdefault(Path(p).stem.lower(), []).append((src, p))
+        return self.files.get(stem.lower(), [])
+
+    def text(self, src: str, path: str) -> str:
+        if (src, path) not in self.texts:
+            t = read_source(self.repos[src][0], path, self.snapshots.get(src)) or ""
+            self.texts[src, path] = layers(t)[0] if path.endswith(".java") else t
+        return self.texts[src, path]
+
+    def within(self, src: str, path: str, name: str) -> tuple[str, str] | None:
+        """(file, what it does to the database or an empty string) when the file holds the method or statement."""
+        text = self.text(src, path)
+        if path.endswith(".xml"):
+            m = next((m for m in STATEMENT.finditer(text) if m[2].lower() == name), None)
+            return m and (path, "call" if re.search(r"\{\s*call\b", m[0], re.I) else m[1].lower())
+        for m in re.finditer(rf"([\w>\]]+)\s+{re.escape(name)}\s*\([^;{{}}]*\)\s*(?:throws[^;{{]+)?[;{{]", text, re.I):
+            if m[1] not in KEYWORDS:
+                return path, ""
+        return None
+
+    def find(self, src: str, path: str, who: str, name: str) -> tuple[str, str] | None:
+        if not path.endswith(".java") or who in (")", "super"):
+            return None
+        here = self.text(src, path)
+        if who in ("", "this"):
+            if found := self.within(src, path, name):
+                return found
+            types = re.findall(r"\bclass\s+\w+[^{]*?\bextends\s+(\w+)", here)
+        else:
+            types = [who] if who[0].isupper() else re.findall(rf"\b([A-Z]\w*)(?:<[^;(){{}}]*>)?\s+{re.escape(who)}\s*[;=,):]", here) or [who[0].upper() + who[1:]]
+        found = []
+        for t in dict.fromkeys(types):
+            bare = t[1:] if re.match(r"I[A-Z]", t) else t
+            for stem in dict.fromkeys((t, bare, "I" + bare, bare + "Impl", t + "Impl")):
+                found += [x for s, p in self.named(stem) if (x := self.within(s, p, name))]
+        return max(found, key=lambda x: (x[1] != "", x[0].endswith("Impl.java"))) if found else None
+
+
+def cut_short(p: Point, to: list[str], followed: set[str], place: tuple[str, str], code: Definitions) -> str | None:
+    """Why a call may not end where the ledger says it ends."""
+    if p.key in followed:
+        return None
+    ends, idle = any(x.startswith("终点：") for x in to), any(x.startswith("无关：") for x in to)
+    if SENDER.search(p.who) and SENDING.match(p.key):
+        away = any(x.startswith(("继续读：", "别的应用：")) for x in to)
+        if away or any(x.startswith("缺来源：") and "查过" in x for x in to):
+            return None
+        return "发送消息不是终点；按消息类型查绑定配置，找到消费者写“继续读”，给别的应用的写“别的应用”，找不到的写“缺来源：缺什么，查过哪里”"
+    if not (ends or idle):
+        return None
+    if p.who == SQL_PART:
+        return "引用的 SQL 片段要继续读"
+    if p.who == SQL_CALL:
+        return "调用了存储过程；有源码的继续读，没有的写“缺来源”"
+    if ends and any(x.startswith("relatedConfigurations.") for x in to):
+        return None  # reads a setting: how settings are fetched is not part of the task
+    found = code.find(*place, p.who, p.key)
+    if found and (ends or found[1] in ("insert", "update", "delete", "call")):
+        return f"{p.key} 的代码在 {found[0]}，{'不是终点' if ends else '会写数据，不能写无关'}；继续读"
+    return None
+
+
 def ledger(body: str) -> list[dict]:
     """Rows of the ledger, with the evidence, the first and the last line each one quotes."""
     out = []
@@ -337,7 +431,7 @@ def check_ledger(fm: dict, body: str, repos: dict) -> dict:
     rows, reading = ledger(body), Reading(fm, repos)
     if not rows:
         errors.append("第 3 节缺少代码登记表（表头为“" + " | ".join(LEDGER_HEADER) + "”）；用 code_points.py 列出要登记的行")
-    followed = {}
+    followed, empty = {}, []
     for r in rows:
         where = f"登记“{r['证据']} {r['代码原文'][:40]}”"
         if not r["id"]:
@@ -345,6 +439,9 @@ def check_ledger(fm: dict, body: str, repos: dict) -> dict:
             continue
         if lost := [h for h in LEDGER_HEADER if r[h] in ("", "—", "-")]:
             errors.append(f"{where}：缺少{'、'.join(lost)}")
+            continue
+        if EMPTY.fullmatch(r["代码原文"].strip("` ")):
+            empty.append(r)
             continue
         if r["类型"] not in TYPES:
             errors.append(f"{where}：类型只能是 {'、'.join(TYPES)}")
@@ -400,6 +497,7 @@ def check_ledger(fm: dict, body: str, repos: dict) -> dict:
         reached = {s for x in followed for s in reading.at.get(x, [])}
         if named and not any(s in reached or s.name == reading.entry for s in named):
             errors.append(f"证据 {i} 的 {named[0].name} 没有写明谁调用它；在调用它的那一行登记“继续读：{i}”，不在调用链上的在文件头写 role: {SIDE}")
+    code, used = Definitions(repos, (fm.get("run") or {}).get("sources") or {}), set()
     by_id = {}
     for r in rows:
         by_id.setdefault(r["id"], []).append(r)
@@ -408,11 +506,23 @@ def check_ledger(fm: dict, body: str, repos: dict) -> dict:
             owner = reading.owner(span, p.line)
             holders = [i for i, s in reading.at.items() if span in s]
             hit = [r for i in holders for r in by_id.get(i, []) if r["类型"] == p.kind and r["first"] <= p.line <= r["last"] + (3 if p.kind == "注释" else 0) and p.key in squeeze(r["代码原文"])]
+            used.update(r["n"] for r in hit)
+            if p.kind == "调用":
+                for r in hit:
+                    to = split_list(r["去向"])
+                    names = {re.split(r"[#.]", str((evidence.get(m[1]) or {}).get("symbol") or ""))[-1].lower() for x in to if (m := FOLLOWED.fullmatch(x))}
+                    if why := cut_short(p, to, names, span.path, code):
+                        errors.append(f"登记“{r['证据']} {r['代码原文'][:40]}”：{why}")
             if not hit:
                 missing.append((owner or f"{holders[0]}?", p))
             elif p.alone and not any("无关：" in r["去向"] for r in hit):
                 warnings.append(f"{hit[0]['证据']} 的 {p.key} 在循环中，本方法内没有捕获异常：它抛错时剩下的循环是否还执行，核对 RE-SCOPE 和问题一览")
-    return {"errors": errors, "warnings": list(dict.fromkeys(warnings)), "missing": missing, "reading": reading, "rows": rows}
+    # a row nobody asked for, that supports nothing, only hides the rows that matter
+    idle = [r for r in rows if r["id"] in reading.at and r["n"] not in used and r not in empty and split_list(r["去向"])
+            and all(re.match(r"(?:终点|无关|不是规则)：", x) for x in split_list(r["去向"]))]
+    if empty or idle:
+        errors.append("这些行不用登记，删去：" + "；".join(f"{r['证据']} {r['代码原文'][:30]}" for r in sorted(empty + idle, key=lambda r: r["n"])))
+    return {"errors": list(dict.fromkeys(errors)), "warnings": list(dict.fromkeys(warnings)), "missing": missing, "reading": reading, "rows": rows}
 
 
 def describe(i: str, p: Point) -> str:

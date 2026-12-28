@@ -648,6 +648,19 @@ class Flow(unittest.TestCase):
         listing.write_text(listing.read_text(encoding="utf-8").replace("10 本", "20 本"), encoding="utf-8")
         run(SEM / "progress.py", *given)
         self.assertEqual(status(), "待处理")
+        # a row that is about another task is not compared, and the inventory side is told
+        job_md.write_text(job_md.read_text(encoding="utf-8").replace("第 3 行", "第 2 行"), encoding="utf-8")
+        run(SEM / "progress.py", *given)
+        self.assertIn("MAT-1:2 没有提到本任务的入口或标识，第 3 行提到了", run(SEM / "human_notes.py", "clues", "JOB-0001", "--state", state))
+        fp = self.listed(job_md)[1]
+        record = self.record(fp, listed["sources"][0]["snapshot"])
+        self.assertIn("多半对错了行", show(record))
+        self.assertIn("删去对照表中的这些行", errors("无 | 一致 | E-1:4 | 04章一"))
+        self.write_unit(self.task_doc(), record)
+        done = ("done", "JOB-0001", "--state", state, "--repos", *self.repos)
+        self.assertIn("入口或归类有误", run(SEM / "progress.py", *done, code=1))
+        run(SEM / "progress.py", "feedback", "--out", self.sem, "--task", "JOB-0001", "--kind", "入口或归类有误", "--at", "MAT-1:2", "--text", "应为第 3 行")
+        run(SEM / "progress.py", *done)
 
     def test_edited_job_md_is_still_read(self):
         self.save(self.inventory())
@@ -1085,6 +1098,100 @@ class Flow(unittest.TestCase):
         self.assertIn("不能用这一行自己证明", fixed("E-3:4"))
         for source in ("E-2:15", "待核实"):
             self.assertNotIn("不能用这一行自己证明", fixed(source))
+
+    def test_calls_do_not_end_where_code_is_at_hand(self):
+        """The shape of a second review: calls called endings, a log table never opened, rows that say nothing."""
+        java = '''class Billing extends BaseBilling {
+  private IBillDao billDao;
+  private MessageSender messageSender;
+  private RepositoryService repositoryService;
+
+  public void bill(Vo vo) {
+    billDao.addLog(vo);
+    this.approve(vo);
+    messageSender.send(vo);
+    repositoryService.createQuery(vo);
+    max = billDao.findSetting(vo);
+  }
+
+  private void approve(Vo vo) {
+    flow.start(vo);
+  }
+}
+'''
+        xml = '''<mapper>
+  <insert id="addLog">insert into lib.bill_log (id) values (1)</insert>
+  <select id="findSetting">select v from lib.setting where id in <foreach collection="list" item="i">#{i}</foreach></select>
+</mapper>
+'''
+        for name, text in (("Billing.java", java), ("IBillDao.xml", xml), ("IBillDao.java", "interface IBillDao {\n  void addLog(Vo vo);\n  int findSetting(Vo vo);\n}\n")):
+            (self.root / "app/src" / name).write_text(text, encoding="utf-8")
+        ev = lambda i, path, symbol, lines: {"id": i, "source": "app", "path": f"src/{path}", "symbol": symbol, "lines": lines, "kind": "代码"}
+        fm = {"entry": "Billing#bill", "run": {"sources": {"app": None}}, "evidence": [ev("E-1", "Billing.java", "Billing#bill", "6-12"), ev("E-2", "Billing.java", "Billing#approve", "14-16"),
+                                                                                    ev("E-3", "IBillDao.xml", "addLog", "2-2"), ev("E-4", "IBillDao.xml", "findSetting", "3-3")]}
+        record = self.root / "record.md"
+
+        def listed(**to):
+            calls = {"addLog": (7, "billDao.addLog(vo);"), "approve": (8, "this.approve(vo);"), "send": (9, "messageSender.send(vo);"), "createQuery": (10, "repositoryService.createQuery(vo);"), "findSetting": (11, "max = billDao.findSetting(vo);")}
+            body = "\n## 3 技术检查\n| 证据 | 类型 | 代码原文 | 业务含义 | 含义来源 | 去向 |\n|---|---|---|---|---|---|\n"
+            body += "".join(f"| E-1:{n} | 调用 | `{raw}` | 说明 | 原文自明 | {to.get(name, '终点：框架方法')} |\n" for name, (n, raw) in calls.items()) + to.get("extra", "")
+            record.write_text("---\n" + yaml.safe_dump(fm, allow_unicode=True) + "---" + body, encoding="utf-8")
+            return run(SEM / "code_points.py", record, "--repos", f"app={self.root / 'app'}", code=None)
+        out = listed()
+        self.assertIn("addlog 的代码在 src/IBillDao.xml，不是终点", out)
+        self.assertIn("approve 的代码在 src/Billing.java，不是终点", out)
+        self.assertIn("发送消息不是终点", out)
+        self.assertNotIn("createquery 的代码", out)  # a library: nothing to open
+        self.assertNotIn("<foreach", out)
+        # a write cannot be waved away; a search that found no consumer says where it looked; reading a setting ends at the setting
+        out = listed(addLog="无关：日志", approve="继续读：E-2", send="缺来源：消费者", findSetting="relatedConfigurations.lib.max；终点：读取配置")
+        self.assertIn("会写数据，不能写无关", out)
+        self.assertIn("发送消息不是终点", out)
+        self.assertNotIn("findsetting 的代码", out)
+        out = listed(addLog="继续读：E-3", approve="继续读：E-2", send="缺来源：消费者，查过全部绑定配置", findSetting="继续读：E-4")
+        for gone in ("不是终点", "不能写无关"):
+            self.assertNotIn(gone, out)
+        self.assertNotIn("不用登记", out)
+        row = lambda n, kind, raw, to: f"| E-1:{n} | {kind} | `{raw}` | 说明 | 原文自明 | {to} |\n"
+        out = listed(extra=row(6, "调用", "public void bill(Vo vo) {", "STEP_01") + row(12, "条件", "}", "STEP_01") + row(9, "计算", "vo", "不是规则：取值") + row(10, "条件", "反射得到的条件", "RULE_X"))
+        said = next(l for l in out.splitlines() if "不用登记" in l)
+        for raw in ("public void bill", "E-1:12 `}`", "E-1:9 `vo`"):
+            self.assertIn(raw, said)
+        self.assertNotIn("反射", said)  # what the script cannot see may be added when it leads somewhere
+
+    def test_rule_text_covers_registered_conditions(self):
+        check, record = self.prepared(("if (shelf.closed) return;", "if (shelf.closed || shelf.region == lent) return;"))
+        row = "| E-1:4 | 条件 | `if (shelf.closed)` | 跳过关闭的书架 |"
+        self.assertIn(row, record)
+        record = record.replace(row, "| E-1:4 | 条件 | `if (shelf.closed \\|\\| shelf.region == lent)` | 跳过外借区域的图书 |")
+        said = "\n".join(check(self.task_doc(), record)["unanswered"])
+        self.assertIn("没有看到这些登记过的条件：E-1:4 跳过外借区域的图书", said)
+        told = self.task_doc().replace("**补充口径**　没有空值。", "**补充口径**　外借区域的图书跳过。")
+        self.assertNotIn("没有看到", "\n".join(check(told, record)["unanswered"]))
+
+    def test_human_note_on_the_wrong_row(self):
+        sys.path.insert(0, str(SEM))
+        self.addCleanup(sys.path.remove, str(SEM))
+        from human_notes import elsewhere
+        unit = {"entry": "LentBillTask#run", "key": "library:lentBill", "note": {}}
+        rows = {1: {"入口": "BookBillTask", "地址": "library/bookBill", "详细": "LentBillTask"}, 2: {"入口": "LentBillTask", "地址": "library/lentBill", "详细": ""}, 3: {"入口": "x", "地址": "library/a", "详细": ""}}
+        self.assertEqual([elsewhere(unit, rows[n], rows, {"详细"}) for n in rows], [[2], [], [2]])
+        self.assertEqual(elsewhere(unit, rows[3], {3: rows[3]}, {"详细"}), [])  # nothing better: only unconfirmed
+
+    def test_documents_without_a_validation_record_are_marked(self):
+        check, record = self.prepared()
+        state = self.sem / "_state"
+        run(SEM / "progress.py", "init", "--state", state, "--list", self.inv / "Job.md", "--repos", *self.repos)
+        self.write_unit(self.task_doc(), record)
+        run(SEM / "progress.py", "done", "JOB-0001", "--state", state, "--repos", *self.repos)
+        name = "S2A-TASK-书架缓存自动更新-V1.0.md"
+        index = lambda: (run(SEM / "build_index.py", "--out", self.sem), (self.sem / "index.md").read_text(encoding="utf-8"))[1]
+        self.assertNotIn("没有通过校验的记录", index())
+        doc = self.sem / "jobs" / name
+        doc.write_text(doc.read_text(encoding="utf-8").replace("读者看到最新的书架信息", "读者看到书架信息"), encoding="utf-8")
+        self.assertIn("JOB-0001（校验后改过）", index())
+        (self.sem / "evidence" / name).write_text(record, encoding="utf-8")  # put there by hand
+        self.assertIn("JOB-0001（未经校验）", index())
 
     def test_route_that_differs_is_reported(self):
         self.save(self.inventory())
