@@ -10,8 +10,9 @@
 | `skills/compare-artifacts/` | 无版本记录的产物对比技能（原在仓库根目录） | 入库 |
 | `skills/metagraph-job-inventory/` | 定时任务清单 skill：找出全部定时任务，对账并输出统一格式的 `Job.md` | 入库（不含具体企业系统的信息） |
 | `skills/metagraph-job-extract/` | 定时任务语义挖掘 skill：解析 `Job.md`，按企业定时任务语义标准产出业务语义文档和证据文件，支持续跑和增量 | 入库（不含具体企业系统的信息） |
+| `skills/metagraph-tenant-permission/` | 租户权限语义提取 skill：从 SaaS 租户仓的 5 张权限 CSV 提取角色、功能点、权限点和关系，写成 `Permission.md` | 入库（不含具体企业系统的信息） |
 | `tools/db-snapshot/` | 可选的取数工具：从 GaussDB 只读取得过程源码、库内定时作业和任务配置，存成快照供上面两个 skill 使用 | 入库（配置和快照不入库） |
-| `skills/tests/` | 上面两个 skill 的脚本测试，虚构样本 | 入库 |
+| `skills/tests/` | 上面三个 `metagraph-` skill 的脚本测试，虚构样本 | 入库 |
 | `ocr-compare/` | 留学咨询项目上传文件解析的 OCR 引擎比较（Q-239），虚构样本 | 入库 |
 | `designs/` | 设计方案：定时任务语义抽取 skill、租户权限语义提取 skill、业务语义抽取评测工作流 | 入库（含元模型中与定时任务相关的定义；企业系统线索已泛化） |
 | `notes/job-mining/` | 定时任务挖掘的过程笔记与待确认清单 | 仅本地 |
