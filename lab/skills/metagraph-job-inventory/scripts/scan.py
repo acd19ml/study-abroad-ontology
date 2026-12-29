@@ -95,6 +95,8 @@ def main() -> None:
     a = ap.parse_args()
     repos = parse_repo_args(a.repos)
     out = check_out(a.out, INVENTORY, repos)
+    if (out / "_state" / "lookup.yaml").exists():
+        raise SystemExit(f"范围“{out.parent.name}”已用于按人工清单查找；全仓盘点另用一个范围名")
     last = out / "_state" / "scan.yaml"
     if last.exists():
         check_scope(out, set(yaml.safe_load(last.read_text(encoding="utf-8"))["snapshots"]), set(repos), a.allow_source_change)

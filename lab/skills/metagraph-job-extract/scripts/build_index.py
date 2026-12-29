@@ -13,10 +13,18 @@ from pathlib import Path
 
 import yaml
 
-from common import PURPOSES, all_records, read_doc, unchecked
+from common import GAP_HEADER, PURPOSES, all_records, read_doc, table_rows, unchecked
 from contract import EXTRACT, TRIGGER_REF, TRIGGER_UNKNOWN, check_out, clear_tmp, refuse_stray
-from human_notes import questions
 from standard import ASSETS, TaskDoc, rows as items_of
+
+
+def questions(task: TaskDoc, body: str) -> list[dict]:
+    """Meanings that no code, comment or registry gives: only the business side can tell."""
+    effect, where = {g["待核项"]: g["缺口与影响"] for g in task.gaps}, {}
+    for _, g in table_rows(body, GAP_HEADER):
+        if g["原因"] == "业务含义":
+            where.setdefault(g["待核项"], []).append(g["位置"])
+    return [{"请确认": k, "缺口与影响": effect.get(k, ""), "用在哪里": "；".join(v)} for k, v in where.items()]
 
 
 def main() -> None:
@@ -66,7 +74,7 @@ def main() -> None:
             tables += [{"表名": e["tableName"], "业务名称": e["名称"], "实体编码": e["entityCode"] or "待匹配", "任务编码": task.get("code"),
                         "清单编号": uid, "读写": e["读写"], "主实体": e["主实体"], "作用": e["角色与识别依据"]}
                        for e in items_of(task, "relatedEntities")]
-            asked += [{"清单编号": uid, "任务名称": task.get("name", ""), **q} for q in questions(fm, body)]
+            asked += [{"清单编号": uid, "任务名称": task.get("name", ""), **q} for q in questions(parsed, body)]
             jobs.append(row)
         else:
             row.update(type=fm.get("unit_type", ""))
@@ -87,7 +95,7 @@ def main() -> None:
         w.writerows(sorted(tables, key=lambda r: (str(r["表名"]), str(r["清单编号"]))))
 
     with (out / "human-questions.csv").open("w", encoding="utf-8", newline="") as f:  # what only people can settle
-        w = csv.DictWriter(f, ["清单编号", "任务名称", "人工说明", "原话", "情况", "代码情况", "请确认"])
+        w = csv.DictWriter(f, ["清单编号", "任务名称", "请确认", "缺口与影响", "用在哪里"])
         w.writeheader()
         w.writerows(asked)
 

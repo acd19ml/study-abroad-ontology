@@ -7,7 +7,8 @@ Commands:
   render  --out DIR                         write inventory.md, the working details, from the records and the last check
   publish --out DIR                         write Job.md, the task list that the extraction skill reads, and inventory.md;
                                             refuses while DIR holds files outside the layout, then empties _state/tmp/
-  add-pending --out DIR --searched 说明     add a pending object for every reconcile record marked 文档提及，代码待匹配
+  add-pending --out DIR --searched 说明     add a pending object for every reconcile record marked 文档提及，代码待匹配;
+                                            after lookup.py: for every row without a task, --searched not needed, run again after changes
   hash    --repos name=path --file PATH [--lines A-B]
                                             content hash for an evidence entry
   import-platform --out DIR --csv FILE --material MAT-1 --url-col 列名 [--name-col 列名] [--app-col 列名]
@@ -32,9 +33,10 @@ from urllib.parse import parse_qsl, urlsplit
 
 import yaml
 
-from contract import (CODE_FILE, EVIDENCE_KINDS, HEAD_KEYS, HUMAN_LIST, HUMAN_NOTE, INVENTORY, OBJECT_COLS, PURPOSES, QUESTION_COLS, SECTIONS, SHARED_TYPES, SOURCE_COLS, TIMINGS, TITLE,
-                      TRIGGER_LABELS, TRIGGER_REF, TRIGGER_UNKNOWN, better_rows, check_out, clear_tmp, content_hash, decode, digest, md_table, parse_job_md, parse_repo_args, part,
-                      read_source, refuse_stray, row_name, snapshot, source_key, table_records, write_yaml)
+from contract import (CODE_FILE, EVIDENCE_KINDS, HEAD_KEYS, INVENTORY, OBJECT_COLS, PURPOSES, QUESTION_COLS, SECTIONS, SHARED_TYPES, SOURCE_COLS, TIMINGS, TITLE,
+                      TRIGGER_LABELS, TRIGGER_REF, TRIGGER_UNKNOWN, check_out, clear_tmp, content_hash, decode, digest, md_table, parse_job_md, parse_repo_args, part,
+                      read_source, refuse_stray, snapshot, source_key, table_records, write_yaml)
+from lookup import DISPATCHER, FOUND, MATERIAL, MODE, NO_ENTRY, NO_SOURCE, NOWHERE, SEVERAL, UNREAD, WITH_TASK, RESULTS as LOOKUP_RESULTS
 from scan import rule_files, rules_digest
 
 PLAN_TYPES = {"cron", "固定频率", "固定延迟", "指定时间", "业务日历", "其他", "未知"}
@@ -48,6 +50,10 @@ DEP_CLASSES = {"已知时钟", "已知与定时无关", "含义不明"}
 NO_CODE = ("有安排但入口未核实", "待核实")
 AGENT_CHECKS = ["机制检查", "关系展开", "独立漏项检查"]
 RESULTS = {"通过", "不通过", "受阻", "未执行"}
+CLOSED = ("范围内已闭合", "每行都有结果")  # the second for a run of lookup.py, which never claims to have found every task
+NOT_IN_LOOKUP = ["时钟识别", "检索覆盖", "机制检查", "关系展开", "平台清单双向对账", "独立漏项检查"]
+QUESTIONS = {DISPATCHER: "任务标识对应哪个处理程序，可查任务配置表或调度平台", SEVERAL: "是哪个仓或部署单元中的", NOWHERE: "代码在哪个仓；是否已改名、停用，或清单写错",
+             NO_ENTRY: "代码入口是什么", UNREAD: "代码入口写的是什么"}
 INTEGRITY = {"来源一致", "身份与证据", "记录一致"}  # failures here mean 核验失败
 
 
@@ -56,6 +62,45 @@ def load(out: str | Path) -> dict:
     if not p.exists():
         sys.exit(f"找不到 {p}")
     return yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+
+
+def looked(out: Path, inv: dict) -> dict | None:
+    """What lookup.py wrote, when this inventory follows a list kept by people."""
+    p = out / "_state" / "lookup.yaml"
+    return yaml.safe_load(p.read_text(encoding="utf-8")) if inv.get("mode") == MODE and p.exists() else None
+
+
+def check_rows(bad, inv: dict, found: dict, evidence: dict) -> None:
+    """Every row of the list has one result, and nothing else is in the inventory."""
+    tasks, pending = {t["id"]: t for t in inv.get("tasks") or []}, {p["id"] for p in inv.get("pending") or []}
+    recs, name = {r.get("id"): r for r in inv.get("lookup") or []}, "逐行查找"
+    if digest(found) != inv.get("searched"):
+        bad(name, "lookup.yaml 与清单记录不是同一次查找的结果，重新运行 lookup.py")
+    if set(recs) != {r["id"] for r in found["rows"]} or len(recs) != len(inv.get("lookup") or []):
+        bad(name, "lookup 中的记录与清单的行不是一一对应，重新运行 lookup.py")
+        return
+    for r in found["rows"]:
+        rec, who = recs[r["id"]], f"第 {r['row']} 行（{r['name'] or r['entry'] or r['url']}）"
+        result, refs, here = rec.get("result"), rec.get("refs") or [], {(c["repo"], c["path"]) for c in r["candidates"]}
+        if result not in LOOKUP_RESULTS:
+            bad(name, f"{who} 没有结果，有 {len(r['candidates'])} 处候选待核实" if result is None else f"{who} 的结果非法：{result}")
+            continue
+        if not refs or set(refs) - (set(tasks) if result in WITH_TASK else pending):
+            bad(name, f"{who} 的结果是“{result}”，refs 须写{'任务' if result in WITH_TASK else '待定对象'}编号" + ("" if result in WITH_TASK else "，运行 add-pending"))
+            continue
+        for t in [tasks[x] for x in refs] if result in WITH_TASK else []:
+            at = {(t.get("repo"), t.get("entry_path"))} | {(evidence[e].get("source"), evidence[e].get("path")) for e in t.get("evidence") or [] if e in evidence}
+            if not at & here and not rec.get("reason"):
+                bad(name, f"{who} 对应 {t['id']}，但它的入口和证据都不在这一行的候选中；在 reason 写明为什么是它")
+            if result == NO_SOURCE and not t.get("situation"):
+                bad(name, f"{who} 缺过程源码，在 {t['id']} 的 situation 写明是哪个过程")
+        if result in (DISPATCHER, SEVERAL) and not rec.get("reason"):
+            bad(name, f"{who} 的结果是“{result}”，在 reason 写明" + ("找到哪个分发入口、按什么标识找过处理程序" if result == DISPATCHER else "为什么区分不开"))
+        if result in (NOWHERE, NO_ENTRY, UNREAD) and here and not rec.get("reason"):
+            bad(name, f"{who} 有 {len(here)} 处候选，结果却是“{result}”；在 reason 写明候选为什么都不是")
+    used = {x for r in recs.values() for x in r.get("refs") or []}
+    for i in sorted((set(tasks) | pending) - used):
+        bad(name, f"{i} 没有对应清单中的任何一行；清单以外的任务不收入")
 
 
 def text_map(v) -> dict[str, str]:
@@ -156,8 +201,11 @@ def run_checks(out: Path, inv: dict, repos: dict) -> dict:
             bad("记录一致", f"缺口 {g.get('id')} 须写明 what 和 affects_set（true/false）")
 
     # sources
+    found = looked(out, inv)
+    if inv.get("mode") == MODE and not found:
+        bad("记录一致", "找不到 _state/lookup.yaml，先运行 lookup.py")
     scan_file = state / "scan.yaml"
-    scan = yaml.safe_load(scan_file.read_text(encoding="utf-8")) if scan_file.exists() else {}
+    scan = {"snapshots": found["snapshots"]} if found else yaml.safe_load(scan_file.read_text(encoding="utf-8")) if scan_file.exists() else {}
     snaps = scan.get("snapshots") or {}
     for s in inv.get("sources") or []:
         if snaps.get(s["id"]) != s.get("snapshot"):
@@ -267,7 +315,10 @@ def run_checks(out: Path, inv: dict, repos: dict) -> dict:
                 bad("发现处置", f"{i} 的 covers 范围过大，须限定规则或路径")
 
     # search coverage
-    if scan:
+    if found:
+        check_rows(bad, inv, found, evidence_at)
+        results["文件覆盖"] = {"note": "，".join(f"{k} {v}" for k, v in found["files"].items())}
+    elif scan:
         files = [json.loads(x) for x in (state / "files.jsonl").read_text(encoding="utf-8").splitlines()]
         hits = [json.loads(x) for x in (state / "hits.jsonl").read_text(encoding="utf-8").splitlines()]
         direct = {h for f in findings for h in f.get("hits") or []}
@@ -314,12 +365,12 @@ def run_checks(out: Path, inv: dict, repos: dict) -> dict:
             bad("原材料对账", f"{r.get('id')} 写已对应，但没有对应编号")
         if r.get("gone"):
             bad("原材料对账", f"{r.get('id')} 已不在最近导入的文件中：{str(r.get('item'))[:80]}；核实后删去这条记录")
-    for msg in wrong_rows(inv):
-        bad("原材料对账", msg)
     for m in materials:
+        if m.get("kind") == "人工清单" and not (found and m["id"] == MATERIAL):
+            bad("原材料对账", f"{m['id']} 是人工清单，不用于对账；要按它找任务，另用一个范围运行 lookup.py")
         if m.get("kind") in ("平台任务清单", "任务配置表", "存储过程源码") and not m.get("exported_at"):
             bad("原材料对账", f"{m['id']} 缺少导出日期")
-        if m.get("kind") in ("平台任务清单", "人工清单", "挖掘反馈") and not any(r.get("material") == m["id"] for r in recs):
+        if m.get("kind") in ("平台任务清单", "挖掘反馈") and not any(r.get("material") == m["id"] for r in recs):
             bad("原材料对账", f"{m['id']} 没有逐项对账记录")
     if any(m.get("kind") == "平台任务清单" for m in materials):
         platform = {m["id"] for m in materials if m.get("kind") == "平台任务清单"}
@@ -340,6 +391,8 @@ def run_checks(out: Path, inv: dict, repos: dict) -> dict:
         results["平台清单双向对账"] = {"result": "不适用", "note": "未提供平台任务清单"}
     if not materials:
         results["原材料对账"] = {"result": "不适用", "note": "未提供材料"}
+    elif found and not recs:
+        results["原材料对账"] = {"result": "不适用", "note": "见逐行查找"}
 
     # checks only the agent can perform
     for name in AGENT_CHECKS:
@@ -353,6 +406,9 @@ def run_checks(out: Path, inv: dict, repos: dict) -> dict:
 
     order = ["来源一致", "文件覆盖", "时钟识别", "检索覆盖", "机制检查", "关系展开", "发现处置", "身份与证据",
              "原材料对账", "平台清单双向对账", "独立漏项检查", "记录一致"]
+    if found:
+        results |= {k: {"result": "不适用", "note": MODE} for k in NOT_IN_LOOKUP}
+        order.insert(1, "逐行查找")
     final = {}
     for name in order:
         r = {"result": "通过", "note": "", **results.get(name, {})}
@@ -368,7 +424,7 @@ def run_checks(out: Path, inv: dict, repos: dict) -> dict:
     elif set_gaps or unresolved or any(r["result"] not in ("通过", "不适用") for r in final.values()):
         status = "尚未闭合"
     else:
-        status = "范围内已闭合"
+        status = CLOSED[bool(found)]
     return {"status": status, "records": digest(inv), "checked_at": datetime.now().isoformat(timespec="seconds"),
             "gaps": set_gaps, "unresolved": unresolved, "checks": final}
 
@@ -401,6 +457,44 @@ def task_row(t: dict) -> list:
     return [t.get("id"), t.get("name"), f"{t.get('app')}/{t.get('repo')}", entry, params, t.get("target"), t.get("purpose"), t.get("timing"), t.get("evidence")]
 
 
+def lookup_table(inv: dict, found: dict) -> list[str]:
+    """Row by row: what was looked for, what came of it, and the clues where nothing did."""
+    recs = {r["id"]: r for r in inv.get("lookup") or []}
+    L = ["## 七、逐行查找结果", "", f"人工清单 {found['list']}，行号与表格软件显示的相同。全部候选见 `_state/lookup.yaml`。", ""]
+    L += table(["结果", "行数"], list(Counter(r.get("result") or "待核实" for r in recs.values()).items()))
+    L += table(["行号", "任务名称", "代码入口", "URL", "部署单元", "结果", "对应", "怎样查的", "说明和线索"],
+               [[r["row"], r["name"], r["entry"], r["url"], r["unit"], recs.get(r["id"], {}).get("result") or "待核实", recs.get(r["id"], {}).get("refs"),
+                 steps_said(r), "；".join(filter(None, [recs.get(r["id"], {}).get("reason"), *clues(r, found)]))] for r in found["rows"]])
+    if found["history_unknown"]:
+        L += [f"这些仓的提交历史查不全：{'、'.join(found['history_unknown'])}。", ""]
+    return L
+
+
+def steps_said(r: dict) -> str:
+    return "，".join(f"{k} {'、'.join(v)}（{r['count'].get(k, 0)} 处）" for k, v in r["looked_for"].items()) + (f"，放宽后 {r['count']['放宽']} 处" if r["count"].get("放宽") else "")
+
+
+def clues(r: dict, found: dict) -> list[str]:
+    """Facts that help to tell why a row was not found; no cause is stated here."""
+    out = []
+    if r["unread"]:
+        out.append(f"不认识的写法：{'、'.join(r['unread'])}")
+    if r["differ"]:
+        out.append("代码入口与 URL 指向不同的文件")
+    if r["entry_missing"] and r["candidates"]:
+        out.append("代码入口没有找到，只有 URL 对得上")
+    if r["unit"] and (r["result"] or r["entry_missing"]):
+        out.append(f"部署单元 {r['unit']} " + (f"出现在 {'、'.join(r['unit_seen'])}" if r["unit_seen"] else "在工作区里没有痕迹"))
+    if "deleted" not in r:
+        if r["result"] == NOWHERE or r["entry_missing"]:
+            out.append("过程名没有查提交历史")
+    else:
+        out.append(f"历史中有同名文件：{'、'.join(r['deleted'])}" if r["deleted"] else "历史中没有同名文件" + ("（部分仓的历史查不全）" if found["history_unknown"] else ""))
+        if r["near"]:
+            out.append(f"拼写相近的类：{'、'.join(r['near'])}")
+    return out
+
+
 def render(out: Path, inv: dict, closure: dict) -> str:
     everything, findings = inv.get("tasks") or [], inv.get("findings") or []
     tasks = [t for t in everything if t.get("timing") not in (TRIGGER_UNKNOWN, TRIGGER_REF)]
@@ -410,7 +504,10 @@ def render(out: Path, inv: dict, closure: dict) -> str:
     if stale:
         L += ["> **清单在最近一次检查后有改动，请重新运行检查。**", ""]
     L += [f"发现状态：**{closure.get('status', '未检查')}**。各任务是否已挖掘不在这里记录，见语义文档的索引。", ""]
-    if closure.get("status") != "范围内已闭合":
+    found = looked(out, inv)
+    if found:
+        L += [f"> **{MODE}，不是全部任务。** 清单以外的任务没有收入，逐行结果见第七部分。", ""]
+    elif closure.get("status") not in CLOSED:
         L += ["> **清单不完整。** 缺口和未通过的检查见第六部分，不能称为已找全。", ""]
     timing = Counter(t.get("timing") for t in tasks)
     waiting = sum(f.get("disposition") == "有安排但入口未核实" for f in findings)
@@ -471,6 +568,8 @@ def render(out: Path, inv: dict, closure: dict) -> str:
                                       for k, v in (closure.get("checks") or {}).items()])
     L += table(["缺口编号", "缺什么", "是否影响任务集合", "影响范围", "需要什么"],
                [[g.get("id"), g.get("what"), "是" if g.get("affects_set") else "否", g.get("affects"), g.get("need")] for g in inv.get("gaps") or []])
+    if found:
+        L += lookup_table(inv, found)
     return "\n".join(L)
 
 
@@ -488,30 +587,6 @@ def known_binding(t: dict, params: dict) -> bool:
     rest = {k: v for k, v in params.items() if k not in text_map(t.get("dispatch"))}
     plans = [text_map(p.get("bindings")) for p in t.get("plans") or []]
     return rest in plans or (not rest and not plans)
-
-
-LINKED = ("已对应", "名称或描述差异")
-
-
-def wrong_rows(inv: dict) -> list[str]:
-    """Rows of a list kept by people that are linked to a task without being about it, or whose number cannot be trusted."""
-    tasks, out = {t["id"]: t for t in inv.get("tasks") or []}, []
-    by_hand = {m["id"] for m in inv.get("materials") or [] if m.get("kind") == HUMAN_LIST}
-    text = lambda r: re.sub(r"^第 \d+ 行 ", "", str(r.get("item"))) + " " + " ".join(text_map(r.get("fields")).values())
-    for m in by_hand:
-        listed = {r["row"]: text(r) for r in inv.get("reconcile") or [] if r.get("material") == m and r.get("row") and not r.get("gone")}
-        for r in inv.get("reconcile") or []:
-            linked = [tasks[x] for x in r.get("refs") or [] if x in tasks]
-            if r.get("material") != m or not r.get("row") or r.get("gone") or r.get("verdict") not in LINKED or not linked:
-                continue
-            if not r.get("name"):
-                out.append(f"{r.get('id')} 第 {r['row']} 行没有任务名，行号可能是旧数法或手工填的；用 import-platform 重新导入")
-                continue
-            for t in [] if r.get("confirmed") else linked:
-                names = " ".join(map(str, [t.get("register") or "", t.get("name") or "", *text_map(t.get("dispatch")).values(), *(t.get("other_codes") or []), *(t.get("other_entries") or [])]))
-                if better := better_rows(str(t.get("entry")), names, text(r), listed):
-                    out.append(f"{r.get('id')} 第 {r['row']} 行（{r['name']}）没有提到 {t['id']} 的入口或注册名，{'、'.join(f'第 {n} 行' for n in better[:5])}提到了；多半配错了行。确实没错的，在记录中写 confirmed: 理由")
-    return out
 
 
 def renumber(inv: dict, material: str, moved: dict[int, int]) -> None:
@@ -550,7 +625,7 @@ def import_platform(out: Path, inv: dict, a) -> None:
             added += 1
         elif rec.get("row") not in (None, n):
             moved[rec["row"]] = n
-        rec.update(row=n, name=row_name(label) or row_name(url), item=f"第 {n} 行 {label} {url}".strip())
+        rec.update(row=n, item=f"第 {n} 行 {label} {url}".strip())
         rec.pop("gone", None)
         if a.keep_col:
             rec["fields"] = {c: (row.get(c) or "").strip() for c in a.keep_col}
@@ -607,20 +682,54 @@ def add_pending(out: Path, inv: dict, searched: str) -> None:
     print(f"登记 {added} 个待定对象")
 
 
+def add_not_found(out: Path, inv: dict) -> None:
+    """One pending object per row without a task, worded from what lookup.py recorded. Written anew each time; numbers stay."""
+    found = looked(out, inv)
+    recs = {r["id"]: r for r in inv.get("lookup") or []}
+    if not found or set(recs) != {r["id"] for r in found["rows"]}:
+        sys.exit("先运行 lookup.py")
+    kept = {p["key"]: p for p in inv.get("pending") or []}
+    used = [int(m[1]) for k in ("tasks", "pending", "retired") for x in inv.get(k) or [] if (m := re.fullmatch(r"JOB-(\d+)", str(x.get("id"))))]
+    n, made, waiting = max(used, default=0), {}, 0
+    for r in found["rows"]:
+        rec = recs[r["id"]]
+        if rec.get("result") not in LOOKUP_RESULTS or rec["result"] in WITH_TASK:
+            waiting += rec.get("result") not in LOOKUP_RESULTS
+            continue
+        said = "，".join(f"{k}“{' '.join(v.split())}”" for k, v in (("代码入口", r["entry"]), ("URL", r["url"]), ("部署单元", r["unit"])) if v.strip()) or "没有写代码入口和 URL"
+        places = [f"{c['repo']}:{c['path']}:{c['line']}" for c in r["candidates"]]
+        text = "。".join(filter(None, [f"人工清单登记：{said}", f"结果：{rec['result']}", rec.get("reason"), f"在 {len(found['snapshots'])} 个代码仓中查过：{steps_said(r)}" if r["looked_for"] else "",
+                                     f"没有查的仓：{'、'.join(found['excluded'])}" if found["excluded"] else "", f"候选：{'、'.join(places[:10])}" + (f" 等 {len(places)} 处" if len(places) > 10 else "") if places else "", *clues(r, found)]))
+        key = " ".join((r["url"] or r["entry"] or r["name"] or r["id"]).split())
+        if key in made and made[key]["situation"] != text:  # same address, another entry
+            key = " ".join(f"{key} {r['entry']} {r['name']}".split())
+        at = {"source": MATERIAL, "locator": f"第 {r['row']} 行"}
+        if key in made:
+            made[key]["at"].append(at)
+        else:
+            old = kept.get(key)
+            n += not old
+            made[key] = {"id": old["id"] if old else f"JOB-{n:04d}", "name": rec["name"], "app": r["unit"] or "待核实", "key": key, "situation": text, "question": QUESTIONS[rec["result"]], "at": [at]}
+        rec["refs"] = [made[key]["id"]]
+    inv["pending"] = list(made.values())
+    write_yaml(out / "_state" / "inventory.yaml", inv)
+    print(f"待定对象 {len(made)} 个" + (f"；还有 {waiting} 行没有结果" if waiting else ""))
+
+
 def job_md(inv: dict, closure: dict, previous: list[dict]) -> str:
     """The task list in the common list format. Counts are mentions of a task by a source, not text hits."""
     tasks, pending = inv.get("tasks") or [], inv.get("pending") or []
     sources, materials = inv.get("sources") or [], inv.get("materials") or []
     findings = {f.get("id"): f for f in inv.get("findings") or []}
-    recs = inv.get("reconcile") or []
+    lookup = inv.get("mode") == MODE
+    recs = [*(inv.get("reconcile") or []), *({**r, "material": MATERIAL, "verdict": r.get("result")} for r in (inv.get("lookup") or [] if lookup else []))]
     evidence = {e.get("id"): e for e in inv.get("evidence") or []}
     objects = {x["id"] for x in tasks + pending}
     check = {x["id"]: f"S{n:02d}" for n, x in enumerate(sources + materials, 1)}
 
     # which sources reported which object
     rows: dict[str, list] = {}
-    human: dict[str, list] = {}  # the rows of a list kept by people that describe the task
-    by_hand = {m["id"] for m in materials if m.get("kind") == HUMAN_LIST}
+    result: dict[str, str] = {}  # of the search for a row of the list, where it says more than 纳入
     invalid = sum(f.get("disposition") == "排除" for f in findings.values())
     for r in recs:
         if r.get("gone"):
@@ -629,8 +738,8 @@ def job_md(inv: dict, closure: dict, previous: list[dict]) -> str:
         invalid += not got
         for x in got:
             rows.setdefault(x, []).append((r["material"], f"第 {r['row']} 行" if r.get("row") else part(r.get("item"))))
-            if r["material"] in by_hand and r.get("row") and r.get("name") and r.get("verdict") in LINKED:
-                human.setdefault(x, []).append(f"{check[r['material']]}@第 {r['row']} 行（{r['name']}）")
+            if lookup and r["material"] == MATERIAL and r["verdict"] != FOUND:
+                result[x] = r["verdict"]
     mentions = Counter()
     objects_rows = []
     questions = [(p["id"], p["question"]) for p in pending] + [(t["id"], t["question"]) for t in tasks if t.get("question")]
@@ -662,10 +771,10 @@ def job_md(inv: dict, closure: dict, previous: list[dict]) -> str:
             "其他任务名": "，".join(t.get("other_codes") or []),
             "参数作用": "待判断" if t.get("param_role") == "待判断" else "", "情况": t.get("situation"), "处理位置": t["target"], "派活方式": "，".join(route),
             "其他入口": "，".join(t.get("other_entries") or []), "共用": "，".join(f"{shared[s]}/{s}" for s in t.get("shared_units") or []),
-            "待决问题": asked.get(t["id"]), HUMAN_NOTE: "，".join(human.get(t["id"], []))})
+            "待决问题": asked.get(t["id"]), "查找结果": result.get(t["id"])})
     for p in pending:
         add(p, source_key(p["app"], p["key"]), [(x["source"], x["locator"]) for x in p["at"]], "待定",
-            {"implStatus": "待补充", "情况": p["situation"], "待决问题": asked[p["id"]]})
+            {"implStatus": "待补充", "查找结果": result.get(p["id"]), "情况": p["situation"], "待决问题": asked[p["id"]]})
     # a retired task keeps its row as 排除, so that its number can still be looked up
     retired = {str(r.get("id")): r for r in inv.get("retired") or []}
     kept = [o for o in previous if o["id"] in retired]
@@ -676,7 +785,7 @@ def job_md(inv: dict, closure: dict, previous: list[dict]) -> str:
         objects_rows.append([o["id"], "Job", o["name"], o["scope"], o["key"], "；".join(at), "排除", "；".join(f"{k}={part(v)}" for k, v in note.items() if v)])
     objects_rows.sort(key=lambda r: r[0])
 
-    closed = closure["status"] == "范围内已闭合"
+    closed = closure["status"] in CLOSED
     failing = "，".join(f"{k}{v['result']}" for k, v in closure["checks"].items() if v["result"] not in ("通过", "不适用"))
     waiting = {r["material"] for r in recs if not r.get("verdict")}
     S = []
@@ -689,12 +798,12 @@ def job_md(inv: dict, closure: dict, previous: list[dict]) -> str:
         S.append([check[m["id"]], f"{m['id']} {m['kind']}（{m.get('exported_at') or '日期未知'} 取得）", "部分完成" if m["id"] in waiting else "已完成",
                   (f"命中 {mentions[m['id']]} 条" if mentions[m["id"]] else "未发现候选") + ("；有记录没有结论" if m["id"] in waiting else "")])
     Q = [list(q) for q in questions]
-    if not any(m.get("kind") == "平台任务清单" for m in materials):
+    if not lookup and not any(m.get("kind") == "平台任务清单" for m in materials):
         S.append([f"S{len(S) + 1:02d}", "调度平台任务清单", "未执行", f"没有取得调度平台的导出，不能反向核对代码中漏掉的任务，见问题 Q{len(Q) + 1}"])
         Q.append([S[-1][0], "能否取得调度平台的任务清单导出"])
     Q += [[g.get("affects") or "整个清单", f"{g['what']}" + (f"；需要：{g['need']}" if g.get("need") else "")] for g in inv.get("gaps") or []]
     raw, cand = sum(mentions.values()) + invalid + len(kept), len(objects_rows)
-    head = ["Job（定时任务）", "；".join(dict.fromkeys(str(s["app"]) for s in sources)),
+    head = ["Job（定时任务）", f"{MODE}（{next(m['location'] for m in materials if m['id'] == MATERIAL)}，{len(inv['lookup'])} 行），不是全部任务" if lookup else "；".join(dict.fromkeys(str(s["app"]) for s in sources)),
             f"{len(S)} 项：" + "、".join(f"{x[0]}（{x[2]}）" for x in S),
             f"原始命中 {raw} = 候选 {cand} + 去重合并 {raw - cand - invalid} + 无效剔除 {invalid}（按来源报出的任务计，不是文本命中数" + (f"；含沿用上一版的停用任务 {len(kept)} 个" if kept else "") + "）",
             f"候选 {cand} = 纳入 {len(tasks)} + 排除 {len(kept)} + 待定 {len(pending)}"]
@@ -709,8 +818,8 @@ def publish(out: Path, inv: dict, closure: dict) -> None:
         sys.exit("清单没有检查过，或检查后又有改动：先运行 check")
     if closure["status"] == "核验失败":
         sys.exit("清单核验失败，修复前不能发布")
-    if wrong := wrong_rows(inv):
-        sys.exit("人工清单的行号有问题，没有发布：\n  " + "\n  ".join(wrong))
+    if rows := closure["checks"].get("逐行查找", {}).get("problems"):
+        sys.exit("逐行查找没有完成，没有发布：\n  " + "\n  ".join(rows[:20]))
     target = out / "Job.md"
     previous = parse_job_md(target.read_text(encoding="utf-8"))[0]["objects"] if target.exists() else []
     text = job_md(inv, closure, previous)
@@ -767,11 +876,14 @@ def main() -> None:
             ap.error("import-platform 需要 --csv、--material、--url-col")
         import_platform(out, inv, a)
     elif a.cmd == "add-pending":
+        if inv.get("mode") == MODE:
+            add_not_found(out, inv)
+            return
         if not a.searched:
             ap.error("add-pending 需要 --searched，写明查过哪些仓、怎么查的")
         add_pending(out, inv, a.searched)
     elif a.cmd == "check":
-        closure = run_checks(out, inv, parse_repo_args(a.repos))
+        closure = run_checks(out, inv, parse_repo_args(a.repos) or ({s["id"]: (s["location"], None) for s in inv["sources"]} if inv.get("mode") == MODE else {}))
         write_yaml(cf, closure)
         for name, r in closure["checks"].items():
             print(f"{r['result']}\t{name}\t{r.get('note', '')}")
@@ -780,7 +892,7 @@ def main() -> None:
             if len(r.get("problems") or []) > 10:
                 print(f"\t…共 {len(r['problems'])} 项，见 {cf}")
         print(f"状态：{closure['status']}")
-        sys.exit({"范围内已闭合": 0, "尚未闭合": 2, "核验失败": 1}[closure["status"]])
+        sys.exit({"尚未闭合": 2, "核验失败": 1}.get(closure["status"], 0))
     else:
         closure = yaml.safe_load(cf.read_text(encoding="utf-8")) if cf.exists() else {}
         if a.cmd == "publish":

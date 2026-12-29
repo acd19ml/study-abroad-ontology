@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from common import LEDGER_HEADER, RECORD_HEADINGS, evidence_ids, read_doc, section, split_list, table_rows
-from contract import HUMAN_NOTE, is_git, md_row, parse_repo_args, read_source, tree_files
+from contract import is_git, md_row, parse_repo_args, read_source, tree_files
 
 TYPES = ("调用", "条件", "循环", "异常", "计算", "注释")
 CODE_KINDS = ("代码", "过程源码")
@@ -475,8 +475,8 @@ def check_ledger(fm: dict, body: str, repos: dict) -> dict:
         errors += [f"{where}：含义来源 {x} 不在文件头 evidence 中" for x in cited]
         if (source == "待核实") != meaning.startswith("待核实："):
             errors.append(f"{where}：含义查不到时，业务含义写“待核实：待核项”，含义来源写“待核实”，两列一致")
-        elif source != "待核实" and not evidence_ids(source) and not re.match(rf"原文自明(?:：\S|$)|{HUMAN_NOTE} \S+:\d+$", source):
-            errors.append(f"{where}：含义来源写证据编号（加行号）、“原文自明”、“人工说明 材料:行”或“待核实”")
+        elif source != "待核实" and not evidence_ids(source) and not re.match(r"原文自明(?:：\S|$)", source):
+            errors.append(f"{where}：含义来源写证据编号（加行号）、“原文自明”或“待核实”")
         elif r["类型"] in ("条件", "计算") and CODED.search(r["代码原文"]) and source != "待核实":
             same = [m for m in CITED.finditer(source) if m[1] == r["id"] and int(m[2]) <= r["last"] and r["first"] <= int(m[3] or m[2])]
             said = "\n".join(reading.text.get(r["id"], "").splitlines()[r["first"] - int(a):r["last"] - int(a) + 1])

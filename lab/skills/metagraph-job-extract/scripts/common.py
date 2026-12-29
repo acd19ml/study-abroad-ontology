@@ -24,13 +24,12 @@ FACT_HEADER = ["编号", "位置", "内容", "取法", "核实状态", "证据"]
 EVIDENCE_HEADER = ["证据编号", "支持什么", "位置", "关键原文"]
 GAP_HEADER = ["编号", "位置", "原因", "待核项"]  # 待核项 repeats an item of the list in chapter 14 of the task document
 LEDGER_HEADER = ["证据", "类型", "代码原文", "业务含义", "含义来源", "去向"]  # 代码登记表: every call, condition, loop, handler, formula and comment read
-HUMAN_HEADER = ["人工说明", "原话", "对照结果", "代码情况", "去向"]  # 人工说明对照表: each statement of a list kept by people against the code
 KEPT_HEADER = ["警告", "保留理由"]  # a warning that stays has a reason; the text is copied as printed
 METHOD_VALUES = {"抄", "转", "推", "归", "生", "约定"}
 STATES = {"已核实", "待核实", "存在冲突", "不适用", "未发现"}  # 未发现: looked, not there; 待核实: cannot tell yet
 UNPROVEN = {"未发现", "待核实"}
 # the only reasons for leaving something open; everything else is in the code and has to be read
-REASONS = {"平台登记", "环境取值", "登记资料", "业务含义", "存在冲突", "人工说明"}
+REASONS = {"平台登记", "环境取值", "登记资料", "业务含义", "存在冲突"}
 NO_SOURCE = "缺来源"  # written 缺来源：<仓或文件>
 
 RECORD_HEADINGS = ["## 1 事实与依据", "## 2 未核实与冲突", "## 3 技术检查", "## 4 证据明细"]

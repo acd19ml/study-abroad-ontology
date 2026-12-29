@@ -23,7 +23,6 @@ from common import (EVIDENCE_KINDS, GAP_HEADER, KEPT_HEADER, METHOD_VALUES, NO_S
                     SHARED_HEADINGS, SHARED_TYPES, STATES, UNPROVEN, content_hash, evidence_ids, is_task_doc,
                     parse_conclusions, parse_evidence_table, parse_repo_args, read_doc, read_source, record_path,
                     section, split_list, table_rows, tier1_codes)
-from human_notes import check as check_human
 from contract import TIMINGS, TRIGGER_REF, TRIGGER_UNKNOWN
 from standard import LOCATION, STANDARD_VERSION, TaskDoc, file_name, points, rows
 
@@ -97,7 +96,7 @@ def check_gaps(task: TaskDoc, body: str, open_facts: dict[str, str], fm: dict, r
             errors.append(f"{where}：原因只能是 {'、'.join(sorted(REASONS))} 或“{NO_SOURCE}：仓或文件”")
         elif reason in ("平台登记", "环境取值", "登记资料"):
             errors += [f"{where}：{p} 写在代码里，不能以“{reason}”为由留空；读代码写清，缺源码的写“{NO_SOURCE}：仓或文件”"
-                       for p in at if p.startswith(("RULE_", "STEP_", "dataOperations", "状态.", "04章一", "05章")) or re.fullmatch(r"relatedEntities\..+\.tableName", p)]
+                       for p in at if p.startswith(("RULE_", "STEP_", "dataOperations", "状态.", "05章一", "03章")) or re.fullmatch(r"relatedEntities\..+\.tableName", p)]
         for p in at:
             if (open_facts.get(p) == "存在冲突") != (reason == "存在冲突") and p in open_facts:
                 errors.append(f"{where}：{p} 的原因与核实状态不一致")
@@ -206,8 +205,8 @@ def check_basis(task: TaskDoc, body: str, open_facts: dict[str, str], ledger_row
             continue
         if lost := [f for v in task.rule_entities(r)[0].values() for f in v if not any(plain(f) in x for x in raws)]:
             warnings.append(f"{r} 的关联实体写了 {'、'.join(lost)}，登记表的代码原文中没有")
-    if lacking and re.search(r"(?<!未)(?<!没有)(?<!不能)(?<!没能)全部追到", task.chapters.get("05", "")):
-        errors.append("05 章写了全部追到，但登记表中有缺来源的调用；写明断在哪里")
+    if lacking and re.search(r"(?<!未)(?<!没有)(?<!不能)(?<!没能)全部追到", task.chapters.get("03", "")):
+        errors.append("03 章写了全部追到，但登记表中有缺来源的调用；写明断在哪里")
     return lacking
 
 
@@ -282,17 +281,16 @@ def check_task(task: TaskDoc, fm: dict, body: str, conclusions: list[dict], evid
     warnings += book["warnings"]
     missing |= check_basis(task, body, open_facts, book["rows"], (fm.get("run") or {}).get("sources") or {}, repos, errors, warnings)
     check_facts(task, fm, body, conclusions, book["reading"], book["rows"], errors, warnings)
-    errors += check_human(record_path(task.path), fm, body, "\n".join(task.lines), positions, set(open_facts), book["rows"])
     if missing and not str(fm.get("status", "")).startswith("部分完成"):
         errors.append("缺少来源或必填内容，status 须为“部分完成（缺来源）”")
     if fm.get("code") != task.fields.get("code"):
         errors.append("证据文件的 code 与标准文档不一致")
     entry = LOCATION.sub("", task.entry.get("入口方法", ""))
     if lost := [x for x in re.split(r"[#.]", str(fm.get("entry") or "")) if x and x not in entry]:
-        errors.append(f"05 章的入口方法与清单的入口不一致，缺少 {'、'.join(lost)}")
+        errors.append(f"03 章的入口方法与清单的入口不一致，缺少 {'、'.join(lost)}")
 
     if not rows(task.fields, "scheduling") and fm.get("timing") == TIMINGS[0]:
-        errors.append("清单写明按时间触发已核实，3.1 不能没有计划")
+        errors.append("清单写明按时间触发已核实，4.1 不能没有计划")
     for name, label in (("scheduling", "计划"), ("relatedEntities", "表"), ("relatedConfigurations", "配置"), ("potentialIssues", "问题")):
         if not rows(task.fields, name) and not any(c["at"] == name and c["state"] in UNPROVEN for c in facts):
             errors.append(f"没有{label}时，须有一条位置为 {name} 的事实，写明{label}未知，或查过哪里没有")

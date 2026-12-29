@@ -13,7 +13,7 @@ from pathlib import Path
 from contract import md_table
 from standard import CATALOGUE, TaskDoc
 
-LEAD = "规则正文在 04 章对应步骤下，这里是目录。"
+LEAD = "规则正文在 05 章对应步骤下，这里是目录。"
 
 
 def main() -> None:
@@ -24,9 +24,9 @@ def main() -> None:
     text = path.read_text(encoding="utf-8")
     m = re.search(r"^## 06 业务规则\n.*?(?=^## |\Z)", text, re.S | re.M)
     if not m or not found:
-        sys.exit("没有“## 06 业务规则”一章，或 04 章没有规则；没有规则时在 06 章写明“没有……”和查过哪里")
+        sys.exit("没有“## 06 业务规则”一章，或 05 章没有规则；没有规则时在 06 章写明“没有……”和查过哪里")
     path.write_text(text[:m.start()] + "\n".join(["## 06 业务规则", "", LEAD, "", *md_table(CATALOGUE, found), "", ""]) + text[m.end():], encoding="utf-8")
-    print(f"06 章已按 04 章写入 {len(found)} 条规则")
+    print(f"06 章已按 05 章写入 {len(found)} 条规则")
 
 
 if __name__ == "__main__":

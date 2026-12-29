@@ -44,7 +44,7 @@ findings:
   - {id: F-001, at: 〈位置〉, how: 〈怎么发现的〉, disposition: 关联任务, refs: [JOB-0001], reason: 〈理由〉, hits: [H-…]}
   - {id: F-002, at: 〈目录〉, how: 反查, disposition: 排除, refs: [], reason: 〈理由〉, covers: [{rule: R03, source: repo-a, path: "src/test/*"}]}
 reconcile:
-  - {id: CMP-001, material: MAT-001, item: 〈原记录〉, refs: [JOB-0001], verdict: 已对应, reason: 〈依据〉}   # 由导入生成，另有 row、name、source_row，不手工改； 导入时用 --keep-col 保留的列在 fields 中
+  - {id: CMP-001, material: MAT-001, item: 〈原记录〉, refs: [JOB-0001], verdict: 已对应, reason: 〈依据〉}   # 由导入生成，另有 row、source_row，不手工改； 导入时用 --keep-col 保留的列在 fields 中
 code_only:                       # 有平台清单时，清单中没有的任务
   - {task: JOB-0003, whereabouts: 暂不能判断, reason: ""}
 shared_units:
@@ -59,11 +59,18 @@ checks:
   独立漏项检查: {result: 未执行, note: ""}
 ```
 
+按人工清单查找时，`mode`、`searched`、`sources`、材料 `MAT-001` 和 `lookup` 由 `lookup.py` 写，`clocks`、`findings`、`reconcile`、`code_only`、`checks` 不用写。每行一条记录，只填后三项：
+
+```yaml
+lookup:
+  - {id: ROW-…, row: 25, name: 〈任务名称〉, result: 找到, refs: [JOB-0001], reason: 〈需要说明时写〉}
+```
+
 ## 取值
 
 | 字段 | 取值 |
 |---|---|
-| `materials.kind` | 平台任务清单、任务配置表、存储过程源码、人工清单、挖掘反馈、其他。前三种必须写导出日期；平台任务清单、人工清单和挖掘反馈必须逐项对账 |
+| `materials.kind` | 平台任务清单、任务配置表、存储过程源码、挖掘反馈、其他。前三种必须写导出日期；平台任务清单和挖掘反馈必须逐项对账。“人工清单”只由 `lookup.py` 登记 |
 | `clocks.status` | 在用、只有依赖未装配、有用法但无源码、没有认出时钟 |
 | `purpose` | 业务（处理业务对象或业务状态）、技术支撑（如缓存同步）、框架维护（如消息清理）、迁移、待判断 |
 | `timing` | 时间触发关系已核实；可调度实现已核实，时间未知；触发方式未知；被其他流程引用触发（没有自己的周期，在 `situation` 写明由谁触发） |
@@ -73,6 +80,7 @@ checks:
 | `route` | 直接处理、分发、消息、存储过程、其他系统、未核实 |
 | `disposition` | 关联任务、公共依据、合并、排除、有安排但入口未核实、待核实 |
 | `verdict` | 已对应；文档提及，代码待匹配；仅有聚合描述；身份或粒度待统一；版本不可直接比较；名称或描述差异 |
+| `lookup.result` | 找到；找到调用处，缺过程源码；只找到分发入口；多处重名；查不到；没有可查的入口；写法不认识。含义见 [lookup-procedure.md](lookup-procedure.md) |
 | `whereabouts` | 清单漏记、已停用、技术任务未登记、以别的入口登记、触发方式不是定时、暂不能判断 |
 | `evidence.kind` | 代码、注释、登记、配置、表结构、提交历史、过程源码、平台导出 |
 | `checks.result` | 通过、不通过、受阻、未执行 |
@@ -82,7 +90,7 @@ checks:
 
 - `situation` 要让没看过代码的人也能接着查，写三件事：看到了什么、查过哪里、缺什么。例如“收到平台消息后执行；仓内没有时间声明，已查 deploy 和全部配置；缺平台侧的触发配置”。不写“待确认”这类空话。
 - 处置为“有安排但入口未核实”或“待核实”的发现，都要在 `pending` 中登记对象，写入 `refs`。
-- 任务清单（人工整理的或平台导出的）中有、代码里找不到的，对账结论写“文档提及，代码待匹配”，再用 `inventory.py add-pending --searched "〈查过哪些仓、怎么查的〉"` 批量登记。
+- 平台任务清单中有、代码里找不到的，对账结论写“文档提及，代码待匹配”，再用 `inventory.py add-pending --searched "〈查过哪些仓、怎么查的〉"` 批量登记。
 - 上一版 `Job.md` 中有、这次没有的任务，代码找不到了就登记到 `pending`；已拆分、归并或确认停用的写入 `retired`。没有交代时不能发布。
 - 任务编号一旦使用就不改、不复用。入口移动后仍是同一任务的，保留编号；拆分或归并的旧编号写入 `retired`。
 - `kind` 为登记或配置的证据，用 `symbol` 写配置项键，或写行号；下游靠它直接定位。
@@ -101,4 +109,5 @@ checks:
 |---|---|
 | 核验失败 | 来源、身份、证据或记录自相矛盾 |
 | 尚未闭合 | 有影响任务集合的缺口，或任何一项检查没有通过 |
+| 每行都有结果 | 按人工清单查找时的完成状态。只说明清单逐行查过，不说明代码仓中没有别的任务 |
 | 范围内已闭合 | 其余情况。只对已提供的仓和已执行的检查成立 |

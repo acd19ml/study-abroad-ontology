@@ -27,6 +27,7 @@ TIMINGS = ["时间触发关系已核实", "可调度实现已核实，时间未�
 TRIGGER_LABELS = dict(zip(TIMINGS, ("按时间（已核实）", "时间未知", "未知", "被引用（REF）")))  # how Job.md words it
 CHOICES = ["纳入", "排除", "待定"]
 FEEDBACK_KINDS = ["漏检", "缺口得到解答", "粒度调整", "入口或归类有误"]
+BUILD = {"pom.xml", "build.gradle", "build.gradle.kts"}
 SKIP_DIRS = {".git", ".svn", "target", "build", "node_modules"}
 
 
@@ -42,7 +43,6 @@ SOURCE_COLS = ["检查项 ID", "来源别名与基线", "检查结果", "缺口�
 OBJECT_COLS = ["对象 ID", "类型", "名称", "所属范围", "来源标识", "证据位置", "选择", "备注"]
 QUESTION_COLS = ["问题 ID", "关联对象或检查项", "需要确认的事实", "处理结果"]
 CODE_FILE = re.compile(r"\.(java|kt|groovy|scala|cj|py|sh|sql|prc|pck|pkb|pks)$", re.I)
-HUMAN_LIST, HUMAN_NOTE = "人工清单", "人工说明"  # a list people keep; the note in Job.md that says which row describes a task
 SECTIONS = ["## 一、发现情况", "## 二、对象清单", "## 三、待澄清项"]
 
 
@@ -132,14 +132,7 @@ def parse_job_md(text: str) -> tuple[dict, list[str]]:
         first = next((e for e in evidence if CODE_FILE.search(e["path"])), evidence[0] if evidence else {})
         if r["选择"] == "纳入" and not (first.get("anchor") and any(s["id"] == first.get("source") and s["snapshot"] for s in sources)):
             errors.append(f"{where}：选择为纳入，证据位置中须有入口（检查项@代码文件#入口），且该检查项有基线")
-        human = []
-        for x in filter(None, note.get(HUMAN_NOTE, "").split("，")):
-            m = re.fullmatch(r"(\S+?)@第 (\d+) 行（(.+)）", x.strip())
-            if m and m[1] in by_check:
-                human.append((by_check[m[1]]["id"], int(m[2]), m[3]))
-            else:
-                notes.append(f"{i} 的{HUMAN_NOTE}“{x}”应为 检查项@第 N 行（任务名），已忽略；没有任务名的是旧写法，分不清行号是否含表头，由清单侧重新导入人工清单后发布")
-        objects.append({"id": i, "human": human, "name": r["名称"], "scope": r["所属范围"], "app": r["来源标识"].partition(":")[0], "key": r["来源标识"],
+        objects.append({"id": i, "name": r["名称"], "scope": r["所属范围"], "app": r["来源标识"].partition(":")[0], "key": r["来源标识"],
                         "evidence": evidence, "repo": first.get("source"), "entry_path": first.get("path"), "entry": first.get("anchor"),
                         "choice": r["选择"], "note": note, "purpose": note.get("用途") if note.get("用途") in PURPOSES else "待判断",
                         "timing": next((t for t, label in TRIGGER_LABELS.items() if label == note.get("触发方式")), TRIGGER_UNKNOWN),
@@ -183,32 +176,13 @@ def table_records(text: str) -> list[dict]:
     return out
 
 
-def row_name(s: str) -> str:
-    """The name written beside a row number, without the marks that separate values in Job.md; both sides compare this form."""
-    return re.sub(r"[\s；;，,=|（）()]+", " ", s).strip()[:40].strip()
-
-
-def words(s: str) -> set[str]:
-    """Names long enough to tell one task from another."""
-    return {x.lower() for x in re.findall(r"[A-Za-z][A-Za-z0-9]{5,}", s)}
-
-
-def better_rows(entry: str, others: str, given: str, rows: dict[int, str]) -> list[int]:
-    """Rows of a list that name this task, when the row given for it does not: it was probably matched to the wrong one."""
-    ours = words(f"{entry} {others}") | {re.sub(r"(?:task|job|handler)$", "", x) for x in words(entry)}
-    held = {n: ours & words(text) for n, text in rows.items()}
-    common = {w for w in ours if sum(w in h for h in held.values()) > max(2, len(held) // 20)}  # an application name tells nothing
-    best = max((len(h - common) for h in held.values()), default=0)
-    return [] if ours & words(given) - common or not best else [n for n, h in held.items() if len(h - common) == best]
-
-
 # ---------- output layout ----------
 
-INVENTORY, EXTRACT = "job-inventory", "job-extract"  # <产物根目录>/<范围>/<one of these>
+INVENTORY, EXTRACT = "job-inventory", "job-extract"  # <产物根目录>/<范围>/<one of these>; _state/human/ was left by extract 1.4 to 1.6
 SCOPE = re.compile(r"[^\W_][\w.-]*")
 _DOC = r"S2A-TASK-[^/]+\.md"
 LAYOUT = {
-    INVENTORY: r"Job\.md|inventory\.md|_state/(?:(?:scan|deps|inventory|closure|project-rules)\.yaml|(?:files|hits)\.jsonl|tmp/.+)",
+    INVENTORY: r"Job\.md|inventory\.md|_state/(?:(?:scan|deps|lookup|inventory|closure|project-rules)\.yaml|(?:files|hits)\.jsonl|tmp/.+)",
     EXTRACT: rf"index\.md|relations\.csv|entities\.csv|human-questions\.csv|feedback\.yaml|(?:jobs|evidence)/{_DOC}|shared/[^/]+\.md|runs/[^/]+\.md"
              rf"|_state/(?:(?:Job\.md|progress\.yaml|dependency-index\.yaml)|human/[^/]+\.txt|history/(?:jobs|evidence)/{_DOC}|tmp/.+"
              r"|work/[^/]+/(?:(?:jobs|evidence|shared)/[^/]+\.md|tmp/.+))",
@@ -326,10 +300,41 @@ def git_changed(repo: str | Path, old: str, new: str) -> set[str] | None:
     return {x.decode("utf-8", "replace") for x in r.stdout.split(b"\0") if x} if r.returncode == 0 else None
 
 
+def find_repos(root: str | Path) -> dict[str, Path]:
+    """The source trees below a workspace: Git repositories, build trees outside Git, database snapshots.
+
+    A workspace that is itself a repository counts only when it holds no other one.
+    """
+    root, found = Path(root).resolve(), []
+    top = is_git(root)
+    for d, dirs, names in os.walk(root):
+        here = Path(d)
+        if here != root and (is_git(here) or not top and (BUILD & set(names) or "manifest.yaml" in names and "source" in dirs)):
+            found.append(here)
+            dirs[:] = []
+        else:
+            dirs[:] = sorted(x for x in dirs if x not in SKIP_DIRS and not x.startswith("."))
+    if not found and (top or BUILD & {x.name for x in root.iterdir()}):
+        found = [root]
+    out: dict[str, Path] = {}
+    for p in found:
+        clean = lambda s: re.sub(r"[^\w.-]+", "-", s)
+        name = clean(p.name) if clean(p.name) not in out else clean(f"{p.parent.name}-{p.name}")
+        while name in out:
+            name += "-2"
+        out[name] = p
+    return out
+
+
 def parse_repo_args(items: list[str] | None) -> dict[str, tuple[str, str | None]]:
-    """['name=/path@commit', 'name2=/path'] -> {name: (path, commit or None)}"""
+    """['name=/path@commit', 'name2=/path', '/workspace'] -> {name: (path, commit or None)}; a bare directory stands for every source tree in it."""
     out = {}
     for it in items or []:
+        if "=" not in it:
+            if not Path(it).is_dir():
+                raise SystemExit(f"--repos 写成 仓库编号=路径，或一个存放代码仓的目录：{it}")
+            out |= {name: (str(p), None) for name, p in find_repos(it).items()}
+            continue
         name, rest = it.split("=", 1)
         if "@" in rest:
             path, commit = rest.rsplit("@", 1)

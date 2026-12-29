@@ -1,4 +1,4 @@
-"""The task document format: the S2A general template, filled in as the ScheduledTask standard (V0.5 review draft) says.
+"""The task document format: the S2A general template, filled in as the ScheduledTask standard (V0.6 review draft) says.
 
 The document is plain Markdown and is the only product, so its tables are the structured data: headers are fixed.
 Rules are described in references/doc-template.md; keep the two in sync.
@@ -10,17 +10,17 @@ from pathlib import Path
 
 from common import _tables, split_list
 
-STANDARD_VERSION = "0.5"
+STANDARD_VERSION = "0.6"
 EMPTY = "（空）"
 
 # chapter -> (title, required); numbers never shift. 07, 09, 11 and 12 do not apply to scheduled tasks
-CHAPTERS = {"01": ("业务描述", True), "02": ("基本信息", True), "03": ("核心元素", True), "04": ("业务处理逻辑", True),
-            "05": ("代码架构", True), "06": ("业务规则", True), "08": ("核心实体", True), "10": ("关联关系", True),
+CHAPTERS = {"01": ("业务描述", True), "02": ("基本信息", True), "03": ("代码架构", True), "04": ("核心元素", True),
+            "05": ("业务处理逻辑", True), "06": ("业务规则", True), "08": ("核心实体", True), "10": ("关联关系", True),
             "13": ("消费指引", True), "14": ("证据与待核", True)}
-ELSEWHERE = {"07": "调用身份写在 05 章", "09": "数据处理范围写在 04 章一", "11": "错误码写在 04 章五对应的问题中", "12": "常见疑问写在 13 章"}
+ELSEWHERE = {"07": "调用身份写在 03 章", "09": "数据处理范围写在 05 章一", "11": "错误码写在 05 章五对应的问题中", "12": "常见疑问写在 13 章"}
 # chapter -> {heading: required}
-PARTS = {"03": {"3.1 调度规格 · scheduling": True, "3.2 任务参数 · parameters": True, "3.3 数据操作 · dataOperations": True},
-         "04": {"一、业务处理概述": True, "二、业务处理流程图": False, "三、业务处理逻辑": True, "四、业务状态变化": False,
+PARTS = {"04": {"4.1 调度规格 · scheduling": True, "4.2 任务参数 · parameters": True, "4.3 数据操作 · dataOperations": True},
+         "05": {"一、业务处理概述": True, "二、业务处理流程图": False, "三、业务处理逻辑": True, "四、业务状态变化": False,
                 "五、特殊场景与异常处理": True, "六、业务处理结果及影响": True},
          "10": {"10.1 关联资产": True, "10.2 关联配置": True, "10.3 扩展点": False}}
 
@@ -56,10 +56,10 @@ MAIN = ("description", *COMMON_FIELDS[1:], *TASK_FIELDS)
 MAIN_REQUIRED = ("code", "name", "applicationCode")
 PLAN_FIELDS = {"scheduleType": True, "scheduleExpression": False, "timeZone": False, "configurationSource": True, "enabled": False, "parameterBindings": False}
 # list -> (key, where it is listed, points its own section must cover)
-LISTS = {"scheduling": ("scheduleKey", "3.1", ("启动时间", "处理范围", "生效情况")),
-         "parameters": ("code", "3.2", ("作用", "取值", "不传时")),
-         "dataOperations": ("code", "3.3", ()),
-         "potentialIssues": ("problemKey", "04 章五", ("现象", "发生条件", "错误码", "数据状态", "怎么处理")),
+LISTS = {"scheduling": ("scheduleKey", "4.1", ("启动时间", "处理范围", "生效情况")),
+         "parameters": ("code", "4.2", ("作用", "取值", "不传时")),
+         "dataOperations": ("code", "4.3", ()),
+         "potentialIssues": ("problemKey", "05 章五", ("现象", "发生条件", "错误码", "数据状态", "怎么处理")),
          "relatedEntities": ("tableName", "08", ()),
          "relatedConfigurations": ("configKey", "10.2", ("控制什么", "怎样匹配", "各取值的结果", "未配置或配错"))}
 MAY_BE_EMPTY = ("scheduling", "parameters", "potentialIssues", "relatedEntities", "relatedConfigurations", "dataOperations")
@@ -188,20 +188,20 @@ class TaskDoc:
                 f[k] = [x.strip() for x in r["值"].split("、")] if k in ("aliases", "tags") else r["值"]
 
         self.sections = {n: {} for n in LISTS}  # list -> code -> (name, text)
-        part = self.part("03", "3.1")
+        part = self.part("04", "4.1")
         self.sections["scheduling"] = self.items(part, 4)
         f["scheduling"] = []
         for key, (title, text) in self.sections["scheduling"].items():
             got = {r["字段"]: r["值"] for r in self.table(text, PLAN, f"计划 {key} ") if not r["值"].startswith(EMPTY)}
             f["scheduling"].append({"scheduleKey": key, "title": title, **got})
-        part = self.part("03", "3.2")
+        part = self.part("04", "4.2")
         self.sections["parameters"] = self.items(part, 4)
-        f["parameters"] = self.table(part, PARAMETERS, "3.2 ", bool(self.sections["parameters"]), ("required", "defaultValue", "valueRange"))
-        f["dataOperations"] = self.table(self.part("03", "3.3"), OPERATIONS, "3.3 ", False)
+        f["parameters"] = self.table(part, PARAMETERS, "4.2 ", bool(self.sections["parameters"]), ("required", "defaultValue", "valueRange"))
+        f["dataOperations"] = self.table(self.part("04", "4.3"), OPERATIONS, "4.3 ", False)
 
-        logic = self.part("04", "三")
-        self.scope = {r["要点"]: r["内容"] for r in self.table(self.part("04", "一"), SCOPE, "04 章一 ")}
-        self.steps = self.table(logic, STEPS, "04 章三 ", optional=("关键规则/依据",))
+        logic = self.part("05", "三")
+        self.scope = {r["要点"]: r["内容"] for r in self.table(self.part("05", "一"), SCOPE, "05 章一 ")}
+        self.steps = self.table(logic, STEPS, "05 章三 ", optional=("关键规则/依据",))
         self.rules, self.rule_step, step = {}, {}, None
         body = logic.splitlines()
         for l in body:
@@ -210,18 +210,18 @@ class TaskDoc:
             elif m := re.fullmatch(r"#####\s+【(.+?)】.*", l):
                 self.rule_step[m[1]] = step
         self.rules = self.items(logic, 5)
-        self.states = self.table(self.part("04", "四"), STATES, "04 章四 ", any(t.startswith("四") for c, t in self.parts if c == "04"))
-        part = self.part("04", "五")
+        self.states = self.table(self.part("05", "四"), STATES, "05 章四 ", any(t.startswith("四") for c, t in self.parts if c == "05"))
+        part = self.part("05", "五")
         self.sections["potentialIssues"] = self.items(part, 4)
-        listed = self.table(part, ISSUES, "04 章五 ", bool(self.sections["potentialIssues"]))
-        self.rerun = {r["问题"]: r["回答"] for r in self.table(part, RERUN, "04 章五“重跑与恢复”")}
+        listed = self.table(part, ISSUES, "05 章五 ", bool(self.sections["potentialIssues"]))
+        self.rerun = {r["问题"]: r["回答"] for r in self.table(part, RERUN, "05 章五“重跑与恢复”")}
         f["potentialIssues"] = listed
-        self.table(self.part("04", "六"), RESULTS, "04 章六 ")
+        self.table(self.part("05", "六"), RESULTS, "05 章六 ")
 
-        text = self.chapters.get("05", "")
-        self.entry = {r["项"]: r["值"] for r in self.table(text, ENTRY, "05 章“入口代码来源”")}
-        self.chain = self.table(text, CHAIN, "05 章“调用链”")
-        self.size = {r["指标"]: r["值"] for r in self.table(text, SIZE, "05 章“代码规模”", False)}
+        text = self.chapters.get("03", "")
+        self.entry = {r["项"]: r["值"] for r in self.table(text, ENTRY, "03 章“入口代码来源”")}
+        self.chain = self.table(text, CHAIN, "03 章“调用链”")
+        self.size = {r["指标"]: r["值"] for r in self.table(text, SIZE, "03 章“代码规模”", False)}
         self.catalogue = self.table(self.chapters.get("06", ""), CATALOGUE, "06 章 ", bool(self.rules))
 
         text = self.chapters.get("08", "")
@@ -247,7 +247,7 @@ class TaskDoc:
         return f"状态.{r['状态属性']}.{r['原状态']}→{r['目标状态']}"
 
     def positions(self) -> set[str]:
-        out = set(MAIN) | set(LISTS) | {"04章一", "04章六", "05章", "08章", "关系"}
+        out = set(MAIN) | set(LISTS) | {"05章一", "05章六", "03章", "08章", "关系"}
         for name, (key, *_) in LISTS.items():
             for r in rows(self.fields, name):
                 at = f"{name}.{r.get(key)}"
@@ -261,7 +261,7 @@ class TaskDoc:
         out = [(f, {f}) for f in ("name", "nameEn", "description", "aliases", "productCode", "businessObject", "taskType",
                                   "category", "carrier", "switchConfig") if self.fields.get(f)]
         out += [(p, {p}) for n, (key, *_) in LISTS.items() for p in (f"{n}.{r.get(key)}" for r in rows(self.fields, n))]
-        out += [(p, {p}) for p in ("04章一", "04章六", "05章", *(f"重跑.{q}" for q in RERUN_POINTS), *map(self.state_key, self.states), *self.rules)]
+        out += [(p, {p}) for p in ("05章一", "05章六", "03章", *(f"重跑.{q}" for q in RERUN_POINTS), *map(self.state_key, self.states), *self.rules)]
         out += [(r["步骤"], {r["步骤"], *(c for c, s in self.rule_step.items() if s == f"{r['步骤']} 的规则")}) for r in self.steps]
         for r in self.relations:
             same = {f"dataOperations.{o['code']}" for o in rows(self.fields, "dataOperations")
@@ -281,7 +281,7 @@ class TaskDoc:
         out = [(r["步骤"], r["代码位置"]) for r in self.steps]
         out += [(c, self.attrs(c).get("代码位置", "")) for c in self.rules]
         out += [(f"relatedConfigurations.{r['configKey']}", r["来源与代码位置"]) for r in rows(self.fields, "relatedConfigurations")]
-        return out + [("05章", self.entry.get("入口方法", ""))]
+        return out + [("03章", self.entry.get("入口方法", ""))]
 
     def relation_locations(self) -> list[tuple[str, str]]:
         return [(f"关系.{r['关系类型']}.{r['目标']}", r["依据定位"]) for r in self.relations]
@@ -297,7 +297,7 @@ class TaskDoc:
             again = [x for x in re.split(r"[，。；\n]", cell + "。" + text) if re.search(r"自动重试|下次[^，。；]{0,8}(?:重新|再次|会)(?:处理|查询|执行|处理)?", x) and not re.search(r"不会|不再|不能|无法", x)]
             if cell.startswith("不能") and again:
                 warnings.append(f"{key}：写了不能自己恢复，又写“{again[0].strip()}”；下次运行会处理的就是能恢复")
-        prose = [("01 章", self.fields["description"]), ("04 章一", " ".join(self.scope.values())), *((r["步骤"], r["处理内容（条件、动作、结果）"]) for r in self.steps),
+        prose = [("01 章", self.fields["description"]), ("05 章一", " ".join(self.scope.values())), *((r["步骤"], r["处理内容（条件、动作、结果）"]) for r in self.steps),
                  *((c, x) for c, (_, x) in self.rules.items())]
         for r in rows(self.fields, "relatedConfigurations"):
             text = self.sections["relatedConfigurations"].get(r["configKey"], ("", ""))[1]
@@ -338,7 +338,7 @@ class TaskDoc:
         return out, errors
 
     def catalogue_rows(self) -> list[list[str]]:
-        """Chapter 06 as it follows from the rules in chapter 04; never written by hand."""
+        """Chapter 06 as it follows from the rules in chapter 05; never written by hand."""
         steps = {r["步骤"]: r["名称"] for r in self.steps}
         flat, out = lambda s: " ".join(s.split()), []
         for c, (name, text) in self.rules.items():
@@ -385,7 +385,7 @@ class TaskDoc:
             if re.search(r"中$", r["目标状态"]) and (r["业务实体"], r["目标状态"]) not in left:
                 warnings.append(f"“{r['目标状态']}”只有进入、没有离开；补上正常结束和程序中断后怎样离开")
         known = {str(r.get(key)) for n, (key, *_) in LISTS.items() for r in rows(self.fields, n)}
-        prose = [("01 章", self.fields["description"]), ("04 章一", self.part("04", "一")), ("04 章六", self.part("04", "六")),
+        prose = [("01 章", self.fields["description"]), ("05 章一", self.part("05", "一")), ("05 章六", self.part("05", "六")),
                  *((r["步骤"], r["名称"] + r["处理内容（条件、动作、结果）"]) for r in self.steps),
                  *((c, "\n".join(v for k, v in points(x).items() if k not in ("规则内容", "关联实体"))) for c, (_, x) in self.rules.items()), *((c, x) for c, (_, x) in self.sections["potentialIssues"].items())]
         for where, text in prose:
@@ -393,7 +393,7 @@ class TaskDoc:
             if raw := [x for x in IDENTIFIER.findall(text) if x not in known and not x.startswith(("RULE_", "TASK_", "STEP_", "ISSUE_", "OP_"))]:
                 warnings.append(f"{where}有代码标识 {raw[:3]}，应换成业务说法；须写原值的加反引号")
         told = [(f"{c} 的{k}", points(x).get(k, "")) for c, (_, x) in self.rules.items() for k in ("适用条件", "规则结果")]
-        told += [("04 章一", " ".join(self.scope.values())), *((r["步骤"], r["处理内容（条件、动作、结果）"]) for r in self.steps)]
+        told += [("05 章一", " ".join(self.scope.values())), *((r["步骤"], r["处理内容（条件、动作、结果）"]) for r in self.steps)]
         warnings += [f"{where}有表达式“{m[0]}”，应换成业务说法" for where, text in told if (m := EXPRESSION.search(text))]
         return errors, warnings, missing
 
@@ -417,7 +417,7 @@ class TaskDoc:
         for i, lv, t in self.heads:
             if lv > 1 and not self.section(i, lv).strip():
                 errors.append(f"“{t}”没有内容；不适用的按模板省略，没有查到的写明情况")
-        if any(t.startswith("二") for c, t in self.parts if c == "04") and "```mermaid" not in self.part("04", "二"):
+        if any(t.startswith("二") for c, t in self.parts if c == "05") and "```mermaid" not in self.part("05", "二"):
             errors.append("“二、业务处理流程图”没有 Mermaid 图；处理过程没有分支、循环和写入时省略这一节")
         for n, line in enumerate(self.lines):
             if re.fullmatch(r"\s*\|(?:\s*:?-+:?\s*\|)+\s*", line) and not (n + 1 < len(self.lines) and self.lines[n + 1].lstrip().startswith("|")):
@@ -472,7 +472,7 @@ class TaskDoc:
                 if not colon or not v.strip():
                     errors.append(f"{at}.parameterBindings：写成“参数: 值”，多个用“；”分隔")
                 elif k.strip() not in params:
-                    errors.append(f"{at}.parameterBindings：{k.strip()} 没有在 3.2 中定义")
+                    errors.append(f"{at}.parameterBindings：{k.strip()} 没有在 4.2 中定义")
         return errors, missing
 
     def check_items(self) -> list[str]:
@@ -497,16 +497,16 @@ class TaskDoc:
                 got = points(text)
                 if heading and (lost := [p for p in need if not got.get(p)]):
                     errors.append(f"{where} 的 {r[key]} 缺少要点：{'、'.join(lost)}")
-        for name, where, text in (("scheduling", "3.1", self.part("03", "3.1")), ("parameters", "3.2", self.part("03", "3.2")), ("dataOperations", "3.3", self.part("03", "3.3")),
+        for name, where, text in (("scheduling", "4.1", self.part("04", "4.1")), ("parameters", "4.2", self.part("04", "4.2")), ("dataOperations", "4.3", self.part("04", "4.3")),
                                   ("relatedConfigurations", "10.2", self.part("10", "10.2")), ("relatedEntities", "08 章", self.chapters.get("08", ""))):
             if text.strip() and not rows(f, name) and not text.strip().startswith("没有"):
                 errors.append(f"{where} 没有内容时，写一句“没有……”并说明查过哪里或缺什么；有内容时表头须与模板一致")
         for r in rows(f, "relatedConfigurations"):
             if r["类型"] not in CONFIG_TYPES:
                 errors.append(f"10.2 的 {r['configKey']}：类型只能是 {'、'.join(CONFIG_TYPES)}")
-        errors += [f"04 章一的数据处理范围缺少“{p}”" for p in SCOPE_POINTS if not self.scope.get(p)]
+        errors += [f"05 章一的数据处理范围缺少“{p}”" for p in SCOPE_POINTS if not self.scope.get(p)]
         errors += [f"重跑与恢复缺少“{p}”" for p in RERUN_POINTS if not self.rerun.get(p)]
-        errors += [f"05 章“入口代码来源”缺少“{p}”" for p in ENTRY_POINTS if not self.entry.get(p)]
+        errors += [f"03 章“入口代码来源”缺少“{p}”" for p in ENTRY_POINTS if not self.entry.get(p)]
         errors += [f"代码规模的“{k}”不在模板中" for k in self.size if k not in SIZE_POINTS]
         if self.chain and all(r["深度"].isdigit() for r in self.chain):
             deepest = str(max(int(r["深度"]) for r in self.chain))
@@ -542,17 +542,17 @@ class TaskDoc:
             errors += [f"{c}：{e}" for e in self.check_rule(c, text)]
         listed = [r["规则编码"] for r in self.catalogue]
         if listed != list(self.rules):
-            errors.append(f"06 章的目录与 04 章的规则正文不一致：{sorted(set(listed) ^ set(self.rules)) or '顺序不同'}")
+            errors.append(f"06 章的目录与 05 章的规则正文不一致：{sorted(set(listed) ^ set(self.rules)) or '顺序不同'}")
         for r in self.catalogue:
             if r["规则编码"] in self.rules:
                 attrs = self.attrs(r["规则编码"])
                 for k, a, b in (("名称", r["规则名称"], self.rules[r["规则编码"]][0]), ("分类", r["分类"], attrs.get("规则分类"))):
                     if a != b:
-                        errors.append(f"06 章 {r['规则编码']} 的{k}与 04 章正文不一致")
+                        errors.append(f"06 章 {r['规则编码']} 的{k}与 05 章正文不一致")
                 if set(LOCATION.findall(r["代码位置"])) - set(LOCATION.findall(attrs.get("代码位置", ""))):
-                    errors.append(f"06 章 {r['规则编码']} 的代码位置与 04 章正文不一致")
+                    errors.append(f"06 章 {r['规则编码']} 的代码位置与 05 章正文不一致")
         if listed == list(self.rules) and [[r[h] for h in CATALOGUE] for r in self.catalogue] != self.catalogue_rows():
-            errors.append("06 章与 04 章的规则正文不一致；用 fill_catalogue.py 重新生成，不手写")
+            errors.append("06 章与 05 章的规则正文不一致；用 fill_catalogue.py 重新生成，不手写")
         if not self.rules and "没有" not in self.chapters.get("06", ""):
             errors.append("06 章没有规则时，写明“没有……”和查过哪里")
         for r in self.states:
@@ -598,13 +598,13 @@ class TaskDoc:
         used: dict[str, set] = {}
         for o in rows(f, "dataOperations"):
             if o["动作"] not in ACTIONS:
-                errors.append(f"3.3 的 {o['code']}：动作只能是 {'、'.join(ACTIONS)}")
+                errors.append(f"4.3 的 {o['code']}：动作只能是 {'、'.join(ACTIONS)}")
             used.setdefault(o["表"], set()).add("READS" if o["动作"] == "READ" else "WRITES")
             if o["表"] not in tables:
-                errors.append(f"3.3 的 {o['code']}：{o['表']} 没有在 08 章登记")
+                errors.append(f"4.3 的 {o['code']}：{o['表']} 没有在 08 章登记")
         for t in tables:
             if t not in used:
-                errors.append(f"08 章的 {t} 在 3.3 中没有对应的数据操作")
+                errors.append(f"08 章的 {t} 在 4.3 中没有对应的数据操作")
             if not TABLE.fullmatch(t):
                 errors.append(f"08 章的 {t}：表名统一用小写，不含空格；只知道查询中的对象名时写 object:对象名")
             if JAVA_CLASS.fullmatch(t):
@@ -613,7 +613,7 @@ class TaskDoc:
             if e["读写"] not in ACCESS:
                 errors.append(f"08 章的 {e['tableName']}：读写只能是 {'、'.join(ACCESS)}")
             elif used.get(e["tableName"], ACCESS[e["读写"]]) != ACCESS[e["读写"]]:
-                errors.append(f"08 章的 {e['tableName']}：读写与 3.3 不一致")
+                errors.append(f"08 章的 {e['tableName']}：读写与 4.3 不一致")
             if e["主实体"] not in ("是", "否"):
                 errors.append(f"08 章的 {e['tableName']}：主实体写“是”或“否”")
         if sum(e["主实体"] == "是" for e in rows(f, "relatedEntities")) > 1:
@@ -634,7 +634,7 @@ class TaskDoc:
                     errors.append(f"{where}：目标没有在 08 章登记")
         for t in tables:
             if t in used and used[t] != related.get(t, set()):
-                errors.append(f"{t}：10.1 的读写关系与 3.3 不一致")
+                errors.append(f"{t}：10.1 的读写关系与 4.3 不一致")
         if not self.relations and not self.part("10", "10.1").strip().startswith("没有"):
             errors.append("10.1 没有关系时，写明“没有……”和查找范围；有关系时表头须与模板一致")
         switch = str(f.get("switchConfig") or "")
@@ -656,7 +656,7 @@ class TaskDoc:
         blocks += [(c, x) for c, (_, x) in self.rules.items()] + [(r["步骤"], " ".join(r.values())) for r in self.steps]
         blocks += [(r["规则编码"], " ".join(r.values())) for r in self.catalogue]
         blocks += [(self.state_key(r), " ".join(r.values())) for r in self.states] + [(f"重跑.{q}", a) for q, a in self.rerun.items()]
-        blocks += [("description", f["description"]), ("04章一", self.part("04", "一")), ("04章六", self.part("04", "六")), ("05章", self.chapters.get("05", ""))]
+        blocks += [("description", f["description"]), ("05章一", self.part("05", "一")), ("05章六", self.part("05", "六")), ("03章", self.chapters.get("03", ""))]
         seen = set()
         for at, text in blocks:
             if UNSURE.search(text) and not is_open(at) and at not in seen:
