@@ -10,7 +10,7 @@ from server.semantic import Semantic
 DATA = "data"  # 要找的是业务数据，不是定义
 SEARCH, READ = "search_definition", "read_definition"
 CAUSES = [
-    {"key": "data", "name": "查错了工具", "does": "要找的是业务数据，却查了定义：改 search_definition 和 run_query 的说明"},
+    {"key": "data", "name": "查错了工具", "does": "要找的是业务数据，没有用对查数据的工具：改 search_definition 和 run_query 的说明"},
     {"key": "read", "name": "已经读到", "does": "定义已经读到，不是查找的问题：改选“AI 表述”"},
     {"key": "unread", "name": "查到了没有读", "does": "返回的结果里有，AI 没有选它：改返回中的说明，或这个定义的第一句话"},
     {"key": "unasked", "name": "没有查定义", "does": "AI 没有查就回答了：改系统提示或工具说明"},
