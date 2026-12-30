@@ -41,7 +41,7 @@ def settings(name: str) -> dict:
     return {**os.environ, **{k.removeprefix("export ").strip(): v.strip().strip("'\"") for k, v in llm.items()},
             "APP_ENV": name, "DATABASE_URL": f"{SERVER}/{db}", "REDIS_URL": f"redis://127.0.0.1:63790/{redis}",
             "DATA_DIR": str(VAR / name / "data"), "APP_ORIGINS": f"http://localhost:{web},http://127.0.0.1:{web}",
-            "WEB_PORT": str(web), "API_PORT": str(api)}
+            "WEB_PORT": str(web), "API_PORT": str(api), "EMBED_MODEL": str(ROOT / "var/models/bge-small-zh-v1.5")}
 
 
 def init(name: str) -> None:

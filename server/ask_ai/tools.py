@@ -21,11 +21,11 @@ from server.projection import ObjectSpec, Projection
 from server.query import Queries
 from server.rules import judge
 from server.scope import NotVisible
-from server.semantic import Semantic
+from server.semantic import CLOSE, Semantic
 
 STATEMENT_TIMEOUT = "20s"  # 与每次工具调用的时限一致（runtime.Ask.tool_timeout）：超时的查询在库里也停下
 LONG = 200  # 列出多个对象时，超过这个字数的属性不列
-NEAR = "没有精确匹配，下面是文字相近的"
+NEAR = "没有精确匹配。相近的结果可能都不是要找的，核对含义后再用；都不是的，模型中可能没有这个定义。查具体的业务数据用 run_query"
 EMPTY = "未填写"
 EQ, HAS, FROM, UNTIL = "等于", "包含", "不早于", "不晚于"
 NAME, ID = "名称", "id"
@@ -86,13 +86,16 @@ class Tools:
         kinds = sorted({n["kind"] for n in self.s.nodes.values()})
         if bad := [k for k in args.get("类型") or [] if k not in kinds]:
             raise views.invalid([schema.error("类型", f"没有元素类型“{'、'.join(bad)}”", kinds)])
-        hits = self.s.locate(args["关键词"], args.get("类型"))["candidates"]
-        if not hits:
+        got = self.s.locate(args["关键词"], args.get("类型"))
+        if not (hits := got["candidates"]):
             raise views.absent(args)
-        run.touch([c["id"] for c in hits])
-        exact = [self.label(c["id"]) for c in hits if c["why"] != "文字相近"]
-        near = [self.label(c["id"]) for c in hits if c["why"] == "文字相近"]
-        return {"精确匹配": exact, "相近的结果": near}, {} if exact else {"说明": NEAR}
+        exact, near = ([c for c in hits if (c["why"] in CLOSE) is close] for close in (False, True))
+        run.touch([c["id"] for c in exact or near])
+        listed = [[{**self.label(c["id"]), **({"含义": c["text"]} if c["text"] else {})} for c in part] for part in (exact, near)]
+        said = [] if exact else [NEAR]
+        if got["named"] > (shown := sum(self.s.called(c["id"], args["关键词"].strip()) for c in hits)):
+            said.append(f"名称中含“{args['关键词'].strip()}”的共 {got['named']} 个，这里列出 {shown} 个，可以用更具体的词或“类型”缩小范围")
+        return {"精确匹配": listed[0], "相近的结果": listed[1]}, {"说明": "；".join(said)} if said else {}
 
     def read_definition(self, args, run):
         i = args.get("编号")
@@ -498,8 +501,8 @@ def build(q: Queries, semantic: Semantic, db_url: str) -> list[ToolSpec]:
             takes[name] = {**s, "description": f"{takes[name]['description']}；{said}" if name in takes else said}
     out = [
         tool("search_definition", "按关键词查找业务语义模型中的名词、规则、活动等定义。不知道元素编号时用。查具体的业务数据时改用 run_query。"
-             "返回元素编号、名称和类别；没有精确匹配时返回相近的结果。",
-             {"关键词": views.text("业务用语，例如规则或名词的名称"),
+             "返回元素编号、名称、类别和一句含义；没有列全时写明共有几个。相近的结果是按意思找的，要核对含义。",
+             {"关键词": views.text("业务用语，例如规则或名词的名称；用提问人的说法，不确定叫什么时写一句话"),
               "类型": {"type": "array", "items": {"type": "string"}, "description": "可选。只查这些元素类型，例如 业务对象、规则、业务活动"}}, ("关键词",)),
         tool("read_definition", "读取一个元素的完整定义。已知元素编号、需要含义或规则内容时用。不知道编号时先用 search_definition。"
              "返回含义、内容、来源；业务活动另含是否已上线、哪些系统角色能执行。", {"编号": views.text("可选。元素编号；属性写“对象编号/属性名”。不填时返回业务能力和价值流的目录")}),

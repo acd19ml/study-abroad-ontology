@@ -87,7 +87,7 @@ test("a run opened from elsewhere is not up for judging", async () => {
 const CHOICES = { types: ["cap.a"], impacts: [{ key: "high", name: "高", means: "误事" }, { key: "low", name: "低", means: "不误事" }], behaviors: [{ key: "answer", name: "回答" }, { key: "decline", name: "说明答不了" }],
   layers: [{ key: "invalid", name: "反馈不成立", does: "结案" }, { key: "data", name: "业务数据", does: "改数据" }, { key: "retrieval", name: "AI 查找", does: "改提示" }] };
 const EXAM = { question: "张三能办吗", behavior: "answer", conclusion: "能", must: ["能办"], must_not: ["不能"], variants: [] };
-const CASE = { state: "open", layer: null, topic: null, impact: null, note: null, same_as: null, same: [], exam: null, recheck: null, change: null, fixed_model: null, fixed_app: null,
+const CASE = { state: "open", layer: null, topic: null, impact: null, note: null, same_as: null, same: [], exam: null, missed: null, recheck: null, change: null, fixed_model: null, fixed_app: null,
   draft: { layer: "retrieval", why: "只查了一种", step: 2, impact: "high", business_fact: false, same: [{ run_id: "r7", question: "可以办吗" }], exam: EXAM } };
 const RUN = { id: "r1", kind: "ask", activity_id: null, actor: "consultant", via: "page", outcome: "ok", status: "completed", model_version: "v1", started_at: at, duration_ms: 900, cost: 0.1, hidden: false, hidden_at: null,
   question: "能办吗", topic: "cap.a", first_ms: 500, checks: [{ criterion: "工具出错", note: "第 2 步" }], history: [], parts: [{ type: "text", para: 1, markdown: "不能。", refs: [] }], returns: {}, steps: [], llm_calls: [],
@@ -96,6 +96,8 @@ const RUN = { id: "r1", kind: "ask", activity_id: null, actor: "consultant", via
 test("cause, exam and fix are confirmed one after another, starting from the draft", async () => {
   let state: any = CASE;
   serve((m, p, body) => {
+    if (p.startsWith("/api/definitions")) return { items: [{ id: "rule.max", name: "最大重量", kind: "规则", text: "一箱最重多少" }] };
+    if (p.startsWith("/api/runs/r1/lookup")) return { want: "rule.max", name: "最大重量", cause: "wording", keywords: ["多重"], said: "说法对不上", does: "给它补别名" };
     if (m === "PUT" && p.endsWith("r1/attribution")) state = { ...state, ...body, state: "settled" };
     if (m === "PUT" && p.endsWith("/exam")) state = { ...state, exam: { ...body, basis: [] } };
     if (p.endsWith("/recheck")) state = { ...state, recheck: { run_id: "r9", status: "completed" } };
@@ -108,9 +110,16 @@ test("cause, exam and fix are confirmed one after another, starting from the dra
   expect(card.getByText("只查了一种")).toBeTruthy();
   expect(screen.getByText("工具出错（第 2 步）")).toBeTruthy();
   await userEvent.click(card.getByLabelText("可以办吗"));
+  const next = card.getByRole("button", { name: "确认，下一步写考题" });
+  expect(next.hasAttribute("disabled")).toBe(true);  // 还没有写明应该找到哪个定义
+  await userEvent.click(card.getByRole("combobox", { name: "应该找到哪个定义" }));
+  await userEvent.click(await screen.findByText("最大重量（规则）"));
+  expect(await card.findByText("说法对不上")).toBeTruthy();
+  expect(card.getByText("给它补别名")).toBeTruthy();
+  expect(card.getByText("当时用的关键词：多重")).toBeTruthy();
   await userEvent.click(card.getByRole("button", { name: "确认，下一步写考题" }));
   await waitFor(() => expect(calls.filter((c) => c.method === "PUT").map((c) => [c.path, c.body])).toEqual([
-    ["/api/runs/r1/attribution", { layer: "retrieval", impact: "high", topic: "cap.a", note: null }], ["/api/runs/r7/attribution", { same_as: "r1" }]]));
+    ["/api/runs/r1/attribution", { layer: "retrieval", impact: "high", topic: "cap.a", note: null, want: "rule.max" }], ["/api/runs/r7/attribution", { same_as: "r1" }]]));
   const answer = await card.findByLabelText("正确的结论");
   await userEvent.type(answer, "办");
   await userEvent.click(card.getByRole("button", { name: "上一步" }));
@@ -134,7 +143,7 @@ test("closing a case as not valid needs a reason for the asker", async () => {
   expect(ok.hasAttribute("disabled")).toBe(true);
   await userEvent.type(card.getByLabelText("情况说明"), "原来是对的");
   await userEvent.click(ok);
-  await waitFor(() => expect(calls.find((c) => c.method === "PUT")!.body).toEqual({ layer: "invalid", impact: null, topic: "cap.a", note: "原来是对的" }));
+  await waitFor(() => expect(calls.find((c) => c.method === "PUT")!.body).toEqual({ layer: "invalid", impact: null, topic: "cap.a", note: "原来是对的", want: null }));
 });
 
 test("the cases waiting for a cause are shown first", async () => {

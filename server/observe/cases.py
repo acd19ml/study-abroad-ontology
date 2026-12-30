@@ -56,7 +56,7 @@ def same(conn, run_id: str) -> list[dict]:
 
 
 def load(conn, run_id: str) -> dict | None:
-    cur = conn.execute(f"SELECT {STATE} AS state, a.draft, a.layer, a.topic, a.impact, a.note, a.same_as::text, a.change, a.fixed_model, a.fixed_app, a.fixed_at"
+    cur = conn.execute(f"SELECT {STATE} AS state, a.draft, a.layer, a.topic, a.impact, a.note, a.same_as::text, a.change, a.missed, a.fixed_model, a.fixed_app, a.fixed_at"
                        f" FROM {HEAD} WHERE a.run_id = %s", (run_id,))
     row = cur.fetchone()
     if row is None:
@@ -81,12 +81,12 @@ def _editable(conn, run_id: str) -> dict | None:
     return row
 
 
-def attribute(conn, run_id: str, user_id: str, topics, given: dict) -> bool:
-    """确认停在哪一层，或归入同类。没有这个运行的归因时返回 False。"""
+def attribute(conn, run_id: str, user_id: str, topics, given: dict, missed) -> bool:
+    """确认停在哪一层，或归入同类。没有这个运行的归因时返回 False。missed(应该找到的)：没有找到的原因，没有这个编号时为 None。"""
     if _editable(conn, run_id) is None:
         return False
     layer, impact, note, lead, topic = (given.get(k) or None for k in ("layer", "impact", "note", "same_as", "topic"))
-    note = (note or "").strip() or None
+    note, why = (note or "").strip() or None, None
     if lead:
         to = _lock(conn, lead)
         if to is None or lead == run_id:
@@ -103,8 +103,13 @@ def attribute(conn, run_id: str, user_id: str, topics, given: dict) -> bool:
             raise bad("没有写明影响")
         if topic and topic not in topics.capabilities:
             raise bad("没有这个问题类型")
-    conn.execute("UPDATE run_attribution SET layer = %s, impact = %s, note = %s, topic = %s, same_as = %s, confirmed_by = %s, confirmed_at = now() WHERE run_id = %s",
-                 (layer, impact, note, topic, lead, user_id, run_id))
+        if layer == "retrieval":
+            if not given.get("want"):
+                raise bad("写明应该找到哪个定义；要找的是业务数据的，也写明")
+            if (why := missed(given["want"])) is None:
+                raise bad("业务语义模型中没有这个定义：原因应为“业务语义模型”")
+    conn.execute("UPDATE run_attribution SET layer = %s, impact = %s, note = %s, topic = %s, same_as = %s, missed = %s, confirmed_by = %s, confirmed_at = now() WHERE run_id = %s",
+                 (layer, impact, note, topic, lead, why and Jsonb(why), user_id, run_id))
     return True
 
 

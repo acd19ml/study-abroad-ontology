@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 
 from server import web
 from server.mask import restore
-from server.observe import cases, draft, evaluation, queries, retention, stats
+from server.observe import cases, draft, evaluation, lookup, queries, retention, stats
 from server.observe.queries import VIEWS, is_uuid
 from server.observe.topics import Topics
 from server.version import app_version
@@ -128,12 +128,30 @@ def mount(app) -> None:
             return refused(no.kind, no.detail, no.status)
         return {"ok": True}
 
+    def missed(c, id: str, want: str) -> dict | None:
+        sem = app.state.semantic
+        return lookup.explain(c, sem, id, want) if want == lookup.DATA or want in sem.nodes else None
+
+    @api.get("/definitions", operation_id="find_definitions")
+    def find_definitions(q: str = Query(min_length=1, max_length=200), s=Depends(subject)):
+        """归因时选应该找到的定义。与问 AI 用同一个检索，多列几个。"""
+        return {"items": [{k: x[k] for k in ("id", "name", "kind", "text")} | {"name": app.state.semantic.full_name(x["id"])} for x in app.state.semantic.locate(q, limit=20)["candidates"]]}
+
+    @api.get("/runs/{id}/lookup", operation_id="explain_lookup")
+    def explain_lookup(id: str, want: str, s=Depends(subject), c=Depends(conn)):
+        """这次运行为什么没有找到这个定义，改哪里（US-1902-AC10）。不保存。"""
+        if not is_uuid(id) or c.execute("SELECT 1 FROM run_attribution WHERE run_id = %s", (id,)).fetchone() is None:
+            raise web.NotVisible()
+        if (why := missed(c, id, want)) is None:
+            return refused("want", "业务语义模型中没有这个定义", 422)
+        return lookup.shown(app.state.semantic, why)
+
     @api.put("/runs/{id}/attribution", operation_id="save_attribution")
     def save_attribution(id: str, layer: str | None = Body(None, embed=True), topic: str | None = Body(None, embed=True), impact: str | None = Body(None, embed=True),
-                         note: str | None = Body(None, embed=True), same_as: UUID | None = Body(None, embed=True), s=Depends(subject), c=Depends(conn)):
-        """确认停在哪一层，或归入同类（US-1902-AC2～AC7）。"""
-        given = {"layer": layer, "topic": topic, "impact": impact, "note": note, "same_as": same_as and str(same_as)}
-        return change(c, id, lambda: cases.attribute(c, id, s.user_id, app.state.topics, given))
+                         note: str | None = Body(None, embed=True), same_as: UUID | None = Body(None, embed=True), want: str | None = Body(None, embed=True), s=Depends(subject), c=Depends(conn)):
+        """确认停在哪一层，或归入同类（US-1902-AC2～AC7、AC10）。want：停在“AI 查找”的，应该找到的定义，或 data。"""
+        given = {"layer": layer, "topic": topic, "impact": impact, "note": note, "same_as": same_as and str(same_as), "want": want}
+        return change(c, id, lambda: cases.attribute(c, id, s.user_id, app.state.topics, given, lambda w: missed(c, id, w)))
 
     @api.put("/runs/{id}/exam", operation_id="save_exam")
     def save_exam(id: str, question: str = Body(embed=True), behavior: str = Body(embed=True), conclusion: str = Body(embed=True), must: list[str] = Body(embed=True),
@@ -164,5 +182,5 @@ def mount(app) -> None:
             by = [r[0] for r in c.execute("SELECT u.login FROM run_evaluation f JOIN app_user u ON u.id = f.user_id"
                                           " WHERE f.run_id = %s AND NOT f.passed ORDER BY f.created_at", (id,))]
             names = {code: name for name, code in app.state.registry.hidden_names(c).items() if isinstance(name, str)}
-            shown = restore(queries.original(c, id, app.state.topics), names)  # 问 AI 的记录存的是代号
+            shown = restore(queries.original(c, id, app.state.topics, app.state.semantic), names)  # 问 AI 的记录存的是代号
         return {"actor": row[0], "feedback_by": list(dict.fromkeys(by)), "original": shown}

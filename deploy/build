@@ -13,6 +13,9 @@ python="$root/.venv/bin/python"
 "$python" model/projection.py >/dev/null
 model=$("$python" -c 'import json; print(json.load(open("server/projection/data/projection.json"))["version"])')
 case "$model" in *dirty*) echo "模型版本带有未提交的改动：${model}" >&2; exit 1 ;; esac
+encoder=var/models/bge-small-zh-v1.5  # 不进仓库，从本机取
+[ -f "$root/$encoder/model.onnx" ] || { echo "没有向量模型，先运行 scripts/build_encoder.py ${encoder}" >&2; exit 1; }
+mkdir -p "$encoder" && cp "$root/$encoder/"* "$encoder/"
 images=()
 for target in app nginx backup; do
   docker build --quiet --platform "$platform" --target $target -t "semantic-$target:$commit" \

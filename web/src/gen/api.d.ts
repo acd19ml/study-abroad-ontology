@@ -1346,6 +1346,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/definitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find Definitions
+         * @description 归因时选应该找到的定义。与问 AI 用同一个检索，多列几个。
+         */
+        get: operations["find_definitions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runs/{id}/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Explain Lookup
+         * @description 这次运行为什么没有找到这个定义，改哪里（US-1902-AC10）。不保存。
+         */
+        get: operations["explain_lookup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runs/{id}/attribution": {
         parameters: {
             query?: never;
@@ -1356,7 +1396,7 @@ export interface paths {
         get?: never;
         /**
          * Save Attribution
-         * @description 确认停在哪一层，或归入同类（US-1902-AC2～AC7）。
+         * @description 确认停在哪一层，或归入同类（US-1902-AC2～AC7、AC10）。want：停在“AI 查找”的，应该找到的定义，或 data。
          */
         put: operations["save_attribution"];
         post?: never;
@@ -1651,6 +1691,8 @@ export interface components {
             note?: string | null;
             /** Same As */
             same_as?: string | null;
+            /** Want */
+            want?: string | null;
         };
         /** Body_save_exam */
         Body_save_exam: {
@@ -5289,6 +5331,70 @@ export interface operations {
                 "application/json": components["schemas"]["Body_evaluate_run"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_definitions: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explain_lookup: {
+        parameters: {
+            query: {
+                want: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

@@ -178,3 +178,84 @@ def test_permissions_and_interfaces_do_not_crowd_the_definitions_unless_asked_fo
     assert granted.locate(name, version="v1") == sem.locate(name, version="v1")
     assert [c["id"] for c in granted.locate("关闭", kinds=["权限"], version="v1")["candidates"]] == ["permission:order:close"]
     assert [c["id"] for c in granted.locate("办事员", version="v1")["candidates"]] == ["system_role:clerk"]
+
+
+# ---------- 检索（semantic.md 第 5 节） ----------
+
+MEANS = {"停用": 0, "关闭": 0, "金额": 1, "价钱": 1, "乙项": 2}
+
+
+class FakeEncoder:
+    """按写明的同义关系给出向量；记下算过几次。"""
+    name = "fake"
+
+    def __init__(self):
+        self.asked = []
+
+    def texts(self, texts):
+        return self._encode(texts)
+
+    def query(self, text):
+        self.asked.append(text)
+        return self._encode([text])[0]
+
+    def _encode(self, texts):
+        import numpy as np
+        out = np.full((len(texts), 4), 0.01)
+        for row, t in zip(out, texts):
+            for word, k in MEANS.items():
+                row[k] += word in t
+        return out / np.linalg.norm(out, axis=1, keepdims=True)
+
+
+@pytest.fixture
+def meant() -> Semantic:
+    return Semantic(semantic_index.build({e["id"]: e for e in ELEMENTS}, GLOSSARY, MAPS, ACCESS), version="v1", encoder=FakeEncoder())
+
+
+def test_a_definition_is_found_by_other_words_of_the_same_meaning(meant):
+    hits = meant.locate("停用")["candidates"]
+    assert hits[0]["id"] == "act.t.close" and hits[0]["why"] == "意思相近"
+
+
+def test_names_with_the_keyword_come_first_and_their_number_is_told(meant):
+    got = meant.locate("甲单", limit=3)
+    assert got["candidates"][0]["id"] == "obj.t.order" and got["candidates"][0]["why"] == "名称"
+    assert all("甲单" in h["name"] for h in got["candidates"]) and len(got["candidates"]) == 3
+    assert got["named"] == sum("甲单" in e["name"] for e in ELEMENTS)
+
+
+def test_an_exact_match_is_followed_by_close_ones(meant):
+    hits = meant.locate("金额")["candidates"]
+    assert hits[0]["id"] == "obj.t.order/amount" and hits[0]["why"] == "名称"
+    assert "rule.t.min" in [h["id"] for h in hits[1:]]
+
+
+def test_only_the_asked_kinds_are_searched_and_permissions_stay_aside(meant):
+    assert {h["kind"] for h in meant.locate("停用", ["业务事实"])["candidates"]} == {"业务事实"}
+    assert not {h["kind"] for h in meant.locate("停用", limit=99)["candidates"]} & {"权限", "接口"}
+
+
+def test_each_candidate_says_in_one_sentence_what_it_is(meant):
+    assert next(h for h in meant.locate("金额")["candidates"] if h["id"] == "obj.t.order/amount")["text"] == "甲单的金额"
+
+
+def test_the_vectors_are_kept_on_disk_until_a_definition_or_the_model_changes(tmp_path):
+    from server.semantic.vectors import vectors
+    first, again = FakeEncoder(), FakeEncoder()
+    count = []
+    first.texts = again.texts = lambda t: count.append(len(t)) or FakeEncoder()._encode(t)
+    a = vectors(first, ["甲", "关闭"], tmp_path)
+    assert (vectors(again, ["甲", "关闭"], tmp_path) == a).all() and count == [2]
+    vectors(again, ["甲", "关闭了"], tmp_path)
+    assert count == [2, 2]
+    again.name = "other"
+    vectors(again, ["甲", "关闭了"], tmp_path)
+    assert count == [2, 2, 2] and len(list(tmp_path.iterdir())) == 1  # 旧的不留
+
+
+def test_a_configured_model_that_is_missing_stops_the_service(tmp_path):
+    from server.semantic.vectors import Encoder
+    assert Encoder.from_env({}) is None
+    with pytest.raises(FileNotFoundError, match="EMBED_MODEL"):
+        Encoder.from_env({"EMBED_MODEL": str(tmp_path)})

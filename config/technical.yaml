@@ -43,6 +43,8 @@ interfaces:
   get_run: 一次运行的详情
   mark_run_wrong: 标记“答错了”
   evaluate_run: 抽查一次回答的对错
+  find_definitions: 归因时查找应该找到的定义
+  explain_lookup: 一次运行没有找到某个定义的原因和改法
   save_attribution: 确认答错的原因停在哪一层，或归入同类
   save_exam: 确认考题的标准答案
   recheck_answer: 改正后用原来的问题再问一次
@@ -130,6 +132,7 @@ settings:  # 环境变量
   FILES_MAX_GARBLED: 乱码比例高于它时改用 OCR
   FILES_PARSE_SECONDS: 解析一个文件的时限
   FILES_PARSE_MEMORY_MB: 解析子进程的内存上限
+  EMBED_MODEL: 检索定义用的向量模型目录；没有配置时按字面检索
   OCR_ENGINE: 使用的 OCR 引擎；没有配置时跳过这一步
   OCR_MIN_TEXT_PX: 文字高度低于它时认为识别不可靠，转由大模型看图
   OCR_MIN_SCORE: 识别的可信度低于它时，同样转由大模型看图

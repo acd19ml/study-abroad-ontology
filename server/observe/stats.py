@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 
 from server.llm import faults
 from server.mask import mask_of, restore, visible
-from server.observe import cases, steps
+from server.observe import cases, lookup, steps
 from server.observe.evaluation import ASKER, CORRECT, WRONG
 from server.observe.topics import JOIN, TOPIC, limit
 from server.registration import OWN, SHARED
@@ -56,16 +56,17 @@ def questions(conn, topics, since: str | None, until: str | None) -> dict:
             "open": recent([{**shown(r), "clue": clue} for r, clue in leads])}
 
 
-def attributions(conn, topics) -> dict:
+def attributions(conn, topics, sem) -> dict:
     """没处理和处理过的归因；归入同类的算在所归入的那一条里。影响大、次数多的在前。"""
     cur = conn.execute(f"""
         SELECT a.run_id::text, {cases.STATE} AS state, {cases.question('r')} AS question, a.layer, a.draft->>'layer' AS drafted, coalesce(a.impact, a.draft->>'impact') AS impact,
-               {TOPIC} AS topic, a.created_at AS at, EXISTS (SELECT 1 FROM exam_case WHERE run_id = a.run_id) AS exam,
+               {TOPIC} AS topic, a.created_at AS at, a.missed, EXISTS (SELECT 1 FROM exam_case WHERE run_id = a.run_id) AS exam,
                ARRAY(SELECT note FROM run_evaluation WHERE run_id = a.run_id AND criterion = %(criterion)s AND NOT passed AND note IS NOT NULL ORDER BY created_at) AS notes
         FROM run r {JOIN.replace('LEFT JOIN run_attribution', 'JOIN run_attribution')} JOIN run_attribution h ON h.run_id = a.run_id
         WHERE a.same_as IS NULL""", {**topics.args(), "criterion": CORRECT})
     items = [dict(zip([d.name for d in cur.description], r)) for r in cur.fetchall()]
     for x in items:
+        x["missed"] = lookup.shown(sem, x["missed"])
         x["same"] = cases.same(conn, x["run_id"])
         x["times"] = 1 + len(x["same"])
     weight = {"high": 0, "medium": 1, "low": 2}
@@ -95,7 +96,7 @@ def register(q, state) -> None:
 
     @q.query("attribution_list", SHARED)
     def attribution_list(ctx):
-        return mask_of(q.registry, ctx.conn)(attributions(ctx.conn, state.topics))
+        return mask_of(q.registry, ctx.conn)(attributions(ctx.conn, state.topics, state.semantic))
 
     @q.query("notice_list", SHARED)
     def notice_list(ctx):

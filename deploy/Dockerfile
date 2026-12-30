@@ -23,13 +23,15 @@ COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-cache
 # OCR 模型在构建时备好，运行时不下载
 RUN python -c "from rapidocr import RapidOCR; RapidOCR()"
+# 检索定义用的向量模型，由 scripts/build_encoder.py 在本机生成
+COPY var/models/bge-small-zh-v1.5 ./models/bge-small-zh-v1.5
 COPY server ./server
 COPY config ./config
 COPY migrations ./migrations
 COPY model/expr.py ./model/expr.py
 COPY scripts/accounts.py ./scripts/accounts.py
 ARG APP_VERSION MODEL_VERSION
-ENV APP_VERSION=$APP_VERSION MODEL_VERSION=$MODEL_VERSION
+ENV APP_VERSION=$APP_VERSION MODEL_VERSION=$MODEL_VERSION EMBED_MODEL=/app/models/bge-small-zh-v1.5
 RUN useradd --uid 1000 --create-home app && mkdir /data && chown app /data
 USER app
 CMD ["uvicorn", "server.main:app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*", "--log-level", "warning"]

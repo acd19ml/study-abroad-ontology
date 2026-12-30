@@ -128,6 +128,7 @@ def test_searching_keeps_exact_matches_apart_from_close_ones(tools):
     assert [x["编号"] for x in exact["数据"]["精确匹配"]] == ["act.t.seal"] and "说明" not in exact
     near = tools("search_definition", 关键词="封箱子")
     assert near["数据"]["精确匹配"] == [] and near["数据"]["相近的结果"][0]["名称"] == "封箱" and "没有精确匹配" in near["说明"]
+    assert "名称中含“第”的共 48 个，这里列出 8 个" in tools("search_definition", 关键词="第")["说明"]
     assert tools("search_definition", 关键词="zzz")["状态"] == "没有找到"
     assert "业务活动" in tools("search_definition", 关键词="封口", 类型=["活动"])["错误"][0]["可选值"]
 

@@ -58,7 +58,7 @@ def expire(conn, now) -> int:
         conn.execute("UPDATE run_step SET input = NULL, output = jsonb_strip_nulls(jsonb_build_object('status', output->'status', 'usage', output->'usage'))"
                      " WHERE run_id = ANY(%s)", ([r[0] for r in rows],))
         conn.execute("UPDATE run_evaluation SET note = NULL WHERE source <> 'program' AND run_id = ANY(%s)", ([r[0] for r in rows],))
-        conn.execute("UPDATE run_attribution SET draft = NULL, note = NULL, change = NULL WHERE run_id = ANY(%s)", ([r[0] for r in rows],))
+        conn.execute("UPDATE run_attribution SET draft = NULL, note = NULL, change = NULL, missed = missed - 'keywords' WHERE run_id = ANY(%s)", ([r[0] for r in rows],))
         llm.forget(conn, [r[0] for r in rows])
         n += len(rows)
     return n

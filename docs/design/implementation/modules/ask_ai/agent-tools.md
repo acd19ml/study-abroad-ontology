@@ -53,11 +53,11 @@ flowchart TB
 ```json
 {
   "name": "search_definition",
-  "description": "按关键词查找业务语义模型中的名词、规则、活动等定义。不知道元素编号时用。查具体的业务数据时改用 run_query。返回元素编号、名称和类别；没有精确匹配时返回相近的结果。",
+  "description": "按关键词查找业务语义模型中的名词、规则、活动等定义。不知道元素编号时用。查具体的业务数据时改用 run_query。返回元素编号、名称、类别和一句含义；没有列全时写明共有几个。相近的结果是按意思找的，要核对含义。",
   "parameters": {
     "type": "object",
     "properties": {
-      "关键词": {"type": "string", "description": "业务用语，例如规则或名词的名称"},
+      "关键词": {"type": "string", "description": "业务用语，例如规则或名词的名称；用提问人的说法，不确定叫什么时写一句话"},
       "类型": {"type": "array", "items": {"type": "string"}, "description": "可选。只查这些元素类型，例如 业务对象、规则、业务活动"}
     },
     "required": ["关键词"],

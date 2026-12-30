@@ -4718,6 +4718,10 @@
     "description": "GLOSSARY.md",
     "name": "来源范围"
    },
+   "term.apply.t62": {
+    "description": "GLOSSARY.md",
+    "name": "递交"
+   },
    "tool.apply.application_detail": {
     "name": "申请详情"
    },
@@ -15158,6 +15162,13 @@
     "包含",
     "context_of",
     "所在的范围",
+    "term.apply.t62"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
     "tool.apply.application_detail"
    ],
    [
@@ -18770,6 +18781,20 @@
     "允许",
     "permits",
     "调用它需要的权限",
+    "interface:explain_lookup"
+   ],
+   [
+    "permission:run:improve",
+    "允许",
+    "permits",
+    "调用它需要的权限",
+    "interface:find_definitions"
+   ],
+   [
+    "permission:run:improve",
+    "允许",
+    "permits",
+    "调用它需要的权限",
     "interface:mark_fixed"
    ],
    [
@@ -20493,6 +20518,13 @@
     "maps_to",
     "对应的术语",
     "obj.apply.document_requirement"
+   ],
+   [
+    "term.apply.t62",
+    "对应",
+    "maps_to",
+    "对应的术语",
+    "act.apply.record_submitted"
    ],
    [
     "tool.apply.application_detail",
@@ -22329,7 +22361,11 @@
     ]
    },
    "act.apply.record_submitted": {
-    "aliases": [],
+    "aliases": [
+     "递交",
+     "提交",
+     "投递"
+    ],
     "fields": {
      "acts_on": "obj.apply.application",
      "capability": "cap.apply.submission",
@@ -25551,6 +25587,14 @@
     "owner": null,
     "refs": []
    },
+   "interface:explain_lookup": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "explain_lookup",
+    "owner": null,
+    "refs": []
+   },
    "interface:extract_background_facts": {
     "aliases": [],
     "fields": {},
@@ -25580,6 +25624,14 @@
     "fields": {},
     "kind": "接口",
     "name": "file_detail",
+    "owner": null,
+    "refs": []
+   },
+   "interface:find_definitions": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "find_definitions",
     "owner": null,
     "refs": []
    },
@@ -33646,6 +33698,23 @@
      "Q-273"
     ]
    },
+   "term.apply.t62": {
+    "aliases": [
+     "提交",
+     "投递"
+    ],
+    "fields": {
+     "definition": "学生本人在学校的网申系统提交申请和最终材料。系统不操作网申，由顾问在递交后记录。\n别名：提交、投递",
+     "maps_to": "act.apply.record_submitted"
+    },
+    "kind": "业务术语",
+    "name": "递交",
+    "owner": null,
+    "refs": [
+     "GLOSSARY",
+     "Q-335"
+    ]
+   },
    "tool.apply.application_detail": {
     "aliases": [],
     "fields": {
@@ -34644,5 +34713,5 @@
    ]
   }
  ],
- "version": "model-v0+f50c2b7+dirty"
+ "version": "model-v0+d2661f3+dirty"
 }

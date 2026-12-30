@@ -61,3 +61,4 @@ terms:
 - { id: term.apply.t59, name: 语言成绩要求, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-266], maps_to: obj.apply.language_score_requirement }
 - { id: term.apply.t60, name: 文书要求, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-266], maps_to: obj.apply.document_requirement }
 - { id: term.apply.t61, name: 来源范围, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-266], maps_to: obj.apply.requirement_item_source/来源范围 }
+- { id: term.apply.t62, name: 递交, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-335], maps_to: act.apply.record_submitted, aliases: [提交, 投递] }

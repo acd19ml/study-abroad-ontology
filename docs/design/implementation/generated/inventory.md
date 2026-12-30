@@ -20,12 +20,13 @@
 | [llm](#llm) | 0 | 0 | 1 | 1 | 12 |
 | [main](#main) | 0 | 0 | 0 | 0 | 2 |
 | [notify](#notify) | 1 | 0 | 1 | 0 | 0 |
-| [observe](#observe) | 14 | 9 | 7 | 0 | 2 |
+| [observe](#observe) | 16 | 9 | 7 | 0 | 2 |
 | [page_store](#page_store) | 0 | 0 | 2 | 0 | 0 |
 | [program_knowledge](#program_knowledge) | 11 | 17 | 16 | 1 | 4 |
 | [ps](#ps) | 10 | 13 | 4 | 0 | 0 |
 | [redis](#redis) | 0 | 0 | 1 | 0 | 1 |
-| [scripts](#scripts) | 14 | 0 | 0 | 0 | 2 |
+| [scripts](#scripts) | 16 | 0 | 0 | 0 | 2 |
+| [semantic](#semantic) | 0 | 0 | 0 | 0 | 1 |
 | [student_profile](#student_profile) | 9 | 11 | 5 | 0 | 0 |
 | [tasks](#tasks) | 0 | 0 | 1 | 0 | 0 |
 | [version](#version) | 0 | 0 | 0 | 0 | 1 |
@@ -299,6 +300,8 @@
 | `attribution_list` | 答错的回答及其处理状态 | GET /attributions | 运营 | — | observe.api.mount.attribution_list |
 | `evaluate_run` | 抽查一次回答的对错 | POST /runs/{id}/evaluation | 运营 | id、passed、note | observe.api.mount.evaluate |
 | `expire_runs` | 删除满保存期的运行内容，只留数字 | 定时：每天 | 系统 | — | observe.retention.handler.run |
+| `explain_lookup` | 一次运行没有找到某个定义的原因和改法 | GET /runs/{id}/lookup | 运营 | id、want | observe.api.mount.explain_lookup |
+| `find_definitions` | 归因时查找应该找到的定义 | GET /definitions | 运营 | q | observe.api.mount.find_definitions |
 | `get_run` | 一次运行的详情 | GET /runs/{id} | 运营 | id | observe.api.mount.get_run |
 | `list_runs` | 运行记录列表 | GET /runs | 运营 | view、kind、activity、model_version、since、until、min_cost、type、batch、sort | observe.api.mount.list_runs |
 | `mark_fixed` | 标为已改正，或撤销 | POST /runs/{id}/fix | 运营 | id、fixed、change | observe.api.mount.mark_fixed |
@@ -308,7 +311,7 @@
 | `question_stats` | 各类问题的提问数、耗时、费用和答不了的原因 | GET /questions | 运营 | since、until | observe.api.mount.question_stats |
 | `reveal_run_actor` | 查看运行原文和顾问身份，留访问记录 | POST /runs/{id}/reveal-advisor | 运营 | id、reason | observe.api.mount.reveal |
 | `run_thread` | 一次运行所在的整段对话，只读 | GET /runs/{id}/thread | 运营 | id | observe.api.mount.run_thread |
-| `save_attribution` | 确认答错的原因停在哪一层，或归入同类 | PUT /runs/{id}/attribution | 运营 | id、layer、topic、impact、note、same_as | observe.api.mount.save_attribution |
+| `save_attribution` | 确认答错的原因停在哪一层，或归入同类 | PUT /runs/{id}/attribution | 运营 | id、layer、topic、impact、note、same_as、want | observe.api.mount.save_attribution |
 | `save_exam` | 确认考题的标准答案 | PUT /runs/{id}/exam | 运营 | id、question、behavior、conclusion、must、must_not、variants、settled | observe.api.mount.save_exam |
 
 ### observe 的处理
@@ -496,12 +499,14 @@
 | `scripts/account` | 管理登录账号（auth.md 第 7 节）：scripts/account create\|roles\|disable\|enable\|reset-password <登录名> [角色[,角色]] | 命令 | 部署和开发人员 | — | scripts/account |
 | `scripts/accounts.py` | 账号管理（auth.md 第 7 节）：建账号、变更角色、停用、恢复、重置密码 | 命令 | 部署和开发人员 | — | scripts/accounts.py |
 | `scripts/audit_official_sync.py` | 在一次性本地 PostgreSQL 库上验收官网同步（模块设计 2.0，Q-251）：走生产同一条管线（只用 HTTP）， | 命令 | 部署和开发人员 | — | scripts/audit_official_sync.py |
+| `scripts/build_encoder.py` | 把向量模型转换成服务使用的格式（模块设计 semantic.md 5.3）： | 命令 | 部署和开发人员 | — | scripts/build_encoder.py |
 | `scripts/check_leak.py` | 泄题检查（docs/design/architecture/overview.md 第 4 节）：答题方能看到的内容里不得出现金标 | 命令 | 部署和开发人员 | — | scripts/check_leak.py |
 | `scripts/check_no_business.py` | 检查“读模型运行的代码”中没有业务内容（ADR 0003 第 1 节） | 命令 | 部署和开发人员 | — | scripts/check_no_business.py |
 | `scripts/dev_ask_fake.py` | 本地走查问 AI 用：假模型 + 真实工具 + 开发库，不调用大模型、不产生费用 | 命令 | 部署和开发人员 | — | scripts/dev_ask_fake.py |
 | `scripts/env` | 本机的测试环境与生产环境（architecture.md 第 8 节）： | 命令 | 部署和开发人员 | — | scripts/env |
 | `scripts/environments.py` | 本机的测试环境与生产环境：各有自己的数据库、文件目录、账号、端口和进程，配置在 var/env/<环境>/（不入库） | 命令 | 部署和开发人员 | — | scripts/environments.py |
 | `scripts/export_exams.py` | 导出确认过的考题（observe.md 3.4）：uv run python scripts/export_exams.py 目录 | 命令 | 部署和开发人员 | — | scripts/export_exams.py |
+| `scripts/export_lookups.py` | 把归因中确认过的“没有查到定义”写成定义检索评测集的条目（语义服务设计 5.6）：uv run python scripts/export_lookups.py | 命令 | 部署和开发人员 | — | scripts/export_lookups.py |
 | `scripts/gate` | 合入门禁：一条命令跑完全部检查，任一拦截即退出非零 | 命令 | 部署和开发人员 | — | scripts/gate |
 | `scripts/gate.py` | 合入门禁 | 命令 | 部署和开发人员 | — | scripts/gate.py |
 | `scripts/install-hooks` | 把合入门禁装进本地提交前钩子（本项目不接持续集成） | 命令 | 部署和开发人员 | — | scripts/install-hooks |
@@ -514,6 +519,14 @@
 |---|---|---|---|---|
 | `config/technical.yaml` | 没有业务元素对应的接口、表、列的原因，和本清单中各项的用途 | 文件 | 开发人员，随代码发布 | scripts |
 | `config/untestable.yaml` | 基于模型的测试测不到的元素由什么覆盖 | 文件 | 开发人员，随代码发布 | scripts |
+
+## semantic
+
+### semantic 的配置
+
+| 编号 | 作用 | 形式 | 谁能改 | 谁读 |
+|---|---|---|---|---|
+| `EMBED_MODEL` | 检索定义用的向量模型目录；没有配置时按字面检索 | 环境变量 | 部署人员 | semantic |
 
 ## student_profile
 

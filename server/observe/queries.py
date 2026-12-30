@@ -5,7 +5,7 @@ import json
 import uuid
 
 from server.mask import mask_of
-from server.observe import cases, steps
+from server.observe import cases, lookup, steps
 from server.observe.evaluation import ASKER, CORRECT, PROGRAM, SPOT
 from server.observe.topics import JOIN, TOPIC, limit
 from server.registration import SHARED
@@ -64,7 +64,7 @@ def _hidden(c, run_ids) -> dict[str, object]:
                           " WHERE m.run_id = ANY(%s::uuid[]) AND v.hidden", (list(run_ids),)).fetchall())
 
 
-def original(conn, id, topics) -> dict:
+def original(conn, id, topics, sem) -> dict:
     """运行当时的记录，没有隐去名称；只给查询（隐去名称后）和写明原因的查看。"""
     row = conn.execute("SELECT kind, activity_id, actor, via, request, outcome, detail, model_version, parent_run_id::text,"
                     " started_at, duration_ms, expired_at, recheck_of::text FROM run WHERE id = %s", (id,)).fetchone() if is_uuid(id) else None
@@ -92,6 +92,8 @@ def original(conn, id, topics) -> dict:
            "recheck_of": recheck_of, "case": (case := cases.load(conn, id)), "topic": topic, "choices": {**cases.CHOICES, "types": topics.choices} if case else None,
            "system": conn.execute("SELECT (SELECT system FROM llm_prompt WHERE id = prompt_id) FROM run WHERE id = %s", (id,)).fetchone()[0],
            "conversation": [], "hidden": False, "hidden_at": None}
+    if case:
+        case["missed"] = lookup.shown(sem, case["missed"])
     if kind == "file_parse":
         file = conn.execute("SELECT file_name FROM stored_file WHERE id::text = %s", ((request or {}).get("file"),)).fetchone()
         out["file_name"] = file and file[0]
@@ -160,4 +162,4 @@ def register(q, state) -> None:
     @q.query("run_detail", SHARED)
     def run_detail(ctx, id):
         """一次运行的详情，名称为代号。"""
-        return mask_of(q.registry, ctx.conn)(original(ctx.conn, id, state.topics))
+        return mask_of(q.registry, ctx.conn)(original(ctx.conn, id, state.topics, state.semantic))

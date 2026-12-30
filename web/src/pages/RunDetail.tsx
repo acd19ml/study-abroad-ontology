@@ -95,7 +95,7 @@ export function RunDetail() {
           </Card>}
       </>} right={<>
             <Judge run={d.id} />
-            {d.case && d.choices && <Attribution key={`${d.id} ${d.case.same_as ?? ""} ${!!d.case.draft}`} run={d.id} topic={d.topic ?? null} choices={d.choices} expired={!!d.expired_at} x={d.case} />}
+            {d.case && d.choices && <Attribution key={`${d.id} ${d.case.same_as ?? ""} ${!!d.case.draft}`} run={d.id} question={d.question ?? null} topic={d.topic ?? null} choices={d.choices} expired={!!d.expired_at} x={d.case} />}
             {d.feedback.length > 0 && (
               <Card size="small" title="反馈">
                 <List size="small" dataSource={d.feedback} renderItem={(f) => (

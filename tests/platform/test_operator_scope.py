@@ -8,7 +8,8 @@ from server.db.migrate import migrate
 from server.main import create_app, login
 
 OPEN = {("GET", "/api/health"), ("GET", "/api/me"), ("GET", "/api/projection/labels"), ("GET", "/api/runs"), ("GET", "/api/runs/{id}"), ("GET", "/api/runs/{id}/thread"),
-        ("GET", "/api/questions"), ("GET", "/api/attributions"), ("GET", "/api/notices"), ("GET", "/api/pending-causes"), ("POST", "/api/runs/{id}/evaluation"), ("PUT", "/api/runs/{id}/attribution"),
+        ("GET", "/api/questions"), ("GET", "/api/attributions"), ("GET", "/api/notices"), ("GET", "/api/pending-causes"),
+        ("GET", "/api/definitions"), ("GET", "/api/runs/{id}/lookup"), ("POST", "/api/runs/{id}/evaluation"), ("PUT", "/api/runs/{id}/attribution"),
         ("PUT", "/api/runs/{id}/exam"), ("POST", "/api/runs/{id}/recheck"), ("POST", "/api/runs/{id}/fix"),
         ("POST", "/api/runs/{id}/reveal-advisor"), ("POST", "/api/session"), ("DELETE", "/api/session")}
 ANY_ID = "00000000-0000-0000-0000-000000000009"

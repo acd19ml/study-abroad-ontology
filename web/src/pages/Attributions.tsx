@@ -8,7 +8,7 @@ import { Asking } from "./Questions";
 
 export const STATES: Record<string, [string, string]> = { open: ["待归因", "orange"], settled: ["已归因", "blue"], fixed: ["已改正", "green"], invalid: ["反馈不成立", "default"] };
 export type Named = { key: string; name: string; does?: string; means?: string };
-type Item = { run_id: string; state: string; question: string | null; layer: string | null; drafted: string | null; impact: string | null; topic: string | null; exam: boolean; notes: string[]; times: number };
+type Item = { run_id: string; state: string; question: string | null; layer: string | null; drafted: string | null; impact: string | null; topic: string | null; exam: boolean; notes: string[]; times: number; missed?: { said: string } | null };
 type List = { items: Item[]; counts: Record<string, number>; layers: Named[] };
 export const IMPACT: Record<string, string> = { high: "高", medium: "中", low: "低" };
 
@@ -25,7 +25,7 @@ export function Attributions() {
           { title: "问题类型", width: 140, render: (_, x) => topic(x.topic) },
           { title: "次数", width: 60, dataIndex: "times" },
           { title: "影响", width: 60, render: (_, x) => (x.impact ? IMPACT[x.impact] : "—") },
-          { title: "原因在哪一层", width: 180, render: (_, x) => (x.layer ? layer(x.layer) : x.drafted ? <><Tag color="purple">AI 初判</Tag>{layer(x.drafted)}</> : "—") },
+          { title: "原因在哪一层", width: 180, render: (_, x) => (x.layer ? <>{layer(x.layer)}{x.missed && <div><Typography.Text type="secondary">{x.missed.said}</Typography.Text></div>}</> : x.drafted ? <><Tag color="purple">AI 初判</Tag>{layer(x.drafted)}</> : "—") },
           { title: "考题", width: 90, render: (_, x) => (x.exam ? "已确认" : x.state === "settled" ? "待确认" : "—") },
           { title: "状态", width: 100, render: (_, x) => <Tag color={STATES[x.state][1]}>{STATES[x.state][0]}</Tag> },
         ]} />

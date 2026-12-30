@@ -97,7 +97,7 @@ def put(client, rid, what, body, status=200):
     return r.json()
 
 
-CAUSE = {"layer": "retrieval", "topic": "cap.b", "impact": "high", "note": None}
+CAUSE = {"layer": "retrieval", "topic": "cap.b", "impact": "high", "note": None, "want": "data"}
 EXAM = {"question": "张三能办吗", "behavior": "answer", "conclusion": "能", "must": ["能办"], "must_not": [], "variants": []}
 
 
