@@ -6,7 +6,7 @@
 
 | 文件 | 内容 |
 |---|---|
-| `contexts/apply/value.yaml` | 限界上下文、价值流、业务流、业务能力 |
+| `contexts/apply/value.yaml` | 业务范围、价值流、业务流、业务能力 |
 | `contexts/apply/objects.yaml` | 业务对象、业务事实、对象关系 |
 | `contexts/apply/activities.yaml` | 业务活动、事件 |
 | `contexts/apply/rules.yaml` | 约束规则、计算规则、策略 |
@@ -32,7 +32,7 @@
 
 ## 2. 编号
 
-编号写作 `类型前缀.上下文.名称`，小写英文和下划线；限界上下文和价值流只有前两段。启用后不改、不复用。各类节点的前缀见[元模型表格](../docs/design/implementation/generated/metamodel.md)；对象关系的前缀是 `rel`。
+编号写作 `类型前缀.业务范围.名称`，小写英文和下划线；业务范围和价值流只有前两段。启用后不改、不复用。各类节点的前缀见[元模型表格](../docs/design/implementation/generated/metamodel.md)；对象关系的前缀是 `rel`。
 
 记录属性、状态和取值没有独立的编号，用所属对象内唯一的 `key` 标识，写法为 `obj.apply.ps_version/word_count`、`obj.apply.ps_version/status=check_passed`（[ADR 0002](../docs/adr/0002-stable-member-keys-and-evolution.md)）。
 

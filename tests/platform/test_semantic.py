@@ -259,3 +259,11 @@ def test_a_configured_model_that_is_missing_stops_the_service(tmp_path):
     assert Encoder.from_env({}) is None
     with pytest.raises(FileNotFoundError, match="EMBED_MODEL"):
         Encoder.from_env({"EMBED_MODEL": str(tmp_path)})
+
+
+def test_a_business_scope_is_listed_only_when_its_kind_is_asked_for():
+    """业务范围与全部元素相连，列出来占名额却没有帮助（Q-340）。"""
+    index = semantic_index.build({e["id"]: e for e in [*ELEMENTS, {"id": "ctx.t", "name": "甲单业务"}]}, GLOSSARY, MAPS)
+    s = Semantic(index, version="v1")
+    assert "ctx.t" not in [c["id"] for c in s.locate("甲单业务", limit=99)["candidates"]]
+    assert [c["id"] for c in s.locate("甲单业务", kinds=["业务范围"])["candidates"]] == ["ctx.t"]

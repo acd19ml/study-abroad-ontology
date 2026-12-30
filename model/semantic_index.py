@@ -19,7 +19,7 @@ import expr as X  # noqa: E402
 METAMODEL = Path(__file__).resolve().parent / "metamodel.yaml"
 
 # 编号前缀 -> 类别
-KIND = {"ctx": "限界上下文", "vs": "价值流", "flow": "业务流", "cap": "业务能力", "obj": "业务对象", "fact": "业务事实",
+KIND = {"ctx": "业务范围", "vs": "价值流", "flow": "业务流", "cap": "业务能力", "obj": "业务对象", "fact": "业务事实",
         "rel": "对象关系", "act": "业务活动", "evt": "事件", "rule": "规则", "pol": "策略", "scn": "决策场景",
         "plan": "方案", "term": "业务术语", "ext": "扩展点", "tool": "逻辑工具"}
 # 编号前缀 -> 元模型的节点；规则按 use 分为四种

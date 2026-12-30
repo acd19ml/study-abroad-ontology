@@ -1,11 +1,11 @@
-# 限界上下文、价值流、业务能力、业务流
+# 业务范围、价值流、业务能力、业务流
 
 contexts:
 
 - id: ctx.apply
   name: 留学申请咨询
   status: active
-  scope: 个人留学申请咨询服务，单一上下文；术语见 GLOSSARY.md。系统不操作网申、不读微信、不自动对外发送
+  scope: 个人留学申请咨询服务，单一业务范围；术语见 GLOSSARY.md。系统不操作网申、不读微信、不自动对外发送
   refs: [README, Q-098, BR-28]
 
 value_streams:

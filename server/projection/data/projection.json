@@ -23747,9 +23747,9 @@
    "ctx.apply": {
     "aliases": [],
     "fields": {
-     "scope": "个人留学申请咨询服务，单一上下文；术语见 GLOSSARY.md。系统不操作网申、不读微信、不自动对外发送"
+     "scope": "个人留学申请咨询服务，单一业务范围；术语见 GLOSSARY.md。系统不操作网申、不读微信、不自动对外发送"
     },
-    "kind": "限界上下文",
+    "kind": "业务范围",
     "name": "留学申请咨询",
     "owner": null,
     "refs": [
@@ -34778,5 +34778,5 @@
    ]
   }
  ],
- "version": "model-v0+8365492"
+ "version": "model-v0+8365492+dirty"
 }

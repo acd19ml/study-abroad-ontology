@@ -19,7 +19,7 @@ ROLE, PERMISSION, INTERFACE = "系统角色", "权限点", "接口"
 CLOSE = MEANT, WORDED = "意思相近", "文字相近"  # 不是精确匹配的命中方式
 LIMIT = 8  # 一次最多返回几个
 MEANING = ("definition", "meaning", "description", "condition")
-ASIDE = (PERMISSION, INTERFACE)  # 与业务活动同名，指明类别时才检索
+ASIDE = (PERMISSION, INTERFACE, "业务范围")  # 前两类与业务活动同名，后一类与全部元素相连：指明类别时才检索
 # 检索时去掉的通用问句用词（沿用原型的一份，按金标消费效果选定）
 STOP = ["能不能", "是不是", "可不可以", "什么", "怎么", "怎样", "如何", "可以", "这个", "那个", "一下", "哪些", "哪个",
         "需要", "现在", "已经", "还是", "还没", "吗", "呢", "吧", "啊", "我", "你", "他", "她", "的", "了", "要", "会",
@@ -93,7 +93,7 @@ class Semantic:
         return f"{self.nodes[n['owner']]['name']}.{n['name']}" if n["kind"] in MEMBER_KINDS and n["owner"] else n["name"]
 
     def roles_for(self, activity: str) -> list[str]:
-        """能执行这个业务活动的系统角色的名称：业务活动 → 接口 ← 权限 ← 系统角色。没有接口的为空。"""
+        """能执行这个业务活动的系统角色的名称：业务活动 → 接口 ← 权限点 ← 系统角色。没有接口的为空。"""
         def up(ids, kind):
             return [e[0] for i in ids for e in self.inc.get(i, []) if self.nodes[e[0]]["kind"] == kind]
         found = [e[4] for e in self.out.get(activity, []) if self.nodes[e[4]]["kind"] == INTERFACE]

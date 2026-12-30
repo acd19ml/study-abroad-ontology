@@ -72,13 +72,13 @@ common:   # 有编号前缀的节点共有；记录属性、状态和采集的�
 nodes:
   # ---- BA-L1 范围
   context:
-    name: 限界上下文
+    name: 业务范围
     cell: BA-L1
     source: authored
     id: ctx
-    definition: 一套术语和规则统一适用的业务范围
+    definition: 一套术语和规则统一适用的范围，即领域驱动设计中的限界上下文（Bounded Context）
     include_when: 范围内同一个词只有一个意思，规则由同一批人负责
-    exclude: 按组织架构或系统模块划分的部分不是限界上下文；范围内的职能划分是业务能力
+    exclude: 按组织架构或系统模块划分的部分不是业务范围；范围内的职能划分是业务能力
     example: 留学申请咨询
     fields:
       scope:
@@ -907,7 +907,7 @@ nodes:
 
 relations:
   # ---- BA-L1 格内
-  - {key: context_of, name: 包含, from: [context], to: any_ba, min: 0, max: n, by: 编号中的上下文, meaning: 范围内有哪些业务节点, example: 留学申请咨询 包含 业务对象“申请”}
+  - {key: context_of, name: 包含, from: [context], to: any_ba, min: 0, max: n, by: 编号的第二段, meaning: 范围内有哪些业务节点, example: 留学申请咨询 包含 业务对象“申请”}
   - {key: flows, name: 包含, from: [value_stream], to: [flow], min: 1, max: n, at: flows, meaning: 完整过程由哪些业务流组成, example: 留学申请全程服务 包含 PS 准备}
   - {key: activities, name: 包含, from: [flow], to: [activity], min: 1, max: n, at: activities, fields: {序号: 列表中的位置, kind: main 主要步骤；correction 更正操作}, meaning: 流程有哪些活动，按业务顺序排列, not_here: 按职能归类用“属于”业务能力, example: 单个项目的申请 包含 记录已递交；撤销清单项确认 是更正操作}
   - {key: main_object, name: 主对象, from: [flow], to: [object], min: 1, max: 1, at: main_object, meaning: 流程围绕哪个对象推进，起点和终点是它的状态, not_here: 流程中只用到的其他对象由活动的关系得出, example: PS 准备 的主对象是 PS 稿件}
