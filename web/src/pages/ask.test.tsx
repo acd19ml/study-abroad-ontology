@@ -314,6 +314,18 @@ test("object names are not said twice, and a long name in brackets becomes a lab
   expect((await screen.findByTestId("gstep-1")).textContent).toContain("某个名字很长的专业");
 });
 
+test("a yes or no says what it is about, unless the text already does", async () => {
+  const yes = (n: number, name: string, value = "是") => ({ n, ref: `t1.${name}`, ok: true, source: "tool", value });
+  serve(saved([{ ...SAVED_GRAPH, parts: [{ type: "text", para: 1,
+    markdown: "[[1]]，[[2]]，都办了。\n\n第 1 稿[[3]]。\n\n已经上线：[[4]]，齐了（[[5]]），材料齐了[[6]]。",
+    refs: [yes(1, "材料齐了"), yes(2, "已发出", "否"), yes(3, "是否超长"), yes(4, "已上线"), yes(5, "齐了"), yes(6, "材料齐了", "否")] }] }]));
+  page("/ask/c1");
+  const line = async (n: number) => (await screen.findByTestId(`cite-${n}`)).closest("p")!.textContent;
+  expect(await line(1)).toBe("材料齐了：是，已发出：否，都办了。");
+  expect(await line(3)).toBe("第 1 稿是否超长：是。");
+  expect(await line(4)).toBe("已经上线：是，齐了（是），材料齐了：否。");
+});
+
 // ---------- 工单 18：来源标识、告知、打开页面、缺信息、比较表 ----------
 
 const many = (parts: unknown[]) => saved([{ id: "m1", question: "甲单能关吗", status: "completed", parts, focus: null, run_id: "r1" }]);

@@ -96,15 +96,23 @@ function inline(r: Ref): string | null {
   return t.length <= SHORT ? t : null;
 }
 
+/** “是”“否”单独读不出说的是什么：补上项名。前面的文字已经写了项名，或以冒号、左括号结尾的，不重复。后端同一写法见 server/answer_text.py。 */
+function yesNo(r: Ref, before: string): string | null {
+  if (r.value !== "是" && r.value !== "否") return null;
+  const name = r.ref.split(".").at(-1) ?? "", said = before.trimEnd();
+  if (!/[\u4e00-\u9fff]/.test(name) || /[：:（(]$/.test(said)) return r.value;
+  return said.endsWith(name) ? `：${r.value}` : `${name}：${r.value}`;
+}
+
 /** 本问中出现过的对象实例：编号 -> 名称（引用和点选里带着）。 */
 export function instancesIn(parts: Part[]): Record<string, string> {
   const all = parts.flatMap((p): unknown[] => (p.type === "text" ? p.refs.map((r) => r.value) : p.type === "choices" ? p.instances : []));
   return Object.fromEntries((all as (Partial<Instance> | null)[]).flatMap((v) => (v && typeof v === "object" && v.id && v.名称 ? [[v.id, v.名称]] : [])));
 }
 
-function Cite({ r, pill, source, onClick }: { r: Ref | undefined; pill: boolean; source: string; onClick?: () => void }) {
+function Cite({ r, pill, source, said, onClick }: { r: Ref | undefined; pill: boolean; source: string; said?: string | null; onClick?: () => void }) {
   if (!r || !r.ok) return <span data-testid={`cite-${r?.n ?? "x"}`} className="ask-cite ask-cite-bad" onClick={onClick}>无依据</span>;
-  const text = pill ? null : inline(r);
+  const text = pill ? null : said ?? inline(r);
   return (
     <Popover mouseEnterDelay={0.3} content={<div className="ask-pop"><Typography.Text type="secondary">{source}</Typography.Text><div><Value v={r.value} />{" "}<Go to={openValue(r.value)} /></div></div>}>
       <span data-testid={`cite-${r.n}`} className={text === null ? "ask-cite ask-pill" : "ask-cite"} onClick={onClick}>{text ?? source}</span>
@@ -129,7 +137,9 @@ function merge(markdown: string, refs: Ref[]): string {
 function TextView({ t, steps, name, onCite }: { t: Extract<Part, { type: "text" }>; steps: GStep[]; name: NameOf; onCite?: (para: number, n: number) => void }) {
   const refs = Object.fromEntries(t.refs.map((r) => [r.n, r]));
   const long = (n: string) => { const r = refs[Number(n)]; return r?.ok && (inline(r) ?? "x".repeat(SHORT + 1)).length > SHORT; };
-  const md = merge(t.markdown, t.refs)
+  const merged = merge(t.markdown, t.refs);
+  const said = Object.fromEntries(t.refs.map((r) => [r.n, yesNo(r, merged.split(`[[${r.n}]]`)[0])]));
+  const md = merged
     .replace(/[（(]\s*\[\[(\d+)\]\]\s*[）)]/g, (all, n) => (long(n) ? `[${n}](#pill-${n})` : all))  // 括号里只有一个长引用：换成小标签
     .replace(/\[\[(\d+)\]\]/g, "[$1](#cite-$1)");
   const kind = (r: Ref) => { const v = r.value as Record<string, unknown> | null; return v && typeof v === "object" && v["名称"] && v["类型"] ? name(v["类型"]) ?? String(v["类型"]) : null; };
@@ -139,7 +149,7 @@ function TextView({ t, steps, name, onCite }: { t: Extract<Part, { type: "text" 
         a: ({ href, children }) => {
           if (!/^#(cite|pill)-/.test(href ?? "")) return <span>{children}</span>;
           const n = Number(href!.slice(6)), r = refs[n];
-          return <Cite r={r} pill={href!.startsWith("#pill")} source={r ? kind(r) ?? sourceName(r.ref, steps, name) : ""} onClick={() => onCite?.(t.para, n)} />;
+          return <Cite r={r} pill={href!.startsWith("#pill")} said={said[n]} source={r ? kind(r) ?? sourceName(r.ref, steps, name) : ""} onClick={() => onCite?.(t.para, n)} />;
         },
       }}>{md}</Markdown>
     </div>

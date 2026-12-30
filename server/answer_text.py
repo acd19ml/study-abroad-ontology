@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 STOPPED = "（用户已停止，回答不完整）"
@@ -15,6 +16,17 @@ def _said(v: Any) -> str:
     return "未填写" if v is None else str(v)
 
 
+def _cited(r: dict, before: str) -> str:
+    """引用换成的文字。“是”“否”单独读不出说的是什么：补上项名，前面已经写了的不重复。页面同一写法见 web/src/ask/Answer.tsx。"""
+    v = _said(r["value"])
+    if v not in ("是", "否"):
+        return v
+    name, said = r["ref"].rpartition(".")[2], before.rstrip()
+    if not re.search("[\u4e00-\u9fff]", name) or said.endswith(("：", ":", "（", "(")):
+        return v
+    return f"：{v}" if said.endswith(name) else f"{name}：{v}"
+
+
 def answer_text(parts: list, stopped: bool = False) -> str:
     """回答：引用换成实际的值，系统判定、比较表、组件和选项各附一段文字摘要。"""
     cards = {p["card"]: p for p in parts if p["type"] == "card"}
@@ -24,7 +36,8 @@ def answer_text(parts: list, stopped: bool = False) -> str:
         if kind == "text":
             text = p["markdown"]
             for r in p.get("refs", []):
-                text = text.replace(f"[[{r['n']}]]", _said(r["value"]) if r["ok"] else "（无依据）")
+                mark = f"[[{r['n']}]]"
+                text = text.replace(mark, _cited(r, text.partition(mark)[0]) if r["ok"] else "（无依据）")
             out.append(text)
         elif kind == "card":
             out.append(f"（系统判定：{card_text(p)}）")
