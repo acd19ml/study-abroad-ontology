@@ -36,7 +36,7 @@ from server.llm.faults import Failed, Fault
 from server.mask import Mask, restore, restore_args
 from server.observe import steps as record
 from server.observe.steps import ANSWER, DECIDE
-from server.views import FAILED, INVALID, LIMITED, OK, PAUSED, REPEATED, Stop
+from server.views import FAILED, INVALID, LIMITED, OK, PAUSED, REPEATED, UNFILLED, Stop
 
 log = logging.getLogger(__name__)
 
@@ -134,6 +134,8 @@ class Call:
 
 TIMEOUT, BROKEN = "超时", "出错"  # 工具失败的种类
 SHOWN = ("offer_choices", "show_component")  # 往回答中加一段的工具
+LABELS = ("共", "已列出", "数量", "名称", "编号", "id")  # 返回中的条数和名称
+SENTENCE = "。！？；\n"  # 思考内容按句推送
 SEEN = ("text", "card", "component", "choices", "table")  # 用户能看到的回答内容
 MODEL, TOOL, SELF = "大模型服务", "查询工具", "本系统"  # 失败的来源
 STOP_CALLING = "暂停调用"
@@ -203,6 +205,7 @@ class Run:
         self.by_metric: dict[tuple, list[str]] = {}
         self.tables: dict[tuple, dict] = {}
         self.buffer = ""
+        self.thought, self.thought_sent = "", 0  # 这次发送的思考内容（代号），已推送到第几个字
         self.unsupported = self.unbacked = 0
         self.known: tuple[int, Any] = (-1, None)  # （已有几次返回，其中出现过的值）
         self.citations: list[dict] = []
@@ -315,13 +318,13 @@ class Run:
                 raise Changed()
             self.expect, sends = None, sends + 1
             if not self.ask.breaker.allow("llm"):
-                self._close(step, "failed", None, [], began)
+                self._close(step, "failed", self._thinking(), [], began)
                 raise Failed(Fault(STOP_CALLING))
-            self.buffer = ""
+            self.buffer, self.thought, self.thought_sent = "", "", 0
             try:
                 reply = self.chat.send(whole, definitions, self._text, plan=lambda f: retries.plan(f, self.deadline - self.ask.clock()),
                                        check=self._check, queued=lambda: self.emit("queued", {"step": self.step, "at": datetime.now(timezone.utc).isoformat()}),
-                                       step=step, attempt=sends)
+                                       on_thinking=self._think, step=step, attempt=sends)
                 self.ask.breaker.ok("llm")
                 break
             except Failed as ex:
@@ -332,25 +335,26 @@ class Run:
                 if fault.kind == faults.TOO_LONG and self._shorter("too_long"):
                     continue
                 if wait is None:
-                    self._close(step, "failed", None, [], began)
+                    self._close(step, "failed", self._thinking(), [], began)
                     raise
                 self.tried = retries.count
                 self.emit("retry", {"step": self.step, "source": MODEL, "kind": fault.kind, "attempt": retries.count, "wait": round(wait, 1)})
                 self._wait(wait)
             except Expired:
                 self.ask.breaker.fail("llm")
-                self._close(step, "failed", None, [], began)
+                self._close(step, "failed", self._thinking(), [], began)
                 raise
             except Exception:
-                self._close(step, "interrupted" if self.stop_flag.is_set() else "failed", None, [], began)
+                self._close(step, "interrupted" if self.stop_flag.is_set() else "failed", self._thinking(), [], began)
                 raise
+        self._thought_out(len(self.thought))
         self._paragraph(self.buffer)
         self.buffer = ""
         self._fresh()
         label = DECIDE if reply.tool_calls else ANSWER
         usage = reply.usage_metadata or {}
         output = {"content": self.mask(reply.content), "calls": [{k: c[k] for k in ("id", "name", "args")} for c in reply.tool_calls],
-                  "usage": {k: usage.get(k) for k in ("input_tokens", "output_tokens")}}
+                  "usage": {k: usage.get(k) for k in ("input_tokens", "output_tokens")}, **(self._thinking() or {})}
         self._step("AI", label, "done", ms=self._close(step, "done", output, [], began, label))
         return reply
 
@@ -495,6 +499,13 @@ class Run:
         cited = {c["ref"].split(".")[0] for c in self.citations if c["ok"]} | {p["return"] for p in self.parts if p["type"] == "card"}
         return any(ok and (tid in cited or tool in SHOWN) for tid, tool, ok, _ in self.uses)
 
+    def _blank(self) -> bool:
+        """回答引用的业务取值全是“未填写”：查到了对象，但要答的那一项没有数据。条数和名称不算取值。"""
+        if any(p["type"] != "text" for p in self.parts):
+            return False
+        found = [r.get("value") for p in self.parts for r in p["refs"] if r["ok"] and r["ref"].split(".")[-1] not in LABELS]
+        return bool(found) and all(v == UNFILLED for v in found)
+
     def _collect(self, v) -> None:
         """返回中出现的对象（含相连的）都可供点选。"""
         if isinstance(v, dict):
@@ -547,6 +558,24 @@ class Run:
         elif len(same) > 2:
             self.tables[key]["rows"].append(row(cid))
             self.emit("table", {**{k: v for k, v in self.tables[key].items() if k != "rows"}, "rows": [row(cid)]})
+
+    # ---------- 思考内容 ----------
+
+    def _think(self, chunk: str) -> None:
+        """按句推送：代号不会被拆在两次推送中。"""
+        self.thought += chunk
+        self._thought_out(max(self.thought.rfind(x) for x in SENTENCE) + 1)
+
+    def _thought_out(self, end: int) -> None:
+        """at：从这一步思考内容的第几个字开始；重复收到或重试时，页面从这里覆盖。"""
+        if end > self.thought_sent:
+            before, now = (restore(self.thought[:n], self.shown) for n in (self.thought_sent, end))
+            self.emit("thinking", {"step": self.step, "at": len(before), "text": now[len(before):]})
+            self.thought_sent = end
+
+    def _thinking(self) -> dict | None:
+        return {"thinking": self.mask(self.thought)} if self.thought else None
+
     # ---------- 文字 ----------
 
     def _fresh(self) -> None:
@@ -732,7 +761,7 @@ class Run:
             c.execute("UPDATE conversation_message SET status = %s, parts = %s, failed_step = %s, failure = %s, run_id = %s, sent_question = %s, sent_answer = %s,"
                       " finished_at = now() WHERE id = %s", (status, Jsonb(plain(parts)), failed, failure and Jsonb(failure), self.run_id, self.asked.question,
                                                             answered, self.message_id))
-            record.close(c, self.run_id, status != "failed", self.mask(plain(detail)), ms, bool(failure and RESUME in failure["actions"]), self._used())
+            record.close(c, self.run_id, status != "failed", self.mask(plain(detail)), ms, bool(failure and RESUME in failure["actions"]), self._used(), self._blank())
 
     def _finish(self, status: str, failure: dict | None) -> None:
         """保存并结束。存不下时记为失败、不带回答再存一次；无论如何都发结束事件，不让这一问停在“生成中”。"""

@@ -25,6 +25,7 @@ export function Replay({ steps, kept, upTo, onChange, returns, before }: { steps
           {own?.status && own.status !== "done" && <Tag color="red">{own.status === "running" ? "停在这一步" : own.status === "interrupted" ? "在这一步中断" : "这一步失败"}</Tag>}</Space>
         <div className="replay-io">
           <div><small>输入</small><Box v={ai ? `系统提示、前文 ${before} 问、这一问${k > 0 ? `，以及前 ${k} 步的输出` : ""}${last ? `\n共 ${last.tokens_in.toLocaleString()} token${last.tokens_cached == null ? "" : `，其中命中缓存 ${last.tokens_cached.toLocaleString()}`}` : ""}` : s.args ?? {}} /></div>
+          {ai && own?.thinking && <div style={{ gridColumn: "1 / -1", order: 1 }}><small>思考</small><Box v={own.thinking} /></div>}
           <div><small>输出</small><Box v={ai ? [own?.said, own?.asked?.length ? `调用：${own.asked.map((t) => name(t) ?? t).join("、")}` : "", last ? `共 ${last.tokens_out.toLocaleString()} token` : ""].filter(Boolean).join("\n\n") || "没有记录" : returns?.[s.ret ?? ""] ?? "没有记录"} /></div>
         </div>
         {own?.sends?.filter((x) => x.outcome === "error").map((x) => <div key={x.attempt}><Typography.Text type="secondary">第 {x.attempt} 次发送失败：{x.fault ?? "出错"}{x.wait_ms != null && `，等 ${took(x.wait_ms)}后重试`}</Typography.Text></div>)}</>}

@@ -14,7 +14,7 @@
 def structured(task: str, messages, schema, run_id) -> (obj, Usage)     # 后台 AI 活动：结构化输出
 def vision_text(task: str, image_bytes, content_type, run_id) -> (str, Usage)    # 解析兜底链：看图读文字
 def chat(task: str, run_id) -> Chat                                      # 问 AI：发送出口
-Chat.send(messages, tools, on_text, plan, check, queued, step, attempt) -> AIMessage   # 只发一次；失败时记下用量再抛出 Failed(Fault)
+Chat.send(messages, tools, on_text, plan, check, queued, on_thinking, step, attempt) -> AIMessage   # 只发一次；文字交给 on_text，思考内容交给 on_thinking，不放进返回的消息；失败时记下用量再抛出 Failed(Fault)
 faults.classify(error, started) -> Fault                                 # 失败的种类、能否重试、服务方要求等待的时间
 ```
 

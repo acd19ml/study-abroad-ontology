@@ -95,6 +95,7 @@
 - `GET /runs`：`view=spot&batch=` 取抽查的一批，同一时段每次相同。
 - `POST /runs/{id}/reveal-advisor`：须写原因；访问记录写成功才返回含姓名的原文和提问人。
 - `POST /runs/{id}/evaluation`：判断为答错时须写错在哪里。
+- `PUT /runs/{id}/repeat`：前后两问相似时，写明前一问缺什么（没有数据、功能未上线），或是正常追问；可以改。回答有错的用上一个接口。
 - `PUT /runs/{id}/exam`：先确认归因，才能确认考题。
 - `PUT /runs/{id}/attribution`：停在“AI 查找”的，须写明应该找到的定义，或写明要找的是业务数据；模型中没有这个定义的返回 422。
 - `GET /runs/{id}/lookup?want=`：没有找到这个定义的原因和改法，不保存。`GET /definitions?q=`：归因时查找定义。

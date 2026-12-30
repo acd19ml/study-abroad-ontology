@@ -89,10 +89,12 @@ def consumption(conn, conversation: str) -> dict:
     return dict(zip((*keys, "rounds", "steps"), (*row, *count)))
 
 
-def close(conn, run_id: str, ok: bool, detail: dict, ms: int, resumable: bool, used: bool = True) -> None:
-    """写运行的终态和程序检查的结果；与消息的终态在同一事务。继续过的，耗时累加。used：回答用到了正常的返回；没有用到的记下答不了的原因。"""
+def close(conn, run_id: str, ok: bool, detail: dict, ms: int, resumable: bool, used: bool = True, blank: bool = False) -> None:
+    """写运行的终态和程序检查的结果；与消息的终态在同一事务。继续过的，耗时累加。used：回答用到了正常的返回；没有用到的记下答不了的原因；blank：引用的取值全是未填写，原因为没有数据。"""
     evaluation.check(conn, run_id)
-    if not used and detail.get("status") == "completed":
+    if blank and detail.get("status") == "completed":
+        detail = {**detail, "unanswered": evaluation.NO_DATA}
+    elif not used and detail.get("status") == "completed":
         detail = {**detail, "unanswered": evaluation.unanswered(conn, run_id)}
     conn.execute("UPDATE run SET outcome = %s, detail = %s, duration_ms = coalesce(duration_ms, 0) + %s, resumable = %s WHERE id = %s",
                  ("ok" if ok else "error", Jsonb(detail), ms, resumable, run_id))
@@ -148,7 +150,7 @@ def saved(conn, run_ids: list[str]) -> dict[str, dict]:
             " WHERE run_id = ANY(%s::uuid[]) ORDER BY run_id, seq", (run_ids,)):
         tool, o = kind == "tool", output or {}
         out[rid]["steps"].append({"step": seq, "actor": actor, "tool": name if tool else None, "label": name, "args": (input or {}).get("args") if tool else None,
-                                  "ret": o.get("tid"), "ms": ms, "elements": elements, "status": status, "returned": o.get("status"), "said": None if tool else o.get("content"),
+                                  "ret": o.get("tid"), "ms": ms, "elements": elements, "status": status, "returned": o.get("status"), "said": None if tool else o.get("content"), "thinking": None if tool else o.get("thinking"),
                                   "asked": None if tool else [c["name"] for c in o.get("calls") or []],
                                   "tokens": o.get("usage"), "cost": sum(x["cost"] for x in sends.get(sid, [])) if not tool else None, "sends": sends.get(sid, [])})
         if o.get("tid"):

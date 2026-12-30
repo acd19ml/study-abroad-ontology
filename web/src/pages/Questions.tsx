@@ -1,4 +1,4 @@
-// 观测台：问题分析（US-1907）。按问题类型看提问数、耗时、费用和答不了的原因；可能没有解决的只作线索。不按提问人统计。
+// 观测台：问题分析（US-1907）。按问题类型看提问数、耗时、费用和答不了的原因；中途停止和前后相似的提问只作线索。不按提问人统计。
 import { useState } from "react";
 import dayjs from "dayjs";
 import { Link } from "react-router-dom";
@@ -6,15 +6,15 @@ import { Card, DatePicker, Empty, Statistic, Table, Tooltip, Typography } from "
 import { useGet } from "../data";
 import { useUrl } from "../url";
 import { Notices, ObserveTabs, Tip, useTopic } from "./ObserveTabs";
+import { Repeated, type Pair } from "./Repeat";
 import { PageFrame } from "./PageFrame";
 import { took, when, yuan } from "./observe-labels";
 
 type Topic = { topic: string | null; asked: number; ms: number | null; first_ms: number | null; cost: number | null; slow: number; costly: number; unanswered: number; wrong: number; limits: { ms: number; cost: number } };
 export type Asked = { run_id: string; question: string | null; topic: string | null; at: string };
-type Stats = { topics: Topic[]; unanswered: (Asked & { reason: string })[]; open: (Asked & { clue: string })[] };
+type Stats = { topics: Topic[]; unanswered: (Asked & { reason: string })[]; stopped: Asked[]; repeated: Pair[] };
 
 const REASONS: [string, string][] = [["模型没有定义", "要补业务语义模型"], ["没有数据", "要补录资料"], ["功能未上线", "记为新需求"], ["没有权限", "一般是正常的"], ["查询故障", "要修系统"]];
-const CLUE: Record<string, string> = { stopped: "中途停止", repeated: "10 分钟内又问了一次" };
 
 export const Asking = ({ a }: { a: { run_id: string; question: string | null } }) => <Link to={`/observe/runs/${a.run_id}`}>{a.question ?? "（内容已到期删除）"}</Link>;
 
@@ -54,8 +54,9 @@ export function Questions() {
             <Statistic title={k} value={d?.unanswered.filter((a) => a.reason === k).length ?? 0} /><Typography.Text type="secondary">{then}</Typography.Text></button>))}</div>
         <Table size="small" rowKey={key} pagination={{ pageSize: 10, hideOnSinglePage: true }} dataSource={d?.unanswered.filter((a) => !reason || a.reason === reason) ?? []} locale={none} columns={[...columns, { title: "原因", width: 140, dataIndex: "reason" }]} />
       </Card>
-      <Card title="可能没有解决的" extra={<Typography.Text type="secondary">只是线索，不算答错</Typography.Text>}>
-        <Table size="small" rowKey={(a) => a.run_id + a.clue} pagination={{ pageSize: 10, hideOnSinglePage: true }} dataSource={d?.open ?? []} locale={none} columns={[...columns, { title: "线索", width: 200, render: (_, a) => CLUE[a.clue] }]} />
+      <Repeated pairs={d?.repeated ?? []} period={{ since, until }} />
+      <Card title="中途停止的" extra={<Typography.Text type="secondary">只是线索，不算答错</Typography.Text>}>
+        <Table size="small" rowKey={key} pagination={{ pageSize: 10, hideOnSinglePage: true }} dataSource={d?.stopped ?? []} locale={none} columns={columns} />
       </Card>
     </PageFrame>
   );

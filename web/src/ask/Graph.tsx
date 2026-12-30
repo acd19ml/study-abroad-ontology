@@ -9,11 +9,12 @@ import "@xyflow/react/dist/style.css";
 import { Button, Empty, Space, Tag, Typography } from "antd";
 import { ACTOR_STYLE, kindStyle, mainRelation, relationColor } from "../model/kinds";
 import { phrase, technical, seconds, useNames } from "./steps";
+import { Thought } from "./Thought";
 import { curve, group, H, layout, ownerId, SMALL, W, type Box, type Link, type XY } from "./layout";
 
 export type GNode = { id: string; kind?: string | null; name: string; step: number; used?: boolean };
 export type GEdge = [string, string, string, string, string];
-export type GStep = { step: number; actor: string; label: string; args?: unknown; ret?: string; nodeIds: string[]; ms?: number; cost?: number; running?: boolean; retries?: number };
+export type GStep = { step: number; actor: string; label: string; args?: unknown; ret?: string; nodeIds: string[]; ms?: number; cost?: number; running?: boolean; retries?: number; thinking?: string };
 export type Selection = { step?: number; node?: string };
 
 const GLIDE = 450;
@@ -178,6 +179,7 @@ export function Graph({ nodes, edges, steps, selection, onSelect, showUnused, on
               {detailed ? <small>{s.args ? <code> {JSON.stringify(s.args)}</code> : null}
                 {s.ms !== undefined && ` · ${s.ms} ms`}{s.cost !== undefined && ` · ¥${s.cost.toFixed(4)}`}</small>
                 : s.actor === "AI" && s.ms !== undefined && <small> {seconds(s.ms)}</small>}
+              {s.thinking && <Thought text={s.thinking} name={name} raw={detailed} />}
               {s.ret && returns?.[s.ret] !== undefined && <Returned v={returns[s.ret]} />}</span>
             </li>
           );

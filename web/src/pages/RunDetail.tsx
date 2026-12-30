@@ -15,6 +15,7 @@ import { useLabels } from "../model/labels";
 import { Attribution, type Case } from "./Attribution";
 import { Tip, useTopic } from "./ObserveTabs";
 import { Replay, type Kept } from "./Replay";
+import { RepeatCard } from "./Repeat";
 import { Judge } from "./Spot";
 import { HIT, share } from "./Thread";
 import { Input as RunInput, LlmCalls, Result, type LlmCall, type Outcome, type Request } from "./RunIO";
@@ -95,6 +96,7 @@ export function RunDetail() {
           </Card>}
       </>} right={<>
             <Judge run={d.id} />
+            <RepeatCard run={d.id} />
             {d.case && d.choices && <Attribution key={`${d.id} ${d.case.same_as ?? ""} ${!!d.case.draft}`} run={d.id} question={d.question ?? null} topic={d.topic ?? null} choices={d.choices} expired={!!d.expired_at} x={d.case} />}
             {d.feedback.length > 0 && (
               <Card size="small" title="反馈">

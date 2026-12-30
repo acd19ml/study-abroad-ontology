@@ -2,16 +2,18 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from itertools import pairwise
 
 from server.llm import faults
 from server.mask import mask_of, restore, visible
 from server.observe import cases, lookup, steps
-from server.observe.evaluation import ASKER, CORRECT, WRONG
+from server.observe.evaluation import ASKER, CORRECT, NORMAL, WRONG
 from server.observe.topics import JOIN, TOPIC, limit
 from server.registration import OWN, SHARED
 from server.scope import NotVisible
 
-SOON, ALIKE = timedelta(minutes=10), 0.5  # 短时间内重复提问：同一会话相隔不超过多久、文字有多相似
+ALIKE = 0.5  # 前后相邻的两问，文字有多相似才列出来给运营看。只用来找，不下结论
+BRIEF = 200  # 列出两问时，各自的回答取多少字
 RECENT = timedelta(hours=24)
 SAID = {x["key"]: x["tell"] for x in cases.LAYERS}
 
@@ -31,10 +33,12 @@ def questions(conn, topics, since: str | None, until: str | None) -> dict:
     where = "".join([" AND m.created_at >= %(since)s::date" if since else "", " AND m.created_at < %(until)s::date + 1" if until else ""])
     cur = conn.execute(f"""
         SELECT r.id::text AS run_id, m.conversation_id AS conversation, m.created_at AS at, m.status, m.question AS said, {cases.question('r')} AS question, {TOPIC} AS topic,
-               r.duration_ms AS ms, (r.detail->>'first_ms')::int AS first_ms, r.detail->>'unanswered' AS reason, c.cost,
+               r.duration_ms AS ms, (r.detail->>'first_ms')::int AS first_ms, coalesce(r.detail->>'unanswered', w.gap) AS reason, c.cost,
+               m.focus, CASE WHEN r.expired_at IS NULL THEN left(m.sent_answer, {BRIEF}) END AS answer, w.run_id IS NOT NULL AS reviewed,
                m.status = 'completed' AND r.duration_ms > {limit('ms')} AS slow, m.status = 'completed' AND c.cost > {limit('cost')} AS costly,
                EXISTS {WRONG} AND a.layer IS DISTINCT FROM 'invalid' AS wrong
         FROM conversation_message m JOIN run r ON r.id = m.run_id {JOIN}
+        LEFT JOIN repeat_review w ON w.run_id = r.id
         LEFT JOIN LATERAL (SELECT coalesce(sum(cost), 0)::float AS cost FROM llm_call WHERE run_id IN (SELECT id FROM run WHERE message_id = m.id OR id = m.run_id)) c ON true
         WHERE m.status <> 'generating'{where} ORDER BY m.conversation_id, m.seq""", {**topics.args(), "since": since, "until": until})
     rows = [dict(zip([d.name for d in cur.description], r)) for r in cur.fetchall()]
@@ -48,12 +52,18 @@ def questions(conn, topics, since: str | None, until: str | None) -> dict:
         table.append({"topic": topic, "asked": len(asked), "ms": _mean(r["ms"] for r in done), "first_ms": _mean(r["first_ms"] for r in done), "cost": _mean(r["cost"] for r in done),
                       "slow": sum(bool(r["slow"]) for r in asked), "costly": sum(bool(r["costly"]) for r in asked), "unanswered": sum(r["reason"] is not None for r in asked),
                       "wrong": sum(r["wrong"] for r in asked), "limits": limits})
-    leads = [(r, "stopped") for r in rows if r["status"] == "stopped"]
-    leads += [(a, "repeated") for a, b in zip(rows, rows[1:]) if a["conversation"] == b["conversation"] and b["at"] - a["at"] <= SOON and alike(a["said"], b["said"]) >= ALIKE]
+    pairs = [(a, b) for a, b in pairwise(rows) if a["conversation"] == b["conversation"] and a["status"] == "completed" and (a["focus"] or []) == (b["focus"] or [])
+             and alike(a["said"], b["said"]) >= ALIKE]
     shown = lambda r: {k: r[k] for k in ("run_id", "question", "topic", "at")}  # noqa: E731
     recent = lambda found: sorted(found, key=lambda x: x["at"], reverse=True)  # noqa: E731
     return {"topics": table, "unanswered": recent([{**shown(r), "reason": r["reason"]} for r in rows if r["reason"]]),
-            "open": recent([{**shown(r), "clue": clue} for r, clue in leads])}
+            "stopped": recent([shown(r) for r in rows if r["status"] == "stopped"]),
+            "repeated": recent([{**shown(a), "answer": a["answer"], "handled": handled(a), "then": {**shown(b), "answer": b["answer"], "status": b["status"]}} for a, b in pairs])}
+
+
+def handled(r: dict) -> str | None:
+    """前一问已经查明的情况：回答有错、答不了的原因或正常追问；没有的，等运营处理。"""
+    return "回答有错" if r["wrong"] else r["reason"] or (NORMAL if r["reviewed"] else None)
 
 
 def attributions(conn, topics, sem) -> dict:

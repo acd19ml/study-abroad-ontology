@@ -151,7 +151,7 @@ HTTP 接口路径省略统一前缀 `/api`。页面地址和接口路径分别�
 | 页面或入口 | 功能或按钮 | 权限点 | 后端接口 |
 |---|---|---|---|
 | 观测台各页 | 查看运行记录、当时的对话、问题统计和通知 | `run:read` | `list_runs`、`get_run`、`run_thread`、`question_stats`、`attribution_list`、`notice_list` |
-| 抽查、归因、运行详情 | 判断对错、归因、写考题、再问一次、标为已改正 | `run:improve` | `evaluate_run`、`save_attribution`、`save_exam`、`recheck_answer`、`mark_fixed` |
+| 抽查、归因、运行详情 | 判断对错、归因、写考题、再问一次、标为已改正 | `run:improve` | `evaluate_run`、`review_repeat`、`save_attribution`、`save_exam`、`recheck_answer`、`mark_fixed` |
 | 官网问题 | 查看没能从官网取得、又不归顾问处理的要求 | `program:read_pending_causes` | `pending_causes` |
 | 运行详情 | 核实顾问身份或查看含学生姓名的原文 | `run:reveal_run_actor` | `reveal_run_actor` |
 

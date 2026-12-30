@@ -416,7 +416,7 @@ def test_a_tool_that_does_not_return_in_time_is_reported_to_the_model_and_its_la
     def slow(args, ctx):
         gate.wait(10)
         ctx.touch(["obj.t.other"])
-        ctx.emit("progress", {"done": 1, "total": 1})
+        ctx.emit("late", {})
         late.set()
         return ok(定义="太晚了")
 
@@ -427,7 +427,7 @@ def test_a_tool_that_does_not_return_in_time_is_reported_to_the_model_and_its_la
     app, client, cid = make([{"tools": [("slow", {})]}, {"tools": [("then", {})]}, {"text": ["没查到"]}],
                             tools=[ToolSpec("slow", "慢", {}, slow), ToolSpec("then", "快", {}, then)], tool_timeout=0.2)
     evs = ends_within(8, lambda: ask(client, cid))
-    assert evs[-1][1]["status"] == "completed" and "progress" not in [k for k, _ in evs]
+    assert evs[-1][1]["status"] == "completed" and "late" not in [k for k, _ in evs]
     detail = run_detail(app, evs)
     assert "没有返回" in detail["returns"]["t1"]["说明"] and detail["graph"]["nodes"] == []
 
@@ -516,3 +516,62 @@ def test_a_broken_tool_leaves_no_business_value_in_the_log(named, caplog):
     _, client, cid, _, _ = named([{"tools": [("broken", {"姓名": "学生-1"})]}, {"text": ["没有查到"]}])
     ask(client, cid)
     assert "ValueError" in caplog.text and "林晓" not in caplog.text
+
+
+# ---------- 思考内容 ----------
+
+def shown_thinking(evs) -> dict[int, str]:
+    """页面的拼法：每段写明从第几个字开始，重复收到或重试时覆盖。"""
+    out: dict[int, str] = {}
+    for d in (d for k, d in evs if k == "thinking"):
+        out[d["step"]] = out.get(d["step"], "")[:d["at"]] + d["text"]
+    return out
+
+
+def test_thinking_is_streamed_apart_from_the_answer_and_kept_with_its_step(make):
+    app, client, cid = make([{"think": ["先看", "定义。再", "回答"], "tools": [("lookup", {})]}, {"think": ["够了。"], "text": ["能关"]}])
+    evs = ask(client, cid)
+    assert shown_thinking(evs) == {1: "先看定义。再回答", 3: "够了。"}
+    assert [d["markdown"] for k, d in evs if k == "text"] == ["能关"]
+    [m] = client.get(f"/api/conversations/{cid}/messages").json()["messages"]
+    assert [s["thinking"] for s in m["steps"]] == ["先看定义。再回答", None, "够了。"]
+    assert [s["thinking"] for s in run_detail(app, evs)["steps"]] == ["先看定义。再回答", None, "够了。"]
+
+
+def test_thinking_does_not_count_as_the_first_part_of_the_answer(make):
+    app, client, cid = make([{"think": ["想。"], "raise": RuntimeError("x")}])
+    evs = ask(client, cid)
+    assert shown_thinking(evs) == {1: "想。"} and evs[-1][1]["status"] == "failed"
+    assert run_detail(app, evs).get("first_ms") is None
+
+
+def test_a_retry_starts_the_thinking_of_its_step_again(make):
+    import httpx
+    _, client, cid = make([{"think": ["第一次想。想到"], "raise": httpx.ReadError("断了")}, {"think": ["重想。"], "text": ["好"]}], waits=(0.01,))
+    assert shown_thinking(ask(client, cid)) == {1: "重想。"}
+    [m] = client.get(f"/api/conversations/{cid}/messages").json()["messages"]
+    assert m["steps"][0]["thinking"] == "重想。"
+
+
+def test_stopping_keeps_the_thinking_so_far(make):
+    gate = threading.Event()
+    _, client, cid = make([{"think": ["想到一半"], "text": ["第一段。\n\n", "第二段还没"], "wait": gate}])
+    with client.stream("POST", f"/api/conversations/{cid}/messages", json={"question": "说说"}) as r:
+        for line in r.iter_lines():
+            if line.startswith("data:") and "markdown" in (d := json.loads(line.split(":", 1)[1])):
+                client.post(f"/api/conversations/{cid}/messages/{d['message']}/stop")
+                gate.set()
+    [m] = client.get(f"/api/conversations/{cid}/messages").json()["messages"]
+    assert m["status"] == "stopped" and m["steps"][0]["thinking"] == "想到一半"
+
+
+def test_the_asker_sees_names_in_the_thinking_while_the_record_and_the_model_have_codes(named):
+    """代号可能被拆在两段中：拼完整后再还原。没有权限查看的照原样。"""
+    app, client, cid, chat, _ = named([{"think": ["先查学生-", "1 和学生-", "2。完"], "text": ["好"]}, {"text": ["好"]}])
+    assert shown_thinking(ask(client, cid, "怎样了")) == {1: "先查林晓 和学生-2。完"}
+    [m] = client.get(f"/api/conversations/{cid}/messages").json()["messages"]
+    assert m["steps"][0]["thinking"] == "先查林晓 和学生-2。完"
+    with psycopg.connect(app.state.db_url) as c:
+        assert c.execute("SELECT output->>'thinking' FROM run_step").fetchone()[0] == "先查学生-1 和学生-2。完"
+    ask(client, cid, "再说一遍")
+    assert "先查" not in said(chat)  # 思考不作为以后追问的前文

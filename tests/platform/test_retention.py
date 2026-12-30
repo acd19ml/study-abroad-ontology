@@ -23,6 +23,8 @@ def with_step(app, rid):
         c.execute("INSERT INTO run_step (run_id, seq, kind, actor, name, input, output, status, elements, duration_ms)"
                   " VALUES (%s, 1, 'tool', '读取', 'lookup', '{\"args\": {\"名称\": \"甲某\"}}', %s, 'done', '{obj.t.order}', 30)",
                   (rid, '{"tid": "t1", "status": "没有找到", "text": "[t1]\\n{\\"说明\\": \\"没有甲某\\"}"}'))
+        c.execute("INSERT INTO run_step (run_id, seq, kind, actor, name, output, status) VALUES (%s, 2, 'model', 'AI', '写回答', %s, 'done')",
+                  (rid, '{"content": "甲某很好", "thinking": "甲某的情况要先查", "calls": []}'))
 
 
 @pytest.fixture
@@ -59,7 +61,8 @@ def test_an_expired_run_keeps_its_figures_and_loses_its_content(app):
     request, detail, *_ = stored(app, ask)
     assert request == {"focus": [{"类型": "学生", "id": "s1"}]}
     assert (detail["status"], detail["failed_step"], detail["unsupported"], detail["graph"]) == ("failed", "lookup：KeyError", 1, ASKED["graph"])
-    [step] = client.get(f"/api/runs/{ask}").json()["steps"]
+    [step, wrote] = client.get(f"/api/runs/{ask}").json()["steps"]
+    assert (wrote["said"], wrote["thinking"]) == (None, None)
     assert (step["tool"], step["ms"], step["elements"], step["returned"], step["args"]) == ("lookup", 30, ["obj.t.order"], "没有找到", None)
     with psycopg.connect(app.state.db_url) as c:
         assert "甲某" not in c.execute("SELECT string_agg(coalesce(input::text, '') || output::text, '') FROM run_step").fetchone()[0]

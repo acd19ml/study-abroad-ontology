@@ -7,8 +7,10 @@ ASKER, SPOT, PROGRAM = "asker", "spot", "program"
 CORRECT = "结论正确"
 VERSION = 1  # 判断方法改变时加 1
 CHECKS = {"工具出错": (views.FAILED, views.PAUSED), "重复查询": (views.REPEATED,), "达到步数上限": (views.LIMITED,)}
+NO_DATA, NOT_BUILT = "没有数据", "功能未上线"
+NORMAL = "正常追问"
 # 返回的状态 -> 答不了的原因
-REASONS = {views.NOT_FOUND: "没有数据", views.UNDEFINED: "模型没有定义", views.NOT_RELEASED: "功能未上线", views.DENIED: "没有权限",
+REASONS = {views.NOT_FOUND: NO_DATA, views.UNDEFINED: "模型没有定义", views.NOT_RELEASED: NOT_BUILT, views.DENIED: "没有权限",
            views.FAILED: "查询故障", views.PAUSED: "查询故障"}
 WRONG = f"(SELECT 1 FROM run_evaluation e WHERE e.run_id = r.id AND e.criterion = '{CORRECT}' AND NOT e.passed)"
 DRAFT = "draft_attribution"
@@ -41,6 +43,12 @@ def judge(conn, run_id: str, source: str, user_id: str, passed: bool, note: str 
                        f" AND source = %(source)s AND criterion = %(criterion)s AND version = %(version)s{own} RETURNING id::text", args).fetchone()
     return (row or conn.execute("INSERT INTO run_evaluation (run_id, source, criterion, version, passed, note, user_id)"
                                 " VALUES (%(run)s, %(source)s, %(criterion)s, %(version)s, %(passed)s, %(note)s, %(user)s) RETURNING id::text", args).fetchone())[0]
+
+
+def review(conn, run_id: str, user_id: str, handling: str) -> None:
+    """前后两问相似的，查看后的处理：缺什么，或正常追问。可以改。"""
+    conn.execute("INSERT INTO repeat_review (run_id, gap, reviewed_by) VALUES (%s, %s, %s) ON CONFLICT (run_id) DO UPDATE SET gap = excluded.gap,"
+                 " reviewed_by = excluded.reviewed_by, reviewed_at = now()", (run_id, None if handling == NORMAL else handling, user_id))
 
 
 def open_case(conn, run_id: str, draft: bool) -> None:

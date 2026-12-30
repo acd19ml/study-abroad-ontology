@@ -43,6 +43,7 @@ interfaces:
   get_run: 一次运行的详情
   mark_run_wrong: 标记“答错了”
   evaluate_run: 抽查一次回答的对错
+  review_repeat: 前后两问相似时，写明前一问缺什么，或是正常追问
   find_definitions: 归因时查找应该找到的定义
   explain_lookup: 一次运行没有找到某个定义的原因和改法
   save_attribution: 确认答错的原因停在哪一层，或归入同类
@@ -69,6 +70,7 @@ tables:
   run: 运行记录
   run_evaluation: 对运行的评价，包括“答错了”、抽查和程序检查
   run_attribution: 答错的运行停在哪一层、怎样改正
+  repeat_review: 前后两问相似时，运营查看后的处理
   exam_case: 由答错的运行写成的考题
   account_change: 账号的变更记录（角色、停用、恢复、重置密码）
   run_access: 查看运行原文和顾问身份的访问记录

@@ -6,6 +6,7 @@ import { get } from "../api";
 import { instancesIn, type Part } from "./Answer";
 import type { GNode, GStep } from "./Graph";
 import { phrase, useNames } from "./steps";
+import { Thinking } from "./Thought";
 
 export type Failure = { step: string; at?: number; source: string; kind: string; tried?: number; actions: ("resume" | "rerun")[] };
 export type Retry = { step: number; source: string; kind: string; attempt: number; wait: number };
@@ -24,12 +25,13 @@ export function failedLine(f: Failure): string {
   return `${why}${where}${f.tried ? `，已重试 ${f.tried} 次` : ""}。`;
 }
 
-/** 生成中的状态，始终只有一行，原地换字；需要说明原因时第二行用小字。 */
-export function Working({ steps, nodes, parts, names, queued, compacting, retry, net, onOpen }: {
-  steps: GStep[]; nodes?: GNode[]; parts: Part[]; names: Record<string, string>; queued?: string | null; compacting?: boolean; retry?: Retry | null; net?: Reconnect | null; onOpen: () => void;
+/** 生成中的状态：一行，原地换字；需要说明原因时第二行用小字；大模型正在思考时，下面显示思考内容，开始写回答后收起。 */
+export function Working({ steps, nodes, parts, names, writing, queued, compacting, retry, net, onOpen }: {
+  steps: GStep[]; nodes?: GNode[]; parts: Part[]; names: Record<string, string>; writing?: boolean; queued?: string | null; compacting?: boolean; retry?: Retry | null; net?: Reconnect | null; onOpen: () => void;
 }) {
   const name = useNames(nodes, { ...instancesIn(parts), ...names });
   const last = steps.at(-1), doing = last?.running ? `正在${phrase(last, name)}` : parts.length ? "正在写回答" : "正在思考";
+  const thought = steps.filter((s) => s.thinking).at(-1)?.thinking;
   const [now, setNow] = useState(Date.now), began = useRef(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(t); }, []);
   const key = net ? `n${net.n}` : retry ? `r${retry.step}-${retry.attempt}` : "", since = useRef({ key, at: began.current });
@@ -46,6 +48,7 @@ export function Working({ steps, nodes, parts, names, queued, compacting, retry,
       <div><button type="button" className="ask-process ask-process-live" onClick={onOpen}><span>{head}</span></button>
         {meta && <small aria-hidden>{meta}</small>}{net && <button type="button" className="run-link" onClick={net.now}>立即重连</button>}</div>
       {why && <p>{why}</p>}
+      {!why && !writing && thought && <Thinking text={thought} name={name} />}
     </div>
   );
 }

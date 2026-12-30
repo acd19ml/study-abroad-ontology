@@ -306,11 +306,11 @@ class Tools:
         pks = [r[0] for r in self.conn.execute(f'SELECT x.id FROM "{o.table}" x WHERE {" AND ".join(where)} ORDER BY x.id', params)]
         slow = [t for t in tests if not isinstance(t, tuple)]
         if slow:
-            pks = [pk for k, pk in enumerate(pks, 1) if self.progress(run, k, len(pks)) and all(t(pk) for t in slow)]
+            pks = [pk for pk in pks if all(t(pk) for t in slow)]
         if not pks:
             raise views.absent(args)
         if group:
-            counts = Counter(v for k, pk in enumerate(pks, 1) if self.progress(run, k, len(pks)) for v in dict.fromkeys(self.values(o, pk, group, [None])))
+            counts = Counter(v for pk in pks for v in dict.fromkeys(self.values(o, pk, group, [None])))
             return {"分组": [{"取值": EMPTY if v is None else str(v), "数量": n} for v, n in counts.most_common()]}, {"共": len(pks)}
         some = pks[:views.LIST_LIMIT]
         left: set[str] = set()
@@ -319,12 +319,6 @@ class Tools:
         out = {"共": len(pks), "已列出": len(rows), **(views.partial(args, ["条件"]) if len(rows) < len(pks) else {})}
         notes = [out.pop("说明", None), f"内容较长、没有列出的属性：{'、'.join(sorted(left))}；按 id 只查一个对象时列出" if left else None]
         return {"列表": rows}, {**{k: v for k, v in out.items() if k not in ("状态", "数据")}, **({"说明": "；".join(x for x in notes if x)} if any(notes) else {})}
-
-    @staticmethod
-    def progress(run, done: int, total: int) -> bool:
-        if done % 20 == 0:
-            run.emit("progress", {"tool": "filter_objects", "done": done, "total": total})
-        return True
 
     def show(self, o: ObjectSpec, pk, many: bool, left: set[str]) -> dict:
         row = self.ctx.at.row(o.name, pk)

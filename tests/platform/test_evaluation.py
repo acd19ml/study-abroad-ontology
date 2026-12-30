@@ -124,9 +124,10 @@ def test_a_finished_answer_is_checked_from_its_saved_steps_and_records_when_the_
 
 @pytest.mark.parametrize("status, text, want", [
     ("没有找到", "没有。", "没有数据"), ("模型未定义", "没有。", "模型没有定义"), ("功能未上线", "没有。", "功能未上线"), ("没有权限", "没有。", "没有权限"),
-    ("正常", "是[[t1.甲]]。", None), ("正常", "不知道。", None)])
+    ("正常", "是[[t1.甲]]。", None), ("正常", "不知道。", None),
+    ("正常", "共 [[t1.共]] 条，[[t1.丙.名称]]的都[[t1.乙]]。", "没有数据"), ("正常", "[[t1.甲]]，另一项[[t1.乙]]。", None)])
 def test_an_answer_that_used_no_result_is_counted_as_unanswered_with_the_reason(empty_db, status, text, want):
-    look = ToolSpec("look", "看", {"type": "object", "properties": {}}, lambda a, c: {"状态": status, **({"数据": {"甲": 1}} if status == "正常" else {})})
+    look = ToolSpec("look", "看", {"type": "object", "properties": {}}, lambda a, c: {"状态": status, **({"共": 3, "数据": {"甲": 1, "乙": "未填写", "丙": {"名称": "某校"}}} if status == "正常" else {})})
     app = make(empty_db, model=ScriptedChat(script=[{"tools": [("look", {})]}, {"text": [text]}]), tools=[look], semantic=Semantic(INDEX, "v"))
     cons, op = people(app)
     cid = cons.post("/api/conversations", json={}).json()["id"]
@@ -344,16 +345,36 @@ def test_questions_are_counted_by_type_against_the_limit_of_each_type(app):
     assert op.get("/api/questions?since=2026-12-11").json()["topics"] == []
 
 
-def test_stopped_and_soon_repeated_questions_are_listed_as_leads_only(app):
+def test_two_alike_questions_in_a_row_are_offered_for_review_and_no_conclusion_is_drawn(app):
+    """不看相隔多久；前一问没有答完、当前对象变了的不是重复提问。"""
     _, op = people(app)
-    stopped = asked(app, "停下的", {"status": "stopped"})[0]
+    stopped, other = asked(app, "这份申请能提交吗", {"status": "stopped"}, at="2026-12-10 09:00+08")
+    asked(app, "这份申请能提交吗", conversation=other, seq=2, at="2026-12-10 09:01+08")
     first, cid = asked(app, "这份申请能提交吗", at="2026-12-10 10:00+08")
-    asked(app, "这份申请现在能提交吗", conversation=cid, seq=2, at="2026-12-10 10:05+08")
-    asked(app, "还差什么材料", conversation=cid, seq=3, at="2026-12-10 10:06+08")
-    asked(app, "还差什么材料", conversation=cid, seq=4, at="2026-12-10 11:06+08")  # 隔得久
+    then = asked(app, "这份申请现在能提交吗", conversation=cid, seq=2, at="2026-12-10 13:05+08")[0]
+    moved = asked(app, "还差什么材料", conversation=cid, seq=3, at="2026-12-10 13:06+08")[0]
+    asked(app, "还差什么材料", conversation=cid, seq=4, at="2026-12-10 13:07+08")
+    with psycopg.connect(app.state.db_url) as c:
+        c.execute("UPDATE conversation_message SET focus = '[{\"类型\": \"甲\", \"id\": \"1\"}]' WHERE run_id = %s", (moved,))
     r = op.get("/api/questions").json()
-    assert {(x["run_id"], x["clue"]) for x in r["open"]} == {(stopped, "stopped"), (first, "repeated")}
-    assert sum(x["wrong"] for x in r["topics"]) == 0
+    assert [x["run_id"] for x in r["stopped"]] == [stopped]
+    assert [(x["run_id"], x["then"]["run_id"], x["handled"]) for x in r["repeated"]] == [(first, then, None)]
+    assert sum(x["wrong"] + x["unanswered"] for x in r["topics"]) == 0
+
+
+def test_the_operator_says_what_a_repeated_question_was_about(app):
+    cons, op = people(app)
+    first, cid = asked(app, "这份申请能提交吗")
+    asked(app, "这份申请现在能提交吗", conversation=cid, seq=2, at="2026-12-10 13:05+08")
+    say = lambda what, client=op: client.put(f"/api/runs/{first}/repeat", json={"handling": what})  # noqa: E731
+    state = lambda: op.get("/api/questions").json()["repeated"][0]["handled"]  # noqa: E731
+    assert say("正常追问", cons).status_code == 403 and say("别的").status_code == 422
+    assert say("正常追问").status_code == 200 and state() == "正常追问"
+    assert op.get("/api/questions").json()["unanswered"] == []
+    assert say("没有数据").status_code == 200 and state() == "没有数据"  # 可以改；计入答不了
+    assert [(x["run_id"], x["reason"]) for x in op.get("/api/questions").json()["unanswered"]] == [(first, "没有数据")]
+    assert op.post(f"/api/runs/{first}/evaluation", json={"passed": False, "note": "少一项"}).status_code == 200
+    assert state() == "回答有错" and case(op, first)
 
 
 # ---------- 我的反馈、整段对话、通知 ----------

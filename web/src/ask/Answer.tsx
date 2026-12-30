@@ -1,7 +1,7 @@
 // 一问的回答（回答协议 docs/design/implementation/modules/ask_ai/ask-ai-answer.md 第 2～4 节）：系统推送的卡片、比较表、点选组件，模型的文字段。
 // 文字中的 [[n]] 换成引用到的值（行内微组件），长的换成写着来源的小标签，指上去看内容；解析不到的标“无依据”。不渲染模型给的 HTML。
 import type { ReactNode } from "react";
-import { Card, Collapse, Descriptions, Popover, Progress, Radio, Space, Table, Tag, Typography } from "antd";
+import { Card, Collapse, Descriptions, Popover, Radio, Space, Table, Tag, Typography } from "antd";
 import Markdown from "react-markdown";
 import { ElementName } from "../model/labels";
 import { localTime } from "../model/time";
@@ -182,15 +182,14 @@ export function Process({ steps, onOpen }: { steps: GStep[]; onOpen: () => void 
   return <button type="button" className="ask-process" onClick={onOpen}><span>{text}</span><i aria-hidden>›</i></button>;
 }
 
-export function Answer({ parts, steps, nodes, progress, status, onChoose, chosen, names, onCite, onNarrow, components = {} }: {
-  parts: Part[]; steps?: GStep[]; nodes?: GNode[]; progress?: { done: number; total: number } | null; status: string;
+export function Answer({ parts, steps, nodes, status, onChoose, chosen, names, onCite, onNarrow, components = {} }: {
+  parts: Part[]; steps?: GStep[]; nodes?: GNode[]; status: string;
   components?: Components; onChoose?: (i: Instance) => void; chosen?: string[]; names: Record<string, string>; onCite?: (para: number, n: number) => void; onNarrow?: (n: Narrowed) => void;
 }) {
   const name = useNames(nodes, { ...instancesIn(parts), ...names });
   const cards = Object.fromEntries(parts.filter((p) => p.type === "card").map((p) => [(p as { card: string }).card, p])) as Record<string, Extract<Part, { type: "card" }>>;
   return (
     <Space direction="vertical" style={{ width: "100%" }}>
-      {progress && progress.done < progress.total && <Progress percent={Math.round((progress.done / progress.total) * 100)} size="small" />}
       {parts.map((p, k) => {
         if (p.type === "card") return <CardView key={k} c={p} names={names} />;
         if (p.type === "table") return <TableView key={k} t={p} cards={cards} names={names} />;

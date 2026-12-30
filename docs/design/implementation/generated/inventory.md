@@ -20,7 +20,7 @@
 | [llm](#llm) | 0 | 0 | 1 | 1 | 12 |
 | [main](#main) | 0 | 0 | 0 | 0 | 2 |
 | [notify](#notify) | 1 | 0 | 1 | 0 | 0 |
-| [observe](#observe) | 16 | 9 | 7 | 0 | 2 |
+| [observe](#observe) | 17 | 9 | 8 | 0 | 2 |
 | [page_store](#page_store) | 0 | 0 | 2 | 0 | 0 |
 | [program_knowledge](#program_knowledge) | 11 | 17 | 16 | 1 | 4 |
 | [ps](#ps) | 10 | 13 | 4 | 0 | 0 |
@@ -310,6 +310,7 @@
 | `notice_list` | 需要运营处理的事 | GET /notices | 运营 | — | observe.api.mount.notice_list |
 | `question_stats` | 各类问题的提问数、耗时、费用和答不了的原因 | GET /questions | 运营 | since、until | observe.api.mount.question_stats |
 | `reveal_run_actor` | 查看运行原文和顾问身份，留访问记录 | POST /runs/{id}/reveal-advisor | 运营 | id、reason | observe.api.mount.reveal |
+| `review_repeat` | 前后两问相似时，写明前一问缺什么，或是正常追问 | PUT /runs/{id}/repeat | 运营 | id、handling | observe.api.mount.review_repeat |
 | `run_thread` | 一次运行所在的整段对话，只读 | GET /runs/{id}/thread | 运营 | id | observe.api.mount.run_thread |
 | `save_attribution` | 确认答错的原因停在哪一层，或归入同类 | PUT /runs/{id}/attribution | 运营 | id、layer、topic、impact、note、same_as、want | observe.api.mount.save_attribution |
 | `save_exam` | 确认考题的标准答案 | PUT /runs/{id}/exam | 运营 | id、question、behavior、conclusion、must、must_not、variants、settled | observe.api.mount.save_exam |
@@ -323,7 +324,7 @@
 | `expire_runs` | 删除满保存期的运行内容，只留数字 | 后台任务 | 每天 | — | run、run_attribution、run_evaluation、run_step | observe.retention.handler.run |
 | `my_feedback` | 自己标过“答错了”的，后来怎样了；不给运行过程和费用 | 查询 | 接口 my_feedback | conversation_message、run、run_evaluation | — | observe.stats.register.my_feedback |
 | `notice_list` | 需要运营处理的事 | 查询 | 接口 notice_list | llm_call、run | — | observe.stats.register.notice_list |
-| `question_stats` | 各类问题的提问数、耗时、费用和答不了的原因 | 查询 | 接口 question_stats | conversation_message、llm_call、run | — | observe.stats.register.question_stats |
+| `question_stats` | 各类问题的提问数、耗时、费用和答不了的原因 | 查询 | 接口 question_stats | conversation_message、llm_call、repeat_review、run | — | observe.stats.register.question_stats |
 | `run_detail` | 一次运行的详情，名称为代号 | 查询 | observe.api 使用 | conversation、conversation_message、exam_case、llm_call、llm_prompt、run、run_attribution、run_evaluation、run_step、stored_file | — | observe.queries.register.run_detail |
 | `run_list` | 运行记录的列表，按条件筛选 | 查询 | observe.api 使用 | conversation、conversation_message、llm_call、run、run_evaluation、stored_file | — | observe.queries.register.run_list |
 | `run_thread` | 一次运行所在的整段对话，只读 | 查询 | 接口 run_thread | conversation_compaction、conversation_message、llm_call、run、run_step | — | observe.stats.register.run_thread |
@@ -334,6 +335,7 @@
 |---|---|---|---|---|
 | `exam_case` | 由答错的运行写成的考题 | 表 | observe | — |
 | `llm_prompt` | 发给大模型的系统提示和工具定义的全文 | 表 | observe | — |
+| `repeat_review` | 前后两问相似时，运营查看后的处理 | 表 | observe | — |
 | `run` | 运行记录 | 表 | observe | ask_ai、student_profile |
 | `run_access` | 查看运行原文和顾问身份的访问记录 | 表 | observe | — |
 | `run_attribution` | 答错的运行停在哪一层、怎样改正 | 表 | observe | — |

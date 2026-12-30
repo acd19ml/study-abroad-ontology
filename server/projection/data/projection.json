@@ -19160,6 +19160,13 @@
     "允许",
     "permits",
     "调用它需要的权限点",
+    "interface:review_repeat"
+   ],
+   [
+    "permission:run:improve",
+    "允许",
+    "permits",
+    "调用它需要的权限点",
     "interface:save_attribution"
    ],
    [
@@ -26246,6 +26253,14 @@
     "fields": {},
     "kind": "接口",
     "name": "reveal_run_actor",
+    "owner": null,
+    "refs": []
+   },
+   "interface:review_repeat": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "review_repeat",
     "owner": null,
     "refs": []
    },
@@ -35300,5 +35315,5 @@
    ]
   }
  ],
- "version": "model-v0+c6f82ee+dirty"
+ "version": "model-v0+6044eac"
 }

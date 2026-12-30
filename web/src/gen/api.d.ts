@@ -1346,6 +1346,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runs/{id}/repeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Review Repeat
+         * @description 前后两问相似的，写明前一问缺什么，或只是正常追问（US-1907-AC4）；可以改。回答有错的用 evaluate_run。
+         */
+        put: operations["review_repeat"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/definitions": {
         parameters: {
             query?: never;
@@ -1678,6 +1698,11 @@ export interface components {
              * @default
              */
             reason: string;
+        };
+        /** Body_review_repeat */
+        Body_review_repeat: {
+            /** Handling */
+            handling: string;
         };
         /** Body_save_attribution */
         Body_save_attribution: {
@@ -5329,6 +5354,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["Body_evaluate_run"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_repeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Body_review_repeat"];
             };
         };
         responses: {

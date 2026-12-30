@@ -16,7 +16,8 @@ import { COMPONENTS } from "../components";
 type Conv = { id: string; title: string | null; updated_at: string };
 type Message = { id: string; question: string; status: string; parts: Part[]; focus: Instance[] | null; filters?: { component: string; filters: Record<string, unknown> } | null; failed_step?: string | null; failure?: Failure | null;
   queued?: string | null; compacting?: boolean; retry?: Retry | null;
-  run_id?: string | null; marked_wrong?: boolean; expired?: boolean; steps?: (Step | SavedStep)[]; graph?: GraphData | null; progress?: { done: number; total: number } | null };
+  run_id?: string | null; marked_wrong?: boolean; expired?: boolean; steps?: (Step | SavedStep)[]; graph?: GraphData | null;
+  thinking?: Record<number, string>; writing?: boolean };  // 生成中：各步的思考内容；正在写回答
 // 侧栏看哪一问：key 为消息 ID，生成中为 "live"；follow 表示跟随最新一问（手动切换后不再跳转，Q-134）
 type Side = { key: string; tab: string; focus: Focus; follow: boolean };
 
@@ -116,7 +117,7 @@ export function Ask() {
     if (liveRef.current!.queued || liveRef.current!.retry || liveRef.current!.compacting) update((m) => ({ ...m, queued: null, retry: null, compacting: false }));
     if (kind === "reset") return update((m) => ({ ...m, parts: m.parts.slice(0, d.parts) }));
     if (kind === "resume") return update((m) => ({ ...m, parts: [...d.parts, ...m.parts.slice(d.parts.length)], steps: (m.steps ?? []).filter((s) => s.step <= d.steps) }));
-    if (kind === "restart") return update((m) => ({ ...m, steps: [], graph: null }));
+    if (kind === "restart") return update((m) => ({ ...m, steps: [], graph: null, thinking: {} }));
     if (kind === "step") {
       update((m) => {
         const g = m.graph ?? { nodes: [], edges: [] };
@@ -128,7 +129,7 @@ export function Ask() {
       if (d.status === "done" && (d.nodes ?? []).length > 0 && !closed.current.has(d.message) && (!cur || cur.follow) && cur?.key !== "live")
         showSide({ key: "live", tab: cur?.tab ?? "reason", focus: null, follow: true });
     }
-    else if (kind === "progress") update((m) => ({ ...m, progress: d }));
+    else if (kind === "thinking") update((m) => ({ ...m, writing: false, thinking: { ...m.thinking, [d.step]: [...(m.thinking?.[d.step] ?? "")].slice(0, d.at).join("") + d.text } }));
     else if (kind === "table") update((m) => {
       const at = m.parts.findIndex((p) => p.type === "table" && p.table === d.table);
       if (at < 0) return { ...m, parts: [...m.parts, d] };
@@ -137,7 +138,7 @@ export function Ask() {
       parts[at] = { ...old, rows: [...old.rows, ...d.rows] };  // 之后的结果只追加新行
       return { ...m, parts };
     });
-    else if (kind === "card" || kind === "component" || kind === "choices" || kind === "text") update((m) => ({ ...m, id: d.message, parts: [...m.parts, d] }));
+    else if (kind === "card" || kind === "component" || kind === "choices" || kind === "text") update((m) => ({ ...m, id: d.message, writing: kind === "text" || m.writing, parts: [...m.parts, d] }));
     else if (kind === "end") update((m) => ({ ...m, status: d.status, failure: d.failure ?? null }));
   };
 
@@ -259,12 +260,12 @@ export function Ask() {
               {m.filters && <Tag>按屏幕上的范围：{m.filters.component} · {narrowedText(m.filters.filters)}</Tag>}
             </div>,
             <div key={`${m.id || k}-a`} className="ask-answer">
-              <Answer components={COMPONENTS} parts={m.parts} steps={stepsOf(m.steps)} nodes={m.graph?.nodes} progress={m.progress} status={m.status}
+              <Answer components={COMPONENTS} parts={m.parts} steps={stepsOf(m.steps)} nodes={m.graph?.nodes} status={m.status}
                 names={names} chosen={focus.map((f) => f.id)}
                 onNarrow={m !== live && k === all.length - 1 ? setNarrowed : undefined}
                 onChoose={(i) => { saveFocus([i]); setQuestion((q) => q || m.question); }}
                 onCite={(para, n) => openSide(keyOf(m), "basis", { para, n })} />
-              {m === live ? generating && !net?.lost && <Working steps={stepsOf(m.steps)} nodes={m.graph?.nodes} parts={m.parts} names={names}
+              {m === live ? generating && !net?.lost && <Working steps={stepsOf(m.steps, m.thinking)} writing={m.writing} nodes={m.graph?.nodes} parts={m.parts} names={names}
                   queued={m.queued} compacting={m.compacting} retry={m.retry} net={net} onOpen={() => openSide("live", "reason", null)} />
                 : <div className="run-done">
                     {(m.steps?.length ?? 0) > 0 && <Process steps={stepsOf(m.steps)} onOpen={() => openSide(m.id, "reason", null)} />}
@@ -301,7 +302,7 @@ export function Ask() {
       </div>
       {side && sideMsg && (
         <aside className="ask-side" aria-label="推理侧栏">
-          <Inspector key={sideMsg.id || side.key} parts={sideMsg.parts} steps={stepsOf(sideMsg.steps)} graph={sideMsg.graph ?? { nodes: [], edges: [] }}
+          <Inspector key={sideMsg.id || side.key} parts={sideMsg.parts} steps={stepsOf(sideMsg.steps, sideMsg.thinking)} graph={sideMsg.graph ?? { nodes: [], edges: [] }}
             tab={side.tab} onTab={(t) => showSide({ ...side, tab: t })} focus={side.focus} onClose={closeSide} expired={sideMsg.expired}
             title={all.length > 1
               ? <Select variant="borderless" aria-label="看哪一问" value={side.key} onChange={(k) => openSide(k, side.tab, null)} popupMatchSelectWidth={false}

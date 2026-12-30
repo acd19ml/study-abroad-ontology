@@ -370,7 +370,7 @@ def test_a_supervisor_changes_nothing_of_the_students_others_are_responsible_for
         return {t: two.db.execute(f'SELECT md5(coalesce(string_agg(x::text, chr(10) ORDER BY x::text), \'\')) FROM "{t}" x').fetchone() for t in tables}
     mine, before, refused = two.private(), state(), set()
     for op, method, path, params, body in _routes(two.app):
-        if method == "GET" or not params or op in ("reveal_run_actor", "mark_run_wrong", "evaluate_run", "save_attribution", "save_exam", "recheck_answer", "mark_fixed"):  # 运营复盘用，不按学生归属
+        if method == "GET" or not params or op in ("reveal_run_actor", "mark_run_wrong", "evaluate_run", "review_repeat", "save_attribution", "save_exam", "recheck_answer", "mark_fixed"):  # 运营复盘用，不按学生归属
             continue
         for i in mine:
             status, text = _call(chief, method, re.sub(r"{\w+}", i, path), body)

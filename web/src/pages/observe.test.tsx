@@ -89,6 +89,15 @@ test("the console names a tool by its own name, not by a description", async () 
   expect(screen.getByTestId("gstep-1").textContent).toContain("⌕read_definition");
 });
 
+test("the console shows the thinking of a step as it was written, in the list and in the replay", async () => {
+  serve((m, p) => (p === "/api/runs/r1" ? [200, { ...DETAIL, steps: [{ step: 1, actor: "AI", tool: null, label: "决定下一步", ms: 10, elements: [], thinking: "先调 read_definition" }] }] : [404, {}]));
+  page("/observe/runs/r1");
+  await userEvent.click(await screen.findByText("看思考"));
+  expect(screen.getByTestId("gstep-1").textContent).toContain("先调 read_definition");
+  await userEvent.click(screen.getByRole("button", { name: "从第 1 步看" }));
+  expect(screen.getByTestId("replay").textContent).toContain("思考先调 read_definition");
+});
+
 test("the original text and who asked are shown only after giving a reason", async () => {
   serve((m, p) => (p === "/api/runs/r1" ? [200, DETAIL] : p.endsWith("/reveal-advisor") ? [200, { actor: "c1", feedback_by: ["c1"], original: { ...DETAIL, question: "甲某能递交吗" } }] : [404, {}]));
   page("/observe/runs/r1");

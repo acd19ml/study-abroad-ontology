@@ -143,7 +143,7 @@ permissions:
     queries: [run_list, run_detail, run_thread, question_stats, attribution_list, notice_list]
   "run:improve":
     name: 抽查、归因和写考题
-    interfaces: [evaluate_run, find_definitions, explain_lookup, save_attribution, save_exam, recheck_answer, mark_fixed]
+    interfaces: [evaluate_run, review_repeat, find_definitions, explain_lookup, save_attribution, save_exam, recheck_answer, mark_fixed]
   "run:reveal_run_actor":
     name: 查看运行属于哪位顾问
     interfaces: [reveal_run_actor]

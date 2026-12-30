@@ -31,7 +31,7 @@ test("questions are listed by type, and the reasons AI could not answer narrow t
   serve((_, p) => p.startsWith("/api/questions") ? {
     topics: [{ topic: "cap.a", asked: 3, ms: 2000, first_ms: 900, cost: 0.02, slow: 1, costly: 0, unanswered: 2, wrong: 0, limits: { ms: 1000, cost: 0.05 } }, { topic: null, asked: 1, ms: null, first_ms: null, cost: null, slow: 0, costly: 0, unanswered: 0, wrong: 0, limits: { ms: 1, cost: 1 } }],
     unanswered: [{ run_id: "r1", question: "问一", topic: "cap.a", at, reason: "没有数据" }, { run_id: "r2", question: "问二", topic: "cap.a", at, reason: "查询故障" }],
-    open: [{ run_id: "r3", question: null, topic: null, at, clue: "stopped" }] } : { items: [{ kind: "cost", cost: 203.1, alert: 200 }] });
+    repeated: [], stopped: [{ run_id: "r3", question: null, topic: null, at }] } : { items: [{ kind: "cost", cost: 203.1, alert: 200 }] });
   page("/observe/questions");
   expect((await screen.findByRole("link", { name: "甲能力" })).getAttribute("href")).toContain("type=cap.a");
   expect(screen.getByRole("link", { name: "归不了类" }).getAttribute("href")).toContain("type=none");
@@ -40,6 +40,28 @@ test("questions are listed by type, and the reasons AI could not answer narrow t
   await userEvent.click(screen.getByRole("button", { name: /没有数据/ }));
   expect(screen.getByText("问一")).toBeTruthy();
   expect(screen.queryByText("问二")).toBeNull();
+});
+
+test("two alike questions are shown side by side, and are handled after reading the first one", async () => {
+  let handled: string | null = null;
+  serve((m, p, body: any) => {
+    if (m === "PUT") handled = body.handling;
+    return p.startsWith("/api/questions") ? { topics: [], unanswered: [], stopped: [], repeated: [{ run_id: "r1", question: "每学期学费多少", topic: null, at, answer: "没有录入", handled, then: { run_id: "r2", question: "全程学费多少", topic: null, at, answer: "也没有", status: "completed" } }] }
+      : p.startsWith("/api/runs/r1") && m === "GET" ? { ...RUN, id: "r1", feedback: [], case: null } : { ok: true, items: [] };
+  });
+  page("/observe/questions?since=2026-12-20&until=2026-12-26");
+  const link = await screen.findByRole("link", { name: "每学期学费多少" });
+  expect([...document.querySelectorAll("mark")].map((x) => x.textContent)).toEqual(["每学期", "全程"]);
+  expect(screen.getByText("未处理")).toBeTruthy();
+  expect(screen.queryByRole("radio")).toBeNull();
+  await userEvent.click(link);
+  const card = within(await screen.findByTestId("repeat"));
+  await userEvent.click(card.getByText("缺数据"));
+  await waitFor(() => expect(calls.find((c) => c.method === "PUT")).toMatchObject({ path: "/api/runs/r1/repeat", body: { handling: "没有数据" } }));
+  await userEvent.click(card.getByText("回答有错"));
+  await userEvent.type(card.getByLabelText("错在哪里"), "漏了一项");
+  await userEvent.click(card.getByRole("button", { name: /确\s*定/ }));
+  await waitFor(() => expect(calls.find((c) => c.method === "POST")).toMatchObject({ path: "/api/runs/r1/evaluation", body: { passed: false, note: "漏了一项" } }));
 });
 
 const ROWS = [{ id: "r1", question: "问一", topic: "cap.a", spot: null }, { id: "r2", question: "问二", topic: null, spot: { passed: false, note: "少一项" } }];

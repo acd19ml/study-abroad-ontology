@@ -116,6 +116,21 @@ def mount(app) -> None:
                 evaluation.open_case(c, id, drafts())
         return {"id": eid}
 
+    @api.put("/runs/{id}/repeat", operation_id="review_repeat")
+    def review_repeat(id: str, handling: str = Body(embed=True), s=Depends(subject), c=Depends(conn)):
+        """前后两问相似的，写明前一问缺什么，或只是正常追问（US-1907-AC4）；可以改。回答有错的用 evaluate_run。"""
+        choices = (evaluation.NO_DATA, evaluation.NOT_BUILT, evaluation.NORMAL)
+        if handling not in choices:
+            return refused("handling", f"只能选：{'、'.join(choices)}", 422)
+        with c.transaction():
+            status, no = finished(c, id)
+            if no:
+                return no
+            if status != "completed":
+                return refused("not_finished", "中途停止的回答不用处理")
+            evaluation.review(c, id, str(s.user_id), handling)
+        return {"ok": True}
+
     def change(c, id: str, act):
         """归因的一步：act() 返回 False 表示没有这一条。"""
         if not is_uuid(id):

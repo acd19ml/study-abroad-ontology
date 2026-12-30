@@ -119,8 +119,9 @@ class Chat:
     name: str | None = None  # 模型
 
     def send(self, messages: list, tools: list[dict], on_text: Callable[[str], None], *, plan: Callable[[Fault], float | None] = lambda f: None,
-             check: Callable[[bool], None] = lambda waiting: None, queued: Callable[[], None] = lambda: None, **about):
-        """发送一次，文字随到随交给 on_text，返回完整的 AIMessage。check 抛出的 Halt 原样上抛，只记用量。about：所属步骤、第几次。"""
+             check: Callable[[bool], None] = lambda waiting: None, queued: Callable[[], None] = lambda: None,
+             on_thinking: Callable[[str], None] = lambda t: None, **about):
+        """发送一次，文字随到随交给 on_text，思考内容交给 on_thinking（不在返回中），返回完整的 AIMessage。check 抛出的 Halt 原样上抛，只记用量。about：所属步骤、第几次。"""
         from langchain_core.messages import AIMessage
         watch = Watch(check, queued, self.silence)
         out = [m.model_copy(update={"content": self.clean(m.content)}) if isinstance(m.content, str) else m for m in messages]
@@ -143,6 +144,8 @@ class Chat:
                 watch.output()
                 check(False)
                 whole = chunk if whole is None else whole + chunk
+                if thought := chunk.additional_kwargs.get("reasoning_content"):
+                    on_thinking(thought)
                 if isinstance(chunk.content, str) and chunk.content:
                     on_text(chunk.content)
             if (bad := faults.FINISH.get((getattr(whole, "response_metadata", None) or {}).get("finish_reason", ""))) is not None:

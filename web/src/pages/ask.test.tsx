@@ -567,3 +567,28 @@ test("filters changed on the last answer are shown above the question box, sent 
   expect(await screen.findByText("按屏幕上的范围：项目列表 · 学校：乙校")).toBeTruthy();
   await waitFor(() => expect(chip.isConnected).toBe(false));
 });
+
+test("while thinking the page shows what the AI is thinking, a retry replaces it, and it folds away once the answer starts", async () => {
+  const s = open(), step = { message: "m1", step: 1, actor: "AI", node: "思考", status: "running" };
+  serve((m, p) => (p.endsWith("/c1/messages") && m === "POST" ? s.r : saved([])(m, p, undefined)));
+  page("/ask/c1");
+  await askIt();
+  s.push(numbered([["step", step], ["thinking", { message: "m1", step: 1, at: 0, text: "先用 run_query 查。" }], ["thinking", { message: "m1", step: 1, at: 15, text: "再看 [[t1.列表]]结果。" }]]));
+  await waitFor(() => expect(screen.getByTestId("thinking").textContent).toBe("先用 查询 查。再看 结果。"));
+  s.push(numbered([["thinking", { message: "m1", step: 1, at: 0, text: "重新想。" }]], 4));
+  await waitFor(() => expect(screen.getByTestId("thinking").textContent).toBe("重新想。"));
+  s.push(numbered([["text", say("回答")]], 5));
+  expect(await screen.findByText("回答")).toBeTruthy();
+  expect(screen.queryByTestId("thinking")).toBeNull();
+  expect(screen.queryByRole("progressbar")).toBeNull();
+});
+
+test("the thinking of each step can be read again after the answer is done", async () => {
+  serve(saved([{ id: "m1", question: "问", status: "completed", parts: [say("好")], focus: null, run_id: "r1",
+    steps: [{ step: 1, actor: "AI", tool: null, label: "写回答", elements: [], ms: 5, sends: [{}], thinking: "想清楚了。" }] }]));
+  page("/ask/c1");
+  await userEvent.click(await screen.findByText(/直接回答/));
+  expect(screen.queryByText(/想清楚了/)).toBeNull();
+  await userEvent.click(await screen.findByText("看思考"));
+  expect(screen.getByText(/想清楚了/)).toBeTruthy();
+});
