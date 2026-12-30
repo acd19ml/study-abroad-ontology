@@ -33,7 +33,7 @@ rules:
   name: 引文与官网原文不符的要求项不采用
   status: active
   use: constraint
-  scope: 逐项
+  granularity: 逐项
   applies_to: act.apply.ai_extract_requirement
   condition: AI 给出的要求项没有引文，或引文不在来源页面的原文中
   result: deny
@@ -49,7 +49,7 @@ rules:
   check: {"exists": "项目要求.手动修正记录", "where": ["手动修正记录.修正的要求项", "=", {"ref": "参数.要求项"}]}
   params: {"要求项": {"by": "调用方输入"}}
   result: deny
-  scope: 逐项
+  granularity: 逐项
   protects: obj.apply.program_requirement
   description: 拒绝的是覆盖；与官网值不一致时记冲突，交人工确认
   refs: [BR-31, US-0403-AC4, B11, Q-092, Q-215, Q-232, Q-233, Q-237, Q-328]
@@ -63,7 +63,7 @@ rules:
   check: {"any": [{"exists": "项目要求.要求项出处", "where": {"all": [["要求项出处.要求项", "=", {"ref": "参数.要求项"}], ["要求项出处.核实方式", "=", "顾问核对"]]}}, {"exists": "项目要求.手动修正记录", "where": {"any": [["手动修正记录.修正的要求项", "=", {"ref": "参数.要求项"}], ["参数.要求项", "=", {"member": "项目要求.PS 长度要求确定程度"}]]}}]}
   params: {"要求项": {"by": "调用方输入"}}
   result: deny
-  scope: 逐项
+  granularity: 逐项
   protects: obj.apply.pending_requirement_item
   description: 拒绝的是再次登记待核对；官网取到了值照常写入，与核对值不同写差异记录
   refs: [Q-237, US-0404-AC4, Q-254]

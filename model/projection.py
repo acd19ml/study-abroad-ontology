@@ -257,7 +257,7 @@ def build(version: str) -> dict:
         {"id": r["id"], "applies_to": obj_name.get(to, to), "result": r["result"], "check": member_keys(r["check"]),
          **({"scope": "item", "param": next(k for k, v in r["params"].items() if v.get("by") == "调用方输入"),
              **({"protects": obj_name[r["protects"]]} if r.get("protects") else {})}
-            if r.get("scope") == "逐项" else {})}
+            if r.get("granularity") == "逐项" else {})}
         for r in els.values()
         if r["id"].startswith("rule.") and r.get("use") == "constraint" and r.get("result") != "allow" and "check" in r
         for to in (r["applies_to"] if isinstance(r["applies_to"], list) else [r["applies_to"]])  # 作用于几个活动的，每个一条

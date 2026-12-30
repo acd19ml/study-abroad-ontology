@@ -16,9 +16,9 @@ def register(q) -> None:
     def detail(ctx, args):
         sid = ctx.one(STUDENT, args["学生"])
         d, asked = ctx.query("student_detail", id=sid), args.get("背景类别")
-        facts = {kinds.name_of(g["category"]): [{k: x for k, x in ctx.at.values(FACT, f).items() if x is not None and k != "类别"} for f in g["facts"]]
+        facts = {kinds.name_of(g["category"]): [{k: x for k, x in ctx.at.values(FACT, f).items() if x != v.UNFILLED and k != "类别"} for f in g["facts"]]
                  for g in d["facts"]}
-        return {STUDENT: ctx.at.ref(STUDENT, sid), **ctx.at.values(STUDENT, d, ("建档日期", "学业状态", "学生身份")), "负责顾问": d["responsible_consultant"],
+        return {STUDENT: ctx.at.ref(STUDENT, sid), **ctx.at.values(STUDENT, d, ("建档日期", "学业状态", "学生身份")), "负责顾问": d["responsible_consultant"] or v.UNFILLED,
                 FACT: {k: x for k, x in facts.items() if not asked or k in asked},
-                "申请": ctx.query("application_summaries", student=sid) if ctx.can("application_summaries") else None,
+                "申请": ctx.query("application_summaries", student=sid) if ctx.can("application_summaries") else v.DENIED,
                 "活动判断": v.judgements(ctx, STUDENT, sid)}

@@ -76,6 +76,7 @@ def tools(empty_db):
         c.execute(SCHEMA)
         c.execute("INSERT INTO box VALUES (1, 'red', 10, 'open', NULL), (2, 'blue', 10, 'sealed', '旧'), (3, 'red', 5, 'open', NULL)")
         c.execute("INSERT INTO item VALUES (11, 1, 3, 'a'), (12, 1, 4, 'b'), (21, 2, 30, 'c')")
+        c.execute("INSERT INTO lid VALUES (1, 1, '铁')")
     data = json.loads(json.dumps(DATA))
     data["objects"]["盒子"] |= {"id": "obj.t.box", "label": ["颜色", "备注"]}
     data["semantic"] = {**INDEX, "dangling": []}
@@ -164,6 +165,13 @@ def test_filtering_by_attributes_facts_names_and_related_objects(tools):
     assert boxes(("物品.名称", "等于", "b")) == ["1"]
     assert ids(tools("filter_objects", 对象="物品", 条件=where(("盒子.颜色", "等于", "蓝")))) == ["21"]
     assert ids(tools("filter_objects", 对象="物品", 条件=where(("盒子.超重", "等于", "否")))) == ["11", "12"]
+
+
+def test_a_field_may_be_written_through_several_related_objects(tools):
+    """错误提示列出“对象.…”，照着逐层写的要能用。"""
+    assert ids(tools("filter_objects", 对象="物品", 条件=where(("盒子.盖子.材质", "等于", "铁")))) == ["11", "12"]
+    wrong = tools("filter_objects", 对象="物品", 条件=where(("盒子.盖子.厚度", "等于", "1")))
+    assert wrong["状态"] == "参数错误" and "材质" in wrong["错误"][0]["可选值"]
 
 
 def test_a_listed_object_carries_its_values_related_objects_and_facts(tools):

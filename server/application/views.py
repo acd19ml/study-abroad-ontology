@@ -13,7 +13,7 @@ def summary(ctx, a: dict) -> dict:
     r = a["target_round"]
     return {"申请": ctx.at.ref(APP, a["id"]), "学生": ctx.at.ref(STUDENT, a["student_id"]), "项目": ctx.at.ref(PROGRAM, a["program_id"]),
             **ctx.at.values(APP, a, ("状态",)),
-            "目标批次": {**ctx.at.ref(ROUND, r["id"]), **ctx.at.values(ROUND, r, ("截止日期",))} if r else None,
+            "目标批次": {**ctx.at.ref(ROUND, r["id"]), **ctx.at.values(ROUND, r, ("截止日期",))} if r else v.UNFILLED,
             "目标批次窗口": a["round_window"], "剩余天数": a["days_left"], "达标判断": a["eligibility"],
             "下一步": a["next"] and a["next"]["text"]}
 
@@ -49,11 +49,11 @@ def register(q) -> None:
         names = ctx.query("requirement_item_names", items=[x["item"] for x in changes]) if changes else {}
         return {**summary(ctx, d), "所选分支": d["selected_stream"] or None, "未达标原因": d["ineligible_reason"],
                 "可选批次": [ctx.at.values(ROUND, r, ("批次名称", "适用申请人", "开放日期", "截止日期", "滚动录取")) for r in d["rounds"]],
-                "其他材料已定稿": ctx.at.values(APP, d, ("其他材料已定稿",))["其他材料已定稿"] or "否", "材料已全部定稿": d["materials_finalized"],
-                "材料清单": [{**ctx.at.values("清单项", i, ("材料", "清单项类型")), "客户确认日期": i["confirmed_on"],
-                          **({"最终版本": ctx.at.ref_or_none("PS 版本", i["final_version"])} if i["kind"] == "ps" else {})} for i in d["checklist"]],
+                "其他材料已定稿": "是" if d["other_materials_final"] == "yes" else "否", "材料已全部定稿": d["materials_finalized"],
+                "材料清单": [{**ctx.at.values("清单项", i, ("材料", "清单项类型")), "客户确认日期": i["confirmed_on"] or v.UNFILLED,
+                          **({"最终版本": ctx.at.ref_or_none("PS 版本", i["final_version"]) or v.UNFILLED} if i["kind"] == "ps" else {})} for i in d["checklist"]],
                 "清单是否已发出": "是" if d["checklist_sent"] else "否",
-                "要求变化": [{"要求项": names[x["item"]], "原值": x["old_value"], "新值": x["new_value"], "日期": x["synced_at"]}
+                "要求变化": [{"要求项": names[x["item"]], "原值": x["old_value"] or v.UNFILLED, "新值": x["new_value"] or v.UNFILLED, "日期": x["synced_at"]}
                          for x in changes],
                 "活动判断": v.judgements(ctx, APP, d["id"])}
 

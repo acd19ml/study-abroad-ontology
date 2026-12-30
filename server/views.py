@@ -12,12 +12,13 @@ from datetime import date, datetime
 from typing import Any, Callable
 
 from server import schema
+from server.answer_text import UNFILLED
 from server.calendar_day import local
 from server.rules import judge
 from server.schema import error
 from server.scope import NotVisible
 
-__all__ = ["Component", "Listing", "Stop", "View", "absent", "answer", "choose", "error", "flag", "invalid", "params", "several", "shown", "text"]
+__all__ = ["DENIED", "UNFILLED", "Component", "Listing", "Stop", "View", "absent", "answer", "choose", "error", "flag", "invalid", "params", "several", "shown", "text"]
 
 LIST_LIMIT = 20  # 列表一次给大模型的条数
 SIZE_LIMIT = 12000  # 一次返回的字数，超过时只给目录
@@ -112,9 +113,9 @@ INSTANT = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:?\d\
 
 
 def shown(v) -> Any:
-    """值的统一写法：是否写“是、否”，时间写使用者所在时区的年月日和时分。"""
+    """值的统一写法：是否写“是、否”，时间写使用者所在时区的年月日和时分；不适用的项（None）不返回，还没填写的由取值时写明。"""
     if isinstance(v, dict):
-        return {k: shown(x) for k, x in v.items()}
+        return {k: shown(x) for k, x in v.items() if x is not None}
     if isinstance(v, (list, tuple)):
         return [shown(x) for x in v]
     if isinstance(v, bool):

@@ -5,6 +5,7 @@ import json
 import re
 from typing import Any
 
+UNFILLED = "未填写"
 STOPPED = "（用户已停止，回答不完整）"
 
 
@@ -13,7 +14,7 @@ def _said(v: Any) -> str:
         return str(v.get("名称") or v.get("id") or json.dumps(v, ensure_ascii=False, default=str))
     if isinstance(v, list):
         return "、".join(_said(x) for x in v)
-    return "未填写" if v is None else str(v)
+    return UNFILLED if v is None else str(v)
 
 
 def _cited(r: dict, before: str) -> str:

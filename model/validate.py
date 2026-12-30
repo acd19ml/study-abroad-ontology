@@ -796,11 +796,11 @@ def main():
     # 5 规则完整
     for r in (e for e in els.values() if e["_type"] == "rule"):
         use = r.get("use")
-        if "protects" in r and "scope" not in r:
+        if "protects" in r and "granularity" not in r:
             err("规则完整", f"{r['id']} 的 protects 只用于逐项约束")
-        if "scope" in r:  # 逐项约束（Q-232）：违反的项不写入，活动照常提交
-            if use != "constraint" or r["scope"] != "逐项" or r.get("result") != "deny":
-                err("规则完整", f"{r['id']} 的 scope 只能是“逐项”，且只用于结果为 deny 的约束")
+        if "granularity" in r:  # 逐项约束（Q-232）：违反的项不写入，活动照常提交
+            if use != "constraint" or r["granularity"] != "逐项" or r.get("result") != "deny":
+                err("规则完整", f"{r['id']} 的 granularity 只能是“逐项”，且只用于结果为 deny 的约束")
             elif "check" in r or r["id"] not in {x.get("implements") for x in els.values() if x["_type"] == "extension"}:  # 由扩展点实现的没有检查条件
                 given = [k for k, v in (r.get("params") or {}).items() if v.get("by") == "调用方输入"]
                 if len(given) != 1 or f"参数.{given[0]}" not in json.dumps(r.get("check"), ensure_ascii=False):

@@ -71,7 +71,7 @@ def content(ctx, d: dict, q: dict, section: str) -> dict:
 
 
 def filled(part: dict) -> bool:
-    return any(x not in (None, "", []) for k, x in part.items() if k not in ("出处", "待核对原因", "按申请人身份"))
+    return any(x not in (None, "", [], v.UNFILLED) for k, x in part.items() if k not in ("出处", "待核对原因", "按申请人身份"))
 
 
 def seasons(ctx, d: dict, season: str | None) -> list[dict]:
@@ -87,8 +87,8 @@ def register(q) -> None:
             maps=FILTERS)
     def programs(ctx, args):
         return v.Listing(found(ctx, args), lambda r: {
-            "项目": ctx.at.ref(PROGRAM, r["id"]), "英文名称": r["program_name_en"], "学校": r["school_name"], "学院": r["college"] or None,
-            "申请季": r["season"], "最近截止日期": r["next_deadline"], "批次已截止": r["all_closed"] if r["has_rounds"] else None,
+            "项目": ctx.at.ref(PROGRAM, r["id"]), "英文名称": r["program_name_en"] or v.UNFILLED, "学校": r["school_name"], "学院": r["college"] or v.UNFILLED,
+            "申请季": r["season"], "最近截止日期": r["next_deadline"] or (None if r["all_closed"] else v.UNFILLED), "批次已截止": r["all_closed"] if r["has_rounds"] else v.UNFILLED,
             "待核对项数": r["pending"]})
 
     def parts(out):
@@ -100,7 +100,7 @@ def register(q) -> None:
     def detail(ctx, args):
         d = ctx.query("program_detail", id=program_of(ctx, args))
         branches, asked = seasons(ctx, d, args.get("申请季")), args.get("内容")
-        out = {"项目": ctx.at.ref(PROGRAM, d["id"]), "学校": ctx.at.ref(SCHOOL, d["school_id"]), "申请季": branches[0]["season"] if branches else None}
+        out = {"项目": ctx.at.ref(PROGRAM, d["id"]), "学校": ctx.at.ref(SCHOOL, d["school_id"]), "申请季": branches[0]["season"] if branches else v.UNFILLED}
         if not asked:
             rounds = [{**({"分支": q["stream"]} if q["stream"] else {}), **ctx.at.values(ROUND, r)} for q in branches for r in q["rounds"]]
             return out | {"申请批次": rounds, "目录": [{"内容": s, "有内容": any(filled(content(ctx, d, q, s)) for q in branches),

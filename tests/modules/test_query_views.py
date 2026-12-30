@@ -47,7 +47,7 @@ def test_a_student_is_found_by_name_and_shows_the_same_next_step_as_the_page(env
     [row] = ask("申请列表", 学生="虚构学生")["数据"]["列表"]
     page = env.get("/applications")["applications"][0]
     assert row["申请"]["id"] == aid and row["项目"] == {"类型": "申请项目", "id": pid, "名称": "香港浸会大学 · 虚构项目"}
-    assert (row["状态"], row["下一步"], row["剩余天数"]) == ("准备中", page["next"]["text"], page["days_left"])
+    assert (row["状态"], row["下一步"], row.get("剩余天数")) == ("准备中", page["next"]["text"], page["days_left"])
     detail = ask("学生详情", 学生="虚构学生")["数据"]
     assert row["达标判断"] == "未知" == page["eligibility"]
     assert detail["申请"] == [{k: v for k, v in row.items()}] and detail["学业状态"] == "本科在读"
@@ -124,6 +124,28 @@ def test_an_application_says_whether_the_materials_are_final(env, ask):  # noqa:
     assert {i["材料"]: "最终版本" in i for i in d["材料清单"]} == {"PS": True, "CV": False}  # 其他材料没有版本，不写成空
 
 
+def _blanks(x, at=""):
+    if isinstance(x, dict):
+        return [b for k, v in x.items() for b in _blanks(v, f"{at}.{k}")]
+    if isinstance(x, list):
+        return [b for v in x for b in _blanks(v, at)]
+    return [at] if x is None or x == "" else []
+
+
+def test_a_missing_value_says_it_is_not_filled_in_and_never_comes_as_null(env, ask):  # noqa: F811
+    """都写成空时，大模型会把“还没填写”和“不适用”弄混（语义消费标准，问题 2）。"""
+    aid, rid, pid = env.application(**LIMIT)
+    vid = env.draft(aid)
+    outs = {"项目详情": ask("项目详情", 项目=pid, 内容=["费用", "语言要求", "申请批次", "项目概况"]), "项目列表": ask("项目列表"),
+            "申请详情": ask("申请详情", 申请=aid), "申请列表": ask("申请列表"), "学生详情": ask("学生详情", 学生="虚构学生"),
+            "申请的 PS": ask("申请的 PS", 申请=aid), "PS 版本详情": ask("PS 版本详情", 版本=vid), "工作台待办": ask("工作台待办")}
+    assert {name: b for name, out in outs.items() if (b := _blanks(out))} == {}
+    [branch] = outs["项目详情"]["数据"]["按分支"]
+    assert branch["费用"]["学费"] == "未填写" and "分支" not in branch  # 没有分支的项目不返回“分支”
+    menu = {x["内容"]: x["有内容"] for x in ask("项目详情", 项目=pid)["数据"]["目录"]}
+    assert menu["费用"] == "否"  # 只有“未填写”的不算有内容
+
+
 def test_drafts_and_a_draft_give_their_check_and_the_body_only_when_asked(env, ask):  # noqa: F811
     aid, _, _ = env.application(**LIMIT | {"ps_word_limit": 3})
     vid = env.draft(aid)
@@ -139,8 +161,8 @@ def test_drafts_and_a_draft_give_their_check_and_the_body_only_when_asked(env, a
 
 def test_values_read_like_the_page_shows_them():
     at = datetime(2026, 12, 23, 20, 15, tzinfo=timezone.utc)
-    assert shown({"甲": True, "乙": [False, at, "2026-12-23T20:15:17.02+00:00"], "丙": date(2026, 1, 2), "丁": "2026-12-23", "戊": 1, "己": None}) == {
-        "甲": "是", "乙": ["否", "2026-12-24 04:15", "2026-12-24 04:15"], "丙": "2026-01-02", "丁": "2026-12-23", "戊": 1, "己": None}
+    assert shown({"甲": True, "乙": [False, at, "2026-12-23T20:15:17.02+00:00"], "丙": date(2026, 1, 2), "丁": "2026-12-23", "戊": 1, "己": None, "庚": [{"辛": None}]}) == {
+        "甲": "是", "乙": ["否", "2026-12-24 04:15", "2026-12-24 04:15"], "丙": "2026-01-02", "丁": "2026-12-23", "戊": 1, "庚": [{}]}  # 不适用的项不返回
 
 
 def test_a_program_gives_its_contents_first_then_the_asked_parts_with_sources(env, ask):  # noqa: F811
@@ -153,7 +175,7 @@ def test_a_program_gives_its_contents_first_then_the_asked_parts_with_sources(en
     assert {x["内容"]: x["待核对"] for x in out["目录"]}["PS 要求"] == "是" and "按分支" not in out
     [branch] = ask("项目详情", 项目=pid, 内容=["语言要求", "PS 要求"])["数据"]["按分支"]
     lang = branch["语言要求"]
-    assert lang["各考试"][0]["最低分"] == "6.5" and lang["待核对原因"] is None and len(lang["出处"]) == 1
+    assert lang["各考试"][0]["最低分"] == "6.5" and "待核对原因" not in lang and len(lang["出处"]) == 1
     assert lang["出处"][0]["来源页面"] == "https://example.test/e" and len(lang["出处"][0]["要求项"]) == 2
     assert branch["PS 要求"]["待核对原因"] == [{"要求项": "PS 词数上限", "原因": "教务处项目页没写", "原因类别": "官网没写或不明确"}]
     assert ask("项目详情", 项目=pid, 申请季="2020-09")["错误"][0]["可选值"] == ["2027-09"]

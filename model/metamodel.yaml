@@ -507,7 +507,7 @@ nodes:
           allow: {name: 允许, meaning: 明确说明这种情况不受限制；只在容易被误认为有限制时使用}
         meaning: 触发后怎样处理
         example: 更正须给核实后的值：deny
-      scope:
+      granularity:
         type: enum
         enum:
           整次: {meaning: 整次活动都不执行}

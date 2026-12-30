@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import psycopg
 
+from server.answer_text import UNFILLED
 from server.projection import ObjectSpec, Projection
 from server.scope import NotVisible, Scope
 
@@ -27,9 +28,9 @@ class Instances:
         return dict(zip([d.name for d in cur.description], r))
 
     def values(self, obj: str, row: dict, names=None) -> dict:
-        """row（以列名为键）中属于这个对象的成员，换成业务名称和取值名称；names 限定只要哪些、按什么次序。"""
+        """row（以列名为键）中属于这个对象的成员，换成业务名称和取值名称，空值写明是还没填写；names 限定只要哪些、按什么次序。"""
         members = self.p.object(obj).members
-        out = {n: m.name_of(row[m.column]) for n, m in members.items() if m.column in row}
+        out = {n: UNFILLED if (v := row[m.column]) is None or v == "" else m.name_of(v) for n, m in members.items() if m.column in row}
         return {n: out[n] for n in names if n in out} if names is not None else out
 
     # ---------- 名称 ----------

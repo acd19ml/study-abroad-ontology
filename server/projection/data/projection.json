@@ -32828,8 +32828,8 @@
      "applies_to": "act.apply.ai_extract_requirement",
      "condition": "AI 给出的要求项没有引文，或引文不在来源页面的原文中",
      "description": "只有这一项不写入，其他项照常写入",
+     "granularity": "逐项",
      "result": "deny",
-     "scope": "逐项",
      "use": "constraint"
     },
     "kind": "规则",
@@ -33144,6 +33144,7 @@
      },
      "condition": "该要求项有手动修正记录",
      "description": "拒绝的是覆盖；与官网值不一致时记冲突，交人工确认",
+     "granularity": "逐项",
      "params": {
       "要求项": {
        "by": "调用方输入"
@@ -33151,7 +33152,6 @@
      },
      "protects": "obj.apply.program_requirement",
      "result": "deny",
-     "scope": "逐项",
      "use": "constraint"
     },
     "kind": "规则",
@@ -33219,6 +33219,7 @@
      },
      "condition": "该要求项已由顾问核对，或已有手动修正记录；有长度上限的手动修正记录时，PS 长度要求确定程度也不再登记",
      "description": "拒绝的是再次登记待核对；官网取到了值照常写入，与核对值不同写差异记录",
+     "granularity": "逐项",
      "params": {
       "要求项": {
        "by": "调用方输入"
@@ -33226,7 +33227,6 @@
      },
      "protects": "obj.apply.pending_requirement_item",
      "result": "deny",
-     "scope": "逐项",
      "use": "constraint"
     },
     "kind": "规则",
@@ -35300,5 +35300,5 @@
    ]
   }
  ],
- "version": "model-v0+2fda965+dirty"
+ "version": "model-v0+c6f82ee+dirty"
 }

@@ -26,7 +26,7 @@ from server.semantic import CLOSE, Semantic
 STATEMENT_TIMEOUT = "20s"  # 与每次工具调用的时限一致（runtime.Ask.tool_timeout）：超时的查询在库里也停下
 LONG = 200  # 列出多个对象时，超过这个字数的属性不列
 NEAR = "没有精确匹配。相近的结果可能都不是要找的，核对含义后再用；都不是的，模型中可能没有这个定义。查具体的业务数据用 run_query"
-EMPTY = "未填写"
+EMPTY = views.UNFILLED
 EQ, HAS, FROM, UNTIL = "等于", "包含", "不早于", "不晚于"
 NAME, ID = "名称", "id"
 FACT, ORDER, JUDGE = "事实", "排序", "判定"
@@ -168,15 +168,17 @@ class Tools:
         return [f for f in self.p.facts().values() if f.ref.partition(".")[0] == obj]
 
     def field(self, o: ObjectSpec, text: str, at: str) -> Field:
-        """属性名、业务事实名，或“对象.属性”（对象写名称或关系名）。"""
-        head, _, tail = text.partition(".")
-        if tail and head != o.name:
+        """属性名、业务事实名，或“对象.属性”（对象写名称或关系名，可以逐层写）。"""
+        way: list = []
+        while True:
+            head, _, tail = text.partition(".")
+            if not tail or head == o.name:
+                return self.own(o, tail or head, way, at)
             path = self.path(o, head)
             if path is None:
                 near = sorted({x for r in o.relations.values() for x in (r.name, r.object)})
                 raise views.invalid([schema.error(at, f"“{o.name}”没有相连的“{head}”", near)])
-            return self.own(self.p.object(path[-1].object), tail, path, at)
-        return self.own(o, tail or head, [], at)
+            way, o, text = [*way, *path], self.p.object(path[-1].object), tail
 
     def own(self, o: ObjectSpec, name: str, path: list, at: str) -> Field:
         self.ctx.require(o.name)
@@ -326,7 +328,7 @@ class Tools:
 
     def show(self, o: ObjectSpec, pk, many: bool, left: set[str]) -> dict:
         row = self.ctx.at.row(o.name, pk)
-        members = {n: x for n, x in self.ctx.at.values(o.name, row).items() if x not in (None, "")}
+        members = {n: x for n, x in self.ctx.at.values(o.name, row).items() if x != EMPTY}
         members |= {n: x for n, m in o.members.items() if m.list and (x := self.values(o, pk, Field([], o, n, member=m), []))}
         long = {n for n, x in members.items() if many and len(str(x)) > LONG}
         left |= long
