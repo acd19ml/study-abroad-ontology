@@ -29,7 +29,7 @@ NODE = {"ctx": "context", "vs": "value_stream", "flow": "flow", "cap": "capabili
 RULE_NODE = {"constraint": "constraint_rule", "calculation": "calculation_rule", "recognize": "recognize_rule", "enable": "enable_rule"}
 # 从终点看这条关系的说法：关系只写在起点，另一端由此展示
 INVERSE = {"context_of": "所在的范围", "flows": "所属价值流", "activities": "所在的业务流", "main_object": "以它为主对象的业务流",
-           "members": "所属对象", "identity": "用于标识", "capability": "包括的活动", "grants": "拥有它的系统角色", "permits": "调用它需要的权限", "activity_interface": "它实现的活动",
+           "members": "所属对象", "identity": "用于标识", "capability": "包括的活动", "grants": "拥有它的系统角色", "permits": "调用它需要的权限点", "activity_interface": "它实现的活动",
            "confirmed_by": "由它确认", "acts_on": "作用于它的活动", "reads": "参考它的活动", "creates": "创建它的活动",
            "writes": "写入它的活动", "removes": "删除它的活动", "transitions": "引起转换的活动", "emits": "产生它的活动",
            "trigger": "由它触发", "then": "发起它的策略", "constrains": "对它的约束", "protects": "保护它的规则",

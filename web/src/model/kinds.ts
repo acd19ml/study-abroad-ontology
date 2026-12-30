@@ -6,7 +6,7 @@ const ROLE: KindStyle = { line: "#7a9a2e", fill: "#f1f6e2", text: "#4f6a12" };
 const KIND_STYLE: Record<string, KindStyle> = {
   业务对象: { line: "#b4b4bb", fill: "#fff", text: "#6e6e73" }, 业务活动: { line: "#0a64d6", fill: "#e3eefc", text: "#0a4fa8" },
   规则: { line: "#e08a1e", fill: "#fff6ea", text: "#8a4b00" }, 业务事实: { line: "#2aa198", fill: "#dff3f1", text: "#0b5f57" },
-  角色: ROLE, 系统角色: ROLE, 权限: ROLE,  // “角色”见于早先保存的运行
+  角色: ROLE, 系统角色: ROLE, 权限点: ROLE, 权限: ROLE,  // “角色”“权限”见于早先保存的运行
   事件: WHEN, 策略: WHEN, 决策场景: CHOICE, 方案: CHOICE, 价值流: FLOW, 业务流: FLOW, 业务能力: FLOW, 限界上下文: FLOW, 扩展点: FLOW,
 };
 /** 节点的边、底、字三种颜色；没单列的类别用中性灰。紫色留给 AI。 */
@@ -20,7 +20,7 @@ export const ACTOR_STYLE: Record<string, { label: string; icon: string; color: s
 
 // 推理图的四列（从左到右：谁触发、做什么、按什么判断、作用于什么），未列出的类别放在最后一列。
 const COLUMN: Record<string, number> = {
-  价值流: 0, 业务流: 0, 业务能力: 0, 限界上下文: 0, 扩展点: 0, 角色: 0, 系统角色: 0, 权限: 0, 事件: 0, 策略: 0,
+  价值流: 0, 业务流: 0, 业务能力: 0, 限界上下文: 0, 扩展点: 0, 角色: 0, 系统角色: 0, 权限点: 0, 权限: 0, 事件: 0, 策略: 0,
   业务活动: 1, 决策场景: 1, 方案: 1, 规则: 2, 业务事实: 2,
 };
 export const columnOf = (kind?: string | null) => (kind ? COLUMN[kind] : undefined) ?? 3;

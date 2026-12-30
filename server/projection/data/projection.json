@@ -18438,560 +18438,560 @@
     "permission:application:abandon_application",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:abandon_application"
    ],
    [
     "permission:application:acknowledge_requirement_changes",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:acknowledge_requirement_changes"
    ],
    [
     "permission:application:change_target_round",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:change_target_round"
    ],
    [
     "permission:application:correct_submitted",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:correct_submitted"
    ],
    [
     "permission:application:mark_other_materials_final",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:mark_other_materials_final"
    ],
    [
     "permission:application:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:applicant_type_impact"
    ],
    [
     "permission:application:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:application_detail"
    ],
    [
     "permission:application:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:application_list"
    ],
    [
     "permission:application:record_checklist_confirmation",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:record_checklist_confirmation"
    ],
    [
     "permission:application:record_intention",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:record_intention"
    ],
    [
     "permission:application:record_submitted",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:record_submitted"
    ],
    [
     "permission:application:replace_checklist_material",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:replace_checklist_material"
    ],
    [
     "permission:application:restore_application",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:restore_application"
    ],
    [
     "permission:application:send_checklist",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:send_checklist"
    ],
    [
     "permission:application:undo_checklist_confirmation",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:undo_checklist_confirmation"
    ],
    [
     "permission:application:unmark_other_materials_final",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:unmark_other_materials_final"
    ],
    [
     "permission:conversation:use",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:answer_events"
    ],
    [
     "permission:conversation:use",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:ask"
    ],
    [
     "permission:conversation:use",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:conversation_compaction"
    ],
    [
     "permission:conversation:use",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:conversation_messages"
    ],
    [
     "permission:conversation:use",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:create_conversation"
    ],
    [
     "permission:conversation:use",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:hide_conversation"
    ],
    [
     "permission:conversation:use",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:list_conversations"
    ],
    [
     "permission:conversation:use",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:mark_run_wrong"
    ],
    [
     "permission:conversation:use",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:my_feedback"
    ],
    [
     "permission:conversation:use",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:rerun_answer"
    ],
    [
     "permission:conversation:use",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:resume_answer"
    ],
    [
     "permission:conversation:use",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:save_focus"
    ],
    [
     "permission:conversation:use",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:stop_answer"
    ],
    [
     "permission:file:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:file_content"
    ],
    [
     "permission:file:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:file_detail"
    ],
    [
     "permission:file:upload",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:upload_file"
    ],
    [
     "permission:program:confirm_conflict",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:confirm_conflict"
    ],
    [
     "permission:program:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:program_detail"
    ],
    [
     "permission:program:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:program_list"
    ],
    [
     "permission:program:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:sync_progress"
    ],
    [
     "permission:program:read_pending_causes",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:pending_causes"
    ],
    [
     "permission:program:record_manual_correction",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:record_manual_correction"
    ],
    [
     "permission:program:request_resync",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:request_resync"
    ],
    [
     "permission:program:verify_ai_requirement",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:verify_ai_requirement"
    ],
    [
     "permission:program:verify_requirement_item",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:verify_requirement_item"
    ],
    [
     "permission:ps:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:ps_of_application"
    ],
    [
     "permission:ps:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:ps_preview"
    ],
    [
     "permission:ps:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:ps_version_detail"
    ],
    [
     "permission:ps:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:ps_version_diff"
    ],
    [
     "permission:ps:record_final_confirmation",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:record_final_confirmation"
    ],
    [
     "permission:ps:record_student_review",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:record_student_review"
    ],
    [
     "permission:ps:undo_final_confirmation",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:undo_final_confirmation"
    ],
    [
     "permission:ps:undo_student_review",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:undo_student_review"
    ],
    [
     "permission:ps:upload_manual_draft",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:upload_manual_draft"
    ],
    [
     "permission:ps:upload_student_edit",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:upload_student_edit"
    ],
    [
     "permission:run:improve",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:evaluate_run"
    ],
    [
     "permission:run:improve",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:explain_lookup"
    ],
    [
     "permission:run:improve",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:find_definitions"
    ],
    [
     "permission:run:improve",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:mark_fixed"
    ],
    [
     "permission:run:improve",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:recheck_answer"
    ],
    [
     "permission:run:improve",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:save_attribution"
    ],
    [
     "permission:run:improve",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:save_exam"
    ],
    [
     "permission:run:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:attribution_list"
    ],
    [
     "permission:run:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:get_run"
    ],
    [
     "permission:run:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:list_runs"
    ],
    [
     "permission:run:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:notice_list"
    ],
    [
     "permission:run:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:question_stats"
    ],
    [
     "permission:run:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:run_thread"
    ],
    [
     "permission:run:reveal_run_actor",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:reveal_run_actor"
    ],
    [
     "permission:student:correct_background_fact",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:correct_background_fact"
    ],
    [
     "permission:student:correct_student",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:correct_student"
    ],
    [
     "permission:student:create_student",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:create_student"
    ],
    [
     "permission:student:extract_background_facts",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:discard_fact_extraction"
    ],
    [
     "permission:student:extract_background_facts",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:extract_background_facts"
    ],
    [
     "permission:student:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:fact_extraction"
    ],
    [
     "permission:student:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:student_detail"
    ],
    [
     "permission:student:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:student_list"
    ],
    [
     "permission:student:record_background_fact",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:record_background_fact"
    ],
    [
     "permission:task:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:task_status"
    ],
    [
     "permission:task:retry",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:task_pasted_text"
    ],
    [
     "permission:task:retry",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:task_retry"
    ],
    [
     "permission:workspace:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:changes"
    ],
    [
     "permission:workspace:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:locate_instance"
    ],
    [
     "permission:workspace:read",
     "允许",
     "permits",
-    "调用它需要的权限",
+    "调用它需要的权限点",
     "interface:workbench_items"
    ],
    [
@@ -34778,5 +34778,5 @@
    ]
   }
  ],
- "version": "model-v0+69d9465+dirty"
+ "version": "model-v0+8365492"
 }
