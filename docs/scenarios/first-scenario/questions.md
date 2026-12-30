@@ -1982,6 +1982,15 @@
 - 依据：[检索评测的调研](../../research/retrieval-evaluation.md)。
 - 影响：[语义服务](../../design/implementation/modules/ask_ai/semantic.md) 5.4～5.7；[运行观测](../../design/implementation/modules/platform/observe.md) 3.4.1；[工单 52](../../../.scratch/release1-delivery/issues/52-definition-retrieval.md)。
 
+## Q-337：元模型与白皮书不一致怎样处理
+
+- 状态：已解决（2026-12-30）。
+- 用户原话：“之前要同步的白皮书改了吗”；对 Agent 的建议答复：“都按建议”。
+- 结论：
+  1. 核对出的不一致登记为修订建议 C99～C101 并采纳，随白皮书下一版写入，写入前由用户审阅全文。其中“约束强度”从白皮书删去。
+  2. 修改元模型时，同时核对白皮书第 5、6 章和附录 A，写入元模型标准第 8 节。
+- 影响：[修订记录](../../whitepaper/revisions.md)、[元模型标准](../../standards/metamodel.md)。
+
 - 状态使用：待讨论、待负责人确认、已解决、已撤销。
 - 只有确认结论与依据已记录，并同步到对应产出物后，才标为已解决。
 - 问题编号用于文档跟踪，不作为正式业务模型元素 ID。
