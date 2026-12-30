@@ -63,5 +63,6 @@
 | [50](issues/50-test-data-states.md) | 测试环境：让虚构数据覆盖各种状态（走查用） | resolved（待走查） | — |
 | [51](issues/51-walkthrough-spot-and-steps.md) | 走查意见：抽查在详情中判断，工具写名称，出处不写进说明文字 | resolved（待走查；评测重跑在 11） | — |
 | [52](issues/52-definition-retrieval.md) | 查定义的检索：选型、实验、归因和评测（上线前） | resolved（待审阅、待走查；评测重跑在 11） | — |
+| [53](issues/53-retrieval-evaluation.md) | 检索评测：指标、重做比较、原因细分（上线前） | resolved（待确认标准答案；条数的比较在 11） | 52 |
 
 原定上线后的需求改到上线前（Q-304）。范围已确认，原型走查已通过（Q-305、Q-306），学生身份与英文姓名的业务语义模型变更已确认并在分支 `model/student-identity` 验证（Q-307），与代码同一次提交；第 6 步经用户同意跳过；现在讨论设计，失败与重试（Q-308）、上下文与缓存（Q-309）已定，运行记录（Q-310）已定，设计文档 `docs/design/implementation/modules/ask_ai/ask-ai-run.md` 待用户审阅；回答前检查全部规则、影响范围、会话中的变化已定（Q-314），见工单 45；归因和提问统计的设计待讨论。

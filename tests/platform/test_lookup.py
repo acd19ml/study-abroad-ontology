@@ -28,10 +28,17 @@ def looked(keyword, *found, kinds=None):
     (["act.seal"], [looked("封箱", kinds=["规则"])], [], "", "kinds"),
     (["act.seal"], [looked("打包")], [], "封箱", "keyword"),
     (["act.zbox"], [looked("箱子")], [], "", "cut"),
-    (["rule.max"], [looked("多重")], [], "太重怎么办", "wording"),
+    (["rule.max"], [looked("多重")], [], "太重怎么办", "alias"),
 ])
 def test_the_first_change_that_would_have_found_it_is_the_cause(want, searches, read, question, why):
     assert cause(SEM, want, searches, set(read), question) == why
+
+
+@pytest.mark.parametrize("others, why", [(3, "now"), (10, "cut"), (20, "wording")])  # 易碎品排在第 4、11、21
+def test_a_definition_that_shares_words_is_ranked_too_low_or_not_written_clearly(others, why):
+    nodes = {f"act.box{i}": ("箱子", "") for i in range(others)} | {"rule.fragile": ("易碎品", "箱子轻放"), "rule.other": ("天气", "")}
+    sem = Semantic({"nodes": {i: {"kind": "规则", "name": n, "aliases": [], "owner": None, "refs": [], "fields": {"definition": d}} for i, (n, d) in nodes.items()}, "edges": []}, "v")
+    assert cause(sem, ["rule.fragile"], [looked("箱子")], set(), None) == why
 
 
 def lookup_app(db):
@@ -56,17 +63,17 @@ def test_the_cause_of_a_missed_definition_is_worked_out_from_the_record_and_kept
     assert [x["id"] for x in op.get("/api/definitions", params={"q": "限重"}).json()["items"]][:1] == ["rule.max"]
     assert cons.get("/api/definitions", params={"q": "限重"}).status_code == 403
     got = op.get(f"/api/runs/{rid}/lookup", params={"want": "rule.max"}).json()
-    assert (got["cause"], got["keywords"], "别名" in got["does"]) == ("wording", ["多重"], True)
+    assert (got["cause"], got["keywords"], "别名" in got["does"]) == ("alias", ["多重"], True)
     assert op.get(f"/api/runs/{rid}/lookup", params={"want": "rule.none"}).status_code == 422
     put(op, rid, "attribution", {**CAUSE, "want": None}, 422)
     put(op, rid, "attribution", {**CAUSE, "want": "rule.none"}, 422)
     put(op, rid, "attribution", {**CAUSE, "want": "rule.max"})
     missed = case(op, rid)["missed"]
-    assert (missed["want"], missed["name"], missed["cause"], missed["keywords"]) == ("rule.max", "最大重量", "wording", ["多重"])
+    assert (missed["want"], missed["name"], missed["cause"], missed["keywords"]) == ("rule.max", "最大重量", "alias", ["多重"])
     [row] = op.get("/api/attributions").json()["items"]
-    assert row["missed"]["cause"] == "wording"
+    assert row["missed"]["cause"] == "alias"
     with psycopg.connect(app.state.db_url) as c:
-        assert export.lookups(c, lambda v: False) == [{"q": "多重", "want": ["rule.max"], "how": "paraphrase", "from": "feedback"}]
+        assert export.lookups(c, lambda v: False) == [{"q": "多重", "main": ["rule.max"], "related": [], "how": "paraphrase", "from": "feedback"}]
         assert export.lookups(c, lambda v: True) == []  # 还有代号的不导出
     put(op, rid, "attribution", {**CAUSE, "layer": "writing", "want": None})
     assert case(op, rid)["missed"] is None

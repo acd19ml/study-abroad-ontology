@@ -32,7 +32,7 @@ def write(conn, folder: Path, topics: Topics) -> list[Path]:
 
 
 def lookups(conn, leaks) -> list[dict]:
-    """确认过的“没有查到定义”，写成定义检索评测集的条目（语义服务设计 5.6）。关键词中还有代号或登记的名称的不导出。"""
-    return [{"q": q, "want": [want], "how": "paraphrase", "from": "feedback"} for q, want in conn.execute(
+    """确认过的“没有查到定义”，写成定义检索评测集的条目（语义服务设计 5.7）。关键词中还有代号或登记的名称的不导出。"""
+    return [{"q": q, "main": [want], "related": [], "how": "paraphrase", "from": "feedback"} for q, want in conn.execute(
         "SELECT DISTINCT k, missed->>'want' FROM run_attribution, jsonb_array_elements_text(missed->'keywords') k"
         " WHERE layer = 'retrieval' AND missed->>'want' <> 'data' ORDER BY 1") if not leaks(q)]

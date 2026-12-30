@@ -506,7 +506,7 @@
 | `scripts/env` | 本机的测试环境与生产环境（architecture.md 第 8 节）： | 命令 | 部署和开发人员 | — | scripts/env |
 | `scripts/environments.py` | 本机的测试环境与生产环境：各有自己的数据库、文件目录、账号、端口和进程，配置在 var/env/<环境>/（不入库） | 命令 | 部署和开发人员 | — | scripts/environments.py |
 | `scripts/export_exams.py` | 导出确认过的考题（observe.md 3.4）：uv run python scripts/export_exams.py 目录 | 命令 | 部署和开发人员 | — | scripts/export_exams.py |
-| `scripts/export_lookups.py` | 把归因中确认过的“没有查到定义”写成定义检索评测集的条目（语义服务设计 5.6）：uv run python scripts/export_lookups.py | 命令 | 部署和开发人员 | — | scripts/export_lookups.py |
+| `scripts/export_lookups.py` | 把归因中确认过的“没有查到定义”写成定义检索评测集的条目（语义服务设计 5.7）：uv run python scripts/export_lookups.py | 命令 | 部署和开发人员 | — | scripts/export_lookups.py |
 | `scripts/gate` | 合入门禁：一条命令跑完全部检查，任一拦截即退出非零 | 命令 | 部署和开发人员 | — | scripts/gate |
 | `scripts/gate.py` | 合入门禁 | 命令 | 部署和开发人员 | — | scripts/gate.py |
 | `scripts/install-hooks` | 把合入门禁装进本地提交前钩子（本项目不接持续集成） | 命令 | 部署和开发人员 | — | scripts/install-hooks |

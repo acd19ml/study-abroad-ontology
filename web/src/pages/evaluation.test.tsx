@@ -97,7 +97,7 @@ test("cause, exam and fix are confirmed one after another, starting from the dra
   let state: any = CASE;
   serve((m, p, body) => {
     if (p.startsWith("/api/definitions")) return { items: [{ id: "rule.max", name: "最大重量", kind: "规则", text: "一箱最重多少" }] };
-    if (p.startsWith("/api/runs/r1/lookup")) return { want: "rule.max", name: "最大重量", cause: "wording", keywords: ["多重"], said: "说法对不上", does: "给它补别名" };
+    if (p.startsWith("/api/runs/r1/lookup")) return { want: "rule.max", name: "最大重量", cause: "alias", keywords: ["多重"], said: "缺少这种说法", does: "给它补别名" };
     if (m === "PUT" && p.endsWith("r1/attribution")) state = { ...state, ...body, state: "settled" };
     if (m === "PUT" && p.endsWith("/exam")) state = { ...state, exam: { ...body, basis: [] } };
     if (p.endsWith("/recheck")) state = { ...state, recheck: { run_id: "r9", status: "completed" } };
@@ -114,7 +114,7 @@ test("cause, exam and fix are confirmed one after another, starting from the dra
   expect(next.hasAttribute("disabled")).toBe(true);  // 还没有写明应该找到哪个定义
   await userEvent.click(card.getByRole("combobox", { name: "应该找到哪个定义" }));
   await userEvent.click(await screen.findByText("最大重量（规则）"));
-  expect(await card.findByText("说法对不上")).toBeTruthy();
+  expect(await card.findByText("缺少这种说法")).toBeTruthy();
   expect(card.getByText("给它补别名")).toBeTruthy();
   expect(card.getByText("当时用的关键词：多重")).toBeTruthy();
   await userEvent.click(card.getByRole("button", { name: "确认，下一步写考题" }));

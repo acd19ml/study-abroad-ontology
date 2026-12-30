@@ -115,6 +115,10 @@ class Semantic:
         """自己的名称或别名中含有这个词；所属对象的名称不算。"""
         return any(q.lower() in x.lower() for x in (self.nodes[i]["name"], *self.nodes[i]["aliases"]))
 
+    def shares(self, i: str, q: str) -> bool:
+        """名称、别名、说明中有没有与这个词相同的词。"""
+        return bool(bigrams(q) & set().union(*self.idx[i]))
+
     def _exact(self, i: str, q: str) -> tuple[int, str] | None:
         n = self.nodes[i]
         if i == q:

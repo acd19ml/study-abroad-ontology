@@ -1,92 +1,155 @@
-# 定义检索的评测集（Q-335）。状态：草稿，标准答案待用户确认。
-# 只写说法和应找到的定义，不写真实学生资料。标注时没有看候选算法的结果。
-# q：search_definition 收到的关键词。want：找到其中任一个即算找到；空表示业务语义模型中没有这个定义，或问的是业务数据。
-# how：literal 与名称部分相同；paraphrase 说法不同、意思相同；describe 用一句话描述；none 不应找到。
-# from：run 测试环境中 AI 实际搜索过；user 用户原话中的说法；draft Agent 拟写。
+# 定义检索的评测集（Q-335、Q-336）。状态：草稿，由 Agent 标注，标准答案待用户确认。
+# 只写说法和应找到的定义，不写真实学生资料。标注的规则见语义服务设计 5.4。
+# q：search_definition 收到的关键词。
+# main：正是要找的，读其中任一个就能回答；空表示业务语义模型中没有这个定义，或问的是业务数据。
+# related：有关系，只读它不够回答。
+# how：literal 与名称或别名部分相同；paraphrase 说法不同、意思相同；describe 用一句话描述；none 没有对应的定义。
+# from：run 测试环境中 AI 实际搜索过；user 用户原话中的说法；draft Agent 拟写；feedback 由归因得来。
 queries:
-  # ---- literal
-  - {q: 递交, want: [act.apply.record_submitted, fact.apply.ready_to_submit, cap.apply.submission, evt.apply.application_submitted], how: literal, from: run}
-  - {q: 达标, want: [fact.apply.eligibility, act.apply.judge_eligibility], how: literal, from: run}
-  - {q: 签约, want: [cap.apply.contract], how: literal, from: run}
-  - {q: PS 字数要求, want: [term.apply.t47, obj.apply.program_requirement/ps_word_limit], how: literal, from: run}
-  - {q: 字数上限, want: [term.apply.t47, obj.apply.program_requirement/ps_word_limit], how: literal, from: run}
-  - {q: 不编造, want: [rule.apply.no_fabrication], how: literal, from: run}
-  - {q: 本地学生, want: [obj.apply.student/applicant_type, rule.apply.by_applicant, obj.apply.application_round/applicant_scope], how: literal, from: run}
-  - {q: 起草, want: [act.apply.draft_ps], how: literal, from: draft}
-  - {q: 材料清单, want: [obj.apply.material_checklist, term.apply.t17], how: literal, from: user}
-  - {q: 更换材料, want: [act.apply.replace_checklist_material], how: literal, from: user}
-  - {q: 学生已核对, want: [act.apply.record_student_review, obj.apply.ps_version/student_reviewed_on], how: literal, from: user}
-  - {q: 学生已定稿, want: [act.apply.record_final_confirmation, term.apply.t48], how: literal, from: user}
-  - {q: 未达标还能申请吗, want: [scn.apply.not_eligible, act.apply.record_continue_decision, term.apply.t49], how: literal, from: user}
-  - {q: 放弃申请, want: [act.apply.abandon_application], how: literal, from: user}
-  - {q: 恢复已放弃的申请, want: [act.apply.restore_application], how: literal, from: draft}
-  - {q: 语言成绩, want: [obj.apply.language_score_requirement, term.apply.t59], how: literal, from: user}
-  - {q: 成绩有效期, want: [obj.apply.language_score_requirement/validity], how: literal, from: draft}
-  - {q: 重名学生, want: [rule.apply.same_name_needs_distinction, obj.apply.student/distinction], how: literal, from: user}
-  - {q: 同步官网, want: [pol.apply.monthly_sync, act.apply.sync_official_site, act.apply.request_resync], how: literal, from: user}
-  - {q: 要求冲突, want: [fact.apply.requirement_in_conflict, obj.apply.requirement_conflict, evt.apply.conflict_found], how: literal, from: draft}
-  - {q: 目标批次截止, want: [fact.apply.round_window, obj.apply.application_round/closes_on], how: literal, from: draft}
-  - {q: 超字数, want: [fact.apply.ps_over_limit, rule.apply.over_limit_not_pass], how: literal, from: draft}
-  - {q: 上传稿件, want: [act.apply.upload_manual_draft, act.apply.upload_student_edit], how: literal, from: draft}
-  - {q: 推荐信, want: [cap.apply.recommendation_letter, term.apply.t37], how: literal, from: draft}
-  - {q: 录取, want: [term.apply.t51, act.apply.record_result, obj.apply.application/result], how: literal, from: user}
-  - {q: 面试, want: [obj.apply.program_requirement/interview, cap.apply.interview], how: literal, from: draft}
-  # ---- paraphrase
-  - {q: 提交申请, want: [act.apply.record_submitted, evt.apply.application_submitted, fact.apply.ready_to_submit], how: paraphrase, from: user}
-  - {q: 可以提交了吗, want: [fact.apply.ready_to_submit, rule.apply.checklist_before_submit], how: paraphrase, from: draft}
-  - {q: 投递, want: [act.apply.record_submitted, evt.apply.application_submitted, cap.apply.submission], how: paraphrase, from: user}
-  - {q: 交了之后还能改吗, want: [rule.apply.no_edit_after_submit], how: paraphrase, from: draft}
-  - {q: 误点了已提交, want: [act.apply.correct_submitted, obj.apply.application_submit_correction], how: paraphrase, from: draft}
-  - {q: DDL, want: [term.apply.t46, obj.apply.application_round/closes_on], how: paraphrase, from: draft}
-  - {q: 最晚什么时候交, want: [term.apply.t46, obj.apply.application_round/closes_on, fact.apply.round_window], how: paraphrase, from: draft}
-  - {q: 换一轮申请, want: [act.apply.change_target_round], how: paraphrase, from: draft}
-  - {q: 门槛, want: [term.apply.t10, obj.apply.program_requirement/min_requirements, fact.apply.eligibility], how: paraphrase, from: draft}
-  - {q: 够不够格, want: [fact.apply.eligibility, act.apply.judge_eligibility], how: paraphrase, from: draft}
-  - {q: 个人陈述, want: [obj.apply.ps_document, act.apply.draft_ps, flow.apply.ps_preparation], how: paraphrase, from: draft}
-  - {q: 文书篇幅, want: [term.apply.t47, obj.apply.document_requirement/length_limit, obj.apply.program_requirement/ps_word_limit], how: paraphrase, from: draft}
-  - {q: 写太长了, want: [fact.apply.ps_over_limit, rule.apply.over_limit_not_pass], how: paraphrase, from: draft}
-  - {q: 不想申了, want: [act.apply.abandon_application, plan.apply.stop_applying], how: paraphrase, from: draft}
-  - {q: 雅思, want: [obj.apply.language_score_requirement, term.apply.t59, obj.apply.program_requirement/language_requirement], how: paraphrase, from: user}
-  - {q: 香港永久居民, want: [obj.apply.student/applicant_type, rule.apply.by_applicant], how: paraphrase, from: user}
-  - {q: 网上填的和官网不一样, want: [obj.apply.requirement_conflict, act.apply.confirm_conflict, fact.apply.requirement_in_conflict], how: paraphrase, from: draft}
-  - {q: 官网改了要求, want: [evt.apply.requirement_changed, obj.apply.requirement_change, term.apply.t44], how: paraphrase, from: draft}
-  - {q: 谁负责这个学生, want: [obj.apply.student/responsible_consultant], how: paraphrase, from: draft}
-  - {q: 费用多少, want: [obj.apply.program_requirement/tuition_fee, obj.apply.program_requirement/application_fee], how: paraphrase, from: draft}
-  - {q: 押金, want: [obj.apply.program_requirement/admission_deposit], how: paraphrase, from: draft}
-  - {q: 先修课程, want: [obj.apply.program_requirement/pre_entry_courses], how: paraphrase, from: user}
-  - {q: 毕业要修多少分, want: [obj.apply.program_requirement/credits], how: paraphrase, from: draft}
-  - {q: 上课用什么语言, want: [obj.apply.program_requirement/teaching_language], how: paraphrase, from: draft}
-  - {q: 学生经历, want: [obj.apply.background_fact, term.apply.t53], how: paraphrase, from: user}
-  - {q: 语音转文字的口述, want: [obj.apply.background_source_text, act.apply.extract_background_facts, term.apply.t54], how: paraphrase, from: user}
-  - {q: 还要问学生什么, want: [obj.apply.followup_list, act.apply.generate_followup_list], how: paraphrase, from: draft}
-  - {q: 人工改过的要求, want: [obj.apply.manual_correction, term.apply.t43, act.apply.record_manual_correction], how: paraphrase, from: draft}
-  - {q: 先写哪一份, want: [rule.apply.ps_priority], how: paraphrase, from: draft}
-  - {q: 找工作, want: [cap.apply.career_service, term.apply.t22], how: paraphrase, from: draft}
-  - {q: 简历, want: [cap.apply.cv], how: paraphrase, from: user}
-  - {q: 通知书下来了, want: [act.apply.record_result, term.apply.t51, cap.apply.post_offer, obj.apply.application/result], how: paraphrase, from: draft}
-  - {q: 今天要做什么, want: [term.apply.t41, obj.apply.reminder, tool.apply.workbench_items], how: paraphrase, from: draft}
-  # ---- describe
-  - {q: 所有材料都定稿以后还差什么才能交, want: [fact.apply.ready_to_submit, fact.apply.materials_finalized, fact.apply.checklist_all_confirmed], how: describe, from: draft}
-  - {q: 官网没有写字数要求时怎么办, want: [fact.apply.ps_limit_usable, rule.apply.no_fabrication, obj.apply.program_requirement/ps_limit_certainty, obj.apply.pending_requirement_item], how: describe, from: run}
-  - {q: 学生自己改的稿子没有通过检查谁来改, want: [scn.apply.student_edit_failed, rule.apply.recognize_student_edit_failed], how: describe, from: draft}
-  - {q: 客户逐项确认递交前的材料, want: [act.apply.record_checklist_confirmation, term.apply.t16, obj.apply.checklist_item], how: describe, from: draft}
-  - {q: 稿件里写了学生没有说过的经历, want: [rule.apply.unverified_detail], how: describe, from: user}
-  - {q: 能不能参考其他学生写过的文书, want: [rule.apply.no_other_students], how: describe, from: draft}
-  - {q: 没有录取过类似学生是不是就不能申请, want: [rule.apply.no_case_no_problem], how: describe, from: draft}
-  - {q: 字符数和词数怎么算, want: [rule.apply.count_algorithm, ext.apply.count], how: describe, from: draft}
-  - {q: 递交以后又考了更高的雅思分数, want: [pol.apply.language_score_supplement], how: describe, from: user}
-  - {q: 两份材料里的时间对不上, want: [act.apply.resolve_material_conflict, rule.apply.material_conflict], how: describe, from: draft}
-  - {q: 一个项目有几个方向可以都报吗, want: [rule.apply.one_stream, obj.apply.application/selected_stream, term.apply.t09], how: describe, from: draft}
-  - {q: 学生不会用系统时怎么记录他确认了终稿, want: [act.apply.record_final_confirmation, term.apply.t48], how: describe, from: user}
-  - {q: 按截止时间排列手上的申请, want: [rule.apply.timeline_order, term.apply.t12], how: describe, from: draft}
-  - {q: 只能由顾问自己核实的要求项, want: [fact.apply.pending_needs_consultant, act.apply.verify_requirement_item, obj.apply.pending_requirement_item], how: describe, from: draft}
-  # ---- none
-  - {q: 申请 3, want: [], how: none, from: run}
-  - {q: 学生-a49e42, want: [], how: none, from: draft}
-  - {q: 香港城市大学, want: [], how: none, from: draft}
-  - {q: 今年签了多少客户, want: [], how: none, from: run}
-  - {q: 宿舍, want: [], how: none, from: draft}
-  - {q: 签证办理, want: [], how: none, from: draft}
-  - {q: 退款, want: [], how: none, from: draft}
-  - {q: 天气, want: [], how: none, from: draft}
-  - {q: 机票, want: [], how: none, from: draft}
+  # 字面相同
+  - {q: "递交", main: [act.apply.record_submitted, term.apply.t62], related: [fact.apply.ready_to_submit, cap.apply.submission, evt.apply.application_submitted, term.apply.t16, fact.apply.not_submitted, rule.apply.checklist_before_submit], how: literal, from: run}
+  - {q: "达标", main: [fact.apply.eligibility, act.apply.judge_eligibility], related: [term.apply.t10, rule.apply.no_manual_eligible, pol.apply.rejudge_eligibility, scn.apply.not_eligible, obj.apply.application/ineligible_reason], how: literal, from: run}
+  - {q: "签约", main: [cap.apply.contract], related: [cap.apply.presales, vs.apply.full_service], how: literal, from: run}
+  - {q: "PS 字数要求", main: [term.apply.t47, obj.apply.program_requirement/ps_word_limit], related: [obj.apply.program_requirement/ps_point_word_limit, fact.apply.ps_limit_usable, obj.apply.program_requirement/ps_limit_certainty, obj.apply.program_requirement/ps_char_limit, act.apply.check_ps], how: literal, from: run}
+  - {q: "字数上限", main: [term.apply.t47, obj.apply.program_requirement/ps_word_limit], related: [obj.apply.program_requirement/ps_point_word_limit, obj.apply.program_requirement/ps_char_limit, fact.apply.ps_over_limit, rule.apply.over_limit_not_pass, obj.apply.document_requirement/length_limit, act.apply.check_ps], how: literal, from: run}
+  - {q: "不编造", main: [rule.apply.no_fabrication], related: [rule.apply.unverified_detail, act.apply.draft_ps, act.apply.extract_background_facts, act.apply.generate_followup_list], how: literal, from: run}
+  - {q: "本地学生", main: [obj.apply.student/applicant_type], related: [rule.apply.by_applicant, obj.apply.application_round/applicant_scope, ext.apply.split_by_applicant, fact.apply.round_suits_student, obj.apply.program_requirement/non_local_limits, act.apply.correct_student, rule.apply.round_for_applicant], how: literal, from: run}
+  - {q: "起草", main: [act.apply.draft_ps], related: [act.apply.draft_school_email, plan.apply.ai_revises], how: literal, from: draft}
+  - {q: "材料清单", main: [obj.apply.material_checklist, term.apply.t17], related: [term.apply.t25, term.apply.t26, act.apply.send_checklist, obj.apply.checklist_item, obj.apply.requirement_material, act.apply.record_checklist_confirmation], how: literal, from: user}
+  - {q: "更换材料", main: [act.apply.replace_checklist_material], related: [act.apply.refresh_checklist_ps, act.apply.unmark_other_materials_final], how: literal, from: user}
+  - {q: "学生已核对", main: [act.apply.record_student_review, obj.apply.ps_version/student_reviewed_on], related: [act.apply.undo_student_review, term.apply.t31], how: literal, from: user}
+  - {q: "学生已定稿", main: [act.apply.record_final_confirmation, term.apply.t48], related: [evt.apply.ps_final_confirmed, fact.apply.reviewed_ps, term.apply.t35], how: literal, from: user}
+  - {q: "未达标还能申请吗", main: [scn.apply.not_eligible, act.apply.record_continue_decision, term.apply.t49, rule.apply.no_manual_eligible], related: [plan.apply.continue_anyway, fact.apply.eligibility, obj.apply.application/still_apply_confirmed_on, rule.apply.enable_continue_anyway, rule.apply.recognize_not_eligible], how: literal, from: user}
+  - {q: "放弃申请", main: [act.apply.abandon_application], related: [rule.apply.no_abandon_after_submit, plan.apply.stop_applying, act.apply.restore_application, obj.apply.application/status, rule.apply.enable_stop_applying, scn.apply.not_eligible], how: literal, from: user}
+  - {q: "恢复已放弃的申请", main: [act.apply.restore_application], related: [evt.apply.application_restored, pol.apply.remind_on_restore, act.apply.abandon_application, term.apply.t18], how: literal, from: draft}
+  - {q: "语言成绩", main: [obj.apply.language_score_requirement, term.apply.t59, obj.apply.program_requirement/language_requirement], related: [obj.apply.program_requirement/language_need, pol.apply.language_score_supplement, obj.apply.background_fact/score_type, obj.apply.language_score_requirement/exam, obj.apply.language_score_requirement/min_score, obj.apply.language_score_requirement/validity, rule.apply.score_needs_file, term.apply.t20, cap.apply.language], how: literal, from: user}
+  - {q: "成绩有效期", main: [obj.apply.language_score_requirement/validity], related: [obj.apply.background_fact/test_date, obj.apply.language_score_requirement, term.apply.t59], how: literal, from: draft}
+  - {q: "重名学生", main: [rule.apply.same_name_needs_distinction, obj.apply.student/distinction], related: [act.apply.create_student, obj.apply.student/name], how: literal, from: user}
+  - {q: "同步官网", main: [pol.apply.monthly_sync, term.apply.t45, act.apply.sync_official_site], related: [act.apply.request_resync, pol.apply.sync_on_request, term.apply.t44, pol.apply.fetch_on_new_program, evt.apply.resync_requested], how: literal, from: user}
+  - {q: "要求冲突", main: [obj.apply.requirement_conflict, fact.apply.requirement_in_conflict], related: [evt.apply.conflict_found, act.apply.confirm_conflict, rule.apply.update_correction_needs_value, obj.apply.requirement_conflict/item, obj.apply.requirement_conflict/sources_and_times, obj.apply.requirement_conflict/human_confirmation], how: literal, from: draft}
+  - {q: "目标批次截止", main: [fact.apply.round_window, obj.apply.application_round/closes_on, term.apply.t46], related: [term.apply.t57, obj.apply.application_round, obj.apply.application_round/rolling, act.apply.change_target_round], how: literal, from: draft}
+  - {q: "超字数", main: [fact.apply.ps_over_limit, rule.apply.over_limit_not_pass], related: [act.apply.check_ps, term.apply.t47, pol.apply.check_on_counts, obj.apply.program_requirement/ps_word_limit, obj.apply.program_requirement/ps_char_limit], how: literal, from: draft}
+  - {q: "上传稿件", main: [act.apply.upload_manual_draft, act.apply.upload_student_edit], related: [obj.apply.ps_version, term.apply.t50, obj.apply.ps_version/origin], how: literal, from: draft}
+  - {q: "推荐信", main: [cap.apply.recommendation_letter, term.apply.t37], related: [term.apply.t04, obj.apply.requirement_material/copies, obj.apply.other_document], how: literal, from: draft}
+  - {q: "录取", main: [term.apply.t51, act.apply.record_result, obj.apply.application/result], related: [cap.apply.post_offer, term.apply.t18, obj.apply.program_requirement/admission_deposit], how: literal, from: user}
+  - {q: "面试", main: [obj.apply.program_requirement/interview, cap.apply.interview], related: [term.apply.t21, obj.apply.application_progress, obj.apply.application_progress/content], how: literal, from: draft}
+  - {q: "提交申请", main: [act.apply.record_submitted, term.apply.t62], related: [evt.apply.application_submitted, fact.apply.ready_to_submit, cap.apply.submission], how: literal, from: user}
+  - {q: "投递", main: [act.apply.record_submitted, term.apply.t62], related: [evt.apply.application_submitted, cap.apply.submission, term.apply.t23, fact.apply.ready_to_submit, rule.apply.checklist_before_submit, term.apply.t16], how: literal, from: user}
+  - {q: "区分不同申请季", main: [obj.apply.program_requirement/season], related: [obj.apply.program_requirement], how: literal, from: user}
+  # 说法不同
+  - {q: "可以提交了吗", main: [fact.apply.ready_to_submit, rule.apply.checklist_before_submit, term.apply.t18], related: [fact.apply.checklist_all_confirmed, fact.apply.materials_finalized, act.apply.record_submitted, act.apply.record_checklist_confirmation], how: paraphrase, from: draft}
+  - {q: "交了之后还能改吗", main: [rule.apply.no_edit_after_submit], related: [act.apply.correct_submitted, act.apply.draft_school_email, act.apply.replace_checklist_material, obj.apply.application_submit_correction], how: paraphrase, from: draft}
+  - {q: "误点了已提交", main: [act.apply.correct_submitted], related: [obj.apply.application_submit_correction, evt.apply.submission_corrected, obj.apply.application_submit_correction/reason, act.apply.record_submitted], how: paraphrase, from: draft}
+  - {q: "DDL", main: [term.apply.t46, obj.apply.application_round/closes_on], related: [fact.apply.round_window], how: paraphrase, from: draft}
+  - {q: "最晚什么时候交", main: [term.apply.t46, obj.apply.application_round/closes_on], related: [fact.apply.round_window, term.apply.t12], how: paraphrase, from: draft}
+  - {q: "换一轮申请", main: [act.apply.change_target_round], related: [term.apply.t57, obj.apply.application_round, term.apply.t56], how: paraphrase, from: draft}
+  - {q: "门槛", main: [term.apply.t10, obj.apply.program_requirement/min_requirements], related: [fact.apply.eligibility, obj.apply.min_condition_item, obj.apply.program_requirement/general_requirements, rule.apply.min_condition_official_only, obj.apply.min_condition_item/min_value, obj.apply.min_condition_item/score_item, obj.apply.program_requirement/language_requirement], how: paraphrase, from: draft}
+  - {q: "够不够格", main: [fact.apply.eligibility, act.apply.judge_eligibility], related: [term.apply.t10, term.apply.t08, obj.apply.program_requirement/min_requirements], how: paraphrase, from: draft}
+  - {q: "个人陈述", main: [obj.apply.ps_document, term.apply.t33], related: [act.apply.draft_ps, flow.apply.ps_preparation, obj.apply.ps_version], how: paraphrase, from: draft}
+  - {q: "文书篇幅", main: [term.apply.t47, obj.apply.document_requirement/length_limit], related: [obj.apply.program_requirement/ps_word_limit, obj.apply.document_requirement, term.apply.t60], how: paraphrase, from: draft}
+  - {q: "写太长了", main: [fact.apply.ps_over_limit, rule.apply.over_limit_not_pass], related: [act.apply.check_ps, term.apply.t47, obj.apply.program_requirement/ps_word_limit, obj.apply.document_requirement/length_limit], how: paraphrase, from: draft}
+  - {q: "不想申了", main: [act.apply.abandon_application], related: [plan.apply.stop_applying, rule.apply.no_abandon_after_submit, rule.apply.enable_stop_applying], how: paraphrase, from: draft}
+  - {q: "雅思", main: [obj.apply.language_score_requirement, term.apply.t59, obj.apply.program_requirement/language_requirement], related: [rule.apply.score_needs_file, ext.apply.transcript_template, obj.apply.language_score_requirement/exam, obj.apply.language_score_requirement/min_score, cap.apply.language, term.apply.t20], how: paraphrase, from: user}
+  - {q: "香港永久居民", main: [obj.apply.student/applicant_type], related: [rule.apply.by_applicant, obj.apply.application_round/applicant_scope, ext.apply.split_by_applicant, obj.apply.program_requirement/non_local_limits], how: paraphrase, from: user}
+  - {q: "网上填的和官网不一样", main: [obj.apply.requirement_conflict, act.apply.confirm_conflict], related: [fact.apply.requirement_in_conflict, act.apply.record_manual_correction, term.apply.t52, term.apply.t43, rule.apply.update_correction_needs_value, rule.apply.sync_keeps_manual_correction], how: paraphrase, from: draft}
+  - {q: "官网改了要求", main: [obj.apply.requirement_change, term.apply.t44], related: [evt.apply.requirement_changed, act.apply.sync_official_site, act.apply.acknowledge_requirement_changes, act.apply.request_resync, rule.apply.sync_keeps_manual_correction, pol.apply.recheck_on_limit_change], how: paraphrase, from: draft}
+  - {q: "谁负责这个学生", main: [obj.apply.student/responsible_consultant], related: [], how: paraphrase, from: draft}
+  - {q: "费用多少", main: [obj.apply.program_requirement/tuition_fee], related: [obj.apply.program_requirement/application_fee, obj.apply.program_requirement/admission_deposit, cap.apply.contract], how: paraphrase, from: draft}
+  - {q: "押金", main: [obj.apply.program_requirement/admission_deposit], related: [obj.apply.program_requirement/application_fee], how: paraphrase, from: draft}
+  - {q: "先修课程", main: [obj.apply.program_requirement/pre_entry_courses], related: [], how: paraphrase, from: user}
+  - {q: "毕业要修多少分", main: [obj.apply.program_requirement/credits], related: [], how: paraphrase, from: draft}
+  - {q: "上课用什么语言", main: [obj.apply.program_requirement/teaching_language], related: [], how: paraphrase, from: draft}
+  - {q: "学生经历", main: [obj.apply.background_fact, term.apply.t53], related: [term.apply.t27, cap.apply.background_facts, act.apply.record_background_fact, act.apply.extract_background_facts], how: paraphrase, from: user}
+  - {q: "语音转文字的口述", main: [obj.apply.background_source_text, term.apply.t54], related: [act.apply.extract_background_facts, obj.apply.background_source_text/text, ext.apply.ai_extract_background_facts, act.apply.record_background_fact], how: paraphrase, from: user}
+  - {q: "还要问学生什么", main: [obj.apply.followup_list, act.apply.generate_followup_list], related: [obj.apply.followup_list/items], how: paraphrase, from: draft}
+  - {q: "人工改过的要求", main: [obj.apply.manual_correction, term.apply.t43], related: [act.apply.record_manual_correction, rule.apply.sync_keeps_manual_correction, obj.apply.manual_correction/corrected_item, act.apply.confirm_conflict], how: paraphrase, from: draft}
+  - {q: "先写哪一份", main: [rule.apply.ps_priority], related: [rule.apply.timeline_order], how: paraphrase, from: draft}
+  - {q: "找工作", main: [cap.apply.career_service, term.apply.t22], related: [obj.apply.program_requirement/career_prospects, term.apply.t23, term.apply.t24, cap.apply.career_exploration], how: paraphrase, from: draft}
+  - {q: "简历", main: [cap.apply.cv], related: [obj.apply.other_document], how: paraphrase, from: user}
+  - {q: "通知书下来了", main: [act.apply.record_result, term.apply.t51, obj.apply.application/result], related: [cap.apply.post_offer, cap.apply.school_mail], how: paraphrase, from: draft}
+  - {q: "今天要做什么", main: [term.apply.t41, tool.apply.workbench_items], related: [obj.apply.reminder], how: paraphrase, from: draft}
+  - {q: "雅思成绩单", main: [ext.apply.transcript_template, rule.apply.score_needs_file], related: [obj.apply.background_fact/report_number, obj.apply.client_material, obj.apply.background_source_text/file, act.apply.extract_background_facts, obj.apply.client_material/material_name], how: paraphrase, from: user}
+  - {q: "等待结果", main: [obj.apply.application/result, term.apply.t51], related: [act.apply.record_result, term.apply.t18, obj.apply.application_round/results_on], how: paraphrase, from: user}
+  - {q: "上传后自动计数", main: [ext.apply.count, rule.apply.count_algorithm], related: [evt.apply.ps_counts_recorded, pol.apply.check_on_counts, obj.apply.ps_version/word_count, obj.apply.ps_version/char_count, obj.apply.ps_answer/word_count], how: paraphrase, from: user}
+  - {q: "按国家和学校分类", main: [obj.apply.school/region], related: [obj.apply.school, obj.apply.school/school_name], how: paraphrase, from: user}
+  - {q: "每个批次都有申请窗口", main: [obj.apply.application_round, term.apply.t56], related: [fact.apply.round_window, obj.apply.application_round/opens_on, obj.apply.application_round/closes_on, term.apply.t57, term.apply.t46, obj.apply.application_round/round_name], how: paraphrase, from: user}
+  - {q: "发邮件向学校说明", main: [act.apply.draft_school_email], related: [pol.apply.language_score_supplement, obj.apply.program_requirement/contact_email], how: paraphrase, from: user}
+  - {q: "在网申里补充语言成绩", main: [pol.apply.language_score_supplement], related: [act.apply.draft_school_email, term.apply.t52], how: paraphrase, from: user}
+  - {q: "学生直接自己改稿", main: [term.apply.t50, act.apply.upload_student_edit], related: [scn.apply.student_edit_failed, plan.apply.student_reedits, obj.apply.ps_version/origin, rule.apply.enable_student_reedits, rule.apply.student_edit_content_hint, rule.apply.recognize_student_edit_failed], how: paraphrase, from: user}
+  - {q: "学生反馈哪里不足", main: [act.apply.revise_ps], related: [act.apply.handle_check_comments, obj.apply.check_comment], how: paraphrase, from: user}
+  - {q: "推荐雅思老师", main: [cap.apply.language, term.apply.t20], related: [obj.apply.language_followup], how: paraphrase, from: user}
+  - {q: "监控申请邮箱里的学校邮件", main: [cap.apply.school_mail], related: [term.apply.t40, term.apply.t38, cap.apply.mailbox], how: paraphrase, from: user}
+  - {q: "收集申请基础材料", main: [term.apply.t26, obj.apply.client_material, obj.apply.client_material/material_name], related: [term.apply.t27, flow.apply.background, obj.apply.student/study_status], how: paraphrase, from: user}
+  - {q: "匹配适合的项目", main: [act.apply.recommend_programs], related: [obj.apply.program_recommendation, obj.apply.program_recommendation/fit, cap.apply.school_planning, term.apply.t07, term.apply.t11, term.apply.t06, flow.apply.school_planning], how: paraphrase, from: user}
+  - {q: "绩点", main: [obj.apply.program_requirement/min_requirements, term.apply.t10, obj.apply.min_condition_item], related: [obj.apply.background_fact/score_item, obj.apply.min_condition_item/score_item, obj.apply.background_fact/score], how: paraphrase, from: draft}
+  - {q: "免语言", main: [obj.apply.program_requirement/language_exemption], related: [obj.apply.program_requirement/language_need], how: paraphrase, from: draft}
+  - {q: "小分要求", main: [obj.apply.language_score_requirement/min_score], related: [obj.apply.language_score_requirement, obj.apply.min_condition_item, obj.apply.program_requirement/language_requirement, term.apply.t59, obj.apply.program_requirement/min_requirements], how: paraphrase, from: draft}
+  - {q: "内地学生有什么限制", main: [obj.apply.program_requirement/non_local_limits], related: [obj.apply.student/applicant_type, rule.apply.by_applicant], how: paraphrase, from: draft}
+  - {q: "什么时候出结果", main: [obj.apply.application_round/results_on], related: [], how: paraphrase, from: draft}
+  - {q: "几号开放申请", main: [obj.apply.application_round/opens_on], related: [fact.apply.round_window, obj.apply.application_round, term.apply.t56], how: paraphrase, from: draft}
+  - {q: "读几年", main: [obj.apply.program_requirement/study_mode], related: [], how: paraphrase, from: draft}
+  - {q: "毕业后能做什么工作", main: [obj.apply.program_requirement/career_prospects], related: [cap.apply.career_service, term.apply.t22], how: paraphrase, from: draft}
+  - {q: "这条要求是从哪里来的", main: [obj.apply.requirement_item_source], related: [obj.apply.requirement_item_source/source_page, obj.apply.requirement_item_source/quote, term.apply.t61, obj.apply.requirement_item_source/source_scope, rule.apply.official_source_only, obj.apply.program_requirement/obtained_by], how: paraphrase, from: draft}
+  - {q: "AI 抽的要求谁来核对", main: [act.apply.verify_ai_requirement], related: [evt.apply.requirement_verified, act.apply.ai_extract_requirement, ext.apply.ai_extract_requirement, act.apply.verify_requirement_item, obj.apply.program_requirement/obtained_by, obj.apply.pending_requirement_item/cause, fact.apply.pending_needs_consultant], how: paraphrase, from: draft}
+  - {q: "撤回客户确认", main: [act.apply.undo_checklist_confirmation], related: [act.apply.undo_final_confirmation, act.apply.undo_student_review, act.apply.record_checklist_confirmation, obj.apply.checklist_item/confirmed_on], how: paraphrase, from: draft}
+  - {q: "网申密码", main: [term.apply.t39], related: [cap.apply.mailbox, term.apply.t52], how: paraphrase, from: draft}
+  - {q: "要几封推荐信", main: [obj.apply.requirement_material/copies], related: [obj.apply.requirement_material, cap.apply.recommendation_letter], how: paraphrase, from: draft}
+  - {q: "这份材料是必须交的吗", main: [obj.apply.requirement_material/necessity, obj.apply.document_requirement/necessity], related: [obj.apply.requirement_material], how: paraphrase, from: draft}
+  - {q: "写作题目", main: [obj.apply.program_requirement/ps_points, obj.apply.document_requirement/points], related: [obj.apply.program_requirement/ps_answer_mode, obj.apply.ps_answer, obj.apply.document_requirement], how: paraphrase, from: draft}
+  - {q: "每道题限多少字", main: [obj.apply.program_requirement/ps_point_word_limit], related: [obj.apply.program_requirement/ps_answer_mode, obj.apply.ps_answer, obj.apply.ps_answer/word_count], how: paraphrase, from: draft}
+  - {q: "换顾问", main: [obj.apply.student/responsible_consultant], related: [], how: paraphrase, from: draft}
+  - {q: "学生名字写错了", main: [act.apply.correct_student], related: [obj.apply.student/name, obj.apply.student/given_name_en], how: paraphrase, from: draft}
+  - {q: "应届还是往届", main: [obj.apply.student/study_status], related: [term.apply.t01], how: paraphrase, from: draft}
+  - {q: "拒信", main: [act.apply.record_result, term.apply.t51, obj.apply.application/result], related: [cap.apply.school_mail], how: paraphrase, from: draft}
+  - {q: "候补名单", main: [obj.apply.application_progress], related: [obj.apply.application_progress/content], how: paraphrase, from: draft}
+  - {q: "选校名单", main: [term.apply.t06, term.apply.t07, obj.apply.program_recommendation], related: [cap.apply.school_planning, term.apply.t15, flow.apply.school_planning], how: paraphrase, from: draft}
+  - {q: "内推", main: [term.apply.t24], related: [term.apply.t23], how: paraphrase, from: draft}
+  # 一句话描述
+  - {q: "所有材料都定稿以后还差什么才能交", main: [fact.apply.ready_to_submit, term.apply.t17, term.apply.t18], related: [fact.apply.materials_finalized, fact.apply.checklist_all_confirmed, rule.apply.checklist_before_submit, act.apply.record_checklist_confirmation, act.apply.send_checklist], how: describe, from: draft}
+  - {q: "官网没有写字数要求时怎么办", main: [fact.apply.ps_limit_usable, obj.apply.program_requirement/ps_limit_certainty, rule.apply.no_fabrication], related: [obj.apply.pending_requirement_item, term.apply.t47, obj.apply.program_requirement/ps_word_limit, obj.apply.program_requirement/ps_char_limit, act.apply.query_requirement, fact.apply.pending_needs_consultant], how: describe, from: run}
+  - {q: "学生自己改的稿子没有通过检查谁来改", main: [scn.apply.student_edit_failed], related: [rule.apply.recognize_student_edit_failed, plan.apply.ai_revises, plan.apply.student_reedits, pol.apply.unfinished_ps_for_failed_student_edit, rule.apply.enable_student_reedits], how: describe, from: draft}
+  - {q: "客户逐项确认递交前的材料", main: [act.apply.record_checklist_confirmation, term.apply.t16, term.apply.t17], related: [obj.apply.checklist_item, obj.apply.material_checklist, act.apply.send_checklist, act.apply.replace_checklist_material], how: describe, from: draft}
+  - {q: "稿件里写了学生没有说过的经历", main: [rule.apply.unverified_detail], related: [rule.apply.no_fabrication, act.apply.check_ps_content, obj.apply.check_comment/category], how: describe, from: user}
+  - {q: "能不能参考其他学生写过的文书", main: [rule.apply.no_other_students], related: [term.apply.t35], how: describe, from: draft}
+  - {q: "没有录取过类似学生是不是就不能申请", main: [rule.apply.no_case_no_problem], related: [rule.apply.min_condition_official_only, obj.apply.program_requirement/min_requirements], how: describe, from: draft}
+  - {q: "字符数和词数怎么算", main: [rule.apply.count_algorithm], related: [ext.apply.count, obj.apply.ps_version/char_count, obj.apply.ps_version/word_count, pol.apply.check_on_counts], how: describe, from: draft}
+  - {q: "递交以后又考了更高的雅思分数", main: [pol.apply.language_score_supplement], related: [act.apply.draft_school_email, rule.apply.score_needs_file], how: describe, from: user}
+  - {q: "两份材料里的时间对不上", main: [act.apply.resolve_material_conflict, rule.apply.material_conflict], related: [], how: describe, from: draft}
+  - {q: "一个项目有几个方向可以都报吗", main: [rule.apply.one_stream, term.apply.t09], related: [obj.apply.application/selected_stream, obj.apply.program_requirement/stream], how: describe, from: draft}
+  - {q: "学生不会用系统时怎么记录他确认了终稿", main: [act.apply.record_final_confirmation, term.apply.t48], related: [act.apply.record_student_review, obj.apply.ps_version/student_reviewed_on], how: describe, from: user}
+  - {q: "按截止时间排列手上的申请", main: [rule.apply.timeline_order, term.apply.t12], related: [rule.apply.ps_priority, term.apply.t46], how: describe, from: draft}
+  - {q: "只能由顾问自己核实的要求项", main: [fact.apply.pending_needs_consultant], related: [act.apply.verify_requirement_item, obj.apply.pending_requirement_item, obj.apply.pending_requirement_item/cause, term.apply.t58, obj.apply.requirement_item_source/verified_by], how: describe, from: draft}
+  - {q: "上传新的 PDF 才能更新成绩", main: [rule.apply.score_needs_file], related: [ext.apply.transcript_template, obj.apply.background_fact/score, obj.apply.background_source_text/file, obj.apply.background_fact/test_date], how: describe, from: user}
+  - {q: "客户看完推荐后决定申请哪些项目", main: [act.apply.record_intention, obj.apply.program_recommendation/client_choice, term.apply.t15], related: [obj.apply.program_recommendation, term.apply.t07, act.apply.recommend_programs, term.apply.t06], how: describe, from: user}
+  - {q: "学生后来不达标，再问客户是否还申请", main: [scn.apply.not_eligible, act.apply.record_continue_decision, term.apply.t49], related: [rule.apply.recognize_not_eligible, obj.apply.application/still_apply_confirmed_on, rule.apply.enable_continue_anyway, rule.apply.enable_stop_applying, rule.apply.no_manual_eligible, plan.apply.stop_applying], how: describe, from: user}
+  - {q: "差异直接生效，不过要记录差异变化", main: [obj.apply.requirement_change, term.apply.t44, term.apply.t45], related: [act.apply.sync_official_site, obj.apply.requirement_change/synced_at, obj.apply.requirement_change/old_value, obj.apply.requirement_change/new_value], how: describe, from: user}
+  - {q: "只要没递交，发生的变化都需要提醒", main: [fact.apply.should_remind, pol.apply.remind_on_change], related: [act.apply.assess_change_impact, cap.apply.change_alert, obj.apply.reminder, obj.apply.change, fact.apply.not_submitted, rule.apply.reassess_only, flow.apply.change_reminder], how: describe, from: user}
+  - {q: "稿件超字数时最终确认要被拦住", main: [rule.apply.final_confirm_checked_current, rule.apply.over_limit_not_pass], related: [fact.apply.ps_over_limit, act.apply.record_final_confirmation, evt.apply.ps_final_confirmation_voided], how: describe, from: user}
+  - {q: "官网获取的信息保存到本地知识库", main: [term.apply.t14, obj.apply.program_requirement, cap.apply.program_knowledge], related: [act.apply.query_requirement, term.apply.t45, act.apply.sync_official_site], how: describe, from: user}
+  - {q: "顾问没核实之前一直是待处理", main: [act.apply.confirm_conflict, rule.apply.update_correction_needs_value], related: [obj.apply.requirement_conflict, obj.apply.requirement_conflict/human_confirmation, obj.apply.pending_requirement_item, term.apply.t58, fact.apply.pending_needs_consultant], how: describe, from: user}
+  - {q: "避免客户担心我们交错了", main: [term.apply.t16, term.apply.t17, act.apply.record_checklist_confirmation], related: [obj.apply.material_checklist, act.apply.send_checklist], how: describe, from: user}
+  - {q: "客户放弃后又想申请", main: [act.apply.restore_application], related: [evt.apply.application_restored, act.apply.abandon_application, term.apply.t18], how: describe, from: user}
+  - {q: "中文没确认能不能先出英文", main: [rule.apply.chinese_optional], related: [term.apply.t31, term.apply.t34, obj.apply.ps_version/language, obj.apply.ps_version/student_reviewed_on], how: describe, from: user}
+  - {q: "定稿的英文稿给其他项目参考", main: [fact.apply.reviewed_ps, term.apply.t35], related: [rel.apply.version_refers_reviewed_ps, act.apply.draft_ps], how: describe, from: user}
+  - {q: "录入时要不要附客户的确认依据", main: [act.apply.record_final_confirmation], related: [act.apply.record_student_review, act.apply.record_checklist_confirmation, obj.apply.ps_version/student_reviewed_on], how: describe, from: user}
+  - {q: "第一轮截止了还有第二轮吗", main: [fact.apply.round_window, obj.apply.application_round], related: [act.apply.change_target_round, term.apply.t56, term.apply.t57, obj.apply.application_round/closes_on, obj.apply.application_round/round_name, term.apply.t46], how: describe, from: draft}
+  - {q: "同步会不会把我改的覆盖掉", main: [rule.apply.sync_keeps_manual_correction, term.apply.t43], related: [rule.apply.sync_keeps_verified_item, act.apply.sync_official_site, act.apply.record_manual_correction, term.apply.t14, term.apply.t45], how: describe, from: draft}
+  - {q: "稿件改了以后清单要重新确认吗", main: [act.apply.refresh_checklist_ps, pol.apply.refresh_checklist_on_ps_change], related: [obj.apply.checklist_item/confirmed_on, act.apply.record_checklist_confirmation, act.apply.replace_checklist_material, act.apply.undo_checklist_confirmation], how: describe, from: draft}
+  - {q: "字数要求变了，写好的稿子怎么办", main: [pol.apply.recheck_on_limit_change, act.apply.recheck_ps], related: [obj.apply.change, evt.apply.requirement_changed], how: describe, from: draft}
+  - {q: "哪些申请受这次变化影响", main: [act.apply.assess_change_impact], related: [rel.apply.change_affects_application, cap.apply.change_alert, obj.apply.reminder/affected_items, obj.apply.change, flow.apply.change_reminder, pol.apply.remind_on_change, act.apply.acknowledge_requirement_changes], how: describe, from: draft}
+  - {q: "系统会直接通知客户吗", main: [rule.apply.remind_consultant_only], related: [obj.apply.reminder, term.apply.t41, act.apply.send_checklist, act.apply.draft_school_email], how: describe, from: draft}
+  - {q: "新开的项目什么时候入库", main: [evt.apply.program_found, pol.apply.fetch_on_new_program, act.apply.query_requirement], related: [act.apply.sync_official_site, term.apply.t45, act.apply.request_resync], how: describe, from: draft}
+  - {q: "文书写得好不好按什么判断", main: [obj.apply.ps_writing_standard, term.apply.t36], related: [act.apply.check_ps_content, obj.apply.ps_writing_standard/content, obj.apply.check_comment/basis, obj.apply.check_comment/category], how: describe, from: draft}
+  - {q: "AI 提的修改意见不同意怎么办", main: [act.apply.handle_check_comments], related: [obj.apply.check_comment/reject_reason, obj.apply.check_comment/handling, obj.apply.check_comment, obj.apply.check_comment/category, fact.apply.comments_handling], how: describe, from: draft}
+  # 没有对应的定义
+  - {q: "申请 3", main: [], related: [], how: none, from: run}
+  - {q: "学生-a49e42", main: [], related: [], how: none, from: draft}
+  - {q: "香港城市大学", main: [], related: [], how: none, from: draft}
+  - {q: "今年签了多少客户", main: [], related: [], how: none, from: run}
+  - {q: "宿舍", main: [], related: [], how: none, from: draft}
+  - {q: "签证办理", main: [], related: [], how: none, from: draft}
+  - {q: "退款", main: [], related: [], how: none, from: draft}
+  - {q: "天气", main: [], related: [], how: none, from: draft}
+  - {q: "机票", main: [], related: [], how: none, from: draft}
+  - {q: "查重率", main: [], related: [], how: none, from: draft}
+  - {q: "学校排名", main: [], related: [], how: none, from: draft}

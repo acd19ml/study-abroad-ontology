@@ -5,7 +5,7 @@
 from __future__ import annotations
 
 from server.observe.steps import returned
-from server.semantic import Semantic
+from server.semantic import LIMIT, Semantic
 
 DATA = "data"  # 要找的是业务数据，不是定义
 SEARCH, READ = "search_definition", "read_definition"
@@ -17,8 +17,10 @@ CAUSES = [
     {"key": "now", "name": "现在能找到", "does": "当时没有找到，按现在的模型和方法能找到：用原问题再问一次"},
     {"key": "kinds", "name": "类型选错", "does": "去掉类型的限制就能找到：改“类型”参数的说明"},
     {"key": "keyword", "name": "关键词换偏了", "does": "用提问的原话能找到，AI 换的词找不到：改“关键词”参数的说明"},
-    {"key": "cut", "name": "排得太后", "does": "名称或别名中有这个词，但排在返回的条数之外：在评测集上调整排序或条数"},
-    {"key": "wording", "name": "说法对不上", "does": "定义中没有这种说法，意思也没有对上：给它补别名，或把含义写清楚"}]
+    {"key": "cut", "name": "排得太后", "does": "对得上，但排在返回的条数之外：在评测集上调整排序或条数"},
+    {"key": "alias", "name": "缺少这种说法", "does": "定义中没有这种说法：业务上通用的，补成别名"},
+    {"key": "wording", "name": "含义没写清", "does": "定义中有相同的词，意思没有对上：改含义的第一句话"}]
+NEAR = 15  # 排在这以内算排得太后；评测中返回条数的最高一档
 KEYS = {x["key"]: x for x in CAUSES}
 
 
@@ -34,15 +36,17 @@ def cause(sem: Semantic, want: list[str] | str, searches: list[dict], read: set[
     if not searches:
         return "unasked"
 
-    def finds(keyword: str, kinds: list[str] | None = None) -> bool:
-        return bool(wanted & {c["id"] for c in sem.locate(keyword, kinds)["candidates"]})
+    def finds(keyword: str, kinds: list[str] | None = None, limit: int = LIMIT) -> bool:
+        return bool(wanted & {c["id"] for c in sem.locate(keyword, kinds, limit=limit)["candidates"]})
     if any(finds(s["keyword"], s["kinds"]) for s in searches):
         return "now"
     if any(s["kinds"] and finds(s["keyword"]) for s in searches):
         return "kinds"
     if question and finds(question):
         return "keyword"
-    return "cut" if any(sem.called(i, s["keyword"]) for i in wanted for s in searches) else "wording"
+    if any(finds(s["keyword"], limit=NEAR) or any(sem.called(i, s["keyword"]) for i in wanted) for s in searches):
+        return "cut"
+    return "wording" if any(sem.shares(i, s["keyword"]) for i in wanted for s in searches) else "alias"
 
 
 def _ids(output: dict | None) -> list[str]:

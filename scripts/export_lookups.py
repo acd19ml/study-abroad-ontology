@@ -1,4 +1,4 @@
-"""把归因中确认过的“没有查到定义”写成定义检索评测集的条目（语义服务设计 5.6）：uv run python scripts/export_lookups.py。DATABASE_URL 指向数据库。
+"""把归因中确认过的“没有查到定义”写成定义检索评测集的条目（语义服务设计 5.7）：uv run python scripts/export_lookups.py。DATABASE_URL 指向数据库。
 
 只打印，由人核对没有真实资料、标准答案正确后，加入 evals/retrieval/queries.yaml。
 """
