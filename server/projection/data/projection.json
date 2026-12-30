@@ -4722,6 +4722,14 @@
     "description": "GLOSSARY.md",
     "name": "递交"
    },
+   "term.apply.t63": {
+    "description": "GLOSSARY.md",
+    "name": "PS"
+   },
+   "term.apply.t64": {
+    "description": "GLOSSARY.md",
+    "name": "同名学生"
+   },
    "tool.apply.application_detail": {
     "name": "申请详情"
    },
@@ -15169,6 +15177,20 @@
     "包含",
     "context_of",
     "所在的范围",
+    "term.apply.t63"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
+    "term.apply.t64"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
     "tool.apply.application_detail"
    ],
    [
@@ -20525,6 +20547,13 @@
     "maps_to",
     "对应的术语",
     "act.apply.record_submitted"
+   ],
+   [
+    "term.apply.t63",
+    "对应",
+    "maps_to",
+    "对应的术语",
+    "obj.apply.ps_document"
    ],
    [
     "tool.apply.application_detail",
@@ -28705,7 +28734,9 @@
     "aliases": [
      "PS 项目最终递交稿",
      "项目最终稿",
-     "最终递交稿"
+     "最终递交稿",
+     "PS",
+     "个人陈述"
     ],
     "fields": {
      "description": "一篇项目最终稿，属于一个申请；学生选定项目后才写正文。",
@@ -33459,10 +33490,11 @@
    "term.apply.t46": {
     "aliases": [
      "截止日期",
-     "截止时间"
+     "截止时间",
+     "DDL"
     ],
     "fields": {
-     "definition": "学校官网公布的某个申请批次的截止日期。一个项目某申请季往往有多个批次，各有截止日期；说到某申请的截止，指它的目标批次的截止日期。滚动录取的批次没有固定截止。\n别名：截止日期、截止时间",
+     "definition": "学校官网公布的某个申请批次的截止日期。一个项目某申请季往往有多个批次，各有截止日期；说到某申请的截止，指它的目标批次的截止日期。滚动录取的批次没有固定截止。\n别名：截止日期、截止时间、DDL",
      "maps_to": "obj.apply.application_round/截止日期"
     },
     "kind": "业务术语",
@@ -33713,6 +33745,39 @@
     "refs": [
      "GLOSSARY",
      "Q-335"
+    ]
+   },
+   "term.apply.t63": {
+    "aliases": [
+     "个人陈述"
+    ],
+    "fields": {
+     "definition": "申请项目要求递交的个人陈述（Personal Statement）。每个已选项目都要准备。\n别名：个人陈述",
+     "maps_to": "obj.apply.ps_document"
+    },
+    "kind": "业务术语",
+    "name": "PS",
+    "owner": null,
+    "refs": [
+     "GLOSSARY",
+     "Q-336"
+    ]
+   },
+   "term.apply.t64": {
+    "aliases": [
+     "重名"
+    ],
+    "fields": {
+     "definition": "同一位负责顾问名下姓名相同的学生，靠区分说明分清是哪一位；不同顾问名下的不算。\n别名：重名",
+     "maps_to": "obj.apply.student/区分说明"
+    },
+    "kind": "业务术语",
+    "name": "同名学生",
+    "owner": null,
+    "refs": [
+     "GLOSSARY",
+     "Q-294",
+     "Q-336"
     ]
    },
    "tool.apply.application_detail": {
@@ -34713,5 +34778,5 @@
    ]
   }
  ],
- "version": "model-v0+d2661f3+dirty"
+ "version": "model-v0+7816452+dirty"
 }

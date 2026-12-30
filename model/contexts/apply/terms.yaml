@@ -46,7 +46,7 @@ terms:
 - { id: term.apply.t43, name: 手动修正记录, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.manual_correction, aliases: [手动修正, 人工修正] }
 - { id: term.apply.t44, name: 差异记录, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.requirement_change, aliases: [差异变化] }
 - { id: term.apply.t45, name: 每月同步官网, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: pol.apply.monthly_sync, aliases: [月度同步, 每月同步] }
-- { id: term.apply.t46, name: 申请截止日期, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.application_round/截止日期, aliases: [截止日期, 截止时间] }
+- { id: term.apply.t46, name: 申请截止日期, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.application_round/截止日期, aliases: [截止日期, 截止时间, DDL] }
 - { id: term.apply.t47, name: PS 长度上限, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: obj.apply.program_requirement/PS 词数上限, aliases: [字数限制, 字数要求, 长度限制] }
 - { id: term.apply.t48, name: 学生最终确认, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108], maps_to: act.apply.record_final_confirmation, aliases: [定稿] }
 - { id: term.apply.t49, name: 客户确认仍申请, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-108, Q-116], maps_to: obj.apply.application/客户确认仍申请, aliases: [坚持申请, 继续申请] }
@@ -62,3 +62,5 @@ terms:
 - { id: term.apply.t60, name: 文书要求, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-266], maps_to: obj.apply.document_requirement }
 - { id: term.apply.t61, name: 来源范围, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-266], maps_to: obj.apply.requirement_item_source/来源范围 }
 - { id: term.apply.t62, name: 递交, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-335], maps_to: act.apply.record_submitted, aliases: [提交, 投递] }
+- { id: term.apply.t63, name: PS, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-336], maps_to: obj.apply.ps_document, aliases: [个人陈述] }
+- { id: term.apply.t64, name: 同名学生, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-294, Q-336], maps_to: obj.apply.student/区分说明, aliases: [重名] }
