@@ -503,6 +503,15 @@ def test_a_code_of_another_consultants_student_is_not_turned_into_a_name(named):
     assert next(d for k, d in ask(client, cid, "周远是谁") if k == "text")["markdown"] == "没有找到周远"
 
 
+@pytest.mark.parametrize("given, looked_up", [("f809b8", "林晓"), ("student-f809b8", "林晓"), ("a1b2c3", "a1b2c3"), ("f809b8fe-e8e2", "f809b8fe-e8e2")])
+def test_a_code_without_its_prefix_is_still_turned_into_the_name_for_a_tool(named, given, looked_up):
+    """大模型常把代号“学生-f809b8”的前缀去掉或译成英文，当作编号去查（Q-333）。没有权限查看的代号和更长的编号照原样。"""
+    app, client, cid, _, got = named([{"tools": [("find", {"姓名": given})]}, {"text": ["好"]}])
+    app.state.registry.hidden = [(lambda conn: {"林晓": "学生-f809b8", "周远": "学生-a1b2c3"}, lambda conn, scope: {"学生-f809b8": "林晓"})]
+    ask(client, cid)
+    assert got == [{"姓名": looked_up}]
+
+
 def test_a_broken_tool_leaves_no_business_value_in_the_log(named, caplog):
     _, client, cid, _, _ = named([{"tools": [("broken", {"姓名": "学生-1"})]}, {"text": ["没有查到"]}])
     ask(client, cid)

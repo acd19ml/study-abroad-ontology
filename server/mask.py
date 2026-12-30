@@ -104,6 +104,23 @@ def restore(v, names: Mapping[str, str]) -> Any:
     return walk(v)
 
 
+SHORT = 6  # 代号去掉前缀后至少这么长才认，免得误换普通的取值
+
+
+def restore_args(args, names: Mapping[str, str]) -> Any:
+    """工具参数中的代号换回名称。大模型常把代号的前缀去掉或改写，当作编号来查：整个取值只是“-”后面那一段，或前面只多一个词的，同样换回。"""
+    short = {tail: name for code, name in names.items() if len(tail := code.rpartition("-")[2]) >= SHORT}
+
+    def walk(x):
+        if isinstance(x, str):
+            word, _, tail = x.strip().rpartition("-")
+            return short.get(tail, x) if not word or word.isalpha() else x
+        if isinstance(x, dict):
+            return {k: walk(y) for k, y in x.items()}
+        return [walk(y) for y in x] if isinstance(x, list) else x
+    return restore(walk(args), names)
+
+
 def mask_of(registry, conn) -> Mask:
     accounts = {login: f"账号-{str(uid)[:6]}" for uid, login in conn.execute("SELECT id, login FROM app_user")}
     return Mask(registry.hidden_names(conn), accounts)

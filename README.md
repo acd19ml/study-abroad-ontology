@@ -114,7 +114,8 @@ cd web && npm run dev
 ```bash
 scripts/account roles <登录名> consultant,operator  # 角色：consultant 顾问、operator 运营、supervisor 主管
 scripts/env test start                             # 测试环境 http://localhost:5175；另有 stop、status
-scripts/env test students                          # 录入虚构学生
+scripts/env test students                          # 录入虚构学生，已有的跳过
+scripts/env test answers                           # 录入问 AI 与观测台的数据
 scripts/env test account disable <登录名>           # 管理这个环境的账号
 scripts/env production start                       # 生产环境的本机实例 http://localhost:5176
 scripts/gate                                       # 提交前的全部测试与检查

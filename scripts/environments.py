@@ -128,12 +128,17 @@ def students(name: str) -> None:
     test_students.run(settings(name), VAR / name / "accounts.txt")
 
 
+def answers(name: str) -> None:
+    from scripts import test_answers
+    test_answers.run(settings(name), VAR / name / "accounts.txt")
+
+
 def account(name: str) -> None:
     from scripts import accounts
     accounts.run(sys.argv[3:], settings(name))
 
 
-COMMANDS = {f.__name__: f for f in (init, start, stop, status, reset, students, account)}
+COMMANDS = {f.__name__: f for f in (init, start, stop, status, reset, students, answers, account)}
 
 if __name__ == "__main__":
     if len(sys.argv) < 3 or sys.argv[1] not in ENVS or sys.argv[2] not in COMMANDS or (len(sys.argv) > 3 and sys.argv[2] != "account"):

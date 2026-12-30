@@ -33,7 +33,7 @@ from server.ask_ai.values import Known
 from server.llm import faults
 from server.llm.chat import Chat, Halt, digest
 from server.llm.faults import Failed, Fault
-from server.mask import Mask, restore
+from server.mask import Mask, restore, restore_args
 from server.observe import steps as record
 from server.observe.steps import ANSWER, DECIDE
 from server.views import FAILED, INVALID, LIMITED, OK, PAUSED, REPEATED, Stop
@@ -393,7 +393,7 @@ class Run:
             if not self.ask.breaker.allow(target):
                 return self._refuse(call, actor, PAUSED, "这项查询近期连续出错，暂停使用；说明这一项暂时查不到")
             step = self._open("tool", actor, name, {"call": call["id"], "args": args})
-            real = restore(args, self.shown)
+            real = restore_args(args, self.shown)
             self._step(actor, name, "running", args=real)
             ret, now = self._call(spec, real, target)
             text, tid, extra = self._returned(spec, ret, now)
@@ -689,7 +689,7 @@ class Run:
                 if output.get("ran"):
                     self._check()
                     spec = self.tools[name]
-                    ret, now = self._call(spec, restore(input["args"], self.shown), name)
+                    ret, now = self._call(spec, restore_args(input["args"], self.shown), name)
                     text, tid, _ = self._returned(spec, ret, now)
                     if text != output["text"]:
                         raise Changed()

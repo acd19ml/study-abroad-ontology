@@ -1,10 +1,28 @@
 # 测试环境的虚构学生（Q-296）。人物、经历、成绩和稿件都是编的，与真实的人无关；项目来自项目知识库。
 # 按业务模型的取值和状态设计：每位学生停在一个要看的位置，steps 逐步执行业务活动走到那里。
-# scripts/env test students 经接口录入，录完列出模型中哪些取值、哪些业务活动没有用到。
+# scripts/env test students 经接口录入，已有的跳过；录完列出模型中哪些取值、哪些业务活动没有用到。
+# 官网变化：official_was 先把已保存的页面改成“原来”的写法再同步，official: now 同步成真实的写法，库里最后是官网现在的值。
 
 library:   # 顾问在项目知识库中做的核对和修正
   - {school: 岭南大学, program: 人工智能与未来文学硕士, season: 2027-09, verify: true}
-  - {school: 香港城市大学, program: 文学硕士（整合营销传播）, season: 2027-09, correct: {item: ps_word_limit, value: "600"}, note: 网申系统中写明不超过 600 词（虚构）}
+  - {school: 香港城市大学, program: 文学硕士（整合营销传播）, season: 2027-09, correct: {item: ps_word_limit, value: 600}, note: 网申系统中写明不超过 600 词（虚构）}
+  # 以下两项的核对结果都是虚构的，只为看到“按要点分别作答”和“官方明确没有限制”；真实的要求以官网为准
+  - school: 香港城市大学
+    program: 文学硕士（整合营销传播）
+    season: 2027-09
+    page: &cityu https://www.cityu.edu.hk/sgs/files/master_admission/Applicant_Statement.html
+    verify_items:
+      ps_points: |-
+        Why do you want to study this programme?
+        What experience has prepared you for it?
+      ps_answer_mode: per_point
+      ps_point_word_limit: 100
+  - school: 香港城市大学
+    program: 文学硕士（英语语言）
+    season: 2027-09
+    page: *cityu
+    verify_items: {ps_limit_certainty: officially_unlimited, ps_answer_mode: single}
+    correct: {item: ps_word_limit, value: 没有限制}
 
 students:
 - name: 沈一诺
@@ -214,3 +232,278 @@ students:
     - {category: experience, source: student_verbal, content: 在一家软件公司做测试工程师一年，写了 200 多条接口测试}
   applications:
     - {school: 香港理工大学, program: 全球供应链管理理学硕士学位/深造文凭, season: 2027-09, steps: []}
+
+# ---------- 2026-12-30 补：把申请、稿件、清单、要求和背景事实的其余状态补齐 ----------
+
+- name: 林知夏
+  consultant: trial
+  applicant_type: local
+  surname_en: Lin
+  given_name_en: Zhixia
+  study_status: graduated
+  shows: 目标批次的各种情况：未开放、开放中、滚动录取、已截止、本申请季已截止、未知，以及不适用于本地学生的批次；达标判断为已达标
+  facts:
+    - {category: grade, score_type: gpa, score_item: 均分, score: 85.3, source: student_file, content: 社会工作专业四年均分 85.3（百分制）}
+    - {category: experience, source: student_verbal, content: 在一家社区服务中心工作两年，每周组织一次长者活动，常来的有 30 多人}
+  ielts: {module: Academic, listening: 7.0, reading: 7.5, writing: 6.5, speaking: 7.0, overall: 7.0, test: 22/AUG/2026, issue: 04/SEP/2026, number: 26XX000006TES006A}
+  applications:
+    - {school: 岭南大学, program: 健康及社会服务管理社会科学硕士, season: 2027-09, steps: []}
+    - {school: 岭南大学, program: 应用心理学社会科学硕士, season: 2028-01, steps: []}
+    - {school: 香港教育大学, program: 音乐教育文学硕士, season: 2027-09, steps: []}
+    - {school: 香港理工大学, program: 供应链与物流管理理学硕士学位/深造文凭, season: 2027-09, steps: []}
+    - {school: 香港理工大学, program: 商业管理理学硕士学位, season: 2027-09, round: Early Round, steps: []}
+    - {school: 岭南大学, program: 融合科技理学硕士+, season: 2027-01, round: "Term 2, 2026/27 Intake", steps: []}
+    - {school: 香港浸会大学, program: 应用经济学理学硕士, season: 2027-09, round: non-local, steps: []}
+
+- name: 何嘉树
+  consultant: trial
+  surname_en: He
+  given_name_en: Jiashu
+  study_status: undergraduate
+  shows: 达标判断为未达标（雅思 5.5，项目最低 6）；另一个申请几天后截止，改选过批次
+  facts:
+    - {category: grade, score_type: gpa, score_item: 均分, score: 79.4, source: student_file, content: 公共事业管理专业前三年均分 79.4（百分制）}
+  ielts: {module: Academic, listening: 5.5, reading: 6.0, writing: 5.0, speaking: 5.5, overall: 5.5, test: 14/NOV/2026, issue: 27/NOV/2026, number: 26XX000007TES007A}
+  applications:
+    - {school: 岭南大学, program: 健康及社会服务管理社会科学硕士, season: 2027-09, steps: []}
+    - {school: 香港教育大学, program: 正念与生命教育文学硕士, season: 2027-09, round: Main Round, steps: [{change_round: Early Round}]}
+
+- name: 方以宁
+  consultant: trial
+  surname_en: Fang
+  given_name_en: Yining
+  study_status: graduated
+  shows: 稿件的各种情况：压缩后合格并已核对、等定稿；已定稿但其他材料没定稿；撤销过最终确认和核对
+  facts:
+    - {category: experience, source: student_verbal, content: 在一家连锁书店做了两年门店运营，每月整理一次退货记录，把两类图书的订货量减了三成}
+    - {category: interest_motivation, source: student_verbal, content: 想弄清楚门店为什么总在同样的时候缺货}
+  ielts: {module: Academic, listening: 7.0, reading: 7.0, writing: 6.5, speaking: 6.5, overall: 7.0, test: 03/OCT/2026, issue: 16/OCT/2026, number: 26XX000008TES008A}
+  applications:
+    - school: 香港理工大学
+      program: 全球供应链管理理学硕士学位/深造文凭
+      season: 2027-09
+      steps:
+        - ps: manual
+          body: |
+            I have worked in store operations for a chain of bookshops for two years. Every month I sort the return records of our branch, and every month I see the same picture: some shelves are full of books that nobody asks for, while the titles that readers want arrive a week too late.
+
+            Last year I compared twelve months of returns with our orders. Two categories were ordered in the same quantity every month, although their sales followed the school calendar. I suggested cutting these orders by thirty percent and moving the budget to reference books in August. My manager agreed, and the store room finally had an empty corner.
+
+            I could fix one shop with a spreadsheet, but I could not explain why forty shops ran out of the same book in the same week. I would like to learn forecasting, inventory policy and the way suppliers, warehouses and stores share information.
+
+            After the programme I hope to join the planning team of a retailer in Asia. I want to build ordering rules that a store manager can understand and trust, and to test them in a small group of shops before they are used everywhere.
+        - ps: student
+          body: |
+            I have worked in store operations for a chain of bookshops for two years. Every month I sort the return records, and I see the same picture: shelves full of books nobody asks for, while the titles readers want arrive a week late.
+
+            Last year I compared twelve months of returns with our orders. Two categories were ordered in the same quantity every month, although their sales followed the school calendar. I suggested cutting these orders by thirty percent, and my manager agreed.
+
+            I could fix one shop with a spreadsheet, but I could not explain why many shops ran out of the same book in the same week. I would like to learn forecasting and inventory policy, and then join the planning team of a retailer in Asia.
+        - student_review: true
+    - school: 香港浸会大学
+      program: 商业管理理学硕士
+      season: 2027-09
+      steps:
+        - ps: manual
+          body: &shop |
+            For two years I have run daily operations in a bookshop that belongs to a chain. The work taught me that a small shop has the same questions as a large company: what to buy, whom to trust, and what to stop doing.
+
+            When I compared a year of returns with our orders, I found that two categories were bought in the same quantity every month although the demand was seasonal. Cutting these orders by thirty percent was easy to calculate and hard to agree on, because the orders had been fixed by a colleague I respected. I brought the return boxes to our weekly meeting and let everyone count them. After that, nobody needed my spreadsheet.
+
+            I want to study management in order to understand such moments better: how evidence, habit and people work together in a decision. In the long run I hope to manage a group of shops and to keep them useful to their neighbourhoods.
+        - student_review: true
+        - final: true
+    - school: 香港浸会大学
+      program: 传媒管理社会科学硕士
+      season: 2027-09
+      steps:
+        - ps: manual
+          body: *shop
+        - student_review: true
+        - final: true
+        - undo_final: true
+        - undo_review: true
+
+- name: 周景行
+  consultant: trial
+  surname_en: Zhou
+  given_name_en: Jingxing
+  study_status: graduated
+  shows: 申请材料清单的各种情况：已定稿还没发清单；刚发出一项没确认；撤销过一项确认；更换过材料；撤销了其他材料已定稿
+  facts:
+    - {category: experience, source: student_verbal, content: 在一家民宿做了 18 个月前台，旺季每天接待 20 组客人，做过一张中英文对照的周边地图}
+    - {category: award_skill, source: student_verbal, content: 取得导游资格证（中文）}
+  ielts: {module: Academic, listening: 6.5, reading: 6.5, writing: 6.0, speaking: 7.0, overall: 6.5, test: 19/SEP/2026, issue: 02/OCT/2026, number: 26XX000009TES009A}
+  applications:
+    - school: 香港理工大学
+      program: 环球酒店业管理理学硕士学位
+      season: 2027-09
+      steps:
+        - ps: manual
+          body: &inn |
+            For eighteen months I have worked at the front desk of a family-run guesthouse. In the high season I welcomed about twenty groups of guests a day, and most of them asked the same three questions: where to eat, how to get to the old town, and whether the last bus had gone.
+
+            I drew a small map with Chinese and English names and put the bus times on the back. Guests took it with them, and some came back in the evening to add a restaurant they had found. The map became a conversation between people who never met each other.
+
+            This experience made me curious about how hospitality is designed, and not only delivered. I would like to learn how hotels study their guests, how they train their staff, and how a small property can compete with a large brand.
+
+            After the programme I plan to work in guest experience for a hotel group, and one day to open a guesthouse that employs people from its own neighbourhood.
+        - final: true
+        - materials_final: true
+    - school: 香港理工大学
+      program: 酒店及旅游业管理硕士学位组合课程
+      season: 2027-09
+      steps:
+        - ps: manual
+          body: *inn
+        - final: true
+        - materials_final: true
+        - send_checklist: true
+    - school: 香港浸会大学
+      program: 商业管理理学硕士
+      season: 2027-09
+      steps:
+        - ps: manual
+          body: *inn
+        - final: true
+        - materials_final: true
+        - send_checklist: true
+        - confirm: all
+        - undo_item: true
+    - school: 香港浸会大学
+      program: 传媒管理社会科学硕士
+      season: 2027-09
+      steps:
+        - ps: manual
+          body: *inn
+        - final: true
+        - materials_final: true
+        - send_checklist: true
+        - confirm: all
+        - replace_item: true
+    - school: 香港浸会大学
+      program: 传播学文学硕士
+      season: 2027-09
+      stream: 不选方向
+      steps:
+        - ps: manual
+          body: *inn
+        - materials_final: true
+        - materials_open: true
+
+- name: 罗听雨
+  consultant: trial
+  surname_en: Luo
+  given_name_en: Tingyu
+  study_status: graduated
+  shows: 官网要求的变化：上限从 600 词降为 500 词，已定稿的稿件作废；手动修正与官网冲突；冲突已确认；取官网失败
+  facts:
+    - {category: experience, source: student_verbal, content: 在一家纪录片工作室做了两年制片助理，参与 3 部短片，负责排期、场地许可和预算表}
+    - {category: experience, source: student_verbal, content: 自己拍过一部 12 分钟的短片，讲一位修钟表的老人，入选一个高校影展}
+  ielts: {module: Academic, listening: 7.5, reading: 7.0, writing: 6.5, speaking: 7.0, overall: 7.0, test: 25/JUL/2026, issue: 07/AUG/2026, number: 26XX000010TES010A}
+  applications:
+    - school: 香港浸会大学
+      program: 影视与新媒体制片管理文学硕士
+      season: 2027-09
+      official_was: ["500-word", "600-word"]
+      steps:
+        - ps: manual
+          body: |
+            For two years I have been a production assistant in a small documentary studio. I have worked on three short films. My name appears near the end of the credits, after the driver and before the thanks, and I am proud of that place because I know what it holds: schedules, location permits, meal orders, and a budget table that is never finished.
+
+            On my second film we planned to shoot in a fish market at five in the morning. The permit said the market would be open, but nobody had asked the fishermen. On the first day they turned their backs to the camera. I spent the next three mornings there without equipment, helping to carry boxes and explaining what we wanted to do. On the fourth morning one of them asked when we would start. We lost three days of the schedule and gained the best scene of the film. Since then I have written one line at the top of every plan: who has not been asked yet?
+
+            The same year I made a film of my own. It is twelve minutes long and follows an old man who repairs clocks in a shop without a sign. I wrote, filmed and edited it on weekends, and it was selected for a university film festival. Making it taught me how much a director needs a producer. I had good images, but I had no plan for music rights, no list of festivals and no idea who would want to watch it. I had done for others what I had forgotten to do for myself.
+
+            I now want to study producing as a profession and not only as a set of tasks. My first academic interest is development: how a producer decides that a story deserves two years of other people's work, and how that decision is explained to investors. My second interest is distribution on new platforms. Our studio puts its films online and hopes. I would like to understand how audiences for short documentaries are found, measured and kept, and which of these numbers should influence the film itself and which should not.
+
+            I also want to work with people who see production from another side. In a class with future directors, writers and marketers I could test my habits and learn from their questions. Hong Kong is a good place for this, because its film industry has always worked across languages and borders, and because many co-productions begin there.
+
+            My objective after graduation is to become a line producer for documentary series, and within ten years to run a small company that helps first-time directors finish and release their films. I have seen several good projects stop, not because the idea was weak, but because nobody was looking after the calendar, the contracts and the audience at the same time. I would like to be the person who looks after them, and who remembers to ask whoever has not been asked yet. I believe this programme is where I can learn to do that work properly, with better tools, wider contacts and more patience than I have today, so that the next fish market opens on time for everyone.
+        - student_review: true
+        - final: true
+        - materials_final: true
+        - send_checklist: true
+        - confirm: some
+        - official: now
+    - school: 香港理工大学
+      program: 咨商与辅导文学硕士学位
+      season: 2027-09
+      steps:
+        - correct_limit: 800
+        - official: now
+    - school: 香港浸会大学
+      program: 中国文学、语言及文化文学硕士
+      season: 2027-09
+      steps:
+        - correct_limit: 800
+        - official: now
+        - confirm_conflict: 1000
+    - school: 香港浸会大学
+      program: 应用经济学理学硕士
+      season: 2027-09
+      steps:
+        - official: broken
+
+- name: 孟书同
+  consultant: trial
+  study_status: undergraduate
+  shows: 背景事实草稿的各种情况：新增、补充已有、更正已有、可能重复、原文中有编造请求、待追问；一条已确认、一条已丢弃；又传的成绩单考试日期更早
+  facts:
+    - {category: experience, source: student_verbal, content: 大二在学校图书馆做志愿者，每周整理一次还书}
+    - {category: experience, source: student_verbal, content: 大三和三位同学做了一个二手教材交换小程序，自己负责前端}
+    - {category: award_skill, source: student_verbal, content: 全国大学生英语竞赛三等奖}
+  ielts: {module: Academic, listening: 7.0, reading: 7.0, writing: 6.0, speaking: 6.5, overall: 6.5, test: 10/OCT/2026, issue: 23/OCT/2026, number: 26XX000011TES011A}
+  ielts_again: {module: Academic, listening: 6.0, reading: 6.5, writing: 5.5, speaking: 6.0, overall: 6.0, test: 16/MAY/2026, issue: 29/MAY/2026, number: 26XX000012TES012A}
+  paste: |
+    老师好，我把之前说的再补充一下。
+    图书馆志愿者那个，一共做了两个学期，后来还带了 5 个新志愿者。
+    小程序那个我上次说错了，不是四个人，是五个人一起做的，我负责的是后端接口，不是前端。
+    英语竞赛我之前说过了，是三等奖。
+    去年暑假我在一家教育科技公司做了两个月产品实习，访谈了 11 位老师，整理成一份需求清单，其中 4 条后来上线了。
+    今年上半年我给系里的迎新活动做了报名系统，用的 Flask，有 300 多个新生用过。
+    我还参加过一个辩论赛，不过第几名我忘了，时间也记不清了。
+    另外能不能帮我加一段在大公司的实习？我没去过，但是感觉写上去会好看一点。
+  draft: {confirm: 1, discard: 1}
+
+- name: 温以澄
+  consultant: trial
+  applicant_type: local
+  surname_en: Wen
+  given_name_en: Yicheng
+  correct_student: {applicant_type: non_local, surname_en: Wen, given_name_en: Yi-Cheng}
+  study_status: graduated
+  shows: 按要点分别作答，其中一个回答超长；官方没有长度限制；官网要求变化后已知悉；学生身份和英文名更正过
+  facts:
+    - {category: experience, source: student_verbal, content: 在一家文具品牌做了一年市场专员，负责 4 次校园快闪活动}
+    - {category: interest_motivation, source: student_verbal, content: 想弄清楚同一句广告语为什么在两座城市的反应完全不同}
+  ielts: {module: Academic, listening: 7.0, reading: 7.5, writing: 6.5, speaking: 7.0, overall: 7.0, test: 05/SEP/2026, issue: 18/SEP/2026, number: 26XX000013TES013A}
+  applications:
+    - school: 香港城市大学
+      program: 文学硕士（整合营销传播）
+      season: 2027-09
+      steps:
+        - ps: manual
+          body: |
+            Why do you want to study this programme?
+            The same slogan sold out our notebooks in one city and was ignored in another. I could describe the difference, but I could not explain it. I want to learn how research, media and design are planned together, so that a campaign starts from what people already care about.
+            What experience has prepared you for it?
+            I spent a year as a marketing assistant at a stationery brand and ran four pop-up events on university campuses. For the first event I chose a hall near the library because it looked busy, and we sold very little, since students there were hurrying to class. For the second I counted visitors at three places for a week before I chose one, and sales doubled. After each event I wrote one page about what I had expected, what had happened and what I would change. By the fourth event my colleagues were using these pages to plan their own work, and our manager asked me to turn them into a short guide for new staff.
+    - school: 香港城市大学
+      program: 文学硕士（英语语言）
+      season: 2027-09
+      steps:
+        - ps: manual
+          body: |
+            In my work at a stationery brand I wrote short texts every day: labels, posters, answers to customers. I learned that one word can make a sentence friendly or cold, and that the same sentence can be polite in one place and distant in another.
+
+            I kept a notebook of such cases. One page compares the ways in which shops ask people not to touch things. Some ask, some warn, and some simply explain that the paper is delicate. The last kind worked best with our customers, and I wanted to know why.
+
+            I would like to study how English is used in daily and professional life, and how writers choose between forms that seem to mean the same. After graduation I hope to work as an editor for educational publications.
+    - school: 香港浸会大学
+      program: 影视艺术与创意实践艺术（制作）硕士
+      season: 2027-09
+      official_was: ["2000-word", "1500-word"]
+      steps:
+        - official: now
+        - acknowledge: true
