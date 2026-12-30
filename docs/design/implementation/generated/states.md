@@ -2,6 +2,29 @@
 
 > 本文件由 `python3 model/states.py` 从 BA-L1 生成，不手改。状态列存状态编号，合法转换由业务活动入口检查（实现设计第 1 节）。
 
+## 学生（`obj.apply.student`）
+
+状态：服务中（`in_service`）、已归档（`archived`）；初始：服务中。
+
+```mermaid
+stateDiagram-v2
+  state "服务中" as in_service
+  state "已归档" as archived
+  [*] --> in_service : 建立学生
+  in_service --> archived : 归档学生
+  in_service --> archived : 自动归档学生
+  archived --> in_service : 恢复学生
+```
+
+| 从 | 到 | 业务活动 | 条件 | 出处 | 发布 |
+|---|---|---|---|---|---|
+| （新建） | 服务中 | `act.apply.create_student` 建立学生 | — | US-0607 | 1 |
+| 服务中 | 已归档 | `act.apply.archive_student` 归档学生 | — | US-0608-AC1 | 1 |
+| 服务中 | 已归档 | `act.apply.auto_archive_student` 自动归档学生 | — | US-0608-AC4 | 1 |
+| 已归档 | 服务中 | `act.apply.restore_student` 恢复学生 | — | US-0608-AC3 | 1 |
+
+说明：已归档的学生资料全部保留，但不出现在列表、待办和问 AI 中，也不能办理业务。删除不是状态，删除后没有这名学生
+
 ## 申请（`obj.apply.application`）
 
 状态：准备中（`preparing`）、已递交（`submitted`）、已放弃（`abandoned`）；初始：准备中。

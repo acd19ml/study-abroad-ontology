@@ -7,8 +7,10 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
+from server import rules
 from server.calendar_day import local_day
 from server.registration import ADAPTER, MODEL, Registry, Row, Writes
+from server.scope import Scope
 from server.student_profile import queries
 from server.student_profile.extract import EXTRACT
 
@@ -16,7 +18,10 @@ CREATE = "act.apply.create_student"
 CORRECT_STUDENT = "act.apply.correct_student"
 RECORD = "act.apply.record_background_fact"
 CORRECT = "act.apply.correct_background_fact"
-ACTIVITIES = [CREATE, CORRECT_STUDENT, RECORD, CORRECT, EXTRACT]
+ARCHIVE, AUTO_ARCHIVE = "act.apply.archive_student", "act.apply.auto_archive_student"
+RESTORE, DELETE = "act.apply.restore_student", "act.apply.delete_student"
+ACTIVITIES = [CREATE, CORRECT_STUDENT, RECORD, CORRECT, EXTRACT, ARCHIVE, AUTO_ARCHIVE, RESTORE, DELETE]
+IDLE = "fact.apply.idle_two_years"
 FACT = "背景事实"
 SOURCE = "依据"  # 背景事实出发的多对多引用关系（Q-239）
 
@@ -29,6 +34,7 @@ def register(reg: Registry, projection, clock=None, llm_client=None, db_url=None
     from server.student_profile import extract
     clock = clock or _now
     reg.belongs("学生", "responsible_consultant_id")  # 每个顾问负责自己的学生（Q-278）
+    reg.closes("status", "archived", "已归档", "资料都还在，由主管恢复后才能查看和办理")
     reg.names("学生", queries.shown_name)
     reg.hides(queries.codes, queries.names_of_codes)
     reg.gathers(EXTRACT)(extract.gather)
@@ -50,6 +56,38 @@ def register(reg: Registry, projection, clock=None, llm_client=None, db_url=None
         return Writes(rows=[Row("student", None, {
             "name": i["姓名"], "distinction": i.get("区分说明") or "", "study_status": i["学业状态"], **identity(i),
             "created_on": local_day(clock()), "responsible_consultant_id": ctx.request.actor[0]})])
+
+    # ---------- 归档、恢复与删除（模块设计 2.6） ----------
+
+    def two_years_ago():
+        d = local_day(clock())
+        return d.replace(year=d.year - 2, day=28) if (d.month, d.day) == (2, 29) else d.replace(year=d.year - 2)
+    scope = Scope(projection, reg.anchor, None)
+    rules.register_system_param("两年前的今天", lambda p, target, conn: two_years_ago().isoformat())
+    rules.register_system_param("最后一次业务变化", lambda p, target, conn: queries.last_change(conn, scope, target[1]))
+
+    @reg.handles(ARCHIVE)
+    @reg.handles(AUTO_ARCHIVE)
+    def archive(ctx):
+        """状态由入口转换，归档方式由模型固定写入。"""
+        return Writes(rows=[Row("student", ctx.request.target[1], {"archived_at": clock()})])
+
+    @reg.splits(AUTO_ARCHIVE)
+    def idle_students(conn, p, inputs):
+        """满两年没有业务变化的，每名一个任务；执行时前置条件再算一次。"""
+        return [(("学生", str(sid)), {}) for sid in queries.in_service_since(conn, two_years_ago())
+                if rules.fact(p, IDLE, ("学生", sid), conn).value == p.fact_by_id(IDLE).key_of("是")]
+
+    @reg.handles(RESTORE)
+    def restore(ctx):
+        return Writes(rows=[Row("student", ctx.request.target[1], {"archived_at": None, "archive_mode": None})])
+
+    @reg.handles(DELETE)
+    def delete(ctx):
+        """按引用的先后：清单引用稿件的版本，稿件引用申请，申请引用学生。"""
+        owned = scope.under(ctx.conn, ctx.request.target[1])
+        order = ("material_checklist", "ps_document", "application", "background_source_text", "background_fact", "student")
+        return Writes(removes=[(t, pk) for t in order for pk in owned[t]])
 
     def changed(p, values, old=None) -> dict:
         """“背景事实已补充或更正”携带的数据：类别；成绩另有成绩类型。取值写名称。"""

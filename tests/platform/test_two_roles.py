@@ -9,6 +9,7 @@ from server.db.migrate import migrate
 from server.main import create_app, login
 
 ANY_ID = "00000000-0000-0000-0000-000000000009"
+SUPERVISOR = {("POST", "/api/students/{id}/restore"), ("POST", "/api/students/{id}/delete"), ("GET", "/api/students/{id}/deletion-impact")}  # 只给主管（US-0608-AC3、AC5）
 
 
 def sign_in(app, name, roles):
@@ -26,7 +27,7 @@ def test_an_account_with_both_roles_can_use_everything_either_role_can(empty_db,
     assert both.get("/api/me").json()["roles"] == ["consultant", "operator"]
     routes = {(m.upper(), path) for path, ops in app.openapi()["paths"].items() for m in ops if path not in ("/api/session", "/api/changes")}
     refused = {(m, path) for m, path in routes if both.request(m, re.sub(r"{[^}]+}", ANY_ID, path), json={}).status_code == 403}
-    assert refused == set()
+    assert refused == SUPERVISOR
 
 
 def test_both_roles_do_not_widen_which_students_are_visible(empty_db, tmp_path):

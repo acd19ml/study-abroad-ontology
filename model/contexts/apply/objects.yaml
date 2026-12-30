@@ -721,6 +721,29 @@ objects:
       type: 用户
       meaning: 负责这个学生的顾问（具体的人）。学生的记录归机构，顾问凭负责关系查看和处理这个学生及其申请、稿件；离职或交接时改为他人
       refs: [NFR-12, Q-140, Q-285, Q-298]
+    - key: archived_at
+      name: 归档时间
+      type: 时间
+      meaning: 最近一次归档的时间
+      when_empty: 没有归档
+      refs: [US-0608-AC1, US-0608-AC4, Q-342]
+    - key: archive_mode
+      name: 归档方式
+      type: 枚举
+      values: [{key: manual, name: 人工归档}, {key: automatic, name: 自动归档}]
+      meaning: 这次归档是由人做的，还是满两年没有业务变化由系统做的
+      when_empty: 没有归档
+      refs: [US-0608-AC4, Q-342]
+  states:
+    key: status
+    values: [{key: in_service, name: 服务中}, {key: archived, name: 已归档}]
+    initial: 服务中
+    transitions:
+      - { from: null, to: 服务中, by: act.apply.create_student, refs: [US-0607] }
+      - { from: 服务中, to: 已归档, by: act.apply.archive_student, refs: [US-0608-AC1] }
+      - { from: 服务中, to: 已归档, by: act.apply.auto_archive_student, refs: [US-0608-AC4] }
+      - { from: 已归档, to: 服务中, by: act.apply.restore_student, refs: [US-0608-AC3] }
+    description: 已归档的学生资料全部保留，但不出现在列表、待办和问 AI 中，也不能办理业务。删除不是状态，删除后没有这名学生
   refs: [GLOSSARY]
 
 - id: obj.apply.background_fact
@@ -1385,6 +1408,18 @@ facts:
   when_missing: 否
   retained: false
   refs: [BR-45, Q-307, Q-311]
+
+- id: fact.apply.idle_two_years
+  name: 满两年没有业务变化
+  status: active
+  of: obj.apply.student
+  values: [是, 否]
+  definition: 最后一次业务变化的日期不晚于两年前的今天时为是，否则为否；整两年的当天为是。业务变化指有人录入、更正或办理了这名学生的资料、稿件或申请，建档和恢复学生也算；系统自己做的重新检查和官网同步不算
+  params: {"最后一次业务变化": {"by": "系统：由业务活动的执行记录得出，只算由人发起的"}, "两年前的今天": {"by": "系统：当天日期减两年"}}
+  expr: {"cases": [{"when": ["参数.最后一次业务变化", "<=", {"ref": "参数.两年前的今天"}], "value": "是"}], "else": "否"}
+  when_missing: 否
+  retained: false
+  refs: [US-0608-AC4, Q-342]
 
 - id: fact.apply.round_window
   name: 目标批次窗口

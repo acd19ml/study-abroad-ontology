@@ -94,7 +94,7 @@ def _routes(app):
 
 
 def _call(client, method, path, body):
-    pages = f"?pages={path.split('/')[-3]}" if path.endswith("/home") else "?applicant_type=local" if path.endswith("/applicant-type-impact") else ""
+    pages = f"?pages={path.split('/')[-3]}" if path.endswith("/home") else "?applicant_type=local" if path.endswith("/applicant-type-impact") else f"?name={NAME}" if path.endswith("/same-name") else ""
     r = client.request(method, path + pages, json=body, headers={"idempotency-key": path[-60:].encode().hex()[-80:]})
     return r.status_code, r.text
 
@@ -119,7 +119,8 @@ def test_every_route_with_an_id_answers_another_consultant_as_if_it_did_not_exis
     assert checked > 500
     # 甲自己都能读到：上面的 404 是因为不在范围内，不是因为 ID 用错了地方
     assert seen == {op for op, method, _, params, _ in _routes(two.app) if params and method == "GET"} - {
-        "program_detail", "get_run", "explain_lookup", "run_thread", "answer_events", "conversation_compaction"}  # 后两个要两种 ID，另有测试
+        "program_detail", "get_run", "explain_lookup", "run_thread", "answer_events", "conversation_compaction",  # 后两个要两种 ID，另有测试
+        "deletion_impact"}  # 只有主管能删除
 
 
 def test_lists_and_counts_do_not_show_another_consultants_data(two):
@@ -321,7 +322,7 @@ def test_the_assistant_answers_without_the_part_the_asker_may_not_read(two, gran
 
 def test_a_role_that_only_reads_sees_the_same_and_can_change_nothing(two, granted):
     grant, full = granted
-    pages = {k: v for k, v in _readable(two).items() if k[0] not in ("list_conversations", "conversation_messages", "my_feedback")}
+    pages = {k: v for k, v in _readable(two).items() if k[0] not in ("list_conversations", "conversation_messages", "my_feedback", "same_name_students", "archive_impact")}  # 后两个随建立、归档的权限
     grant(p for p in full if p.endswith(":read"))
     for op, at in pages:
         assert _call(two.mine, "GET", at, None)[0] == 200, op
@@ -340,7 +341,8 @@ def chief(two):
     return t
 
 
-OWN_ONLY = {"list_conversations", "conversation_messages", "workbench_items"}
+OWN_ONLY = {"list_conversations", "conversation_messages", "workbench_items", "same_name_students"}
+ANYONES = {"archive_student", "restore_student", "delete_student"}  # 主管可以对任何学生做（Q-342），见 test_student_archive.py
 
 
 def test_the_applications_list_can_be_limited_to_ones_own(two, chief):
@@ -370,7 +372,7 @@ def test_a_supervisor_changes_nothing_of_the_students_others_are_responsible_for
         return {t: two.db.execute(f'SELECT md5(coalesce(string_agg(x::text, chr(10) ORDER BY x::text), \'\')) FROM "{t}" x').fetchone() for t in tables}
     mine, before, refused = two.private(), state(), set()
     for op, method, path, params, body in _routes(two.app):
-        if method == "GET" or not params or op in ("reveal_run_actor", "mark_run_wrong", "evaluate_run", "review_repeat", "save_attribution", "save_exam", "recheck_answer", "mark_fixed"):  # 运营复盘用，不按学生归属
+        if method == "GET" or not params or op in ANYONES or op in ("reveal_run_actor", "mark_run_wrong", "evaluate_run", "review_repeat", "save_attribution", "save_exam", "recheck_answer", "mark_fixed"):  # 运营复盘用，不按学生归属
             continue
         for i in mine:
             status, text = _call(chief, method, re.sub(r"{\w+}", i, path), body)
@@ -427,5 +429,5 @@ def test_a_supervisor_alone_may_only_look(two):
     t.post("/api/session", json={"login": "only-chief", "password": "pw-chief-local-2"}).raise_for_status()
     assert t.get(f"/api/applications/{two.aid}").status_code == 200 and t.get("/api/runs").status_code == 403
     for op, method, path, _, body in _routes(two.app):
-        if method != "GET" and op not in ("session_logout", "ps_preview"):
+        if method != "GET" and op not in ("session_logout", "ps_preview") and op not in ANYONES:
             assert _call(t, method, re.sub(r"{\w+}", two.sid, path), body)[0] == 403, op

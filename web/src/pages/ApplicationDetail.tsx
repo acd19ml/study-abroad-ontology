@@ -11,7 +11,7 @@ import { ElementName, MemberLabel, MemberValue } from "../model/labels";
 import { APP, AppStatus, DraftTag, RoundWindow, type Application, type Round } from "../components/application";
 import { localTime } from "../model/time";
 import { ActivityButton, MoreMenu, RejectionNote, activityItem, type Availability, type Rejected } from "../model/actions";
-import { Columns, PageFrame, PageLoading } from "./PageFrame";
+import { Columns, Missing, PageFrame, PageLoading } from "./PageFrame";
 import { NewApplication } from "./StudentApplications";
 import { StudentTabs, studentPath } from "./StudentTabs";
 
@@ -38,7 +38,7 @@ export function ApplicationDetail() {
   const [hint, setHint] = useState<string | null>(null);
   useEffect(() => { setHint(null); setRejected(null); }, [id]);
   if (d === undefined) return <PageLoading />;
-  if (d === null) return <Empty description="没有这个申请" />;
+  if (d === null) return <Missing path={`/api/applications/${id}`} text="没有这个申请" />;
 
   const run = async (path: string, body: unknown = {}, version?: number) => {
     setRejected(null);

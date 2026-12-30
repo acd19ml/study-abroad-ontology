@@ -170,6 +170,7 @@ def test_transcript_file_is_read_by_the_template_and_a_later_one_overwrites_the_
     assert [t["id"] for t in detail["source_texts"]] == [new_text]
     assert all(g["source_texts"] == [new_text] for g in detail["facts"][0]["facts"])
     assert c.get(f"/api/files/{fid}").status_code == 404 and c.get(f"/api/files/{fid2}").status_code == 200
+    run(c)  # 磁盘文件由后台任务删除
     assert len(list((c.app.state.data_dir / "files").rglob("*"))) - len(list((c.app.state.data_dir / "files").glob("*"))) == 1
 
 

@@ -267,7 +267,7 @@ def changed_since_update(conn, aid) -> bool:
 # ---------- 登记 ----------
 
 def register(q) -> None:
-    @q.query("application_list", Within(APP))
+    @q.query("application_list", Within(APP, of="student"))
     def application_list(ctx, student=None, status=None, unsubmitted=False, mine=False, order=None):
         """unsubmitted：只取还没递交的；mine：只取自己负责的；order 为 closing 时目标批次先截止的在前，没有截止日期的在后。"""
         found = [a for a in list_applications(ctx.conn, ctx.within(APP, "a", mine), student, status) if not unsubmitted or not_submitted(ctx, a)]

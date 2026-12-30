@@ -161,7 +161,7 @@ export function Ask() {
       const d = await r.json().catch(() => ({}));
       setLive(null);
       setQuestion(q);
-      return setNotice(r.status === 503 ? "问 AI 还没配置大模型" : r.status === 409 ? "上一问还在生成，先停止再发问" : d.detail ?? "发问失败");
+      return setNotice(r.status === 503 ? "问 AI 还没配置大模型" : r.status === 409 && d.kind !== "focus" ? "上一问还在生成，先停止再发问" : d.detail ?? "发问失败");
     }
     await follow(id, r);
   };

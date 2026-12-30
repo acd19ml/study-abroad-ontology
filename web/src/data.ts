@@ -19,8 +19,17 @@ async function read(path: string): Promise<unknown> {
   const r = await fetch(new Request(new URL(path, window.location.origin)));
   if (r.status >= 500) throw new Error(`HTTP ${r.status}`); // 已显示的数据照常保留
   if (r.status === 401 && path !== ME) signedOut();
+  if (r.status === 403) {
+    const why = (await r.json().catch(() => null)) as Closed | null;
+    if (why?.kind === "closed") client.setQueryData(["closed", path], why);
+  }
   return r.ok ? r.json() : null;
 }
+
+export type Closed = { kind: string; name: string | null; detail: string };
+/** 取不到（useGet 为 null）时，是不是因为已经停用：后端给出的名称和说明。 */
+export const useClosed = (path: string) =>
+  useQuery({ queryKey: ["closed", path], queryFn: () => null, enabled: false } as never, client).data as Closed | null | undefined;
 
 const FALLBACK = 15_000; // 等结果时收不到通知（如 Redis 停用）的替代：每 15 秒查一次
 type Options<T> = {

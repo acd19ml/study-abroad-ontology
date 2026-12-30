@@ -64,3 +64,5 @@ terms:
 - { id: term.apply.t62, name: 递交, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-335], maps_to: act.apply.record_submitted, aliases: [提交, 投递] }
 - { id: term.apply.t63, name: PS, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-336], maps_to: obj.apply.ps_document, aliases: [个人陈述] }
 - { id: term.apply.t64, name: 同名学生, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-294, Q-336], maps_to: obj.apply.student/区分说明, aliases: [重名] }
+- { id: term.apply.t65, name: 归档, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-342], maps_to: act.apply.archive_student }
+- { id: term.apply.t66, name: 业务变化, status: active, definition: GLOSSARY.md, refs: [GLOSSARY, Q-342], maps_to: fact.apply.idle_two_years }

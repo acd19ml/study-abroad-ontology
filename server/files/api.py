@@ -13,6 +13,8 @@ from server.registration import By
 def mount(app, deps: files.Deps) -> None:
     api = app.state.api
     app.state.task_kinds[files.KIND] = files.handler(deps)
+    app.state.task_kinds |= {files.REMOVE: files.remover(deps), files.EXPIRE: files.expirer(app.state.clock)}
+    app.state.daily_kinds.add(files.EXPIRE)
     app.state.resumers[files.KIND] = files.resumer(deps)
 
     @api.post("/files", operation_id="upload_file")

@@ -35,7 +35,7 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
     store = store or Store.from_env(db_url)
     if projection is None:
         projection = Projection.load(PROJECTION, expect_version=os.environ.get("MODEL_VERSION") or json.loads(PROJECTION.read_text(encoding="utf-8"))["version"])
-    from server import application, files, llm, program_knowledge, ps, student_profile
+    from server import application, control, files, llm, program_knowledge, ps, student_profile, tasks
     from server.application import api as application_api
     from server.ps import api as ps_api
     from server.files import api as files_api
@@ -64,6 +64,10 @@ def create_app(db_url: str | None = None, clock=None, projection: Projection | N
         llm_client.names = registry.hidden_names
     registry.grants.check(objects=projection.objects(), activities=registry.ids())
     app = web_app.build(db_url, projection, registry, clock, store, environment)
+    for forget in (control.forgetter(app.state.clock), files.forget, tasks.forgetter(app.state.clock)):  # 文件要按任务找，在任务之前
+        registry.forgets(forget)
+    app.state.task_kinds |= {tasks.EXPIRE: tasks.expirer(app.state.clock), control.EXPIRE: control.expirer(app.state.clock)}
+    app.state.daily_kinds |= {tasks.EXPIRE, control.EXPIRE}
     app.state.llm = llm_client
     app.state.data_dir = data_dir
     if ocr is _UNSET:

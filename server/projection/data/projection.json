@@ -209,6 +209,32 @@
     ]
    }
   },
+  "act.apply.archive_student": {
+   "creates": {},
+   "emits": [],
+   "execution_level": "仅人工",
+   "executor": "human",
+   "fixed": {
+    "student": {
+     "archive_mode": "manual"
+    }
+   },
+   "object": "学生",
+   "pre": [
+    "学生.状态",
+    "=",
+    "服务中"
+   ],
+   "pre_text": "学生.状态 = 服务中",
+   "removes": [],
+   "target": "学生",
+   "targeted": true,
+   "writes": {
+    "student": [
+     "archived_at"
+    ]
+   }
+  },
   "act.apply.assess_change_impact": {
    "creates": {},
    "emits": [],
@@ -222,6 +248,41 @@
    "target": "申请",
    "targeted": true,
    "writes": {}
+  },
+  "act.apply.auto_archive_student": {
+   "creates": {},
+   "emits": [],
+   "execution_level": null,
+   "executor": "system",
+   "fixed": {
+    "student": {
+     "archive_mode": "automatic"
+    }
+   },
+   "object": "学生",
+   "pre": {
+    "all": [
+     [
+      "学生.状态",
+      "=",
+      "服务中"
+     ],
+     [
+      "学生.满两年没有业务变化",
+      "=",
+      "是"
+     ]
+    ]
+   },
+   "pre_text": "学生.状态 = 服务中，学生.满两年没有业务变化 = 是",
+   "removes": [],
+   "target": "学生",
+   "targeted": true,
+   "writes": {
+    "student": [
+     "archived_at"
+    ]
+   }
   },
   "act.apply.change_target_round": {
    "creates": {
@@ -473,6 +534,30 @@
      "surname_en"
     ]
    }
+  },
+  "act.apply.delete_student": {
+   "creates": {},
+   "emits": [],
+   "execution_level": "仅人工",
+   "executor": "human",
+   "fixed": {},
+   "object": "学生",
+   "pre": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "pre_text": "学生.状态 = 已归档",
+   "removes": [
+    "application",
+    "background_fact",
+    "background_source_text",
+    "ps_document",
+    "student"
+   ],
+   "target": "学生",
+   "targeted": true,
+   "writes": {}
   },
   "act.apply.draft_ps": {
    "creates": {
@@ -1300,6 +1385,29 @@
     "application": []
    }
   },
+  "act.apply.restore_student": {
+   "creates": {},
+   "emits": [],
+   "execution_level": "仅人工",
+   "executor": "human",
+   "fixed": {},
+   "object": "学生",
+   "pre": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "pre_text": "学生.状态 = 已归档",
+   "removes": [],
+   "target": "学生",
+   "targeted": true,
+   "writes": {
+    "student": [
+     "archive_mode",
+     "archived_at"
+    ]
+   }
+  },
   "act.apply.revise_ps": {
    "creates": {
     "ps_answer": [
@@ -2084,6 +2192,346 @@
   }
  },
  "constraints": [
+  {
+   "applies_to": "act.apply.correct_student",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.record_background_fact",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.correct_background_fact",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.extract_background_facts",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.generate_followup_list",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.resolve_material_conflict",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.recommend_programs",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.record_intention",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.change_target_round",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.acknowledge_requirement_changes",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.judge_eligibility",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.record_continue_decision",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.mark_other_materials_final",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.unmark_other_materials_final",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.send_checklist",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.record_checklist_confirmation",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.undo_checklist_confirmation",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.replace_checklist_material",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.record_submitted",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.correct_submitted",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.abandon_application",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.restore_application",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.record_result",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.draft_ps",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.revise_ps",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.upload_student_edit",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.upload_manual_draft",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.handle_check_comments",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.record_student_review",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.undo_student_review",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.record_final_confirmation",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.undo_final_confirmation",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.assess_change_impact",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
+  {
+   "applies_to": "act.apply.draft_school_email",
+   "check": [
+    "学生.状态",
+    "=",
+    "已归档"
+   ],
+   "id": "rule.apply.archived_student_closed",
+   "result": "deny"
+  },
   {
    "applies_to": "act.apply.verify_requirement_item",
    "check": {
@@ -3075,6 +3523,28 @@
     "未交顾问": "未交顾问"
    }
   },
+  "学生.满两年没有业务变化": {
+   "expr": {
+    "cases": [
+     {
+      "value": "是",
+      "when": [
+       "参数.最后一次业务变化",
+       "<=",
+       {
+        "ref": "参数.两年前的今天"
+       }
+      ]
+     }
+    ],
+    "else": "否"
+   },
+   "id": "fact.apply.idle_two_years",
+   "values": {
+    "否": "否",
+    "是": "是"
+   }
+  },
   "待核对项.需要顾问核对": {
    "expr": {
     "cases": [
@@ -3564,9 +4034,17 @@
     "description": "AI 只从后台已指定的官网页面抽取，不自行搜索，也不发现项目。之后为该校补写解析规则，补上后改由规则解析",
     "name": "AI 抽取项目要求"
    },
+   "act.apply.archive_student": {
+    "description": "服务结束后把学生收起来，资料不删除。顾问归档自己负责的，主管可以归档任何学生。还有没结束的申请（准备中，含待递交）时，先列出是哪些，由办理的人决定是否仍要归档；申请的状态不变",
+    "name": "归档学生"
+   },
    "act.apply.assess_change_impact": {
     "description": "按关系追溯受影响的内容：新经历影响该学生的背景、素材、相关判断与建议，以及引用该经历的 PS、CV、推荐信草稿、面试问答稿；成绩变化影响成绩材料、达标判断、相关项目建议和引用成绩的稿件，语言成绩还影响语言准备跟进；项目要求变化影响适用该项目和申请季的所有申请及其材料、稿件、检查依据和准备安排。按“是否要提醒”过滤后提醒",
     "name": "评估变化影响并提醒"
+   },
+   "act.apply.auto_archive_student": {
+    "description": "满两年没有业务变化而还没归档的，由系统归档。只归档，不删除",
+    "name": "自动归档学生"
    },
    "act.apply.change_target_round": {
     "description": "赶不上目标批次或客户决定改投时，改选同一项目同一申请季的另一批次",
@@ -3598,6 +4076,10 @@
    "act.apply.create_student": {
     "description": "只录入识别学生所需的最少信息。该顾问名下已有同名学生时，先看是不是同一个人，是就用已有的。签约流程上线后，学生改由签约产生",
     "name": "建立学生"
+   },
+   "act.apply.delete_student": {
+    "description": "由主管删除已归档的学生。系统不自动删除。执行前写明会删除什么、不能恢复",
+    "name": "删除学生"
    },
    "act.apply.draft_ps": {
     "description": "AI 自己取得上述资料，缺少的明确列出、不编造。先生成写作任务单（官方要求决定写什么，编写标准决定怎样写好，真实性底线不退让），按它起草：写作要点要求的内容背景事实中没有的，只写能支持的部分，支持不了的在正文中标“待补”并列进缺少的资料，不把已有经历改写成题目要的情形；PS 写作要点逐条覆盖、按顺序作答，遵守附带要求。可以直接起草英文稿，也可以依据已确认的中文稿生成英文。有分支的按所选分支定制；要求存在冲突时尽量同时满足两个值。参考的其他稿件只能是本学生其他项目的已审核的 PS",
@@ -3694,6 +4176,10 @@
     "description": "放弃期间的变化补提醒给顾问，导致材料要改的按更换清单项材料处理",
     "name": "恢复申请"
    },
+   "act.apply.restore_student": {
+    "description": "由主管恢复已归档的学生，之后可以继续办理。恢复算一次业务变化，自动归档的两年从这天重新算",
+    "name": "恢复学生"
+   },
    "act.apply.revise_ps": {
     "description": "依据这一版顾问认同的检查意见（含顾问补充的，按发给学生的措辞）和学生或顾问的反馈修改。涉及经历内容或只涉及英文措辞的修改，都可以直接改英文，不必回到中文。反馈中补充的新经历细节，先由顾问录入背景事实，再据此修改，不把只出现在反馈里的细节写进稿件",
     "name": "修改 PS"
@@ -3743,7 +4229,7 @@
     "name": "AI 业务助手"
    },
    "cap.apply.background_facts": {
-    "description": "客户材料、背景挖掘、事实录入、矛盾核对与复用（E06）",
+    "description": "学生的建档、归档与删除，客户材料、背景挖掘、事实录入、矛盾核对与复用（E06）",
     "name": "背景事实管理"
    },
    "cap.apply.career_exploration": {
@@ -3885,6 +4371,14 @@
      "unknown": "未知"
     }
    },
+   "fact.apply.idle_two_years": {
+    "description": "最后一次业务变化的日期不晚于两年前的今天时为是，否则为否；整两年的当天为是。业务变化指有人录入、更正或办理了这名学生的资料、稿件或申请，建档和恢复学生也算；系统自己做的重新检查和官网同步不算",
+    "name": "满两年没有业务变化",
+    "values": {
+     "否": "否",
+     "是": "是"
+    }
+   },
    "fact.apply.is_current_version": {
     "description": "是该 PS 稿件版本号最大的版本",
     "name": "是当前版本",
@@ -4005,6 +4499,9 @@
    },
    "flow.apply.school_planning": {
     "name": "选校规划"
+   },
+   "flow.apply.student_archive": {
+    "name": "学生归档"
    },
    "obj.apply.application": {
     "description": "某学生对某项目某申请季的一次申请，首个场景的核心对象。",
@@ -4147,6 +4644,9 @@
    },
    "pol.apply.check_on_counts": {
     "name": "计数即检查"
+   },
+   "pol.apply.daily_archive": {
+    "name": "每日自动归档"
    },
    "pol.apply.fetch_on_new_program": {
     "description": "将新项目、申请季和发现的项目入口页交给查询项目要求",
@@ -4322,6 +4822,10 @@
    },
    "rel.apply.version_uses_standard": {
     "name": "依据"
+   },
+   "rule.apply.archived_student_closed": {
+    "description": "要继续办理的，先由主管恢复。系统自己做的重新检查不受限，恢复后看到的是最新结论",
+    "name": "已归档的学生不能办理业务"
    },
    "rule.apply.by_applicant": {
     "description": "各校把两类的金额写在同一段文字里，写法不统一。申请批次另用“适用申请人”分开记录",
@@ -4729,6 +5233,14 @@
    "term.apply.t64": {
     "description": "GLOSSARY.md",
     "name": "同名学生"
+   },
+   "term.apply.t65": {
+    "description": "GLOSSARY.md",
+    "name": "归档"
+   },
+   "term.apply.t66": {
+    "description": "GLOSSARY.md",
+    "name": "业务变化"
    },
    "tool.apply.application_detail": {
     "name": "申请详情"
@@ -5632,6 +6144,20 @@
      "non_local": "非本地申请人"
     }
    },
+   "obj.apply.student/archive_mode": {
+    "meaning": "这次归档是由人做的，还是满两年没有业务变化由系统做的",
+    "name": "归档方式",
+    "values": {
+     "automatic": "自动归档",
+     "manual": "人工归档"
+    },
+    "when_empty": "没有归档"
+   },
+   "obj.apply.student/archived_at": {
+    "meaning": "最近一次归档的时间",
+    "name": "归档时间",
+    "when_empty": "没有归档"
+   },
    "obj.apply.student/created_on": {
     "meaning": "学生在系统中建档的日期，由系统记录",
     "name": "建档日期"
@@ -5653,6 +6179,13 @@
    "obj.apply.student/responsible_consultant": {
     "meaning": "负责这个学生的顾问（具体的人）。学生的记录归机构，顾问凭负责关系查看和处理这个学生及其申请、稿件；离职或交接时改为他人",
     "name": "负责顾问"
+   },
+   "obj.apply.student/status": {
+    "name": "状态",
+    "values": {
+     "archived": "已归档",
+     "in_service": "服务中"
+    }
    },
    "obj.apply.student/study_status": {
     "meaning": "决定客户材料收集清单",
@@ -6071,6 +6604,23 @@
      "column": "created_on",
      "type": "日期"
     },
+    "归档方式": {
+     "column": "archive_mode",
+     "values": {
+      "automatic": "自动归档",
+      "manual": "人工归档"
+     }
+    },
+    "归档时间": {
+     "column": "archived_at"
+    },
+    "状态": {
+     "column": "status",
+     "values": {
+      "archived": "已归档",
+      "in_service": "服务中"
+     }
+    },
     "英文名": {
      "column": "given_name_en"
     },
@@ -6095,7 +6645,34 @@
      "object": "背景原文"
     }
    },
-   "states": {},
+   "states": {
+    "transitions": [
+     {
+      "by": "act.apply.create_student",
+      "from": null,
+      "to": "in_service",
+      "when": null
+     },
+     {
+      "by": "act.apply.archive_student",
+      "from": "in_service",
+      "to": "archived",
+      "when": null
+     },
+     {
+      "by": "act.apply.auto_archive_student",
+      "from": "in_service",
+      "to": "archived",
+      "when": null
+     },
+     {
+      "by": "act.apply.restore_student",
+      "from": "archived",
+      "to": "in_service",
+      "when": null
+     }
+    ]
+   },
    "table": "student"
   },
   "差异记录": {
@@ -7158,6 +7735,13 @@
    "when": null
   },
   {
+   "id": "pol.apply.daily_archive",
+   "schedule": "daily",
+   "then": "act.apply.auto_archive_student",
+   "trigger": [],
+   "when": null
+  },
+  {
    "id": "pol.apply.fetch_on_new_program",
    "then": "act.apply.query_requirement",
    "trigger": [
@@ -8054,6 +8638,62 @@
     "cap.apply.program_knowledge"
    ],
    [
+    "act.apply.archive_student",
+    "作用于",
+    "acts_on",
+    "作用于它的活动",
+    "obj.apply.student"
+   ],
+   [
+    "act.apply.archive_student",
+    "写入",
+    "writes",
+    "写入它的活动",
+    "obj.apply.student/archive_mode"
+   ],
+   [
+    "act.apply.archive_student",
+    "写入",
+    "writes",
+    "写入它的活动",
+    "obj.apply.student/archived_at"
+   ],
+   [
+    "act.apply.archive_student",
+    "参考",
+    "reads",
+    "参考它的活动",
+    "obj.apply.application"
+   ],
+   [
+    "act.apply.archive_student",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:archive_student"
+   ],
+   [
+    "act.apply.archive_student",
+    "属于",
+    "capability",
+    "包括的活动",
+    "cap.apply.background_facts"
+   ],
+   [
+    "act.apply.archive_student",
+    "条件引用",
+    "refers",
+    "被条件引用",
+    "obj.apply.student/status"
+   ],
+   [
+    "act.apply.archive_student",
+    "转换",
+    "transitions",
+    "引起转换的活动",
+    "obj.apply.student/status"
+   ],
+   [
     "act.apply.assess_change_impact",
     "作用于",
     "acts_on",
@@ -8171,6 +8811,55 @@
     "capability",
     "包括的活动",
     "cap.apply.change_alert"
+   ],
+   [
+    "act.apply.auto_archive_student",
+    "作用于",
+    "acts_on",
+    "作用于它的活动",
+    "obj.apply.student"
+   ],
+   [
+    "act.apply.auto_archive_student",
+    "写入",
+    "writes",
+    "写入它的活动",
+    "obj.apply.student/archive_mode"
+   ],
+   [
+    "act.apply.auto_archive_student",
+    "写入",
+    "writes",
+    "写入它的活动",
+    "obj.apply.student/archived_at"
+   ],
+   [
+    "act.apply.auto_archive_student",
+    "属于",
+    "capability",
+    "包括的活动",
+    "cap.apply.background_facts"
+   ],
+   [
+    "act.apply.auto_archive_student",
+    "条件引用",
+    "refers",
+    "被条件引用",
+    "fact.apply.idle_two_years"
+   ],
+   [
+    "act.apply.auto_archive_student",
+    "条件引用",
+    "refers",
+    "被条件引用",
+    "obj.apply.student/status"
+   ],
+   [
+    "act.apply.auto_archive_student",
+    "转换",
+    "transitions",
+    "引起转换的活动",
+    "obj.apply.student/status"
    ],
    [
     "act.apply.change_target_round",
@@ -8766,6 +9455,76 @@
     "capability",
     "包括的活动",
     "cap.apply.background_facts"
+   ],
+   [
+    "act.apply.create_student",
+    "转换",
+    "transitions",
+    "引起转换的活动",
+    "obj.apply.student/status"
+   ],
+   [
+    "act.apply.delete_student",
+    "作用于",
+    "acts_on",
+    "作用于它的活动",
+    "obj.apply.student"
+   ],
+   [
+    "act.apply.delete_student",
+    "删除",
+    "removes",
+    "删除它的活动",
+    "obj.apply.application"
+   ],
+   [
+    "act.apply.delete_student",
+    "删除",
+    "removes",
+    "删除它的活动",
+    "obj.apply.background_fact"
+   ],
+   [
+    "act.apply.delete_student",
+    "删除",
+    "removes",
+    "删除它的活动",
+    "obj.apply.background_source_text"
+   ],
+   [
+    "act.apply.delete_student",
+    "删除",
+    "removes",
+    "删除它的活动",
+    "obj.apply.ps_document"
+   ],
+   [
+    "act.apply.delete_student",
+    "删除",
+    "removes",
+    "删除它的活动",
+    "obj.apply.student"
+   ],
+   [
+    "act.apply.delete_student",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:delete_student"
+   ],
+   [
+    "act.apply.delete_student",
+    "属于",
+    "capability",
+    "包括的活动",
+    "cap.apply.background_facts"
+   ],
+   [
+    "act.apply.delete_student",
+    "条件引用",
+    "refers",
+    "被条件引用",
+    "obj.apply.student/status"
    ],
    [
     "act.apply.draft_ps",
@@ -10782,6 +11541,55 @@
     "transitions",
     "引起转换的活动",
     "obj.apply.application/status"
+   ],
+   [
+    "act.apply.restore_student",
+    "作用于",
+    "acts_on",
+    "作用于它的活动",
+    "obj.apply.student"
+   ],
+   [
+    "act.apply.restore_student",
+    "写入",
+    "writes",
+    "写入它的活动",
+    "obj.apply.student/archive_mode"
+   ],
+   [
+    "act.apply.restore_student",
+    "写入",
+    "writes",
+    "写入它的活动",
+    "obj.apply.student/archived_at"
+   ],
+   [
+    "act.apply.restore_student",
+    "实现",
+    "activity_interface",
+    "它实现的活动",
+    "interface:restore_student"
+   ],
+   [
+    "act.apply.restore_student",
+    "属于",
+    "capability",
+    "包括的活动",
+    "cap.apply.background_facts"
+   ],
+   [
+    "act.apply.restore_student",
+    "条件引用",
+    "refers",
+    "被条件引用",
+    "obj.apply.student/status"
+   ],
+   [
+    "act.apply.restore_student",
+    "转换",
+    "transitions",
+    "引起转换的活动",
+    "obj.apply.student/status"
    ],
    [
     "act.apply.revise_ps",
@@ -13147,7 +13955,21 @@
     "包含",
     "context_of",
     "所在的范围",
+    "act.apply.archive_student"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
     "act.apply.assess_change_impact"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
+    "act.apply.auto_archive_student"
    ],
    [
     "ctx.apply",
@@ -13204,6 +14026,13 @@
     "context_of",
     "所在的范围",
     "act.apply.create_student"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
+    "act.apply.delete_student"
    ],
    [
     "ctx.apply",
@@ -13372,6 +14201,13 @@
     "context_of",
     "所在的范围",
     "act.apply.restore_application"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
+    "act.apply.restore_student"
    ],
    [
     "ctx.apply",
@@ -13714,6 +14550,13 @@
     "包含",
     "context_of",
     "所在的范围",
+    "fact.apply.idle_two_years"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
     "fact.apply.is_current_version"
    ],
    [
@@ -13834,6 +14677,13 @@
     "context_of",
     "所在的范围",
     "flow.apply.school_planning"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
+    "flow.apply.student_archive"
    ],
    [
     "ctx.apply",
@@ -14093,6 +14943,13 @@
     "context_of",
     "所在的范围",
     "pol.apply.check_on_counts"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
+    "pol.apply.daily_archive"
    ],
    [
     "ctx.apply",
@@ -14471,6 +15328,13 @@
     "context_of",
     "所在的范围",
     "rel.apply.version_uses_standard"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
+    "rule.apply.archived_student_closed"
    ],
    [
     "ctx.apply",
@@ -15191,6 +16055,20 @@
     "包含",
     "context_of",
     "所在的范围",
+    "term.apply.t65"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
+    "term.apply.t66"
+   ],
+   [
+    "ctx.apply",
+    "包含",
+    "context_of",
+    "所在的范围",
     "tool.apply.application_detail"
    ],
    [
@@ -15486,6 +16364,13 @@
     "refers",
     "被条件引用",
     "obj.apply.program_requirement/min_requirements"
+   ],
+   [
+    "fact.apply.idle_two_years",
+    "属于",
+    "of",
+    "它的业务事实",
+    "obj.apply.student"
    ],
    [
     "fact.apply.is_current_version",
@@ -16368,6 +17253,41 @@
     "activities",
     "所在的业务流",
     "act.apply.recommend_programs"
+   ],
+   [
+    "flow.apply.student_archive",
+    "主对象",
+    "main_object",
+    "以它为主对象的业务流",
+    "obj.apply.student"
+   ],
+   [
+    "flow.apply.student_archive",
+    "包含",
+    "activities",
+    "所在的业务流",
+    "act.apply.archive_student"
+   ],
+   [
+    "flow.apply.student_archive",
+    "包含",
+    "activities",
+    "所在的业务流",
+    "act.apply.auto_archive_student"
+   ],
+   [
+    "flow.apply.student_archive",
+    "包含",
+    "activities",
+    "所在的业务流",
+    "act.apply.delete_student"
+   ],
+   [
+    "flow.apply.student_archive",
+    "包含",
+    "activities",
+    "所在的业务流",
+    "act.apply.restore_student"
    ],
    [
     "obj.apply.application",
@@ -18320,6 +19240,20 @@
     "包含",
     "members",
     "所属对象",
+    "obj.apply.student/archive_mode"
+   ],
+   [
+    "obj.apply.student",
+    "包含",
+    "members",
+    "所属对象",
+    "obj.apply.student/archived_at"
+   ],
+   [
+    "obj.apply.student",
+    "包含",
+    "members",
+    "所属对象",
     "obj.apply.student/created_on"
    ],
    [
@@ -18349,6 +19283,13 @@
     "members",
     "所属对象",
     "obj.apply.student/responsible_consultant"
+   ],
+   [
+    "obj.apply.student",
+    "包含",
+    "members",
+    "所属对象",
+    "obj.apply.student/status"
    ],
    [
     "obj.apply.student",
@@ -18726,6 +19667,13 @@
     "提供",
     "offers",
     "可以操作的页面",
+    "act.apply.archive_student"
+   ],
+   [
+    "page:/students/:id",
+    "提供",
+    "offers",
+    "可以操作的页面",
     "act.apply.correct_background_fact"
    ],
    [
@@ -18734,6 +19682,13 @@
     "offers",
     "可以操作的页面",
     "act.apply.correct_student"
+   ],
+   [
+    "page:/students/:id",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.delete_student"
    ],
    [
     "page:/students/:id",
@@ -18755,6 +19710,13 @@
     "offers",
     "可以操作的页面",
     "act.apply.record_intention"
+   ],
+   [
+    "page:/students/:id",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.restore_student"
    ],
    [
     "page:/students/:id",
@@ -19226,6 +20188,20 @@
     "interface:reveal_run_actor"
    ],
    [
+    "permission:student:archive_student",
+    "允许",
+    "permits",
+    "调用它需要的权限点",
+    "interface:archive_impact"
+   ],
+   [
+    "permission:student:archive_student",
+    "允许",
+    "permits",
+    "调用它需要的权限点",
+    "interface:archive_student"
+   ],
+   [
     "permission:student:correct_background_fact",
     "允许",
     "permits",
@@ -19245,6 +20221,27 @@
     "permits",
     "调用它需要的权限点",
     "interface:create_student"
+   ],
+   [
+    "permission:student:create_student",
+    "允许",
+    "permits",
+    "调用它需要的权限点",
+    "interface:same_name_students"
+   ],
+   [
+    "permission:student:delete_student",
+    "允许",
+    "permits",
+    "调用它需要的权限点",
+    "interface:delete_student"
+   ],
+   [
+    "permission:student:delete_student",
+    "允许",
+    "permits",
+    "调用它需要的权限点",
+    "interface:deletion_impact"
    ],
    [
     "permission:student:extract_background_facts",
@@ -19287,6 +20284,13 @@
     "permits",
     "调用它需要的权限点",
     "interface:record_background_fact"
+   ],
+   [
+    "permission:student:restore_student",
+    "允许",
+    "permits",
+    "调用它需要的权限点",
+    "interface:restore_student"
    ],
    [
     "permission:task:read",
@@ -19413,6 +20417,13 @@
     "trigger",
     "由它触发",
     "evt.apply.ps_counts_recorded"
+   ],
+   [
+    "pol.apply.daily_archive",
+    "发起",
+    "then",
+    "发起它的策略",
+    "act.apply.auto_archive_student"
    ],
    [
     "pol.apply.fetch_on_new_program",
@@ -19693,6 +20704,251 @@
     "trigger",
     "由它触发",
     "evt.apply.ps_checked"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "条件引用",
+    "refers",
+    "被条件引用",
+    "obj.apply.student/status"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.abandon_application"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.acknowledge_requirement_changes"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.assess_change_impact"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.change_target_round"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.correct_background_fact"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.correct_student"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.correct_submitted"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.draft_ps"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.draft_school_email"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.extract_background_facts"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.generate_followup_list"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.handle_check_comments"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.judge_eligibility"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.mark_other_materials_final"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.recommend_programs"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.record_background_fact"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.record_checklist_confirmation"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.record_continue_decision"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.record_final_confirmation"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.record_intention"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.record_result"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.record_student_review"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.record_submitted"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.replace_checklist_material"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.resolve_material_conflict"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.restore_application"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.revise_ps"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.send_checklist"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.undo_checklist_confirmation"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.undo_final_confirmation"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.undo_student_review"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.unmark_other_materials_final"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.upload_manual_draft"
+   ],
+   [
+    "rule.apply.archived_student_closed",
+    "约束",
+    "constrains",
+    "对它的约束",
+    "act.apply.upload_student_edit"
    ],
    [
     "rule.apply.by_applicant",
@@ -20532,6 +21788,13 @@
     "拥有",
     "grants",
     "拥有它的系统角色",
+    "permission:student:archive_student"
+   ],
+   [
+    "system_role:consultant",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
     "permission:student:correct_background_fact"
    ],
    [
@@ -20651,6 +21914,27 @@
     "拥有",
     "grants",
     "拥有它的系统角色",
+    "permission:student:archive_any"
+   ],
+   [
+    "system_role:supervisor",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:student:archive_student"
+   ],
+   [
+    "system_role:supervisor",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:student:delete_student"
+   ],
+   [
+    "system_role:supervisor",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
     "permission:student:read"
    ],
    [
@@ -20659,6 +21943,20 @@
     "grants",
     "拥有它的系统角色",
     "permission:student:read_all"
+   ],
+   [
+    "system_role:supervisor",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:student:read_archived"
+   ],
+   [
+    "system_role:supervisor",
+    "拥有",
+    "grants",
+    "拥有它的系统角色",
+    "permission:student:restore_student"
    ],
    [
     "term.apply.t01",
@@ -20892,6 +22190,27 @@
     "obj.apply.ps_document"
    ],
    [
+    "term.apply.t64",
+    "对应",
+    "maps_to",
+    "对应的术语",
+    "obj.apply.student/status"
+   ],
+   [
+    "term.apply.t65",
+    "对应",
+    "maps_to",
+    "对应的术语",
+    "act.apply.archive_student"
+   ],
+   [
+    "term.apply.t66",
+    "对应",
+    "maps_to",
+    "对应的术语",
+    "fact.apply.idle_two_years"
+   ],
+   [
     "tool.apply.application_detail",
     "查询",
     "queries",
@@ -21009,6 +22328,13 @@
     "flows",
     "所属价值流",
     "flow.apply.school_planning"
+   ],
+   [
+    "vs.apply.full_service",
+    "包含",
+    "flows",
+    "所属价值流",
+    "flow.apply.student_archive"
    ]
   ],
   "nodes": {
@@ -21226,6 +22552,46 @@
      "Q-270"
     ]
    },
+   "act.apply.archive_student": {
+    "aliases": [
+     "归档"
+    ],
+    "fields": {
+     "acts_on": "obj.apply.student",
+     "capability": "cap.apply.background_facts",
+     "description": "服务结束后把学生收起来，资料不删除。顾问归档自己负责的，主管可以归档任何学生。还有没结束的申请（准备中，含待递交）时，先列出是哪些，由办理的人决定是否仍要归档；申请的状态不变",
+     "execution_level": "仅人工",
+     "executor": "人工",
+     "post": {
+      "effect": "学生成为已归档，记下归档时间",
+      "fixed": {
+       "学生.归档方式": "人工归档"
+      },
+      "writes": [
+       "学生.归档时间",
+       "学生.归档方式"
+      ]
+     },
+     "pre": "学生.状态 = 服务中",
+     "pre_check": [
+      "学生.状态",
+      "=",
+      "服务中"
+     ],
+     "reads": [
+      "obj.apply.application"
+     ]
+    },
+    "kind": "业务活动",
+    "name": "归档学生",
+    "owner": null,
+    "refs": [
+     "US-0608-AC1",
+     "US-0608-AC2",
+     "BR-46",
+     "Q-342"
+    ]
+   },
    "act.apply.assess_change_impact": {
     "aliases": [],
     "fields": {
@@ -21279,6 +22645,47 @@
      "B8",
      "Q-053",
      "Q-078"
+    ]
+   },
+   "act.apply.auto_archive_student": {
+    "aliases": [],
+    "fields": {
+     "acts_on": "obj.apply.student",
+     "capability": "cap.apply.background_facts",
+     "description": "满两年没有业务变化而还没归档的，由系统归档。只归档，不删除",
+     "executor": "系统",
+     "post": {
+      "effect": "学生成为已归档，记下归档时间，并写明是自动归档",
+      "fixed": {
+       "学生.归档方式": "自动归档"
+      },
+      "writes": [
+       "学生.归档时间",
+       "学生.归档方式"
+      ]
+     },
+     "pre": "学生.状态 = 服务中，学生.满两年没有业务变化 = 是",
+     "pre_check": {
+      "all": [
+       [
+        "学生.状态",
+        "=",
+        "服务中"
+       ],
+       [
+        "学生.满两年没有业务变化",
+        "=",
+        "是"
+       ]
+      ]
+     }
+    },
+    "kind": "业务活动",
+    "name": "自动归档学生",
+    "owner": null,
+    "refs": [
+     "US-0608-AC4",
+     "Q-342"
     ]
    },
    "act.apply.change_target_round": {
@@ -21678,6 +23085,41 @@
      "Q-177",
      "Q-294",
      "Q-306"
+    ]
+   },
+   "act.apply.delete_student": {
+    "aliases": [],
+    "fields": {
+     "acts_on": "obj.apply.student",
+     "capability": "cap.apply.background_facts",
+     "description": "由主管删除已归档的学生。系统不自动删除。执行前写明会删除什么、不能恢复",
+     "execution_level": "仅人工",
+     "executor": "人工",
+     "post": {
+      "effect": "学生连同背景事实、背景原文、申请、稿件和上传的原始文件一起删除，不能恢复。问 AI 的历史问答保留，以后再问查不到这名学生。留下删除人和时间，不含学生姓名",
+      "removes": [
+       "obj.apply.student",
+       "obj.apply.background_fact",
+       "obj.apply.background_source_text",
+       "obj.apply.application",
+       "obj.apply.ps_document"
+      ]
+     },
+     "pre": "学生.状态 = 已归档",
+     "pre_check": [
+      "学生.状态",
+      "=",
+      "已归档"
+     ]
+    },
+    "kind": "业务活动",
+    "name": "删除学生",
+    "owner": null,
+    "refs": [
+     "US-0608-AC5",
+     "US-0608-AC6",
+     "Q-342",
+     "Q-347"
     ]
    },
    "act.apply.draft_ps": {
@@ -22940,6 +24382,37 @@
      "Q-180"
     ]
    },
+   "act.apply.restore_student": {
+    "aliases": [],
+    "fields": {
+     "acts_on": "obj.apply.student",
+     "capability": "cap.apply.background_facts",
+     "description": "由主管恢复已归档的学生，之后可以继续办理。恢复算一次业务变化，自动归档的两年从这天重新算",
+     "execution_level": "仅人工",
+     "executor": "人工",
+     "post": {
+      "effect": "学生回到服务中，资料、申请和稿件与归档前相同，清空归档时间和归档方式",
+      "writes": [
+       "学生.归档时间",
+       "学生.归档方式"
+      ]
+     },
+     "pre": "学生.状态 = 已归档",
+     "pre_check": [
+      "学生.状态",
+      "=",
+      "已归档"
+     ]
+    },
+    "kind": "业务活动",
+    "name": "恢复学生",
+    "owner": null,
+    "refs": [
+     "US-0608-AC3",
+     "US-0608-AC4",
+     "Q-342"
+    ]
+   },
    "act.apply.revise_ps": {
     "aliases": [],
     "fields": {
@@ -23818,7 +25291,7 @@
     "aliases": [],
     "fields": {
      "boundary": "系统不读取微信、不自动给客户发消息，沟通内容由顾问录入；不要求客户先填完整资料表",
-     "description": "客户材料、背景挖掘、事实录入、矛盾核对与复用（E06）"
+     "description": "学生的建档、归档与删除，客户材料、背景挖掘、事实录入、矛盾核对与复用（E06）"
     },
     "kind": "业务能力",
     "name": "背景事实管理",
@@ -24785,6 +26258,51 @@
      "eligible": "已达标",
      "ineligible": "未达标",
      "unknown": "未知"
+    }
+   },
+   "fact.apply.idle_two_years": {
+    "aliases": [
+     "业务变化"
+    ],
+    "fields": {
+     "definition": "最后一次业务变化的日期不晚于两年前的今天时为是，否则为否；整两年的当天为是。业务变化指有人录入、更正或办理了这名学生的资料、稿件或申请，建档和恢复学生也算；系统自己做的重新检查和官网同步不算",
+     "expr": {
+      "cases": [
+       {
+        "value": "是",
+        "when": [
+         "参数.最后一次业务变化",
+         "<=",
+         {
+          "ref": "参数.两年前的今天"
+         }
+        ]
+       }
+      ],
+      "else": "否"
+     },
+     "of": "obj.apply.student",
+     "params": {
+      "两年前的今天": {
+       "by": "系统：当天日期减两年"
+      },
+      "最后一次业务变化": {
+       "by": "系统：由业务活动的执行记录得出，只算由人发起的"
+      }
+     },
+     "retained": false,
+     "when_missing": "否"
+    },
+    "kind": "业务事实",
+    "name": "满两年没有业务变化",
+    "owner": null,
+    "refs": [
+     "US-0608-AC4",
+     "Q-342"
+    ],
+    "values": {
+     "否": "否",
+     "是": "是"
     }
    },
    "fact.apply.is_current_version": {
@@ -25792,6 +27310,29 @@
      "US-0503"
     ]
    },
+   "flow.apply.student_archive": {
+    "aliases": [],
+    "fields": {
+     "activities": [
+      "act.apply.archive_student",
+      "act.apply.auto_archive_student",
+      {
+       "activity": "act.apply.restore_student",
+       "kind": "correction"
+      },
+      "act.apply.delete_student"
+     ],
+     "end": "obj.apply.student/已归档",
+     "main_object": "obj.apply.student",
+     "start": "obj.apply.student/服务中"
+    },
+    "kind": "业务流",
+    "name": "学生归档",
+    "owner": null,
+    "refs": [
+     "US-0608"
+    ]
+   },
    "interface:abandon_application": {
     "aliases": [],
     "fields": {},
@@ -25837,6 +27378,22 @@
     "fields": {},
     "kind": "接口",
     "name": "application_list",
+    "owner": null,
+    "refs": []
+   },
+   "interface:archive_impact": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "archive_impact",
+    "owner": null,
+    "refs": []
+   },
+   "interface:archive_student": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "archive_student",
     "owner": null,
     "refs": []
    },
@@ -25933,6 +27490,22 @@
     "fields": {},
     "kind": "接口",
     "name": "create_student",
+    "owner": null,
+    "refs": []
+   },
+   "interface:delete_student": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "delete_student",
+    "owner": null,
+    "refs": []
+   },
+   "interface:deletion_impact": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "deletion_impact",
     "owner": null,
     "refs": []
    },
@@ -26240,6 +27813,14 @@
     "owner": null,
     "refs": []
    },
+   "interface:restore_student": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "restore_student",
+    "owner": null,
+    "refs": []
+   },
    "interface:resume_answer": {
     "aliases": [],
     "fields": {},
@@ -26269,6 +27850,14 @@
     "fields": {},
     "kind": "接口",
     "name": "run_thread",
+    "owner": null,
+    "refs": []
+   },
+   "interface:same_name_students": {
+    "aliases": [],
+    "fields": {},
+    "kind": "接口",
+    "name": "same_name_students",
     "owner": null,
     "refs": []
    },
@@ -30242,6 +31831,43 @@
      "non_local": "非本地申请人"
     }
    },
+   "obj.apply.student/archive_mode": {
+    "aliases": [],
+    "fields": {
+     "key": "archive_mode",
+     "meaning": "这次归档是由人做的，还是满两年没有业务变化由系统做的",
+     "type": "枚举",
+     "when_empty": "没有归档"
+    },
+    "kind": "记录属性",
+    "name": "归档方式",
+    "owner": "obj.apply.student",
+    "refs": [
+     "US-0608-AC4",
+     "Q-342"
+    ],
+    "values": {
+     "automatic": "自动归档",
+     "manual": "人工归档"
+    }
+   },
+   "obj.apply.student/archived_at": {
+    "aliases": [],
+    "fields": {
+     "key": "archived_at",
+     "meaning": "最近一次归档的时间",
+     "type": "时间",
+     "when_empty": "没有归档"
+    },
+    "kind": "记录属性",
+    "name": "归档时间",
+    "owner": "obj.apply.student",
+    "refs": [
+     "US-0608-AC1",
+     "US-0608-AC4",
+     "Q-342"
+    ]
+   },
    "obj.apply.student/created_on": {
     "aliases": [],
     "fields": {
@@ -30323,6 +31949,57 @@
      "Q-285",
      "Q-298"
     ]
+   },
+   "obj.apply.student/status": {
+    "aliases": [],
+    "fields": {
+     "description": "已归档的学生资料全部保留，但不出现在列表、待办和问 AI 中，也不能办理业务。删除不是状态，删除后没有这名学生",
+     "initial": "服务中",
+     "transitions": [
+      {
+       "by": "act.apply.create_student",
+       "from": null,
+       "refs": [
+        "US-0607"
+       ],
+       "to": "服务中"
+      },
+      {
+       "by": "act.apply.archive_student",
+       "from": "服务中",
+       "refs": [
+        "US-0608-AC1"
+       ],
+       "to": "已归档"
+      },
+      {
+       "by": "act.apply.auto_archive_student",
+       "from": "服务中",
+       "refs": [
+        "US-0608-AC4"
+       ],
+       "to": "已归档"
+      },
+      {
+       "by": "act.apply.restore_student",
+       "from": "已归档",
+       "refs": [
+        "US-0608-AC3"
+       ],
+       "to": "服务中"
+      }
+     ]
+    },
+    "kind": "状态",
+    "name": "状态",
+    "owner": "obj.apply.student",
+    "refs": [
+     "GLOSSARY"
+    ],
+    "values": {
+     "archived": "已归档",
+     "in_service": "服务中"
+    }
    },
    "obj.apply.student/study_status": {
     "aliases": [],
@@ -30876,6 +32553,26 @@
     "owner": null,
     "refs": []
    },
+   "permission:student:archive_any": {
+    "aliases": [],
+    "fields": {
+     "code": "student:archive_any"
+    },
+    "kind": "权限点",
+    "name": "归档、恢复和删除不限于自己负责的学生",
+    "owner": null,
+    "refs": []
+   },
+   "permission:student:archive_student": {
+    "aliases": [],
+    "fields": {
+     "code": "student:archive_student"
+    },
+    "kind": "权限点",
+    "name": "归档学生",
+    "owner": null,
+    "refs": []
+   },
    "permission:student:correct_background_fact": {
     "aliases": [],
     "fields": {
@@ -30903,6 +32600,16 @@
     },
     "kind": "权限点",
     "name": "建立学生",
+    "owner": null,
+    "refs": []
+   },
+   "permission:student:delete_student": {
+    "aliases": [],
+    "fields": {
+     "code": "student:delete_student"
+    },
+    "kind": "权限点",
+    "name": "删除已归档的学生",
     "owner": null,
     "refs": []
    },
@@ -30936,6 +32643,16 @@
     "owner": null,
     "refs": []
    },
+   "permission:student:read_archived": {
+    "aliases": [],
+    "fields": {
+     "code": "student:read_archived"
+    },
+    "kind": "权限点",
+    "name": "查看已归档的学生及其资料",
+    "owner": null,
+    "refs": []
+   },
    "permission:student:record_background_fact": {
     "aliases": [],
     "fields": {
@@ -30943,6 +32660,16 @@
     },
     "kind": "权限点",
     "name": "录入背景事实",
+    "owner": null,
+    "refs": []
+   },
+   "permission:student:restore_student": {
+    "aliases": [],
+    "fields": {
+     "code": "student:restore_student"
+    },
+    "kind": "权限点",
+    "name": "恢复已归档的学生",
     "owner": null,
     "refs": []
    },
@@ -31080,6 +32807,20 @@
      "US-0706-AC5",
      "Q-126",
      "Q-178"
+    ]
+   },
+   "pol.apply.daily_archive": {
+    "aliases": [],
+    "fields": {
+     "schedule": "daily",
+     "then": "act.apply.auto_archive_student"
+    },
+    "kind": "策略",
+    "name": "每日自动归档",
+    "owner": null,
+    "refs": [
+     "US-0608-AC4",
+     "Q-342"
     ]
    },
    "pol.apply.fetch_on_new_program": {
@@ -32086,6 +33827,64 @@
     "owner": null,
     "refs": [
      "US-0701-AC1"
+    ]
+   },
+   "rule.apply.archived_student_closed": {
+    "aliases": [],
+    "fields": {
+     "applies_to": [
+      "act.apply.correct_student",
+      "act.apply.record_background_fact",
+      "act.apply.correct_background_fact",
+      "act.apply.extract_background_facts",
+      "act.apply.generate_followup_list",
+      "act.apply.resolve_material_conflict",
+      "act.apply.recommend_programs",
+      "act.apply.record_intention",
+      "act.apply.change_target_round",
+      "act.apply.acknowledge_requirement_changes",
+      "act.apply.judge_eligibility",
+      "act.apply.record_continue_decision",
+      "act.apply.mark_other_materials_final",
+      "act.apply.unmark_other_materials_final",
+      "act.apply.send_checklist",
+      "act.apply.record_checklist_confirmation",
+      "act.apply.undo_checklist_confirmation",
+      "act.apply.replace_checklist_material",
+      "act.apply.record_submitted",
+      "act.apply.correct_submitted",
+      "act.apply.abandon_application",
+      "act.apply.restore_application",
+      "act.apply.record_result",
+      "act.apply.draft_ps",
+      "act.apply.revise_ps",
+      "act.apply.upload_student_edit",
+      "act.apply.upload_manual_draft",
+      "act.apply.handle_check_comments",
+      "act.apply.record_student_review",
+      "act.apply.undo_student_review",
+      "act.apply.record_final_confirmation",
+      "act.apply.undo_final_confirmation",
+      "act.apply.assess_change_impact",
+      "act.apply.draft_school_email"
+     ],
+     "check": [
+      "学生.状态",
+      "=",
+      "已归档"
+     ],
+     "condition": "学生.状态 = 已归档",
+     "description": "要继续办理的，先由主管恢复。系统自己做的重新检查不受限，恢复后看到的是最新结论",
+     "result": "deny",
+     "use": "constraint"
+    },
+    "kind": "规则",
+    "name": "已归档的学生不能办理业务",
+    "owner": null,
+    "refs": [
+     "BR-46",
+     "US-0608-AC2",
+     "Q-342"
     ]
    },
    "rule.apply.by_applicant": {
@@ -34301,6 +36100,34 @@
      "Q-336"
     ]
    },
+   "term.apply.t65": {
+    "aliases": [],
+    "fields": {
+     "definition": "服务结束后把学生收起来：资料全部保留，但不再出现在列表、待办和问 AI 中，也不能办理业务。主管可以恢复。由人归档，或满两年没有业务变化时由系统自动归档。与“删除”不同：删除后资料不能恢复。",
+     "maps_to": "act.apply.archive_student"
+    },
+    "kind": "业务术语",
+    "name": "归档",
+    "owner": null,
+    "refs": [
+     "GLOSSARY",
+     "Q-342"
+    ]
+   },
+   "term.apply.t66": {
+    "aliases": [],
+    "fields": {
+     "definition": "有人录入、更正或办理了某个学生的资料、稿件或申请，恢复学生也算；系统自己做的重新检查和官网同步不算。用来计算自动归档的两年。",
+     "maps_to": "fact.apply.idle_two_years"
+    },
+    "kind": "业务术语",
+    "name": "业务变化",
+    "owner": null,
+    "refs": [
+     "GLOSSARY",
+     "Q-342"
+    ]
+   },
    "tool.apply.application_detail": {
     "aliases": [],
     "fields": {
@@ -34834,6 +36661,7 @@
       "flow.apply.school_planning",
       "flow.apply.requirement_maintenance",
       "flow.apply.background",
+      "flow.apply.student_archive",
       "flow.apply.ps_preparation",
       "flow.apply.application",
       "flow.apply.change_reminder"
@@ -35315,5 +37143,5 @@
    ]
   }
  ],
- "version": "model-v0+6044eac"
+ "version": "model-v0+6044eac+dirty"
 }

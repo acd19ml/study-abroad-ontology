@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 
 import psycopg
 
-from server import notify
+from server import keep, notify
 
 log = logging.getLogger(__name__)
 
@@ -244,9 +244,9 @@ def _execute(conn, handler, t: Task, now: datetime, authorize=None) -> bool:
 
 
 def retry(conn, task_id: str) -> bool:
-    """人工重试一个重试次数用完而失败的任务：重新计次、立即可领取。不在失败状态的返回 False。"""
+    """人工重试一个重试次数用完而失败的任务：重新计次、立即可领取。不在失败状态、参数已到期删除的返回 False。"""
     return conn.execute("UPDATE task SET status = 'pending', attempts = 0, error = NULL, run_after = now(), updated_at = now()"
-                        " WHERE id = %s AND status = 'failed' RETURNING id", (task_id,)).fetchone() is not None
+                        " WHERE id = %s AND status = 'failed' AND expired_at IS NULL RETURNING id", (task_id,)).fetchone() is not None
 
 
 def permission(conn, task_id: str) -> str | None:
@@ -294,7 +294,39 @@ def subtasks(conn, task_id: str) -> dict | None:
             "total": total, "done": done, "failed": failed}
 
 
-SCHEDULE_AT = {"monthly": {"day": 1, "hour": 3, "minute": 0}}  # 具体时刻来自配置，此为默认（模块设计 tasks.md 第 4 节）
+EXPIRE = "expire_tasks"
+KEPT = ({"activity_id", "target", "event", "policy", "batch", "split", "file"}, {"run_id", "split", "tasks", "file", "step"})  # 到期后参数、结果中留下的
+
+
+def _strip(conn, rows, now) -> int:
+    for tid, params, result in rows:
+        params, result = ({k: v for k, v in (d or {}).items() if k in kept} for d, kept in zip((params, result), KEPT))
+        conn.execute("UPDATE task SET params = %s, result = %s, expired_at = %s WHERE id = %s", (json.dumps(params), json.dumps(result), now, tid))
+    return len(rows)
+
+
+def expirer(clock):
+    """每日任务：结束满保存期的任务，删除参数和结果中的内容，只留编号。留什么写成清单，以后新增的默认删除（数据保护设计第 5 节）。"""
+    def run(conn, params, gathered=None):
+        now = clock()
+        return {"expired": _strip(conn, conn.execute("SELECT id, params, result FROM task WHERE expired_at IS NULL AND status IN ('done', 'blocked', 'failed')"
+                                                     " AND updated_at < %s FOR UPDATE", (keep.before(now),)).fetchall(), now)}
+    return run
+
+
+def forgetter(clock):
+    """删除归属对象时：所属对象是它的任务，没有结束的取消，内容与到期一样删除。"""
+    def forget(conn, owned):
+        rows = [r for table, pks in owned.items() for r in conn.execute(
+            "SELECT id, params, result FROM task WHERE expired_at IS NULL AND object_table = %s AND object_pk = ANY(%s) FOR UPDATE", (table, [str(x) for x in pks]))]
+        conn.execute("UPDATE task SET status = 'blocked', lease_until = NULL, updated_at = now()"
+                     " WHERE id = ANY(%s) AND status IN ('pending', 'running', 'waiting_input')", ([r[0] for r in rows],))
+        _strip(conn, rows, clock())
+    return forget
+
+
+# 具体时刻来自配置，此为默认（模块设计 tasks.md 第 4 节）；没有 day 的每天执行
+SCHEDULE_AT: dict = {"monthly": {"day": 1, "hour": 3, "minute": 0}, "daily": {"hour": 3, "minute": 30}}
 
 
 def installed_at(conn) -> datetime:
@@ -309,14 +341,14 @@ def schedule_daily(conn, kinds, now: datetime) -> list[str]:
 
 def schedule_due(conn, projection, now: datetime, at: dict = SCHEDULE_AT, since: datetime | None = None) -> list[str]:
     """登记已到点的定时策略的本周期任务；幂等键为“策略 + 周期”，重复调用返回同一任务。
-    后台进程停过的，到点没登记的补上；since：在它之前到点的不补（新装的系统不补做装好以前的）。"""
+    后台进程停过的，本周期内到点没登记的补上；since：在它之前到点的不补（新装的系统不补做装好以前的）。"""
     out = []
     for pol in projection.scheduled_policies():
         when = at[pol["schedule"]]
-        due = now.replace(day=when["day"], hour=when["hour"], minute=when["minute"], second=0, microsecond=0)
+        due = now.replace(day=when.get("day", now.day), hour=when["hour"], minute=when["minute"], second=0, microsecond=0)
+        period = f"{now:%Y-%m}" if "day" in when else f"{now:%Y-%m-%d}"
         if now < due or (since is not None and due < since):
             continue
         out.append(enqueue(conn, "activity", {"activity_id": pol["then"], "target": None, "policy": pol["id"],
-                                             "batch": f"{now:%Y-%m}"},
-                           f"{pol['id']}:{now:%Y-%m}"))
+                                             "batch": period}, f"{pol['id']}:{period}"))
     return out

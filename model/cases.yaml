@@ -438,3 +438,17 @@ cases:
 - {id: C-369, target: rule.apply.round_for_applicant, source: Q-307, note: 不限身份的批次, given: {"学生.学生身份": 本地申请人, "申请.申请批次": [{"申请批次.滚动录取": "否", "申请批次.截止日期": "2027-01-04"}]}, expect: 不触发}
 - {id: C-370, target: fact.apply.round_suits_student, source: Q-307, note: 不限身份的批次适用, given: {"学生.学生身份": 本地申请人, "申请批次.适用申请人": null}, expect: 是}
 - {id: C-371, target: fact.apply.round_suits_student, source: Q-307, note: 身份不符的批次不适用, given: {"学生.学生身份": 本地申请人, "申请批次.适用申请人": 非本地申请人}, expect: 否}
+- {id: C-374, target: fact.apply.idle_two_years, source: Q-342, note: "整两年的当天", given: {"参数.最后一次业务变化": "2025-01-05", "参数.两年前的今天": "2025-01-05"}, expect: 是}
+- {id: C-375, target: fact.apply.idle_two_years, source: Q-342, note: "差一天满两年", given: {"参数.最后一次业务变化": "2025-01-06", "参数.两年前的今天": "2025-01-05"}, expect: 否}
+- {id: C-376, target: fact.apply.idle_two_years, source: Q-342, note: "两年前递交后没有人办理，上月系统重新检查过（不算）", given: {"参数.最后一次业务变化": "2024-12-01", "参数.两年前的今天": "2025-01-05"}, expect: 是}
+- {id: C-377, target: fact.apply.idle_two_years, source: Q-342, note: "归档三年后上月恢复", given: {"参数.最后一次业务变化": "2026-12-05", "参数.两年前的今天": "2025-01-05"}, expect: 否}
+- {id: C-378, target: act.apply.archive_student, source: Q-342, note: "服务中的学生", given: {"学生.状态": "服务中"}, expect: 满足}
+- {id: C-379, target: act.apply.archive_student, source: Q-342, note: "已经归档的", given: {"学生.状态": "已归档"}, expect: 不满足}
+- {id: C-380, target: act.apply.auto_archive_student, source: Q-342, note: "服务中且满两年", given: {"学生.状态": "服务中", "学生.满两年没有业务变化": "是"}, expect: 满足}
+- {id: C-381, target: act.apply.auto_archive_student, source: Q-342, note: "服务中但不满两年", given: {"学生.状态": "服务中", "学生.满两年没有业务变化": "否"}, expect: 不满足}
+- {id: C-382, target: act.apply.restore_student, source: Q-342, note: "已归档的", given: {"学生.状态": "已归档"}, expect: 满足}
+- {id: C-383, target: act.apply.restore_student, source: Q-342, note: "服务中的", given: {"学生.状态": "服务中"}, expect: 不满足}
+- {id: C-384, target: act.apply.delete_student, source: Q-342, note: "已归档的", given: {"学生.状态": "已归档"}, expect: 满足}
+- {id: C-385, target: act.apply.delete_student, source: Q-342, note: "服务中的要先归档", given: {"学生.状态": "服务中"}, expect: 不满足}
+- {id: C-386, target: rule.apply.archived_student_closed, source: Q-342, note: "已归档的学生上传稿件", given: {"学生.状态": "已归档"}, expect: deny}
+- {id: C-387, target: rule.apply.archived_student_closed, source: Q-342, note: "服务中", given: {"学生.状态": "服务中"}, expect: 不触发}

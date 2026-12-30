@@ -14,7 +14,7 @@ value_streams:
   name: 留学申请全程服务
   status: active
   outcome: 学生拿到全部已申请院校的最终结果，并完成其后 12 个月的求职服务
-  flows: [flow.apply.school_planning, flow.apply.requirement_maintenance, flow.apply.background, flow.apply.ps_preparation, flow.apply.application, flow.apply.change_reminder]
+  flows: [flow.apply.school_planning, flow.apply.requirement_maintenance, flow.apply.background, flow.apply.student_archive, flow.apply.ps_preparation, flow.apply.application, flow.apply.change_reminder]
   refs: [US-1601-AC3, C, B1, B5]
 
 flows:
@@ -39,6 +39,15 @@ flows:
   main_object: obj.apply.student
   activities: [act.apply.create_student, {activity: act.apply.correct_student, kind: correction}, act.apply.extract_background_facts, act.apply.generate_followup_list, act.apply.record_background_fact, {activity: act.apply.correct_background_fact, kind: correction}, act.apply.resolve_material_conflict]
   refs: [US-0602, US-0603, US-0605, US-0606]
+
+- id: flow.apply.student_archive
+  name: 学生归档
+  status: active
+  main_object: obj.apply.student
+  activities: [act.apply.archive_student, act.apply.auto_archive_student, {activity: act.apply.restore_student, kind: correction}, act.apply.delete_student]
+  start: obj.apply.student/服务中
+  end: obj.apply.student/已归档
+  refs: [US-0608]
 
 - id: flow.apply.ps_preparation
   name: PS 准备
@@ -87,7 +96,7 @@ capabilities:
 - id: cap.apply.background_facts
   name: 背景事实管理
   status: active
-  description: 客户材料、背景挖掘、事实录入、矛盾核对与复用（E06）
+  description: 学生的建档、归档与删除，客户材料、背景挖掘、事实录入、矛盾核对与复用（E06）
   boundary: 系统不读取微信、不自动给客户发消息，沟通内容由顾问录入；不要求客户先填完整资料表
   refs: [US-0601, US-0602, BR-28]
 

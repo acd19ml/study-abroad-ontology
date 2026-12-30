@@ -13,6 +13,8 @@ pol.apply.refresh_checklist_on_ps_change:
     - tests/modules/test_application.py::test_undoing_the_final_confirmation_voids_the_ps_item_which_keeps_its_version
 pol.apply.monthly_sync:
   tests: [tests/modules/test_program_sync.py::test_sync_on_an_empty_knowledge_base_discovers_and_records_the_school_programs]
+pol.apply.daily_archive:
+  tests: [tests/modules/test_student_archive.py::test_two_years_without_anyone_working_on_a_student_archives_automatically]
 rule.apply.one_stream:  # 由接口算出的分支数和数据库唯一约束保证
   tests: [tests/modules/test_application.py::test_one_program_and_season_takes_one_stream_and_one_application]
 rule.apply.same_name_needs_distinction:  # 同名学生数由接口算出

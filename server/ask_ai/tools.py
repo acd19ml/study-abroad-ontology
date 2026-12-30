@@ -20,7 +20,7 @@ from server.ask_ai.runtime import RULES, ToolSpec
 from server.projection import ObjectSpec, Projection
 from server.query import Queries
 from server.rules import judge
-from server.scope import NotVisible
+from server.scope import Closed, NotVisible
 from server.semantic import CLOSE, Semantic
 
 STATEMENT_TIMEOUT = "20s"  # 与每次工具调用的时限一致（runtime.Ask.tool_timeout）：超时的查询在库里也停下
@@ -308,6 +308,9 @@ class Tools:
         if slow:
             pks = [pk for pk in pks if all(t(pk) for t in slow)]
         if not pks:
+            for c in args.get("条件") or []:
+                if c["字段"] in (NAME, ID) and c.get("值"):
+                    self.ctx.tell_closed(o.name, c["值"])
             raise views.absent(args)
         if group:
             counts = Counter(v for pk in pks for v in dict.fromkeys(self.values(o, pk, group, [None])))
@@ -483,6 +486,8 @@ def build(q: Queries, semantic: Semantic, db_url: str) -> list[ToolSpec]:
                     return s.result
                 except NotVisible:
                     return views.absent(args).result
+                except Closed as ex:
+                    return views.closed(ex).result
                 except auth.Forbidden:
                     return views.denied().result
             data: dict

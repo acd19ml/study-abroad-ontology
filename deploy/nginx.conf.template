@@ -1,6 +1,11 @@
+# 地址参数和来源地址里可能有姓名、文件名：访问日志只写路径（写在 server 里才能取代主配置的那一条）；错误日志会带上完整的请求行，只留严重错误，后端连不上看访问日志的 502
+map $request_uri $path_only { "~^(?<p>[^?]*)" $p; }
+log_format plain '$remote_addr [$time_local] "$request_method $path_only" $status $body_bytes_sent $request_time';
 server {
   listen 80;
   server_name ${DOMAIN};
+  access_log /var/log/nginx/access.log plain;
+  error_log /var/log/nginx/error.log crit;
   location /.well-known/acme-challenge/ { root /var/www/challenge; }
   location / { return 301 https://$host$request_uri; }
 }
@@ -8,6 +13,8 @@ server {
   listen 443 ssl;
   http2 on;
   server_name ${DOMAIN};
+  access_log /var/log/nginx/access.log plain;
+  error_log /var/log/nginx/error.log crit;
   ssl_certificate /etc/nginx/cert/fullchain.pem;
   ssl_certificate_key /etc/nginx/cert/privkey.pem;
   ssl_protocols TLSv1.2 TLSv1.3;

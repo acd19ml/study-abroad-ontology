@@ -707,7 +707,8 @@ BR-45:
   - {at: rule.apply.round_for_applicant, p: 只提示顾问，不拦}
   - {at: fact.apply.round_suits_student, p: 与 学生.学生身份 相同时为是}
 BR-46:
-  - gap: 归档和删除学生的模型变更等用户确认（Q-342，工单 59）
+  - {at: rule.apply.archived_student_closed, p: 已归档的学生不能办理业务}
+  - {at: obj.apply.student, p: 不出现在列表、待办和问 AI 中，也不能办理业务}
 BR-44:
   - {at: rule.apply.same_name_needs_distinction, p: 该顾问名下已有同名学生的，填写区分说明才能建立}
 US-0401-AC13:
@@ -774,3 +775,18 @@ US-1806-AC3:
   - nonmodel: 数据范围由权限设计实现，不是模型内容
 US-1806-AC4:
   - {at: cap.apply.ai_assistant, p: 代查业务数据，只读}
+US-0608-AC1:
+  - {at: act.apply.archive_student, p: 顾问归档自己负责的，主管可以归档任何学生}
+  - {at: act.apply.archive_student, p: 先列出是哪些，由办理的人决定是否仍要归档}
+US-0608-AC2:
+  - {at: rule.apply.archived_student_closed, p: 先由主管恢复}
+US-0608-AC3:
+  - {at: act.apply.restore_student, p: 资料、申请和稿件与归档前相同}
+US-0608-AC4:
+  - {at: fact.apply.idle_two_years, p: 系统自己做的重新检查和官网同步不算}
+  - {at: act.apply.auto_archive_student, p: 写明是自动归档}
+  - {at: act.apply.restore_student, p: 自动归档的两年从这天重新算}
+US-0608-AC5:
+  - {at: act.apply.delete_student, p: 系统不自动删除。执行前写明会删除什么、不能恢复}
+US-0608-AC6:
+  - {at: act.apply.delete_student, p: 留下删除人和时间，不含学生姓名}

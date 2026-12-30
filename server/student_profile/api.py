@@ -12,7 +12,7 @@ from fastapi import Body, Depends, Path, Request
 from fastapi.responses import JSONResponse
 
 from server import control, files, notify, rules, shapes, tasks, web
-from server.student_profile import CORRECT, CORRECT_STUDENT, CREATE, FACT, RECORD, SOURCE, queries, returns, views
+from server.student_profile import ARCHIVE, CORRECT, CORRECT_STUDENT, CREATE, DELETE, FACT, RECORD, RESTORE, SOURCE, queries, returns, views
 from server.student_profile.extract import EXTRACT, FACT_FIELDS
 
 RUNS_AS_TASK = {"x-runs-as": "task"}  # 只登记任务，活动由任务入口以系统身份执行（Q-238）
@@ -81,13 +81,43 @@ def mount(app) -> None:
         if isinstance(receipt, dict):
             gone = [before[t] for t in receipt.get("removed", {}).get("background_source_text", []) if t in before]
             if gone:
-                files.discard(c, app.state.data_dir, gone)
+                files.discard(c, gone)
                 c.commit()
         return receipt
 
     @api.get("/students", operation_id="student_list")
-    def student_list(s=Depends(subject), c=Depends(conn)):
-        return query("student_list", s, c)
+    def student_list(status: Literal["in_service", "archived"] | None = None, s=Depends(subject), c=Depends(conn)):
+        """缺省只列服务中的；已归档的须有查看它们的权限。"""
+        return query("student_list", s, c, status=status)
+
+    @api.get("/students/same-name", operation_id="same_name_students")
+    def same_name_students(name: str, s=Depends(subject), c=Depends(conn)):
+        """自己名下的同名学生，包括已归档的。"""
+        return query("same_name_students", s, c, name=name)
+
+    @api.get("/students/{id}/archive-impact", operation_id="archive_impact")
+    def archive_impact(id: UUID, s=Depends(subject), c=Depends(conn)):
+        """归档前列出准备中的申请。"""
+        return query("archive_impact", s, c, id=id)
+
+    @api.get("/students/{id}/deletion-impact", operation_id="deletion_impact")
+    def deletion_impact(id: UUID, s=Depends(subject), c=Depends(conn)):
+        """删除前列出会删除多少资料。"""
+        return query("deletion_impact", s, c, id=id)
+
+    @api.post("/students/{id}/archive", operation_id="archive_student")
+    def archive_student(request: Request, id: UUID = Path(title="学生")):
+        return web.command(request, ARCHIVE, ("学生", str(id)), {})
+
+    @api.post("/students/{id}/restore", operation_id="restore_student")
+    def restore_student(request: Request, id: UUID = Path(title="学生")):
+        return web.command(request, RESTORE, ("学生", str(id)), {})
+
+    @api.post("/students/{id}/delete", operation_id="delete_student")
+    def delete_student(request: Request, id: UUID = Path(title="学生")):
+        """姓名留在这次的运行记录中，观测台据此继续隐去，满保存期随原文删除（模块设计 2.6）。"""
+        inputs: dict = {}
+        return web.command(request, DELETE, ("学生", str(id)), inputs, before=lambda c: inputs.update(queries.names_of(c, id)))
 
     @api.get("/students/{id}", operation_id="student_detail", responses=shapes.returns(returns.student_detail(p, queries.FACT_COLS)))
     def student_detail(id: UUID, s=Depends(subject), c=Depends(conn)):

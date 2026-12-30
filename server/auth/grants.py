@@ -47,6 +47,8 @@ class Grants:
     open: frozenset[str] = field(default_factory=frozenset)  # 不需要权限的接口
     system: frozenset[str] = field(default_factory=frozenset)  # 后台进程可以执行的业务活动
     everything: frozenset[str] = field(default_factory=frozenset)  # 有其中一项的，查看时不按归属过滤
+    closed: frozenset[str] = field(default_factory=frozenset)  # 有其中一项的，可以查看停用的
+    anyone: dict[str, str] = field(default_factory=dict)  # 接口的 operationId -> 不按归属也能执行它所需的权限
 
     @classmethod
     def load(cls, path: Path = CONFIG) -> "Grants":
@@ -63,7 +65,10 @@ class Grants:
             raise GrantsError(f"没有角色拥有的权限：{unused}")
         g = cls(names, roles, _index(raw, "interfaces"), _index(raw, "queries"), _index(raw, "objects"),
                 frozenset(raw["public"]) | frozenset(raw["signed_in"]), frozenset(raw["system"]),
-                frozenset(code for code, p in raw["permissions"].items() if p.get("all_data")))
+                frozenset(code for code, p in raw["permissions"].items() if p.get("all_data")),
+                frozenset(code for code, p in raw["permissions"].items() if p.get("closed_data")), _index(raw, "any_owner"))
+        if lost := sorted(g.anyone.keys() - g.interfaces.keys()):
+            raise GrantsError(f"any_owner 中的接口没有写明权限：{lost}")
         if both := sorted(g.open & g.interfaces.keys()):
             raise GrantsError(f"接口既写了权限，又列为不需要权限：{both}")
         return g
@@ -75,6 +80,15 @@ class Grants:
         """查看时是否不按归属过滤（auth.md 第 4 节）。只用于读，写入始终按归属。"""
         roles = tuple(roles)
         return any(self.allows(roles, p) for p in self.everything)
+
+    def sees_closed(self, roles: Iterable[str]) -> bool:
+        """能否查看停用的归属对象和归它所有的数据（auth.md 第 4 节）。"""
+        roles = tuple(roles)
+        return any(self.allows(roles, p) for p in self.closed)
+
+    def any_owner(self, roles: Iterable[str], activity_id: str) -> bool:
+        """执行这个业务活动是否不限于自己负责的（auth.md 第 4 节）。"""
+        return self.allows(roles, self.anyone.get(activity_id.rpartition(".")[2]))
 
     def permissions(self, roles: Iterable[str]) -> list[str]:
         """按授权表中的次序。"""

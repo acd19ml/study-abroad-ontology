@@ -47,6 +47,11 @@
 ### 2.4 学生与背景事实
 
 - `POST /students/{id}/corrections`：学生身份、英文姓、英文名一起提交（Q-307）。改身份前用 `GET /students/{id}/applicant-type-impact` 列出受影响的申请。
+- `GET /students`：缺省只列服务中的；`status=archived` 只列已归档的，须有查看已归档学生的权限。
+- `GET /students/same-name`：建立学生时查自己名下的同名学生，包括已归档的。单独提供，因为已归档的不能出现在学生列表中。
+- `POST /students/{id}/archive`、`POST /students/{id}/restore`、`POST /students/{id}/delete`：归档、恢复、删除（Q-342）。删除不用 `DELETE` 方法，与其他业务活动一样返回回执、带幂等键。
+- 归档前用 `GET /students/{id}/archive-impact` 列出准备中的申请，删除前用 `GET /students/{id}/deletion-impact` 列出会删除什么。两者只供确认时显示，提交时不核对。
+- 打开自己负责的、已归档的学生、申请或稿件，返回 403（`kind: closed`）和学生的名称，不返回资料；其他人负责的返回 404。
 - `POST /students/{id}/fact-extractions`：输入粘贴的文本或文件 ID，返回任务 ID，结果是草稿。
 - 确认草稿分两个接口，因为对应两个业务活动：新增的条目用 `POST /students/{id}/background-facts`（Q-238），补充、更正或限定已有事实的用 `POST /background-facts/{id}/corrections`。不要的用 `POST /fact-extractions/{id}/discard` 丢弃。
 

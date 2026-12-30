@@ -15,11 +15,11 @@ from typing import Any, Callable
 
 import psycopg
 
-from server import notify, tasks
+from server import keep, notify, tasks
 from server.files import reader
 from server.observe import runs
 
-KIND = "file_parse"
+KIND, REMOVE, EXPIRE = "file_parse", "file_remove", "expire_files"
 TYPES = {"application/pdf": "pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
          "image/jpeg": "image", "image/png": "image", "text/plain": "text"}
 
@@ -61,6 +61,7 @@ def store(conn, data_dir: Path, data: bytes, name: str, content_type: str, user_
     sha = hashlib.sha256(data).hexdigest()
     rel = Path("files") / sha[:2] / sha
     path = Path(data_dir) / rel
+    _hold(conn, str(rel))
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
@@ -92,9 +93,14 @@ def visible(conn, scope, file_id, reads=lambda obj: True) -> bool:
     return conn.execute("SELECT 1 FROM stored_file WHERE id = %s AND uploaded_by = %s", (file_id, scope.user_id)).fetchone() is not None
 
 
-def discard(conn, data_dir: Path, file_ids) -> list[str]:
-    """删除不再使用的文件：库中仍被引用的保留（外键拒绝即保留）；同一内容（同一路径）没有别的记录时删磁盘文件。
-    返回删掉的文件 ID。调用方在业务数据删除后调用（Q-239）。"""
+def _hold(conn, path: str) -> None:
+    """同一内容的上传和删除依次进行，到事务结束：否则刚上传的记录可能指向正在删除的磁盘文件。"""
+    conn.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s, 0))", (path,))
+
+
+def discard(conn, file_ids) -> list[str]:
+    """删除不再使用的文件：库中仍被引用的保留（外键拒绝即保留）。只删记录，并登记删除磁盘文件的任务：
+    磁盘文件不能随事务回滚（files.md 第 2 节）。返回删掉的文件 ID。调用方在业务数据删除后调用（Q-239）。"""
     out = []
     for fid in file_ids:
         try:
@@ -105,9 +111,46 @@ def discard(conn, data_dir: Path, file_ids) -> list[str]:
         if row is None:
             continue
         out.append(str(fid))
-        if conn.execute("SELECT 1 FROM stored_file WHERE path = %s", (row[0],)).fetchone() is None:
-            (Path(data_dir) / row[0]).unlink(missing_ok=True)
+        tasks.enqueue(conn, REMOVE, {"path": row[0]}, f"{REMOVE}:{fid}")
     return out
+
+
+def remover(deps: "Deps"):
+    def remove(conn, params, gathered=None):
+        """删除磁盘文件；同一内容还有别的记录时保留。"""
+        _hold(conn, params["path"])
+        used = conn.execute("SELECT 1 FROM stored_file WHERE path = %s", (params["path"],)).fetchone() is not None
+        if not used:
+            (Path(deps.data_dir) / params["path"]).unlink(missing_ok=True)
+        return {"removed": not used}
+    return remove
+
+
+def _linked(conn) -> str:
+    """SQL 条件：文件 f 被业务数据引用。"""
+    return "(" + " OR ".join(f'EXISTS (SELECT 1 FROM "{t}" x WHERE x."{c}" = f.id)' for t, c in links(conn)) + ")"
+
+
+def expirer(clock):
+    """每日任务：上传满保存期、没有业务数据引用、也没有未结束的任务在用的文件（Q-347）。AI 从文件提取的草稿，业务数据中都有一行引用文件，不用另查。"""
+    def run(conn, params, gathered=None):
+        old = [r[0] for r in conn.execute(f"""
+            SELECT f.id FROM stored_file f WHERE f.created_at < %s AND NOT {_linked(conn)} AND NOT EXISTS (
+                SELECT 1 FROM task p LEFT JOIN task u ON p.id = ANY (u.after_tasks) WHERE p.object_table = 'stored_file' AND p.object_pk = f.id::text
+                AND (p.status IN ('pending', 'running', 'waiting_input') OR u.status IN ('pending', 'running', 'waiting_input')))""", (keep.before(clock()),))]
+        return {"deleted": len(discard(conn, old))}
+    return run
+
+
+def forget(conn, owned):
+    """删除归属对象时：它的数据引用的文件，和为它执行的任务用到的文件。记录要等引用它的数据删掉，所以返回删除后的一步。"""
+    found = {r[0] for table, col in links(conn) if owned.get(table)
+             for r in conn.execute(f'SELECT "{col}" FROM "{table}" WHERE "{col}" IS NOT NULL AND id = ANY(%s)', (owned[table],))}
+    for table, pks in owned.items():
+        found |= {r[0] for r in conn.execute(
+            "SELECT f.id FROM task u JOIN task p ON p.id = ANY (u.after_tasks) AND p.object_table = 'stored_file' JOIN stored_file f ON f.id::text = p.object_pk"
+            " WHERE u.object_table = %s AND u.object_pk = ANY(%s)", (table, [str(x) for x in pks]))}
+    return lambda: discard(conn, sorted(found, key=str))
 
 
 def handler(deps: Deps):

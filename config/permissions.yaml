@@ -37,9 +37,27 @@ permissions:
   "student:read_all":
     name: 查看全部学生及其申请、稿件和文件，不限自己负责的
     all_data: true  # 有这项权限的，查看时不按负责关系过滤；修改始终按负责关系
+  "student:read_archived":
+    name: 查看已归档的学生及其资料
+    closed_data: true  # 有这项权限的，可以打开已归档的；列表、待办和问 AI 仍不含
   "student:create_student":
     name: 建立学生
-    interfaces: [create_student]
+    interfaces: [create_student, same_name_students]
+    queries: [same_name_students]
+  "student:archive_student":
+    name: 归档学生
+    interfaces: [archive_student, archive_impact]
+    queries: [archive_impact]
+  "student:archive_any":
+    name: 归档、恢复和删除不限于自己负责的学生
+    any_owner: [archive_student, restore_student, delete_student]  # 列出的业务活动不按负责关系限定，其余不受影响
+  "student:restore_student":
+    name: 恢复已归档的学生
+    interfaces: [restore_student]
+  "student:delete_student":
+    name: 删除已归档的学生
+    interfaces: [delete_student, deletion_impact]
+    queries: [deletion_impact]
   "student:correct_student":
     name: 更正学生信息
     interfaces: [correct_student]
@@ -161,6 +179,7 @@ roles:
       - "program:confirm_conflict"
       - "student:read"
       - "student:create_student"
+      - "student:archive_student"
       - "student:correct_student"
       - "student:record_background_fact"
       - "student:correct_background_fact"
@@ -203,6 +222,11 @@ roles:
     permissions:
       - "student:read"
       - "student:read_all"
+      - "student:read_archived"
+      - "student:archive_student"
+      - "student:archive_any"
+      - "student:restore_student"
+      - "student:delete_student"
       - "application:read"
       - "ps:read"
       - "file:read"
@@ -215,6 +239,7 @@ signed_in: [session_logout, me, projection_labels]
 # 允许后台进程以系统身份执行的业务活动
 system:
   - act.apply.ai_extract_requirement
+  - act.apply.auto_archive_student
   - act.apply.check_ps
   - act.apply.extract_background_facts
   - act.apply.query_requirement

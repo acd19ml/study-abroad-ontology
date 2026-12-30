@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { LabelsProvider, type Labels } from "../model/labels";
+import { PermissionsProvider } from "../me";
 import { StudentList } from "./StudentList";
 import { StudentDetail } from "./StudentDetail";
 
@@ -232,4 +233,75 @@ test("changing the identity lists the applications it affects before anything is
   await userEvent.click(screen.getByRole("button", { name: /保\s*存/ }));
   await waitFor(() => expect(calls.find((c) => c.method === "POST")).toMatchObject({ path: "/api/students/s1/corrections",
     body: { applicant_type: "local", surname_en: "Lin", given_name_en: null } }));
+});
+
+// ---------- 归档、恢复、删除（US-0608） ----------
+
+const BOSS = ["student:read", "application:read", "student:read_archived", "student:archive_student", "student:restore_student", "student:delete_student", "student:create_student", "conversation:use"];
+const as = (permissions: string[], path: string) => render(
+  <PermissionsProvider value={permissions}><LabelsProvider value={labels}><MemoryRouter initialEntries={[path]}><Routes>
+    <Route path="/students" element={<StudentList />} /><Route path="/students/:id/:tab?" element={<StudentDetail />} />
+  </Routes></MemoryRouter></LabelsProvider></PermissionsProvider>);
+const OLD = { ...DETAIL, shown_name: "林晓", status: "archived", archived_at: "2027-03-01T02:00:00+00:00", archive_mode: "automatic", editable: false, facts: [], drafts: [] };
+const ROW = { ...OLD, applications: 2 };
+const answer = (detail: unknown, more: Record<string, [number, unknown]> = {}): Handler => (method, path) =>
+  more[`${method} ${path}`] ?? (path === "/api/students/s1" ? [200, detail] : path === "/api/students" ? [200, { students: [ROW] }] : [200, { applications: [] }]);
+
+test("archiving names the unfinished applications first and submits only when confirmed", async () => {
+  serve(answer({ ...OLD, status: "in_service" }, { "GET /api/students/s1/archive-impact": [200, { applications: [{ id: "a1", title: "某大学 · 新闻学", link: "/applications/a1", target_round: null }] }] }));
+  as(BOSS.filter((p) => p !== "student:restore_student"), "/students/s1/background");
+  await userEvent.click(await screen.findByRole("button", { name: /archive_student/ }));
+  expect(await screen.findByText("某大学 · 新闻学")).toBeTruthy();
+  expect(calls.some((c) => c.method === "POST")).toBe(false);
+  await userEvent.click(screen.getByRole("button", { name: "仍要归档" }));
+  await waitFor(() => expect(calls.find((c) => c.method === "POST")?.path).toBe("/api/students/s1/archive"));
+});
+
+test("an archived student can be restored or deleted by a supervisor who is not responsible, and nothing else", async () => {
+  serve(answer(OLD));
+  as(BOSS, "/students/s1/background");
+  await screen.findByText(/只能查看。要继续办理/);
+  expect(screen.getAllByRole("button").map((b) => b.textContent).filter((t) => /act\.|问AI|录入/.test(t ?? ""))).toEqual(["act.apply.restore_student", "act.apply.delete_student"]);
+});
+
+test("deleting says what goes and what stays, and needs the name typed", async () => {
+  serve(answer(OLD, { "GET /api/students/s1/deletion-impact": [200, { facts: 5, source_texts: 2, applications: 3, ps_versions: 4, files: 1 }] }));
+  as(BOSS, "/students/s1/background");
+  await userEvent.click(await screen.findByRole("button", { name: /delete_student/ }));
+  expect(await screen.findByText(/5 条背景事实/)).toBeTruthy();
+  expect(screen.getByText(/会保留：问 AI 的历史问答/)).toBeTruthy();
+  const go = screen.getByRole("button", { name: "永久删除" }) as HTMLButtonElement;
+  expect(go.disabled).toBe(true);
+  await userEvent.type(screen.getByLabelText(/输入学生姓名/), "林晓");
+  await userEvent.click(go);
+  await waitFor(() => expect(calls.find((c) => c.method === "POST")?.path).toBe("/api/students/s1/delete"));
+});
+
+test("a consultant opening an archived student is told so, without the data", async () => {
+  serve(() => [403, { kind: "closed", name: "林晓", detail: "已归档，由主管恢复" }]);
+  as(["student:read"], "/students/s1");
+  expect(await screen.findByText("已归档，由主管恢复")).toBeTruthy();
+  expect(screen.getByText("林晓")).toBeTruthy();
+});
+
+test("only those who may read archived students see the switch to them", async () => {
+  serve(answer(OLD));
+  const boss = as(BOSS, "/students?show=archived");
+  expect(await screen.findByText(/位已归档的学生/)).toBeTruthy();
+  expect(calls.some((c) => c.path === "/api/students?status=archived")).toBe(true);
+  boss.unmount();
+  serve(answer(OLD));
+  as(["student:read"], "/students?show=archived");
+  expect(await screen.findByText("1 位学生")).toBeTruthy();
+  expect(screen.queryByText("服务中")).toBeNull();
+  expect(calls.some((c) => c.path.includes("archived"))).toBe(false);
+});
+
+test("creating a student points out an archived namesake", async () => {
+  serve(answer(OLD, { "GET /api/students/same-name": [200, { students: [{ id: "s9", shown_name: "周某", created_on: "2025-01-01", archived: true }] }], "GET /api/students": [200, { students: [] }] }));
+  as(BOSS, "/students");
+  await userEvent.click(await screen.findByRole("button", { name: "建学生甲" }));
+  await userEvent.type(await screen.findByLabelText("姓名"), "周某");
+  expect(await screen.findByText("你名下有已归档的同名学生")).toBeTruthy();
+  expect(screen.getByLabelText("区分说明甲")).toBeTruthy();
 });

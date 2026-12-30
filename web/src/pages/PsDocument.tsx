@@ -16,7 +16,7 @@ import { ActivityButton, MoreMenu, RejectionNote, type Availability, type Reject
 import { DraftStatus, nextPath, RoundWindow, type Application, type Next } from "../components/application";
 import { Basis } from "../components/draft";
 import { localTime } from "../model/time";
-import { PageFrame, PageLoading } from "./PageFrame";
+import { Missing, PageFrame, PageLoading } from "./PageFrame";
 
 const VERSION = "obj.apply.ps_version";
 const ANSWER = "obj.apply.ps_answer";
@@ -57,7 +57,7 @@ export function PsDocument() {
     if (!ok) setRejected(data);
   };
   if (o === undefined) return <PageLoading />;
-  if (o === null) return <Empty description="没有这个申请" />;
+  if (o === null) return <Missing path={`/api/applications/${id}/ps`} text="没有这个申请" />;
   const shown = o.versions.find((v) => v.id === open);
   return (
     <Editable when={o.editable}><PageFrame title="PS 稿件"

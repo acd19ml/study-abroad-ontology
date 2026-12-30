@@ -11,9 +11,9 @@ from server import auth, files, rules, views
 from server.projection import Projection
 from server.query.instances import Instances
 from server.registration import OWN, SHARED, By, Of, Registry, RegistryError, Within
-from server.scope import NotVisible, NotYours, Scope
+from server.scope import WITH, WITHOUT, Closed, NotVisible, NotYours, Scope
 
-__all__ = ["Context", "NotVisible", "Queries", "Query"]
+__all__ = ["Closed", "Context", "NotVisible", "Queries", "Query"]
 
 
 WORKBENCH = "workbench_items"  # 汇总工作台事项的接口
@@ -42,11 +42,12 @@ class Query:
 
 
 class Context:
-    """一次查询：连接、当前用户和他的数据范围。own：只看自己负责的，由它执行的其他查询也一样。"""
+    """一次查询：连接、当前用户和他的数据范围。own：只看自己负责的，由它执行的其他查询也一样。
+    closed：含不含停用的（query.md 2.1）；page：由页面发起，有权限的可以打开停用的单个对象。"""
 
-    def __init__(self, entry: "Queries", subject, conn, own: bool = False):
-        scope = entry.scope(subject, own)
-        self.own = own
+    def __init__(self, entry: "Queries", subject, conn, own: bool = False, closed: str = WITHOUT, page: bool = False):
+        scope = entry.scope(subject, own, closed)
+        self.own, self.closed, self.page = own, closed, page
         self.entry, self.subject, self.conn, self.scope = entry, subject, conn, scope
         self.p, self.applied = entry.p, False
         self.at = Instances(entry.p, scope, conn, entry.registry.naming)
@@ -82,8 +83,8 @@ class Context:
         self.entry.grants.require(self.subject, self.entry.grants.objects.get(obj), obj)
 
     def mine(self, obj: str, pk) -> bool:
-        """这个实例归不归当前用户负责；归他负责的才能修改。共用的都算。"""
-        return (self.scope if not self.scope.everything else self.entry.scope(self.subject, own=True)).visible(self.conn, obj, pk)
+        """这个实例归不归当前用户负责；归他负责、没有停用的才能修改。共用的都算。"""
+        return self.entry.scope(self.subject, own=True).visible(self.conn, obj, pk)
 
     def may(self, activity_id: str) -> bool:
         """当前用户有没有执行这个业务活动的权限。"""
@@ -99,7 +100,15 @@ class Context:
 
     def one(self, obj: str, text: str) -> str:
         """按 id 或名称找到唯一的一个；没有的、有几个的结束本次查询，给出原因。"""
-        return self.only(obj, self.at.find(obj, text), {obj: text})
+        found = self.at.find(obj, text)
+        if not found:
+            self.tell_closed(obj, text)
+        return self.only(obj, found, {obj: text})
+
+    def tell_closed(self, obj: str, text: str) -> None:
+        """按 id 或名称没有找到时：是自己负责而停用的，抛 Closed 如实说明。"""
+        if self.closed == WITHOUT and (mine := self.entry.context(self.subject, self.conn, own=True, closed=WITH).at.find(obj, text)):
+            self.entry.stop_closed(self.subject, self.conn, obj, mine[0])
 
     def only(self, obj: str, pks: list, conditions: dict) -> str:
         if not pks:
@@ -114,7 +123,7 @@ class Context:
     def query(self, name: str, /, **params):
         """执行另一个已登记的查询（可以在别的模块），权限和范围照样检查。"""
         self.applied = True
-        return self.entry._run(name, self.subject, self.conn, self.own, params)
+        return self.entry._run(name, self.subject, self.conn, self.own, params, self.page, self.closed)
 
 
 class Queries:
@@ -175,34 +184,51 @@ class Queries:
     def all(self) -> dict[str, Query]:
         return dict(self._queries)
 
-    def scope(self, subject, own: bool = False) -> Scope:
-        """查看的范围；own：修改时和只列自己负责的查询用它，始终按归属。"""
-        return Scope(self.p, self.registry.anchor, subject.user_id, everything=not own and self.grants.sees_all(subject.roles))
+    def scope(self, subject, own: bool = False, closed: str = WITHOUT) -> Scope:
+        """查看的范围；own：修改时和只列自己负责的查询用它，始终按归属。closed：缺省不含停用的。"""
+        return Scope(self.p, self.registry.anchor, subject.user_id, everything=not own and self.grants.sees_all(subject.roles),
+                     closing=self.registry.closing, closed=closed)
 
-    def context(self, subject, conn, own: bool = False) -> Context:
-        return Context(self, subject, conn, own)
+    def context(self, subject, conn, own: bool = False, closed: str = WITHOUT, page: bool = False) -> Context:
+        return Context(self, subject, conn, own, closed, page)
 
     def writable(self, subject, conn, obj: str, pk) -> None:
-        """写入平台记录的接口用它：不存在或看不到的抛 NotVisible，看得到而归别人负责的抛 NotYours。"""
-        if not self.scope(subject, own=True).visible(conn, obj, pk):
-            raise NotYours() if self.scope(subject).visible(conn, obj, pk) else NotVisible()
+        """写入平台记录的接口用它：不存在或看不到的抛 NotVisible，看得到而归别人负责的抛 NotYours。停用的照常通过，由业务规则拦下并说明。"""
+        if not self.scope(subject, own=True, closed=WITH).visible(conn, obj, pk):
+            raise NotYours() if self.scope(subject, closed=self._opens(subject)).visible(conn, obj, pk) else NotVisible()
+
+    def _opens(self, subject) -> str:
+        return WITH if self.grants.sees_closed(subject.roles) else WITHOUT
+
+    def stop_closed(self, subject, conn, obj: str, pk) -> None:
+        """这个实例因为停用才看不到，而且归当前用户负责：抛 Closed，带归属对象的名称。"""
+        mine = self.scope(subject, own=True, closed=WITH)
+        if self.registry.closing is None or not mine.visible(conn, obj, pk) or self.scope(subject, own=True).visible(conn, obj, pk):
+            return
+        at, anchor = Instances(self.p, mine, conn, self.registry.naming), mine.owner_of(conn, obj, pk)
+        raise Closed(at.ref(*anchor).get("名称"), self.registry.closing)
 
     def run(self, name: str, subject, conn, /, **params):
-        return self._run(name, subject, conn, False, params)
+        """页面的查询。"""
+        return self._run(name, subject, conn, False, params, page=True)
 
     def own(self, name: str, subject, conn, /, **params):
         """为修改而读：只在自己负责的范围内；看得到而归别人负责的抛 NotYours。"""
         try:
-            return self._run(name, subject, conn, True, params)
+            return self._run(name, subject, conn, True, params, page=True)
         except NotVisible:
             self.run(name, subject, conn, **params)
             raise NotYours() from None
 
-    def _run(self, name: str, subject, conn, own: bool, params: dict):
+    def _run(self, name: str, subject, conn, own: bool, params: dict, page: bool = False, closed: str = WITHOUT):
         q = self._queries[name]
-        ctx = self.context(subject, conn, own or q.workbench is not None or (isinstance(q.scope, Within) and q.scope.own))
+        single = isinstance(q.scope, (Of, By)) or isinstance(q.scope, Within) and q.scope.of is not None and params.get(q.scope.of) is not None
+        if page and single:  # 打开单个对象，或列出一个归属对象名下的：有权限的可以看停用的
+            closed = self._opens(subject)
+        ctx = self.context(subject, conn, own or q.workbench is not None or (isinstance(q.scope, Within) and q.scope.own), closed, page)
         self.grants.require(subject, self.grants.queries.get(name), name)
         if isinstance(q.scope, Of) and not ctx.scope.visible(conn, q.scope.obj, params[q.scope.param]):
+            self.stop_closed(subject, conn, q.scope.obj, params[q.scope.param])
             raise NotVisible()
         if isinstance(q.scope, By) and not q.scope.check(ctx, **params):
             raise NotVisible()

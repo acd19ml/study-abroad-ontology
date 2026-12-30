@@ -18,7 +18,7 @@ from server.auth import Forbidden
 from server.activity import invoke, refuse, Rejection
 from server.projection import Projection
 from server.registration import ActivityRequest, InputError
-from server.scope import NotVisible, NotYours
+from server.scope import WITH, WITHOUT, Closed, NotVisible, NotYours
 
 COOKIE = "session"
 STATUS = {"permission": 403, "precondition": 409, "missing_info": 409, "constraint": 422}
@@ -43,6 +43,10 @@ def install_errors(app: FastAPI):
                     getattr(request.scope.get("route"), "operation_id", None), {k: str(v)[:64] for k, v in request.path_params.items()})
         return JSONResponse(NOT_VISIBLE, status_code=404)
 
+
+    @app.exception_handler(Closed)
+    async def closed(request, exc):
+        return JSONResponse({"kind": "closed", "name": exc.name, "detail": f"{exc.how.state}，{exc.how.said}"}, status_code=403)
 
     @app.exception_handler(NotYours)
     async def not_yours(request, exc):
@@ -104,9 +108,9 @@ def command(request: Request, activity_id: str, target, inputs: dict, before=Non
                 if old[0] != digest:
                     return JSONResponse({"kind": "idempotency", "detail": "同一幂等键用于不同参数"}, status_code=409)
                 return JSONResponse(old[2], status_code=old[1])
-        if target is not None and not app.state.query.scope(s, own=True).visible(c, *target):
+        if target is not None and not app.state.query.scope(s, own=not grants.any_owner((role,), activity_id), closed=WITH).visible(c, *target):
             c.rollback()
-            seen = app.state.query.scope(s).visible(c, *target)
+            seen = app.state.query.scope(s, closed=WITH if grants.sees_closed(s.roles) else WITHOUT).visible(c, *target)
             refuse(p, req, c, "permission" if seen else "not_found")
             c.commit()
             return JSONResponse(NOT_YOURS, status_code=403) if seen else JSONResponse(NOT_VISIBLE, status_code=404)

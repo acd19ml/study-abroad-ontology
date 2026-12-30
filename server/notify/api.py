@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from server import auth
+from server.scope import WITH
 
 HEARTBEAT = 15.0  # 秒：没有消息时发一行注释保持连接，并核对登录是否还有效
 QUEUE = 1000  # 一个连接积压超过这么多，改为让页面整个重新查询
@@ -29,7 +30,7 @@ def mount(app) -> None:
     def seen(subject, changes) -> list:
         """范围内的变化。"""
         with psycopg.connect(state.db_url, autocommit=True) as c:
-            ctx = state.query.context(subject, c)
+            ctx = state.query.context(subject, c, closed=WITH)  # 只告诉编号；停用和恢复时列表也要刷新
             return [x for x in changes if ctx.visible(*x)]
 
     # 不用公共的登录依赖：它会在整个连接期间占着一个数据库连接

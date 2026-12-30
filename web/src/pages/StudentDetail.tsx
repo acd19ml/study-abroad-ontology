@@ -15,9 +15,9 @@ import { settled, TaskProgress, type Task } from "./TaskProgress";
 import { STUDENT } from "./StudentList";
 import { StudentApplications } from "./StudentApplications";
 import { StudentDocuments, StudentOverview } from "./StudentOverview";
-import { StudentInfo } from "../components/student";
+import { ARCHIVE, ArchivedNote, ArchiveStudent, DELETE, DeleteStudent, RESTORE, RestoreStudent, StudentInfo, type Archived } from "../components/student";
 import { StudentTabs, studentPath, useStudentTabs } from "./StudentTabs";
-import { Columns, PageFrame, PageLoading } from "./PageFrame";
+import { Columns, Missing, PageFrame, PageLoading } from "./PageFrame";
 
 const FACT = "obj.apply.background_fact";
 const TEXT = "obj.apply.background_source_text";
@@ -31,7 +31,7 @@ type Fact = Record<string, unknown> & {
   source_texts: string[]; row_version: number;
 };
 type SourceText = { id: string; pasted_at: string; text: string; source: string; file: string | null };
-type Detail = {
+type Detail = Archived & {
   id: string; name: string; shown_name: string; created_on: string; study_status: string; responsible_consultant: string; editable?: boolean;
   applicant_type: string; surname_en: string | null; given_name_en: string | null; row_version: number;
   facts: { category: string; facts: Fact[] }[]; source_texts: SourceText[]; drafts: { id: string; created_at: string }[];
@@ -59,17 +59,19 @@ export function StudentDetail() {
   const { id, tab = "" } = useParams();
   const d = useGet<Detail>(`/api/students/${id}`);
   const allowed = useStudentTabs().some((x) => x.key === tab);
+  const may = { archive: useMay(ARCHIVE), restore: useMay(RESTORE), remove: useMay(DELETE) }; // 不按归属，在 Editable 外面取
   if (d === undefined) return <PageLoading />;
-  if (d === null) return <Empty description="没有这个学生" />;
+  if (d === null) return <Missing path={`/api/students/${id}`} text="没有这个学生" />;
   const go = (to: string, name: string) => <Link to={studentPath(d.id, to)}><Button tabIndex={-1}>{name}</Button></Link>;
 
   return (
     <Editable when={d.editable}><PageFrame title={d.shown_name} subtitle={<><MemberValue object={STUDENT} member="study_status" value={d.study_status} /> · <MemberValue object={STUDENT} member="applicant_type" value={d.applicant_type} /> · <MemberLabel
       object={STUDENT} member="created_on" /> {d.created_on} · <MemberLabel object={STUDENT} member="responsible_consultant" /> {d.responsible_consultant}</>}
-      actions={<><ViewOnly when={d.editable} /><StudentInfo d={d} /><AskButton object="obj.apply.student" id={d.id} name={d.shown_name} />
+      actions={d.status === "archived" ? <>{may.restore && <RestoreStudent d={d} />}{may.remove && <DeleteStudent d={d} />}</> : <><ViewOnly when={d.editable} /><StudentInfo d={d} />{may.archive && <ArchiveStudent d={d} />}<AskButton object="obj.apply.student" id={d.id} name={d.shown_name} />
         {tab !== "background" && <Only activity={EXTRACT}>{go("background", "录入背景与成绩")}</Only>}
         {tab !== "applications" && <Only activity={INTENTION} permission="application:read">{go("applications", "添加申请项目")}</Only>}</>}
       tabs={<StudentTabs studentId={d.id} active={tab} />}>
+      {d.status === "archived" && <ArchivedNote d={d} />}
       {!allowed ? <Result status="403" title="没有权限" subTitle="这个账号不能查看这一部分" /> : tab === "applications" ? <StudentApplications studentId={d.id} />
         : tab === "documents" ? <StudentDocuments studentId={d.id} />
         : tab === "background" ? <Background d={d} />

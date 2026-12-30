@@ -4,27 +4,20 @@
 """
 from __future__ import annotations
 
-import os
 import re
-from datetime import timedelta
 
 from psycopg.types.json import Jsonb
 
-from server import llm
+from server import keep, llm
 
 KIND = "expire_runs"
-DAYS = 180
 BATCH = 500
 
 DETAIL = {
     "ask": ("status", "unsupported", "unbacked", "limited", "graph", "first_ms", "unanswered"),
-    "activity": ("kind", "rule_id", "failed", "missing", "error", "transition", "events", "tasks", "policies_disabled", "withheld"),
+    "activity": ("kind", "rule_id", "failed", "missing", "error", "transition", "events", "tasks", "policies_disabled", "withheld", "written"),
     "file_parse": ("step",),
 }
-
-
-def days() -> int:
-    return int(os.environ.get("RUN_KEEP_DAYS", DAYS))
 
 
 def _pick(d: dict, keys) -> dict:
@@ -48,7 +41,7 @@ def indicators(kind: str, request: dict | None, detail: dict) -> tuple[dict, dic
 
 def expire(conn, now) -> int:
     """删除满期的，返回条数；中断后再执行会接着做。"""
-    n, before = 0, now - timedelta(days=days())
+    n, before = 0, keep.before(now)
     while rows := conn.execute(
             "SELECT id, kind, request, detail FROM run r WHERE expired_at IS NULL AND started_at < %s"
             " AND NOT EXISTS (SELECT 1 FROM run_attribution WHERE run_id = r.id AND confirmed_at IS NULL) ORDER BY started_at LIMIT %s FOR UPDATE", (before, BATCH)).fetchall():

@@ -67,3 +67,11 @@ untested:
     - rule.apply.quote_required
   金标 EX-001 检验，尚未运行:
     - rule.apply.score_needs_file
+  开发集没有题目检验，与工单 59 一起补题（Q-342）:
+    - act.apply.archive_student
+    - act.apply.auto_archive_student
+    - act.apply.restore_student
+    - act.apply.delete_student
+    - rule.apply.archived_student_closed
+    - pol.apply.daily_archive
+    - fact.apply.idle_two_years

@@ -213,6 +213,9 @@ erDiagram
     text surname_en "英文姓 可空"
     text given_name_en "英文名 可空"
     uuid responsible_consultant_id FK,UK "负责顾问"
+    timestamptz archived_at "归档时间 可空"
+    text archive_mode "归档方式 可空"
+    text status "状态"
   }
   background_source_text {
     uuid id PK
@@ -284,6 +287,9 @@ erDiagram
     text surname_en "英文姓 可空"
     text given_name_en "英文名 可空"
     uuid responsible_consultant_id FK,UK "负责顾问"
+    timestamptz archived_at "归档时间 可空"
+    text archive_mode "归档方式 可空"
+    text status "状态"
   }
   program_requirement {
     uuid id PK
@@ -677,6 +683,9 @@ erDiagram
 | `surname_en` | text | 是 |  | 英文姓 |
 | `given_name_en` | text | 是 |  | 英文名 |
 | `responsible_consultant_id` | uuid | 否 | FK → app_user.id ON DELETE RESTRICT | 负责顾问 |
+| `archived_at` | timestamptz | 是 |  | 归档时间 |
+| `archive_mode` | text | 是 | CHECK (archive_mode IN ('manual', 'automatic')) | 归档方式 |
+| `status` | text | 否 | CHECK (status IN ('in_service', 'archived')) | 状态 |
 
 - 唯一：`(responsible_consultant_id, name, distinction)`
 

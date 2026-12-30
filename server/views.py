@@ -16,7 +16,7 @@ from server.answer_text import UNFILLED
 from server.calendar_day import local
 from server.rules import judge
 from server.schema import error
-from server.scope import NotVisible
+from server.scope import Closed, NotVisible
 
 __all__ = ["DENIED", "UNFILLED", "Component", "Listing", "Stop", "View", "absent", "answer", "choose", "error", "flag", "invalid", "params", "several", "shown", "text"]
 
@@ -38,6 +38,11 @@ class Stop(Exception):
 
 def absent(conditions: dict | None = None, note: str | None = None) -> Stop:
     return Stop(NOT_FOUND, 使用的条件=conditions, 说明=note)
+
+
+def closed(ex: Closed) -> Stop:
+    """归提问人负责、已停用：如实说明，不给内容。"""
+    return Stop(ex.how.state, 对象=ex.name, 说明=ex.how.said)
 
 
 def denied() -> Stop:
@@ -138,6 +143,8 @@ def answer(view: View, ctx, args: dict) -> dict:
         return s.result
     except NotVisible:
         return absent(args).result
+    except Closed as ex:
+        return closed(ex).result
     if isinstance(out, Listing):
         return listed(out, args, [k for k in view.schema["properties"] if k not in args])
     out = shown(out)

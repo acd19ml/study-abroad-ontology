@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import json
 
+from server import keep
+
 PRE_CONFIRM, MANUAL = "执行前确认", "仅人工"
 
 
@@ -105,3 +107,25 @@ def pending(conn, activity_id: str) -> list[dict]:
     return [{"id": str(r[0]), "object_table": r[1], "object_pk": r[2], "created_at": r[3].isoformat()} for r in conn.execute(
         "SELECT id, object_table, object_pk, created_at FROM control_draft WHERE activity_id = %s AND status = 'pending'"
         " ORDER BY created_at", (activity_id,))]
+
+
+EXPIRE = "expire_drafts"
+EMPTY = json.dumps({"items": []})
+
+
+def expirer(clock):
+    """每日任务：处理完满保存期的草稿，删除内容，保留活动、对象、状态、确认人和时间（数据保护设计第 5 节）。"""
+    def run(conn, params, gathered=None):
+        now = clock()
+        return {"expired": conn.execute("UPDATE control_draft SET content = %s, expired_at = %s WHERE expired_at IS NULL AND status <> 'pending'"
+                                        " AND confirmed_at < %s", (EMPTY, now, keep.before(now))).rowcount}
+    return run
+
+
+def forgetter(clock):
+    """删除归属对象时：它的草稿不论处理完没有，内容都删除，没有处理完的不再列出。"""
+    def forget(conn, owned):
+        for table, pks in owned.items():
+            conn.execute("UPDATE control_draft SET content = %s, expired_at = %s, status = CASE status WHEN 'pending' THEN 'discarded' ELSE status END"
+                         " WHERE expired_at IS NULL AND object_table = %s AND object_pk = ANY(%s)", (EMPTY, clock(), table, [str(x) for x in pks]))
+    return forget

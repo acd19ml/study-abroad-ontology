@@ -1,12 +1,13 @@
 // 学生信息的业务组件（US-0607-AC5～AC7）：建档、学生页、上传稿件共用。身份的说明取自模型；影响由后端给出，页面不判断。
 import { useState } from "react";
 import { Alert, Button, Form, Input, Modal, Radio, Space, Table, Typography } from "antd";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { post } from "../api";
 import { useGet } from "../data";
 import { Only, useCan } from "../me";
 import { RejectionNote, type Rejected } from "../model/actions";
 import { ElementName, MemberLabel, MemberValue, useLabels } from "../model/labels";
+import { localDay } from "../model/time";
 
 const STUDENT = "obj.apply.student";
 const CORRECT = "act.apply.correct_student";
@@ -95,3 +96,76 @@ export function AskEnglishName({ studentId }: { studentId: string }) {
       </Form>} />
   </Only>;
 }
+
+// ---------- 归档、恢复、删除（US-0608）。能不能做由后端判断，影响由后端给出 ----------
+
+export const ARCHIVE = "act.apply.archive_student", RESTORE = "act.apply.restore_student", DELETE = "act.apply.delete_student";
+export type Archived = { status?: string; archived_at?: string | null; archive_mode?: string | null };
+type Person = Archived & { id: string; name: string; shown_name: string };
+
+/** 确认窗口：提交被拦下时留在窗口里说明。 */
+function Confirm({ id, d, open, close, path, after, okText, disabled, children }: {
+  id: string; d: Person; open: boolean; close: () => void; path: string; after?: () => void; okText?: string; disabled?: boolean; children: React.ReactNode;
+}) {
+  const [rejected, setRejected] = useState<Rejected | null>(null), [busy, setBusy] = useState(false);
+  const leave = () => { setRejected(null); close(); };
+  const go = async () => {
+    setBusy(true);
+    const [ok, data] = await post<Rejected>(`/api/students/${d.id}/${path}`);
+    setBusy(false);
+    if (!ok) return setRejected(data);
+    leave();
+    after?.();
+  };
+  return (
+    <Modal title={<><ElementName id={id} />：{d.shown_name}</>} open={open} width={600} okText={okText ?? "确定"} cancelText="取消" confirmLoading={busy}
+      okButtonProps={{ danger: id === DELETE, disabled }} onOk={go} onCancel={leave} destroyOnHidden>
+      {children}
+      <RejectionNote r={rejected} />
+    </Modal>);
+}
+
+type Unfinished = { id: string; title: string; link: string; target_round: Round | null };
+export function ArchiveStudent({ d }: { d: Person }) {
+  const [open, setOpen] = useState(false), nav = useNavigate();
+  const left = useGet<{ applications: Unfinished[] }>(open ? `/api/students/${d.id}/archive-impact` : null)?.applications;
+  return <>
+    <Button onClick={() => setOpen(true)}><ElementName id={ARCHIVE} /></Button>
+    <Confirm id={ARCHIVE} d={d} open={open} close={() => setOpen(false)} path="archive" after={() => nav("/students")} okText={left?.length ? "仍要归档" : undefined} disabled={!left}>
+      {!!left?.length && <Alert type="warning" showIcon style={{ marginBottom: 12 }} message={`还有 ${left.length} 份申请没有结束`} description={<>
+        <Table<Unfinished> size="small" rowKey="id" pagination={false} dataSource={left} columns={[
+          { title: "申请", render: (_, a) => <Link to={a.link} target="_blank">{a.title}</Link> }, { title: "目标批次", render: (_, a) => say(a.target_round) }]} />
+        <Typography.Text type="secondary">归档后不再提醒这些申请的截止日期。</Typography.Text></>} />}
+      <ul style={{ paddingLeft: 18, margin: 0 }}>
+        <li>不再出现在学生列表、工作台和问 AI 中，也不能修改。</li><li>资料、申请和稿件全部保留，主管可以恢复。</li></ul>
+    </Confirm></>;
+}
+
+export function RestoreStudent({ d }: { d: Person }) {
+  const [open, setOpen] = useState(false);
+  return <>
+    <Button type="primary" onClick={() => setOpen(true)}><ElementName id={RESTORE} /></Button>
+    <Confirm id={RESTORE} d={d} open={open} close={() => setOpen(false)} path="restore">
+      恢复后重新出现在学生列表、工作台和问 AI 中，内容与归档前相同。以后两年没有业务变化，会再次自动归档。
+    </Confirm></>;
+}
+
+type Deleted = { facts: number; source_texts: number; applications: number; ps_versions: number; files: number };
+export function DeleteStudent({ d }: { d: Person }) {
+  const [open, setOpen] = useState(false), [typed, setTyped] = useState(""), nav = useNavigate();
+  const n = useGet<Deleted>(open ? `/api/students/${d.id}/deletion-impact` : null);
+  return <>
+    <Button danger onClick={() => setOpen(true)}><ElementName id={DELETE} /></Button>
+    <Confirm id={DELETE} d={d} open={open} close={() => { setOpen(false); setTyped(""); }} path="delete" after={() => nav("/students?show=archived")}
+      okText="永久删除" disabled={!n || typed.trim() !== d.name}>
+      <Alert type="error" showIcon message="删除后不能恢复" style={{ marginBottom: 12 }} />
+      {n && <><p style={{ margin: "0 0 4px" }}>会删除：</p>
+        <ul style={{ paddingLeft: 18, marginTop: 0 }}><li>学生信息、{n.facts} 条背景事实、{n.source_texts} 份原文</li>
+          <li>{n.applications} 份申请和 {n.ps_versions} 版稿件</li><li>{n.files} 个原始文件；别处还在用的保留</li></ul></>}
+      <p>会保留：问 AI 的历史问答，以及删除人和删除时间。备份中的内容最迟 7 天后消失。</p>
+      <label>输入学生姓名“{d.name}”确认<Input value={typed} onChange={(e) => setTyped(e.target.value)} style={{ marginTop: 4 }} /></label>
+    </Confirm></>;
+}
+
+export const ArchivedNote = ({ d }: { d: Person }) => (
+  <Alert type="info" showIcon message={<>{localDay(d.archived_at)} <MemberValue object={STUDENT} member="archive_mode" value={d.archive_mode ?? ""} /></>} description="只能查看。要继续办理，请先恢复。" />);

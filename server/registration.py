@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from server.projection import Projection
+from server.scope import Closing
 
 Actor = tuple[str | None, str]  # (用户 ID, 角色)；系统执行时为 (None, "system")
 
@@ -80,7 +81,9 @@ class Registry:
         self._extensions: dict[str, Callable] = {}
         self._gatherers: dict[str, Callable] = {}
         self.anchor: tuple[str, str] | None = None  # (对象名称, 列)：数据归谁
+        self.closing: Closing | None = None  # 归属对象怎样算停用
         self.shared: set[str] = set()  # 声明为共用的对象
+        self.forgotten: list[Callable] = []  # 删除归属对象时各模块的清理函数
         self.grants: Any = None  # 授权表（server.auth.grants.Grants）
         self.naming: dict[str, Callable] = {}  # 对象名称 -> fn(连接, 行, 是否查看全部) -> 显示的名称
         self.hidden: list[tuple[Callable, Callable]] = []  # 用代号代替的名称（server/mask.py）
@@ -88,6 +91,15 @@ class Registry:
     def belongs(self, obj: str, column: str) -> None:
         """登记数据归属：obj 的 column 列是负责它的用户；能沿到一关系走到 obj 的对象随它归属（Q-278），其余的须用 shares 声明。"""
         self.anchor = (obj, column)
+
+    def closes(self, column: str, value: str, state: str, said: str) -> None:
+        """登记归属对象的 column 列为 value 时算停用（query.md 2.1）：缺省查不到；负责人问起时答 state 和 said。"""
+        self.closing = Closing(column, value, state, said)
+
+    def forgets(self, fn: Callable) -> None:
+        """登记删除归属对象时的清理 fn(连接, {表: [主键]})：在删除业务数据之前、同一事务内调用，参数是将删除的全部对象。
+        要等业务数据删掉才能做的，返回一个函数，删除后调用。"""
+        self.forgotten.append(fn)
 
     def shares(self, *objs: str) -> None:
         """声明共用的对象：不属于某个用户，有权限就能看。没有归属又没有声明的，应用不能启动（Q-298）。"""
@@ -132,7 +144,7 @@ class Registry:
         r._handlers, r._splitters = dict(self._handlers), dict(self._splitters)
         r._extensions, r._gatherers = {**self._extensions, **fakes}, dict(self._gatherers)
         r.anchor, r.naming, r.shared, r.grants = self.anchor, dict(self.naming), set(self.shared), self.grants
-        r.hidden = list(self.hidden)
+        r.hidden, r.closing, r.forgotten = list(self.hidden), self.closing, list(self.forgotten)
         return r
 
     def splits(self, activity_id):
@@ -196,9 +208,11 @@ class By:
 
 @dataclass(frozen=True)
 class Within:
-    """列表和计数：查询须把范围条件（ctx.within）加入 SQL。own：只列自己负责的，能查看全部的人也一样（待办类）。"""
+    """列表和计数：查询须把范围条件（ctx.within）加入 SQL。own：只列自己负责的，能查看全部的人也一样（待办类）。
+    of：给出这个参数时只列一个归属对象名下的，与打开单个对象一样可以看停用的。"""
     obj: str
     own: bool = False
+    of: str | None = None
 
 
 def reads(*tables: str):

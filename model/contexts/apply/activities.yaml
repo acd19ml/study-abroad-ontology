@@ -512,6 +512,68 @@ activities:
     writes: [学生.学生身份, 学生.英文姓, 学生.英文名]
   refs: [US-0607-AC5, US-0607-AC6, Q-306, Q-307]
 
+- id: act.apply.archive_student
+  name: 归档学生
+  status: active
+  description: 服务结束后把学生收起来，资料不删除。顾问归档自己负责的，主管可以归档任何学生。还有没结束的申请（准备中，含待递交）时，先列出是哪些，由办理的人决定是否仍要归档；申请的状态不变
+  capability: cap.apply.background_facts
+  executor: human
+  acts_on: obj.apply.student
+  execution_level: 仅人工
+  reads: [obj.apply.application]
+  pre: 学生.状态 = 服务中
+  pre_check: ["学生.状态", "=", "服务中"]
+  post:
+    effect: 学生成为已归档，记下归档时间
+    writes: [学生.归档时间, 学生.归档方式]
+    fixed: {学生.归档方式: 人工归档}
+  refs: [US-0608-AC1, US-0608-AC2, BR-46, Q-342]
+
+- id: act.apply.auto_archive_student
+  name: 自动归档学生
+  status: active
+  description: 满两年没有业务变化而还没归档的，由系统归档。只归档，不删除
+  capability: cap.apply.background_facts
+  executor: system
+  acts_on: obj.apply.student
+  pre: 学生.状态 = 服务中，学生.满两年没有业务变化 = 是
+  pre_check: {"all": [["学生.状态", "=", "服务中"], ["学生.满两年没有业务变化", "=", "是"]]}
+  post:
+    effect: 学生成为已归档，记下归档时间，并写明是自动归档
+    writes: [学生.归档时间, 学生.归档方式]
+    fixed: {学生.归档方式: 自动归档}
+  refs: [US-0608-AC4, Q-342]
+
+- id: act.apply.restore_student
+  name: 恢复学生
+  status: active
+  description: 由主管恢复已归档的学生，之后可以继续办理。恢复算一次业务变化，自动归档的两年从这天重新算
+  capability: cap.apply.background_facts
+  executor: human
+  acts_on: obj.apply.student
+  execution_level: 仅人工
+  pre: 学生.状态 = 已归档
+  pre_check: ["学生.状态", "=", "已归档"]
+  post:
+    effect: 学生回到服务中，资料、申请和稿件与归档前相同，清空归档时间和归档方式
+    writes: [学生.归档时间, 学生.归档方式]
+  refs: [US-0608-AC3, US-0608-AC4, Q-342]
+
+- id: act.apply.delete_student
+  name: 删除学生
+  status: active
+  description: 由主管删除已归档的学生。系统不自动删除。执行前写明会删除什么、不能恢复
+  capability: cap.apply.background_facts
+  executor: human
+  acts_on: obj.apply.student
+  execution_level: 仅人工
+  pre: 学生.状态 = 已归档
+  pre_check: ["学生.状态", "=", "已归档"]
+  post:
+    effect: 学生连同背景事实、背景原文、申请、稿件和上传的原始文件一起删除，不能恢复。问 AI 的历史问答保留，以后再问查不到这名学生。留下删除人和时间，不含学生姓名
+    removes: [obj.apply.student, obj.apply.background_fact, obj.apply.background_source_text, obj.apply.application, obj.apply.ps_document]
+  refs: [US-0608-AC5, US-0608-AC6, Q-342, Q-347]
+
 - id: act.apply.record_background_fact
   name: 录入背景事实
   status: active

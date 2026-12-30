@@ -227,6 +227,17 @@ rules:
   description: 背景事实都来自学生提供，不需要学生逐条核对；同一学生的已确认事实可以复用到 PS、CV、推荐信草稿、面试问答稿，但针对某个项目的表达和最终稿仍要分别确认
   refs: [BR-11, BR-12, US-0603-AC2, US-0604, B12, Q-094]
 
+- id: rule.apply.archived_student_closed
+  name: 已归档的学生不能办理业务
+  status: active
+  use: constraint
+  applies_to: [act.apply.correct_student, act.apply.record_background_fact, act.apply.correct_background_fact, act.apply.extract_background_facts, act.apply.generate_followup_list, act.apply.resolve_material_conflict, act.apply.recommend_programs, act.apply.record_intention, act.apply.change_target_round, act.apply.acknowledge_requirement_changes, act.apply.judge_eligibility, act.apply.record_continue_decision, act.apply.mark_other_materials_final, act.apply.unmark_other_materials_final, act.apply.send_checklist, act.apply.record_checklist_confirmation, act.apply.undo_checklist_confirmation, act.apply.replace_checklist_material, act.apply.record_submitted, act.apply.correct_submitted, act.apply.abandon_application, act.apply.restore_application, act.apply.record_result, act.apply.draft_ps, act.apply.revise_ps, act.apply.upload_student_edit, act.apply.upload_manual_draft, act.apply.handle_check_comments, act.apply.record_student_review, act.apply.undo_student_review, act.apply.record_final_confirmation, act.apply.undo_final_confirmation, act.apply.assess_change_impact, act.apply.draft_school_email]
+  condition: 学生.状态 = 已归档
+  check: ["学生.状态", "=", "已归档"]
+  result: deny
+  description: 要继续办理的，先由主管恢复。系统自己做的重新检查不受限，恢复后看到的是最新结论
+  refs: [BR-46, US-0608-AC2, Q-342]
+
 - id: rule.apply.no_other_students
   name: 不得使用其他学生的经历和成稿
   status: active
@@ -425,6 +436,13 @@ policies:
   schedule: monthly
   then: act.apply.sync_official_site
   refs: [BR-05, US-0403-AC1]
+
+- id: pol.apply.daily_archive
+  name: 每日自动归档
+  status: active
+  schedule: daily
+  then: act.apply.auto_archive_student
+  refs: [US-0608-AC4, Q-342]
 
 - id: pol.apply.remind_on_change
   name: 变化即评估并提醒

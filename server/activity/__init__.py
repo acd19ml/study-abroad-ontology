@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import time
 import uuid
 from contextlib import contextmanager
@@ -21,6 +22,9 @@ from server.projection import Projection
 from server.registration import (ADAPTER, COMPUTE, MODEL, ActivityRequest, Actor, HandlerContext, InputError, Registry, RegistryError, Row,  # noqa: F401
                                  ScopeError, Writes)
 from server.scope import Scope
+
+log = logging.getLogger(__name__)
+
 
 @dataclass(frozen=True)
 class Receipt:
@@ -141,7 +145,7 @@ def gather(p: Projection, registry: Registry, req: ActivityRequest, conn) -> Gat
         return None
     g = Gathered(str(uuid.uuid4()), time.monotonic())
     with _recorded(p, req, conn, g):
-        _allowed(conn, p, registry, req, _scope(p, registry, req.actor, req.initiator))
+        _allowed(conn, p, registry, req, _scope(p, registry, req))
         return replace(g, data=fn(HandlerContext(req, conn, p, registry)))
 
 
@@ -194,7 +198,8 @@ def available(p: Projection, registry: Registry, conn, activity_id: str, target,
     a = p.activity(activity_id)
     if not registry.grants.allows(subject.roles, registry.grants.activity(a.id)):
         return {"ok": False, "kind": "permission"}
-    if target is not None and registry.grants.sees_all(subject.roles) and not Scope(p, registry.anchor, subject.user_id).visible(conn, *target):
+    if target is not None and registry.grants.sees_all(subject.roles) and not registry.grants.any_owner(subject.roles, a.id) \
+            and not Scope(p, registry.anchor, subject.user_id).visible(conn, *target):
         return {"ok": False, "kind": "permission"}  # 能查看全部的人看到的，归别人负责的不能改
     if a.pre is not None and target is not None:
         v = rules.check_pre(p, a.id, target, inputs or {}, conn)
@@ -310,10 +315,35 @@ def _remove(conn, p, a, root, removes) -> dict:
     return out
 
 
-def _scope(p, registry, actor, initiator=None) -> Scope | None:
-    """执行者的数据范围；用户发起、后台执行的按发起人；策略和定时触发的不限。"""
-    user = actor[0] or initiator
-    return Scope(p, registry.anchor, user) if user else None
+def _remove_owned(conn, p, registry, a, target, removes) -> dict:
+    """删除归属对象和归它所有的全部数据（activity.md“删除归属对象”）。处理函数按引用的先后列出要删的行，被引用的在后；
+    漏掉的由外键拦下。各模块的清理与删除同一事务，任何一步失败都不删。"""
+    owned = Scope(p, registry.anchor, None).under(conn, target[1])
+    after = [fn(conn, owned) for fn in registry.forgotten]
+    out: dict = {}
+    for table, pk in removes:
+        spec = p.object_of_table(table)
+        while spec is not None and spec.table not in a.removes:  # 组合成员随所属对象删除
+            spec = p.object(spec.owner[0]) if spec.owner else None
+        if spec is None:
+            raise ScopeError(f"{a.id} 不能删除 {table}")
+        if str(pk) not in map(str, owned.get(table, ())):
+            raise ScopeError(f"{a.id} 要删除的 {table} {pk} 不归目标所有")
+        conn.execute(sql.SQL("DELETE FROM {} WHERE id = %s").format(_q(table)), (pk,))
+        out.setdefault(table, []).append(pk)
+    for step in after:
+        if step is not None:
+            step()
+    log.warning("已删除归属对象 table=%s id=%s", p.object(target[0]).table, target[1])  # 从备份恢复后据此再删一次；没有配置日志，低于 WARNING 的不输出
+    return out
+
+
+def _scope(p, registry, req) -> Scope | None:
+    """执行者的数据范围；用户发起、后台执行的按发起人；策略和定时触发的不限。授权表放宽的活动不按归属（auth.md 第 4 节）。
+    停用的也在范围内：能不能做由业务规则判断，才能说明原因。"""
+    user = req.actor[0] or req.initiator
+    anyone = bool(req.actor[0]) and registry.grants.any_owner((req.actor[1],), req.activity_id)
+    return Scope(p, registry.anchor, user, everything=anyone) if user else None
 
 
 def _may(registry, actor: Actor, activity_id: str) -> bool:
@@ -343,7 +373,7 @@ def _invoke(p, registry, req, conn, g: Gathered) -> Receipt:
     a = p.activity(req.activity_id)
     with conn.transaction():
         root = _lock(conn, p, req.target)
-        scope = _scope(p, registry, req.actor, req.initiator)
+        scope = _scope(p, registry, req)
         _allowed(conn, p, registry, req, scope)
         handler = registry.get(a.id)
         writes = handler(HandlerContext(req, conn, p, registry, g.data))
@@ -383,7 +413,10 @@ def _invoke(p, registry, req, conn, g: Gathered) -> Receipt:
                         conn.execute(sql.SQL("UPDATE {} SET status = %s WHERE id = %s").format(_q(row.table)), (t["to"], pk))
                         transition = (cur, t["to"])
                         break
-        removed = _remove(conn, p, a, root, writes.removes)
+        gone = registry.anchor is not None and obj is not None and obj.name == registry.anchor[0] and obj.table in a.removes
+        removed = _remove_owned(conn, p, registry, a, req.target, writes.removes) if gone else _remove(conn, p, a, root, writes.removes)
+        if gone:
+            subject = None  # 已经没有这个实例：不再求约束、不做状态转换
         own = (obj.table, subject) if obj else None
         subjects = ([(obj.name, subject)] if obj and subject is not None else []) + [(p.object_of_table(t).name, pk) for t, pks in written.items()
                                                             for pk in pks if p.object_of_table(t) and (t, pk) != own]
@@ -426,6 +459,7 @@ def _invoke(p, registry, req, conn, g: Gathered) -> Receipt:
                                            "event": str(eid)},
                         f"{pol['id']}:{eid}:{pk}", obj=(then_obj.table, pk)))
         run_id = _record(conn, p, req, "ok", {"transition": transition, "events": events, "tasks": task_ids,
+                                              "written": {t: pks for t, pks in written.items() if p.association(t) is None},
                                               "policies_disabled": disabled, "withheld": withheld,
                                               "removed": removed}, g.started, g.run_id)
     changed = {**{t: list(x) for t, x in written.items()}, **{t: [*written.get(t, []), *x] for t, x in removed.items()}}

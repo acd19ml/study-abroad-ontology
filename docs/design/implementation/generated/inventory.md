@@ -13,22 +13,23 @@
 | [ask_ai](#ask_ai) | 13 | 3 | 4 | 0 | 0 |
 | [auth](#auth) | 0 | 0 | 4 | 0 | 1 |
 | [calendar_day](#calendar_day) | 0 | 0 | 0 | 0 | 1 |
-| [control](#control) | 0 | 0 | 1 | 0 | 0 |
+| [control](#control) | 1 | 1 | 1 | 0 | 0 |
 | [db](#db) | 2 | 0 | 0 | 0 | 5 |
-| [files](#files) | 5 | 3 | 2 | 0 | 9 |
+| [files](#files) | 6 | 5 | 2 | 0 | 9 |
 | [gate](#gate) | 0 | 0 | 0 | 0 | 1 |
+| [keep](#keep) | 0 | 0 | 0 | 0 | 1 |
 | [llm](#llm) | 0 | 0 | 1 | 1 | 12 |
 | [main](#main) | 0 | 0 | 0 | 0 | 2 |
 | [notify](#notify) | 1 | 0 | 1 | 0 | 0 |
-| [observe](#observe) | 17 | 9 | 8 | 0 | 2 |
+| [observe](#observe) | 17 | 9 | 8 | 0 | 1 |
 | [page_store](#page_store) | 0 | 0 | 2 | 0 | 0 |
 | [program_knowledge](#program_knowledge) | 11 | 17 | 16 | 1 | 4 |
 | [ps](#ps) | 10 | 13 | 4 | 0 | 0 |
 | [redis](#redis) | 0 | 0 | 1 | 0 | 1 |
 | [scripts](#scripts) | 16 | 0 | 0 | 0 | 3 |
 | [semantic](#semantic) | 0 | 0 | 0 | 0 | 1 |
-| [student_profile](#student_profile) | 9 | 11 | 5 | 0 | 0 |
-| [tasks](#tasks) | 0 | 0 | 1 | 0 | 0 |
+| [student_profile](#student_profile) | 16 | 18 | 5 | 0 | 0 |
+| [tasks](#tasks) | 1 | 1 | 1 | 0 | 0 |
 | [version](#version) | 0 | 0 | 0 | 0 | 1 |
 | [web](#web) | 10 | 2 | 1 | 0 | 2 |
 | [worker](#worker) | 1 | 0 | 0 | 0 | 2 |
@@ -163,6 +164,18 @@
 
 ## control
 
+### control 的入口
+
+| 编号 | 作用 | 形式 | 谁能触发 | 输入 | 位置 |
+|---|---|---|---|---|---|
+| `expire_drafts` | 删除处理完满保存期的草稿内容 | 定时：每天 | 系统 | — | control.expirer.run |
+
+### control 的处理
+
+| 编号 | 作用 | 形式 | 由谁引起 | 读 | 写 | 位置 |
+|---|---|---|---|---|---|---|
+| `expire_drafts` | 删除处理完满保存期的草稿内容 | 后台任务 | 每天 | — | control_draft | control.expirer.run |
+
 ### control 的数据
 
 | 编号 | 作用 | 形式 | 谁写 | 谁读 |
@@ -194,6 +207,7 @@
 
 | 编号 | 作用 | 形式 | 谁能触发 | 输入 | 位置 |
 |---|---|---|---|---|---|
+| `expire_files` | 删除上传满保存期、没有用到的文件 | 定时：每天 | 系统 | — | files.expirer.run |
 | `file_content` | 下载原始文件 | GET /files/{id}/content | 顾问、主管 | id | files.api.mount.file_content |
 | `file_detail` | 文件的解析进度和读出的文字 | GET /files/{id} | 顾问、主管 | id | files.api.mount.file_detail |
 | `server/files/ocr.py` | OCR 适配（files.md 第 3 节；引擎按样本比较选定 RapidOCR 小模型，Q-239，比较见 lab/ocr-compare/） | 命令 | 部署和开发人员 | — | server/files/ocr.py |
@@ -204,9 +218,11 @@
 
 | 编号 | 作用 | 形式 | 由谁引起 | 读 | 写 | 位置 |
 |---|---|---|---|---|---|---|
+| `expire_files` | 删除上传满保存期、没有用到的文件 | 后台任务 | 每天 | task | stored_file | files.expirer.run |
 | `file_content` | 下载原始文件 | 查询 | 接口 file_content | stored_file | — | files.api.mount.content |
 | `file_detail` | 文件的解析进度和读出的文字 | 查询 | 接口 file_detail | stored_file、task | — | files.api.mount.detail |
 | `file_parse` | 解析上传的文件，读出文字 | 后台任务 | 登记的任务 | — | stored_file | files.handler.finish |
+| `file_remove` | 删除不再有记录的磁盘文件 | 后台任务 | 登记的任务 | stored_file | — | files.remover.remove |
 
 ### files 的数据
 
@@ -236,6 +252,14 @@
 | 编号 | 作用 | 形式 | 谁能改 | 谁读 |
 |---|---|---|---|---|
 | `config/outbound-hosts.txt` | 允许访问的外部主机 | 文件 | 开发人员，随代码发布 | gate |
+
+## keep
+
+### keep 的配置
+
+| 编号 | 作用 | 形式 | 谁能改 | 谁读 |
+|---|---|---|---|---|
+| `RUN_KEEP_DAYS` | 运行内容、任务和草稿的内容、没有用到的文件的保存天数 | 环境变量 | 部署人员 | keep |
 
 ## llm
 
@@ -346,7 +370,6 @@
 
 | 编号 | 作用 | 形式 | 谁能改 | 谁读 |
 |---|---|---|---|---|
-| `RUN_KEEP_DAYS` | 运行内容的保存天数 | 环境变量 | 部署人员 | observe |
 | `config/ask-limits.yaml` | 问 AI 各类问题的耗时和费用标准 | 文件 | 开发人员，随代码发布 | observe |
 
 ## page_store
@@ -475,8 +498,8 @@
 |---|---|---|---|---|
 | `fact_ps_over_limit` | 业务对象的列表或结论 | 表 | ps | — |
 | `ps_answer` | PS 回答 | 表 | ps | — |
-| `ps_document` | PS 稿件 | 表 | ps | application |
-| `ps_version` | PS 版本 | 表 | ps | application |
+| `ps_document` | PS 稿件 | 表 | ps | application、student_profile |
+| `ps_version` | PS 版本 | 表 | ps | application、student_profile |
 
 ## redis
 
@@ -537,31 +560,45 @@
 
 | 编号 | 作用 | 形式 | 谁能触发 | 输入 | 位置 |
 |---|---|---|---|---|---|
+| `archive_impact` | 归档学生前列出准备中的申请，不写入 | GET /students/{id}/archive-impact | 顾问、主管 | id | student_profile.api.mount.archive_impact |
+| `archive_student` | 归档学生 | POST /students/{id}/archive | 顾问、主管 | id | student_profile.api.mount.archive_student |
 | `correct_background_fact` | 更正背景事实 | POST /background-facts/{id}/corrections | 顾问 | id、content、provenance、score、draft、item | student_profile.api.mount.correct_background_fact |
 | `correct_student` | 更正学生信息 | POST /students/{id}/corrections | 顾问 | id、applicant_type、surname_en、given_name_en | student_profile.api.mount.correct_student |
 | `create_student` | 建立学生 | POST /students | 顾问 | name、study_status、applicant_type、surname_en、given_name_en、distinction | student_profile.api.mount.create_student |
+| `delete_student` | 删除学生 | POST /students/{id}/delete | 主管 | id | student_profile.api.mount.delete_student |
+| `deletion_impact` | 删除学生前列出会删除多少资料，不写入 | GET /students/{id}/deletion-impact | 主管 | id | student_profile.api.mount.deletion_impact |
 | `discard_fact_extraction` | 丢弃提取的草稿 | POST /fact-extractions/{id}/discard | 顾问 | id、item | student_profile.api.mount.discard_fact_extraction |
 | `extract_background_facts` | 提取背景事实 | POST /students/{id}/fact-extractions | 顾问 | id、text、file | student_profile.api.mount.extract_background_facts |
 | `fact_extraction` | 背景事实提取的草稿，确认后才由业务活动写入 | GET /fact-extractions/{id} | 顾问、主管 | id | student_profile.api.mount.fact_extraction |
+| `pol.apply.daily_archive` | 每日自动归档 | 定时：daily | 系统 | — | tasks.schedule_due |
 | `record_background_fact` | 录入背景事实 | POST /students/{id}/background-facts | 顾问 | id、category、content、source、provenance、score_type、score_item、score、test_date、report_issue_date、report_number、test_module、draft、item | student_profile.api.mount.record_background_fact |
+| `restore_student` | 恢复学生 | POST /students/{id}/restore | 主管 | id | student_profile.api.mount.restore_student |
+| `same_name_students` | 建立学生前列出自己名下的同名学生，包括已归档的 | GET /students/same-name | 顾问 | name | student_profile.api.mount.same_name_students |
 | `student_detail` | 学生详情 | GET /students/{id} | 顾问、主管 | id | student_profile.api.mount.student_detail |
-| `student_list` | 学生页的列表；对话中按名称查用“学生详情”，按条件查用按条件列出对象的工具 | GET /students | 顾问、主管 | — | student_profile.api.mount.student_list |
+| `student_list` | 学生页的列表；对话中按名称查用“学生详情”，按条件查用按条件列出对象的工具 | GET /students | 顾问、主管 | status | student_profile.api.mount.student_list |
 
 ### student_profile 的处理
 
 | 编号 | 作用 | 形式 | 由谁引起 | 读 | 写 | 位置 |
 |---|---|---|---|---|---|---|
+| `act.apply.archive_student` | 归档学生 | 业务活动 | 接口 archive_student | — | student | student_profile.register.archive |
+| `act.apply.auto_archive_student` | 自动归档学生 | 业务活动 | 策略 每日自动归档 | — | student | student_profile.register.archive |
 | `act.apply.correct_background_fact` | 更正背景事实 | 业务活动 | 接口 correct_background_fact | background_fact | background_fact、background_fact__background_source_text、background_fact_correction | student_profile.register.correct |
 | `act.apply.correct_student` | 更正学生信息 | 业务活动 | 接口 correct_student | — | student | student_profile.register.correct_student |
 | `act.apply.create_student` | 建立学生 | 业务活动 | 接口 create_student | — | student | student_profile.register.create |
+| `act.apply.delete_student` | 删除学生 | 业务活动 | 接口 delete_student | — | — | student_profile.register.delete |
 | `act.apply.extract_background_facts` | 提取背景事实 | 业务活动 | 接口 extract_background_facts | background_fact、stored_file | background_source_text | student_profile.extract.handler.extract |
 | `act.apply.record_background_fact` | 录入背景事实 | 业务活动 | 接口 record_background_fact | background_fact | background_fact、background_fact__background_source_text | student_profile.register.record |
+| `act.apply.restore_student` | 恢复学生 | 业务活动 | 接口 restore_student | — | student | student_profile.register.restore |
+| `archive_impact` | 归档前列出：准备中（含待递交）的申请 | 查询 | 接口 archive_impact | — | — | student_profile.queries.register.archive_impact |
+| `deletion_impact` | 删除学生前列出会删除多少资料，不写入 | 查询 | 接口 deletion_impact | application、background_fact、background_source_text、ps_document、ps_version | — | student_profile.queries.register.impact |
 | `ext.apply.ai_extract_background_facts` | AI 提取背景事实 | 扩展点 | 提取背景事实 | — | — | student_profile.extract.ai_provider.run |
 | `ext.apply.transcript_template` | 成绩单模板解析 | 扩展点 | 提取背景事实 | stored_file | — | student_profile.extract.template_provider.run |
 | `fact_draft_items` | 工作台：提取出来还没处理完的背景事实草稿（草稿不过期，一直列着） | 查询 | 工作台：student_profile | student | — | student_profile.queries.register.items |
 | `fact_extraction` | 背景事实提取的草稿，确认后才由业务活动写入 | 查询 | 接口 fact_extraction | — | — | student_profile.queries.register.extraction |
+| `same_name_students` | 自己名下的同名学生，包括已归档的：姓名加区分说明必须唯一，建立前要知道 | 查询 | 接口 same_name_students | student | — | student_profile.queries.register.namesakes |
 | `student_detail` | 学生详情 | 查询 | 接口 student_detail | app_user、background_fact、background_fact__background_source_text、background_fact_correction、background_source_text、student | — | student_profile.queries.register.detail |
-| `student_list` | 学生页的列表；对话中按名称查用“学生详情”，按条件查用按条件列出对象的工具 | 查询 | 接口 student_list | app_user、application、student | — | student_profile.queries.register.students |
+| `student_list` | 缺省为服务中的；status 为 archived 时只取已归档的，须有查看它们的权限 | 查询 | 接口 student_list | app_user、application、student | — | student_profile.queries.register.students |
 
 ### student_profile 的数据
 
@@ -574,6 +611,18 @@
 | `student` | 学生 | 表 | student_profile | application |
 
 ## tasks
+
+### tasks 的入口
+
+| 编号 | 作用 | 形式 | 谁能触发 | 输入 | 位置 |
+|---|---|---|---|---|---|
+| `expire_tasks` | 删除结束满保存期的任务的参数和结果，只留编号 | 定时：每天 | 系统 | — | tasks.expirer.run |
+
+### tasks 的处理
+
+| 编号 | 作用 | 形式 | 由谁引起 | 读 | 写 | 位置 |
+|---|---|---|---|---|---|---|
+| `expire_tasks` | 删除结束满保存期的任务的参数和结果，只留编号 | 后台任务 | 每天 | — | task | tasks.expirer.run |
 
 ### tasks 的数据
 

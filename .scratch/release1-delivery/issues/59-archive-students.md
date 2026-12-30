@@ -1,6 +1,6 @@
 # 59 归档、恢复和删除学生
 
-Status: in-progress（需求和模型变更已确认；模型已改好、校验通过，还没提交，见“进度”；原型用户已走查；设计待审阅）
+Status: in-progress（编码完成，待用户走查）
 Type: task
 出处：Q-342；PRD US-0608、BR-46、NFR-13。记录：2026-12-30。上线前完成（录入真实学生之前）。
 
@@ -52,4 +52,11 @@ Type: task
 - 2026-12-30 模型：改在分支 `model/archive-student` 的工作目录 `local-private/worktrees/archive-student`，只暂存。模型校验无错误，正反例 272/272。门禁不通过，原因是数据库还没有学生状态的列，业务活动也没有实现；与代码一起提交。
 - 2026-12-30 原型：http://localhost:5177，走查第 22～27 处。源码只在本机 `local-private/proto-before-launch`，没有进分支。用户走查通过，四处要定的都按建议（Q-342）。
 - 2026-12-30 设计：[数据保护](../../../docs/design/architecture/data-protection.md)第 5 节（总的做法）、[后端架构](../../../docs/design/architecture/backend.md)第 6 节、[数据表](../../../docs/design/implementation/data-tables.md) 1.6，以及 `student_profile` 2.6、`auth`、`query` 2.1、`activity`、`tasks` 4.1、`files`、`control`、`observe`、`ask_ai` 6.4。接口说明在模型的分支中，与代码一起提交，因为门禁要求文档中的接口都已存在。
-- 设计中发现需求没有写到的两处，见 Q-347，等用户确认。
+- 2026-12-30 用户确认设计和 Q-347：删除学生时历史问答保留，没有用到的文件保存 180 天。开始编码。
+- 模型：“删除学生”的结果说明按 Q-347 改为历史问答保留，结构不变。
+- 2026-12-30 编码完成：
+  - 学生的归档、自动归档、恢复、删除，以及列表、详情、问 AI 的范围；到期删除任务参数、草稿、没有用到的文件。迁移 `0034_student_archive.sql`。
+  - 删除的学生，姓名留在删除那次运行的输入中，只用来继续对运营隐去，满 180 天随原文删除；不增加表。
+  - 顺带改正（违反数据保护设计第 4 节“直接标识不写入日志”）：nginx 默认把地址参数写进访问日志，其中有学生姓名和文件名；上传接口原来就有这个问题。改为只写路径，已用本项目的 nginx 镜像验证。
+  - 测试：`tests/modules/test_student_archive.py`、`web/src/pages/students.test.tsx`；用虚构数据在浏览器中走过归档、说明页、同名提示、已归档列表和删除。
+- 待办：重启测试环境后由用户走查；问 AI 对已归档学生的验收问题和评测，另开会话（工单 11）。

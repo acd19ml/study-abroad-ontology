@@ -45,6 +45,9 @@ act.apply.refresh_checklist_ps:
 act.apply.replace_checklist_material:
   - writes: [清单项.确认日期]
     tests: [tests/modules/test_application.py::test_replacing_a_material_voids_only_the_confirmation_of_that_item]
+act.apply.restore_student:
+  - writes: [学生.归档时间, 学生.归档方式]
+    tests: [tests/modules/test_student_archive.py::test_an_archived_student_leaves_every_list_and_comes_back_as_before]
 act.apply.sync_official_site:
   - writes: [申请批次]
     tests: [tests/modules/test_program_sync.py::test_one_page_discovers_and_updates_two_seasons_independently]

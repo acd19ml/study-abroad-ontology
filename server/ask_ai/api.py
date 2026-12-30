@@ -23,6 +23,7 @@ from server.mask import mask_of, restore, visible
 from server.observe import cases, steps
 from server.redis import Unavailable
 from server.registration import OWN
+from server.scope import WITH, Closed
 
 PER_MINUTE, PER_DAY = 5, 200  # 每人提问次数的上限（Q-290），继续和重新回答也算
 LONGEST = 20_000  # 问题的字数上限（ask-ai-run.md 第 4.3 节）
@@ -75,7 +76,7 @@ def mount(app, ask: Ask | None) -> None:
         keys = ("id", "question", "focus", "filters", "status", "parts", "run_id", "failed_step", "failure", "created_at", "graph", "marked_wrong", "expired")
         out: list[dict] = [dict(zip(keys, r)) for r in rows]
         done = steps.saved(ctx.conn, [m["run_id"] for m in out if m["run_id"] and not m["expired"]])
-        back = visible(app.state.registry, ctx.conn, ctx.scope)  # 步骤取自运行记录，里面是代号
+        back = visible(app.state.registry, ctx.conn, q.scope(ctx.subject, closed=WITH))  # 步骤取自运行记录，里面是代号
         for k, m in enumerate(out):
             m["steps"] = restore(done[m["run_id"]]["steps"], back) if m["run_id"] in done else None
             if m["failure"] and k < len(out) - 1:  # 后面已有新的问答，不能再改动这一问
@@ -97,7 +98,7 @@ def mount(app, ask: Ask | None) -> None:
         row = ctx.conn.execute("SELECT message FROM conversation_compaction WHERE id::text = %s AND conversation_id = %s AND status = 'done'", (compaction_id, id)).fetchone()
         if row is None:
             raise web.NotVisible()
-        return restore(compaction.sections(row[0]), visible(app.state.registry, ctx.conn, ctx.scope))
+        return restore(compaction.sections(row[0]), visible(app.state.registry, ctx.conn, q.scope(ctx.subject, closed=WITH)))
 
     def describe(ids):
         return app.state.semantic.describe(ids)["items"]
@@ -128,7 +129,7 @@ def mount(app, ask: Ask | None) -> None:
     def locate(object: str, id: str, pages: str, s=Depends(subject), c=Depends(conn)):
         """对话中的对象在哪个页面看：pages 是有页面的对象编号（逗号分隔），返回自己或最近的一个。"""
         o = next((o for o in p.objects().values() if object in (o.name, o.id)), None)
-        ctx = q.context(s, c)
+        ctx = q.context(s, c, closed=WITH)  # 只定位，不给内容；停用的由目标页说明
         found = o and ctx.at.home(o.name, id, set(pages.split(",")))
         if found is None or not any(ctx.reads(x.name) for x in p.objects().values() if found["类型"] in (x.id, x.name)):
             raise web.NotVisible()
@@ -149,8 +150,8 @@ def mount(app, ask: Ask | None) -> None:
             old = c.execute("SELECT id::text FROM conversation_message WHERE conversation_id = %s AND idempotency_key = %s", (id, idempotency_key)).fetchone()
             if old is not None:
                 return replay(c, old[0])
-        if refused := over(s):
-            return refused
+        if (gone := unusable(c, s, focus)) or (gone := over(s)):
+            return gone
         try:
             narrowed = filtered(c, s, id, filters) if filters else None
         except views.Stop as stop:
@@ -167,6 +168,21 @@ def mount(app, ask: Ask | None) -> None:
         except psycopg.errors.UniqueViolation:
             return JSONResponse({"kind": "busy", "detail": "上一问还在生成，先停止再发问"}, status_code=409)
         return start(c, s, id, mid)
+
+    def unusable(c, s, focus: list | None):
+        """当前对象已经停用，或已不存在：不能再以它提问，请换一个。"""
+        ctx = q.context(s, c)
+        for f in focus or []:
+            obj = f.get("类型")
+            if not obj or not p.has_object(obj) or ctx.scope.visible(c, obj, f.get("id")):
+                continue
+            why = "已经不存在，或你不能查看"
+            try:
+                q.stop_closed(s, c, obj, f.get("id"))
+            except Closed as ex:
+                why = ex.how.state
+            return JSONResponse({"kind": "focus", "detail": f"当前对象“{f.get('名称') or obj}”{why}，请换一个对象或去掉后再问"}, status_code=409)
+        return None
 
     def filtered(c, s, cid: str, given: dict) -> dict:
         """核对筛选属于会话的最后一次回答，按提问人的权限重新查询，得到条数。页面只传条件，不传结果。"""
@@ -229,7 +245,7 @@ def mount(app, ask: Ask | None) -> None:
                 got = compaction.latest(c2, cid)
                 return Asked(sent, context.history(c2, cid, seq, mask, got[1] if got else 0)[0], (got[0], got[2]) if got else None)
         run = Run(ask, app.state.db_url, mid, rid, question, focus, Asked(sent, history, (now[0], now[2]) if now else None), p.version, describe, actor, context=app, roles=s.roles,
-                  mask=mask, shown=visible(app.state.registry, c, q.scope(s)), publish=events.publisher(mid),
+                  mask=mask, shown=visible(app.state.registry, c, q.scope(s, closed=WITH)), publish=events.publisher(mid),
                   shrink=shrink, **how)
         runs[mid] = run
 
@@ -324,7 +340,7 @@ def mount(app, ask: Ask | None) -> None:
         before = used and c.execute("SELECT id::text, until_seq, message FROM conversation_compaction WHERE id = %s", (used,)).fetchone()
         history, _ = context.history(c, cid, seq, mask, before[1] if before else 0)
         run = Run(ask, app.state.db_url, None, new_ids()[1], question, focus, Asked(sent, history, (before[0], before[2]) if before else None), p.version, describe, actor,
-                  context=app, roles=who.roles, mask=mask, shown=visible(app.state.registry, c, q.scope(who)), recheck_of=run_id)
+                  context=app, roles=who.roles, mask=mask, shown=visible(app.state.registry, c, q.scope(who, closed=WITH)), recheck_of=run_id)
         runs[key] = run
 
         def work():
