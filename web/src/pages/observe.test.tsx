@@ -92,7 +92,7 @@ test("the console names a tool by its own name, not by a description", async () 
 test("the console shows the thinking of a step as it was written, in the list and in the replay", async () => {
   serve((m, p) => (p === "/api/runs/r1" ? [200, { ...DETAIL, steps: [{ step: 1, actor: "AI", tool: null, label: "决定下一步", ms: 10, elements: [], thinking: "先调 read_definition" }] }] : [404, {}]));
   page("/observe/runs/r1");
-  await userEvent.click(await screen.findByText("看思考"));
+  await userEvent.click(await screen.findByRole("button", { name: "展开第 1 步" }));
   expect(screen.getByTestId("gstep-1").textContent).toContain("先调 read_definition");
   await userEvent.click(screen.getByRole("button", { name: "从第 1 步看" }));
   expect(screen.getByTestId("replay").textContent).toContain("思考先调 read_definition");
@@ -202,8 +202,12 @@ test("a run detail shows what each tool returned and which model calls failed or
   page("/observe/runs/r1");
   const step = await screen.findByTestId("gstep-2");
   expect(step.textContent).not.toContain("不能执行");
-  await userEvent.click(within(step).getByText("看返回"));
+  await userEvent.click(within(step).getByText("judge", { exact: false, selector: "span" }));  // 点这一行就展开，再点收起
   expect(step.textContent).toContain("不能执行");
+  const toggle = within(step).getByRole("button", { name: "收起第 2 步" });
+  await userEvent.click(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(step.querySelector(".fold")!.hasAttribute("inert")).toBe(true);  // 收起后内容仍在，读屏和 Tab 键跳过
   await userEvent.click(screen.getByText("模型调用（2）"));
   const list = await screen.findByTestId("llm-calls");
   expect(list.querySelector("table")).toBeNull();  // 右栏窄，一次调用一条，不用多列的表

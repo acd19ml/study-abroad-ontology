@@ -37,5 +37,6 @@ Type: task
 ## 完成情况
 
 - 测试：`tests/platform/test_ask.py`（推送、保存、重试、停止、代号还原、不作为前文、不算第一段回答）、`tests/platform/test_retention.py`（到期删除）、`web/src/pages/ask.test.tsx`、`web/src/pages/observe.test.tsx`。
+- 2026-12-30 走查意见（Q-345）：去掉“看思考”“看返回”两个文字按钮，点步骤那一行展开和收起，带过渡。
 
 白皮书：无。

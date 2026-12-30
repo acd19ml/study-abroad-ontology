@@ -2,7 +2,7 @@
 // 读过但没用到的默认隐藏（showUnused 控制），点步骤高亮其节点，点节点高亮读到它的步骤。upTo 只显示到第几步（观测台回放用）。
 // 指到或选中一个元素时只亮它的线和相邻元素，并显示关系名称；选中后在图下列出它的属性和关系。
 // 生成中图逐步长大：新节点依次淡入，已有节点不重建，换位置时滑过去，画面自动缩放到能看见全部。
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { BaseEdge, Handle, MarkerType, Panel, Position, ReactFlow, useReactFlow, useViewportStore,
          type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
@@ -171,17 +171,19 @@ export function Graph({ nodes, edges, steps, selection, onSelect, showUnused, on
       <ul className="gsteps">
         {steps.filter((s) => upTo === undefined || s.step <= upTo).map((s) => {
           const st = ACTOR_STYLE[s.actor] ?? ACTOR_STYLE["读取"];
-          const hl = selection.step === s.step || nodeSteps.has(s.step);
+          const hl = selection.step === s.step || nodeSteps.has(s.step), ret = s.ret ? returns?.[s.ret] : undefined;
           return (
-            <li key={s.step} data-testid={`gstep-${s.step}`} data-hl={String(hl)} title={st.label}
-              className={`gstep${hl ? " gstep-hl" : ""}${s.actor === "AI" ? " gstep-ai" : ""}${s.running ? " gstep-live" : ""}`} onClick={() => onSelect({ step: s.step })}>
+            <StepRow key={s.step} n={s.step} title={st.label} hl={hl} onSelect={() => onSelect({ step: s.step })}
+              className={`gstep${hl ? " gstep-hl" : ""}${s.actor === "AI" ? " gstep-ai" : ""}${s.running ? " gstep-live" : ""}`}
+              more={(s.thinking || ret !== undefined) && <>
+                {s.thinking && <Thought text={s.thinking} name={name} raw={detailed} />}
+                {ret !== undefined && <pre className="run-json">{JSON.stringify(ret, null, 2)}</pre>}
+              </>}>
               <i aria-hidden style={{ background: st.background, color: st.color }}>{st.icon}</i><span>{detailed ? technical(s, name) : phrase(s, name)}
               {detailed ? <small>{s.args ? <code> {JSON.stringify(s.args)}</code> : null}
                 {s.ms !== undefined && ` · ${s.ms} ms`}{s.cost !== undefined && ` · ¥${s.cost.toFixed(4)}`}</small>
-                : s.actor === "AI" && s.ms !== undefined && <small> {seconds(s.ms)}</small>}
-              {s.thinking && <Thought text={s.thinking} name={name} raw={detailed} />}
-              {s.ret && returns?.[s.ret] !== undefined && <Returned v={returns[s.ret]} />}</span>
-            </li>
+                : s.actor === "AI" && s.ms !== undefined && <small> {seconds(s.ms)}</small>}</span>
+            </StepRow>
           );
         })}
       </ul>
@@ -189,14 +191,16 @@ export function Graph({ nodes, edges, steps, selection, onSelect, showUnused, on
   );
 }
 
-/** 工具的返回，点开才显示。 */
-function Returned({ v }: { v: unknown }) {
-  const [open, setOpen] = useState(false);
+/** 一步。有思考内容或工具返回的，点这一行展开，再点收起；第一次展开时才生成内容。 */
+function StepRow({ n, title, hl, className, onSelect, more, children }: { n: number; title: string; hl: boolean; className: string; onSelect: () => void; more: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false), [seen, setSeen] = useState(false);
   return (
-    <div onClick={(e) => e.stopPropagation()}>
-      <Typography.Link onClick={() => setOpen(!open)}>{open ? "收起返回" : "看返回"}</Typography.Link>
-      {open && <pre className="run-json">{JSON.stringify(v, null, 2)}</pre>}
-    </div>
+    <li data-testid={`gstep-${n}`} data-hl={String(hl)} title={title} className={className} onClick={() => { onSelect(); if (more) { setSeen(true); setOpen(!open); } }}>
+      {children}
+      {more && <button type="button" className="gstep-toggle" aria-expanded={open} aria-label={`${open ? "收起" : "展开"}第 ${n} 步`}>
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden><path d="M4.5 2.5 8 6 4.5 9.5" /></svg></button>}
+      {more && seen && <div className="fold" data-open={open} inert={!open} title="" onClick={(e) => e.stopPropagation()}><div>{more}</div></div>}
+    </li>
   );
 }
 

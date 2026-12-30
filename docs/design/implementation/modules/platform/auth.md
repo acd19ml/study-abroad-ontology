@@ -48,7 +48,7 @@ HTTP 接口路径省略统一前缀 `/api`。页面地址和接口路径分别�
 | 角色 | 权限点 | 菜单组 | 可以访问的数据 |
 |---|---|---|---|
 | 顾问 `consultant` | 3.1 | 工作 | 自己负责的学生及其关联数据、共用项目资料、自己的问 AI 会话 |
-| 主管 `supervisor` | `student:read`、`student:read_all`、`application:read`、`ps:read`、`file:read`、`program:read` | 工作（没有工作台和问 AI） | 查看全部学生及其关联数据、共用项目资料。没有修改权限 |
+| 主管 `supervisor` | `student:read`、`student:read_all`、`application:read`、`ps:read`、`file:read`、`program:read`，以及 3.1 中的归档、恢复和删除 | 工作（没有工作台和问 AI） | 查看全部学生及其关联数据，包括已归档的；共用项目资料。除归档、恢复和删除外没有修改权限 |
 | 运营 `operator` | 3.2 | 运营 | 观测台中的运行快照，按第 4 节隐去身份和姓名。无权进入工作页面或查询实时学生资料 |
 
 系统有这三个角色，一个账号可以有多个，权限取合集：
@@ -94,6 +94,12 @@ HTTP 接口路径省略统一前缀 `/api`。页面地址和接口路径分别�
 | 学生列表、详情、提取草稿 | 查看学生和背景事实 | `student:read` | `student_list`、`student_detail`、`fact_extraction` |
 | 学生列表 | 建立学生 | `student:create_student` | `create_student` |
 | 学生页 · 学生信息；上传稿件时补填英文姓名 | 更正学生信息 | `student:correct_student` | `correct_student` |
+| 建立学生 | 查自己名下的同名学生 | `student:create_student` | `same_name_students` |
+| 学生页 · 归档（顾问、主管） | 归档学生，先列出准备中的申请 | `student:archive_student` | `archive_student`、`archive_impact` |
+| 学生页 · 归档（只有主管） | 归档不限于自己负责的 | `student:archive_any` | —（放宽上一项的范围） |
+| 学生列表 · 已归档（只有主管） | 查看已归档的学生及其资料 | `student:read_archived` | —（放宽查看的范围） |
+| 已归档的学生页（只有主管） | 恢复学生 | `student:restore_student` | `restore_student` |
+| 已归档的学生页（只有主管） | 删除学生，先列出会删除什么 | `student:delete_student` | `delete_student`、`deletion_impact` |
 | 背景与资料 · 确认新增 | 录入背景事实 | `student:record_background_fact` | `record_background_fact` |
 | 背景与资料 · 确认更正 | 更正背景事实 | `student:correct_background_fact` | `correct_background_fact` |
 | 背景与资料 · 提取或丢弃 | 提取背景事实、丢弃条目或整份草稿 | `student:extract_background_facts` | `extract_background_facts`、`discard_fact_extraction` |
@@ -246,6 +252,17 @@ HTTP 接口路径省略统一前缀 `/api`。页面地址和接口路径分别�
   | 工作台事项、进行中的申请 | 自己负责的 | 自己负责的 |
   | 修改，包括上传稿件、确认草稿、重试任务 | 自己负责的 | 自己负责的 |
 
+- 三项操作不按负责关系：有 `student:archive_any` 的归档，以及恢复、删除。授权表中用 `any_owner` 列出放宽的业务活动，其余活动不受影响。
+- 已归档的学生及其关联数据另外限定：
+
+  | 操作 | 有 `student:read_archived` | 没有 |
+  |---|---|---|
+  | 学生列表默认显示的、其他列表、计数、工作台、问 AI | 不含已归档的 | 不含已归档的 |
+  | 学生列表的“已归档” | 全部已归档的 | 不能使用 |
+  | 打开已归档的学生、申请、稿件、文件 | 可以，只能查看 | 自己负责的，返回“已归档”和学生的名称，不返回资料；其他的与不存在相同 |
+
+  问 AI 对主管同样不含已归档的，因为归档的目的是日常只处理正在服务的学生；要看资料时从列表进入。
+
 - `student:read_all` 只放宽范围，不代替查看权限，例如看稿件仍需要 `ps:read`。授权表中用 `all_data: true` 标明这类权限。
 - 问 AI 会话和没有关联业务数据的文件不受它影响，仍只限本人。
 - 学生详情、申请详情、PS 稿件和学生列表返回 `editable`，表示由当前账号负责。为否时页面标出“只能查看”，不显示修改的按钮。
@@ -273,6 +290,7 @@ flowchart LR
 | 未登录 | `auth` | 401 | — |
 | 拒绝：缺少权限 | `auth` | 403 | 缺少的权限编号 |
 | 拒绝：看得到，但由其他人负责 | 查询入口、业务活动入口 | 403，说明只能查看 | 运行记录中为 `permission` |
+| 拒绝：自己负责的学生已归档 | 查询入口 | 403，说明已归档、由主管恢复 | 应用日志 |
 | 拒绝：不在数据范围内 | 查询入口、业务活动入口 | 404，与不存在相同 | 对外不说明，运行记录中为 `not_found` |
 | 需要确认 | [控制层](control.md)，仅用于 AI 的结果 | 存为草稿，等人确认 | 业务活动的执行等级 |
 

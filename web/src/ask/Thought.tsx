@@ -1,6 +1,5 @@
 // AI 的思考内容（US-1803-AC11）：大模型写给自己的草稿，没有核对过，与回答分开显示。提问人看到的把编号换成名称，观测台看原文。
-import { useEffect, useRef, useState } from "react";
-import { Typography } from "antd";
+import { useEffect, useRef } from "react";
 import { phrase, type NameOf } from "./steps";
 
 const TOOLS = ["search_definition", "read_definition", "explore_relations", "run_query", "filter_objects", "evaluate_assumption", "offer_choices", "show_component"];
@@ -19,13 +18,7 @@ export function Thinking({ text, name }: { text: string; name: NameOf }) {
   return <div className="ask-thinking" data-testid="thinking" ref={box}>{readable(text, name)}</div>;
 }
 
-/** 某一步的思考内容，点开才显示。 */
+/** 某一步的思考内容。 */
 export function Thought({ text, name, raw }: { text: string; name: NameOf; raw?: boolean }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div onClick={(e) => e.stopPropagation()}>
-      <Typography.Link aria-expanded={open} onClick={() => setOpen(!open)}>{open ? "收起思考" : "看思考"}</Typography.Link>
-      {open && <div className="gstep-thought">{raw ? text : readable(text, name)}<small>AI 的思考过程，没有核对过，以回答和依据为准。</small></div>}
-    </div>
-  );
+  return <div className="gstep-thought">{raw ? text : readable(text, name)}<small>AI 的思考过程，没有核对过，以回答和依据为准。</small></div>;
 }

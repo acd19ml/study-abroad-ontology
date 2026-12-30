@@ -69,7 +69,7 @@ flowchart LR
 ```
 
 - 前置条件、约束、状态转换和策略取自投影；权限取自授权表，见 [auth](../implementation/modules/platform/auth.md)。处理函数只写活动声明会写入的内容，超出时报错并回滚。
-- **事务**：一个业务活动在一个数据库事务内完成，包括写入、事件、后续任务和运行记录。组合关系内的对象都属于同一模块，所以一个事务不跨模块写入。
+- **事务**：一个业务活动在一个数据库事务内完成，包括写入、事件、后续任务和运行记录。组合关系内的对象都属于同一模块，所以一个事务不跨模块写入。唯一的例外是删除数据归属的对象（学生）：名下的数据分布在多个模块，必须一起删除，见第 6 节。
 - **耗时步骤**：抓取网页、调用大模型在事务之外完成，取得结果后再开事务写入，避免长时间锁定数据。
 
 登录会话、幂等键、运行记录等平台数据不属于业务数据，由第 5 节指定的模块写入。
@@ -114,7 +114,7 @@ flowchart LR
 | 模块 | BA-L1 能力 | 写入的表 | 业务活动 | 扩展点 |
 |---|---|---|---|---|
 | `program_knowledge` 项目知识库 | `cap.apply.program_knowledge` | `school`、`school_source_policy`、`program`、`program_stream`、`program_requirement`、`language_score_requirement`、`document_requirement`、`requirement_item_source`、`pending_requirement_item`、`requirement_material`、`application_round`、`min_condition_item`、`manual_correction`、`requirement_conflict`、`requirement_change` | 查询项目要求、重新同步官网、AI 抽取项目要求、核对 AI 抽取的要求、核对单项要求、月度同步官网、录入手动修正、人工确认冲突 | 官网解析规则、AI 抽取项目要求 |
-| `student_profile` 学生与背景事实 | `cap.apply.background_facts` | `student`、`background_source_text`、`background_fact`、`background_fact_correction`、`background_fact__background_source_text` | 建立学生、更正学生信息、录入背景事实、提取背景事实、更正背景事实 | 成绩单模板解析、AI 提取背景事实 |
+| `student_profile` 学生与背景事实 | `cap.apply.background_facts` | `student`、`background_source_text`、`background_fact`、`background_fact_correction`、`background_fact__background_source_text` | 建立学生、更正学生信息、录入背景事实、提取背景事实、更正背景事实、归档 / 自动归档 / 恢复 / 删除学生 | 成绩单模板解析、AI 提取背景事实 |
 | `application` 申请与递交 | `cap.apply.submission`、`cap.apply.school_planning`（记录选择意向、改选目标批次） | `application`、`application_submit_correction`、`material_checklist`、`checklist_item` | 记录选择意向、改选目标批次、标记 / 撤销其他材料已定稿、发出申请材料清单、记录 / 撤销清单项确认、更换清单项材料、更新清单中的 PS 项、记录已递交、改正递交记录、记录放弃、恢复申请 | — |
 | `ps` PS 稿件 | `cap.apply.writing` | `ps_document`、`ps_version`、`ps_answer`、`fact_ps_over_limit` | 上传学生自改稿、上传手动稿件、检查 PS、重新检查 PS、记录 / 撤销学生核对确认、记录 / 撤销学生最终确认 | 稿件计数、回答切分 |
 
@@ -169,6 +169,13 @@ sequenceDiagram
 哪个事件引起哪个活动由模型中的策略定义，模块之间没有代码依赖。一方失败不影响另一方已提交的数据，失败的任务单独重试。
 
 代价是后续处理有延迟，两个模块的数据短时间内不一致，页面须显示处理状态，例如“检查中”，完成后经变化通知刷新（7.1）。必须同时成功的变化不能用事件连接，应放在同一个业务活动内。
+
+**删除学生**不经事件，在一个事务中完成：
+
+- 业务数据由处理函数列出，入口统一删除。
+- 问答、运行记录、任务、草稿和文件不是业务数据，由各模块登记清理函数，入口传入被删除的对象编号，逐个调用。每个模块只清理自己写入的表，入口不需要知道有哪些模块。
+- 理由：删除后仍能查到资料是数据保护的错误，不能接受短时间不一致。代价是事务较长，会锁住这名学生的数据；删除只针对已归档的学生，很少发生，没有人同时在办理。
+- 前提：一名学生的数据量能在几秒内删完。
 
 ## 7. 后台任务
 

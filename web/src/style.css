@@ -176,9 +176,16 @@ ins.diff-add { background: var(--green-soft); text-decoration: none !important; 
 .gdetail { padding: 8px 10px; border-radius: 10px; background: var(--bg); }
 .gpart { cursor: pointer; margin: 2px 4px 2px 0; }
 .gsteps { margin: 0; padding: 0; list-style: none; font-size: 12px; }
-.gstep { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: pointer; transition: background-color .2s; }
+.gstep { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: pointer; transition: background-color .2s; }
 .gstep > i { flex: none; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 6px; font-style: normal; }
-.gstep > span { min-width: 0; overflow-wrap: anywhere; }
+.gstep > span { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.gstep-toggle { flex: none; display: flex; padding: 4px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+.gstep-toggle path { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.gstep-toggle svg { transition: rotate .25s ease; } .gstep-toggle[aria-expanded="true"] svg { rotate: 90deg; }
+.fold { flex: 0 0 100%; display: grid; grid-template-rows: 0fr; margin-top: -8px; opacity: 0; cursor: auto; transition: grid-template-rows .25s ease, margin-top .25s ease, opacity .25s ease; }
+.fold > div { min-width: 0; min-height: 0; overflow: hidden; }
+.fold[data-open="true"] { grid-template-rows: 1fr; margin-top: 0; opacity: 1; }
+@starting-style { .fold[data-open="true"] { grid-template-rows: 0fr; margin-top: -8px; opacity: 0; } }
 .gstep small { color: var(--muted); }
 .gstep-ai { color: var(--ai); }
 .gstep:hover { background: #fafafc; }

@@ -589,7 +589,8 @@ test("the thinking of each step can be read again after the answer is done", asy
   page("/ask/c1");
   await userEvent.click(await screen.findByText(/直接回答/));
   expect(screen.queryByText(/想清楚了/)).toBeNull();
-  await userEvent.click(await screen.findByText("看思考"));
+  expect(screen.queryByText("看思考")).toBeNull();
+  await userEvent.click(await screen.findByTestId("gstep-1"));
   expect(screen.getByText(/想清楚了/)).toBeTruthy();
 });
 
