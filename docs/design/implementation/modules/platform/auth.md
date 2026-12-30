@@ -194,7 +194,7 @@ HTTP 接口路径省略统一前缀 `/api`。页面地址和接口路径分别�
 | 运营 → 观测台 | `/observe` | `run:read` | 运行列表、筛选与摘要 |
 | 观测台的标签 | `/observe/questions`、`/observe/spot`、`/observe/attributions` | `run:read` | 问题分析、抽查、归因；判断和归因另查 `run:improve` |
 | 观测台运行列表 | `/observe/runs/:id`、`/observe/runs/:id/thread` | `run:read` | 只读复盘、单独核实身份或原文 |
-| 运营 → 官网问题 | `/site-issues` | `program:read_pending_causes` | 按处理的人分组的原因、涉及的项目和页面 |
+| 运营 → 官网问题 | `/site-issues` | `program:read_pending_causes` | 按类别分组的原因、涉及的项目和页面 |
 
 ### 3.6 前端如何使用授权结果
 

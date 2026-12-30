@@ -176,7 +176,7 @@ def test_the_roles_that_can_do_an_activity_are_reached_through_its_interface_and
 def test_permissions_and_interfaces_do_not_crowd_the_definitions_unless_asked_for(granted, sem):
     name = granted.nodes["act.t.close"]["name"]
     assert granted.locate(name, version="v1") == sem.locate(name, version="v1")
-    assert [c["id"] for c in granted.locate("关闭", kinds=["权限"], version="v1")["candidates"]] == ["permission:order:close"]
+    assert [c["id"] for c in granted.locate("关闭", kinds=["权限点"], version="v1")["candidates"]] == ["permission:order:close"]
     assert [c["id"] for c in granted.locate("办事员", version="v1")["candidates"]] == ["system_role:clerk"]
 
 
@@ -233,7 +233,7 @@ def test_an_exact_match_is_followed_by_close_ones(meant):
 
 def test_only_the_asked_kinds_are_searched_and_permissions_stay_aside(meant):
     assert {h["kind"] for h in meant.locate("停用", ["业务事实"])["candidates"]} == {"业务事实"}
-    assert not {h["kind"] for h in meant.locate("停用", limit=99)["candidates"]} & {"权限", "接口"}
+    assert not {h["kind"] for h in meant.locate("停用", limit=99)["candidates"]} & {"权限点", "接口"}
 
 
 def test_each_candidate_says_in_one_sentence_what_it_is(meant):

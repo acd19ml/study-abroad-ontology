@@ -308,7 +308,7 @@ def test_sync_adds_a_new_season_to_an_existing_program(env):
 
 
 def test_a_school_whose_list_page_cannot_be_read_is_reported_until_a_later_sync_succeeds(env):
-    """官网列表页打不开时，顾问在工作台看到、模型负责人在观测台看到；以后同步成功即消失（Q-256）。"""
+    """官网列表页打不开时，顾问在工作台看到、运营在观测台看到；以后同步成功即消失（Q-256）。"""
     from datetime import timedelta
 
     def give_up():

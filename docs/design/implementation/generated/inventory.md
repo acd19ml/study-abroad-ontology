@@ -307,7 +307,7 @@
 | `mark_fixed` | 标为已改正，或撤销 | POST /runs/{id}/fix | 运营 | id、fixed、change | observe.api.mount.mark_fixed |
 | `mark_run_wrong` | 标记“答错了” | POST /runs/{id}/feedback | 顾问 | id、note | observe.api.mount.mark_wrong |
 | `my_feedback` | 自己标过“答错了”的回答后来怎样了 | GET /my-feedback | 顾问 | — | observe.api.mount.my_feedback |
-| `notice_list` | 需要模型负责人处理的事 | GET /notices | 运营 | — | observe.api.mount.notice_list |
+| `notice_list` | 需要运营处理的事 | GET /notices | 运营 | — | observe.api.mount.notice_list |
 | `question_stats` | 各类问题的提问数、耗时、费用和答不了的原因 | GET /questions | 运营 | since、until | observe.api.mount.question_stats |
 | `reveal_run_actor` | 查看运行原文和顾问身份，留访问记录 | POST /runs/{id}/reveal-advisor | 运营 | id、reason | observe.api.mount.reveal |
 | `run_thread` | 一次运行所在的整段对话，只读 | GET /runs/{id}/thread | 运营 | id | observe.api.mount.run_thread |
@@ -322,7 +322,7 @@
 | `draft_attribution` | 由大模型起草答错的原因和考题，等人确认 | 后台任务 | 登记的任务 | — | run_attribution | observe.draft.handler.run |
 | `expire_runs` | 删除满保存期的运行内容，只留数字 | 后台任务 | 每天 | — | run、run_attribution、run_evaluation、run_step | observe.retention.handler.run |
 | `my_feedback` | 自己标过“答错了”的，后来怎样了；不给运行过程和费用 | 查询 | 接口 my_feedback | conversation_message、run、run_evaluation | — | observe.stats.register.my_feedback |
-| `notice_list` | 需要模型负责人处理的事 | 查询 | 接口 notice_list | llm_call、run | — | observe.stats.register.notice_list |
+| `notice_list` | 需要运营处理的事 | 查询 | 接口 notice_list | llm_call、run | — | observe.stats.register.notice_list |
 | `question_stats` | 各类问题的提问数、耗时、费用和答不了的原因 | 查询 | 接口 question_stats | conversation_message、llm_call、run | — | observe.stats.register.question_stats |
 | `run_detail` | 一次运行的详情，名称为代号 | 查询 | observe.api 使用 | conversation、conversation_message、exam_case、llm_call、llm_prompt、run、run_attribution、run_evaluation、run_step、stored_file | — | observe.queries.register.run_detail |
 | `run_list` | 运行记录的列表，按条件筛选 | 查询 | observe.api 使用 | conversation、conversation_message、llm_call、run、run_evaluation、stored_file | — | observe.queries.register.run_list |

@@ -100,7 +100,7 @@ def relations() -> list[dict]:
 
 def build(els: dict[str, dict], glossary_text: str = "", maps: list[dict] | None = None, access: dict | None = None) -> dict:
     """边按元模型的关系总表生成，类别取关系名称。maps：方案 → 逻辑工具；逻辑工具由业务活动一对一推出（Q-165），换算成方案 → 业务活动。
-    access：系统的授权表（config/permissions.yaml），写成系统角色 → 权限 → 接口，供查询哪些角色能做某件事（Q-298）。"""
+    access：系统的授权表（config/permissions.yaml），写成系统角色 → 权限点 → 接口，供查询哪些角色能做某件事（Q-298）。"""
     defs = glossary(glossary_text)
     rels = relations()
     rel_name = {r["key"]: r["name"] for r in rels}
@@ -208,7 +208,7 @@ def build(els: dict[str, dict], glossary_text: str = "", maps: list[dict] | None
             add(m["from"], "handles", "act." + t.split(".", 1)[1])
     acts = {i.rpartition(".")[2]: i for i in els if i.startswith("act.")}
     for code, x in (access or {}).get("permissions", {}).items():
-        nodes[f"permission:{code}"] = _node({"name": x["name"], "code": code}, "权限")
+        nodes[f"permission:{code}"] = _node({"name": x["name"], "code": code}, "权限点")
         for op in x.get("interfaces") or []:
             nodes[f"interface:{op}"] = _node({"name": op}, "接口")
             add(f"permission:{code}", "permits", f"interface:{op}")

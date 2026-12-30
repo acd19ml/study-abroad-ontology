@@ -14,10 +14,10 @@ test("each cause is one row under whoever handles it, and opens into its program
   render(<LabelsProvider value={{ elements: { "obj.apply.application_round": { name: "批次甲" }, "obj.apply.requirement_material": { name: "材料甲" } } as never, members: {} }}><MemoryRouter><SiteIssues /></MemoryRouter></LabelsProvider>);
   const row = (await screen.findByText("暂时取不到")).closest("tr")!;
   expect(row.textContent).toContain("批次甲、材料甲");
-  expect(row.closest(".ant-card")!.textContent).toContain("由后台维护人员处理");
+  expect(row.closest(".ant-card")!.textContent).toContain("由运营处理");
   await userEvent.click(within(row).getByText("2 个项目"));
   expect((await screen.findByRole("link", { name: "甲项目" })).getAttribute("href")).toBe("about:a");
   const other = screen.getByText(/按页数写篇幅/).closest("tr")!;
   expect(within(other).getByRole("link", { name: "来源页面" }).getAttribute("href")).toBe("about:all");
-  expect(other.closest(".ant-card")!.textContent).toContain("由模型负责人处理");
+  expect(other.closest(".ant-card")!.textContent).toContain("由运营处理");
 });

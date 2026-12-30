@@ -28,14 +28,14 @@ from .fetch import FetchFailed
 
 SCHOOLS = Path(__file__).resolve().parents[2] / "config" / "schools"
 UNREADABLE, UNCLEAR, NOT_MODELED = "unreadable", "unclear", "not_modeled"  # 原因类别的取值编号，决定由谁处理（模块设计 2.6）
-NO_PAGE = "无法确定页面，待后台维护人员补充"
+NO_PAGE = "无法确定页面，待运营补充"
 SILENT = "解析规则没有给出结论"
 LATE = "官网写的截止日期晚于入学年月，可能是官网笔误，请核对"
 # 采集失败的待核对原因（fetch.FetchFailed.kind）；取不到不影响上次核实值（2.2 第 2 步）
 FETCH_REASONS = {
     "network": "官网页面暂时取不到（网络），请打开来源页面核对",
     "certificate": "官网页面证书校验失败，请打开来源页面核对",
-    "gone": "官网页面不存在或已跳转，待后台维护人员补充",
+    "gone": "官网页面不存在或已跳转，待运营补充",
     "verification": "官网要求浏览器验证，系统读不到，请打开来源页面核对",
     "render": "页面需浏览器渲染，人工核对",
 }  # 完备性兜底（模块设计 2.0）：页面负责的项必须有值、明确没有或没读到之一

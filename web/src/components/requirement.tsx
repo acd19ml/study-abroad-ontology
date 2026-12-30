@@ -27,7 +27,7 @@ type Score = { exam: string; min_score: string; validity: string | null; not_acc
 type ByApplicant = { item: string; applicant_scope: string | null; content: string | null };
 type Doc = { document_name: string; necessity: string | null; points: string | null; length_limit: string | null; format: string | null; submission: string | null };
 /** 待核对项由谁处理，按原因类别。 */
-export const HANDLER: Record<string, string> = { unreadable: "由后台维护人员处理", unclear: "请顾问核对", not_modeled: "由模型负责人处理" };
+export const HANDLER: Record<string, string> = { unreadable: "由运营处理", unclear: "请顾问核对", not_modeled: "由运营处理" };
 export type Pending = { id: string; item: string; reason: string; cause?: string; source_page: string | null; found_at: string; actions: Acts };
 export type Conflict = { id: string; item: string; found_at: string; official_value: string; manual_value: string; sources_and_times: string; human_confirmation: string | null; actions: Acts };
 export type Req = Record<string, unknown> & {

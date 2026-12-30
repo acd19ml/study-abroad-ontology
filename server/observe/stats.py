@@ -75,7 +75,7 @@ def attributions(conn, topics, sem) -> dict:
 
 
 def notices(conn, now: datetime, alert: float | None) -> list[dict]:
-    """需要模型负责人处理的事。"""
+    """需要运营处理的事。"""
     out = []
     month = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     cost = conn.execute("SELECT coalesce(sum(cost), 0)::float FROM llm_call WHERE at >= %s", (month,)).fetchone()[0]

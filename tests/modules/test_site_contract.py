@@ -131,7 +131,7 @@ def failing(kind):
 @pytest.mark.parametrize(("kind", "reason"), [
     ("network", "官网页面暂时取不到（网络），请打开来源页面核对"),
     ("certificate", "官网页面证书校验失败，请打开来源页面核对"),
-    ("gone", "官网页面不存在或已跳转，待后台维护人员补充"),
+    ("gone", "官网页面不存在或已跳转，待运营补充"),
 ])
 def test_acquisition_failures_flag_the_page_items_by_category(monkeypatch, kind, reason):
     fake_parser(monkeypatch, lambda html, url, out: out.set("ps_points", "x", url), ["season", "ps_points"])

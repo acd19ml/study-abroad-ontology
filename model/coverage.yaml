@@ -82,7 +82,7 @@ US-0402-AC1:
 US-0402-AC2:
   - {at: rule.apply.no_fabrication, p: 查不到的要求不得编造}
 US-0402-AC3:
-  - {at: act.apply.query_requirement, p: 无法确定的页面交后台维护人员补充}
+  - {at: act.apply.query_requirement, p: 无法确定的页面交运营补充}
   - {at: act.apply.query_requirement, p: “没找到限制”不得视为“官方明确没有限制”}
 US-0402-AC4:
   - {at: fact.apply.pending_needs_consultant, p: 适用这条项目要求的申请中有还没递交的}
@@ -94,8 +94,7 @@ US-0402-AC6:
 US-0402-AC7:
   - nonmodel: 待办列给谁属于工作台的查询范围（Q-290）
 US-0402-AC8:
-  - {at: obj.apply.pending_requirement_item/原因类别, p: 由后台维护人员处理}
-  - {at: obj.apply.pending_requirement_item/原因类别, p: 由模型负责人处理}
+  - {at: obj.apply.pending_requirement_item/原因类别, p: 由运营处理}
   - {at: fact.apply.pending_needs_consultant, p: 原因类别是官网没写或不明确}
   - nonmodel: 同一学校共同的原因只列一次，属于列表的显示方式（Q-329）
 US-0402-AC5:

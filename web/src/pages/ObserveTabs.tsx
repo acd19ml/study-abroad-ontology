@@ -1,4 +1,4 @@
-// 观测台各页共用：标签和需要模型负责人处理的通知（observe.md 3.8）。
+// 观测台各页共用：标签和需要运营处理的通知（observe.md 3.8）。
 import { Link } from "react-router-dom";
 import { Alert, Tabs, Tooltip } from "antd";
 import { useGet } from "../data";

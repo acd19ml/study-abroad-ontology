@@ -3628,7 +3628,7 @@
     "name": "标记其他材料已定稿"
    },
    "act.apply.query_requirement": {
-    "description": "发现新项目时，或库中缺少某项要求时执行，不由顾问手动录入。先查知识库，缺少才去这些官网页面查找：学校公共页面、指定的项目页面，和沿该校预先指定的链接路径发现的官网页面；不由 AI 自由搜索，也不用大模型。该校还没有解析规则的，改由“AI 抽取项目要求”取得。项目写了的用项目的，没写的用全校的并标明来源范围，入学条件和材料两层都记；同一范围内说法不一时按学校来源策略取值。各分支的要求按官网如实记录，不预先判断分支之间是否有差别。“没找到限制”不得视为“官方明确没有限制”；无法确定的页面交后台维护人员补充",
+    "description": "发现新项目时，或库中缺少某项要求时执行，不由顾问手动录入。先查知识库，缺少才去这些官网页面查找：学校公共页面、指定的项目页面，和沿该校预先指定的链接路径发现的官网页面；不由 AI 自由搜索，也不用大模型。该校还没有解析规则的，改由“AI 抽取项目要求”取得。项目写了的用项目的，没写的用全校的并标明来源范围，入学条件和材料两层都记；同一范围内说法不一时按学校来源策略取值。各分支的要求按官网如实记录，不预先判断分支之间是否有差别。“没找到限制”不得视为“官方明确没有限制”；无法确定的页面交运营补充",
     "name": "查询项目要求"
    },
    "act.apply.recheck_ps": {
@@ -4135,7 +4135,7 @@
     "name": "学校"
    },
    "obj.apply.school_source_policy": {
-    "description": "同一学校不同官方页面对同一项要求说法不一时，以哪个页面为准；每所学校单独确定，由后台维护人员确定，顾问只读",
+    "description": "同一学校不同官方页面对同一项要求说法不一时，以哪个页面为准；每所学校单独确定，由运营确定，顾问只读",
     "name": "学校来源策略"
    },
    "obj.apply.student": {
@@ -5164,7 +5164,7 @@
     }
    },
    "obj.apply.pending_requirement_item/cause": {
-    "meaning": "决定由谁处理。页面取不到或读不出的，由后台维护人员处理。页面读到了，但官网没写、写得含糊，或者 AI 抽取的内容不能确认的，由顾问对照官网或网申系统核对。官网写清楚了，但现有的成员记不下的（如按页数限制篇幅），由模型负责人处理",
+    "meaning": "决定由谁处理。页面取不到或读不出的，由运营处理。页面读到了，但官网没写、写得含糊，或者 AI 抽取的内容不能确认的，由顾问对照官网或网申系统核对。官网写清楚了，但现有的成员记不下的（如按页数限制篇幅），由运营处理",
     "name": "原因类别",
     "values": {
      "not_modeled": "业务定义表达不了",
@@ -5204,7 +5204,7 @@
     "when_empty": "没有记录英文项目名"
    },
    "obj.apply.program/program_page": {
-    "meaning": "该项目要求所在的官网页面，包括后台指定的页面（含用户找到后补充的）和按该校规则发现的页面；用户补充的优先。由后台维护人员指定，AI 不自由搜索",
+    "meaning": "该项目要求所在的官网页面，包括后台指定的页面（含用户找到后补充的）和按该校规则发现的页面；用户补充的优先。由运营指定，AI 不自由搜索",
     "name": "官网页面集合"
    },
    "obj.apply.program/programme_code": {
@@ -5617,7 +5617,7 @@
     "when_empty": "没有录入简称"
    },
    "obj.apply.school_source_policy/common_pages": {
-    "meaning": "该校各项目共用的官方页面链接（如研究生院申请说明页，以及按项目分列要求的页面，如城大 Applicant Statement、理大附加文件页），由后台维护人员每所学校指定一次",
+    "meaning": "该校各项目共用的官方页面链接（如研究生院申请说明页，以及按项目分列要求的页面，如城大 Applicant Statement、理大附加文件页），由运营每所学校指定一次",
     "name": "学校公共页面"
    },
    "obj.apply.school_source_policy/priority": {
@@ -21658,7 +21658,7 @@
     "fields": {
      "acts_on": "obj.apply.program",
      "capability": "cap.apply.program_knowledge",
-     "description": "发现新项目时，或库中缺少某项要求时执行，不由顾问手动录入。先查知识库，缺少才去这些官网页面查找：学校公共页面、指定的项目页面，和沿该校预先指定的链接路径发现的官网页面；不由 AI 自由搜索，也不用大模型。该校还没有解析规则的，改由“AI 抽取项目要求”取得。项目写了的用项目的，没写的用全校的并标明来源范围，入学条件和材料两层都记；同一范围内说法不一时按学校来源策略取值。各分支的要求按官网如实记录，不预先判断分支之间是否有差别。“没找到限制”不得视为“官方明确没有限制”；无法确定的页面交后台维护人员补充",
+     "description": "发现新项目时，或库中缺少某项要求时执行，不由顾问手动录入。先查知识库，缺少才去这些官网页面查找：学校公共页面、指定的项目页面，和沿该校预先指定的链接路径发现的官网页面；不由 AI 自由搜索，也不用大模型。该校还没有解析规则的，改由“AI 抽取项目要求”取得。项目写了的用项目的，没写的用全校的并标明来源范围，入学条件和材料两层都记；同一范围内说法不一时按学校来源策略取值。各分支的要求按官网如实记录，不预先判断分支之间是否有差别。“没找到限制”不得视为“官方明确没有限制”；无法确定的页面交运营补充",
      "executor": "系统",
      "needs": [
       {
@@ -24139,7 +24139,7 @@
       "申请项目": "申请项目"
      },
      "meaning": "找齐一个项目的官网页面（含沿预先指定的链接路径发现的页面），逐项取得要求和出处，每个申请季及分支一条项目要求。对不上或取不到的项列出原因和页面。同页发布多个申请季的，申请批次、出处和待核对项按申请季分开。同样的页面每次结果相同，不由大模型判断",
-     "on_failure": "无法确定的页面由后台维护人员补充，受影响的要求项列为待核对并提醒顾问；读不出申请季或分支（无法定位项目要求）时，这个项目的要求全部保持不变；取不到的值只列为待核对。规则对不上时不转 AI",
+     "on_failure": "无法确定的页面由运营补充，受影响的要求项列为待核对并提醒顾问；读不出申请季或分支（无法定位项目要求）时，这个项目的要求全部保持不变；取不到的值只列为待核对。规则对不上时不转 AI",
      "output": {
       "学校": "学校",
       "待核对项": [
@@ -27845,7 +27845,7 @@
     "aliases": [],
     "fields": {
      "key": "cause",
-     "meaning": "决定由谁处理。页面取不到或读不出的，由后台维护人员处理。页面读到了，但官网没写、写得含糊，或者 AI 抽取的内容不能确认的，由顾问对照官网或网申系统核对。官网写清楚了，但现有的成员记不下的（如按页数限制篇幅），由模型负责人处理",
+     "meaning": "决定由谁处理。页面取不到或读不出的，由运营处理。页面读到了，但官网没写、写得含糊，或者 AI 抽取的内容不能确认的，由顾问对照官网或网申系统核对。官网写清楚了，但现有的成员记不下的（如按页数限制篇幅），由运营处理",
      "type": "枚举"
     },
     "kind": "记录属性",
@@ -28015,7 +28015,7 @@
     "aliases": [],
     "fields": {
      "key": "program_page",
-     "meaning": "该项目要求所在的官网页面，包括后台指定的页面（含用户找到后补充的）和按该校规则发现的页面；用户补充的优先。由后台维护人员指定，AI 不自由搜索",
+     "meaning": "该项目要求所在的官网页面，包括后台指定的页面（含用户找到后补充的）和按该校规则发现的页面；用户补充的优先。由运营指定，AI 不自由搜索",
      "type": "列表"
     },
     "kind": "记录属性",
@@ -29807,7 +29807,7 @@
    "obj.apply.school_source_policy": {
     "aliases": [],
     "fields": {
-     "description": "同一学校不同官方页面对同一项要求说法不一时，以哪个页面为准；每所学校单独确定，由后台维护人员确定，顾问只读",
+     "description": "同一学校不同官方页面对同一项要求说法不一时，以哪个页面为准；每所学校单独确定，由运营确定，顾问只读",
      "identity": [
       "学校"
      ],
@@ -29829,7 +29829,7 @@
     "aliases": [],
     "fields": {
      "key": "common_pages",
-     "meaning": "该校各项目共用的官方页面链接（如研究生院申请说明页，以及按项目分列要求的页面，如城大 Applicant Statement、理大附加文件页），由后台维护人员每所学校指定一次",
+     "meaning": "该校各项目共用的官方页面链接（如研究生院申请说明页，以及按项目分列要求的页面，如城大 Applicant Statement、理大附加文件页），由运营每所学校指定一次",
      "type": "列表"
     },
     "kind": "记录属性",
@@ -30020,7 +30020,7 @@
     "fields": {
      "code": "application:abandon_application"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "记录放弃",
     "owner": null,
     "refs": []
@@ -30030,7 +30030,7 @@
     "fields": {
      "code": "application:acknowledge_requirement_changes"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "知悉要求变化",
     "owner": null,
     "refs": []
@@ -30040,7 +30040,7 @@
     "fields": {
      "code": "application:change_target_round"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "改选目标批次",
     "owner": null,
     "refs": []
@@ -30050,7 +30050,7 @@
     "fields": {
      "code": "application:correct_submitted"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "改正递交记录",
     "owner": null,
     "refs": []
@@ -30060,7 +30060,7 @@
     "fields": {
      "code": "application:mark_other_materials_final"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "标记其他材料已定稿",
     "owner": null,
     "refs": []
@@ -30070,7 +30070,7 @@
     "fields": {
      "code": "application:read"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "查看申请和材料清单",
     "owner": null,
     "refs": []
@@ -30080,7 +30080,7 @@
     "fields": {
      "code": "application:record_checklist_confirmation"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "记录清单项确认",
     "owner": null,
     "refs": []
@@ -30090,7 +30090,7 @@
     "fields": {
      "code": "application:record_intention"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "记录选择意向",
     "owner": null,
     "refs": []
@@ -30100,7 +30100,7 @@
     "fields": {
      "code": "application:record_submitted"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "记录已递交",
     "owner": null,
     "refs": []
@@ -30110,7 +30110,7 @@
     "fields": {
      "code": "application:replace_checklist_material"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "更换清单项材料",
     "owner": null,
     "refs": []
@@ -30120,7 +30120,7 @@
     "fields": {
      "code": "application:restore_application"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "恢复申请",
     "owner": null,
     "refs": []
@@ -30130,7 +30130,7 @@
     "fields": {
      "code": "application:send_checklist"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "发出申请材料清单",
     "owner": null,
     "refs": []
@@ -30140,7 +30140,7 @@
     "fields": {
      "code": "application:undo_checklist_confirmation"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "撤销清单项确认",
     "owner": null,
     "refs": []
@@ -30150,7 +30150,7 @@
     "fields": {
      "code": "application:unmark_other_materials_final"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "撤销其他材料已定稿",
     "owner": null,
     "refs": []
@@ -30160,7 +30160,7 @@
     "fields": {
      "code": "conversation:use"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "使用问 AI",
     "owner": null,
     "refs": []
@@ -30170,7 +30170,7 @@
     "fields": {
      "code": "file:read"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "查看和下载文件",
     "owner": null,
     "refs": []
@@ -30180,7 +30180,7 @@
     "fields": {
      "code": "file:upload"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "上传文件",
     "owner": null,
     "refs": []
@@ -30190,7 +30190,7 @@
     "fields": {
      "code": "program:confirm_conflict"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "人工确认冲突",
     "owner": null,
     "refs": []
@@ -30200,7 +30200,7 @@
     "fields": {
      "code": "program:read"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "查看学校、项目和要求",
     "owner": null,
     "refs": []
@@ -30210,7 +30210,7 @@
     "fields": {
      "code": "program:read_pending_causes"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "查看官网问题",
     "owner": null,
     "refs": []
@@ -30220,7 +30220,7 @@
     "fields": {
      "code": "program:record_manual_correction"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "录入手动修正",
     "owner": null,
     "refs": []
@@ -30230,7 +30230,7 @@
     "fields": {
      "code": "program:request_resync"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "重新同步官网",
     "owner": null,
     "refs": []
@@ -30240,7 +30240,7 @@
     "fields": {
      "code": "program:verify_ai_requirement"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "核对 AI 抽取的要求",
     "owner": null,
     "refs": []
@@ -30250,7 +30250,7 @@
     "fields": {
      "code": "program:verify_requirement_item"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "核对单项要求",
     "owner": null,
     "refs": []
@@ -30260,7 +30260,7 @@
     "fields": {
      "code": "ps:read"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "查看稿件、比较版本、预览计数",
     "owner": null,
     "refs": []
@@ -30270,7 +30270,7 @@
     "fields": {
      "code": "ps:record_final_confirmation"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "记录学生最终确认",
     "owner": null,
     "refs": []
@@ -30280,7 +30280,7 @@
     "fields": {
      "code": "ps:record_student_review"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "记录学生核对确认",
     "owner": null,
     "refs": []
@@ -30290,7 +30290,7 @@
     "fields": {
      "code": "ps:undo_final_confirmation"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "撤销学生最终确认",
     "owner": null,
     "refs": []
@@ -30300,7 +30300,7 @@
     "fields": {
      "code": "ps:undo_student_review"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "撤销学生核对确认",
     "owner": null,
     "refs": []
@@ -30310,7 +30310,7 @@
     "fields": {
      "code": "ps:upload_manual_draft"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "上传手动稿件",
     "owner": null,
     "refs": []
@@ -30320,7 +30320,7 @@
     "fields": {
      "code": "ps:upload_student_edit"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "上传学生自改稿",
     "owner": null,
     "refs": []
@@ -30330,7 +30330,7 @@
     "fields": {
      "code": "run:improve"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "抽查、归因和写考题",
     "owner": null,
     "refs": []
@@ -30340,7 +30340,7 @@
     "fields": {
      "code": "run:read"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "查看运行记录和当时的对话",
     "owner": null,
     "refs": []
@@ -30350,7 +30350,7 @@
     "fields": {
      "code": "run:reveal_run_actor"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "查看运行属于哪位顾问",
     "owner": null,
     "refs": []
@@ -30360,7 +30360,7 @@
     "fields": {
      "code": "student:correct_background_fact"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "更正背景事实",
     "owner": null,
     "refs": []
@@ -30370,7 +30370,7 @@
     "fields": {
      "code": "student:correct_student"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "更正学生信息",
     "owner": null,
     "refs": []
@@ -30380,7 +30380,7 @@
     "fields": {
      "code": "student:create_student"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "建立学生",
     "owner": null,
     "refs": []
@@ -30390,7 +30390,7 @@
     "fields": {
      "code": "student:extract_background_facts"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "提取背景事实",
     "owner": null,
     "refs": []
@@ -30400,7 +30400,7 @@
     "fields": {
      "code": "student:read"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "查看学生和背景事实",
     "owner": null,
     "refs": []
@@ -30410,7 +30410,7 @@
     "fields": {
      "code": "student:read_all"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "查看全部学生及其申请、稿件和文件，不限自己负责的",
     "owner": null,
     "refs": []
@@ -30420,7 +30420,7 @@
     "fields": {
      "code": "student:record_background_fact"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "录入背景事实",
     "owner": null,
     "refs": []
@@ -30430,7 +30430,7 @@
     "fields": {
      "code": "task:read"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "查看任务进度",
     "owner": null,
     "refs": []
@@ -30440,7 +30440,7 @@
     "fields": {
      "code": "task:retry"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "继续失败或等待输入的任务",
     "owner": null,
     "refs": []
@@ -30450,7 +30450,7 @@
     "fields": {
      "code": "workspace:read"
     },
-    "kind": "权限",
+    "kind": "权限点",
     "name": "查看工作台",
     "owner": null,
     "refs": []
@@ -34778,5 +34778,5 @@
    ]
   }
  ],
- "version": "model-v0+7816452+dirty"
+ "version": "model-v0+69d9465+dirty"
 }

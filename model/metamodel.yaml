@@ -795,31 +795,31 @@ nodes:
         meaning: 登记时写的业务活动编号
         example: act.apply.check_ps
   permission:
-    name: 权限
+    name: 权限点
     cell: AA-L1
     source: collected
     definition: 系统中允许做的一种操作，由系统的授权表定义
     include_when: 出现在系统的授权表中
-    exclude: 能看到哪些数据是数据范围，不采集；业务制度对人的限制写成约束规则
+    exclude: 能看到哪些数据是数据范围，由后端执行，不采集；页面不单设权限点，按主要数据的查看权限控制进入；业务制度对人的限制写成约束规则
     example: 记录已递交，查看学生和背景事实
     fields:
       code:
         type: key
         required: true
-        meaning: 权限编号，写作“资源:操作”
+        meaning: 权限点的编号，写作“资源:操作”
         example: application:record_submitted
       name:
         type: text
         required: true
-        meaning: 权限的名称
+        meaning: 权限点的名称
         example: 记录已递交
   system_role:
     name: 系统角色
     cell: AA-L1
     source: collected
-    definition: 系统中一组权限的名称，授予用户后，用户获得其中的全部权限
+    definition: 系统中一组权限点的名称，授予用户后，用户获得其中的全部权限点
     include_when: 出现在系统的授权表中
-    exclude: 岗位和职责不是系统角色；某个用户有哪些系统角色是系统的数据，不进入模型
+    exclude: 角色只有这一套，业务定义中提到使用系统的人，用这里的名称；岗位和职责不是系统角色；某个用户有哪些系统角色是系统的数据，不进入模型
     example: consultant
     fields:
       key:
@@ -951,8 +951,8 @@ relations:
   - {key: binds, name: 绑定, from: [logical_tool], to: [physical_tool], min: 0, max: 1, by: 名称相同；没有绑定表示尚未上线, meaning: 已上线的逻辑工具由哪个物理工具执行, not_here: 没有绑定表示尚未上线, example: 查询申请详情 绑定 application_detail 的调用}
   - {key: calls, name: 调用, from: [physical_tool], to: [interface], min: 1, max: 1, by: 接口的 operationId, meaning: 调用哪个接口, example: 核对单项要求 调用 verify_requirement_item}
   - {key: activity_interface, name: 实现, from: [activity], to: [interface], min: 0, max: 1, by: operationId 等于活动编号的最后一段, meaning: 人从页面执行这个活动时调用的接口, not_here: 没有接口、由后台执行的看处理函数, example: 记录已递交 对应 record_submitted}
-  - {key: grants, name: 拥有, from: [system_role], to: [permission], min: 1, max: n, by: 系统的授权表, meaning: 系统角色有哪些权限, not_here: 某个用户有哪些系统角色不进入模型, example: consultant 拥有 application:record_submitted}
-  - {key: permits, name: 允许, from: [permission], to: [interface], min: 1, max: n, by: 系统的授权表, meaning: 有这个权限可以调用哪些接口, not_here: 数据范围不在这里, example: application:record_submitted 允许 record_submitted}
+  - {key: grants, name: 拥有, from: [system_role], to: [permission], min: 1, max: n, by: 系统的授权表, meaning: 系统角色有哪些权限点, not_here: 某个用户有哪些系统角色不进入模型, example: consultant 拥有 application:record_submitted}
+  - {key: permits, name: 允许, from: [permission], to: [interface], min: 0, max: n, by: 系统的授权表, meaning: 有这个权限点可以调用哪些接口, not_here: 只放宽数据范围的权限点没有接口, example: application:record_submitted 允许 record_submitted}
   - {key: activity_handler, name: 实现, from: [activity], to: [handler], min: 0, max: 1, by: 注册时写的活动编号, meaning: 实际执行这个活动的函数；没有表示尚未上线, example: 检查 PS 对应 它的后台处理函数}
   - {key: object_table, name: 实现, from: [object], to: [table], min: 0, max: 1, by: 表名等于对象编号的最后一段, meaning: 对象的数据存在哪张表；没有表示尚未上线, example: 申请 对应 application}
   - {key: member_column, name: 实现, from: [attribute, state], to: [column], min: 0, max: 1, by: 列名等于成员编号, meaning: 属性或状态的值存在哪一列, not_here: 多个值的属性存在单独的表, example: PS 版本.词数 对应 ps_version.word_count}

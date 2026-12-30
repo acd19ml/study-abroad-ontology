@@ -23,7 +23,7 @@ export function AnswerFooter({ runId, status, marked, expired, onMarked }: {
       <Modal title="这个回答答错了" open={open} okText="提交" cancelText="取消" confirmLoading={busy} onOk={submit}
         onCancel={() => setOpen(false)}>
         <Input.TextArea aria-label="说明（可不填）" value={note} onChange={(e) => setNote(e.target.value)} rows={3}
-          placeholder="哪里不对，一句话即可；由模型负责人查原因并改正，在“我的反馈”中看结果" />
+          placeholder="哪里不对，一句话即可；由运营查原因并改正，在“我的反馈”中看结果" />
       </Modal>
     </Space>
   );

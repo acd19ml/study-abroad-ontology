@@ -89,7 +89,7 @@
 
 ### 2.10 观测与反馈
 
-规则见 [observe](modules/platform/observe.md)。除前两项外只给模型负责人。运行不存在和看不到的结果相同，都是 404；状态不允许的返回 409 和原因。
+规则见 [observe](modules/platform/observe.md)。除前两项外只给运营。运行不存在和看不到的结果相同，都是 404；状态不允许的返回 409 和原因。
 
 - `POST /runs/{id}/feedback`：说明可不填；重复提交只更新说明。
 - `GET /runs`：`view=spot&batch=` 取抽查的一批，同一时段每次相同。

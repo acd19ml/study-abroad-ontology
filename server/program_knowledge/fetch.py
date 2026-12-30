@@ -2,7 +2,7 @@
 能访问哪些页面由学校配置决定（site.allowed），这里不再判断。失败按类别给出（FetchFailed.kind）：
   network      超时、连接失败、站点 5xx（运维）
   certificate  证书或 TLS 校验失败（运维）
-  gone         4xx 或跳转（维护人员：官网可能改版）
+  gone         4xx 或跳转（运营：官网可能改版）
   verification 返回站点验证页（运维；按学校配置的特征识别，见 site）
   render       页面要浏览器渲染，生产不取（人工核对；按学校配置声明，见 site）
 """

@@ -15,7 +15,7 @@ from server.semantic.vectors import Encodes, vectors
 
 TERM = "业务术语"
 MEMBER_KINDS = ("记录属性", "状态")
-ROLE, PERMISSION, INTERFACE = "系统角色", "权限", "接口"
+ROLE, PERMISSION, INTERFACE = "系统角色", "权限点", "接口"
 CLOSE = MEANT, WORDED = "意思相近", "文字相近"  # 不是精确匹配的命中方式
 LIMIT = 8  # 一次最多返回几个
 MEANING = ("definition", "meaning", "description", "condition")
