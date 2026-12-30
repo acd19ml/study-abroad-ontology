@@ -34350,6 +34350,14 @@
        "name": "可选批次"
       },
       {
+       "from": "申请.其他材料已定稿",
+       "name": "其他材料已定稿"
+      },
+      {
+       "from": "申请.材料已全部定稿",
+       "name": "材料已全部定稿"
+      },
+      {
        "from": "obj.apply.checklist_item",
        "name": "材料清单"
       },
@@ -35141,6 +35149,14 @@
      "name": "可选批次"
     },
     {
+     "from": "申请.其他材料已定稿",
+     "name": "其他材料已定稿"
+    },
+    {
+     "from": "申请.材料已全部定稿",
+     "name": "材料已全部定稿"
+    },
+    {
      "from": "obj.apply.checklist_item",
      "name": "材料清单"
     },
@@ -35284,5 +35300,5 @@
    ]
   }
  ],
- "version": "model-v0+2fda965"
+ "version": "model-v0+2fda965+dirty"
 }

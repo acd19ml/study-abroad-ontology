@@ -104,6 +104,24 @@ def test_an_application_says_what_can_be_done_now_and_what_is_missing(env, ask):
     assert next(x for x in acts.values() if x["编号"] == "act.apply.abandon_application")["判定"] in ("允许", "需要补充信息")
 
 
+def test_an_application_says_whether_the_materials_are_final(env, ask):  # noqa: F811
+    """没有给出时，大模型会把其他材料的“最终版本”为空当成没有定稿（工单 55）。"""
+    aid, _, _ = env.application(**LIMIT)
+    d = ask("申请详情", 申请=aid)["数据"]
+    assert (d["其他材料已定稿"], d["材料已全部定稿"]) == ("否", "否")
+    env.post(f"/applications/{aid}/mark-other-materials-final")
+    d = ask("申请详情", 申请=aid)["数据"]
+    assert (d["其他材料已定稿"], d["材料已全部定稿"]) == ("是", "否")  # PS 还没有定稿
+    with psycopg.connect(env.db_url, autocommit=True) as db:
+        rid = db.execute("SELECT id FROM program_requirement").fetchone()[0]
+        _ins(db, "requirement_material", program_requirement_id=rid, material="CV", category="other")
+    env.post(f"/ps-versions/{env.draft(aid)}/record-final-confirmation")
+    env.post(f"/applications/{aid}/send-checklist")
+    d = ask("申请详情", 申请=aid)["数据"]
+    assert d["材料已全部定稿"] == "是"
+    assert {i["材料"]: "最终版本" in i for i in d["材料清单"]} == {"PS": True, "CV": False}  # 其他材料没有版本，不写成空
+
+
 def test_drafts_and_a_draft_give_their_check_and_the_body_only_when_asked(env, ask):  # noqa: F811
     aid, _, _ = env.application(**LIMIT | {"ps_word_limit": 3})
     vid = env.draft(aid)
