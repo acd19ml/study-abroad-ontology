@@ -119,6 +119,8 @@ def test_an_application_says_whether_the_materials_are_final(env, ask):  # noqa:
     env.post(f"/applications/{aid}/send-checklist")
     d = ask("申请详情", 申请=aid)["数据"]
     assert d["材料已全部定稿"] == "是"
+    [submit] = [x for x in d["活动判断"] if x["编号"] == "act.apply.record_submitted"]
+    assert submit["不满足的条件"] == ["每个 申请材料清单.清单项 都满足（清单项.确认日期 已录入）：2 个中有 2 个不满足"]
     assert {i["材料"]: "最终版本" in i for i in d["材料清单"]} == {"PS": True, "CV": False}  # 其他材料没有版本，不写成空
 
 

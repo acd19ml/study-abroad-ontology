@@ -381,13 +381,28 @@ def _text(v) -> str:
 
 
 def unmet(c, sit: Situation3, local: list[dict] | None = None) -> list[str]:
-    """不成立的条件逐条写出；条件要求某个业务事实取某值时，再写它的口径中不成立的条件。只在 holds3 为 False 时用。"""
+    """条件为什么不成立：写到最底层，不写由它们得出的结论。没有列出的部分都已成立；缺少数据、不能判断的也列出并注明。
+    只在 holds3 为 False 时用。"""
+    local = local or []
     if isinstance(c, dict) and "all" in c:
-        return [t for x in c["all"] if holds3(x, sit, local) is False for t in unmet(x, sit, local)]
-    out = [text(c)]
+        out = []
+        for x in c["all"]:
+            v = holds3(x, sit, local)
+            out += unmet(x, sit, local) if v is False else [f"{text(x)}（缺少数据，不能判断）"] if v is None else []
+        return list(dict.fromkeys(out))
+    if isinstance(c, dict) and "exists" in c:
+        items = _items(sit.get3(c["exists"], local))
+        if not items:
+            return [f"有 {c['exists']}"]
+        if len(items) == 1:  # 有几个时，不能确定该由哪一个满足，写整个条件
+            return unmet(c["where"], sit, [*local, items[0]])
+    if isinstance(c, dict) and "every" in c:
+        items = _items(sit.get3(c["every"], local))
+        bad = sum(holds3(c["then"], sit, [*local, it]) is False for it in items)
+        return [f"{text(c)}：{len(items)} 个中有 {bad} 个不满足"]
     f = sit.facts.get(c[0]) if isinstance(c, list) and len(c) == 3 and c[1] == "=" else None
-    if f and f.get("expr"):
-        case = next((x for x in f["expr"]["cases"] if x["value"] == c[2]), None)
-        if case and holds3(case["when"], sit, local) is False:
-            out += unmet(case["when"], sit, local)
-    return out
+    if f and f.get("expr"):  # 要求业务事实取某值：看它的口径中取这个值的条件
+        cases = [x for x in f["expr"]["cases"] if x["value"] == c[2]]
+        if len(cases) == 1 and holds3(cases[0]["when"], sit, local) is False:
+            return unmet(cases[0]["when"], sit, local)
+    return [text(c)]

@@ -4,6 +4,7 @@ import json
 import psycopg
 import pytest
 
+from model import expr as X
 from server.projection import Projection
 from server.rules import judge as J
 
@@ -31,6 +32,33 @@ def test_a_real_object_that_fails_says_which_conditions_down_to_the_facts_behind
     ok, bad = (J.judge(P, "act.t.seal", lambda: J.real(P, ("盒子", k), conn)) for k in (1, 2))
     assert ok == {"判定": "允许", "不满足的条件": [], "命中的规则": [], "需要补充": []}
     assert bad["判定"] == "拒绝" and bad["不满足的条件"] == ["盒子.颜色 = 红", "盒子.超重 = 否"]
+
+
+# 甲单能交 = 齐了 且 有一份单子全部勾过
+READY = {"甲单.能交": {"expr": {"cases": [{"value": "是", "when": {"all": [["甲单.齐了", "=", "是"], {"exists": "甲单.单子", "where": ["单子.勾完", "=", "是"]}]}}], "else": "否"}},
+         "单子.勾完": {"expr": {"cases": [{"value": "是", "when": {"every": "单子.行", "then": ["行.日期", "已录入"]}}], "else": "否"}}}
+
+
+def unmet(given, condition=("甲单.能交", "=", "是")):
+    s = X.Situation3(given, READY)
+    assert X.holds3(list(condition), s) is False
+    return X.unmet(list(condition), X.Situation3(given, READY))
+
+
+def test_a_condition_that_fails_is_told_by_what_is_missing_underneath_not_by_the_conclusion():
+    lines = [{"行.日期": None}, {"行.日期": "2026-01-02"}, {"行.日期": None}]
+    assert unmet({"甲单.齐了": "是", "甲单.单子": [{"单子.行": lines}]}) == ["每个 单子.行 都满足（行.日期 已录入）：3 个中有 2 个不满足"]
+    assert unmet({"甲单.齐了": "否", "甲单.单子": []}) == ["甲单.齐了 = 是", "有 甲单.单子"]
+
+
+def test_when_several_objects_could_satisfy_a_condition_the_whole_condition_is_given():
+    two = [{"单子.行": [{"行.日期": None}]}, {"单子.行": [{"行.日期": None}]}]
+    assert unmet({"甲单.齐了": "是", "甲单.单子": two}) == ["有 甲单.单子 满足（单子.勾完 = 是）"]
+
+
+def test_a_part_that_cannot_be_judged_is_not_left_out():
+    """没有列出的就是已满足，所以缺数据的也要列出来。"""
+    assert unmet({"甲单.单子": []}) == ["甲单.齐了 = 是（缺少数据，不能判断）", "有 甲单.单子"]
 
 
 def test_a_rule_that_is_hit_gives_its_result_and_name():
