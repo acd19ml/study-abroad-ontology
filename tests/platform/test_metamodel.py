@@ -93,6 +93,13 @@ def test_a_field_the_metamodel_does_not_define_is_reported():
     assert "required" in _violations(lambda d: d["activities"][0]["needs"][1].update(required=True))
 
 
+def test_a_source_number_written_in_the_text_is_reported():
+    """出处只写在 refs（Q-334）。"""
+    assert "act.t.shut 的 post.effect" in _violations(lambda d: d["activities"][0]["post"].update(effect="盒子关了（Q-1）"))
+    assert "obj.t.box/颜色 的 meaning" in _violations(lambda d: d["objects"][0]["attributes"][1].update(meaning="颜色，见 US-1103-AC2"))
+    assert "rel.t.next 的 description" in _violations(lambda d: d["relations"][0].update(description="OQ-3 未定"))
+
+
 def test_a_value_of_the_wrong_type_is_reported():
     assert "type" in _violations(lambda d: d["objects"][0]["attributes"][0].update(type="引用"))
     assert "execution_level" in _violations(lambda d: d["activities"][0].update(execution_level="随便"))

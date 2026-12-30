@@ -8,6 +8,7 @@ violations() 检查模型内容是否符合元模型：只用定义过的字段�
 """
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -102,6 +103,19 @@ def _typed(kind: str, v, enum) -> bool:
     return True
 
 
+def cited(m: dict, x, where: str = ""):
+    """说明文字中的出处编号：(位置, 编号)。出处只写在 refs（Q-334）。"""
+    if isinstance(x, dict):
+        for k, v in x.items():
+            if k != "refs":
+                yield from cited(m, v, f"{where}.{k}" if where else str(k))
+    elif isinstance(x, list):
+        for v in x:
+            yield from cited(m, v, where)
+    elif isinstance(x, str):
+        yield from ((where, r[0]) for r in re.finditer(m["common"]["refs"]["pattern"], x))
+
+
 def violations(m: dict, data: dict[str, list]) -> list[str]:
     """模型内容不符合元模型的地方。data：分节 -> 元素（load_model 的结果）。"""
     out: list[str] = []
@@ -128,6 +142,9 @@ def violations(m: dict, data: dict[str, list]) -> list[str]:
                     todo.append((x["id"] if "id" in m["nodes"][sub] else f"{e['id']}/{x.get('name', '状态')}", sub, x))
     for i, kind, e in todo:
         kinds[i], els[i] = kind, e
+    for i, e in [(i, e) for i, _, e in todo] + [(r.get("id", "（没有编号的关系）"), r) for r in data.get("relations") or []]:
+        own = {k: v for k, v in e.items() if k not in NESTED}  # 写在里面的节点另查
+        out += [f"{i} 的 {where} 写了出处编号 {ref}：出处只写在 refs" for where, ref in cited(m, own)]
     # “对象名.成员名” -> 终点的节点：属性、状态、业务事实；对象关系的名称和对方对象的名称指向对象
     members: dict[str, str] = {}
     names = {e["name"]: i for i, k, e in todo if k == "object"}

@@ -9,7 +9,7 @@ activities:
 - id: act.apply.query_requirement
   name: 查询项目要求
   status: active
-  description: 发现新项目时，或库中缺少某项要求时执行，不由顾问手动录入（Q-178）。先查知识库，缺少才去这些官网页面查找：学校公共页面、指定的项目页面，和沿该校预先指定的链接路径发现的官网页面；不由 AI 自由搜索，也不用大模型（Q-179）。该校还没有解析规则的，改由“AI 抽取项目要求”取得。项目写了的用项目的，没写的用全校的并标明来源范围，入学条件和材料两层都记；同一范围内说法不一时按学校来源策略取值（Q-266）。各分支的要求按官网如实记录，不预先判断分支之间是否有差别。“没找到限制”不得视为“官方明确没有限制”；无法确定的页面交后台维护人员补充
+  description: 发现新项目时，或库中缺少某项要求时执行，不由顾问手动录入。先查知识库，缺少才去这些官网页面查找：学校公共页面、指定的项目页面，和沿该校预先指定的链接路径发现的官网页面；不由 AI 自由搜索，也不用大模型。该校还没有解析规则的，改由“AI 抽取项目要求”取得。项目写了的用项目的，没写的用全校的并标明来源范围，入学条件和材料两层都记；同一范围内说法不一时按学校来源策略取值。各分支的要求按官网如实记录，不预先判断分支之间是否有差别。“没找到限制”不得视为“官方明确没有限制”；无法确定的页面交后台维护人员补充
   capability: cap.apply.program_knowledge
   executor: system
   acts_on: obj.apply.program
@@ -25,12 +25,12 @@ activities:
     writes: [申请批次.批次名称, 申请批次.开放日期, 申请批次.截止日期, 申请批次.结果公布日期, 申请批次.滚动录取, 项目要求.最低申请条件, 最低申请条件项.成绩项, 最低申请条件项.最低值, 项目要求.语言要求, 项目要求.课程, 项目要求.PS 写作要点, 项目要求.PS 作答方式, 项目要求.每个回答的词数上限, 项目要求.PS 提交方式, 项目要求.PS 附带要求, 要求项出处.核实日期, 要求项出处.核实方式, 材料要求.材料, 材料要求.类别, 材料要求.份数, 材料要求.是否必交, 材料要求.说明, 项目要求.PS 长度要求确定程度, 项目要求.PS 词数上限, 项目要求.PS 字符数上限, 要求项出处.要求项, 要求项出处.来源页面, 项目要求.取得方式, 项目要求.申请季, 项目要求.分支, 学校来源策略.学校公共页面, 学校来源策略.来源优先规则, 学校.学校名称, 学校.学校英文名称, 学校.国家或地区, 申请项目.项目名称, 申请项目.项目英文名称, 申请项目.官网页面集合, 申请项目.分支选项, 待核对项.要求项, 待核对项.待核对原因, 待核对项.原因类别, 待核对项.来源页面, 待核对项.发现时间, 项目要求.学制与修读方式, 项目要求.授课语言, 项目要求.学分, 项目要求.学费, 项目要求.申请费, 项目要求.留位费, 项目要求.奖学金, 项目要求.面试, 项目要求.全校一般入学要求, 项目要求.预修课, 项目要求.项目特色与培养目标, 项目要求.就业方向, 项目要求.非本地生限制, 项目要求.咨询邮箱, 项目要求.语言成绩是否需要, 项目要求.语言豁免条件, 申请批次.适用申请人, 语言成绩要求.考试, 语言成绩要求.最低分, 语言成绩要求.成绩有效期, 语言成绩要求.不接受的形式, 文书要求.文书名称, 文书要求.是否必交, 文书要求.写作要点, 文书要求.篇幅, 文书要求.文件格式, 文书要求.提交方式, 要求项出处.来源范围, 申请项目.项目代码, 申请项目.开设学院, 学校.学校简称]
     fixed: {要求项出处.核实方式: 规则解析}
     emits: [{event: evt.apply.requirement_changed, when: 本次新取得了项目要求}]
-  refs: [BR-01, BR-02, BR-04, US-0401, US-0401-AC2, US-0402, B6, Q-050, Q-054, Q-178, Q-179, Q-214, Q-215]
+  refs: [BR-01, BR-02, BR-04, US-0401, US-0401-AC2, US-0402, B6, Q-050, Q-054, Q-178, Q-179, Q-214, Q-215, Q-266]
 
 - id: act.apply.request_resync
   name: 重新同步官网
   status: active
-  description: 官网出了新项目或要求有变时，由顾问发起；覆盖全部学校，不选定某一个项目。项目不由顾问手动新建（Q-180）。之后与每月同步共用同一流程
+  description: 官网出了新项目或要求有变时，由顾问发起；覆盖全部学校，不选定某一个项目。项目不由顾问手动新建。之后与每月同步共用同一流程
   capability: cap.apply.program_knowledge
   executor: human
   acts_on: obj.apply.program
@@ -56,7 +56,7 @@ activities:
   reads: [obj.apply.school, obj.apply.school_source_policy]
   pre: 该校还没有解析规则
   post:
-    effect: 首次取得该项目的要求，标为“AI 抽取待核对”，每项附出处页面和引文。截止日期、语言、材料、PS 要求没有取得的列为待核对（Q-270）
+    effect: 首次取得该项目的要求，标为“AI 抽取待核对”，每项附出处页面和引文。截止日期、语言、材料、PS 要求没有取得的列为待核对
     creates: [obj.apply.program_requirement, obj.apply.application_round, obj.apply.min_condition_item, obj.apply.language_score_requirement, obj.apply.document_requirement, obj.apply.requirement_material, obj.apply.requirement_item_source, obj.apply.pending_requirement_item, obj.apply.program, obj.apply.school, obj.apply.school_source_policy]
     writes: [申请批次.批次名称, 申请批次.开放日期, 申请批次.截止日期, 申请批次.结果公布日期, 申请批次.滚动录取, 项目要求.语言要求, 项目要求.PS 写作要点, 项目要求.PS 作答方式, 项目要求.每个回答的词数上限, 项目要求.PS 提交方式, 项目要求.PS 附带要求, 要求项出处.核实日期, 材料要求.材料, 材料要求.类别, 材料要求.份数, 材料要求.是否必交, 材料要求.说明, 项目要求.PS 长度要求确定程度, 项目要求.PS 词数上限, 项目要求.PS 字符数上限, 要求项出处.要求项, 要求项出处.来源页面, 项目要求.取得方式, 项目要求.学制与修读方式, 项目要求.授课语言, 项目要求.学分, 项目要求.学费, 项目要求.申请费, 项目要求.留位费, 项目要求.奖学金, 项目要求.面试, 项目要求.全校一般入学要求, 项目要求.预修课, 项目要求.项目特色与培养目标, 项目要求.就业方向, 项目要求.非本地生限制, 项目要求.咨询邮箱, 项目要求.语言成绩是否需要, 项目要求.语言豁免条件, 申请批次.适用申请人, 语言成绩要求.考试, 语言成绩要求.最低分, 语言成绩要求.成绩有效期, 语言成绩要求.不接受的形式, 文书要求.文书名称, 文书要求.是否必交, 文书要求.写作要点, 文书要求.篇幅, 文书要求.文件格式, 文书要求.提交方式, 要求项出处.来源范围, 项目要求.最低申请条件, 最低申请条件项.成绩项, 最低申请条件项.最低值, 项目要求.课程, 要求项出处.引文, 项目要求.申请季, 项目要求.分支, 待核对项.要求项, 待核对项.待核对原因, 待核对项.原因类别, 待核对项.来源页面, 待核对项.发现时间, 学校.学校名称, 学校.学校英文名称, 学校.国家或地区, 学校来源策略.学校公共页面, 学校来源策略.来源优先规则, 申请项目.项目名称, 申请项目.项目英文名称, 申请项目.官网页面集合, 申请项目.分支选项, 申请项目.项目代码, 申请项目.开设学院, 学校.学校简称]
     fixed: {项目要求.取得方式: AI 抽取待核对}
@@ -110,7 +110,7 @@ activities:
 - id: act.apply.sync_official_site
   name: 月度同步官网
   status: active
-  description: 有解析规则的学校，从官网项目列表发现新项目，按学校和项目名称与库中比较。没有解析规则的学校，已有的要求由 AI 从已指定的页面重新抽取：与库中相同的项不变，不同或新出现的项列为待核对、原值继续有效，不把整条要求改回“AI 抽取待核对”（Q-223）。手动补充的要求项保留，不提醒。顾问核对过的项本次仍取不到时保留核对值、不再登记待核对；取到了值按规则解析记录，与核对值不同写差异记录（Q-237）
+  description: 有解析规则的学校，从官网项目列表发现新项目，按学校和项目名称与库中比较。没有解析规则的学校，已有的要求由 AI 从已指定的页面重新抽取：与库中相同的项不变，不同或新出现的项列为待核对、原值继续有效，不把整条要求改回“AI 抽取待核对”。手动补充的要求项保留，不提醒。顾问核对过的项本次仍取不到时保留核对值、不再登记待核对；取到了值按规则解析记录，与核对值不同写差异记录
   capability: cap.apply.program_knowledge
   executor: system
   acts_on: obj.apply.program
@@ -124,7 +124,7 @@ activities:
     fixed: {要求项出处.核实方式: 规则解析}
     removes: [obj.apply.pending_requirement_item, obj.apply.requirement_material, obj.apply.min_condition_item, obj.apply.language_score_requirement, obj.apply.document_requirement]
     emits: [{event: evt.apply.requirement_changed, when: 有要求项的值发生变化}, {event: evt.apply.conflict_found, when: 官网值与手动修正值不同}, {event: evt.apply.program_found, when: 官网列表中有库里没有的项目，或已有项目出现新的申请季}]
-  refs: [BR-05, BR-31, US-0403, B8, Q-076, B11, Q-092, Q-179, Q-180, Q-214, Q-215]
+  refs: [BR-05, BR-31, US-0403, B8, Q-076, B11, Q-092, Q-179, Q-180, Q-214, Q-215, Q-223, Q-237]
 
 - id: act.apply.record_manual_correction
   name: 录入手动修正
@@ -138,7 +138,7 @@ activities:
     - {attribute: 手动修正记录.修正的要求项, meaning: PS 词数上限或 PS 字符数上限}
     - {attribute: 手动修正记录.修正值, meaning: 网申系统中看到的上限；没有限制的记“没有限制”}
   post:
-    effect: 修改或补充知识库并留下带备注的修正记录（来源网申系统、修正人、时间），此后以它为准，长度要求随之可用。解除该项和 PS 长度要求确定程度的待核对（Q-254）
+    effect: 修改或补充知识库并留下带备注的修正记录（来源网申系统、修正人、时间），此后以它为准，长度要求随之可用。解除该项和 PS 长度要求确定程度的待核对
     creates: [obj.apply.manual_correction]
     writes: [手动修正记录.修正的要求项, 手动修正记录.修正值, 手动修正记录.来源, 手动修正记录.修正人, 手动修正记录.修正时间, 项目要求.PS 词数上限, 项目要求.PS 字符数上限]
     fixed: {手动修正记录.来源: 网申系统}
@@ -158,7 +158,7 @@ activities:
     - {name: 网申系统中核实的值, meaning: 现在在网申系统中看到的上限}
   reads: [obj.apply.manual_correction]
   post:
-    effect: 记下顾问在网申系统核实的结果，冲突记录保留。核实到的值与手动修正值不同的，新增一条手动修正记录，并更新项目要求中对应的上限，此后以它为准；与官网一致的同样更新（Q-190、Q-225、Q-281）
+    effect: 记下顾问在网申系统核实的结果，冲突记录保留。核实到的值与手动修正值不同的，新增一条手动修正记录，并更新项目要求中对应的上限，此后以它为准；与官网一致的同样更新
     creates: [obj.apply.manual_correction]
     writes: [冲突记录.人工确认, 手动修正记录.修正的要求项, 手动修正记录.修正值, 手动修正记录.来源, 手动修正记录.修正人, 手动修正记录.修正时间, 项目要求.PS 词数上限, 项目要求.PS 字符数上限]
     fixed: {手动修正记录.来源: 网申系统}
@@ -185,7 +185,7 @@ activities:
 - id: act.apply.record_intention
   name: 记录选择意向
   status: active
-  description: 发布 1 从项目知识库直接选，有项目建议表后也可以从建议表选。客户对选校分析的反馈只有是否选择该项目，没有单独认可 AI 分析的环节。没有指定目标批次时，在 适用于该学生 = 是 的批次中，默认为还没截止的最早一批；没有这样的批次而有滚动录取的，选滚动录取中开放最早的（没有开放日期的按已开放，排在最前）（Q-181、Q-258、Q-307）
+  description: 发布 1 从项目知识库直接选，有项目建议表后也可以从建议表选。客户对选校分析的反馈只有是否选择该项目，没有单独认可 AI 分析的环节。没有指定目标批次时，在 适用于该学生 = 是 的批次中，默认为还没截止的最早一批；没有这样的批次而有滚动录取的，选滚动录取中开放最早的（没有开放日期的按已开放，排在最前）
   capability: cap.apply.school_planning
   executor: human
   confirmed_by: term.apply.t42
@@ -198,13 +198,13 @@ activities:
     - {attribute: 申请.目标批次, meaning: 不填时按默认规则选定}
     - {name: 所选分支数, meaning: 由所选分支得出, by: 系统}
   reads: [obj.apply.program_requirement, obj.apply.application_round, obj.apply.student]
-  pre: 该项目在所选申请季的项目要求已取得（Q-242）；项目有分支时，同时确认一个所选分支
+  pre: 该项目在所选申请季的项目要求已取得；项目有分支时，同时确认一个所选分支
   pre_check: {"all": [{"exists": "申请项目.项目要求", "where": ["项目要求.申请季", "=", {"ref": "参数.申请季"}]}, {"any": [["申请项目.分支选项", "未录入"], ["参数.所选分支数", "=", 1]]}]}
   post:
-    effect: 客户选择申请的项目建立申请，状态为准备中；从项目建议表选的，同时记录是否申请（Q-178）
+    effect: 客户选择申请的项目建立申请，状态为准备中；从项目建议表选的，同时记录是否申请
     creates: [obj.apply.application]
     writes: [项目建议.是否申请, 申请.所选分支, 申请.目标批次]
-  refs: [US-0504, US-0504-AC5, US-0504-AC6, US-0504-AC7, BR-09, BR-33, B5, Q-040, Q-095, Q-178, Q-181, Q-242, Q-258]
+  refs: [US-0504, US-0504-AC5, US-0504-AC6, US-0504-AC7, BR-09, BR-33, B5, Q-040, Q-095, Q-178, Q-181, Q-242, Q-258, Q-307]
 
 - id: act.apply.change_target_round
   name: 改选目标批次
@@ -237,7 +237,7 @@ activities:
   pre: 申请.还没递交 = 是
   pre_check: ["申请.还没递交", "=", "是"]
   post:
-    effect: 顾问看过的要求变化记为已知悉，这些变化不再列为待办。之后同步出来的新变化照常列出，差异记录保留（Q-260）
+    effect: 顾问看过的要求变化记为已知悉，这些变化不再列为待办。之后同步出来的新变化照常列出，差异记录保留
     writes: [申请.要求变化已知悉到]
   refs: [US-0403-AC6, Q-260]
 
@@ -285,7 +285,7 @@ activities:
   pre: 申请.还没递交 = 是
   pre_check: ["申请.还没递交", "=", "是"]
   post:
-    effect: PS 以外的材料整体标为已定稿。与 PS 当前版本已学生最终确认一起，构成“材料已全部定稿”（Q-199）
+    effect: PS 以外的材料整体标为已定稿。与 PS 当前版本已学生最终确认一起，构成“材料已全部定稿”
     writes: [申请.其他材料已定稿]
   refs: [US-1101-AC7, Q-095, Q-199]
 
@@ -300,7 +300,7 @@ activities:
   pre: 申请.其他材料已定稿 = 是；申请.还没递交 = 是
   pre_check: {"all": [["申请.其他材料已定稿", "=", "是"], ["申请.还没递交", "=", "是"]]}
   post:
-    effect: 其他材料改回未定稿，材料已全部定稿随之为否，待递交的申请回到准备中（Q-180、Q-199）
+    effect: 其他材料改回未定稿，材料已全部定稿随之为否，待递交的申请回到准备中
     writes: [申请.其他材料已定稿]
   refs: [US-1101-AC7, Q-180, Q-199]
 
@@ -315,7 +315,7 @@ activities:
   needs:
     - {name: 不列入的材料, meaning: 重复的，或不适用于这个学生的；默认没有}
   reads: [obj.apply.requirement_material, obj.apply.ps_version]
-  pre: 申请.材料已全部定稿 = 是；申请.状态 = 准备中；还没有申请材料清单（发出后更换材料，不再发一份，Q-257）
+  pre: 申请.材料已全部定稿 = 是；申请.状态 = 准备中；还没有申请材料清单（发出后更换材料，不再发一份）
   pre_check: {"all": [["申请.材料已全部定稿", "=", "是"], ["申请.状态", "=", "准备中"], {"not": {"exists": "申请.申请材料清单"}}]}
   post:
     effect: 按项目要求列出申请材料清单，等客户逐项确认。PS 和所选分支总是列入
@@ -326,7 +326,7 @@ activities:
 - id: act.apply.record_checklist_confirmation
   name: 记录清单项确认
   status: active
-  description: 客户在微信中确认后，由顾问逐项记下，也可以一次记下所有待确认项。全部确认且材料已全部定稿时，申请成为待递交（Q-180）。客户能使用系统后，改为客户在系统中自己确认（长期方向）
+  description: 客户在微信中确认后，由顾问逐项记下，也可以一次记下所有待确认项。全部确认且材料已全部定稿时，申请成为待递交。客户能使用系统后，改为客户在系统中自己确认（长期方向）
   capability: cap.apply.submission
   executor: human
   confirmed_by: term.apply.t42
@@ -350,22 +350,22 @@ activities:
   executor: human
   acts_on: obj.apply.checklist_item
   execution_level: 仅人工
-  pre: 这一项已确认；申请.状态 = 准备中（Q-189）
+  pre: 这一项已确认；申请.状态 = 准备中
   pre_check: {"all": [["清单项.确认日期", "已录入"], ["申请.状态", "=", "准备中"]]}
   post:
     effect: 记错时撤销，清空确认日期，留下撤销记录
     writes: [清单项.确认日期]
-  refs: [US-1101-AC5, Q-180]
+  refs: [US-1101-AC5, Q-180, Q-189]
 
 - id: act.apply.replace_checklist_material
   name: 更换清单项材料
   status: active
-  description: 用于清单发出后、递交前 PS 以外的某项材料又改了；这些项是材料快照、没有版本（Q-241）。PS 一项由“更新清单中的 PS 项”处理（Q-180）
+  description: 用于清单发出后、递交前 PS 以外的某项材料又改了；这些项是材料快照、没有版本。PS 一项由“更新清单中的 PS 项”处理
   capability: cap.apply.submission
   executor: human
   acts_on: obj.apply.checklist_item
   execution_level: 执行前确认
-  pre: 已发出申请材料清单，申请.还没递交 = 是，这一项不是 PS 一项（Q-243）
+  pre: 已发出申请材料清单，申请.还没递交 = 是，这一项不是 PS 一项
   pre_check: {"all": [{"exists": "申请.申请材料清单"}, ["申请.还没递交", "=", "是"], ["清单项.清单项类型", "!=", "PS"]]}
   post:
     effect: 这一项确认失效、要重新确认；其他项的确认保留
@@ -383,14 +383,14 @@ activities:
   pre: 已发出申请材料清单，申请.还没递交 = 是
   pre_check: {"all": [{"exists": "申请.申请材料清单"}, ["申请.还没递交", "=", "是"]]}
   post:
-    effect: 清单中的 PS 一项与 PS 当前版本保持一致，其他项的确认保留（Q-189）
+    effect: 清单中的 PS 一项与 PS 当前版本保持一致，其他项的确认保留
     writes: [清单项.最终版本, 清单项.确认日期]
-  refs: [BR-35, US-1101-AC8, US-1103-AC4, Q-180]
+  refs: [BR-35, US-1101-AC8, US-1103-AC4, Q-180, Q-189]
 
 - id: act.apply.record_submitted
   name: 记录已递交
   status: active
-  description: 学生本人在网申系统递交后，顾问在系统中确认记录（系统不操作网申，Q-266）
+  description: 学生本人在网申系统递交后，顾问在系统中确认记录（系统不操作网申）
   capability: cap.apply.submission
   executor: human
   acts_on: obj.apply.application
@@ -400,12 +400,12 @@ activities:
   post:
     effect: 申请记为已递交。之后不再提醒稿件和项目要求的变化，也不再修改该项目的稿件；语言成绩更新除外
     emits: [evt.apply.application_submitted]
-  refs: [BR-21, BR-34, US-0710, US-1102, US-1103-AC3, B8, Q-078, Q-095, Q-180]
+  refs: [BR-21, BR-34, US-0710, US-1102, US-1103-AC3, B8, Q-078, Q-095, Q-180, Q-266]
 
 - id: act.apply.correct_submitted
   name: 改正递交记录
   status: active
-  description: 只用于记错“已递交”（手误）。真正递交后要改材料的，由顾问给学校发邮件，不改正递交记录（Q-180）
+  description: 只用于记错“已递交”（手误）。真正递交后要改材料的，由顾问给学校发邮件，不改正递交记录
   capability: cap.apply.submission
   executor: human
   acts_on: obj.apply.application
@@ -424,7 +424,7 @@ activities:
 - id: act.apply.abandon_application
   name: 记录放弃
   status: active
-  description: 递交前任何时候都可以放弃，不记原因。未达标后客户决定不申请的，同样记为放弃。放弃期间不能上传稿件、不能记录清单确认，要先恢复（Q-180）
+  description: 递交前任何时候都可以放弃，不记原因。未达标后客户决定不申请的，同样记为放弃。放弃期间不能上传稿件、不能记录清单确认，要先恢复
   capability: cap.apply.submission
   executor: human
   confirmed_by: term.apply.t42
@@ -434,7 +434,7 @@ activities:
   pre_check: ["申请.还没递交", "=", "是"]
   post:
     effect: 申请记为已放弃，原有进度和确认保留
-  refs: [BR-20, US-0709, US-1103-AC5, US-0506-AC1, B8, Q-075, Q-116]
+  refs: [BR-20, US-0709, US-1103-AC5, US-0506-AC1, B8, Q-075, Q-116, Q-180]
 
 - id: act.apply.restore_application
   name: 恢复申请
@@ -475,7 +475,7 @@ activities:
 - id: act.apply.create_student
   name: 建立学生
   status: active
-  description: 只录入识别学生所需的最少信息。该顾问名下已有同名学生时，先看是不是同一个人，是就用已有的（Q-294）。签约流程上线后，学生改由签约产生（Q-199）
+  description: 只录入识别学生所需的最少信息。该顾问名下已有同名学生时，先看是不是同一个人，是就用已有的。签约流程上线后，学生改由签约产生
   capability: cap.apply.background_facts
   executor: human
   acts_on: obj.apply.student
@@ -497,7 +497,7 @@ activities:
 - id: act.apply.correct_student
   name: 更正学生信息
   status: active
-  description: 补填或改正英文姓、英文名和学生身份，不留历史（Q-307）。改学生身份前，先列出受影响的申请，由顾问逐个处理，不自动改动申请
+  description: 补填或改正英文姓、英文名和学生身份，不留历史。改学生身份前，先列出受影响的申请，由顾问逐个处理，不自动改动申请
   capability: cap.apply.background_facts
   executor: human
   acts_on: obj.apply.student
@@ -534,17 +534,17 @@ activities:
     - {attribute: 背景事实.成绩单编号, meaning: 成绩文件上有时提供}
     - {attribute: 背景事实.考试类别, meaning: 雅思成绩提供}
   post:
-    effect: 新增一条背景事实，记下依据的背景原文。同一成绩项已有的直接覆盖，不再被任何事实依据的旧背景原文连同原始文件删除（Q-186、Q-188、Q-239）
+    effect: 新增一条背景事实，记下依据的背景原文。同一成绩项已有的直接覆盖，不再被任何事实依据的旧背景原文连同原始文件删除
     creates: [obj.apply.background_fact]
     writes: [背景事实.编号, 背景事实.类别, 背景事实.内容, 背景事实.成绩类型, 背景事实.成绩项, 背景事实.分值, 背景事实.考试日期, 背景事实.签发日期, 背景事实.成绩单编号, 背景事实.考试类别, 背景事实.来源, 背景事实.出处, 背景事实.依据]
     removes: [obj.apply.background_source_text]
     emits: [evt.apply.background_fact_changed]
-  refs: [BR-11, US-0602, US-0603, US-0606, B4, Q-022, B12, Q-094, Q-239]
+  refs: [BR-11, US-0602, US-0603, US-0606, B4, Q-022, B12, Q-094, Q-239, Q-186, Q-188]
 
 - id: act.apply.extract_background_facts
   name: 提取背景事实
   status: active
-  description: 每条草稿写类别、内容（做了什么、使用的工具、结果）、依据的原文片段、与已有事实的关系（新增、补充已有、更正或限定已有）及关联的已有事实。原文没有的项留空并列为待追问的点，不补细节；可能重复的标出。编造请求单列给顾问并提示 PS 不能写背景事实中没有的经历；给顾问的提问和请求单列为“给你的事项”。草稿经顾问逐条确认后，新增的经“录入背景事实”保存，其余经“更正背景事实”保存。成绩只从上传的成绩文件读，粘贴文本中口述的成绩不提取、不更新原有成绩（Q-188）；前期以雅思成绩单示范：读考试类别、听说读写四个单项和总分、考试日期、签发日期、成绩单编号，日期统一为年-月-日；姓名、出生日期、证件号等个人信息不读（Q-185）。已有同一成绩项的，草稿并排给出新旧分数和考试日期，新成绩单考试日期更早或总分没提高的标“可能传错了文件”；同一成绩项只留一条，以最近上传的为准（Q-186）。提取字段逐步扩展（Q-178）
+  description: 每条草稿写类别、内容（做了什么、使用的工具、结果）、依据的原文片段、与已有事实的关系（新增、补充已有、更正或限定已有）及关联的已有事实。原文没有的项留空并列为待追问的点，不补细节；可能重复的标出。编造请求单列给顾问并提示 PS 不能写背景事实中没有的经历；给顾问的提问和请求单列为“给你的事项”。草稿经顾问逐条确认后，新增的经“录入背景事实”保存，其余经“更正背景事实”保存。成绩只从上传的成绩文件读，粘贴文本中口述的成绩不提取、不更新原有成绩；前期以雅思成绩单示范：读考试类别、听说读写四个单项和总分、考试日期、签发日期、成绩单编号，日期统一为年-月-日；姓名、出生日期、证件号等个人信息不读。已有同一成绩项的，草稿并排给出新旧分数和考试日期，新成绩单考试日期更早或总分没提高的标“可能传错了文件”；同一成绩项只留一条，以最近上传的为准。提取字段逐步扩展
   capability: cap.apply.background_facts
   executor: ai
   acts_on: obj.apply.student
@@ -588,7 +588,7 @@ activities:
     - {attribute: 背景事实.出处, meaning: 从原文提取的提供}
     - {attribute: 背景事实.依据, meaning: 从原文提取的提供}
   post:
-    effect: 更正已有事实并保留更正记录，记下更正所依据的原文（Q-239）
+    effect: 更正已有事实并保留更正记录，记下更正所依据的原文
     creates: [obj.apply.background_fact_correction]
     writes: [背景事实.内容, 背景事实.分值, 背景事实.出处, 更正记录.更正时间, 更正记录.旧内容, 更正记录.新内容, 背景事实.依据]
     emits: [evt.apply.background_fact_changed]
@@ -652,7 +652,7 @@ activities:
 - id: act.apply.upload_student_edit
   name: 上传学生自改稿
   status: active
-  description: 学生在微信发回的稿件格式不定（纯文本、docx、pdf 等），解析出的正文先给顾问核对（Q-147、Q-177）。同样要检查：系统按“稿件计数算法”从正文计数后进入检查（Q-178）。学生确认这一稿不需要再改，它就作为最终稿
+  description: 学生在微信发回的稿件格式不定（纯文本、docx、pdf 等），解析出的正文先给顾问核对。同样要检查：系统按“稿件计数算法”从正文计数后进入检查。学生确认这一稿不需要再改，它就作为最终稿
   capability: cap.apply.writing
   executor: human
   acts_on: obj.apply.application
@@ -670,7 +670,7 @@ activities:
     writes: [PS 版本.版本号, PS 版本.来源, PS 版本.原始文件, PS 版本.语言, PS 版本.正文, PS 版本.词数, PS 版本.字符数, PS 回答.序号, PS 回答.回答正文, PS 回答.词数]
     fixed: {PS 版本.来源: 学生自改, PS 版本.语言: 英文}
     emits: [evt.apply.ps_version_created, evt.apply.ps_counts_recorded]
-  refs: [US-0705-AC4, US-0705-AC5, BR-16, BR-36, B13, Q-095, Q-126, Q-240]
+  refs: [US-0705-AC4, US-0705-AC5, BR-16, BR-36, B13, Q-095, Q-126, Q-240, Q-147, Q-177, Q-178]
 
 - id: act.apply.upload_manual_draft
   name: 上传手动稿件
@@ -698,7 +698,7 @@ activities:
 - id: act.apply.check_ps
   name: 检查 PS
   status: active
-  description: 长度按记录的词数上限和字符数上限检查，超出即不合格。结论体现为版本状态，不是检查意见，不能驳回；计数与网申系统不一致时由用户反馈新需求（Q-178）。内容检查另见“检查 PS 内容”
+  description: 长度按记录的词数上限和字符数上限检查，超出即不合格。结论体现为版本状态，不是检查意见，不能驳回；计数与网申系统不一致时由用户反馈新需求。内容检查另见“检查 PS 内容”
   capability: cap.apply.writing
   executor: system
   acts_on: obj.apply.ps_version
@@ -709,7 +709,7 @@ activities:
     effect: 得出是否超长，版本随之为检查合格或检查不合格；长度要求不可用时停在待检查
     writes: [fact.apply.ps_over_limit]
     emits: [evt.apply.ps_checked]
-  refs: [US-0706, US-0706-AC5, BR-17, BR-36, C, B7, Q-077, B11, Q-092, Q-126]
+  refs: [US-0706, US-0706-AC5, BR-17, BR-36, C, B7, Q-077, B11, Q-092, Q-126, Q-178]
 
 - id: act.apply.check_ps_content
   name: 检查 PS 内容
@@ -788,12 +788,12 @@ activities:
   executor: human
   acts_on: obj.apply.ps_version
   execution_level: 仅人工
-  pre: 已记学生核对确认；申请.还没递交 = 是（Q-189）
+  pre: 已记学生核对确认；申请.还没递交 = 是
   pre_check: {"all": [["PS 版本.学生核对确认", "已录入"], ["申请.还没递交", "=", "是"]]}
   post:
     effect: 记错时撤销，清空核对日期，留下撤销记录
     writes: [PS 版本.学生核对确认]
-  refs: [US-0703, Q-180]
+  refs: [US-0703, Q-180, Q-189]
 
 - id: act.apply.record_final_confirmation
   name: 记录学生最终确认
@@ -804,7 +804,7 @@ activities:
   confirmed_by: term.apply.t01
   acts_on: obj.apply.ps_version
   execution_level: 仅人工
-  pre: PS 版本.状态 = 检查合格；PS 版本.是当前版本 = 是；申请.还没递交 = 是（已放弃的要先恢复，Q-255）
+  pre: PS 版本.状态 = 检查合格；PS 版本.是当前版本 = 是；申请.还没递交 = 是（已放弃的要先恢复）
   pre_check: {"all": [["PS 版本.状态", "=", "检查合格"], ["PS 版本.是当前版本", "=", "是"], ["申请.还没递交", "=", "是"]]}
   post:
     effect: 这一版成为学生已最终确认的版本
@@ -828,7 +828,7 @@ activities:
 - id: act.apply.recheck_ps
   name: 重新检查 PS
   status: active
-  description: 按当前要求重新检查 PS 当前版本，待检查的按“检查 PS”的规则判定。仅本次解析失败或再次核实相同值不触发重查（Q-180、Q-215）
+  description: 按当前要求重新检查 PS 当前版本，待检查的按“检查 PS”的规则判定。仅本次解析失败或再次核实相同值不触发重查
   capability: cap.apply.writing
   executor: system
   acts_on: obj.apply.ps_version
@@ -836,7 +836,7 @@ activities:
   pre: PS 版本.是当前版本 = 是；申请.还没递交 = 是（已递交的不重查）
   pre_check: {"all": [["PS 版本.是当前版本", "=", "是"], ["申请.还没递交", "=", "是"]]}
   post:
-    effect: 超长的改为检查不合格，原已最终确认的最终确认作废，提醒顾问；检查不合格而不再超长的恢复为检查合格，学生核对确认保留，作废的最终确认不自动恢复（Q-261）。其余没超长的、长度要求不可用的保持不变
+    effect: 超长的改为检查不合格，原已最终确认的最终确认作废，提醒顾问；检查不合格而不再超长的恢复为检查合格，学生核对确认保留，作废的最终确认不自动恢复。其余没超长的、长度要求不可用的保持不变
     writes: [fact.apply.ps_over_limit]
     emits: [evt.apply.ps_checked, {event: evt.apply.ps_final_confirmation_voided, when: 原已最终确认的版本变为超长}]
   refs: [BR-17, US-0706, US-0706-AC9, Q-180, Q-215, Q-261]
@@ -863,7 +863,7 @@ activities:
 - id: act.apply.draft_school_email
   name: 起草学校邮件
   status: active
-  description: AI 起草，顾问发送，系统不发送。网申递交后仍能修改的，顾问同时在网申系统补充；不能修改的，只发邮件（Q-281）。补充成绩属于既有事实说明，不需要先取得客户决定
+  description: AI 起草，顾问发送，系统不发送。网申递交后仍能修改的，顾问同时在网申系统补充；不能修改的，只发邮件。补充成绩属于既有事实说明，不需要先取得客户决定
   capability: cap.apply.change_alert
   executor: ai
   acts_on: obj.apply.application

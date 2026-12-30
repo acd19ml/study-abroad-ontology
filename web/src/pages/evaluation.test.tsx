@@ -42,18 +42,46 @@ test("questions are listed by type, and the reasons AI could not answer narrow t
   expect(screen.queryByText("问二")).toBeNull();
 });
 
-test("an answer judged wrong needs a reason", async () => {
-  serve((m, p) => p.startsWith("/api/runs?view=spot") ? { runs: [{ id: "r1", question: "问一", topic: "cap.a", spot: null }, { id: "r2", question: "问二", topic: null, spot: { passed: false, note: "少一项" } }] } : { ok: true });
-  page("/observe/spot");
+const ROWS = [{ id: "r1", question: "问一", topic: "cap.a", spot: null }, { id: "r2", question: "问二", topic: null, spot: { passed: false, note: "少一项" } }];
+
+test("the spot-check list only shows results and leads to the run, where the answer can be read", async () => {
+  serve((_, p) => p.startsWith("/api/runs?view=spot") ? { runs: ROWS } : { ok: true });
+  page("/observe/spot?since=2026-12-20&until=2026-12-26&batch=2");
   expect(await screen.findByText("这一批还有 1 条")).toBeTruthy();
   const [one, two] = screen.getAllByTestId("spot");
+  expect(one.textContent).toContain("未判断");
   expect(two.textContent).toContain("错在：少一项");
-  await userEvent.click(within(one).getByText("答错"));
+  expect(screen.queryByRole("radio")).toBeNull();
+  expect(within(one).getByRole("link", { name: "问一" }).getAttribute("href")).toBe("/observe/runs/r1?spot=2&since=2026-12-20&until=2026-12-26");
+});
+
+test("an answer is judged on its run page, wrong ones with a reason, then the next one follows", async () => {
+  let rows: any[] = ROWS;
+  serve((m, p, body) => {
+    if (m === "POST") rows = [{ ...ROWS[0], spot: body }, ROWS[1]];
+    return p.startsWith("/api/runs?view=spot") ? { runs: rows } : p.startsWith("/api/runs/r") && m === "GET" ? { ...RUN, id: p.split("/").at(-1), feedback: [], case: null } : { ok: true };
+  });
+  page("/observe/runs/r1?spot=2&since=2026-12-20&until=2026-12-26");
+  const card = within(await screen.findByTestId("judge"));
+  expect(await card.findByText("第 1 / 2 条")).toBeTruthy();
+  expect(calls.some((c) => c.path === "/api/runs?view=spot&since=2026-12-20&until=2026-12-26&batch=2")).toBe(true);
+  await userEvent.click(card.getByText("答错"));
   expect(calls.some((c) => c.method === "POST")).toBe(false);
-  expect(within(one).getByRole("button", { name: /确\s*定/ }).hasAttribute("disabled")).toBe(true);
-  await userEvent.type(within(one).getByLabelText("错在哪里"), "应为两封");
-  await userEvent.click(within(one).getByRole("button", { name: /确\s*定/ }));
+  expect(card.getByRole("button", { name: /确\s*定/ }).hasAttribute("disabled")).toBe(true);
+  await userEvent.type(card.getByLabelText("错在哪里"), "应为两封");
+  await userEvent.click(card.getByRole("button", { name: /确\s*定/ }));
   await waitFor(() => expect(calls.find((c) => c.method === "POST")).toMatchObject({ path: "/api/runs/r1/evaluation", body: { passed: false, note: "应为两封" } }));
+  expect(await card.findByText(/错在：应为两封/)).toBeTruthy();
+  await userEvent.click(card.getByRole("link", { name: "下一条" }));
+  expect(await screen.findByText("第 2 / 2 条")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "回到这一批" }).getAttribute("href")).toBe("/observe/spot?since=2026-12-20&until=2026-12-26&batch=2");
+});
+
+test("a run opened from elsewhere is not up for judging", async () => {
+  serve((_, p) => p === "/api/runs/r1" ? { ...RUN, feedback: [], case: null } : { ok: true });
+  page("/observe/runs/r1");
+  expect(await screen.findByText("不能。")).toBeTruthy();
+  expect(screen.queryByTestId("judge")).toBeNull();
 });
 
 const CHOICES = { types: ["cap.a"], impacts: [{ key: "high", name: "高", means: "误事" }, { key: "low", name: "低", means: "不误事" }], behaviors: [{ key: "answer", name: "回答" }, { key: "decline", name: "说明答不了" }],

@@ -59,7 +59,8 @@ common:   # 有编号前缀的节点共有；记录属性、状态和采集的�
     type: items
     required: true
     meaning: 出处，说明这项定义依据哪条需求或业务陈述
-    how: 写编号，不抄内容；至少一条
+    how: 写编号，不抄内容；至少一条。编号只写在这里，不写在说明、条件、效果等文字中
+    pattern: '\b(Q|US|BR|OQ|NFR|GS|EX)-\d[\w-]*'
     example: '[BR-34, US-1102, Q-180]'
   description:
     type: text

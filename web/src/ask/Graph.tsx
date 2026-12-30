@@ -8,7 +8,7 @@ import { BaseEdge, Handle, MarkerType, Panel, Position, ReactFlow, useReactFlow,
 import "@xyflow/react/dist/style.css";
 import { Button, Empty, Space, Tag, Typography } from "antd";
 import { ACTOR_STYLE, kindStyle, mainRelation, relationColor } from "../model/kinds";
-import { phrase, seconds, useNames } from "./steps";
+import { phrase, technical, seconds, useNames } from "./steps";
 import { curve, group, H, layout, ownerId, SMALL, W, type Box, type Link, type XY } from "./layout";
 
 export type GNode = { id: string; kind?: string | null; name: string; step: number; used?: boolean };
@@ -174,8 +174,8 @@ export function Graph({ nodes, edges, steps, selection, onSelect, showUnused, on
           return (
             <li key={s.step} data-testid={`gstep-${s.step}`} data-hl={String(hl)} title={st.label}
               className={`gstep${hl ? " gstep-hl" : ""}${s.actor === "AI" ? " gstep-ai" : ""}${s.running ? " gstep-live" : ""}`} onClick={() => onSelect({ step: s.step })}>
-              <i aria-hidden style={{ background: st.background, color: st.color }}>{st.icon}</i><span>{phrase(s, name)}
-              {detailed ? <small>{s.actor !== "AI" && ` · ${s.label}`}{s.args ? <code> {JSON.stringify(s.args)}</code> : null}
+              <i aria-hidden style={{ background: st.background, color: st.color }}>{st.icon}</i><span>{detailed ? technical(s, name) : phrase(s, name)}
+              {detailed ? <small>{s.args ? <code> {JSON.stringify(s.args)}</code> : null}
                 {s.ms !== undefined && ` · ${s.ms} ms`}{s.cost !== undefined && ` · ¥${s.cost.toFixed(4)}`}</small>
                 : s.actor === "AI" && s.ms !== undefined && <small> {seconds(s.ms)}</small>}
               {s.ret && returns?.[s.ret] !== undefined && <Returned v={returns[s.ret]} />}</span>

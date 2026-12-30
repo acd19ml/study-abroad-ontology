@@ -692,6 +692,14 @@ def main():
     # 1 结构
     for m in metamodel.violations(yaml.safe_load(METAMODEL.read_text(encoding="utf-8")), metamodel.load_model()):
         err("元模型", m)
+    source = re.compile(yaml.safe_load(METAMODEL.read_text(encoding="utf-8"))["common"]["refs"]["pattern"])
+    asked = "\n".join(p.read_text(encoding="utf-8") for p in QUESTIONS)
+    for line in GLOSSARY.read_text(encoding="utf-8").partition("## Language")[2].splitlines():
+        for r in source.finditer(line):
+            if not line.startswith("出处："):
+                err("出处", f"GLOSSARY.md 的说明文字写了出处编号 {r[0]}：写在单独一行“出处：”")
+            elif r[1] == "Q" and not re.search(rf"^#+ {r[0]}\b", asked, re.M):
+                err("出处", f"GLOSSARY.md 的出处 {r[0]} 在 questions.md 及其归档中不存在")
     for e in els.values():
         if not ID_RE.match(e["id"]):
             err("结构", f"ID 格式不符：{e['id']}")

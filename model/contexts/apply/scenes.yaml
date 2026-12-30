@@ -15,23 +15,23 @@ scenes:
       tradeoff: 尊重客户选择；达标判断保持未达标，PS 准备顺序排在已达标项目之后
       selection: human
       chosen_by: term.apply.t42
-      guidance: 顾问说明没有达到的条件和仍申请的风险后，客户仍想申请的选这一项；AI 不替客户选（Q-290）
-      refs: [BR-07, US-0506, B3, Q-062]
+      guidance: 顾问说明没有达到的条件和仍申请的风险后，客户仍想申请的选这一项；AI 不替客户选
+      refs: [BR-07, US-0506, B3, Q-062, Q-290]
     - id: plan.apply.stop_applying
       name: 不申请
       status: active
       tradeoff: 记为放弃，与中途放弃相同，以后可以恢复；达标判断不变
       selection: human
       chosen_by: term.apply.t42
-      guidance: 顾问说明没有达到的条件和仍申请的风险后，客户不想再申请的选这一项；AI 不替客户选（Q-290）
-      refs: [BR-07, BR-20, US-0506-AC1, US-0709-AC3, Q-116]
+      guidance: 顾问说明没有达到的条件和仍申请的风险后，客户不想再申请的选这一项；AI 不替客户选
+      refs: [BR-07, BR-20, US-0506-AC1, US-0709-AC3, Q-116, Q-290]
   refs: [BR-07, US-0506, B6, Q-061, Q-062]
 
 - id: scn.apply.student_edit_failed
   name: 学生自改稿未通过规则检查
   status: active
   about: obj.apply.ps_version
-  description: 不在发布 1：发布 1 没有 AI 起草，只剩学生再改或顾问手动上传一条路，稿件按检查不合格等新版本；发布 2 有了 AI 起草后启用（Q-190）
+  description: 不在发布 1：发布 1 没有 AI 起草，只剩学生再改或顾问手动上传一条路，稿件按检查不合格等新版本；发布 2 有了 AI 起草后启用
   plans:
     - id: plan.apply.ai_revises
       name: AI 起草修改版
@@ -39,17 +39,17 @@ scenes:
       tradeoff: 由顾问交学生确认
       selection: human
       chosen_by: term.apply.t01
-      guidance: 顾问在微信中问学生由谁改；学生希望顾问这边改的选这一项（Q-290）
-      refs: [US-0705-AC7, Q-095]
+      guidance: 顾问在微信中问学生由谁改；学生希望顾问这边改的选这一项
+      refs: [US-0705-AC7, Q-095, Q-290]
     - id: plan.apply.student_reedits
       name: 学生自己再改
       status: active
       tradeoff: 发回后作为新版本上传并再次检查
       selection: human
       chosen_by: term.apply.t01
-      guidance: 顾问在微信中问学生由谁改；学生想自己再改的选这一项（Q-290）
-      refs: [US-0705-AC7, Q-095]
-  refs: [US-0705-AC7, BR-36, B13, Q-095]
+      guidance: 顾问在微信中问学生由谁改；学生想自己再改的选这一项
+      refs: [US-0705-AC7, Q-095, Q-290]
+  refs: [US-0705-AC7, BR-36, B13, Q-095, Q-190]
 
 
 # ---------- 停用（Q-281）：只有一条正确做法，改由业务活动和规则表达 ----------
@@ -87,14 +87,14 @@ scenes:
       status: deprecated
       tradeoff: 写稿要兼顾两个值（见起草 PS），稿件可能写得更短
       selection: human
-      guidance: 暂时无法判断哪个值正确时选这一项；不一定要裁决哪个值正确（Q-190）
-      refs: [BR-31, US-0403-AC4]
+      guidance: 暂时无法判断哪个值正确时选这一项；不一定要裁决哪个值正确
+      refs: [BR-31, US-0403-AC4, Q-190]
     - id: plan.apply.update_correction
       name: 核实后更新手动修正
       status: deprecated
       tradeoff: 之后按更新后的手动修正检查；网申的值与官网一致时，下次同步不再报冲突
       selection: human
-      guidance: 顾问在网申系统核实了当前的值时选这一项：按网申的值更新手动修正（带备注），同时记人工确认；冲突记录保留。网申的值已与官网一致的，手动修正也改成这个值，不另设删除手动修正（Q-190）
+      guidance: 顾问在网申系统核实了当前的值时选这一项：按网申的值更新手动修正（带备注），同时记人工确认；冲突记录保留。网申的值已与官网一致的，手动修正也改成这个值，不另设删除手动修正
       refs: [BR-31, US-0404, US-0403-AC4, Q-190]
   refs: [BR-31, US-0403-AC4, B11, Q-092]
 
@@ -190,7 +190,7 @@ rules:
   name: 启用：保留冲突，暂不裁决
   status: deprecated
   use: enable
-  condition: 冲突还没人工确认时即列出，由顾问选（Q-190）
+  condition: 冲突还没人工确认时即列出，由顾问选
   check: ["冲突记录.人工确认", "未录入"]
   result: plan.apply.keep_both
   refs: [BR-31, US-0403-AC4, Q-190]
@@ -199,7 +199,7 @@ rules:
   name: 启用：核实后更新手动修正
   status: deprecated
   use: enable
-  condition: 冲突还没人工确认时即列出，由顾问选（Q-190）
+  condition: 冲突还没人工确认时即列出，由顾问选
   check: ["冲突记录.人工确认", "未录入"]
   result: plan.apply.update_correction
   refs: [BR-31, US-0404, Q-190]

@@ -41,7 +41,7 @@ ELEMENTS = [
     {"id": "term.t.two", "name": "丙物", "definition": "GLOSSARY.md", "maps_to": "obj.t.other"},
 ]
 MAPS = [{"from": "plan.t.close", "to": ["tool.t.close"], "kind": "plan_tool"}]
-GLOSSARY = "## 词\n\n**术语甲**:\n术语甲的定义，写在词汇表里。\n别名：别名甲\n\n**丙物**:\n丙物的定义。\n"
+GLOSSARY = "## 词\n\n**术语甲**:\n术语甲的定义，写在词汇表里。\n别名：别名甲\n出处：Q-7、Q-8\n\n**丙物**:\n丙物的定义。\n"
 
 
 @pytest.fixture(scope="module")
@@ -84,6 +84,17 @@ def test_describe_gives_names_meanings_value_labels_sources_and_glossary_definit
     assert amount["meaning"] == "甲单的金额" and amount["refs"] == ["Q-2"]
     assert term["definition"] == "术语甲的定义，写在词汇表里。\n别名：别名甲"
     assert r["missing"] == [{"id": "obj.t.nope", "why": "找不到"}]
+
+
+def test_the_sources_of_a_term_are_listed_apart_from_its_definition(sem):
+    term = sem.describe(["term.t.one"], version="v1")["items"]["term.t.one"]
+    assert "Q-7" not in term["definition"]
+    assert term["refs"] == ["Q-7", "Q-8"]
+
+
+def test_a_member_without_its_own_source_has_that_of_its_object(sem):
+    """元模型：属性不写出处的，与所属对象相同。"""
+    assert sem.describe(["obj.t.order/kind"], version="v1")["items"]["obj.t.order/kind"]["refs"] == ["Q-1"]
 
 
 def test_describe_never_falls_back_to_the_loaded_version(sem):

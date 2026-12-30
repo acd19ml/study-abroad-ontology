@@ -13,14 +13,15 @@ export function useNames(nodes: GNode[] = [], instances: Record<string, string> 
 export function phrase(s: GStep, name: NameOf): string {
   const a = (s.args ?? {}) as Record<string, any>;
   const q = (v: unknown) => (v ? `“${v}”` : "");
+  const it = a.编号 ?? a.id;  // 以前的工具叫 id
   const type = (v: unknown) => name(v) ?? (typeof v === "string" ? v : "");
   switch (s.label) {
     case "search_definition": return `查找定义${q(a.关键词)}`;
-    case "read_definition": return `读取${q(name(a.id)) || "定义"}`;
-    case "explore_relations": return `查看${q(name(a.id))}的关联`;
+    case "read_definition": return `读取${q(name(it)) || "定义"}`;
+    case "explore_relations": return `查看${q(name(it))}的关联`;
     case "run_query": return `查询${q(a.查询)}`;
     case "filter_objects": return `${a.分组 ? "统计" : "列出"}${type(a.对象)}`;
-    case "evaluate_assumption": return `按假设判断${q(name(a.id))}`;
+    case "evaluate_assumption": return `按假设判断${q(name(it))}`;
     case "show_component": return `显示${q(a.组件)}`;
     case "思考": case "决定下一步": case "理解问题": return "思考";
     case "写回答": return "写回答";
@@ -40,6 +41,9 @@ export function phrase(s: GStep, name: NameOf): string {
   }
 }
 
+/** 观测台的说法：工具写它的名称，与设计文档、系统提示一致；大模型的步骤照旧。 */
+export const technical = (s: GStep, name: NameOf) => (s.actor === "AI" ? phrase(s, name) : s.label);
+
 export const seconds = (ms: number) => (ms < 1000 ? "不到 1 秒" : `${Math.round(ms / 1000)} 秒`);
 
 /** 引用的来源怎么称呼：返回中有中文名的项用项名，否则用读的那个元素的名称。 */
@@ -47,5 +51,6 @@ export function sourceName(ref: string, steps: GStep[], name: NameOf): string {
   const [tid, ...path] = ref.split("."), last = path.at(-1) ?? "";
   if (/[\u4e00-\u9fff]/.test(last)) return last;
   const s = steps.find((x) => x.ret === tid);
-  return name((s?.args as Record<string, unknown> | undefined)?.id) ?? "依据";
+  const a = s?.args as Record<string, unknown> | undefined;
+  return name(a?.编号 ?? a?.id) ?? "依据";
 }

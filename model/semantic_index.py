@@ -53,6 +53,12 @@ def glossary(text: str) -> dict[str, str]:
             for m in re.finditer(r"^\*\*(.+?)\*\*[:：]\s*\n(.+?)(?:\n\s*\n|\Z)", text, flags=re.S | re.M)}
 
 
+def _definition(text: str) -> tuple[str, list[str]]:
+    """定义中单独一行的“出处：…”取出来，作为术语的出处（Q-334）。"""
+    refs = re.search(r"^出处：(.+)$", text, flags=re.M)
+    return re.sub(r"\n?^出处：.+$", "", text, flags=re.M).strip(), re.findall(r"[\w-]+", refs[1]) if refs else []
+
+
 def _values(vs) -> dict[str, str]:
     """取值：带编号的写成 编号 -> 名称；只有名称的，编号即名称。"""
     out = {}
@@ -64,10 +70,11 @@ def _values(vs) -> dict[str, str]:
     return out
 
 
-def _node(e: dict, kind: str, owner: str | None = None) -> dict:
+def _node(e: dict, kind: str, owner: str | None = None, refs: list | None = None) -> dict:
+    """refs：成员没有写自己的出处时，用所属元素的（元模型）。"""
     n = {"kind": kind, "name": e.get("name", ""), "aliases": [], "owner": owner,
          "fields": {k: v for k, v in e.items() if k not in STRUCTURAL and v not in (None, "", [], {})},
-         "refs": list(e.get("refs") or [])}
+         "refs": list(e.get("refs") or refs or [])}
     if e.get("values"):
         n["values"] = _values(e["values"])
     return n
@@ -110,23 +117,24 @@ def build(els: dict[str, dict], glossary_text: str = "", maps: list[dict] | None
         if e.get("executor"):
             nodes[i]["fields"]["executor"] = executors[e["executor"]]
         if kind == "业务术语" and e.get("definition") == "GLOSSARY.md":
-            nodes[i]["fields"]["definition"] = defs.get(e["name"], "")
+            nodes[i]["fields"]["definition"], where = _definition(defs.get(e["name"], ""))
+            nodes[i]["refs"] += [r for r in where if r not in nodes[i]["refs"]]
         for a in e.get("attributes") or []:
             m = f"{i}/{a['key']}"
-            nodes[m], node_of[m] = _node(a, "记录属性", owner=i), "attribute"
+            nodes[m], node_of[m] = _node(a, "记录属性", owner=i, refs=e.get("refs")), "attribute"
             todo.append((m, a))
         st = e.get("states")
         if st:
             m = f"{i}/{st.get('key', 'status')}"
-            nodes[m] = _node({"name": "状态", **{k: v for k, v in st.items() if k != "key"}}, "状态", owner=i)
+            nodes[m] = _node({"name": "状态", **{k: v for k, v in st.items() if k != "key"}}, "状态", owner=i, refs=e.get("refs"))
             node_of[m] = "state"
             todo.append((m, st))
         for p in e.get("plans") or []:
-            nodes[p["id"]], node_of[p["id"]] = _node(p, "方案", owner=i), "plan"
+            nodes[p["id"]], node_of[p["id"]] = _node(p, "方案", owner=i, refs=e.get("refs")), "plan"
             todo.append((p["id"], p))
         for x in e.get("extension_points") or []:  # 扩展点：所属对象的成员节点，编号是自己的 ext.*
             if x.get("status", "active") == "active":
-                nodes[x["id"]], node_of[x["id"]] = _node(x, "扩展点", owner=i), "extension"
+                nodes[x["id"]], node_of[x["id"]] = _node(x, "扩展点", owner=i, refs=e.get("refs")), "extension"
                 todo.append((x["id"], x))
     # 别名：术语自己的别名；术语对应的元素以术语名和术语的别名为别名
     for i, e in els.items():

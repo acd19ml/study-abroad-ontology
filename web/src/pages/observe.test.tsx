@@ -76,8 +76,17 @@ test("a run detail shows unused nodes by default, costs per step, and replays up
   await userEvent.click(screen.getByRole("button", { name: "从第 1 步看" }));
   await userEvent.click(screen.getByRole("button", { name: "下一步" }));
   expect(screen.getByTestId("replay").textContent).toContain("第 2 / 4 步");
+  expect(within(screen.getByTestId("replay")).getByText("judge")).toBeTruthy();  // 工具写它的名称
   expect(screen.queryByTestId("gnode-n2")).toBeNull();
   expect(screen.queryByTestId("gstep-3")).toBeNull();
+});
+
+test("the console names a tool by its own name, not by a description", async () => {
+  serve((m, p) => (p === "/api/runs/r1" ? [200, { ...DETAIL, steps: [{ step: 1, actor: "读取", tool: "read_definition", label: "read_definition", ms: 10, elements: ["n1"], ret: "t1", args: { 编号: "n1" } }] }] : [404, {}]));
+  page("/observe/runs/r1");
+  await userEvent.click(await screen.findByRole("button", { name: "从第 1 步看" }));
+  expect(screen.getByTestId("replay").textContent).toContain("工具调用read_definition10 毫秒");
+  expect(screen.getByTestId("gstep-1").textContent).toContain("⌕read_definition");
 });
 
 test("the original text and who asked are shown only after giving a reason", async () => {

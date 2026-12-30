@@ -59,7 +59,7 @@ rules:
   status: active
   use: constraint
   applies_to: act.apply.sync_official_site
-  condition: 该要求项已由顾问核对，或已有手动修正记录；有长度上限的手动修正记录时，PS 长度要求确定程度也不再登记（Q-254）
+  condition: 该要求项已由顾问核对，或已有手动修正记录；有长度上限的手动修正记录时，PS 长度要求确定程度也不再登记
   check: {"any": [{"exists": "项目要求.要求项出处", "where": {"all": [["要求项出处.要求项", "=", {"ref": "参数.要求项"}], ["要求项出处.核实方式", "=", "顾问核对"]]}}, {"exists": "项目要求.手动修正记录", "where": {"any": [["手动修正记录.修正的要求项", "=", {"ref": "参数.要求项"}], ["参数.要求项", "=", {"member": "项目要求.PS 长度要求确定程度"}]]}}]}
   params: {"要求项": {"by": "调用方输入"}}
   result: deny
@@ -101,7 +101,7 @@ rules:
   check: ["参数.网申系统中核实的值", "未录入"]
   params: {"网申系统中核实的值": {"by": "调用方输入"}}
   result: deny
-  description: 没有核实就不能确认，冲突留在待处理（Q-281）
+  description: 没有核实就不能确认，冲突留在待处理
   refs: [US-0403-AC4, Q-225, Q-234, Q-281]
 
 - id: rule.apply.min_condition_official_only
@@ -190,8 +190,8 @@ rules:
   applies_to: obj.apply.program_recommendation
   condition: 给客户的申请时间表
   check: {"among": "申请", "include": ["申请.还没递交", "=", "是"], "order": [{"key": "申请批次.截止日期"}]}
-  result: 按目标批次的截止日期排序并显示剩余天数；与 PS 准备顺序是两回事（Q-181）
-  refs: [US-0503, US-0507-AC2, B5]
+  result: 按目标批次的截止日期排序并显示剩余天数；与 PS 准备顺序是两回事
+  refs: [US-0503, US-0507-AC2, B5, Q-181]
 
 - id: rule.apply.checklist_before_submit
   name: 不是待递交不得记已递交
@@ -271,7 +271,7 @@ rules:
   condition: PS 版本.状态 为 检查合格 或 学生已最终确认，且 PS 版本.是否超长 = 是
   check: {"all": [["PS 版本.状态", "in", ["检查合格", "学生已最终确认"]], ["PS 版本.是否超长", "=", "是"]]}
   result: deny
-  description: 不变量：约束的是检查的结果，不是能否检查。超长稿照常检查，结果只能是不合格；拒绝的是判为合格，任何活动执行后都不得出现超长而合格或已最终确认的版本（Q-255）。两项上限超出任一项都算超长。不能因“规则太死”改判（Q-144）
+  description: 不变量：约束的是检查的结果，不是能否检查。超长稿照常检查，结果只能是不合格；拒绝的是判为合格，任何活动执行后都不得出现超长而合格或已最终确认的版本。两项上限超出任一项都算超长。不能因“规则太死”改判
   refs: [BR-17, Q-111, US-0706-AC2, US-0706-AC4, B7, Q-077, Q-144, Q-255]
 
 - id: rule.apply.score_needs_file
@@ -295,7 +295,7 @@ rules:
     词数：按空白（空格、换行、制表符，以及不换行空格、全角空格）切分，连续的非空白字符算一个词；连字符词（如 well-known）、缩写（如 e.g.）、带标点的词各算一个；连续的中文算一个词。
     字符数：计全部字符，含空格和标点，换行算一个字符（Windows 换行也算一个），首尾空白不计；表情符号等特殊字符看到一个算一个。按要点分别作答的，每个回答分别计数，全文为各回答之和。
     关键例子：“My well-known interest, e.g. finance.” 为 5 词、37 字符。与某家网申系统的计数不一致时，由用户反馈新需求
-  description: 采用通用文本框计数的做法；部分网申系统直接上传 PDF，计数方式无从得知，同样按本算法（Q-178）
+  description: 采用通用文本框计数的做法；部分网申系统直接上传 PDF，计数方式无从得知，同样按本算法
   refs: [BR-40, US-0705-AC5, US-0706-AC4, B15, Q-178, Q-188]
 
 - id: rule.apply.by_applicant

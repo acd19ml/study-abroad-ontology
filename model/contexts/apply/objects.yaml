@@ -8,7 +8,7 @@ objects:
 - id: obj.apply.school
   name: 学校
   status: active
-  description: 开设申请项目的院校。国家或地区、英文名称是学校的属性，不在每个项目上重复（Q-176）。
+  description: 开设申请项目的院校。国家或地区、英文名称是学校的属性，不在每个项目上重复。
   identity: [学校名称]
   extension_points:
     - id: ext.apply.site_list
@@ -16,7 +16,7 @@ objects:
       status: active
       varies_by: 学校
       serves: [act.apply.sync_official_site]
-      meaning: 取得该校官网项目列表中各项目的名称和入口页，只包括事先为该校指定范围内的页面，不由大模型判断（Q-214、Q-236）
+      meaning: 取得该校官网项目列表中各项目的名称和入口页，只包括事先为该校指定范围内的页面，不由大模型判断
       input: {学校: 学校}
       output: {列表中的项目: [申请项目]}
       on_failure: 项目列表取不到或对不上时，不更新项目列表，也不据此推断项目已消失
@@ -26,7 +26,7 @@ objects:
       status: active
       varies_by: 学校
       serves: [act.apply.query_requirement, act.apply.sync_official_site]
-      meaning: 找齐一个项目的官网页面（含沿预先指定的链接路径发现的页面），逐项取得要求和出处，每个申请季及分支一条项目要求。对不上或取不到的项列出原因和页面。同页发布多个申请季的，申请批次、出处和待核对项按申请季分开（Q-248）。同样的页面每次结果相同，不由大模型判断（Q-214、Q-236）
+      meaning: 找齐一个项目的官网页面（含沿预先指定的链接路径发现的页面），逐项取得要求和出处，每个申请季及分支一条项目要求。对不上或取不到的项列出原因和页面。同页发布多个申请季的，申请批次、出处和待核对项按申请季分开。同样的页面每次结果相同，不由大模型判断
       input: {学校: 学校, 申请项目: 申请项目}
       output: {学校: 学校, 申请项目: 申请项目, 项目要求: [项目要求], 申请批次: [申请批次], 最低申请条件项: [最低申请条件项], 语言成绩要求: [语言成绩要求], 文书要求: [文书要求], 材料要求: [材料要求], 要求项出处: [要求项出处], 待核对项: [待核对项]}
       on_failure: 无法确定的页面由后台维护人员补充，受影响的要求项列为待核对并提醒顾问；读不出申请季或分支（无法定位项目要求）时，这个项目的要求全部保持不变；取不到的值只列为待核对。规则对不上时不转 AI
@@ -64,7 +64,8 @@ objects:
     - key: program_name
       name: 项目名称
       type: 文本
-      meaning: 官网上的中文项目名，统一写成简体中文（Q-267）；官网没有中文名的写英文名，不翻译。同校中文名相同的，加项目代码区分
+      meaning: 官网上的中文项目名，统一写成简体中文；官网没有中文名的写英文名，不翻译。同校中文名相同的，加项目代码区分
+      refs: [Q-267]
     - key: program_name_en
       name: 项目英文名称
       type: 文本
@@ -74,8 +75,8 @@ objects:
     - key: program_page
       name: 官网页面集合
       type: 列表
-      meaning: 该项目要求所在的官网页面，包括后台指定的页面（含用户找到后补充的）和按该校规则发现的页面；用户补充的优先（Q-266）。由后台维护人员指定，AI 不自由搜索
-      refs: [US-0401-AC2, Q-179, Q-180, Q-214]
+      meaning: 该项目要求所在的官网页面，包括后台指定的页面（含用户找到后补充的）和按该校规则发现的页面；用户补充的优先。由后台维护人员指定，AI 不自由搜索
+      refs: [US-0401-AC2, Q-179, Q-180, Q-214, Q-266]
     - key: streams
       name: 分支选项
       type: 列表
@@ -91,16 +92,16 @@ objects:
     - key: offering_unit
       name: 开设学院
       type: 文本
-      meaning: 开设该项目的学院，有学系的写在学院后面，用“ · ”隔开；用官网的中文名，统一为简体中文（Q-268）；几个学院合办的都记
+      meaning: 开设该项目的学院，有学系的写在学院后面，用“ · ”隔开；用官网的中文名，统一为简体中文；几个学院合办的都记
       when_empty: 官网没写
-      refs: [US-0401-AC10, Q-266]
+      refs: [US-0401-AC10, Q-266, Q-268]
   retired_keys: [school, school_en]  # 移到“学校”对象，项目经“项目所属学校”关联（Q-176）
   refs: [US-0401, GLOSSARY]
 
 - id: obj.apply.program_requirement
   name: 项目要求
   status: active
-  description: 某项目某申请季（有分支的按分支）的官方要求，结构化记录在项目知识库中。申请季是标识的一部分，不是作用域（Q-096 G3）。官网页面尚未找齐时，受影响项待核对，不能凭空值断定官网没有要求（Q-214）。
+  description: 某项目某申请季（有分支的按分支）的官方要求，结构化记录在项目知识库中。申请季是标识的一部分，不是作用域。官网页面尚未找齐时，受影响项待核对，不能凭空值断定官网没有要求。
   identity: [申请项目, 申请季, 分支]
   extension_points:
     - id: ext.apply.ai_extract_requirement
@@ -108,11 +109,11 @@ objects:
       status: active
       serves: [act.apply.ai_extract_requirement, act.apply.sync_official_site]
       implements: rule.apply.quote_required
-      meaning: 由大模型仅从后台已指定的官网页面抽取要求项，每项附来源页面和引文；找不到的不给值（Q-179、Q-266）
+      meaning: 由大模型仅从后台已指定的官网页面抽取要求项，每项附来源页面和引文；找不到的不给值
       input: {学校: 学校, 申请项目: 申请项目}
       output: {学校: 学校, 申请项目: 申请项目, 项目要求: [项目要求], 申请批次: [申请批次], 最低申请条件项: [最低申请条件项], 语言成绩要求: [语言成绩要求], 文书要求: [文书要求], 材料要求: [材料要求], 要求项出处: [要求项出处], 待核对项: [待核对项]}
       on_failure: 这个项目的要求保持不变，并提醒顾问重新同步
-      refs: [Q-179, Q-195, Q-211, Q-214]
+      refs: [Q-179, Q-195, Q-211, Q-214, Q-266]
     - id: ext.apply.split_by_applicant
       name: 按申请人身份区分要求
       status: active
@@ -162,9 +163,9 @@ objects:
       name: PS 作答方式
       type: 枚举
       values: [{key: single, name: 一篇完整的 PS}, {key: per_point, name: 按要点分别作答}]
-      meaning: 官网对每个问题分别限定词数的（如“每题不超过 200 词”），按要点分别写回答，不是一整篇（Q-154）
+      meaning: 官网对每个问题分别限定词数的（如“每题不超过 200 词”），按要点分别写回答，不是一整篇
       when_empty: 官网没写；按一篇完整的 PS 处理
-      refs: [US-0401-AC5, US-0702-AC4, Q-205]
+      refs: [US-0401-AC5, US-0702-AC4, Q-205, Q-154]
     - key: ps_point_word_limit
       name: 每个回答的词数上限
       type: 数值
@@ -175,7 +176,7 @@ objects:
       name: PS 提交方式
       type: 枚举
       values: [{key: fill_in, name: 填入网申系统}, {key: upload, name: 单独上传文档}, {key: unspecified, name: 官网未说明}]
-      meaning: 官网查不到时记为“官网未说明”，不留空（Q-205）
+      meaning: 官网查不到时记为“官网未说明”，不留空
       refs: [US-0401-AC5, Q-205]
     - key: ps_extra
       name: PS 附带要求
@@ -198,16 +199,16 @@ objects:
     - key: ps_char_limit
       name: PS 字符数上限
       type: 数值
-      meaning: 正文不超过的字符数；官网上常常看不到，由顾问依据网申系统手动补充。稿件的字符数由系统按“稿件计数算法”计算，与某家网申系统不一致时由用户反馈新需求（Q-178）
+      meaning: 正文不超过的字符数；官网上常常看不到，由顾问依据网申系统手动补充。稿件的字符数由系统按“稿件计数算法”计算，与某家网申系统不一致时由用户反馈新需求
       when_empty: 没有字符数上限（有的学校没有）
-      refs: [US-0404-AC2, US-0706-AC4, B11, Q-111]
+      refs: [US-0404-AC2, US-0706-AC4, B11, Q-111, Q-178]
     - key: ps_limit_certainty
       name: PS 长度要求确定程度
       type: 枚举
       values: [{key: found, name: 已查明}, {key: not_found, name: 没找到限制}, {key: officially_unlimited, name: 官方明确没有限制}, {key: not_queried, name: 暂无记录}]
-      meaning: 已查明：词数上限、字符数上限或每个回答的词数上限至少记录了一项；没找到限制：查了知识库和官网都没找到，不等于没有限制；官方明确没有限制：官网写明不限；只记官网的结论，录入手动修正不改它（Q-254）；暂无记录：还没查过
+      meaning: 已查明：词数上限、字符数上限或每个回答的词数上限至少记录了一项；没找到限制：查了知识库和官网都没找到，不等于没有限制；官方明确没有限制：官网写明不限；只记官网的结论，录入手动修正不改它；暂无记录：还没查过
       when_empty: 暂无记录
-      refs: [BR-03, BR-04, US-0402-AC1, B6, Q-054]
+      refs: [BR-03, BR-04, US-0402-AC1, B6, Q-054, Q-254]
     - key: study_mode
       name: 学制与修读方式
       type: 文本
@@ -303,22 +304,22 @@ objects:
       name: 取得方式
       type: 枚举
       values: [{key: rule_parsed, name: 规则解析}, {key: ai_unverified, name: AI 抽取待核对}, {key: ai_verified, name: AI 抽取已核对}]
-      meaning: 规则解析是按该校的解析规则从页面确定性取得；该校还没有解析规则时由 AI 抽取，标待核对，顾问核对后为已核对；规则对不上页面时不用 AI 猜，这一项列为待核对（Q-179）
+      meaning: 规则解析是按该校的解析规则从页面确定性取得；该校还没有解析规则时由 AI 抽取，标待核对，顾问核对后为已核对；规则对不上页面时不用 AI 猜，这一项列为待核对
       refs: [US-0401-AC2, Q-179]
   retired_keys: [ps_prompt, deadline, source_page, verified_at, required_materials]  # 材料要求：改为单独的对象（Q-285）；文书要求：改为 PS 写作要点等（Q-153）；申请截止日期：改为按申请批次记录（Q-181）；来源、核实日期：改为按要求项记在“要求项出处”（Q-223）
-  refs: [US-0401, US-0402, US-0403, GLOSSARY]
+  refs: [US-0401, US-0402, US-0403, GLOSSARY, Q-096, Q-214]
 
 - id: obj.apply.school_source_policy
   name: 学校来源策略
   status: active
-  description: 同一学校不同官方页面对同一项要求说法不一时，以哪个页面为准；每所学校单独确定，由后台维护人员确定，顾问只读（Q-153、Q-240）
+  description: 同一学校不同官方页面对同一项要求说法不一时，以哪个页面为准；每所学校单独确定，由后台维护人员确定，顾问只读
   maintained_by: 学校配置
   identity: [学校]
   attributes:
     - key: priority
       name: 来源优先规则
       type: 文本
-      meaning: 例如城大：PS 写作要求以研究生院 Applicant Statement 页为准（Q-240）
+      meaning: 例如城大：PS 写作要求以研究生院 Applicant Statement 页为准
       refs: [US-0401-AC6, Q-240]
     - key: common_pages
       name: 学校公共页面
@@ -331,13 +332,14 @@ objects:
 - id: obj.apply.application_round
   name: 申请批次
   status: active
-  description: 某项目某申请季的一个申请批次，有自己的申请窗口；一个项目的申请往往分为多个批次（Q-181）。由官网同步取得，每项带出处。
+  description: 某项目某申请季的一个申请批次，有自己的申请窗口；一个项目的申请往往分为多个批次。由官网同步取得，每项带出处。
   identity: [项目要求, 批次名称]
   attributes:
     - key: round_name
       name: 批次名称
       type: 文本
-      meaning: 按官网写法，如 Round 1、第一轮；只按本地、非本地申请人区分截止日期的，记为两个批次，名称按官网写法，如 non-local、local（Q-235）
+      meaning: 按官网写法，如 Round 1、第一轮；只按本地、非本地申请人区分截止日期的，记为两个批次，名称按官网写法，如 non-local、local
+      refs: [Q-235]
     - key: applicant_scope
       name: 适用申请人
       type: 枚举
@@ -384,7 +386,7 @@ objects:
 - id: obj.apply.language_score_requirement
   name: 语言成绩要求
   status: active
-  description: 项目认可的一种语言考试及其要求，每种考试一条。官网原文仍保留在项目要求.语言要求；达标判断用的结构化最低值仍在最低申请条件项（Q-266）
+  description: 项目认可的一种语言考试及其要求，每种考试一条。官网原文仍保留在项目要求.语言要求；达标判断用的结构化最低值仍在最低申请条件项
   identity: [项目要求, 考试]
   attributes:
     - key: exam
@@ -410,7 +412,7 @@ objects:
 - id: obj.apply.document_requirement
   name: 文书要求
   status: active
-  description: PS 以外的一份文书的官方要求，如意向书、方向选择说明、作品集说明。PS 的要求仍在项目要求中。发布 1 只展示，并作为材料列入申请材料清单，不起草、不检查（Q-266）
+  description: PS 以外的一份文书的官方要求，如意向书、方向选择说明、作品集说明。PS 的要求仍在项目要求中。发布 1 只展示，并作为材料列入申请材料清单，不起草、不检查
   identity: [项目要求, 文书名称]
   attributes:
     - key: document_name
@@ -446,7 +448,7 @@ objects:
 - id: obj.apply.requirement_material
   name: 材料要求
   status: active
-  description: 项目要求递交的一份材料，如 PS、CV、推荐信、成绩单、语言成绩。申请材料清单按它列出，类别为 PS 的由 PS 一项代替；其他文书的写作要求另见“文书要求”（Q-241、Q-266）
+  description: 项目要求递交的一份材料，如 PS、CV、推荐信、成绩单、语言成绩。申请材料清单按它列出，类别为 PS 的由 PS 一项代替；其他文书的写作要求另见“文书要求”
   identity: [项目要求, 材料]
   attributes:
     - key: material
@@ -457,7 +459,8 @@ objects:
       name: 类别
       type: 枚举
       values: [{key: ps, name: PS}, {key: document, name: 其他文书}, {key: other, name: 其他}]
-      meaning: 取得项目要求时标出；认不出的记为其他（Q-241、Q-266）
+      meaning: 取得项目要求时标出；认不出的记为其他
+      refs: [Q-241, Q-266]
     - key: copies
       name: 份数
       type: 数值
@@ -478,7 +481,7 @@ objects:
 - id: obj.apply.manual_correction
   name: 手动修正记录
   status: active
-  description: 顾问依据网申系统对项目要求所做的修正或补充，如补充官网上没有的 PS 字符数上限。同一要求项每次修正都留一条记录，以修正时间最新的一条为准（Q-204）。
+  description: 顾问依据网申系统对项目要求所做的修正或补充，如补充官网上没有的 PS 字符数上限。同一要求项每次修正都留一条记录，以修正时间最新的一条为准。
   identity: [项目要求, 修正的要求项, 修正时间]
   attributes:
     - key: corrected_item
@@ -488,7 +491,8 @@ objects:
     - key: corrected_value
       name: 修正值
       type: 文本
-      meaning: 修正或补充后的值；检查和写稿以它为准。网申系统没有限制的记“没有限制”，该项上限随之为空（Q-254）
+      meaning: 修正或补充后的值；检查和写稿以它为准。网申系统没有限制的记“没有限制”，该项上限随之为空
+      refs: [Q-254]
     - key: source
       name: 来源
       type: 枚举
@@ -497,7 +501,8 @@ objects:
     - key: corrected_at
       name: 修正时间
       type: 时间
-      meaning: 修正的时间；同一要求项以最新的一条为准（Q-204）
+      meaning: 修正的时间；同一要求项以最新的一条为准
+      refs: [Q-204]
     - key: corrected_by
       name: 修正人
       type: 用户
@@ -508,7 +513,7 @@ objects:
 - id: obj.apply.requirement_item_source
   name: 要求项出处
   status: active
-  description: 项目要求中某一项的官网出处和最近一次核实日期，每项一条。各项分别核实，其他项核实成功不刷新本项（Q-215、Q-223）
+  description: 项目要求中某一项的官网出处和最近一次核实日期，每项一条。各项分别核实，其他项核实成功不刷新本项
   identity: [项目要求, 要求项]
   attributes:
     - key: item
@@ -523,9 +528,9 @@ objects:
       name: 来源范围
       type: 枚举
       values: [{key: programme, name: 项目自己写的}, {key: school, name: 全校统一说明}]
-      meaning: 值取自项目自己的页面（项目页、院系的项目网站、全校页中按项目分列的部分），还是全校统一的说明。项目写了的用项目的，没写的才用全校的，并标明；入学条件和材料例外，两层同时适用，入学条件分别记录，材料并进一份清单、逐项标明（Q-266、Q-272、Q-273）
+      meaning: 值取自项目自己的页面（项目页、院系的项目网站、全校页中按项目分列的部分），还是全校统一的说明。项目写了的用项目的，没写的才用全校的，并标明；入学条件和材料例外，两层同时适用，入学条件分别记录，材料并进一份清单、逐项标明
       when_empty: 还没标明（本成员加入之前取得的）
-      refs: [US-0401-AC6, Q-266]
+      refs: [US-0401-AC6, Q-266, Q-272, Q-273]
     - key: quote
       name: 引文
       type: 文本
@@ -541,7 +546,7 @@ objects:
       name: 核实方式
       type: 枚举
       values: [{key: rule_parsed, name: 规则解析}, {key: consultant, name: 顾问核对}]
-      meaning: 规则解析是同步时按解析规则从页面取得；顾问核对是解析规则取不到、由顾问对照官网核实。页面以后取得了值，改为规则解析（Q-237）
+      meaning: 规则解析是同步时按解析规则从页面取得；顾问核对是解析规则取不到、由顾问对照官网核实。页面以后取得了值，改为规则解析
       when_empty: 尚未核实
       refs: [Q-237]
   refs: [BR-01, US-0401-AC1, US-0401-AC6, US-0402-AC4, Q-215, Q-223]
@@ -549,7 +554,7 @@ objects:
 - id: obj.apply.pending_requirement_item
   name: 待核对项
   status: active
-  description: 项目要求中本次未能核实的项。已有核实值继续有效，首次未知的项仍未知。同一项重复未核实只保留一条，核实后解除。相关页面都读到了而官网没写的补充信息（学费、面试、就业方向等，US-0401-AC10）记为“官网没写”，不列为待核对（Q-266）
+  description: 项目要求中本次未能核实的项。已有核实值继续有效，首次未知的项仍未知。同一项重复未核实只保留一条，核实后解除。相关页面都读到了而官网没写的补充信息（学费、面试、就业方向等）记为“官网没写”，不列为待核对
   identity: [项目要求, 要求项]
   attributes:
     - key: item
@@ -564,7 +569,8 @@ objects:
       name: 原因类别
       type: 枚举
       values: [{key: unreadable, name: 页面取不到或读不出}, {key: unclear, name: 官网没写或不明确}, {key: not_modeled, name: 业务定义表达不了}]
-      meaning: 决定由谁处理。页面取不到或读不出的，由后台维护人员处理。页面读到了，但官网没写、写得含糊，或者 AI 抽取的内容不能确认的，由顾问对照官网或网申系统核对。官网写清楚了，但现有的成员记不下的（如按页数限制篇幅），由模型负责人处理（US-0402-AC8）
+      meaning: 决定由谁处理。页面取不到或读不出的，由后台维护人员处理。页面读到了，但官网没写、写得含糊，或者 AI 抽取的内容不能确认的，由顾问对照官网或网申系统核对。官网写清楚了，但现有的成员记不下的（如按页数限制篇幅），由模型负责人处理
+      refs: [US-0402-AC8]
     - key: source_page
       name: 来源页面
       type: 文本
@@ -574,7 +580,7 @@ objects:
       name: 发现时间
       type: 时间
       meaning: 此次待核对最早发现的时间
-  refs: [US-0402-AC4, US-0402-AC5, US-0402-AC8, US-0403-AC8, Q-215, Q-329]
+  refs: [US-0402-AC4, US-0402-AC5, US-0402-AC8, US-0403-AC8, Q-215, Q-329, US-0401-AC10, Q-266]
 
 - id: obj.apply.requirement_conflict
   name: 冲突记录
@@ -624,7 +630,8 @@ objects:
     - key: synced_at
       name: 同步时间
       type: 时间
-      meaning: 发现差异的那次同步的时间；同一天可能手动重新同步多次（Q-204）
+      meaning: 发现差异的那次同步的时间；同一天可能手动重新同步多次
+      refs: [Q-204]
   refs: [BR-05, US-0403-AC2, B8, Q-076, Q-204]
 
 - id: obj.apply.ps_writing_standard
@@ -640,14 +647,15 @@ objects:
     - key: content
       name: 内容
       type: 文本
-      meaning: 通用标准，加上各申请方向的方向标准；起草、内容检查、生成追问清单时读取（Q-150）
+      meaning: 通用标准，加上各申请方向的方向标准；起草、内容检查、生成追问清单时读取
       direct_entry: true
+      refs: [Q-150]
   refs: [US-0701-AC1, US-0701-AC4, B11, Q-092, B14, Q-150, GLOSSARY]
 
 - id: obj.apply.followup_list
   name: 追问清单
   status: active
-  description: AI 依据学生的背景事实和 PS 编写标准，列出的待向学生追问的细节；只是建议，问不问、怎么问由顾问决定（Q-150）
+  description: AI 依据学生的背景事实和 PS 编写标准，列出的待向学生追问的细节；只是建议，问不问、怎么问由顾问决定
   identity: [学生, 生成时间]
   attributes:
     - key: generated_at
@@ -671,7 +679,7 @@ objects:
     - key: name
       name: 姓名
       type: 文本
-      meaning: 学生的姓名，同一顾问名下可以有同名的学生，靠区分说明分清（Q-294）
+      meaning: 学生的姓名，同一顾问名下可以有同名的学生，靠区分说明分清
       refs: [US-0607, Q-294]
     - key: distinction
       name: 区分说明
@@ -724,7 +732,7 @@ objects:
       name: AI 提取背景事实
       status: active
       serves: [act.apply.extract_background_facts]
-      meaning: 由大模型从背景原文整理背景事实草稿，原文没有的留空并列为待追问，不补细节；送出前去掉个人标识（Q-188、Q-197）
+      meaning: 由大模型从背景原文整理背景事实草稿，原文没有的留空并列为待追问，不补细节；送出前去掉个人标识
       input: {原文: 背景原文.原文, 已有背景事实: [背景事实]}
       output:
         草稿:  # 草稿条目不落业务表，存在控制层草稿中，顾问逐条确认（Q-238）
@@ -737,7 +745,7 @@ objects:
         给你的事项: [文本]
         编造请求: [文本]
       on_failure: 不留下草稿，提示顾问重新提交原文
-      refs: [Q-188, Q-195, Q-211, Q-238]
+      refs: [Q-188, Q-195, Q-211, Q-238, Q-197]
   attributes:
     - key: fact_no
       name: 编号
@@ -753,7 +761,7 @@ objects:
       name: 成绩类型
       type: 枚举
       values: [{key: gpa, name: 均分}, {key: language_score, name: 语言成绩}, {key: standardized_test, name: 标化考试}]
-      meaning: 类别为成绩时填写。语言成绩单独可辨，是因为已递交项目只对语言成绩更新提醒补充（BR-32）
+      meaning: 类别为成绩时填写。语言成绩单独可辨，是因为已递交项目只对语言成绩更新提醒补充
       when_empty: 不是成绩类事实
       refs: [BR-32, BR-39, Q-176]
     - key: content
@@ -770,15 +778,15 @@ objects:
     - key: score
       name: 分值
       type: 数值
-      meaning: 类别为成绩时填写，以学生上传的成绩文件为准（BR-39）；同一成绩项只保留当前值，上传新的成绩文件直接覆盖，旧值不保留（Q-188）
+      meaning: 类别为成绩时填写，以学生上传的成绩文件为准；同一成绩项只保留当前值，上传新的成绩文件直接覆盖，旧值不保留
       when_empty: 不是成绩类事实
-      refs: [BR-06, US-0505, Q-107]
+      refs: [BR-06, US-0505, Q-107, BR-39, Q-188]
     - key: test_date
       name: 考试日期
       type: 日期
-      meaning: 从成绩文件读出的考试日期；判断成绩是否仍有效时用，上传的成绩单比现有的更早时提示顾问；随新成绩文件覆盖（有效期提醒不在发布 1，OQ-33）。同一份成绩单读出的各条成绩记相同的值
+      meaning: 从成绩文件读出的考试日期；判断成绩是否仍有效时用，上传的成绩单比现有的更早时提示顾问；随新成绩文件覆盖（有效期提醒不在发布 1）。同一份成绩单读出的各条成绩记相同的值
       when_empty: 不是从成绩文件读出的成绩，或成绩文件上没有
-      refs: [US-0603-AC9, Q-185]
+      refs: [US-0603-AC9, Q-185, OQ-33]
     - key: report_issue_date
       name: 签发日期
       type: 日期
@@ -815,7 +823,7 @@ objects:
 - id: obj.apply.background_fact_correction
   name: 更正记录
   status: active
-  description: 对一条背景事实的一次补充或更正；学生对真实性的说明（如“采访其实没做”）按原话记为更正或限定。成绩类事实不记更正记录：分值、考试日期等随新成绩文件覆盖，不保存旧版本（Q-188）
+  description: 对一条背景事实的一次补充或更正；学生对真实性的说明（如“采访其实没做”）按原话记为更正或限定。成绩类事实不记更正记录：分值、考试日期等随新成绩文件覆盖，不保存旧版本
   identity: [背景事实, 更正时间]
   attributes:
     - key: corrected_at
@@ -830,12 +838,12 @@ objects:
       name: 新内容
       type: 文本
       meaning: 补充或更正后的内容
-  refs: [US-0606, US-0603-AC5, Q-285]
+  refs: [US-0606, US-0603-AC5, Q-285, Q-188]
 
 - id: obj.apply.background_source_text
   name: 背景原文
   status: active
-  description: 顾问粘贴的一段原文（如微信聊天记录、口述转文字、简历文字），AI 从中提取背景事实；保留作为出处。原文中的编造请求和给顾问的事项只在提取结果中列出，不另存（Q-176）。
+  description: 顾问粘贴的一段原文（如微信聊天记录、口述转文字、简历文字），AI 从中提取背景事实；保留作为出处。原文中的编造请求和给顾问的事项只在提取结果中列出，不另存。
   identity: [学生, 粘贴时间]
   extension_points:
     - id: ext.apply.transcript_template
@@ -843,7 +851,7 @@ objects:
       status: active
       varies_by: 成绩单模板
       serves: [act.apply.extract_background_facts]
-      meaning: 按成绩单模板从上传的成绩文件确定性读出成绩项和分值，前期以雅思成绩单示范；个人信息不读（Q-185）
+      meaning: 按成绩单模板从上传的成绩文件确定性读出成绩项和分值，前期以雅思成绩单示范；个人信息不读
       input: {原始文件: 背景原文.原始文件}
       output: {成绩: [背景事实]}
       on_failure: 没有匹配的模板时，交“AI 提取背景事实”读取
@@ -866,7 +874,7 @@ objects:
     - key: file
       name: 原始文件
       type: 文件
-      meaning: 上传的文件（如雅思成绩单 PDF）；粘贴文本时为空。成绩文件只保留当前一份：新的成绩文件确认保存后替换旧的，旧文件及从中读出的原文不保留（Q-188）
+      meaning: 上传的文件（如雅思成绩单 PDF）；粘贴文本时为空。成绩文件只保留当前一份：新的成绩文件确认保存后替换旧的，旧文件及从中读出的原文不保留
       when_empty: 粘贴的文本
       refs: [US-0603-AC9, Q-178, Q-188]
   refs: [US-0603-AC1, US-0603-AC4, B15, Q-171, Q-172, Q-176]
@@ -886,8 +894,9 @@ objects:
     - key: version
       name: 版本
       type: 文本
-      meaning: 同一材料客户重新提供的，按提供先后区分；成绩文件（如雅思成绩单）不分版本，只保留当前一份，新的替换旧的（Q-188）
+      meaning: 同一材料客户重新提供的，按提供先后区分；成绩文件（如雅思成绩单）不分版本，只保留当前一份，新的替换旧的
       direct_entry: true
+      refs: [Q-188]
     - key: usage
       name: 用途
       type: 枚举
@@ -952,7 +961,7 @@ objects:
     - key: changes_seen_until
       name: 要求变化已知悉到
       type: 时间
-      meaning: 顾问表示已知悉时，看到的最近一条要求变化的同步时间；只有在它之后（没有时为建立申请之后）的、该申请适用的项目要求的变化才需要处理（Q-260）
+      meaning: 顾问表示已知悉时，看到的最近一条要求变化的同步时间；只有在它之后（没有时为建立申请之后）的、该申请适用的项目要求的变化才需要处理
       when_empty: 还没有知悉过任何变化
       refs: [US-0403-AC6, Q-260]
     - key: result
@@ -971,14 +980,14 @@ objects:
       - { from: 准备中, to: 已放弃, by: act.apply.abandon_application, refs: [BR-20, US-1103-AC5] }
       - { from: 已放弃, to: 准备中, by: act.apply.restore_application, refs: [BR-20, US-1103-AC5] }
       - { from: 已递交, to: 准备中, by: act.apply.correct_submitted, refs: [US-1103-AC6, Q-180] }
-    description: 待递交不是状态，由业务事实“待递交”得出，出新版本、上限变化后随之改变，不需要退回类的转换（Q-180）。已递交在业务上没有撤回或递交后放弃，只有记错时的改正（US-1103-AC6）。
+    description: 待递交不是状态，由业务事实“待递交”得出，出新版本、上限变化后随之改变，不需要退回类的转换。已递交在业务上没有撤回或递交后放弃，只有记错时的改正。
   retired_keys: [status_before_abandon, target_round, submit_corrections, progress]  # 目标批次改为对象关系，递交记录改正、申请进展改为单独的对象（Q-285）；放弃前状态：只剩准备中一种，恢复即回到准备中（Q-180）
-  refs: [US-1103, US-1104, US-0504, GLOSSARY]
+  refs: [US-1103, US-1104, US-0504, GLOSSARY, Q-180, US-1103-AC6]
 
 - id: obj.apply.application_submit_correction
   name: 递交记录改正
   status: active
-  description: 记错“已递交”时的一次改正；递交后要改材料的，由顾问给学校发邮件，不改正递交记录（Q-180）
+  description: 记错“已递交”时的一次改正；递交后要改材料的，由顾问给学校发邮件，不改正递交记录
   identity: [申请, 改正时间]
   attributes:
     - key: corrected_at
@@ -1015,44 +1024,44 @@ objects:
 - id: obj.apply.checklist_item
   name: 清单项
   status: active
-  description: 申请材料清单中的一项，对应一份材料的最终版本（PS 具体到定稿版本）或所选分支。PS 一项总是由申请的 PS 稿件生成；其他材料按适用要求的材料要求列出（类别为 PS 的不另列），顾问发出前去掉的不列（Q-274）；有分支的加所选分支一项（Q-241）。
+  description: 申请材料清单中的一项，对应一份材料的最终版本（PS 具体到定稿版本）或所选分支。PS 一项总是由申请的 PS 稿件生成；其他材料按适用要求的材料要求列出（类别为 PS 的不另列），顾问发出前去掉的不列；有分支的加所选分支一项。
   identity: [申请材料清单, 材料]
   attributes:
     - key: material
       name: 材料
       type: 文本
-      meaning: 如 PS、CV、推荐信、成绩单、语言成绩、所选分支。发出清单时照录（其他材料照录材料要求的官网原文，所选分支照录分支名称），之后官网的材料要求变了也不改，客户确认的是当时发出的内容（Q-241）
+      meaning: 如 PS、CV、推荐信、成绩单、语言成绩、所选分支。发出清单时照录（其他材料照录材料要求的官网原文，所选分支照录分支名称），之后官网的材料要求变了也不改，客户确认的是当时发出的内容
       refs: [US-1101-AC6, Q-241]
     - key: kind
       name: 清单项类型
       type: 枚举
       values: [{key: ps, name: PS}, {key: branch, name: 所选分支}, {key: other, name: 其他材料}]
-      meaning: PS 一项、所选分支一项由清单项类型认出，不靠材料文字（Q-241）
+      meaning: PS 一项、所选分支一项由清单项类型认出，不靠材料文字
       refs: [US-1101-AC4, US-1101-AC6, Q-241]
     - key: confirmed_on
       name: 确认日期
       type: 日期
-      meaning: 客户确认这一项的日期，由顾问记录，可以撤销；这一项的材料换了版本，确认失效、清空（PS 项由系统清空，Q-180）
+      meaning: 客户确认这一项的日期，由顾问记录，可以撤销；这一项的材料换了版本，确认失效、清空（PS 项由系统清空）
       when_empty: 未确认
-      refs: [US-1101-AC5, US-1101-AC8]
+      refs: [US-1101-AC5, US-1101-AC8, Q-180]
   retired_keys: [final_version]  # 最终版本：改为对象关系（Q-285）
-  refs: [US-1101, B13, Q-095, Q-241]
+  refs: [US-1101, B13, Q-095, Q-241, Q-274]
 
 # ---------- PS 与其他文书（E07，以及影响分析用到的 E08、E09、E14） ----------
 
 - id: obj.apply.ps_document
   name: PS 稿件
   status: active
-  description: 一篇项目最终稿，属于一个申请；学生选定项目后才写正文（Q-150）。
+  description: 一篇项目最终稿，属于一个申请；学生选定项目后才写正文。
   identity: [申请]
   attributes: []
   retired_keys: [doc_type, direction]  # 稿件类型、方向：方向通用初稿取消（Q-150）
-  refs: [US-0702, GLOSSARY]
+  refs: [US-0702, GLOSSARY, Q-150]
 
 - id: obj.apply.ps_version
   name: PS 版本
   status: active
-  description: PS 稿件的一个版本。修改即形成新版本；旧版本保留、可回查，不被新版本覆盖（NFR-08）；新版本要重新检查、重新经学生确认，不沿用旧版本的确认。
+  description: PS 稿件的一个版本。修改即形成新版本；旧版本保留、可回查，不被新版本覆盖；新版本要重新检查、重新经学生确认，不沿用旧版本的确认。
   identity: [PS 稿件, 版本号]
   extension_points:
     - id: ext.apply.count
@@ -1068,7 +1077,7 @@ objects:
       name: 回答切分
       status: active
       serves: [act.apply.upload_student_edit, act.apply.upload_manual_draft]
-      meaning: 项目要求的 PS 作答方式为按要点分别作答时，按“项目要求.PS 写作要点”中各题的标题在正文中定位，切成各 PS 回答；标题的措辞、大小写、标点略有差异仍算匹配。切出的结果先给顾问核对，不用大模型（Q-201）
+      meaning: 项目要求的 PS 作答方式为按要点分别作答时，按“项目要求.PS 写作要点”中各题的标题在正文中定位，切成各 PS 回答；标题的措辞、大小写、标点略有差异仍算匹配。切出的结果先给顾问核对，不用大模型
       input: {正文: 文本, PS 写作要点: 项目要求.PS 写作要点}
       output: {回答: [PS 回答.回答正文]}
       on_failure: 切不出时返回整段，由顾问手动分段
@@ -1082,14 +1091,14 @@ objects:
       name: 语言
       type: 枚举
       values: [{key: zh, name: 中文}, {key: en, name: 英文}]
-      meaning: 中文稿是可选的核对稿；递交的是英文稿。中文版和英文版是各自独立的版本，可以依据另一种语言已确认的版本生成（Q-228）。发布 1 只上传英文稿，不自动识别语言（Q-228）
+      meaning: 中文稿是可选的核对稿；递交的是英文稿。中文版和英文版是各自独立的版本，可以依据另一种语言已确认的版本生成。发布 1 只上传英文稿，不自动识别语言
       refs: [US-0703-AC1, US-0704, Q-205, Q-228]
     - key: origin
       name: 来源
       type: 枚举
       values: [{key: ai_draft, name: AI 起草}, {key: feedback_revision, name: 依据反馈修改}, {key: student_edit, name: 学生自改}, {key: manual_upload, name: 手动上传}]
-      meaning: 学生自改稿由顾问上传并注明；手动上传是顾问自己写或改的稿件，只用于发布 1，发布 2 有了 AI 起草后撤掉（Q-149、Q-173）
-      refs: [US-0705-AC3, US-0705-AC5]
+      meaning: 学生自改稿由顾问上传并注明；手动上传是顾问自己写或改的稿件，只用于发布 1，发布 2 有了 AI 起草后撤掉
+      refs: [US-0705-AC3, US-0705-AC5, Q-149, Q-173]
     - key: body
       name: 正文
       type: 文本
@@ -1108,7 +1117,7 @@ objects:
     - key: char_count
       name: 字符数
       type: 数值
-      meaning: 词数和字符数都记录，检查时分别与词数上限、字符数上限比较。上传后由系统按“稿件计数算法”从正文计算，不由顾问录入（Q-178）
+      meaning: 词数和字符数都记录，检查时分别与词数上限、字符数上限比较。上传后由系统按“稿件计数算法”从正文计算，不由顾问录入
       refs: [US-0706-AC4, Q-107, BR-40, Q-178]
     - key: student_reviewed_on
       name: 学生核对确认
@@ -1146,14 +1155,14 @@ objects:
       - { from: 检查不合格, to: 检查合格, by: act.apply.recheck_ps, when: PS 版本.是否超长 = 否, when_check: ["PS 版本.是否超长", "=", "否"], refs: [BR-17, Q-261] }
       - { from: 检查合格, to: 检查不合格, by: act.apply.recheck_ps, when: PS 版本.是否超长 = 是, when_check: ["PS 版本.是否超长", "=", "是"], refs: [BR-17, Q-180] }
       - { from: 学生已最终确认, to: 检查不合格, by: act.apply.recheck_ps, when: PS 版本.是否超长 = 是, when_check: ["PS 版本.是否超长", "=", "是"], refs: [BR-17, Q-180] }
-    description: 修改不改变旧版本的状态，而是形成新版本（从“待检查”开始）。长度要求不可用时停在待检查；长度上限变化、待核对的上限经顾问核对、申请恢复时，由系统按当前要求重新检查当前版本，超长的改为检查不合格，不再超长的恢复为检查合格（作废的最终确认不自动恢复，Q-261），任何时候都不出现超长而合格的版本（BR-17，Q-180）。
+    description: 修改不改变旧版本的状态，而是形成新版本（从“待检查”开始）。长度要求不可用时停在待检查；长度上限变化、待核对的上限经顾问核对、申请恢复时，由系统按当前要求重新检查当前版本，超长的改为检查不合格，不再超长的恢复为检查合格（作废的最终确认不自动恢复），任何时候都不出现超长而合格的版本。
   retired_keys: [check_notes]  # 检查记录：改为逐条的检查意见（Q-143）
-  refs: [US-0705, US-0706, US-0708, NFR-08, GLOSSARY]
+  refs: [US-0705, US-0706, US-0708, NFR-08, GLOSSARY, Q-261, BR-17, Q-180]
 
 - id: obj.apply.ps_answer
   name: PS 回答
   status: active
-  description: 按要点分别作答的项目，一版 PS 由几个回答组成，每个回答对应一个写作要点，分别受每个回答的词数上限约束（Q-154）。一篇完整的 PS 没有本对象
+  description: 按要点分别作答的项目，一版 PS 由几个回答组成，每个回答对应一个写作要点，分别受每个回答的词数上限约束。一篇完整的 PS 没有本对象
   identity: [PS 版本, 序号]
   attributes:
     - key: seq
@@ -1163,19 +1172,19 @@ objects:
     - key: answer_text
       name: 回答正文
       type: 文本
-      meaning: 这个回答的正文；词数按它计算。上传稿件时由系统按写作要点的标题切分，顾问在解析结果中核对、必要时调整切分处；切不出时由顾问手动分段，不用大模型（Q-201、Q-147）
-      refs: [US-0706-AC4, Q-201]
+      meaning: 这个回答的正文；词数按它计算。上传稿件时由系统按写作要点的标题切分，顾问在解析结果中核对、必要时调整切分处；切不出时由顾问手动分段，不用大模型
+      refs: [US-0706-AC4, Q-201, Q-147]
     - key: word_count
       name: 词数
       type: 数值
-      meaning: 这个回答的词数，由系统按“稿件计数算法”计算（Q-178）
-      refs: [US-0706-AC4]
+      meaning: 这个回答的词数，由系统按“稿件计数算法”计算
+      refs: [US-0706-AC4, Q-178]
   refs: [US-0702-AC4, US-0706-AC4, Q-154]
 
 - id: obj.apply.check_comment
   name: 检查意见
   status: active
-  description: 内容检查对一版 PS 提出的一条意见，或顾问补充的一条，以及顾问的处理。处理结果决定业务的下一步（认同的作为修改依据，驳回的不改）；AI 判断得对不对的评价记在平台的观测记录中，引用本对象，不写在这里（Q-143）。长度检查的结论不是检查意见，见 PS 版本的状态
+  description: 内容检查对一版 PS 提出的一条意见，或顾问补充的一条，以及顾问的处理。处理结果决定业务的下一步（认同的作为修改依据，驳回的不改）；AI 判断得对不对的评价记在平台的观测记录中，引用本对象，不写在这里。长度检查的结论不是检查意见，见 PS 版本的状态
   identity: [PS 版本, 序号]
   attributes:
     - key: seq
@@ -1201,7 +1210,7 @@ objects:
       name: 意见类别
       type: 枚举
       values: [{key: bottom_line, name: 底线问题}, {key: to_confirm, name: 待确认}, {key: quality, name: 质量改进}]
-      meaning: 检查意见按类别分组交给顾问。底线问题指编写标准中不可用高分抵消的底线（如漏掉写作要点、用了背景事实中没有的经历）；待确认指要顾问或学生核实的内容；质量改进指写到了但可以写得更好。底线问题没处理完也不拦记录学生最终确认，由顾问判断（Q-154）
+      meaning: 检查意见按类别分组交给顾问。底线问题指编写标准中不可用高分抵消的底线（如漏掉写作要点、用了背景事实中没有的经历）；待确认指要顾问或学生核实的内容；质量改进指写到了但可以写得更好。底线问题没处理完也不拦记录学生最终确认，由顾问判断
       refs: [US-0707-AC5, US-0706-AC7, Q-154]
     - key: origin
       name: 意见来源
@@ -1231,7 +1240,7 @@ objects:
 - id: obj.apply.other_document
   name: 其他文书
   status: active
-  description: CV、推荐信草稿、入学面试问答稿。本模型只建到“引用了哪些背景事实”，供影响分析使用；其制作流程不在本次范围（Q-098）。
+  description: CV、推荐信草稿、入学面试问答稿。本模型只建到“引用了哪些背景事实”，供影响分析使用；其制作流程不在本次范围。
   identity: [学生, 文书类型, 适用申请]
   attributes:
     - key: doc_type
@@ -1239,7 +1248,7 @@ objects:
       type: 枚举
       values: [{key: cv, name: CV}, {key: recommendation_draft, name: 推荐信草稿}, {key: interview_script, name: 面试问答稿}]
       direct_entry: true
-  refs: [US-1701-AC1, US-0604-AC1]
+  refs: [US-1701-AC1, US-0604-AC1, Q-098]
 
 - id: obj.apply.language_followup
   name: 语言准备跟进
@@ -1303,7 +1312,7 @@ facts:
   status: active
   of: obj.apply.program_requirement
   values: [可用, 不可用]
-  definition: 项目要求.PS 长度要求确定程度 为 已查明 或 官方明确没有限制 时可用；有手动修正记录的，按修正值，不论官网结论是什么（Q-254）。首次 AI 抽取待核对的上限不可用。未查明且未明确不限时不可用。已有核实依据时，本次解析失败仍按上次核实的要求，待核对项不改变其可用性（Q-180、Q-215）
+  definition: 项目要求.PS 长度要求确定程度 为 已查明 或 官方明确没有限制 时可用；有手动修正记录的，按修正值，不论官网结论是什么。首次 AI 抽取待核对的上限不可用。未查明且未明确不限时不可用。已有核实依据时，本次解析失败仍按上次核实的要求，待核对项不改变其可用性
   expr: {"cases": [{"when": ["项目要求.取得方式", "=", "AI 抽取待核对"], "value": "不可用"}, {"when": ["项目要求.PS 长度要求确定程度", "in", ["已查明", "官方明确没有限制"]], "value": "可用"}, {"when": {"exists": "项目要求.手动修正记录"}, "value": "可用"}], "else": "不可用"}
   when_missing: 不可用
   retained: false
@@ -1338,18 +1347,18 @@ facts:
   status: active
   of: obj.apply.application
   values: [是, 否]
-  definition: 申请.状态 为 准备中（待递交的也是准备中，Q-180）
+  definition: 申请.状态 为 准备中（待递交的也是准备中）
   expr: {"cases": [{"when": ["申请.状态", "in", ["准备中"]], "value": "是"}], "else": "否"}
   when_missing: 否
   retained: false
-  refs: [BR-22, BR-34]
+  refs: [BR-22, BR-34, Q-180]
 
 - id: fact.apply.materials_finalized
   name: 材料已全部定稿
   status: active
   of: obj.apply.application
   values: [是, 否]
-  definition: PS 一项为该申请的 PS 稿件的当前版本 状态 = 学生已最终确认（以当前版本为准，曾经确认过的旧版本不算，Q-180）；PS 以外的材料以 申请.其他材料已定稿 为准（由顾问整体标一次，其他材料的定稿方式不在本次范围）
+  definition: PS 一项为该申请的 PS 稿件的当前版本 状态 = 学生已最终确认（以当前版本为准，曾经确认过的旧版本不算）；PS 以外的材料以 申请.其他材料已定稿 为准（由顾问整体标一次，其他材料的定稿方式不在本次范围）
   expr: {"cases": [{"when": {"all": [["申请.其他材料已定稿", "=", "是"], {"exists": "申请.PS 稿件", "where": {"exists": "PS 稿件.PS 版本", "where": {"all": [["PS 版本.是当前版本", "=", "是"], ["PS 版本.状态", "=", "学生已最终确认"]]}}}]}, "value": "是"}], "else": "否"}
   when_missing: 否
   retained: false
@@ -1360,7 +1369,7 @@ facts:
   status: active
   of: obj.apply.pending_requirement_item
   values: [是, 否]
-  definition: 原因类别是官网没写或不明确，待核对的是截止日期、语言要求、材料要求或 PS 写作要求，而且适用这条项目要求的申请中有还没递交的，为是；其余为否（Q-266、Q-329）。要求项涉及批次等子项的，按它所属的成员判断
+  definition: 原因类别是官网没写或不明确，待核对的是截止日期、语言要求、材料要求或 PS 写作要求，而且适用这条项目要求的申请中有还没递交的，为是；其余为否。要求项涉及批次等子项的，按它所属的成员判断
   expr: {"cases": [{"when": {"all": [["待核对项.原因类别", "=", "官网没写或不明确"], {"any": [["待核对项.要求项", "=", {"member": "项目要求.语言要求"}], ["待核对项.要求项", "=", {"member": "项目要求.语言成绩是否需要"}], ["待核对项.要求项", "=", {"member": "项目要求.材料要求"}], ["待核对项.要求项", "=", {"member": "项目要求.PS 写作要点"}], ["待核对项.要求项", "=", {"member": "项目要求.PS 作答方式"}], ["待核对项.要求项", "=", {"member": "项目要求.每个回答的词数上限"}], ["待核对项.要求项", "=", {"member": "项目要求.PS 词数上限"}], ["待核对项.要求项", "=", {"member": "项目要求.PS 长度要求确定程度"}], ["待核对项.要求项", "=", {"member": "项目要求.PS 提交方式"}], ["待核对项.要求项", "=", {"member": "项目要求.PS 附带要求"}], ["待核对项.要求项", "=", {"member": "申请批次.截止日期"}]]}, {"exists": "项目要求.申请", "where": ["申请.还没递交", "=", "是"]}]}, "value": "是"}], "else": "否"}
   when_missing: 否
   retained: false
@@ -1382,7 +1391,7 @@ facts:
   status: active
   of: obj.apply.application
   values: [未开放, 开放中, 已截止, 本申请季已截止, 滚动录取, 未知]
-  definition: 按今天与目标批次的开放日期、截止日期比较；目标批次已截止而还有 适用于该学生 = 是、没截止的批次时为已截止，没有这样的批次时为本申请季已截止（Q-307）；目标批次为滚动录取的为滚动录取；没有批次信息的为未知（Q-181）。“今天”按学校所在地的日期；开放当天、截止当天都算开放中；没有开放日期的按已开放；目标批次没有截止日期的为未知（Q-209）
+  definition: 按今天与目标批次的开放日期、截止日期比较；目标批次已截止而还有 适用于该学生 = 是、没截止的批次时为已截止，没有这样的批次时为本申请季已截止；目标批次为滚动录取的为滚动录取；没有批次信息的为未知。“今天”按学校所在地的日期；开放当天、截止当天都算开放中；没有开放日期的按已开放；目标批次没有截止日期的为未知
   params: {"今天": {"by": "系统：学校所在地（国家或地区）的当天日期"}}
   expr: {"cases": [{"when": {"not": {"exists": "申请.申请批次"}}, "value": "未知"}, {"when": {"exists": "申请.申请批次", "where": ["申请批次.滚动录取", "=", "是"]}, "value": "滚动录取"}, {"when": {"exists": "申请.申请批次", "where": ["申请批次.开放日期", ">", {"ref": "参数.今天"}]}, "value": "未开放"}, {"when": {"exists": "申请.申请批次", "where": ["申请批次.截止日期", "未录入"]}, "value": "未知"}, {"when": {"exists": "申请.申请批次", "where": ["申请批次.截止日期", ">=", {"ref": "参数.今天"}]}, "value": "开放中"}, {"when": {"exists": "项目要求.申请批次", "where": {"all": [["申请批次.截止日期", ">=", {"ref": "参数.今天"}], ["申请批次.适用于该学生", "=", "是"]]}}, "value": "已截止"}], "else": "本申请季已截止"}
   when_missing: 未知
@@ -1394,7 +1403,7 @@ facts:
   status: active
   of: obj.apply.application
   values: [是, 否]
-  definition: 申请.状态 = 准备中，材料已全部定稿 = 是（PS 当前版本已学生最终确认），且申请材料清单.全部确认 = 是。出新版本、上限变化使确认失效后自然变回准备中（Q-180）
+  definition: 申请.状态 = 准备中，材料已全部定稿 = 是（PS 当前版本已学生最终确认），且申请材料清单.全部确认 = 是。出新版本、上限变化使确认失效后自然变回准备中
   expr: {"cases": [{"when": {"all": [["申请.状态", "=", "准备中"], ["申请.材料已全部定稿", "=", "是"], {"exists": "申请.申请材料清单", "where": ["申请材料清单.全部确认", "=", "是"]}]}, "value": "是"}], "else": "否"}
   when_missing: 否
   retained: false
@@ -1416,9 +1425,9 @@ facts:
   status: active
   of: obj.apply.ps_version
   values: [{key: "yes", name: 是}, {key: "no", name: 否}, {key: undetermined, name: 不判定}]
-  definition: 长度要求不可用时不判定。可用时，PS 版本.词数 超过 项目要求.PS 词数上限，或 PS 版本.字符数 超过 项目要求.PS 字符数上限，或按要点分别作答时任一 PS 回答.词数 超过 项目要求.每个回答的词数上限，任一超出即为是；两项都有记录时都要满足，只有一项的按这一项（有手动修正的按修正值）；官方明确没有限制、又没有手动修正时为否，有手动修正的仍按修正值比较（Q-254）
+  definition: 长度要求不可用时不判定。可用时，PS 版本.词数 超过 项目要求.PS 词数上限，或 PS 版本.字符数 超过 项目要求.PS 字符数上限，或按要点分别作答时任一 PS 回答.词数 超过 项目要求.每个回答的词数上限，任一超出即为是；两项都有记录时都要满足，只有一项的按这一项（有手动修正的按修正值）；官方明确没有限制、又没有手动修正时为否，有手动修正的仍按修正值比较
   expr: {"cases": [{"when": ["项目要求.PS 长度要求可用", "=", "不可用"], "value": "不判定"}, {"when": {"all": [["项目要求.PS 长度要求确定程度", "=", "官方明确没有限制"], {"not": {"exists": "项目要求.手动修正记录"}}]}, "value": "否"}, {"when": {"any": [["PS 版本.词数", ">", {"ref": "项目要求.PS 词数上限"}], ["PS 版本.字符数", ">", {"ref": "项目要求.PS 字符数上限"}], {"exists": "PS 版本.PS 回答", "where": ["PS 回答.词数", ">", {"ref": "项目要求.每个回答的词数上限"}]}]}, "value": "是"}, {"when": {"any": [{"all": [["项目要求.PS 词数上限", "已录入"], ["PS 版本.词数", "未录入"]]}, {"all": [["项目要求.PS 字符数上限", "已录入"], ["PS 版本.字符数", "未录入"]]}, {"all": [["项目要求.每个回答的词数上限", "已录入"], {"any": [{"not": {"exists": "PS 版本.PS 回答"}}, {"exists": "PS 版本.PS 回答", "where": ["PS 回答.词数", "未录入"]}]}]}]}, "value": "不判定"}], "else": "否"}
-  when_missing: 不判定：要求不可用的，列为待核对；有上限的那一项稿件计数未录入、其余各项也没有超出的，等录入后再判（Q-145）
+  when_missing: 不判定：要求不可用的，列为待核对；有上限的那一项稿件计数未录入、其余各项也没有超出的，等录入后再判
   retained: true
   basis: [PS 版本.词数, PS 版本.字符数, PS 回答.词数, 项目要求.PS 词数上限, 项目要求.PS 字符数上限, 项目要求.每个回答的词数上限]
   refs: [BR-17, US-0706-AC2, US-0706-AC4, US-0706-AC9, B11, Q-092, Q-111, Q-145, Q-154, Q-215, Q-254]
@@ -1481,7 +1490,7 @@ relations:
 - { id: rel.apply.application_has_submit_corrections, status: active, name: 包含, from: obj.apply.application, to: obj.apply.application_submit_correction, kind: composition, cardinality: "1:n", refs: [US-1103-AC6, Q-285] }
 - { id: rel.apply.application_has_progress, status: active, name: 包含, from: obj.apply.application, to: obj.apply.application_progress, kind: composition, cardinality: "1:n", refs: [US-1104-AC3, Q-285] }
 - { id: rel.apply.requirement_has_rounds, status: active, name: 包含, from: obj.apply.program_requirement, to: obj.apply.application_round, kind: composition, cardinality: "1:n", refs: [BR-41, Q-181] }
-- { id: rel.apply.application_targets_round, status: active, name: 目标批次, from: obj.apply.application, to: obj.apply.application_round, kind: reference, cardinality: "n:0..1", description: 打算赶的申请批次；建立申请时默认为适用学生身份的批次中还没截止的最早一批，顾问可以改选。已递交的申请即为实际递交的批次（Q-181）。项目还没有批次信息时为空, refs: [US-0504-AC6, BR-41, Q-181] }
+- { id: rel.apply.application_targets_round, status: active, name: 目标批次, from: obj.apply.application, to: obj.apply.application_round, kind: reference, cardinality: "n:0..1", description: 打算赶的申请批次；建立申请时默认为适用学生身份的批次中还没截止的最早一批，顾问可以改选。已递交的申请即为实际递交的批次。项目还没有批次信息时为空, refs: [US-0504-AC6, BR-41, Q-181] }
 - { id: rel.apply.requirement_has_min_conditions, status: active, name: 包含, from: obj.apply.program_requirement, to: obj.apply.min_condition_item, kind: composition, cardinality: "1:n", refs: [BR-06, Q-107] }
 - { id: rel.apply.requirement_has_language_scores, status: active, name: 包含, from: obj.apply.program_requirement, to: obj.apply.language_score_requirement, kind: composition, cardinality: "1:n", refs: [US-0401-AC10, Q-266] }
 - { id: rel.apply.requirement_has_documents, status: active, name: 包含, from: obj.apply.program_requirement, to: obj.apply.document_requirement, kind: composition, cardinality: "1:n", refs: [US-0401-AC10, Q-266] }
@@ -1489,7 +1498,7 @@ relations:
 - { id: rel.apply.requirement_has_pending_items, status: active, name: 包含, from: obj.apply.program_requirement, to: obj.apply.pending_requirement_item, kind: composition, cardinality: "1:n", refs: [US-0402-AC4, Q-215] }
 - { id: rel.apply.requirement_has_conflicts, status: active, name: 包含, from: obj.apply.program_requirement, to: obj.apply.requirement_conflict, kind: composition, cardinality: "1:n", refs: [BR-31] }
 - { id: rel.apply.requirement_has_changes, status: active, name: 包含, from: obj.apply.program_requirement, to: obj.apply.requirement_change, kind: composition, cardinality: "1:n", refs: [BR-05] }
-- { id: rel.apply.school_has_source_policy, status: active, name: 包含, from: obj.apply.school, to: obj.apply.school_source_policy, kind: composition, cardinality: "1:0..1", description: 每所学校单独确定，最多一条（Q-202）, refs: [US-0401-AC6, Q-153, Q-202] }
+- { id: rel.apply.school_has_source_policy, status: active, name: 包含, from: obj.apply.school, to: obj.apply.school_source_policy, kind: composition, cardinality: "1:0..1", description: 每所学校单独确定，最多一条, refs: [US-0401-AC6, Q-153, Q-202] }
 - { id: rel.apply.program_of_school, status: active, name: 开设, from: obj.apply.school, to: obj.apply.program, kind: association, cardinality: "1:n", refs: [US-0401-AC8, Q-176] }
 - { id: rel.apply.student_has_source_texts, status: active, name: 包含, from: obj.apply.student, to: obj.apply.background_source_text, kind: composition, cardinality: "1:n", refs: [US-0603-AC4, Q-176] }
 - { id: rel.apply.fact_from_source_text, status: active, name: 依据, from: obj.apply.background_fact, to: obj.apply.background_source_text, kind: reference, cardinality: "n:m", description: 一条事实可能经几段原文提取和更正, refs: [US-0603-AC1, Q-176] }
@@ -1507,7 +1516,7 @@ relations:
 - { id: rel.apply.document_has_versions, status: active, name: 包含, from: obj.apply.ps_document, to: obj.apply.ps_version, kind: composition, cardinality: "1:n", refs: [US-0705] }
 - { id: rel.apply.version_has_answers, status: active, name: 包含, from: obj.apply.ps_version, to: obj.apply.ps_answer, kind: composition, cardinality: "1:n", refs: [US-0702-AC4, Q-154] }
 - { id: rel.apply.version_has_comments, status: active, name: 包含, from: obj.apply.ps_version, to: obj.apply.check_comment, kind: composition, cardinality: "1:n", refs: [US-0707-AC2, Q-143] }
-- { id: rel.apply.item_refers_version, status: active, name: 最终版本, from: obj.apply.checklist_item, to: obj.apply.ps_version, kind: reference, cardinality: "n:0..1", description: 这一项对应的最终版本。PS 一项对应学生已最终确认的版本，必须有，且属于本申请的 PS 稿件；其他材料为空，它们的版本不在本次范围（Q-241）, refs: [US-1101-AC1, US-1101-AC7, Q-241] }
+- { id: rel.apply.item_refers_version, status: active, name: 最终版本, from: obj.apply.checklist_item, to: obj.apply.ps_version, kind: reference, cardinality: "n:0..1", description: 这一项对应的最终版本。PS 一项对应学生已最终确认的版本，必须有，且属于本申请的 PS 稿件；其他材料为空，它们的版本不在本次范围, refs: [US-1101-AC1, US-1101-AC7, Q-241] }
 - { id: rel.apply.version_cites_facts, status: active, name: 使用, from: obj.apply.ps_version, to: obj.apply.background_fact, kind: reference, cardinality: "n:m", description: 更正某条事实时，只影响引用了它的稿件, refs: [US-1701-AC1, US-0604, Q-240] }
 - { id: rel.apply.version_refers_reviewed_ps, status: active, name: 参考, from: obj.apply.ps_version, to: obj.apply.ps_version, kind: reference, cardinality: "n:m", description: 只能是同一学生其他项目的已审核的 PS, refs: [BR-13, BR-19, US-0701-AC1, Q-240] }
 - { id: rel.apply.version_refers_generic_draft, status: deprecated, name: 参考的方向通用初稿, from: obj.apply.ps_version, to: obj.apply.ps_document, kind: reference, cardinality: "n:0..1", refs: [US-0701-AC1, US-0702-AC3] }

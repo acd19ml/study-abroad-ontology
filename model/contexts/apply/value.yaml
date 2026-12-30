@@ -95,15 +95,15 @@ capabilities:
   name: 文书写作与检查
   status: active
   description: PS 的起草、检查、版本与确认（E07）；CV、推荐信、面试问答稿只建到引用背景事实的关系
-  boundary: 系统不读取微信，学生的确认由顾问录入；系统建成后由学生在系统中确认（长期，OQ-19）
-  refs: [US-0701, US-0708-AC1, BR-28]
+  boundary: 系统不读取微信，学生的确认由顾问录入；系统建成后由学生在系统中确认（长期）
+  refs: [US-0701, US-0708-AC1, BR-28, OQ-19]
 
 - id: cap.apply.submission
   name: 递交管理
   status: active
   description: 申请材料清单确认、申请状态、记录已递交、申请结果（E11）
-  boundary: 系统不操作学校网申系统、不代为递交，网申由学生本人操作，递交后由顾问在系统中记录（Q-266）；系统不自动更新申请结果
-  refs: [US-1101, US-1103, US-1104, US-1102-AC2, BR-28, B6, Q-078]
+  boundary: 系统不操作学校网申系统、不代为递交，网申由学生本人操作，递交后由顾问在系统中记录；系统不自动更新申请结果
+  refs: [US-1101, US-1103, US-1104, US-1102-AC2, BR-28, B6, Q-078, Q-266]
 
 - id: cap.apply.change_alert
   name: 变化影响提醒
@@ -118,36 +118,36 @@ capabilities:
   name: 获客与售前咨询
   status: active
   description: 话术、专业可信度、签约前首版建议（E01）。掌握七类信息（本科院校、专业、成绩、实习经历、目标地区、入学时间、兴趣方向）就能给首版，未知的项保留为未知，不作为门槛
-  boundary: 没有往届录取案例不影响建议和投递（BR-10）
+  boundary: 没有往届录取案例不影响建议和投递
   refs: [US-0103, BR-10]
 
 - id: cap.apply.contract
   name: 需求诊断与签约
   status: active
   description: 时间不足客户的诊断、服务范围与价格（E02）
-  boundary: 本模型只登记这项职能，不建立具体的活动和规则（Q-098）
-  refs: [E02]
+  boundary: 本模型只登记这项职能，不建立具体的活动和规则
+  refs: [E02, Q-098]
 
 - id: cap.apply.career_exploration
   name: 职业探索与持续咨询
   status: active
   description: 贯穿全程的职业探索与答疑（E03）
-  boundary: 本模型只登记这项职能，不建立具体的活动和规则（Q-098）
-  refs: [E03]
+  boundary: 本模型只登记这项职能，不建立具体的活动和规则
+  refs: [E03, Q-098]
 
 - id: cap.apply.cv
   name: CV 准备
   status: active
   description: E08
-  boundary: 本模型只登记这项职能，不建立具体的活动和规则（Q-098）
-  refs: [E08]
+  boundary: 本模型只登记这项职能，不建立具体的活动和规则
+  refs: [E08, Q-098]
 
 - id: cap.apply.recommendation_letter
   name: 推荐信协作
   status: active
   description: E09；推荐信由推荐人审核、修改、签字或自行上传。主申请、推荐人自行上传、顾问递交推荐信三种状态分别记录
-  boundary: 本模型只登记这项职能，不建立具体的活动和规则（Q-098）
-  refs: [E09, BR-25]
+  boundary: 本模型只登记这项职能，不建立具体的活动和规则
+  refs: [E09, BR-25, Q-098]
 
 - id: cap.apply.language
   name: 语言准备跟进
@@ -160,8 +160,8 @@ capabilities:
   name: 申请邮箱与账号管理
   status: active
   description: E12
-  boundary: 本模型只登记这项职能，不建立具体的活动和规则（Q-098）
-  refs: [E12]
+  boundary: 本模型只登记这项职能，不建立具体的活动和规则
+  refs: [E12, Q-098]
 
 - id: cap.apply.school_mail
   name: 学校邮件识别与待办
@@ -187,7 +187,7 @@ capabilities:
 - id: cap.apply.career_service
   name: 求职服务
   status: active
-  description: 申请期的实习辅导：实习方向建议、投递渠道（公开招聘平台、企业官网的使用方法）、招聘软件使用技巧、面试沟通技巧、简历修改（US-1602）；申请结果后 12 个月的求职辅导：职业方向建议、公开招聘平台使用指导、求职简历修改、围绕学生提供的目标岗位准备面试（US-1601）。收到全部已申请院校的最终结果时第一阶段完成，求职辅导从该日起持续 12 个月
+  description: 申请期的实习辅导：实习方向建议、投递渠道（公开招聘平台、企业官网的使用方法）、招聘软件使用技巧、面试沟通技巧、简历修改；申请结果后 12 个月的求职辅导：职业方向建议、公开招聘平台使用指导、求职简历修改、围绕学生提供的目标岗位准备面试。收到全部已申请院校的最终结果时第一阶段完成，求职辅导从该日起持续 12 个月
   boundary: 申请期和求职期都不提供岗位搜集、私人内推或资源牵线、投递计划；不承诺求职结果
   refs: [US-1601, US-1602, B3, Q-012, Q-017, Q-068, C]
 
@@ -195,5 +195,5 @@ capabilities:
   name: AI 业务助手
   status: active
   description: 问规则、问操作、代查业务数据，只读；代操作在后续发布提供（E18）
-  boundary: 回答附上依据，依据只来自业务知识，不编造；超出范围明确说明“未覆盖”。代操作按各业务活动的执行等级（US-1802-AC3、Q-142）
-  refs: [US-1801, US-1802, US-1806, Q-142]
+  boundary: 回答附上依据，依据只来自业务知识，不编造；超出范围明确说明“未覆盖”。代操作按各业务活动的执行等级
+  refs: [US-1801, US-1802, US-1806, Q-142, US-1802-AC3]

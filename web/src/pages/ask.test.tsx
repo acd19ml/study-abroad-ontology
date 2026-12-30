@@ -271,6 +271,17 @@ test("the process is one line above the answer, in plain words; tool names never
   expect(side.textContent).not.toMatch(/search|\{"|act\.t/);
 });
 
+test("a step says which definition was read", async () => {
+  serve(saved([{ ...SAVED_GRAPH, steps: [
+    { step: 1, actor: "读取", tool: "read_definition", args: { 编号: "act.t.close" }, ret: "t0", elements: ["act.t.close"], ms: 2 },
+    { step: 2, actor: "读取", tool: "explore_relations", args: { 编号: "act.t.close", 方向: "全部" }, ret: "t1", elements: ["act.t.close"], ms: 2 }] }]));
+  page("/ask/c1");
+  await userEvent.click(await screen.findByRole("button", { name: /^查了/ }));
+  const side = await screen.findByTestId("inspector");
+  expect(within(side).getByTestId("gstep-1").textContent).toContain("读取“关闭甲”");
+  expect(within(side).getByTestId("gstep-2").textContent).toContain("查看“关闭甲”的关联");
+});
+
 test("a long or structured citation is a short label named after its source; the full content opens on the side", async () => {
   serve(saved([{ ...SAVED_GRAPH, parts: [{ type: "text", para: 1, markdown: "按规定办理[[1]]。现状[[2]]。可以“关闭甲”[[3]]。", refs: [
     { n: 1, ref: "t1.effect", ok: true, source: "tool", value: LONG },

@@ -36,7 +36,7 @@
 
 记录属性、状态和取值没有独立的编号，用所属对象内唯一的 `key` 标识，写法为 `obj.apply.ps_version/word_count`、`obj.apply.ps_version/status=check_passed`（[ADR 0002](../docs/adr/0002-stable-member-keys-and-evolution.md)）。
 
-`refs` 的出处写 PRD 编号（`BR-nn`、`US-nnnn`、`US-nnnn-ACn`）或事实源编号（`Bnn`、`Q-nnn`、`C`）。
+`refs` 的出处写 PRD 编号（`BR-nn`、`US-nnnn`、`US-nnnn-ACn`）或事实源编号（`Bnn`、`Q-nnn`、`C`）。编号只写在 `refs`，不写在说明、条件、效果等文字中；`GLOSSARY.md` 中写在定义下面单独一行“出处：”，读定义时与 `refs` 合在一起返回。
 
 ## 3. 书写约定
 
