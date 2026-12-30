@@ -155,6 +155,8 @@ settings:  # 环境变量
   SSL_CERT_FILE: 核验官网证书用的根证书文件；没有配置时用操作系统的
   SSL_CERT_DIR: 同上，目录形式
 
+without_page: {}  # 有接口、没有页面提供的业务活动和原因
+
 config:  # config/ 下的文件
   permissions.yaml: 权限点、角色和授权
   technical.yaml: 没有业务元素对应的接口、表、列的原因，和本清单中各项的用途

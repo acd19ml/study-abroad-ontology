@@ -30,6 +30,7 @@ RULE_NODE = {"constraint": "constraint_rule", "calculation": "calculation_rule",
 # 从终点看这条关系的说法：关系只写在起点，另一端由此展示
 INVERSE = {"context_of": "所在的范围", "flows": "所属价值流", "activities": "所在的业务流", "main_object": "以它为主对象的业务流",
            "members": "所属对象", "identity": "用于标识", "capability": "包括的活动", "grants": "拥有它的系统角色", "permits": "调用它需要的权限点", "activity_interface": "它实现的活动",
+           "offers": "可以操作的页面", "entered_with": "用它进入的页面",
            "confirmed_by": "由它确认", "acts_on": "作用于它的活动", "reads": "参考它的活动", "creates": "创建它的活动",
            "writes": "写入它的活动", "removes": "删除它的活动", "transitions": "引起转换的活动", "emits": "产生它的活动",
            "trigger": "由它触发", "then": "发起它的策略", "constrains": "对它的约束", "protects": "保护它的规则",
@@ -98,9 +99,11 @@ def relations() -> list[dict]:
     return yaml.safe_load(METAMODEL.read_text(encoding="utf-8"))["relations"]
 
 
-def build(els: dict[str, dict], glossary_text: str = "", maps: list[dict] | None = None, access: dict | None = None) -> dict:
+def build(els: dict[str, dict], glossary_text: str = "", maps: list[dict] | None = None, access: dict | None = None,
+          pages: list[dict] | None = None) -> dict:
     """边按元模型的关系总表生成，类别取关系名称。maps：方案 → 逻辑工具；逻辑工具由业务活动一对一推出（Q-165），换算成方案 → 业务活动。
-    access：系统的授权表（config/permissions.yaml），写成系统角色 → 权限点 → 接口，供查询哪些角色能做某件事（Q-298）。"""
+    access：系统的授权表（config/permissions.yaml），写成系统角色 → 权限点 → 接口，供查询哪些角色能做某件事（Q-298）。
+    pages：前端的页面（model/pages.py），写成页面 → 业务活动、页面 → 权限点，供查询在哪里做某件事（Q-340）。"""
     defs = glossary(glossary_text)
     rels = relations()
     rel_name = {r["key"]: r["name"] for r in rels}
@@ -218,6 +221,12 @@ def build(els: dict[str, dict], glossary_text: str = "", maps: list[dict] | None
         nodes[f"system_role:{key}"] = _node({"name": x["name"], "code": key}, "系统角色")
         for code in x["permissions"]:
             add(f"system_role:{key}", "grants", f"permission:{code}")
+    for x in pages or []:
+        i = f"page:{x['address']}"
+        nodes[i] = _node({"name": x["name"], "address": x["address"], "menu": x.get("menu")}, "页面")
+        add(i, "entered_with", f"permission:{x['needs']}")
+        for a in x["activities"]:
+            add(i, "offers", a)
     return {"nodes": dict(sorted(nodes.items())), "edges": sorted(edges), "dangling": sorted(dangling)}
 
 

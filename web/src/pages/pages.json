@@ -1,0 +1,19 @@
+[
+  {"path": "/", "name": "工作台", "needs": "workspace:read", "menu": "工作台", "files": ["Workbench"]},
+  {"path": "/students", "name": "学生", "needs": "student:read", "menu": "学生", "files": ["StudentList"]},
+  {"path": "/students/:id/:tab?", "name": "学生详情", "needs": "student:read", "files": ["StudentDetail", "StudentApplications", "../components/student"]},
+  {"path": "/applications/:id", "name": "申请详情", "needs": "application:read", "files": ["ApplicationDetail", "StudentApplications"]},
+  {"path": "/applications/:id/ps", "name": "PS 稿件", "needs": "ps:read", "files": ["PsDocument"]},
+  {"path": "/programs", "name": "项目知识库", "needs": "program:read", "menu": "项目知识库", "files": ["ProgramList", "SyncStatus"]},
+  {"path": "/programs/:id", "name": "项目详情", "needs": "program:read", "files": ["ProgramDetail"]},
+  {"path": "/open", "name": "打开对象", "needs": "workspace:read", "files": ["Open"]},
+  {"path": "/ask", "name": "问 AI", "needs": "conversation:use", "menu": "问 AI", "also": ["/ask/:cid"], "files": ["Ask"]},
+  {"path": "/feedback", "name": "我的反馈", "needs": "conversation:use", "menu": "我的反馈", "files": ["MyFeedback"]},
+  {"path": "/observe", "name": "观测台", "needs": "run:read", "menu": "观测台", "group": "运营", "files": ["Observe"]},
+  {"path": "/site-issues", "name": "官网问题", "needs": "program:read_pending_causes", "menu": "官网问题", "group": "运营", "files": ["SiteIssues"]},
+  {"path": "/observe/questions", "name": "观测台问题分析", "needs": "run:read", "files": ["Questions"]},
+  {"path": "/observe/spot", "name": "观测台抽查", "needs": "run:read", "files": ["Spot"]},
+  {"path": "/observe/attributions", "name": "观测台归因", "needs": "run:read", "files": ["Attributions"]},
+  {"path": "/observe/runs/:id", "name": "运行复盘", "needs": "run:read", "files": ["RunDetail"]},
+  {"path": "/observe/runs/:id/thread", "name": "运行的对话原文", "needs": "run:read", "files": ["Thread"]}
+]

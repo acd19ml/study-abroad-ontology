@@ -6,7 +6,7 @@ import Markdown from "react-markdown";
 import { ElementName } from "../model/labels";
 import { localTime } from "../model/time";
 import type { GNode, GStep } from "./Graph";
-import { OpenLink } from "./Open";
+import { Go, OpenLink, openValue } from "./Open";
 import { seconds, sourceName, useNames, type NameOf } from "./steps";
 
 export type Ref = { n: number; ref: string; ok: boolean; source: string; value: unknown };
@@ -106,7 +106,7 @@ function Cite({ r, pill, source, onClick }: { r: Ref | undefined; pill: boolean;
   if (!r || !r.ok) return <span data-testid={`cite-${r?.n ?? "x"}`} className="ask-cite ask-cite-bad" onClick={onClick}>无依据</span>;
   const text = pill ? null : inline(r);
   return (
-    <Popover mouseEnterDelay={0.3} content={<div className="ask-pop"><Typography.Text type="secondary">{source}</Typography.Text><div><Value v={r.value} />{" "}<OpenLink type={(r.value as Instance | null)?.类型} id={(r.value as Instance | null)?.id} /></div></div>}>
+    <Popover mouseEnterDelay={0.3} content={<div className="ask-pop"><Typography.Text type="secondary">{source}</Typography.Text><div><Value v={r.value} />{" "}<Go to={openValue(r.value)} /></div></div>}>
       <span data-testid={`cite-${r.n}`} className={text === null ? "ask-cite ask-pill" : "ask-cite"} onClick={onClick}>{text ?? source}</span>
     </Popover>
   );

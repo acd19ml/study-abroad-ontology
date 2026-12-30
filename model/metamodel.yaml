@@ -794,6 +794,30 @@ nodes:
         required: true
         meaning: 登记时写的业务活动编号
         example: act.apply.check_ps
+  page:
+    name: 页面
+    cell: AA-L1
+    source: collected
+    definition: 用户能打开的一个界面，有自己的地址
+    include_when: 登记在前端的页面清单中
+    exclude: 弹窗、标签和页面中的一块区域不是页面；几个地址打开同一个界面的只算一个
+    example: 申请详情
+    fields:
+      address:
+        type: text
+        required: true
+        meaning: 页面的地址；要先选定对象才能打开的，对象编号写成参数
+        example: /applications/:id
+      name:
+        type: text
+        required: true
+        meaning: 页面的名称
+        example: 申请详情
+      menu:
+        type: text
+        meaning: 页面在菜单中的名称
+        when_empty: 不在菜单中，只能从别的页面进入
+        example: 学生
   permission:
     name: 权限点
     cell: AA-L1
@@ -953,6 +977,8 @@ relations:
   - {key: activity_interface, name: 实现, from: [activity], to: [interface], min: 0, max: 1, by: operationId 等于活动编号的最后一段, meaning: 人从页面执行这个活动时调用的接口, not_here: 没有接口、由后台执行的看处理函数, example: 记录已递交 对应 record_submitted}
   - {key: grants, name: 拥有, from: [system_role], to: [permission], min: 1, max: n, by: 系统的授权表, meaning: 系统角色有哪些权限点, not_here: 某个用户有哪些系统角色不进入模型, example: consultant 拥有 application:record_submitted}
   - {key: permits, name: 允许, from: [permission], to: [interface], min: 0, max: n, by: 系统的授权表, meaning: 有这个权限点可以调用哪些接口, not_here: 只放宽数据范围的权限点没有接口, example: application:record_submitted 允许 record_submitted}
+  - {key: offers, name: 提供, from: [page], to: [activity], min: 0, max: n, by: 页面代码中写的业务活动编号, meaning: 在这个页面上可以执行哪些活动, not_here: 只能办其中一部分的页面不算；页面调用哪些接口经业务活动查询, example: 申请详情 提供 记录已递交}
+  - {key: entered_with, name: 进入需要, from: [page], to: [permission], min: 1, max: 1, by: 前端的页面清单, meaning: 有哪个权限点才能打开这个页面, not_here: 页面中各项操作另有自己的权限点, example: 申请详情 进入需要 application:read}
   - {key: activity_handler, name: 实现, from: [activity], to: [handler], min: 0, max: 1, by: 注册时写的活动编号, meaning: 实际执行这个活动的函数；没有表示尚未上线, example: 检查 PS 对应 它的后台处理函数}
   - {key: object_table, name: 实现, from: [object], to: [table], min: 0, max: 1, by: 表名等于对象编号的最后一段, meaning: 对象的数据存在哪张表；没有表示尚未上线, example: 申请 对应 application}
   - {key: member_column, name: 实现, from: [attribute, state], to: [column], min: 0, max: 1, by: 列名等于成员编号, meaning: 属性或状态的值存在哪一列, not_here: 多个值的属性存在单独的表, example: PS 版本.词数 对应 ps_version.word_count}

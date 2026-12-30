@@ -18435,6 +18435,335 @@
     "obj.apply.background_source_text"
    ],
    [
+    "page:/",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.acknowledge_requirement_changes"
+   ],
+   [
+    "page:/",
+    "进入需要",
+    "entered_with",
+    "用它进入的页面",
+    "permission:workspace:read"
+   ],
+   [
+    "page:/applications/:id",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.abandon_application"
+   ],
+   [
+    "page:/applications/:id",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.change_target_round"
+   ],
+   [
+    "page:/applications/:id",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.correct_submitted"
+   ],
+   [
+    "page:/applications/:id",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.mark_other_materials_final"
+   ],
+   [
+    "page:/applications/:id",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.record_checklist_confirmation"
+   ],
+   [
+    "page:/applications/:id",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.record_intention"
+   ],
+   [
+    "page:/applications/:id",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.record_submitted"
+   ],
+   [
+    "page:/applications/:id",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.replace_checklist_material"
+   ],
+   [
+    "page:/applications/:id",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.restore_application"
+   ],
+   [
+    "page:/applications/:id",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.send_checklist"
+   ],
+   [
+    "page:/applications/:id",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.undo_checklist_confirmation"
+   ],
+   [
+    "page:/applications/:id",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.unmark_other_materials_final"
+   ],
+   [
+    "page:/applications/:id",
+    "进入需要",
+    "entered_with",
+    "用它进入的页面",
+    "permission:application:read"
+   ],
+   [
+    "page:/applications/:id/ps",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.record_final_confirmation"
+   ],
+   [
+    "page:/applications/:id/ps",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.record_student_review"
+   ],
+   [
+    "page:/applications/:id/ps",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.undo_final_confirmation"
+   ],
+   [
+    "page:/applications/:id/ps",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.undo_student_review"
+   ],
+   [
+    "page:/applications/:id/ps",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.upload_manual_draft"
+   ],
+   [
+    "page:/applications/:id/ps",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.upload_student_edit"
+   ],
+   [
+    "page:/applications/:id/ps",
+    "进入需要",
+    "entered_with",
+    "用它进入的页面",
+    "permission:ps:read"
+   ],
+   [
+    "page:/ask",
+    "进入需要",
+    "entered_with",
+    "用它进入的页面",
+    "permission:conversation:use"
+   ],
+   [
+    "page:/feedback",
+    "进入需要",
+    "entered_with",
+    "用它进入的页面",
+    "permission:conversation:use"
+   ],
+   [
+    "page:/observe",
+    "进入需要",
+    "entered_with",
+    "用它进入的页面",
+    "permission:run:read"
+   ],
+   [
+    "page:/observe/attributions",
+    "进入需要",
+    "entered_with",
+    "用它进入的页面",
+    "permission:run:read"
+   ],
+   [
+    "page:/observe/questions",
+    "进入需要",
+    "entered_with",
+    "用它进入的页面",
+    "permission:run:read"
+   ],
+   [
+    "page:/observe/runs/:id",
+    "进入需要",
+    "entered_with",
+    "用它进入的页面",
+    "permission:run:read"
+   ],
+   [
+    "page:/observe/runs/:id/thread",
+    "进入需要",
+    "entered_with",
+    "用它进入的页面",
+    "permission:run:read"
+   ],
+   [
+    "page:/observe/spot",
+    "进入需要",
+    "entered_with",
+    "用它进入的页面",
+    "permission:run:read"
+   ],
+   [
+    "page:/open",
+    "进入需要",
+    "entered_with",
+    "用它进入的页面",
+    "permission:workspace:read"
+   ],
+   [
+    "page:/programs",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.request_resync"
+   ],
+   [
+    "page:/programs",
+    "进入需要",
+    "entered_with",
+    "用它进入的页面",
+    "permission:program:read"
+   ],
+   [
+    "page:/programs/:id",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.confirm_conflict"
+   ],
+   [
+    "page:/programs/:id",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.record_manual_correction"
+   ],
+   [
+    "page:/programs/:id",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.verify_ai_requirement"
+   ],
+   [
+    "page:/programs/:id",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.verify_requirement_item"
+   ],
+   [
+    "page:/programs/:id",
+    "进入需要",
+    "entered_with",
+    "用它进入的页面",
+    "permission:program:read"
+   ],
+   [
+    "page:/site-issues",
+    "进入需要",
+    "entered_with",
+    "用它进入的页面",
+    "permission:program:read_pending_causes"
+   ],
+   [
+    "page:/students",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.create_student"
+   ],
+   [
+    "page:/students",
+    "进入需要",
+    "entered_with",
+    "用它进入的页面",
+    "permission:student:read"
+   ],
+   [
+    "page:/students/:id",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.correct_background_fact"
+   ],
+   [
+    "page:/students/:id",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.correct_student"
+   ],
+   [
+    "page:/students/:id",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.extract_background_facts"
+   ],
+   [
+    "page:/students/:id",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.record_background_fact"
+   ],
+   [
+    "page:/students/:id",
+    "提供",
+    "offers",
+    "可以操作的页面",
+    "act.apply.record_intention"
+   ],
+   [
+    "page:/students/:id",
+    "进入需要",
+    "entered_with",
+    "用它进入的页面",
+    "permission:student:read"
+   ],
+   [
     "permission:application:abandon_application",
     "允许",
     "permits",
@@ -30015,6 +30344,183 @@
      "Q-306"
     ]
    },
+   "page:/": {
+    "aliases": [],
+    "fields": {
+     "address": "/",
+     "menu": "工作台"
+    },
+    "kind": "页面",
+    "name": "工作台",
+    "owner": null,
+    "refs": []
+   },
+   "page:/applications/:id": {
+    "aliases": [],
+    "fields": {
+     "address": "/applications/:id"
+    },
+    "kind": "页面",
+    "name": "申请详情",
+    "owner": null,
+    "refs": []
+   },
+   "page:/applications/:id/ps": {
+    "aliases": [],
+    "fields": {
+     "address": "/applications/:id/ps"
+    },
+    "kind": "页面",
+    "name": "PS 稿件",
+    "owner": null,
+    "refs": []
+   },
+   "page:/ask": {
+    "aliases": [],
+    "fields": {
+     "address": "/ask",
+     "menu": "问 AI"
+    },
+    "kind": "页面",
+    "name": "问 AI",
+    "owner": null,
+    "refs": []
+   },
+   "page:/feedback": {
+    "aliases": [],
+    "fields": {
+     "address": "/feedback",
+     "menu": "我的反馈"
+    },
+    "kind": "页面",
+    "name": "我的反馈",
+    "owner": null,
+    "refs": []
+   },
+   "page:/observe": {
+    "aliases": [],
+    "fields": {
+     "address": "/observe",
+     "menu": "观测台"
+    },
+    "kind": "页面",
+    "name": "观测台",
+    "owner": null,
+    "refs": []
+   },
+   "page:/observe/attributions": {
+    "aliases": [],
+    "fields": {
+     "address": "/observe/attributions"
+    },
+    "kind": "页面",
+    "name": "观测台归因",
+    "owner": null,
+    "refs": []
+   },
+   "page:/observe/questions": {
+    "aliases": [],
+    "fields": {
+     "address": "/observe/questions"
+    },
+    "kind": "页面",
+    "name": "观测台问题分析",
+    "owner": null,
+    "refs": []
+   },
+   "page:/observe/runs/:id": {
+    "aliases": [],
+    "fields": {
+     "address": "/observe/runs/:id"
+    },
+    "kind": "页面",
+    "name": "运行复盘",
+    "owner": null,
+    "refs": []
+   },
+   "page:/observe/runs/:id/thread": {
+    "aliases": [],
+    "fields": {
+     "address": "/observe/runs/:id/thread"
+    },
+    "kind": "页面",
+    "name": "运行的对话原文",
+    "owner": null,
+    "refs": []
+   },
+   "page:/observe/spot": {
+    "aliases": [],
+    "fields": {
+     "address": "/observe/spot"
+    },
+    "kind": "页面",
+    "name": "观测台抽查",
+    "owner": null,
+    "refs": []
+   },
+   "page:/open": {
+    "aliases": [],
+    "fields": {
+     "address": "/open"
+    },
+    "kind": "页面",
+    "name": "打开对象",
+    "owner": null,
+    "refs": []
+   },
+   "page:/programs": {
+    "aliases": [],
+    "fields": {
+     "address": "/programs",
+     "menu": "项目知识库"
+    },
+    "kind": "页面",
+    "name": "项目知识库",
+    "owner": null,
+    "refs": []
+   },
+   "page:/programs/:id": {
+    "aliases": [],
+    "fields": {
+     "address": "/programs/:id"
+    },
+    "kind": "页面",
+    "name": "项目详情",
+    "owner": null,
+    "refs": []
+   },
+   "page:/site-issues": {
+    "aliases": [],
+    "fields": {
+     "address": "/site-issues",
+     "menu": "官网问题"
+    },
+    "kind": "页面",
+    "name": "官网问题",
+    "owner": null,
+    "refs": []
+   },
+   "page:/students": {
+    "aliases": [],
+    "fields": {
+     "address": "/students",
+     "menu": "学生"
+    },
+    "kind": "页面",
+    "name": "学生",
+    "owner": null,
+    "refs": []
+   },
+   "page:/students/:id": {
+    "aliases": [],
+    "fields": {
+     "address": "/students/:id"
+    },
+    "kind": "页面",
+    "name": "学生详情",
+    "owner": null,
+    "refs": []
+   },
    "permission:application:abandon_application": {
     "aliases": [],
     "fields": {
@@ -34778,5 +35284,5 @@
    ]
   }
  ],
- "version": "model-v0+8365492+dirty"
+ "version": "model-v0+2fda965"
 }

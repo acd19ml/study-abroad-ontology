@@ -267,3 +267,18 @@ def test_a_business_scope_is_listed_only_when_its_kind_is_asked_for():
     s = Semantic(index, version="v1")
     assert "ctx.t" not in [c["id"] for c in s.locate("甲单业务", limit=99)["candidates"]]
     assert [c["id"] for c in s.locate("甲单业务", kinds=["业务范围"])["candidates"]] == ["ctx.t"]
+
+
+# ---------- 页面（Q-340）：在哪里做一件事 ----------
+
+PAGES = [{"address": "/orders/:id", "name": "甲单详情", "needs": "order:read", "activities": ["act.t.close"]},
+         {"address": "/orders", "name": "甲单列表", "menu": "甲单", "needs": "order:read", "activities": ["act.t.close"]}]
+
+
+def test_the_pages_where_an_activity_is_done(granted):
+    s = Semantic(semantic_index.build({e["id"]: e for e in ELEMENTS}, GLOSSARY, MAPS, ACCESS, PAGES), version="v1")
+    assert s.pages_for("act.t.close") == [{"名称": "甲单列表", "地址": "/orders"}, {"名称": "甲单详情", "地址": "/orders/:id"}]
+    assert s.pages_for("act.t.reopen") == []
+    assert [e[4] for e in s.out["page:/orders"] if e[1] == "进入需要"] == ["permission:order:read"]
+    assert s.locate("甲单") == {**granted.locate("甲单")}  # 页面不占检索的名额，指明类别时才返回
+    assert [c["id"] for c in s.locate("甲单列表", kinds=["页面"])["candidates"]][0] == "page:/orders"

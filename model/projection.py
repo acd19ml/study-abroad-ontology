@@ -21,6 +21,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "model"))
 import tables as T  # noqa: E402
+import pages  # noqa: E402
 import semantic_index  # noqa: E402
 
 CTX = ROOT / "model/contexts/apply"
@@ -312,6 +313,7 @@ def build(version: str) -> dict:
                 ends[col] = name_of[ref.group(1)]
         associations[t] = {"from": els[r["from"]]["name"], "name": r["name"], "ends": ends}
 
+    access = yaml.safe_load((ROOT / "config/permissions.yaml").read_text(encoding="utf-8"))
     return {"version": version, "labels": labels, "objects": objects, "facts": facts, "activities": activities,
             "extensions": extensions, "associations": associations,
             "constraints": sorted(constraints, key=lambda c: c["id"]), "policies": sorted(policies, key=lambda p: p["id"]),
@@ -323,8 +325,18 @@ def build(version: str) -> dict:
                              for c, _, when in T.ENTRY_CHECKS],
             "tools": query_tools(els),
             # 语义服务索引（Q-245）：节点与边，术语定义取自 GLOSSARY.md
-            "semantic": semantic_index.build(els, (ROOT / "GLOSSARY.md").read_text(encoding="utf-8"), load_maps(),
-                                             yaml.safe_load((ROOT / "config/permissions.yaml").read_text(encoding="utf-8")))}
+            "semantic": semantic_index.build(els, (ROOT / "GLOSSARY.md").read_text(encoding="utf-8"), load_maps(), access, web_pages(els, access))}
+
+
+def web_pages(els: dict, access: dict) -> list[dict]:
+    """前端的页面；与授权表、业务活动对不上时停下，不生成。"""
+    operations = {op for x in access["permissions"].values() for op in x.get("interfaces") or []}
+    excused = yaml.safe_load((ROOT / "config/technical.yaml").read_text(encoding="utf-8")).get("without_page") or {}
+    found, wrong = pages.collect(ROOT / "web/src", {i for i in els if i.startswith("act.") and i.rpartition(".")[2] in operations},
+                                 set(access["permissions"]), excused)
+    if wrong:
+        raise SystemExit("页面清单对不上（web/src/pages/pages.json）：\n" + "\n".join(wrong))
+    return found
 
 
 def query_tools(els: dict) -> list[dict]:

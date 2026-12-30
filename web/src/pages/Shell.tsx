@@ -1,11 +1,12 @@
 // 页面外壳：左侧边栏（工作或运营导航、进行中的学生、当前账号）与路由（画板“R1”各页；发布 1 只放已做的页面）。
-import type { ReactNode } from "react";
+import type { ComponentType } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { Button, Menu, Result, Typography } from "antd";
 import { useChanges, useGet } from "../data";
 import type { Application } from "../components/application";
 import { countItems, Workbench, type Data } from "./Workbench";
 import { Avatar, NavIcon } from "./icons";
+import LIST from "./pages.json";
 import { ProgramList } from "./ProgramList";
 import { ProgramDetail } from "./ProgramDetail";
 import { StudentList } from "./StudentList";
@@ -27,27 +28,17 @@ import { PermissionsProvider, type Me } from "../me";
 
 export type { Me };
 
-/** 页面和它的入口权限（auth.md 3.5）：菜单和路由都用这一份。menu 是导航上的名称，没有的只能从别的页面进入。 */
-const PAGES: { path: string; needs: string; page: ReactNode; menu?: string; group?: "运营" }[] = [
-  { path: "/", needs: "workspace:read", page: <Workbench />, menu: "工作台" },
-  { path: "/students", needs: "student:read", page: <StudentList />, menu: "学生" },
-  { path: "/students/:id/:tab?", needs: "student:read", page: <StudentDetail /> },
-  { path: "/applications/:id", needs: "application:read", page: <ApplicationDetail /> },
-  { path: "/applications/:id/ps", needs: "ps:read", page: <PsDocument /> },
-  { path: "/programs", needs: "program:read", page: <ProgramList />, menu: "项目知识库" },
-  { path: "/programs/:id", needs: "program:read", page: <ProgramDetail /> },
-  { path: "/open", needs: "workspace:read", page: <Open /> },
-  { path: "/ask", needs: "conversation:use", page: <Ask />, menu: "问 AI" },
-  { path: "/ask/:cid", needs: "conversation:use", page: <Ask /> },
-  { path: "/feedback", needs: "conversation:use", page: <MyFeedback />, menu: "我的反馈" },
-  { path: "/observe", needs: "run:read", page: <Observe />, menu: "观测台", group: "运营" },
-  { path: "/site-issues", needs: "program:read_pending_causes", page: <SiteIssues />, menu: "官网问题", group: "运营" },
-  { path: "/observe/questions", needs: "run:read", page: <Questions /> },
-  { path: "/observe/spot", needs: "run:read", page: <Spot /> },
-  { path: "/observe/attributions", needs: "run:read", page: <Attributions /> },
-  { path: "/observe/runs/:id", needs: "run:read", page: <RunDetail /> },
-  { path: "/observe/runs/:id/thread", needs: "run:read", page: <Thread /> },
-];
+/** 一个页面：地址、名称、入口权限（auth.md 3.5）。menu 是导航上的名称，没有的只能从别的页面进入；also 是打开同一页面的其他地址；
+ *  files 是页面的代码文件，第一个是页面组件，据此得出页面提供哪些业务活动（semantic.md 第 2 节）；
+ *  只能办其中一部分的共用组件不列，如稿件页只能补英文姓名。 */
+type Page = { path: string; name: string; needs: string; menu?: string; group?: string; also?: string[]; files: string[] };
+/** 菜单、路由和语义模型中的页面共用这一份清单。 */
+const PAGES: Page[] = LIST;
+const COMPONENTS: Record<string, ComponentType> = {
+  Workbench, StudentList, StudentDetail, ApplicationDetail, PsDocument, ProgramList, ProgramDetail, Open, Ask,
+  MyFeedback, Observe, SiteIssues, Questions, Spot, Attributions, RunDetail, Thread,
+};
+const ROUTES = PAGES.flatMap((x) => [x.path, ...(x.also ?? [])].map((path) => ({ path, needs: x.needs, Page: COMPONENTS[x.files[0]] })));
 const NoPermission = () => <Result status="403" title="没有权限" subTitle="这个账号不能使用这个页面" />;
 
 const items = (rows: string[][], counts: Record<string, number> = {}) => rows.map(([to, name]) => ({ key: to, label: (
@@ -109,7 +100,7 @@ export function Shell({ me, logout }: { me: Me; logout: () => void }) {
       </aside>
       <main className="shell-main">
         <Routes>
-          {PAGES.filter((x) => x.path !== "/" || may(x.needs)).map((x) => <Route key={x.path} path={x.path} element={may(x.needs) ? x.page : <NoPermission />} />)}
+          {ROUTES.filter((x) => x.path !== "/" || may(x.needs)).map((x) => <Route key={x.path} path={x.path} element={may(x.needs) ? <x.Page /> : <NoPermission />} />)}
           <Route path="*" element={first ? <Navigate to={first} replace /> : <NoPermission />} />
         </Routes>
       </main>

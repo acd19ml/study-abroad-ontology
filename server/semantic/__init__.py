@@ -15,11 +15,11 @@ from server.semantic.vectors import Encodes, vectors
 
 TERM = "业务术语"
 MEMBER_KINDS = ("记录属性", "状态")
-ROLE, PERMISSION, INTERFACE = "系统角色", "权限点", "接口"
+ROLE, PERMISSION, INTERFACE, PAGE = "系统角色", "权限点", "接口", "页面"
 CLOSE = MEANT, WORDED = "意思相近", "文字相近"  # 不是精确匹配的命中方式
 LIMIT = 8  # 一次最多返回几个
 MEANING = ("definition", "meaning", "description", "condition")
-ASIDE = (PERMISSION, INTERFACE, "业务范围")  # 前两类与业务活动同名，后一类与全部元素相连：指明类别时才检索
+ASIDE = (PERMISSION, INTERFACE, PAGE, "业务范围")  # 前三类常与业务活动或对象同名，最后一类与全部元素相连：指明类别时才检索
 # 检索时去掉的通用问句用词（沿用原型的一份，按金标消费效果选定）
 STOP = ["能不能", "是不是", "可不可以", "什么", "怎么", "怎样", "如何", "可以", "这个", "那个", "一下", "哪些", "哪个",
         "需要", "现在", "已经", "还是", "还没", "吗", "呢", "吧", "啊", "我", "你", "他", "她", "的", "了", "要", "会",
@@ -98,6 +98,11 @@ class Semantic:
             return [e[0] for i in ids for e in self.inc.get(i, []) if self.nodes[e[0]]["kind"] == kind]
         found = [e[4] for e in self.out.get(activity, []) if self.nodes[e[4]]["kind"] == INTERFACE]
         return [self.nodes[r]["name"] for r in dict.fromkeys(up(up(found, PERMISSION), ROLE))]
+
+    def pages_for(self, activity: str) -> list[dict]:
+        """能执行这个业务活动的页面，名称和地址，按地址排。"""
+        found = (self.nodes[e[0]] for e in self.inc.get(activity, []) if self.nodes[e[0]]["kind"] == PAGE)
+        return [{"名称": n["name"], "地址": n["fields"]["address"]} for n in sorted(found, key=lambda n: n["fields"]["address"])]
 
     def _wrong(self, version):
         return version is not None and version != self.version

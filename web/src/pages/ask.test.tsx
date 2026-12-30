@@ -344,6 +344,17 @@ test("objects in cards, tables and choices open in their page, in a new tab; sup
   expect(within(screen.getByTestId("choices")).getByRole("link", { name: "在页面中打开" }).getAttribute("href")).toContain("id=o2");
 });
 
+test("a page named in an answer can be opened, unless an object has to be chosen first", async () => {
+  const ref = (n: number, value: unknown) => ({ n, ref: `t1.操作页面.${n}`, ok: true, source: "tool", value });
+  serve(many([{ type: "text", para: 1, markdown: "在 [[1]] 或 [[2]] 操作。", refs: [ref(1, { 名称: "甲单列表", 地址: "/orders" }), ref(2, { 名称: "甲单详情", 地址: "/orders/:id" })] }]));
+  page("/ask/c1");
+  await userEvent.hover(await screen.findByText("甲单详情"));
+  await waitFor(() => expect(screen.getAllByText("甲单详情")).toHaveLength(2));  // 指上去显示的内容已出现
+  expect(screen.queryByRole("link", { name: "在页面中打开" })).toBeNull();
+  await userEvent.hover(screen.getByText("甲单列表"));
+  expect((await screen.findByRole("link", { name: "在页面中打开" })).getAttribute("href")).toBe("/orders");
+});
+
 test("a card that lacks information says what is missing and links to where to add it", async () => {
   serve(many([{ ...CARD, value: "需要补充信息", basis: { 需要补充: ["甲单.重量", "参数.日期"] } }]));
   page("/ask/c1");

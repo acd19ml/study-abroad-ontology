@@ -45,8 +45,9 @@ INDEX = {"nodes": {
     "obj.t.box/capacity": node("记录属性", "容量", "obj.t.box", type="数值"),
     "obj.t.crate": node("业务对象", "木箱"),
     "fact.t.overweight": node("业务事实", "超重"),
+    "page:/boxes": node("页面", "盒子列表页", address="/boxes"),
     "obj.t.many": node("业务对象", "枢纽"), **{f"rule.t.m{k}": node("规则", f"第{k}条") for k in range(48)}},
-    "edges": [["act.t.seal", "属于", "capability", "包括的活动", "cap.t.pack"],
+    "edges": [["page:/boxes", "提供", "offers", "可以操作的页面", "act.t.seal"], ["act.t.seal", "属于", "capability", "包括的活动", "cap.t.pack"],
               *(["rule.t.m%d" % k, "作用于", "applies_to", "约束" if k < 45 else "计算", "obj.t.many"] for k in range(48))]}
 
 
@@ -137,6 +138,7 @@ def test_reading_a_definition_or_the_contents_and_what_it_is_related_to(tools):
     got = tools("read_definition", 编号="act.t.seal")["数据"]
     assert (got["名称"], got["类别"], got["来源"], got["已上线"]) == ("封箱", "业务活动", ["S1"], "是")
     assert got["相关元素"] == [{"编号": "cap.t.pack", "名称": "装箱"}]
+    assert got["操作页面"] == [{"名称": "盒子列表页", "地址": "/boxes"}] and "操作页面" not in tools("read_definition", 编号="cap.t.pack")["数据"]
     assert tools("read_definition")["数据"]["业务能力"] == [{"编号": "cap.t.pack", "名称": "装箱", "边界": "只管装箱"}]
     assert tools("read_definition", 编号="act.t.nope")["状态"] == "模型未定义"
     assert tools("explore_relations", 编号="cap.t.pack", 方向="被引用")["数据"]["关系"] == [

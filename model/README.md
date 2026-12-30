@@ -25,6 +25,7 @@
 | `validate.py` | 校验模型，运行关键例子 |
 | `expr.py` | 受限表达式的求值，校验和运行时共用 |
 | `projection.py`、`semantic_index.py` | 生成投影及其中的检索索引 |
+| `pages.py` | 从前端的页面清单和代码采集页面，对不上时报错 |
 | `tables.py`、`states.py` | 生成数据表明细和状态机文档 |
 | `metamodel.py` | 核对元模型自身，生成元模型表格 |
 
