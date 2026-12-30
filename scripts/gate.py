@@ -141,7 +141,7 @@ def app_checks():
     from server import main as app_main
     from server import mbt
     from server.db.migrate import migrate
-    from server.gate import classify, collect, docs, executors, queries, unexplained, untestable
+    from server.gate import classify, collect, docs, executors, queries, unexplained, untestable, unwritten
 
     admin = os.environ.get("TEST_DATABASE_ADMIN_URL", "postgresql://apply:apply-local@127.0.0.1:54329/apply")
     name = "gate_" + uuid.uuid4().hex[:12]
@@ -179,6 +179,8 @@ def app_checks():
         listed = yaml.safe_load((ROOT / "config/untestable.yaml").read_text(encoding="utf-8"))
         gaps = untestable(res, listed, p, set(app.state.registry.ids()))
         report("无法测试的元素都有交代（config/untestable.yaml）", not gaps, "\n".join(gaps))
+        gaps = unwritten(res, yaml.safe_load((ROOT / "config/unwritten.yaml").read_text(encoding="utf-8")) or {})
+        report("没有写到的后置结果都有交代（config/unwritten.yaml）", not gaps, "\n".join(gaps))
         return cur
     finally:
         with psycopg.connect(admin, autocommit=True) as c:

@@ -1,0 +1,90 @@
+# 后置结果中声明写入、而基于模型的测试没有写到的，逐个交代（门禁核对，server/gate 的 unwritten）：
+#   tests：由哪些测试覆盖；later：还没做的原因和排期。
+# 能测到了、或模型不再声明，门禁会要求删掉。基于模型的测试另外核对：给了值的必须原样写进数据库。
+
+act.apply.acknowledge_requirement_changes:
+  - writes: [申请.要求变化已知悉到]
+    tests: [tests/modules/test_workbench.py::test_changes_after_the_application_was_made_are_listed_once_per_application_until_acknowledged]
+act.apply.ai_extract_requirement:
+  - writes: [学校来源策略]
+    tests: [tests/modules/test_ai_extraction.py::test_a_change_on_the_site_waits_for_checking_while_the_recorded_value_stays]
+act.apply.confirm_conflict:
+  - writes: [项目要求.PS 词数上限]
+    tests: [tests/modules/test_program_sync.py::test_a_conflict_stays_on_the_workbench_until_the_consultant_gives_the_verified_value]
+act.apply.correct_background_fact:
+  - writes: [background_fact__background_source_text]
+    tests: [tests/modules/test_fact_extraction.py::test_confirming_items_one_by_one_records_new_facts_and_corrects_linked_ones]
+act.apply.correct_student:
+  - writes: [学生.学生身份]
+    tests: [tests/modules/test_student_profile.py::test_correcting_a_student_replaces_the_three_values_together]
+act.apply.extract_background_facts:
+  - writes: [背景原文.file_id]
+    tests: [tests/modules/test_fact_extraction.py::test_transcript_file_is_read_by_the_template_and_a_later_one_overwrites_the_same_items]
+  - writes: [背景原文.原文]
+    tests: [tests/modules/test_fact_extraction.py::test_confirming_items_one_by_one_records_new_facts_and_corrects_linked_ones]
+act.apply.query_requirement:
+  - writes: [学校来源策略]
+    tests: [tests/modules/test_program_sync.py::test_a_change_tells_which_requirements_changed_and_the_first_record_tells_none]
+act.apply.record_background_fact:
+  - writes: [background_fact__background_source_text]
+    tests: [tests/modules/test_fact_extraction.py::test_confirming_the_same_item_twice_at_once_records_one_fact]
+act.apply.record_checklist_confirmation:
+  - writes: [清单项]
+    tests: [tests/modules/test_application.py::test_a_new_ps_version_voids_the_ps_item_until_it_is_finally_confirmed_and_then_the_item_points_to_it]
+act.apply.record_intention:
+  - writes: [申请.所选分支]
+    tests: [tests/modules/test_application.py::test_checklist_lists_the_ps_version_the_other_materials_and_the_selected_stream]
+  - writes: [申请.目标批次]
+    tests: [tests/modules/test_application.py::test_a_closed_target_offers_only_a_round_open_to_the_student]
+act.apply.record_manual_correction:
+  - writes: [项目要求.PS 字符数上限]
+    tests: [tests/modules/test_requirement_items.py::test_a_character_limit_found_in_the_application_system_is_recorded]
+act.apply.refresh_checklist_ps:
+  - writes: [清单项]
+    tests: [tests/modules/test_application.py::test_a_new_ps_version_voids_the_ps_item_until_it_is_finally_confirmed_and_then_the_item_points_to_it]
+act.apply.replace_checklist_material:
+  - writes: [清单项.确认日期]
+    tests: [tests/modules/test_application.py::test_replacing_a_material_voids_only_the_confirmation_of_that_item]
+act.apply.sync_official_site:
+  - writes: [申请批次]
+    tests: [tests/modules/test_program_sync.py::test_one_page_discovers_and_updates_two_seasons_independently]
+  - writes: [文书要求, 最低申请条件项, 学校来源策略]
+    tests: [tests/modules/test_program_sync.py::test_syncing_again_fills_in_documents_scores_and_the_source_policy_that_are_missing]
+  - writes: [语言成绩要求, 材料要求]
+    tests: [tests/modules/test_program_sync.py::test_details_new_to_programmes_already_recorded_are_filled_in_without_differences]
+  - writes: [申请项目.项目名称]
+    tests: [tests/modules/test_program_sync.py::test_a_programme_recorded_under_its_english_name_gets_the_simplified_chinese_one]
+  - writes: [冲突记录]
+    tests: [tests/modules/test_program_sync.py::test_a_conflict_stays_on_the_workbench_until_the_consultant_gives_the_verified_value]
+  - writes: [要求项出处]
+    tests: [tests/modules/test_program_sync.py::test_a_change_tells_which_requirements_changed_and_the_first_record_tells_none]
+  - writes: [学校]
+    tests: [tests/modules/test_program_sync.py::test_school_short_names_come_from_the_school_configuration_and_follow_it]
+act.apply.upload_manual_draft:
+  - writes: [PS 回答]
+    tests: [tests/modules/test_ps.py::test_a_draft_written_by_the_consultant_keeps_its_answers_too]
+  - writes: [PS 版本.source_file_id]
+    tests: [tests/modules/test_data_scope.py::test_a_command_on_ones_own_data_cannot_bring_in_another_consultants]
+act.apply.upload_student_edit:
+  - writes: [PS 回答]
+    tests: [tests/modules/test_ps.py::test_answers_are_counted_one_by_one_and_checked_against_the_per_answer_limit]
+  - writes: [PS 版本.source_file_id]
+    tests: [tests/modules/test_ps.py::test_a_version_tells_which_file_it_came_from]
+act.apply.verify_ai_requirement:
+  - writes: [申请批次, 文书要求, 语言成绩要求, 最低申请条件项, 材料要求]
+    later: 只能核对项目要求本身的各项，分项（批次、材料、成绩等）和来源范围还写不进去，见工单 60，上线前完成
+  - writes: [项目要求.留位费, 项目要求.申请费, 项目要求.就业方向, 项目要求.咨询邮箱, 项目要求.学分, 项目要求.课程, 项目要求.全校一般入学要求, 项目要求.面试, 项目要求.语言豁免条件, 项目要求.语言成绩是否需要, 项目要求.语言要求, 项目要求.非本地生限制, 项目要求.预修课, 项目要求.项目特色与培养目标, 项目要求.PS 作答方式, 项目要求.PS 字符数上限, 项目要求.PS 附带要求, 项目要求.PS 长度要求确定程度, 项目要求.每个回答的词数上限, 项目要求.PS 写作要点, 项目要求.PS 提交方式, 项目要求.奖学金, 项目要求.学制与修读方式, 项目要求.授课语言]
+    tests: [tests/modules/test_requirement_items.py::test_every_item_can_be_corrected_when_checking_the_whole_extraction]
+  - writes: [项目要求.最低申请条件]
+    tests: [tests/modules/test_ai_extraction.py::test_the_consultant_checks_the_whole_extraction]
+  - writes: [项目要求.PS 词数上限, 项目要求.学费, 要求项出处]
+    tests: [tests/modules/test_ai_extraction.py::test_checking_the_whole_extraction_clears_the_quote_of_a_corrected_item_only]
+act.apply.verify_requirement_item:
+  - writes: [申请批次, 文书要求, 语言成绩要求, 最低申请条件项, 要求项出处.来源范围, 材料要求]
+    later: 只能核对项目要求本身的各项，分项（批次、材料、成绩等）和来源范围还写不进去，见工单 60，上线前完成
+  - writes: [项目要求.申请费, 项目要求.就业方向, 项目要求.咨询邮箱, 项目要求.学分, 项目要求.课程, 项目要求.全校一般入学要求, 项目要求.面试, 项目要求.语言豁免条件, 项目要求.语言成绩是否需要, 项目要求.语言要求, 项目要求.最低申请条件, 项目要求.非本地生限制, 项目要求.预修课, 项目要求.项目特色与培养目标, 项目要求.PS 作答方式, 项目要求.PS 字符数上限, 项目要求.PS 附带要求, 项目要求.PS 长度要求确定程度, 项目要求.每个回答的词数上限, 项目要求.PS 写作要点, 项目要求.PS 提交方式, 项目要求.PS 词数上限, 项目要求.奖学金, 项目要求.学制与修读方式, 项目要求.授课语言]
+    tests: [tests/modules/test_requirement_items.py::test_every_item_can_be_corrected_one_by_one]
+  - writes: [项目要求.学费, 要求项出处.引文]
+    tests: [tests/modules/test_ai_extraction.py::test_a_corrected_item_no_longer_shows_the_old_quote]
+  - writes: [冲突记录]
+    tests: [tests/modules/test_requirement_items.py::test_a_checked_value_that_differs_from_the_correction_records_a_conflict_and_keeps_the_correction]

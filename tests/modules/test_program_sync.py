@@ -131,6 +131,22 @@ def test_details_new_to_programmes_already_recorded_are_filled_in_without_differ
     assert [c["item"] for c in env.detail(R05)["requirements"][0]["changes"]] == ["tuition_fee"]
 
 
+def test_syncing_again_fills_in_documents_scores_and_the_source_policy_that_are_missing(env):
+    """再次同步也写文书要求、最低条件和学校来源策略，不只在第一次入库时写。"""
+    env.resync()
+    def recorded():
+        with psycopg.connect(env.db) as c:
+            return [c.execute(q).fetchall() for q in ("SELECT document_name, length_limit, points FROM document_requirement ORDER BY 1, 2, 3",
+                    "SELECT score_item, min_value FROM min_condition_item ORDER BY 1, 2", "SELECT priority, common_pages FROM school_source_policy")]
+    before = recorded()
+    assert all(before)
+    with psycopg.connect(env.db, autocommit=True) as c:
+        for table in ("document_requirement", "min_condition_item", "school_source_policy"):
+            c.execute(f"DELETE FROM {table}")
+    env.resync()
+    assert recorded() == before
+
+
 def test_discovered_program_uses_the_official_chinese_name_in_the_catalogue(env):
     env.resync()
     english = "Master of Arts (MA) in Chinese Literature, Language and Culture"

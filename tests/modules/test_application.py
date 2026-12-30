@@ -191,6 +191,13 @@ def test_a_new_ps_version_voids_the_ps_item_until_it_is_finally_confirmed_and_th
     assert _items(env, app_id) == {"ps": (v3, None), "other": (None, "2026-12-21")}
 
 
+def test_replacing_a_material_voids_only_the_confirmation_of_that_item(env):
+    app_id, v2 = _confirmed_checklist(env)
+    [other] = [i["id"] for i in env.client.get(f"/api/applications/{app_id}").json()["checklist"] if i["kind"] == "other"]
+    assert env.client.post(f"/api/checklist-items/{other}/replace-material").status_code == 200
+    assert _items(env, app_id) == {"ps": (v2, "2026-12-21"), "other": (None, None)}
+
+
 def test_undoing_the_final_confirmation_voids_the_ps_item_which_keeps_its_version(env):
     app_id, v2 = _confirmed_checklist(env)
     r = env.client.post(f"/api/ps-versions/{v2}/undo-final-confirmation")

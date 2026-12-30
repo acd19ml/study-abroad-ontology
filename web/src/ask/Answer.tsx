@@ -93,7 +93,7 @@ function inline(r: Ref): string | null {
     return !Array.isArray(v) && ("名称" in o || "id" in o) ? String(o["名称"] ?? o["id"]) : null;
   }
   const t = show(v);
-  return t.length <= SHORT ? t : null;
+  return t.length <= SHORT || r.ref.endsWith(".名称") ? t : null;  // 名称说明是哪一个，多长都写出来
 }
 
 /** “是”“否”单独读不出说的是什么：补上项名。前面的文字已经写了项名，或以冒号、左括号结尾的，不重复。后端同一写法见 server/answer_text.py。 */

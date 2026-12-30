@@ -106,6 +106,19 @@ def build(db_url: str) -> FastAPI:
     def resize(id: int, capacity: int = Body(embed=True, title="容量"), x_role: str = Header()):
         return run("act.t.resize", ("盒子", id), {"容量": capacity}, x_role)
 
+    # 选填的备注收下了却没写：restyle 当作写了，refit 的接口没有这个字段
+    for name in ("restyle", "refit"):
+        reg.handles(f"act.t.{name}")(lambda ctx: Writes(rows=[Row("box", ctx.request.target[1], {"capacity": ctx.request.inputs["容量"]})]))
+
+    @app.post("/boxes/{id}/restyle", operation_id="restyle")
+    def restyle(id: int, capacity: int = Body(embed=True, title="容量"), note: str | None = Body(None, embed=True, title="备注"),
+                x_role: str = Header()):
+        return run("act.t.restyle", ("盒子", id), {"容量": capacity, "备注": note}, x_role)
+
+    @app.post("/boxes/{id}/refit", operation_id="refit")
+    def refit(id: int, capacity: int = Body(embed=True, title="容量"), x_role: str = Header()):
+        return run("act.t.refit", ("盒子", id), {"容量": capacity}, x_role)
+
     reg.handles("act.t.make_box")(lambda ctx: Writes(rows=[Row("box", None, {"capacity": ctx.request.inputs["容量"]})]))
 
     @app.post("/boxes", operation_id="make_box")

@@ -65,6 +65,16 @@ def test_faulty_implementations_fail_with_the_reason(report, element, why):
     assert any(why in d for d in report[element]["details"]), report[element]
 
 
+def test_an_optional_value_that_is_accepted_but_not_stored_fails(report):
+    assert status(report, "act.t.restyle") == "fail"
+    assert any("“备注”" in d and "box.note" in d for d in report["act.t.restyle"]["details"]), report["act.t.restyle"]
+
+
+def test_a_declared_write_that_no_case_reaches_is_listed(report):
+    assert status(report, "act.t.refit") == "pass", report["act.t.refit"]
+    assert report["act.t.refit"]["unwritten"] == ["盒子.备注"] and report["act.t.resize"]["unwritten"] == []
+
+
 def test_activity_without_an_implementation_edge_is_untestable(report):
     assert status(report, "act.t.ghost") == "untestable"
     assert "实现边" in report["act.t.ghost"]["details"][0]

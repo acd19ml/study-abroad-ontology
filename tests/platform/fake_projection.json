@@ -285,6 +285,24 @@
     ]
    }
   },
+  "act.t.restyle": {
+   "emits": [],
+   "object": "盒子",
+   "pre": null,
+   "executor": "human",
+   "writes": {
+    "box": ["capacity", "note"]
+   }
+  },
+  "act.t.refit": {
+   "emits": [],
+   "object": "盒子",
+   "pre": null,
+   "executor": "human",
+   "writes": {
+    "box": ["capacity", "note"]
+   }
+  },
   "act.t.resize": {
    "emits": [],
    "object": "盒子",

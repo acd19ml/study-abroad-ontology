@@ -119,6 +119,12 @@ def test_diff_compares_word_by_word_with_the_previous_version_by_default(env):
     assert back["changes"][1:3] == [{"op": "delete", "text": "data science"}, {"op": "insert", "text": "finance"}]
 
 
+def test_a_draft_written_by_the_consultant_keeps_its_answers_too(env):
+    app_id = env.application(ps_answer_mode="per_point", ps_point_word_limit=50, ps_limit_certainty="found")
+    v = env.client.get(f"/api/ps-versions/{env.upload(app_id, 'One two. Three.', kind='manual-drafts', answers=['One two.', 'Three.'])}").json()
+    assert [(a["answer_text"], a["word_count"]) for a in v["answers"]] == [("One two.", 2), ("Three.", 1)]
+
+
 def test_the_first_version_has_nothing_to_compare_with(env):
     app_id = env.application(ps_word_limit=50, ps_limit_certainty="found")
     v1 = env.upload(app_id, "I like finance a lot.")

@@ -573,8 +573,8 @@ test("while thinking the page shows what the AI is thinking, a retry replaces it
   serve((m, p) => (p.endsWith("/c1/messages") && m === "POST" ? s.r : saved([])(m, p, undefined)));
   page("/ask/c1");
   await askIt();
-  s.push(numbered([["step", step], ["thinking", { message: "m1", step: 1, at: 0, text: "先用 run_query 查。" }], ["thinking", { message: "m1", step: 1, at: 15, text: "再看 [[t1.列表]]结果。" }]]));
-  await waitFor(() => expect(screen.getByTestId("thinking").textContent).toBe("先用 查询 查。再看 结果。"));
+  s.push(numbered([["step", step], ["thinking", { message: "m1", step: 1, at: 0, text: "先用 run_query 查。" }], ["thinking", { message: "m1", step: 1, at: 15, text: "再看 [[t1.列表]]结果（t1），t2.列表.0 没有。" }]]));
+  await waitFor(() => expect(screen.getByTestId("thinking").textContent).toBe("先用 查询 查。再看 结果，查询结果 没有。"));
   s.push(numbered([["thinking", { message: "m1", step: 1, at: 0, text: "重新想。" }]], 4));
   await waitFor(() => expect(screen.getByTestId("thinking").textContent).toBe("重新想。"));
   s.push(numbered([["text", say("回答")]], 5));
@@ -591,4 +591,13 @@ test("the thinking of each step can be read again after the answer is done", asy
   expect(screen.queryByText(/想清楚了/)).toBeNull();
   await userEvent.click(await screen.findByText("看思考"));
   expect(screen.getByText(/想清楚了/)).toBeTruthy();
+});
+
+test("a name is written out however long it is, while other long values become a small label", async () => {
+  const name = "某某大学 · 名字特别长的一个跨学科授课型硕士项目 · 2027-09", long = "很长的一段说明文字".repeat(5);
+  serve(saved([{ id: "m1", question: "问", status: "completed", focus: null, run_id: "r1", parts: [{ type: "text", para: 1, markdown: "有[[1]]，要求[[2]]。",
+    refs: [{ n: 1, ref: "t1.列表.0.名称", ok: true, value: name }, { n: 2, ref: "t1.列表.0.说明", ok: true, value: long }] }] }]));
+  page("/ask/c1");
+  expect((await screen.findByTestId("cite-1")).textContent).toBe(name);
+  expect(screen.getByTestId("cite-2").textContent).not.toContain(long);
 });

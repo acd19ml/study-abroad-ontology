@@ -6,9 +6,9 @@ import { phrase, type NameOf } from "./steps";
 const TOOLS = ["search_definition", "read_definition", "explore_relations", "run_query", "filter_objects", "evaluate_assumption", "offer_choices", "show_component"];
 const SAYS: Record<string, string> = { run_query: "查询", filter_objects: "按条件列出", show_component: "显示组件", evaluate_assumption: "按假设判断", explore_relations: "查看关联" };
 
-/** 工具名、元素编号换成名称，去掉引用标记；认不出的照原样。 */
+/** 工具名、元素编号换成名称，去掉引用标记和返回的编号（如 t5）；认不出的照原样。 */
 export function readable(text: string, name: NameOf): string {
-  return text.replace(/\[\[[^\]\n]*\]\]/g, "").replace(new RegExp(`\\b(${TOOLS.join("|")})\\b`, "g"), (t) => SAYS[t] ?? phrase({ step: 0, actor: "读取", label: t, nodeIds: [] }, () => undefined))
+  return text.replace(/\[\[[^\]\n]*\]\]/g, "").replace(/[（(]\s*t\d+\s*[）)]/g, "").replace(/\bt\d+\b(?:\.[\w\u4e00-\u9fff]+)*/g, "查询结果").replace(new RegExp(`\\b(${TOOLS.join("|")})\\b`, "g"), (t) => SAYS[t] ?? phrase({ step: 0, actor: "读取", label: t, nodeIds: [] }, () => undefined))
     .replace(/\b[a-z]+(?:\.[a-z0-9_]+)+(?:\/[a-z0-9_]+)?/g, (id) => name(id) ?? id).replace(/`/g, "");
 }
 

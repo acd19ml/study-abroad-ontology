@@ -497,6 +497,7 @@ class Result:
     status: str = "untestable"
     details: list = field(default_factory=list)
     exercised: bool = False
+    wrote: dict = field(default_factory=dict)  # 正例写到的：表 -> 列
 
     def fail(self, msg):
         self.status = "fail"
@@ -604,6 +605,76 @@ def _drop_absent(c, fields):
     return c
 
 
+def _written_members(p, a) -> dict:
+    """本活动写入的成员：成员名称 -> [(表, 列, 成员)]，主体对象的在前。请求体字段的 title 是成员名称，据此知道它应写到哪里。"""
+    out: dict = {}
+    for o in sorted(p.objects().values(), key=lambda o: o.name != a.object):
+        for name, m in o.members.items():
+            if not m.list and m.column in a.writes.get(o.table, ()):
+                out.setdefault(name, []).append((o.table, m.column, m))
+    return out
+
+
+def _fill_optional(p, a, body, schema):
+    """给请求体中选填的、对应写入成员的字段也填上样例：不填就看不出有没有写进去。"""
+    known, out = _written_members(p, a), dict(body or {})
+    for name, prop in ((schema or {}).get("properties") or {}).items():
+        one = next((x for x in prop.get("anyOf", []) if x.get("type") != "null"), prop)
+        if out.get(name) is not None or prop.get("title") not in known or one.get("type") in ("array", "object", None) or one.get("format") == "uuid":
+            continue
+        out[name] = one["enum"][0] if one.get("enum") else {"integer": 5, "number": 5, "boolean": True}.get(
+            one["type"], SAMPLE_TEXT.get(one.get("format"), f"{TEXT}{prop['title']}"))
+    return out
+
+
+def _same(m, given, stored) -> bool:
+    """给的值与库中的值是同一个：枚举比取值编号，日期、数字按各自的写法。"""
+    v = m.key_of(given) if isinstance(given, str) else given
+    if isinstance(v, (int, float)) and not isinstance(v, bool) and isinstance(stored, (int, float)) and not isinstance(stored, bool):
+        return float(v) == float(stored)
+    if isinstance(v, str) and isinstance(stored, str) and _iso(v) and _iso(stored):
+        return v[:10] == stored[:10]
+    return v == stored or isinstance(stored, str) and str(v) == stored  # 文字列也用来记数字
+
+
+def _landed(p, a, given: list[tuple[str, Any]], before, after, res):
+    """给了值的成员须原样写进库：同名成员在几个对象上都有的，写进其中一个即可。"""
+    known = _written_members(p, a)
+    for title, v in given:
+        places = known.get(title)
+        if not places or v is None:
+            continue
+        rows = [(m, row.get(col)) for t, col, m in places for k, row in after.get(t, {}).items() if row != before.get(t, {}).get(k)]
+        if not rows and all(t != p.object(a.object).table for t, _, _ in places):
+            continue  # 这次没有改到这个对象（如没有可确认的项）：由 _unwritten 列出
+        if not any(_same(m, v, x) for m, x in rows):
+            res.fail(f"给了“{title}”={v}，没有写入 {' 或 '.join(sorted({f'{t}.{c}' for t, c, _ in places}))}")
+
+
+def _note(res, before, after):
+    """记下正例写到了哪些表和列：新行中有值的，已有行中变了的。"""
+    for t, rows in after.items():
+        for k, row in rows.items():
+            old = before.get(t, {}).get(k)
+            if row != old:
+                res.wrote.setdefault(t, set()).update(c for c, v in row.items() if (v not in (None, [], "") if old is None else v != old.get(c)))
+
+
+def _unwritten(p, a, res) -> list[str]:
+    """后置结果中声明写入、而正例都没有写到的：整个对象，或“对象.成员”。固定写入的另外检查。"""
+    out = []
+    for t in sorted({*a.writes, *a.creates}):
+        cols = {*a.writes.get(t, ())} - set(a.fixed.get(t, {}))  # 只在新建时写的是所属实例的外键，非空，由数据库保证
+        o = p.object_of_table(t)
+        name = o.name if o else t
+        if t not in res.wrote:
+            out.append(name)
+            continue
+        said = {m.column: n for n, m in o.members.items() if m.column} | {r.column: n for n, r in o.relations.items() if not r.many and not r.inverse} if o else {}
+        out += [f"{name}.{said.get(c, c)}" for c in sorted(cols - res.wrote[t])]
+    return out
+
+
 def _fill_refs(p, conn, builder, body, schema, given, tobj, pk):
     """请求体中必填的实例引用（uuid 字段）：title 是对象名称的，新建一个该对象的实例；是目标对象的关系的，取从目标能到达的实例，
     没有就建在目标能到达的所属实例下（被引用对象经组合关系所属的那个实例）。情景已给出的参数不动。"""
@@ -694,8 +765,8 @@ def run(p: Projection, openapi: dict, db_url: str, call, registry=None) -> dict:
                 res.details.append(f"无法准备数据：{ex}")
             except psycopg.Error as ex:
                 res.fail(f"准备数据或执行时数据库报错（执行器或实现问题，需查看）：{type(ex).__name__}: {str(ex).splitlines()[0]}")
-        return {k: {"status": v.status if v.status != "pass" or v.exercised or k.startswith("act.") else "untestable",
-                    "details": v.details} for k, v in report.items()}
+        return {k: {"status": v.status if v.status != "pass" or v.exercised or k.startswith("act.") else "untestable", "details": v.details,
+                    **({"unwritten": _unwritten(p, p.activity(k), v)} if k.startswith("act.") and v.status == "pass" else {})} for k, v in report.items()}
 
 
 def _activity(p, a, edge, conn, schema, tables, dom, call, report, grants):
@@ -744,14 +815,19 @@ def _activity(p, a, edge, conn, schema, tables, dom, call, report, grants):
                     return None, None
         return given, pk
 
-    def invoke_case(role, given, pk):
+    def invoke_case(role, given, pk, full=False):
         url = path.replace("{" + params[0] + "}", str(pk)) if params else path
         body = _body(body_schema, given)
         _fill_refs(p, conn, builder, body, body_schema, given, tobj, pk)
+        if full:
+            body = _fill_optional(p, a, body, body_schema)
+        sent.clear()
+        sent.extend((prop.get("title"), (body or {}).get(name)) for name, prop in ((body_schema or {}).get("properties") or {}).items())
         before = _snapshot(conn, tables)
         r = call(role, method, url, body)
         return r, before, _snapshot(conn, tables)
 
+    sent: list = []  # 最近一次请求给的值：[(title, 值)]
     # 本活动的约束：正例和其他约束的用例都让它们不违反（否则正例会被约束拦下）
     # 作用于本活动对象的约束同样适用（入口在写入后按对象检查）；新建实例的成员由请求体给出，不在这里构造
     own = [(c["id"], _drop_absent(v, fields)) for c in p.constraints()
@@ -786,8 +862,16 @@ def _activity(p, a, edge, conn, schema, tables, dom, call, report, grants):
             res.fail(f"正例应放行，接口返回 {r.status_code}：{r.text[:200]}")
         else:
             _post_checks(p, a, tobj, pk, before, after, res, report, conn)
+            _landed(p, a, sent, before, after, res)
+            _note(res, before, after)
             res.ok()
             _mark_policies(p, before, after, report)
+            given3, pk3 = prepare(g, pos_conds)
+            r, before, after = invoke_case(role, given3, pk3, full=True)
+            if 200 <= r.status_code < 300:  # 选填的都填上时不被接受的，不算；没有写到的由 _unwritten 列出
+                _post_checks(p, a, tobj, pk3, before, after, res, report, conn)
+                _landed(p, a, sent, before, after, res)
+                _note(res, before, after)
         for other in grants.roles:
             if grants.allows((other,), grants.activity(a.id)):
                 continue
@@ -1084,6 +1168,7 @@ def _system_activity(p, a, conn, schema, tables, dom, registry, report, edge=Non
             res.fail(f"正例应执行，任务结果 {r.status_code}：{r.text[:300]}")
         else:
             _post_checks(p, a, tobj, pk, before, after, res, report, conn)
+            _note(res, before, after)
             res.ok()
             _mark_policies(p, before, after, report)
     # 前置条件反例

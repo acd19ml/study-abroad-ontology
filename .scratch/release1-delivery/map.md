@@ -67,5 +67,7 @@
 | [56](issues/56-empty-values.md) | 空值写明是还没填写，条件查询的字段可以逐层写 | resolved（评测重跑在 11） | — |
 | [57](issues/57-show-thinking.md) | 问 AI 显示思考内容，去掉进度条 | resolved（待走查） | — |
 | [58](issues/58-repeated-questions.md) | 前后相似的两问由运营处理，未填写计入答不了 | resolved（待走查） | — |
+| [59](issues/59-archive-students.md) | 归档、恢复和删除学生（上线前） | open（等用户确认需求细节和模型变更） | — |
+| [60](issues/60-verify-parts.md) | 顾问核对申请批次、材料等分项（上线前） | open（等用户确认做法和原型） | — |
 
 原定上线后的需求改到上线前（Q-304）。范围已确认，原型走查已通过（Q-305、Q-306），学生身份与英文姓名的业务语义模型变更已确认并在分支 `model/student-identity` 验证（Q-307），与代码同一次提交；第 6 步经用户同意跳过；现在讨论设计，失败与重试（Q-308）、上下文与缓存（Q-309）已定，运行记录（Q-310）已定，设计文档 `docs/design/implementation/modules/ask_ai/ask-ai-run.md` 待用户审阅；回答前检查全部规则、影响范围、会话中的变化已定（Q-314），见工单 45；归因和提问统计的设计待讨论。

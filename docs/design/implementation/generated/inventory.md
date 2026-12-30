@@ -25,7 +25,7 @@
 | [program_knowledge](#program_knowledge) | 11 | 17 | 16 | 1 | 4 |
 | [ps](#ps) | 10 | 13 | 4 | 0 | 0 |
 | [redis](#redis) | 0 | 0 | 1 | 0 | 1 |
-| [scripts](#scripts) | 16 | 0 | 0 | 0 | 2 |
+| [scripts](#scripts) | 16 | 0 | 0 | 0 | 3 |
 | [semantic](#semantic) | 0 | 0 | 0 | 0 | 1 |
 | [student_profile](#student_profile) | 9 | 11 | 5 | 0 | 0 |
 | [tasks](#tasks) | 0 | 0 | 1 | 0 | 0 |
@@ -521,6 +521,7 @@
 |---|---|---|---|---|
 | `config/technical.yaml` | 没有业务元素对应的接口、表、列的原因，和本清单中各项的用途 | 文件 | 开发人员，随代码发布 | scripts |
 | `config/untestable.yaml` | 基于模型的测试测不到的元素由什么覆盖 | 文件 | 开发人员，随代码发布 | scripts |
+| `config/unwritten.yaml` | 声明写入而基于模型的测试没有写到的后置结果由什么覆盖 | 文件 | 开发人员，随代码发布 | scripts |
 
 ## semantic
 

@@ -203,3 +203,22 @@ def _has_test(root: Path, node: str) -> bool:
     file, _, name = node.partition("::")
     f = root / file
     return f.is_file() and f"def {name}(" in f.read_text(encoding="utf-8")
+
+
+def unwritten(results: dict, listed: dict, root: Path = ROOT) -> list[str]:
+    """后置结果中声明写入、而基于模型的测试没有写到的，逐个要在 config/unwritten.yaml 中交代，返回要拦下的说明。
+
+    每个业务活动下是几条：writes 列出成员；tests 是覆盖它们的测试，须存在；later 写还没做的原因和排期。"""
+    out = []
+    found = {k: set(v["unwritten"]) for k, v in results.items() if v.get("unwritten")}
+    for k in sorted(found.keys() | listed.keys()):
+        said: set[str] = set()
+        for x in listed.get(k) or []:
+            said |= set(x["writes"])
+            if not x.get("tests") and not x.get("later"):
+                out.append(f"{k}：{'、'.join(x['writes'])} 没有写覆盖它的测试（tests）或还没做的原因（later）")
+            out += [f"{k}：覆盖它的测试不存在：{t}" for t in x.get("tests") or [] if not _has_test(root, t)]
+        have = found.get(k, set())
+        out += [f"{k}：声明写入“{n}”，测试没有写到，也没有交代" for n in sorted(have - said)]
+        out += [f"{k}：“{n}”已能测到或模型不再声明，从交代中删掉" for n in sorted(said - have)]
+    return out

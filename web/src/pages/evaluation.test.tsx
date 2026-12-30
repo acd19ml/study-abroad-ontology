@@ -46,11 +46,13 @@ test("two alike questions are shown side by side, and are handled after reading 
   let handled: string | null = null;
   serve((m, p, body: any) => {
     if (m === "PUT") handled = body.handling;
-    return p.startsWith("/api/questions") ? { topics: [], unanswered: [], stopped: [], repeated: [{ run_id: "r1", question: "每学期学费多少", topic: null, at, answer: "没有录入", handled, then: { run_id: "r2", question: "全程学费多少", topic: null, at, answer: "也没有", status: "completed" } }] }
+    return p.startsWith("/api/questions") ? { topics: [], unanswered: [], stopped: [], repeated: [{ run_id: "r1", question: "每学期学费多少", topic: null, at, answer: "**没有录入**", handled, then: { run_id: "r2", question: "全程学费多少", topic: null, at, answer: "也没有", status: "completed" } }] }
       : p.startsWith("/api/runs/r1") && m === "GET" ? { ...RUN, id: "r1", feedback: [], case: null } : { ok: true, items: [] };
   });
   page("/observe/questions?since=2026-12-20&until=2026-12-26");
   const link = await screen.findByRole("link", { name: "每学期学费多少" });
+  expect(document.body.textContent).toContain("没有录入");
+  expect(document.body.textContent).not.toContain("**");
   expect([...document.querySelectorAll("mark")].map((x) => x.textContent)).toEqual(["每学期", "全程"]);
   expect(screen.getByText("未处理")).toBeTruthy();
   expect(screen.queryByRole("radio")).toBeNull();

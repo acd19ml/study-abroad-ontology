@@ -7,6 +7,8 @@ import { useGet } from "../data";
 import { Only } from "../me";
 import type { Asked } from "./Questions";
 
+/** 摘要是一行文字，不显示 Markdown 的标记。 */
+const plain = (text: string) => text.replace(/\*\*|`|^#+\s/gm, "").replace(/(^|\s)[-*]\s/g, "$1");
 type Side = Asked & { answer: string | null };
 export type Pair = Side & { handled: string | null; then: Side & { status: string } };
 type Period = { since: string; until: string };
@@ -24,7 +26,7 @@ export function differ(a: string, b: string): [string, string, string] {
 const One = ({ a, b, to }: { a: Side; b: Side; to: string }) => {
   const [head, own, tail] = differ(a.question ?? "", b.question ?? "");
   return <><Link to={to}>{a.question === null ? GONE : <>{head}{own && <mark>{own}</mark>}{tail}</>}</Link>
-    <div className="repeat-answer"><Typography.Text type="secondary">{a.answer || "没有回答"}</Typography.Text></div></>;
+    <div className="repeat-answer"><Typography.Text type="secondary">{a.answer ? plain(a.answer) : "没有回答"}</Typography.Text></div></>;
 };
 const Handled = ({ v }: { v: string | null }) => <Tag color={v === null ? undefined : v === "正常追问" ? "green" : "orange"}>{v ?? "未处理"}</Tag>;
 

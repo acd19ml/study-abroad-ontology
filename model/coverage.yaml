@@ -706,6 +706,8 @@ US-0607-AC6:
 BR-45:
   - {at: rule.apply.round_for_applicant, p: 只提示顾问，不拦}
   - {at: fact.apply.round_suits_student, p: 与 学生.学生身份 相同时为是}
+BR-46:
+  - gap: 归档和删除学生的模型变更等用户确认（Q-342，工单 59）
 BR-44:
   - {at: rule.apply.same_name_needs_distinction, p: 该顾问名下已有同名学生的，填写区分说明才能建立}
 US-0401-AC13:

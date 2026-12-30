@@ -163,6 +163,7 @@ config:  # config/ 下的文件
   permissions.yaml: 权限点、角色和授权
   technical.yaml: 没有业务元素对应的接口、表、列的原因，和本清单中各项的用途
   untestable.yaml: 基于模型的测试测不到的元素由什么覆盖
+  unwritten.yaml: 声明写入而基于模型的测试没有写到的后置结果由什么覆盖
   outbound-hosts.txt: 允许访问的外部主机
   legacy-tls-hosts.txt: 只支持旧式 TLS 的官网主机
   schools: 各学校官网的页面地址和解析规则
