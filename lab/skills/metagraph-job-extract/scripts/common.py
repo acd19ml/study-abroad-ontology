@@ -18,11 +18,11 @@ SKILL_DIR = Path(__file__).resolve().parent.parent
 REFERENCES = SKILL_DIR / "references"
 
 REGISTRY = "登记资料"  # lists handed over from the asset catalogue; the only proof for codes the code base does not hold
-EVIDENCE_KINDS = EVIDENCE_KINDS | {REGISTRY}
+EVIDENCE_KINDS = EVIDENCE_KINDS - {"平台导出"} | {REGISTRY}  # V2 admits the list, the repositories, procedure sources and registries
 CHECK_HEADER = ["编号", "项", "内容", "取法", "核实状态", "证据"]  # technical checks and shared units
 FACT_HEADER = ["编号", "位置", "内容", "取法", "核实状态", "证据"]  # facts of a task; 位置 points into the task document
 EVIDENCE_HEADER = ["证据编号", "支持什么", "位置", "关键原文"]
-GAP_HEADER = ["编号", "位置", "原因", "待核项"]  # 待核项 repeats an item of the list in chapter 14 of the task document
+GAP_HEADER = ["编号", "位置", "原因", "待核项"]  # 待核项 repeats an entry of appendix B of the task document
 LEDGER_HEADER = ["证据", "类型", "代码原文", "业务含义", "含义来源", "去向"]  # 代码登记表: every call, condition, loop, handler, formula and comment read
 KEPT_HEADER = ["警告", "保留理由"]  # a warning that stays has a reason; the text is copied as printed
 METHOD_VALUES = {"抄", "转", "推", "归", "生", "约定"}
@@ -129,13 +129,14 @@ def split_list(cell: str) -> list[str]:
 
 
 def is_task_doc(path: str | Path) -> bool:
-    return Path(path).parent.name == "jobs"
+    """The carrier of a task, from which its Markdown document is rendered."""
+    return Path(path).parent.name == "carriers"
 
 
 def record_path(doc: str | Path) -> Path:
     """Where a unit's evidence lives: a task keeps it in evidence/, a shared unit in the document itself."""
     doc = Path(doc)
-    return doc.parent.parent / "evidence" / doc.name if is_task_doc(doc) else doc
+    return doc.parent.parent / "evidence" / f"{doc.stem}.md" if is_task_doc(doc) else doc
 
 
 def all_records(out: str | Path) -> list[Path]:

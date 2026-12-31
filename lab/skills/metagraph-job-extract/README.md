@@ -1,22 +1,22 @@
 # metagraph-job-extract（给维护者看）
 
-- skill 版本：1.7
-- 依据《定时任务语义抽取 skill 设计方案》v0.33 的业务语义挖掘部分。
+- skill 版本：2.0
+- 依据《定时任务语义抽取 skill 设计方案》v0.34 的业务语义挖掘部分；输出按《Job 原始件 V2 格式规范》。
 - 发现任务的部分已移到 `metagraph-job-inventory`，两者只通过 `Job.md` 衔接，见 [references/handoff.md](references/handoff.md)。
 
 | 文件 | 作用 |
 |---|---|
 | `scripts/contract.py` | `Job.md` 的生成与解析、产出目录约定、公共函数，与另一 skill 中的副本完全相同 |
-| `scripts/progress.py` | 解析 `Job.md`、管理进度、草稿转正、记录反馈 |
-| `scripts/standard.py` | 解析标准文档的表格，检查章节、字段、枚举、规则写法和各章是否一致 |
-| `scripts/validate_doc.py` | 把标准文档和证据文件放在一起校验；第一档检查项从 `extension-dims.md` 读取 |
+| `scripts/progress.py` | 解析 `Job.md`、管理进度、合并同名任务、草稿转正和发布、记录反馈 |
+| `scripts/standard.py` | 载体的键、列、取值和各章一致性；生成 Markdown；检查成品是否符合 V2 |
+| `scripts/render_job_v2.py` | 由载体和证据文件生成 Markdown；`--lint` 检查已有文档 |
+| `scripts/validate_doc.py` | 把载体、证据文件和生成的文档放在一起校验；第一档检查项从 `extension-dims.md` 读取 |
 | `scripts/code_points.py` | 从读过的方法和 SQL 中列出要登记的调用、条件、循环、异常处理、计算和注释，检查登记是否完整、写了终点的调用在代码仓里有没有实现 |
-| `scripts/fill_catalogue.py` | 按 05 章的规则生成 06 章目录 |
 | `scripts/impact.py` | 证据哈希、代码变化影响的单元、标准改版的重做范围、可沿用结论 |
 | `scripts/build_index.py` | 生成索引、可导入的关系列表 `relations.csv` 和表清单 `entities.csv`，列出各任务说法不一致的地方 |
 | `scripts/code_size.py` | 统计追踪过的方法的代码规模 |
 | `scripts/search_writers.py`、`scripts/extract_comments.py`、`scripts/stable_id.py` | 查写入方、取注释、算编号 |
-| `references/doc-template.md` | 标准文档格式和完整样例，测试会校验样例；改动时同步 `scripts/standard.py` |
+| `references/doc-template.md` | 载体的写法和完整样例，测试会校验样例；改动时同步 `scripts/standard.py` |
 | `references/concepts.md` | 每个概念是什么、不是什么、从哪来、怎么认 |
 | `references/concept-check.yaml`、`scripts/concept_check.py` | 开工前的理解检查 |
 | `references/where-to-look.md` | 规则、业务含义、配置、实体和表从哪里找 |
@@ -25,6 +25,20 @@
 | `references/evidence-template.md` | 证据文件格式；改动时同步 `scripts/common.py` 和 `validate_doc.py` |
 
 测试：`python -m unittest discover -s lab/skills/tests`。
+
+## 2.0 的变化
+
+起因：任务文档改用《Job 原始件 V2 格式规范》。只换输出，追踪、登记、必答项和复核不变。
+
+- agent 写载体（JSON），Markdown 由脚本生成；附录 A 从证据文件取，3.2 的参与方式从数据操作得出。
+- 任务编码改用调度任务名，文件名等于编码；正式文档发布到 `<产物根目录>/<元模型编码>/Job/`，`init` 需要 `--model`。
+- 同名、做同一件事的任务用 `progress.py merge` 合成一份。
+- 代码架构、任务关系、流程图和消费指引移到证据文件。规则目录取消。
+- 平台导出不再作证据，数据库快照只用过程源码。
+- 状态变化写成固定说法，继续检查原值、含义和中间状态有没有出口。
+- `entities.csv` 的列改为参与方式和用途，不再有主实体。
+- 旧文档的转换见 [references/incremental.md](references/incremental.md)。
+- 没有拿到规范作者的渲染和检查脚本。标题和表头按规范文字书写；`list_ref` 有几个编号时写成列表、规则属性写在 3.1 表后，这两点等作者确认。
 
 ## 1.7 的变化
 

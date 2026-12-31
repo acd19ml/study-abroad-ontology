@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Count the size of the methods traced for one task and print the 代码规模 table of chapter 03.
+"""Count the size of the methods traced for one task and print the 代码规模 table of the evidence file.
 
 Usage:
   python code_size.py --repos repo-a=/path [repo-b=/path@commit ...] --methods repo-a:src/X.java:10-60 [repo-a:src/Y.java:5-20 ...]

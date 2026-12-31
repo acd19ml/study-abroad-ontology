@@ -66,6 +66,12 @@ def part(v) -> str:
     return re.sub(r"\s+", " ", str(v)).strip().replace("；", "，")
 
 
+def key_parts(key: str) -> tuple[str, str, str, str]:
+    """应用:主标识[:分派参数][:部署单元] -> those four, empty where the key has none"""
+    app, name, *scope = key.split(":")
+    return app, name, next((s for s in scope if "=" in s), ""), next((s for s in scope if "=" not in s), "")
+
+
 def source_key(app: str, name: str, *scope: str) -> str:
     """应用:主标识[:作用域]"""
     return ":".join([str(app), str(name), *(s for s in scope if s)])
@@ -180,12 +186,12 @@ def table_records(text: str) -> list[dict]:
 
 INVENTORY, EXTRACT = "job-inventory", "job-extract"  # <产物根目录>/<范围>/<one of these>; _state/human/ was left by extract 1.4 to 1.6
 SCOPE = re.compile(r"[^\W_][\w.-]*")
-_DOC = r"S2A-TASK-[^/]+\.md"
+_OLD = r"S2A-TASK-[^/]+\.md"  # documents of extract 1.x, until they are converted
 LAYOUT = {
     INVENTORY: r"Job\.md|inventory\.md|_state/(?:(?:scan|deps|lookup|inventory|closure|project-rules)\.yaml|(?:files|hits)\.jsonl|tmp/.+)",
-    EXTRACT: rf"index\.md|relations\.csv|entities\.csv|human-questions\.csv|feedback\.yaml|(?:jobs|evidence)/{_DOC}|shared/[^/]+\.md|runs/[^/]+\.md"
-             rf"|_state/(?:(?:Job\.md|progress\.yaml|dependency-index\.yaml)|human/[^/]+\.txt|history/(?:jobs|evidence)/{_DOC}|tmp/.+"
-             r"|work/[^/]+/(?:(?:jobs|evidence|shared)/[^/]+\.md|tmp/.+))",
+    EXTRACT: rf"index\.md|relations\.csv|entities\.csv|human-questions\.csv|feedback\.yaml|carriers/[^/]+\.json|evidence/[^/]+\.md|jobs/{_OLD}|shared/[^/]+\.md|runs/[^/]+\.md"
+             rf"|_state/(?:(?:Job\.md|progress\.yaml|dependency-index\.yaml)|human/[^/]+\.txt|history/.+|tmp/.+"
+             r"|work/[^/]+/(?:carriers/[^/]+\.json|(?:Job|evidence|shared)/[^/]+\.md|tmp/.+))",
 }
 
 

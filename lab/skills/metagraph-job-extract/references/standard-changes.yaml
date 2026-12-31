@@ -157,3 +157,31 @@
       kind: 写法
       questions: []
       strategies: []
+- version: V2
+  date: 2026-12-31
+  changes:
+    - what: 改用 Job 原始件 V2 的六章两附录，由载体生成；正文和证据文件中的位置一起换，对应关系见 incremental.md
+      kind: 写法
+      questions: []
+      strategies: []
+    - what: 任务编码改用调度任务名，文件名等于编码；同名、做同一件事的任务合成一份，差异写进正文
+      kind: 换位置
+      questions: [概要]
+      strategies: []
+    - what: 代码架构、流程图、任务关系、表关系和消费指引移到证据文件；产品、业务对象、任务业务类型不再写
+      kind: 换位置
+      questions: [代码架构, 消费指引, 结果和关系]
+      strategies: []
+    - what: 规则的条件、临界值和结果写进一格；类型、粒度、适用范围、关联实体写在表后，粒度必填，适用范围没有依据的列入待澄清
+      kind: 换位置
+      questions: [过程和规则]
+      strategies: []
+    - what: 调度计划只取自代码仓，平台导出和数据库快照中的时间不作依据，仓内没有的逐格写待核实
+      kind: 改变口径
+      questions: [计划]
+      strategies: []
+      redo: [SCH, scheduling, A1, F1]
+    - what: 正文中不知道的一律写待核实并列入待澄清，不再写（空）
+      kind: 换位置
+      questions: [概要, 计划]
+      strategies: [怎样不漏]

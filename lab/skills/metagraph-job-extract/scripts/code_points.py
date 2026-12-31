@@ -280,7 +280,7 @@ class Reading:
 
     def __init__(self, fm: dict, repos: dict):
         self.evidence = {str(e.get("id")): e for e in fm.get("evidence") or []}
-        self.entry = re.split(r"[#.]", str(fm.get("entry") or ""))[-1]
+        self.entries = {re.split(r"[#.]", str(x))[-1] for x in (fm.get("entry") or "", *(fm.get("merged") or {}).values())}
         self.text, self.at, self.skipped = {}, {}, []
         sources = (fm.get("run") or {}).get("sources") or {}
         points: dict[Span, list[Point]] = {}
@@ -407,7 +407,7 @@ def cut_short(p: Point, to: list[str], followed: set[str], place: tuple[str, str
         return "引用的 SQL 片段要继续读"
     if p.who == SQL_CALL:
         return "调用了存储过程；有源码的继续读，没有的写“缺来源”"
-    if ends and any(x.startswith("relatedConfigurations.") for x in to):
+    if ends and any(x.startswith("3.3.") for x in to):
         return None  # reads a setting: how settings are fetched is not part of the task
     found = code.find(*place, p.who, p.key)
     if found and (ends or found[1] in ("insert", "update", "delete", "call")):
@@ -495,7 +495,7 @@ def check_ledger(fm: dict, body: str, repos: dict) -> dict:
             errors.append(f"证据 {i} 包含 {len(java)} 个方法（{'、'.join(s.name for s in java)}）；一个方法一条证据")
         named = [s for s in found if s.name]
         reached = {s for x in followed for s in reading.at.get(x, [])}
-        if named and not any(s in reached or s.name == reading.entry for s in named):
+        if named and not any(s in reached or s.name in reading.entries for s in named):
             errors.append(f"证据 {i} 的 {named[0].name} 没有写明谁调用它；在调用它的那一行登记“继续读：{i}”，不在调用链上的在文件头写 role: {SIDE}")
     code, used = Definitions(repos, (fm.get("run") or {}).get("sources") or {}), set()
     by_id = {}
@@ -516,7 +516,7 @@ def check_ledger(fm: dict, body: str, repos: dict) -> dict:
             if not hit:
                 missing.append((owner or f"{holders[0]}?", p))
             elif p.alone and not any("无关：" in r["去向"] for r in hit):
-                warnings.append(f"{hit[0]['证据']} 的 {p.key} 在循环中，本方法内没有捕获异常：它抛错时剩下的循环是否还执行，核对 RE-SCOPE 和问题一览")
+                warnings.append(f"{hit[0]['证据']} 的 {p.key} 在循环中，本方法内没有捕获异常：它抛错时剩下的循环是否还执行，核对 RE-SCOPE 和异常诊断")
     # a row nobody asked for, that supports nothing, only hides the rows that matter
     idle = [r for r in rows if r["id"] in reading.at and r["n"] not in used and r not in empty and split_list(r["去向"])
             and all(re.match(r"(?:终点|无关|不是规则)：", x) for x in split_list(r["去向"]))]
@@ -550,7 +550,7 @@ def main() -> None:
     if a.skipped:
         print("\n自动略过的调用：", *(report["reading"].skipped or ["无"]), sep="\n- ")
     if not report["missing"] and not report["errors"]:
-        print("登记完整，可以写标准文档")
+        print("登记完整，可以写载体")
     sys.exit(1 if report["missing"] or report["errors"] else 0)
 
 

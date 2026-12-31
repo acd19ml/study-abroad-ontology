@@ -13,18 +13,38 @@ from pathlib import Path
 
 import yaml
 
-from common import GAP_HEADER, PURPOSES, all_records, read_doc, table_rows, unchecked
+from common import GAP_HEADER, PURPOSES, RECORD_HEADINGS, all_records, evidence_ids, parse_conclusions, read_doc, section, split_list, table_rows, unchecked
 from contract import EXTRACT, TRIGGER_REF, TRIGGER_UNKNOWN, check_out, clear_tmp, refuse_stray
-from standard import ASSETS, TaskDoc, rows as items_of
+from render_job_v2 import document
+from standard import ASSETS, ENTITY_CODE, Background, TaskDoc
 
 
 def questions(task: TaskDoc, body: str) -> list[dict]:
     """Meanings that no code, comment or registry gives: only the business side can tell."""
-    effect, where = {g["待核项"]: g["缺口与影响"] for g in task.gaps}, {}
+    where = {}
     for _, g in table_rows(body, GAP_HEADER):
         if g["原因"] == "业务含义":
             where.setdefault(g["待核项"], []).append(g["位置"])
-    return [{"请确认": k, "缺口与影响": effect.get(k, ""), "用在哪里": "；".join(v)} for k, v in where.items()]
+    return [{"请确认": k, "缺口与影响": task.gaps.get(k, ""), "用在哪里": "；".join(v)} for k, v in where.items()]
+
+
+def relations_of(task: TaskDoc, fm: dict, body: str) -> list[dict]:
+    """Reads and writes follow from chapter 5, the rest is kept in the evidence file."""
+    facts, evidence = parse_conclusions(body), {str(e.get("id")): e for e in fm.get("evidence") or []}
+    out = []
+    for o in task.operations:
+        cited = dict.fromkeys(i for c in facts if f"5.{o['操作编码']}" in split_list(c["at"]) for i in evidence_ids(c["evidence"]) if i in evidence)
+        where = "；".join(f"{Path(str(evidence[i].get('path'))).name}:{evidence[i].get('lines') or 1}" for i in cited)
+        out += [dict(zip(ASSETS, (task.code, "READS" if o["参与方式"] == "读" else "WRITES", t, f"{o['名称']}：{o['操作条件与频次']}", where))) for t in task.tables_of(o)]
+    back = Background(section(body, RECORD_HEADINGS[0]), section(body, RECORD_HEADINGS[2]))
+    return out + [{"来源": task.code, **r} for r in back.relations]
+
+
+def entity_codes(body: str) -> dict[str, str]:
+    """table -> code taken from a registry"""
+    end = f".{ENTITY_CODE}"
+    return {p.removeprefix("3.2.").removesuffix(end): c["content"] for c in parse_conclusions(body) if c["state"] == "已核实"
+            for p in split_list(c["at"]) if p.startswith("3.2.") and p.endswith(end)}
 
 
 def main() -> None:
@@ -41,7 +61,8 @@ def main() -> None:
         progress = state.get("units", {})
 
     jobs, shared, deps, relations, tables, wording, asked = [], [], {}, [], [], {}, []
-    doubtful = []
+    doubtful, outdated = [], []
+    model, root = state.get("model"), out.parent.parent
     for p in all_records(out):
         fm, body = read_doc(p)
         uid = fm.get("unit_id")
@@ -56,25 +77,33 @@ def main() -> None:
             "progress": (progress.get(uid) or {}).get("status", ""),
             "checked": ", ".join(f"{k}@{v}" for k, v in {**(run.get("sources") or {}), **(progress.get(uid) or {}).get("last_checked", {})}.items()),
         }
-        doc = out / "jobs" / p.name if fm.get("unit_type") == "job" else None
+        doc = out / "carriers" / f"{p.stem}.json" if fm.get("unit_type") == "job" else None
         if doc and not doc.exists():
+            if (out / "jobs" / p.name).exists():  # written by 1.x
+                outdated.append(uid)
+                deps.pop(uid)
+                continue
             raise SystemExit(f"{p} 没有对应的 {doc}")
-        if why := unchecked(fm, body, doc):
+        why = unchecked(fm, body, doc)
+        made = root / str(model) / "Job" / f"{p.stem}.md"
+        if doc and not why:
+            why = "正式文档不在" if not made.exists() else "" if made.read_bytes() == document(doc)[1].encode("utf-8") else "正式文档被手工改过"
+        if why:
             row["status"] += f"；{why}"
             doubtful.append(f"{uid}（{why}）")
         if doc:
             parsed = TaskDoc(doc)
-            task = parsed.fields
-            row.update(purpose=fm.get("purpose", ""), timing=fm.get("timing", ""), in_use=fm.get("in_use", ""), link=f"jobs/{p.name}",
-                       proof=p.relative_to(out).as_posix(), code=task.get("code", ""), name=task.get("name", ""),
-                       app=task.get("applicationCode", ""), plans=len(items_of(task, "scheduling")))
-            relations += parsed.relations
+            row.update(purpose=fm.get("purpose", ""), timing=fm.get("timing", ""), in_use=fm.get("in_use", ""), link=f"../../{model}/Job/{p.stem}.md",
+                       proof=p.relative_to(out).as_posix(), code=parsed.code, name=parsed.name,
+                       app=parsed.basic.get("所属应用", ""), plans=len(parsed.plans))
+            row["id"] = "、".join([uid, *(fm.get("merged") or {})])
+            relations += relations_of(parsed, fm, body)
+            known, access = entity_codes(body), parsed.access()
             for what, said in parsed.names():
                 wording.setdefault(what, {}).setdefault(said, set()).add(uid)
-            tables += [{"表名": e["tableName"], "业务名称": e["名称"], "实体编码": e["entityCode"] or "待匹配", "任务编码": task.get("code"),
-                        "清单编号": uid, "读写": e["读写"], "主实体": e["主实体"], "作用": e["角色与识别依据"]}
-                       for e in items_of(task, "relatedEntities")]
-            asked += [{"清单编号": uid, "任务名称": task.get("name", ""), **q} for q in questions(parsed, body)]
+            tables += [{"表名": t, "业务名称": e["中文名称"], "实体编码": known.get(t, "待匹配"), "任务编码": parsed.code,
+                        "清单编号": uid, "参与方式": access.get(t, ""), "用途": e["用途"]} for t, e in parsed.entities.items()]
+            asked += [{"清单编号": uid, "任务名称": parsed.name, **q} for q in questions(parsed, body)]
             jobs.append(row)
         else:
             row.update(type=fm.get("unit_type", ""))
@@ -90,7 +119,7 @@ def main() -> None:
         w.writerows(relations)
 
     with (out / "entities.csv").open("w", encoding="utf-8", newline="") as f:  # tables of all tasks, to be matched with an entity list
-        w = csv.DictWriter(f, ["表名", "业务名称", "实体编码", "任务编码", "清单编号", "读写", "主实体", "作用"])
+        w = csv.DictWriter(f, ["表名", "业务名称", "实体编码", "任务编码", "清单编号", "参与方式", "用途"])
         w.writeheader()
         w.writerows(sorted(tables, key=lambda r: (str(r["表名"]), str(r["清单编号"]))))
 
@@ -102,6 +131,8 @@ def main() -> None:
     banner = []
     if doubtful:
         banner += [f"> **有 {len(doubtful)} 份文档没有通过校验的记录，结论不可直接使用：**{'、'.join(doubtful)}。", ""]
+    if outdated:
+        banner += [f"> 有 {len(outdated)} 份旧格式的文档在 `jobs/`，还没有转成 V2，没有列入：{'、'.join(outdated)}。", ""]
     if asked:
         banner += [f"> 有 {len(asked)} 个问题要请业务确认，见 [问题清单](human-questions.csv)。", ""]
     if unmatched := {r["表名"] for r in tables if r["实体编码"] == "待匹配"}:
@@ -129,7 +160,7 @@ def main() -> None:
         lines += ["", "## 触发方式未知或被引用触发", "", "已挖掘，但没有证据表明按时间执行，不计入定时任务。", "", *rows(unsure)]
     lines += ["", "## 共享单元", "", "| 单元 | 类型 | 业务名 | 文档状态 | 进度 | 核对快照 |", "|---|---|---|---|---|---|"]
     lines += [f"| [{r['id']}]({r['link']}) | {r['type']} | {r['name']} | {r['status']} | {r['progress']} | {r['checked']} |" for r in shared]
-    missing = [u for u, v in progress.items() if v.get("status") != "已移出" and u not in deps]
+    missing = [u for u, v in progress.items() if v.get("status") not in ("已移出", "已合并") and u not in deps]
     if missing:
         lines += ["", "## 尚无文档的单元", ""] + [f"- {u}（{progress[u].get('status')}）" for u in sorted(missing)]
     (out / "index.md").write_text("\n".join(lines) + "\n", encoding="utf-8")

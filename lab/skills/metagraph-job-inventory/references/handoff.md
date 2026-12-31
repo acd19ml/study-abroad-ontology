@@ -15,6 +15,7 @@ metagraph-job-inventory  ◀──  feedback.yaml（可选材料）──  metag
 
 ```text
 <产物根目录>/                       放在代码仓之外，如 <工作区>/metagraph
+  <元模型编码>/Job/                 挖掘 skill 发布的任务文档 <任务编码>.md，各范围共用
   <范围>/                          一起盘点的一组仓，如 library
     job-inventory/                清单 skill 的产出目录
       Job.md                      正式清单
@@ -25,7 +26,7 @@ metagraph-job-inventory  ◀──  feedback.yaml（可选材料）──  metag
       relations.csv  entities.csv 全部关系、全部表
       human-questions.csv         要请业务确认的问题
       feedback.yaml               给清单侧的反馈
-      jobs/  evidence/            标准文档和同名证据文件
+      carriers/  evidence/        任务文档的载体（JSON）和同名证据文件
       shared/                     共用单元
       runs/                       运行汇总
       _state/                     清单副本、进度、旧版本 history/、草稿 work/<单元>/
@@ -33,6 +34,7 @@ metagraph-job-inventory  ◀──  feedback.yaml（可选材料）──  metag
 
 - 清单 skill 有两种用法：全仓盘点，和按人工清单查找。**后一种单独用一个范围名**，如 `library-list`，两种用法不能共用一个范围。
 - **范围**是一起盘点的一组仓，用应用编码或仓名命名，只用文字、数字、点、横线和下划线。应用仓和它依赖的公共组件仓属于同一个范围；公共组件仓可以出现在几个范围中。
+- 元模型编码由用户给出，不能与范围同名。几个范围的文档发布到同一个 `Job/`，发现同名而不是自己发布的文件，挖掘 skill 会停止。
 - 换一组仓就换一个范围名。脚本发现同一范围少了原有的来源会停止，不会覆盖；确实是去掉了来源时加 `--allow-source-change`。
 - `--repos` 可以只给一个存放代码仓的目录，脚本会找出其中的全部代码仓，用目录名作来源编号。
 - 来源编号用仓名，不用 `app`、`repo1` 这类换个仓也成立的叫法。
