@@ -14,6 +14,7 @@ import yaml
 from contract import (EVIDENCE_KINDS, PURPOSES, SHARED_TYPES, content_hash, digest, git_changed,  # noqa: F401
                       parse_repo_args, read_source, split_row)
 
+SKILL_VERSION = "2.1"  # written into evidence files by progress.py done, together with the standard version; agents do not write either
 SKILL_DIR = Path(__file__).resolve().parent.parent
 REFERENCES = SKILL_DIR / "references"
 

@@ -1,7 +1,7 @@
 # metagraph-job-extract（给维护者看）
 
-- skill 版本：2.0
-- 依据《定时任务语义抽取 skill 设计方案》v0.34 的业务语义挖掘部分；输出按《Job 原始件 V2 格式规范》。
+- skill 版本：2.1
+- 依据《定时任务语义抽取 skill 设计方案》v0.35 的业务语义挖掘部分；输出按《Job 原始件 V2 格式规范》。
 - 发现任务的部分已移到 `metagraph-job-inventory`，两者只通过 `Job.md` 衔接，见 [references/handoff.md](references/handoff.md)。
 
 | 文件 | 作用 |
@@ -10,6 +10,7 @@
 | `scripts/progress.py` | 解析 `Job.md`、管理进度、合并同名任务、草稿转正和发布、记录反馈 |
 | `scripts/standard.py` | 载体的键、列、取值和各章一致性；生成 Markdown；检查成品是否符合 V2 |
 | `scripts/render_job_v2.py` | 由载体和证据文件生成 Markdown；`--lint` 检查已有文档 |
+| `scripts/convert_v1.py` | 把 1.x 的任务文档和证据文件搬成 V2 草稿，列出待补的地方 |
 | `scripts/validate_doc.py` | 把载体、证据文件和生成的文档放在一起校验；第一档检查项从 `extension-dims.md` 读取 |
 | `scripts/code_points.py` | 从读过的方法和 SQL 中列出要登记的调用、条件、循环、异常处理、计算和注释，检查登记是否完整、写了终点的调用在代码仓里有没有实现 |
 | `scripts/impact.py` | 证据哈希、代码变化影响的单元、标准改版的重做范围、可沿用结论 |
@@ -25,6 +26,15 @@
 | `references/evidence-template.md` | 证据文件格式；改动时同步 `scripts/common.py` 和 `validate_doc.py` |
 
 测试：`python -m unittest discover -s lab/skills/tests`。
+
+## 2.1 的变化
+
+起因：有几十份 1.x 的产物要转成 V2，逐格手工搬又慢又容易漏；旧证据文件里的两个版本号常常填混。
+
+- 新增 `scripts/convert_v1.py`：按章节标题搬内容，换证据文件的位置写法。旧文档没有的写成“〈待补：…〉”，校验不放行；V2 放不下的留在证据文件“转换留存”。
+- `skill_version` 和 `standard_version` 改由 `progress.py done` 写入，agent 不再填写。旧文件的版本号认不出时给出提示，按 1.x 格式处理，不再中断。
+- 1.x 章节对照表改为按标题。原来按章节号，遇到另一种排列会搬错。
+- 试过两份真实旧文档，内容都能搬到。其中一份没有证据文件，只试了文档部分；两份都没有接着补齐，也没有在代码仓上通过校验。
 
 ## 2.0 的变化
 

@@ -18,8 +18,6 @@ status: 完成                         # 完成 | 部分完成（缺来源）
 run:
   run_id: 〈运行编号〉
   inventory_fingerprint: 〈Job.md 的指纹，init 时输出〉
-  skill_version: "2.0"
-  standard_version: V2                # 按哪一版标准写的，见 standard-changes.yaml
   sources: {repo-a: 〈快照〉}
 shared_units: [dispatcher-x]
 route: [消息, 存储过程]                # 实际的派活方式，按经过的顺序，取值见 routes.md
@@ -31,7 +29,7 @@ evidence:
 ---
 ```
 
-`validation` 由 `progress.py done` 在校验通过后写入，记录错误数、保留的警告数和内容指纹。**不手工写**；没有它，或写入后文件又改过，索引会标出这份文档没有通过校验。
+`validation` 和 `run` 中的 `skill_version`、`standard_version` 由 `progress.py done` 在校验通过后写入；`validation` 记录错误数、保留的警告数和内容指纹。**不手工写**；没有它，或写入后文件又改过，索引会标出这份文档没有通过校验。
 
 **一个方法一条证据**，行号包住整个方法；一条 SQL 语句或 SQL 片段也是一条。`role: 旁证` 写在不属于本任务调用链的代码上，如说明取值含义的枚举、同一张表的其他写入方。旁证不用登记，但不能单独支持步骤和数据操作。
 

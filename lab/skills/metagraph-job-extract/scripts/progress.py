@@ -34,10 +34,10 @@ from pathlib import Path
 
 import yaml
 
-from common import CHECKED, GAP_HEADER, is_task_doc, read_doc, record_path, seal, table_rows, write_doc
+from common import CHECKED, GAP_HEADER, SKILL_VERSION, is_task_doc, read_doc, record_path, seal, table_rows, write_doc
 from contract import (EXTRACT, FEEDBACK_KINDS, PURPOSES, SCOPE, SHARED_TYPES, check_out, check_scope, digest, key_parts,
                       parse_job_md, parse_repo_args, snapshot, write_yaml)
-from standard import TaskDoc, file_name
+from standard import STANDARD_VERSION, TaskDoc, file_name
 
 PENDING, RUNNING, DONE, PARTIAL, FAILED, RETIRED, FILTERED, MERGED = "待处理", "进行中", "完成", "部分完成", "失败", "已移出", "筛选排除", "已合并"
 
@@ -379,6 +379,7 @@ def main() -> None:
         if job:
             to = refuse_foreign(state, u, data["model"], draft)
             u["codes"] = stable_codes(data, uid, draft)
+        fm["run"] = {**fm["run"], "skill_version": SKILL_VERSION, **({"standard_version": STANDARD_VERSION} if job else {})}
         lacking = list(dict.fromkeys(f"{g['原因']}（{g['待核项']}）" for _, g in table_rows(body, GAP_HEADER)))  # why a task is only partly done
         fm[CHECKED] = {"errors": 0, "kept_warnings": len(report["warnings"]), "digest": seal(fm, body, draft if job else None)}
         write_doc(record_path(draft), fm, body)

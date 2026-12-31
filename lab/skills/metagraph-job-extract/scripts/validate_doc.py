@@ -25,7 +25,7 @@ from common import (EVIDENCE_KINDS, GAP_HEADER, KEPT_HEADER, METHOD_VALUES, NO_S
                     section, split_list, table_rows, tier1_codes)
 from contract import TIMINGS, TRIGGER_REF, TRIGGER_UNKNOWN
 from render_job_v2 import document
-from standard import CATEGORIES, ENTITY_CODE, LOCATION, REMARK, STANDARD_VERSION, Background, TaskDoc, file_name, lint
+from standard import CATEGORIES, ENTITY_CODE, LOCATION, REMARK, Background, TaskDoc, file_name, lint
 
 TRIGGERS = ("定时任务", "常驻线程", "handler", "人工接口")
 MUST_FACTS = ["SEL-TIME", "SEL-EDGE", "SEL-NULL", "SEL-RECHECK", "IS-ENTRY", "IS-SILENT", "IS-STALL", "IS-MIDWAY",
@@ -302,8 +302,6 @@ def check_task(task: TaskDoc, fm: dict, body: str, conclusions: list[dict], evid
         errors.append(f"任务类型为 {category}，与清单的触发方式“{timing}”不一致；触发方式未知时写待核实")
     if category not in CATEGORIES.values() and timing != TRIGGER_UNKNOWN:
         warnings.append("清单已写明触发方式，2.1 没有写任务类型")
-    if (fm.get("run") or {}).get("standard_version") != STANDARD_VERSION:
-        errors.append(f"run.standard_version 须为当前标准版本 {STANDARD_VERSION}")
 
     pointed: set[str] = set()
     for c in facts:
@@ -348,7 +346,7 @@ def validate(path: str, repos: dict) -> dict:
     required += ["code", "entry", "purpose", "timing", "in_use", "shared_units"] if is_job else ["names"]
     errors += [f"文件头缺少 {k}" for k in required if k not in fm]
     run = fm.get("run") or {}
-    errors += [f"文件头 run 缺少 {k}" for k in ("run_id", "inventory_fingerprint", "skill_version", "sources") if k not in run]
+    errors += [f"文件头 run 缺少 {k}" for k in ("run_id", "inventory_fingerprint", "sources") if k not in run]
     evidence = {str(e.get("id")): e for e in fm.get("evidence") or []}
     if len(evidence) != len(fm.get("evidence") or []):
         errors.append("文件头 evidence 有重复或缺失的编号")

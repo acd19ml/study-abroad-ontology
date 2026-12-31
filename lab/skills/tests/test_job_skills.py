@@ -4,6 +4,7 @@ Run: python -m unittest discover -s lab/skills/tests
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -154,7 +155,7 @@ class Flow(unittest.TestCase):
         proof = lambda i, path, symbol, lines: {"id": i, "source": "app", "path": path, "symbol": symbol, "lines": lines, "kind": "代码", "hash": self.hash("app", path, lines)}
         fm = {"unit_id": "JOB-0001", "unit_type": "job", "code": "sync_shelfJob", "entry": "SyncEntry#run", "purpose": "技术支撑",
               "timing": "时间触发关系已核实", "in_use": "未确认", "status": "完成", "shared_units": [], "route": ["分发"], "route_vs_list": "一致",
-              "run": {"run_id": "r1", "inventory_fingerprint": fp, "skill_version": "1.1", "standard_version": "V2", "sources": {"app": snap}},
+              "run": {"run_id": "r1", "inventory_fingerprint": fp, "sources": {"app": snap}},
               "evidence": [proof("E-1", "src/ShelfSync.java", "ShelfSync#sync", "4-4"), proof("E-2", "src/ShelfSync.java", "ShelfSync#sync", "5-5"),
                            proof("E-3", "src/SyncEntry.java", "SyncEntry#run", "2-3")]}
         facts = [("FLD-name", "2.1.中文名称；2.2；4.1", "更新书架缓存", "归", "已核实", "E-2"),
@@ -179,6 +180,142 @@ class Flow(unittest.TestCase):
                 + "## 4 证据明细\n" + table("证据编号", "支持什么", "位置", "关键原文")
                 + line("E-1", "排除条件", "a", "`a \\| b`") + line("E-2", "动作", "b", "y") + line("E-3", "入口", "c", "z"))
         return "---\n" + yaml.safe_dump(fm, allow_unicode=True, sort_keys=False) + "---\n" + body
+
+    def old_doc(self):
+        """The same task as skill 1.7 wrote it."""
+        def table(head, *lines):
+            return "\n".join("| " + " | ".join(r) + " |" for r in (head, ["---"] * len(head), *lines)) + "\n\n"
+
+        def item(head, *names, **said):
+            return f"#### {head}\n\n" + "".join(f"**{n}**　{said.get(n, f'说明{n}。')}\n\n" for n in names)
+        issue = ("现象", "发生条件", "错误码", "数据状态", "怎么处理")
+        empty = lambda name: [name, "（空）", "没有登记资料"]
+        return ("# 书架缓存自动更新\n\n## 版本记录\n\n" + table(["版本", "日期", "变更内容", "状态"], ["V1.0", "2026-01-31", "初版", "评审稿"])
+                + "## 01 业务描述\n\n每隔 60 更新一次未关闭书架的缓存，让读者看到最新的书架信息。\n\n## 02 基本信息\n\n"
+                + table(["字段", "值", "说明"], ["语义类型", "TASK", ""], ["code", "TASK_LIB_SYNC_SHELF", ""], ["name", "书架缓存自动更新", ""], empty("nameEn"), empty("aliases"),
+                        empty("tags"), ["applicationCode", "library", ""], empty("businessObject"), empty("productCode"), empty("taskType"), ["category", "PERIOD", ""],
+                        empty("carrier"), empty("switchConfig"))
+                + "## 03 代码架构\n\n" + table(["项", "值"], ["入口方法", "SyncEntry.run（SyncEntry.java:3）"], ["入口类型", "公司平台回调"], ["代码仓", "app"])
+                + table(["序", "方法", "类", "深度", "动作"], ["1", "run", "SyncEntry", "0", "分发"], ["2", "sync", "ShelfSync", "1", "更新书架（STEP_01）"])
+                + table(["指标", "值"], ["扫描方法", "2"], ["调用链最大深度", "1"])
+                + "## 04 核心元素\n\n### 4.1 调度规格 · scheduling\n\n#### 【sync-shelf】定时更新\n\n"
+                + table(["字段", "值"], ["scheduleType", "FIXED_RATE"], ["scheduleExpression", "`period: 60`"], ["configurationSource", "应用配置 deploy/jobs.yaml"],
+                        ["enabled", "true"], ["parameterBindings", "syncArg: shelfJob"])
+                + "**启动时间**　每隔 60 启动，单位未核实。\n\n**处理范围**　全部书架。\n\n**生效情况**　配置中为启用。\n\n### 4.2 任务参数 · parameters\n\n"
+                + table(["code", "name", "dataType", "required", "defaultValue", "valueRange", "description"], ["syncArg", "同步对象", "String", "是", "", "", "决定同步哪类数据"])
+                + item("【syncArg】同步对象", "作用", "取值", "不传时") + "### 4.3 数据操作 · dataOperations\n\n"
+                + table(["顺序", "code", "操作", "表", "动作", "操作条件", "频次", "失败影响"],
+                        ["1", "OP_WRITE_CACHE", "更新缓存", "lib.shelf_cache", "UPDATE", "RULE_LIB_SHELF_OPEN", "每个书架一次", "本个书架的缓存不变"])
+                + "## 05 业务处理逻辑\n\n### 一、业务处理概述\n\n由公司平台启动。\n\n"
+                + table(["要点", "内容"], *([k, f"说明{k}"] for k in ("数据从哪来", "处理单位", "哪些参与", "哪些被排除", "时间条件", "顺序和上限", "没有数据时")))
+                + "### 三、业务处理逻辑\n\n"
+                + table(["步骤", "名称", "处理内容（条件、动作、结果）", "关键规则/依据", "代码位置"], ["STEP_01", "更新书架", "逐个检查，未关闭的更新缓存", "RULE_LIB_SHELF_OPEN", "ShelfSync.java:4"])
+                + "**规则正文**\n\n#### STEP_01 的规则\n\n##### 【RULE_LIB_SHELF_OPEN】关闭的书架不处理\n\n"
+                + table(["属性", "内容"], ["规则分类", "CONSTRAINT"], ["代码位置", "ShelfSync.java:4"])
+                + "**适用条件**　每个书架。\n\n**规则内容**　书架没有关闭。\n\n**关联实体**\n\n"
+                + table(["实体（表名）", "属性（字段）"], ["书架缓存（lib.shelf_cache）", "关闭标记（`closed`）"]) + "**补充口径**　没有空值。\n\n**规则结果**　未关闭的更新缓存；已关闭的跳过。\n\n### 四、业务状态变化\n\n"
+                + table(["业务实体", "状态属性", "原状态", "触发特性或事件", "生效条件", "目标状态", "业务影响"],
+                        ["书架缓存", "fresh", "N 旧", "STEP_01 更新书架", "RULE_LIB_SHELF_OPEN", "Y 新", "读者看到最新信息"])
+                + "### 五、特殊场景与异常处理\n\n"
+                + table(["problemKey", "问题", "会不会报错", "影响范围", "能否自己恢复"], ["ISSUE_STALE", "缓存没有更新", "不会", "一个书架", "不能"], ["ISSUE_LOST", "缓存丢失", "会", "全部书架", "能"])
+                + item("【ISSUE_STALE】缓存没有更新", *issue) + item("【ISSUE_LOST】缓存丢失", *issue) + "**重跑与恢复**\n\n"
+                + table(["问题", "回答"], *([q, "没有找到相关处理"] for q in ("失败影响多大", "能不能重新执行", "会不会自动重试", "重复执行会不会重复生效")))
+                + "### 六、业务处理结果及影响\n\n" + table(["结果", "怎样判断", "业务上意味着什么"], ["完成", "缓存已更新", "读者看到最新信息"])
+                + "## 06 业务规则\n\n" + table(["规则编码", "规则名称", "分类", "应用场景", "触发条件", "触发结果", "代码位置"],
+                                             ["RULE_LIB_SHELF_OPEN", "关闭的书架不处理", "CONSTRAINT", "STEP_01 更新书架", "书架没有关闭。", "未关闭的更新缓存；已关闭的跳过。", "ShelfSync.java:4"])
+                + "## 08 核心实体\n\n" + table(["实体（表名/编码）", "名称", "读写", "主实体", "角色与识别依据", "关键属性"], ["lib.shelf_cache（待匹配）", "书架缓存", "写", "是", "被更新的对象", "fresh"])
+                + "**业务粒度**　一条记录是一个书架。\n\n## 10 关联关系\n\n### 10.1 关联资产\n\n"
+                + table(["来源", "关系类型", "目标", "用途与触发条件", "依据定位"], ["TASK_LIB_SYNC_SHELF", "WRITES", "lib.shelf_cache", "STEP_01 未关闭时更新", "ShelfSync.java:5"])
+                + "### 10.2 关联配置\n\n" + table(["配置键", "配置名称", "类型", "适用范围", "误配置影响", "来源与代码位置"], ["SHELF_MODE", "书架模式", "LOOKUP", "全局", "缓存不更新", "快码，ShelfSync.java:4"])
+                + item("【SHELF_MODE】书架模式", "控制什么", "怎样匹配", "各取值的结果", "未配置或配错")
+                + "## 13 消费指引\n\n" + table(["用户问题", "优先读取", "回答边界"], *([q, "05 章", "只说明处理逻辑"] for q in ("做什么", "为什么没更新", "能不能重跑")))
+                + "## 14 证据与待核\n\n" + table(["关键事实", "所在章节", "依据定位", "核实状态", "缺口与影响"], ["关闭的跳过", "05 章三", "ShelfSync.java:4", "已核实", "无"])
+                + table(["待核项", "缺口与影响", "建议核对来源"], ["间隔的单位", "不能回答多久一次", "平台方"]))
+
+    def old_record(self, record):
+        """The evidence file of record() with the positions and front matter of 1.x."""
+        for a, b in (("2.1.中文名称；2.2；4.1", "name；description；05章一；05章六；状态.fresh.N 旧→Y 新"), ("2.1.任务类型；架构", "category；03章"), ("3.2.lib.", "relatedEntities.lib."), ("；5.OP_", "；dataOperations.OP_"),
+                     ("| 5.OP_", "| dataOperations.OP_"), ("6.ISSUE", "potentialIssues.ISSUE"), ("3.3.SHELF", "relatedConfigurations.SHELF"), ("2.3.sync-shelf.说明", "scheduling.sync-shelf.scheduleExpression"),
+                     ("2.3.sync-shelf", "scheduling.sync-shelf"), ("2.4.syncArg", "parameters.syncArg"), ("3.1.RULE", "RULE"), ("RULE_SHELF", "RULE_LIB_SHELF"), ("| 6.", "| 重跑."),
+                     ("code: sync_shelfJob", "code: TASK_LIB_SYNC_SHELF")):
+            self.assertIn(a, record)
+            record = record.replace(a, b)
+        first, rest = record.split("\n| 用户问题 |")
+        third, ledger = rest.split("\n| 项 | 值 |")[0], "\n| 证据 | 类型 |" + rest.split("\n| 证据 | 类型 |")[1]
+        return first + "\n## 2 未核实与冲突" + third.split("## 2 未核实与冲突")[1] + ledger
+
+    def test_old_documents_are_carried_over(self):
+        """1.x to V2: everything written is moved by title, what is missing blocks validation, and versions are not trusted."""
+        check, record = self.prepared()
+        name, state = "S2A-TASK-书架缓存自动更新-V1.0.md", self.sem / "_state"
+        work = state / "work/JOB-0001"
+        old = self.old_record(record).replace("run_id: r1", "run_id: r1\n  skill_version: '0.6'\n  standard_version: '1.7'")  # mixed up
+
+        def convert(doc, record, code=0):
+            for folder, text in (("jobs", doc), ("evidence", record)):
+                (self.sem / folder).mkdir(parents=True, exist_ok=True)
+                (self.sem / folder / name).write_text(text, encoding="utf-8")
+            shutil.rmtree(work, ignore_errors=True)
+            said = run(SEM / "convert_v1.py", self.sem / "jobs" / name, "--code", "sync_shelfJob", "--out", work, code=code)
+            return said, *((work / p).read_text(encoding="utf-8") if not code else "" for p in ("carriers/sync_shelfJob.json", "evidence/sync_shelfJob.md"))
+        said, carrier, evidence = convert(self.old_doc(), old)
+        data = json.loads(carrier)
+        self.assertEqual(data["versionRows"][2][1], f"{self.sem.parent.name}/job-inventory/Job.md 第 JOB-0001 行")
+        self.assertEqual(data["ruleRows"], [["RULE_LIB_SHELF_OPEN", "关闭的书架不处理", "每个书架。书架没有关闭。没有空值。未关闭的更新缓存；已关闭的跳过。", "1", "E-1"]])
+        self.assertIn("关联实体=书架缓存（lib.shelf_cache）的关闭标记（closed）", data["ruleNote"])
+        self.assertIn("由“N 旧”变为“Y 新”", data["stepRows"][0][3])
+        self.assertIn("时区待核实", data["scheduleRows"][0][3])
+        self.assertEqual(data["scheduleRows"][0][1:3], ["FIXED_RATE", "`period: 60`"])
+        self.assertIn("| OP-1 | 3.2.lib.shelf_cache；5.OP_WRITE_CACHE；6.ISSUE_STALE；6.ISSUE_LOST |", evidence)
+        self.assertIn("| 原文自明 | 5.OP_WRITE_CACHE；终点：直接写缓存 |", evidence)
+        self.assertNotRegex(evidence, "skill_version|standard_version|potentialIssues|STEP_0|05章")
+        self.assertIn("草稿已经存在", run(SEM / "convert_v1.py", self.sem / "jobs" / name, "--code", "sync_shelfJob", "--out", work, code=1))
+        run(SEM / "code_points.py", work / "evidence/sync_shelfJob.md", "--repos", *self.repos)
+
+        # the other layout of 1.x: the same titles under other numbers give the same draft
+        swapped = self.old_doc().replace("## 04 核心元素", "## 03 核心元素").replace("## 05 业务处理逻辑", "## 04 业务处理逻辑").replace("05 章", "04 章")
+        swapped = re.sub(r"### 4\.([123])", r"### 3.\1", swapped)
+        a, b = swapped.index("## 03 代码架构"), swapped.index("## 03 核心元素")
+        c = swapped.index("## 06 业务规则")
+        swapped = swapped[:a] + swapped[b:c] + swapped[a:b].replace("## 03", "## 05") + swapped[c:]
+        _, other, proof = convert(swapped, old.replace("03章", "05章~").replace("05章一", "04章一").replace("05章六", "04章六").replace("05章~", "05章"))
+        self.assertEqual((other, proof), (carrier, evidence))
+
+        # a plan known from the platform only is taken out, and so is the platform export
+        fm = old.replace("- id: E-3\n", "- id: E-4\n  source: app\n  path: export.csv\n  lines: 1-1\n  kind: 平台导出\n- id: E-3\n").replace("| 间隔 60 | 抄 | 已核实 | E-1 |", "| 间隔 60 | 抄 | 已核实 | E-4 |")
+        _, other, proof = convert(self.old_doc(), fm)
+        self.assertEqual(json.loads(other)["scheduleRows"], [["待核实"] * 7])
+        self.assertNotIn("kind: 平台导出", proof)
+        self.assertIn("计划 sync-shelf，没有写进 2.3", proof)
+        self.assertNotIn("间隔的单位：代码仓中没有依据", other)  # the question about the time is there already
+
+        # what the old document does not say stays visible and is refused
+        said, _, _ = convert(self.old_doc().replace("**规则结果**　未关闭的更新缓存；已关闭的跳过。", "").replace("| STEP_01 更新书架 | RULE_LIB_SHELF_OPEN | Y 新", "| STEP_01 更新书架 | — | Y 新"), old)
+        self.assertIn("dataOpRows 〈待补：结果去向〉", said)
+        self.assertIn("没替换的模板占位", run(SEM / "validate_doc.py", work / "carriers/sync_shelfJob.json", "--repos", *self.repos, code=1))
+        self.assertIn("没有代码登记表", convert(self.old_doc(), re.sub(r"(?m)^\| (证据 \| 类型|E-\d:\d).*\n", "", old), code=1)[0])
+        self.assertIn("旧文档缺少章节", convert(self.old_doc().replace("## 08 核心实体", "## 08 其他"), old, code=1)[0])
+
+        # to the end: fill in, render, validate, publish; the script writes the versions
+        _, carrier, evidence = convert(self.old_doc(), old)
+        path = work / "carriers/sync_shelfJob.json"
+        for f, pairs in ((path, self.FILLED), (work / "evidence/sync_shelfJob.md", self.PROVED)):
+            text = f.read_text(encoding="utf-8")
+            for x, y in pairs:
+                self.assertIn(x, text)
+                text = text.replace(x, y)
+            f.write_text(text, encoding="utf-8")
+        run(SEM / "render_job_v2.py", path)
+        run(SEM / "progress.py", "init", "--state", state, "--model", "Demo", "--list", self.inv / "Job.md")
+        run(SEM / "progress.py", "done", "JOB-0001", "--state", state, "--repos", *self.repos)
+        from common import SKILL_VERSION, read_doc
+        from standard import STANDARD_VERSION
+        done = read_doc(self.sem / "evidence/sync_shelfJob.md")[0]["run"]
+        self.assertEqual((done["skill_version"], done["standard_version"]), (SKILL_VERSION, STANDARD_VERSION))
+        self.assertIn(f"skill 版本：{SKILL_VERSION}\n", (SEM.parent / "README.md").read_text(encoding="utf-8"))
+
+    FILLED = (("粒度=〈待补：粒度〉", "粒度=ENTITY"), ("〈待补：任务数据表和归属标志〉", "`lib.shelf_cache`，整张表归本任务。"), ("〈待补：默认值；没有默认值就写明〉", "没有默认值"))
+    PROVED = (("| 2.1.载体 | 任务数据表和归属标志 | 归 | 已核实 | 〈待补：证据编号〉 |", "| 2.1.载体 | 归属 | 归 | 已核实 | E-1 |"),)
 
     def write_unit(self, doc, record, name="sync_shelfJob", uid="JOB-0001"):
         """A draft: the carrier, the evidence file and, when the carrier can be read, the rendered document."""
@@ -943,7 +1080,6 @@ class Flow(unittest.TestCase):
             ("| RE-AUTO | 6.会不会自动重试 | 未发现 | 归 | 未发现 |", "| RE-AUTO | 6.会不会自动重试 | 未发现 | 归 | 待核实 |", "“待核实”只用于缺来源"),
             ("code: sync_shelfJob", "code: other", "code 与载体不一致"),
             ("；6.ISSUE_STALE", "", "“6.ISSUE_STALE”没有对应的事实"),
-            ("standard_version: V2", "standard_version: '0.1'", "须为当前标准版本"),
             # the ledger: nothing read may stay without a row, a meaning with a source, and a destination
             ("| 证据 | 类型 |", "| 证据 | 种类 |", "缺少代码登记表"),
             ("| E-1:4 | 条件 |", "| E-1:4 | 计算 |", "没有登记：E-1:4 条件 if (shelf.closed)"),
@@ -1136,14 +1272,17 @@ class Flow(unittest.TestCase):
 
         def written_under(version):
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(old.replace("standard_version: V2", f"standard_version: '{version}'"), encoding="utf-8")
-            return yaml.safe_load(run(SEM / "impact.py", "standard", "--out", self.sem)), yaml.safe_load(run(SEM / "impact.py", "reuse", "--doc", path, *repo))
+            path.write_text(old.replace("run_id: r1", f"run_id: r1\n  standard_version: '{version}'"), encoding="utf-8")
+            load = lambda *a: yaml.safe_load(re.sub(r"(?m)^注意：.*\n", "", run(SEM / "impact.py", *a)))  # run() joins both streams
+            return load("standard", "--out", self.sem), load("reuse", "--doc", path, *repo)
         plan, reuse = written_under("V2")
         self.assertEqual(plan, {})
         plan, reuse = written_under("0.6")  # another layout and another source for plans; nothing else is judged again
         self.assertEqual(set(plan["JOB-0001"]["重做"]), {"SCH-1", "SCH-2", "A1", "F1"})
         self.assertIn("RL-1", reuse["reusable"])
         self.assertIn("SCH-1", reuse["redo"])
+        plan, reuse = written_under("1.7")  # the version of the skill in the wrong place: still an old format, and no reason to stop
+        self.assertEqual(set(plan["JOB-0001"]["重做"]), {"SCH-1", "SCH-2", "A1", "F1"})
         plan, reuse = written_under("0.4")  # wording and meanings only
         self.assertTrue(any("业务含义" in x for x in plan["JOB-0001"]["补查"]))
         self.assertIn("RL-1", reuse["reusable"])
@@ -1399,7 +1538,7 @@ class Flow(unittest.TestCase):
 
     def test_shared_unit_keeps_its_own_format(self):
         head = {"unit_id": "table-x", "unit_type": "table", "names": {"业务名": "书架"}, "status": "完成",
-                "run": {"run_id": "r1", "inventory_fingerprint": "f", "skill_version": "0.6", "sources": {"app": "x"}},
+                "run": {"run_id": "r1", "inventory_fingerprint": "f", "sources": {"app": "x"}},
                 "evidence": [{"id": "E-1", "source": "app", "path": "a", "kind": "代码", "hash": "h"}]}
         body = ("## 1 概要\n存放书架。〔编号 SUM-1｜取法 归｜核实状态 已核实｜证据 E-1〕\n## 2 内容\n无\n## 3 被哪些任务引用\n无\n## 4 仍未核实的内容\n无\n"
                 "## 5 依据区\n| 证据编号 | 支持什么 | 位置 | 关键原文 |\n|---|---|---|---|\n| E-1 | 用途 | a | b |\n")

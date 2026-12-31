@@ -17,6 +17,7 @@ For non-Git source trees, use --repo name=path without a commit.
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
 import yaml
@@ -66,8 +67,9 @@ def pending_changes(fm: dict) -> list[dict]:
     versions = yaml.safe_load((REFERENCES / "standard-changes.yaml").read_text(encoding="utf-8"))
     known = [v["version"] for v in versions]
     used = (fm.get("run") or {}).get("standard_version", known[0])
-    if used not in known:
-        raise SystemExit(f"{fm.get('unit_id')}：标准版本 {used} 没有登记在 standard-changes.yaml 中")
+    if used not in known:  # 1.x agents wrote both versions by hand and mixed them up; such a file is at least one format behind
+        print(f"注意：{fm.get('unit_id')} 的标准版本“{used}”没有登记，可能与 skill 版本填混；按 1.x 格式处理，见 incremental.md", file=sys.stderr)
+        used = known[-2]
     return [c for v in versions[known.index(used) + 1:] for c in v["changes"]]
 
 
